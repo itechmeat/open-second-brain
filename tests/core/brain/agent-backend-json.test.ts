@@ -3,6 +3,7 @@
  * discover-files + parse-entries so one JSON export maps to many preferences.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -113,6 +114,7 @@ describe("importClaudeMemory through the mem0 backend (end-to-end)", () => {
       "utf8",
     );
     const res = importClaudeMemory({
+      platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: memDir,
       mode: "dry-run",
@@ -132,6 +134,7 @@ describe("importClaudeMemory through the mem0 backend (end-to-end)", () => {
       "utf8",
     );
     const res = importClaudeMemory({
+      platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: memFile,
       mode: "apply",

@@ -79,22 +79,26 @@ function registerConfig(deviceId: string | null): void {
 }
 
 function confirmedPref(slug: string, topic: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle: `Principle for ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: "high",
-    confidence_value: 0.8,
-    pinned: false,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle: `Principle for ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: "high",
+      confidence_value: 0.8,
+      pinned: false,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /**
@@ -155,7 +159,7 @@ describe("mergePreferences retirement provenance under a configured device id", 
     confirmedPref("beta", "commits");
 
     const now = new Date("2026-10-22T10:00:00Z");
-    mergePreferences(vault, "pref-alpha", "pref-beta", { now });
+    mergePreferences(vault, "pref-alpha", "pref-beta", { platformDirsEnv: processDirsEnv(), now });
 
     const ret = parseRetired(retiredPath(vault, "beta"));
     expect(ret.retired_by).toBe(`[[Brain/log/2026-10-22.${DEVICE_ID}]]`);
@@ -173,7 +177,7 @@ describe("mergePreferences retirement provenance under a configured device id", 
     confirmedPref("beta", "commits");
 
     const now = new Date("2026-10-22T10:00:00Z");
-    mergePreferences(vault, "pref-alpha", "pref-beta", { now });
+    mergePreferences(vault, "pref-alpha", "pref-beta", { platformDirsEnv: processDirsEnv(), now });
 
     const ret = parseRetired(retiredPath(vault, "beta"));
     expect(ret.retired_by).toBe("[[Brain/log/2026-10-22]]");
@@ -188,23 +192,27 @@ describe("mergePreferences retirement provenance under a configured device id", 
 describe("dream retirement provenance under a configured device id", () => {
   test("retired_by names the existing device shard and the doctor reports no broken link", () => {
     registerConfig(DEVICE_ID);
-    writePreference(vault, {
-      slug: "stale-rule",
-      topic: "stale-rule",
-      principle: "Old rule",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confirmed_at: "2026-01-05T00:00:00Z",
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      confidence: "medium",
-      pinned: false,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "stale-rule",
+        topic: "stale-rule",
+        principle: "Old rule",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: "2026-01-05T00:00:00Z",
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        confidence: "medium",
+        pinned: false,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
-    dream(vault, { now: new Date("2026-08-01T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-08-01T00:00:00Z") });
 
     const ret = parseRetired(retiredPath(vault, "stale-rule"));
     expect(ret.retired_by).toBe(`[[Brain/log/2026-08-01.${DEVICE_ID}]]`);
@@ -218,23 +226,27 @@ describe("dream retirement provenance under a configured device id", () => {
 
   test("empty device id keeps the historical un-sharded shape", () => {
     registerConfig(null);
-    writePreference(vault, {
-      slug: "stale-rule",
-      topic: "stale-rule",
-      principle: "Old rule",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confirmed_at: "2026-01-05T00:00:00Z",
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      confidence: "medium",
-      pinned: false,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "stale-rule",
+        topic: "stale-rule",
+        principle: "Old rule",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: "2026-01-05T00:00:00Z",
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        confidence: "medium",
+        pinned: false,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
-    dream(vault, { now: new Date("2026-08-01T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-08-01T00:00:00Z") });
 
     const ret = parseRetired(retiredPath(vault, "stale-rule"));
     expect(ret.retired_by).toBe("[[Brain/log/2026-08-01]]");

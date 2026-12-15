@@ -12,6 +12,7 @@
  * an identical pair is not an empty surface.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,15 +55,19 @@ interface Fixture {
 }
 
 function signal(vault: string, slug: string, sign: "positive" | "negative"): string {
-  return writeSignal(vault, {
-    topic: "indentation",
-    signal: sign === "positive" ? BRAIN_SIGNAL_SIGN.positive : BRAIN_SIGNAL_SIGN.negative,
-    agent: "t",
-    principle: `use ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    date: "2026-05-01",
-    slug,
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: "indentation",
+      signal: sign === "positive" ? BRAIN_SIGNAL_SIGN.positive : BRAIN_SIGNAL_SIGN.negative,
+      agent: "t",
+      principle: `use ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      date: "2026-05-01",
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 function confirmed(
@@ -71,16 +76,20 @@ function confirmed(
   principle: string,
   evidence: ReadonlyArray<string>,
 ): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    confirmed_at: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: evidence.map((id) => `[[${id}]]`),
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      confirmed_at: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: evidence.map((id) => `[[${id}]]`),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function fixture(withPrivate: boolean): Fixture {

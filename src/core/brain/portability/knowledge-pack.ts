@@ -38,6 +38,7 @@
  * writes it; the CLI verb is `knowledge-pack` so the two never share a name.
  */
 
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, type Dirent } from "node:fs";
 import { join, posix, relative } from "node:path";
@@ -1023,6 +1024,8 @@ export interface KnowledgePackInstallResult {
 }
 
 export interface InstallKnowledgePackOptions {
+  /** Platform directories of the host, forwarded to preference restore. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly agent?: string;
   readonly now?: Date;
 }
@@ -1042,7 +1045,7 @@ export interface InstallKnowledgePackOptions {
 export function installKnowledgePack(
   vault: string,
   pack: ReadKnowledgePack,
-  opts: InstallKnowledgePackOptions = {},
+  opts: InstallKnowledgePackOptions,
 ): KnowledgePackInstallResult {
   if (!pack.integrity.verified) {
     throw new KnowledgePackError(
@@ -1062,6 +1065,7 @@ export function installKnowledgePack(
     else rows.push(row);
   }
   const restored = restorePreferences(vault, rows, {
+    platformDirsEnv: opts.platformDirsEnv,
     agent: opts.agent?.trim() ? opts.agent.trim() : KNOWLEDGE_PACK_DEFAULT_AGENT,
     knowledgePack: stamp,
     now: () => now,

@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -403,7 +404,10 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
           // The other device writes as a switched machine; its own records
           // (this one included) travel with its shards.
           switchDevice(env.storeRoot, event.device!);
-          appendApplyEvidence(env.vault, event.input, { now: new Date(event.eventAt) });
+          appendApplyEvidence(env.vault, event.input, {
+            platformDirsEnv: processDirsEnv(),
+            now: new Date(event.eventAt),
+          });
         } finally {
           keys.forEach((key, index) => {
             const value = saved[index];
@@ -422,7 +426,8 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
     const writeEvents = (visible: ReadonlyArray<HistoryEvent>): void => {
       for (const event of visible) {
         if (event.kind === "evidence" && event.device !== undefined) continue;
-        if (event.kind === "preference") writePreference(env.vault, event.input);
+        if (event.kind === "preference")
+          writePreference(env.vault, event.input, { platformDirsEnv: processDirsEnv() });
         else if (event.kind === "retire") {
           moveToRetired(
             env.vault,
@@ -437,8 +442,13 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
             },
           );
         } else if (event.kind === "human") event.apply(env.vault, env.storeRoot);
-        else if (event.kind === "signal") writeSignal(env.vault, event.input);
-        else appendApplyEvidence(env.vault, event.input, { now: new Date(event.eventAt) });
+        else if (event.kind === "signal")
+          writeSignal(env.vault, event.input, { platformDirsEnv: processDirsEnv() });
+        else
+          appendApplyEvidence(env.vault, event.input, {
+            platformDirsEnv: processDirsEnv(),
+            now: new Date(event.eventAt),
+          });
       }
     };
     const dailyPass = (day: number): void => {
@@ -458,7 +468,7 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
           }
         }
       }
-      dream(env.vault, { now });
+      dream(env.vault, { platformDirsEnv: processDirsEnv(), now });
     };
     if (options.replay) {
       for (let day = 0; day <= coveredDay; day++) dailyPass(day);
@@ -466,7 +476,10 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
         for (let day = coveredDay + 1; day <= replayDay; day++) writeSynced(day);
         releaseSynced((event) => event.admitOn > coveredDay);
         writeEvents(scheduled.filter((item) => item.admitOn > coveredDay));
-        dream(env.vault, { now: passInstant(replayDay, passAt) });
+        dream(env.vault, {
+          platformDirsEnv: processDirsEnv(),
+          now: passInstant(replayDay, passAt),
+        });
       }
     } else {
       for (let day = 0; day <= replayDay; day++) dailyPass(day);

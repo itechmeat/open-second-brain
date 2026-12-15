@@ -13,6 +13,7 @@
  * remote reach.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,39 +84,47 @@ function seed(
   tokens: ReadonlyArray<string> = [],
   stamp: string = SIGNAL_STAMP,
 ): void {
-  const { path } = writeSignal(vault, {
-    topic: TOPIC,
-    signal: "positive",
-    agent: "claude",
-    principle: PRINCIPLE,
-    created_at: stamp,
-    date: stamp.slice(0, 10),
-    slug,
-  });
+  const { path } = writeSignal(
+    vault,
+    {
+      topic: TOPIC,
+      signal: "positive",
+      agent: "claude",
+      principle: PRINCIPLE,
+      created_at: stamp,
+      date: stamp.slice(0, 10),
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   if (tokens.length > 0) stampVisibility(path, tokens);
 }
 
 function seedPreference(vault: string, slug: string): string {
-  const { path } = writePreference(vault, {
-    slug,
-    topic: TOPIC,
-    principle: "The rule of record for release notes.",
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-15T00:00:00Z",
-    confirmed_at: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    applied_count: 2,
-    violated_count: 0,
-    last_evidence_at: "2026-06-01T00:00:00Z",
-    confidence: "medium",
-  });
+  const { path } = writePreference(
+    vault,
+    {
+      slug,
+      topic: TOPIC,
+      principle: "The rule of record for release notes.",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-15T00:00:00Z",
+      confirmed_at: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      applied_count: 2,
+      violated_count: 0,
+      last_evidence_at: "2026-06-01T00:00:00Z",
+      confidence: "medium",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return path;
 }
 
 /** Run a real pass and return the visibility tokens of the one drafted preference. */
 function draftedVisibility(vault: string): ReadonlyArray<string> {
-  const report = dream(vault, { now: NOW, agentName: "claude" });
+  const report = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "claude" });
   expect(report.new_unconfirmed).toHaveLength(1);
   const id = report.new_unconfirmed[0]!;
   const path = preferencePath(vault, id.slice("pref-".length));
@@ -149,7 +158,11 @@ describe("a drafted preference keeps its sources' strictest visibility", () => {
   test("drafted from default signals only, it carries no visibility line", () => {
     const { vault } = newVault("default");
     for (const s of ["a", "b", "c"]) seed(vault, s);
-    const report = dream(vault, { now: NOW, agentName: "claude" });
+    const report = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "claude",
+    });
     const path = preferencePath(vault, report.new_unconfirmed[0]!.slice("pref-".length));
     expect(readFileSync(path, "utf8")).not.toContain("visibility");
   });

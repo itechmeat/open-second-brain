@@ -1119,6 +1119,9 @@ var init_tag_value = __esm(() => {
   init_tags();
 });
 
+// src/core/text/chunk-tokens.ts
+var init_chunk_tokens = () => {};
+
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_fenced_lines();
@@ -1128,12 +1131,25 @@ var init_text = __esm(() => {
   init_slug();
   init_tags();
   init_tag_value();
+  init_chunk_tokens();
 });
 
 // src/core/paths/host-memory-facts.ts
 var init_host_memory_facts = __esm(() => {
   init_text();
   init_frontmatter_block();
+});
+
+// src/core/paths/host-config.ts
+function pluginConfigData(source, configPath) {
+  return discoverConfigAt(configPath ?? resolveDefaultConfigPath(source)).data;
+}
+function resolveAgentNameWith(source, configPath) {
+  return agentNameFrom(pluginConfigData(source, configPath), source.env["VAULT_AGENT_NAME"]);
+}
+var init_host_config = __esm(() => {
+  init_config_file();
+  init_config_values();
 });
 
 // src/core/paths/index.ts
@@ -1157,6 +1173,7 @@ var init_paths = __esm(() => {
   init_vault_pointer();
   init_visibility();
   init_host_memory_facts();
+  init_host_config();
 });
 
 // src/core/brain/secrets/owner-protection.ts
@@ -3509,10 +3526,7 @@ function machineConfiguredVault(discovery) {
   return null;
 }
 function resolveAgentName(configPath) {
-  const env = process.env["VAULT_AGENT_NAME"];
-  if (env)
-    return env;
-  return agentNameFrom(discoverConfig(configPath).data, undefined);
+  return resolveAgentNameWith({ platform: process.platform, home: homedir(), env: process.env }, configPath);
 }
 function isUsableLocalDeviceId2(value, platform = process.platform) {
   return isUsableLocalDeviceId(value, platform);

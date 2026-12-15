@@ -28,6 +28,7 @@
  *      the environment variable underneath the same call.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   mkdirSync,
@@ -159,12 +160,23 @@ describe("the binding is absent unless the operator declares it", () => {
 describe("absent binding is byte-identical on every caller-named write path", () => {
   /** Run the three caller-named write arms and return what landed. */
   function runAllWritePaths(root: string): Record<string, string> {
-    createNote(root, { path: OUTSIDE_PATH, frontmatter: { title: "T" }, content: "body" });
-    applyWriteBatch(root, [
-      { kind: "update_note", path: OUTSIDE_PATH, frontmatter: { tag: "x" } },
-      { kind: "create_note", path: INSIDE_PATH, content: "inside" },
-    ]);
-    applyWriteBatch(root, [{ kind: "append_note", path: OUTSIDE_PATH, content: "more" }]);
+    createNote(root, {
+      platformDirsEnv: processDirsEnv(),
+      path: OUTSIDE_PATH,
+      frontmatter: { title: "T" },
+      content: "body",
+    });
+    applyWriteBatch(
+      root,
+      [
+        { kind: "update_note", path: OUTSIDE_PATH, frontmatter: { tag: "x" } },
+        { kind: "create_note", path: INSIDE_PATH, content: "inside" },
+      ],
+      { platformDirsEnv: processDirsEnv() },
+    );
+    applyWriteBatch(root, [{ kind: "append_note", path: OUTSIDE_PATH, content: "more" }], {
+      platformDirsEnv: processDirsEnv(),
+    });
     return {
       outside: readFileSync(join(root, OUTSIDE_PATH), "utf8"),
       inside: readFileSync(join(root, INSIDE_PATH), "utf8"),
@@ -219,15 +231,21 @@ describe("a declared binding refuses caller-named writes outside it", () => {
   beforeEach(() => writeBrainConfig(vault, declaredBindingYaml(PREFIX)));
 
   test("createNote refuses outside and admits inside", () => {
-    expect(() => createNote(vault, { path: OUTSIDE_PATH, content: "x" })).toThrow(CreateNoteError);
-    const res = createNote(vault, { path: INSIDE_PATH, content: "x" });
+    expect(() =>
+      createNote(vault, { platformDirsEnv: processDirsEnv(), path: OUTSIDE_PATH, content: "x" }),
+    ).toThrow(CreateNoteError);
+    const res = createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: INSIDE_PATH,
+      content: "x",
+    });
     expect(res.created).toBe(true);
   });
 
   test("the refusal carries the registered code and names the declared prefixes", () => {
     let caught: CreateNoteError | null = null;
     try {
-      createNote(vault, { path: OUTSIDE_PATH, content: "x" });
+      createNote(vault, { platformDirsEnv: processDirsEnv(), path: OUTSIDE_PATH, content: "x" });
     } catch (err) {
       caught = err as CreateNoteError;
     }
@@ -248,7 +266,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
   });
 
   test("the batch update and append arms are refused before any write", () => {
-    createNote(vault, { path: INSIDE_PATH, content: "x" });
+    createNote(vault, { platformDirsEnv: processDirsEnv(), path: INSIDE_PATH, content: "x" });
     // Seed a target outside the binding by hand, so the refusal cannot be
     // mistaken for a missing-target error.
     mkdirSync(join(vault, "Elsewhere"), { recursive: true });
@@ -261,7 +279,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
     ] as const) {
       let caught: WriteBatchError | null = null;
       try {
-        applyWriteBatch(vault, [op]);
+        applyWriteBatch(vault, [op], { platformDirsEnv: processDirsEnv() });
       } catch (err) {
         caught = err as WriteBatchError;
       }
@@ -274,10 +292,14 @@ describe("a declared binding refuses caller-named writes outside it", () => {
 
   test("a batch aborts entirely when one operation lands outside the binding", () => {
     expect(() =>
-      applyWriteBatch(vault, [
-        { kind: "create_note", path: INSIDE_PATH, content: "inside" },
-        { kind: "create_note", path: OUTSIDE_PATH, content: "outside" },
-      ]),
+      applyWriteBatch(
+        vault,
+        [
+          { kind: "create_note", path: INSIDE_PATH, content: "inside" },
+          { kind: "create_note", path: OUTSIDE_PATH, content: "outside" },
+        ],
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(WriteBatchError);
     // Validate-all-then-commit: the admitted operation must not have run.
     expect(() => readFileSync(join(vault, INSIDE_PATH), "utf8")).toThrow();
@@ -294,10 +316,14 @@ describe("the caller's claimed identity cannot widen the binding", () => {
     // refused with the same code whichever name rides along.
     const codes = ["agent", "someone-else", ""].map((agent) => {
       try {
-        applyWriteBatch(vault, [
-          { kind: "append_log_line", input: { text: "note", agent } },
-          { kind: "create_note", path: OUTSIDE_PATH, content: "x" },
-        ]);
+        applyWriteBatch(
+          vault,
+          [
+            { kind: "append_log_line", input: { text: "note", agent } },
+            { kind: "create_note", path: OUTSIDE_PATH, content: "x" },
+          ],
+          { platformDirsEnv: processDirsEnv() },
+        );
         return "not-refused";
       } catch (err) {
         return (err as WriteBatchError).code;
@@ -392,7 +418,7 @@ describe("the binding is checked against where the bytes land, not the name give
     linkProjectsToJournal(vault);
     let caught: CreateNoteError | null = null;
     try {
-      createNote(vault, { path: LINK_PATH, content: "x" });
+      createNote(vault, { platformDirsEnv: processDirsEnv(), path: LINK_PATH, content: "x" });
     } catch (err) {
       caught = err as CreateNoteError;
     }
@@ -422,7 +448,11 @@ describe("the binding is checked against where the bytes land, not the name give
     // only once a binding exists, so an unbound vault behaves exactly as
     // it did before the key existed.
     linkProjectsToJournal(vault);
-    const res = createNote(vault, { path: LINK_PATH, content: "x" });
+    const res = createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: LINK_PATH,
+      content: "x",
+    });
     expect(res.path).toBe(LINK_PATH);
     expect(readdirSync(join(vault, "Journal"))).toEqual(["escaped.md"]);
   });
@@ -480,7 +510,7 @@ describe("a config that does not load is a typed refusal, not a server fault", (
     writeBrainConfig(vault, MALFORMED);
     let caught: CreateNoteError | null = null;
     try {
-      createNote(vault, { path: INSIDE_PATH, content: "x" });
+      createNote(vault, { platformDirsEnv: processDirsEnv(), path: INSIDE_PATH, content: "x" });
     } catch (err) {
       caught = err as CreateNoteError;
     }
@@ -497,7 +527,9 @@ describe("a config that does not load is a typed refusal, not a server fault", (
     writeBrainConfig(vault, MALFORMED);
     let caught: WriteBatchError | null = null;
     try {
-      applyWriteBatch(vault, [{ kind: "create_note", path: INSIDE_PATH, content: "x" }]);
+      applyWriteBatch(vault, [{ kind: "create_note", path: INSIDE_PATH, content: "x" }], {
+        platformDirsEnv: processDirsEnv(),
+      });
     } catch (err) {
       caught = err as WriteBatchError;
     }

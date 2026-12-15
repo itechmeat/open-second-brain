@@ -272,6 +272,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     expect(
       (
         await applyHygienePlan(vault, emptyHygienePlan, {
+          platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
           dryRun: true,
           agent: "t",
@@ -280,8 +281,10 @@ describe("write-guard placement is identical across the three appliers", () => {
       ).dry_run,
     ).toBe(true);
     expect(
-      applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), { dryRun: true })
-        .dryRun,
+      applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), {
+        platformDirsEnv: processDirsEnv(),
+        dryRun: true,
+      }).dryRun,
     ).toBe(true);
   });
 
@@ -299,6 +302,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toThrow(VaultIdentityMismatchError);
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, {
+        platformDirsEnv: processDirsEnv(),
         resolveDeviceId,
         dryRun: false,
         agent: "t",
@@ -306,7 +310,10 @@ describe("write-guard placement is identical across the three appliers", () => {
       }),
     ).rejects.toThrow(VaultIdentityMismatchError);
     expect(() =>
-      applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), { dryRun: false }),
+      applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), {
+        platformDirsEnv: processDirsEnv(),
+        dryRun: false,
+      }),
     ).toThrow(VaultIdentityMismatchError);
   });
 });

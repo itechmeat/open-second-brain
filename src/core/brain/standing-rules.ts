@@ -57,7 +57,8 @@ import { relative } from "node:path";
 import { heldInStore, storeEntry } from "../store/lane-entry-store.ts";
 import { laneFoldIncomplete, laneStoreFold } from "../store/lane-fold-cache.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
-import { legacyArchivePath } from "../store-migration/legacy-kept.ts";
+import { legacyArchivePath } from "./gates/legacy-archive.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { brainStandingRulesPath } from "./paths.ts";
 
 // The write guard of the operator's rules file and scoped rules folder is a
@@ -119,6 +120,8 @@ export interface StandingRules {
 }
 
 export interface ReadStandingRulesOptions {
+  /** Platform directories of the host, for the legacy archive path. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Character cap; defaults to {@link STANDING_RULES_MAX_CHARS_DEFAULT}. */
   readonly maxChars?: number;
 }
@@ -136,7 +139,7 @@ export interface ReadStandingRulesOptions {
  */
 export function readStandingRules(
   vault: string,
-  opts: ReadStandingRulesOptions = {},
+  opts: ReadStandingRulesOptions,
 ): StandingRules | null {
   const path = brainStandingRulesPath(vault);
 
@@ -146,7 +149,7 @@ export function readStandingRules(
   // read itself IS the absence the probe was looking for.
   let raw: string;
   try {
-    raw = readOperatorRuleFile(vault, path);
+    raw = readOperatorRuleFile(vault, path, opts.platformDirsEnv);
   } catch (err) {
     if (isFileAbsent(err)) return null;
     throw new Error(`standing rules at ${path} could not be read: ${describeError(err)}`, {
@@ -195,7 +198,11 @@ export function readStandingRules(
  * otherwise. An entry that is not there while the store could not be read
  * whole is a failure, never "no rules": the missing records may hold them.
  */
-export function readOperatorRuleFile(vault: string, path: string): string {
+export function readOperatorRuleFile(
+  vault: string,
+  path: string,
+  platformDirsEnv: PlatformDirsEnv,
+): string {
   // A vault this process cannot examine is neither layout: `heldInStore`
   // throws `StoreOnlyUndeterminedError`, a failure, never "no rules".
   if (!heldInStore(vault, path)) return readFileSync(path, "utf8");
@@ -228,7 +235,7 @@ export function readOperatorRuleFile(vault: string, path: string): string {
   }
   if (Object.keys(value.fields).length === 0) return value.text;
   return (
-    keptOriginalOf(vault, path, value.fields, value.text) ??
+    keptOriginalOf(vault, path, value.fields, value.text, platformDirsEnv) ??
     renderLaneText(path, value.fields, value.text)
   );
 }
@@ -247,8 +254,9 @@ function keptOriginalOf(
   path: string,
   fields: Readonly<Record<string, unknown>>,
   text: string,
+  platformDirsEnv: PlatformDirsEnv,
 ): string | null {
-  const archived = legacyArchivePath(vault, relative(vault, path));
+  const archived = legacyArchivePath(vault, relative(vault, path), platformDirsEnv);
   for (const candidate of archived === null ? [path] : [path, archived]) {
     let kept: string;
     try {

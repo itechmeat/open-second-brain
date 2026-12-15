@@ -31,6 +31,7 @@
  *     phase that keys on a preference id rather than on a topic.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -131,32 +132,40 @@ interface SeedSignal {
 }
 
 function seed(vault: string, sig: SeedSignal): void {
-  writeSignal(vault, {
-    topic: sig.topic,
-    signal: sig.sign ?? "positive",
-    agent: "claude",
-    principle: "Ship the fold with the rule it folds.",
-    created_at: SIGNAL_STAMP,
-    date: SIGNAL_DAY,
-    slug: sig.slug,
-  });
+  writeSignal(
+    vault,
+    {
+      topic: sig.topic,
+      signal: sig.sign ?? "positive",
+      agent: "claude",
+      principle: "Ship the fold with the rule it folds.",
+      created_at: SIGNAL_STAMP,
+      date: SIGNAL_DAY,
+      slug: sig.slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function seedPreference(vault: string, slug: string, topic: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle: `Rule of record for ${slug}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-15T00:00:00Z",
-    confirmed_at: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    applied_count: 2,
-    violated_count: 0,
-    last_evidence_at: "2026-06-01T00:00:00Z",
-    confidence: "medium",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle: `Rule of record for ${slug}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-15T00:00:00Z",
+      confirmed_at: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      applied_count: 2,
+      violated_count: 0,
+      last_evidence_at: "2026-06-01T00:00:00Z",
+      confidence: "medium",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function setCandidateThreshold(vault: string, value: number): void {
@@ -169,7 +178,12 @@ function setCandidateThreshold(vault: string, value: number): void {
 }
 
 function planOf(vault: string) {
-  return dream(vault, { now: NOW, dryRun: true, agentName: "claude" });
+  return dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    agentName: "claude",
+  });
 }
 
 function contentionsOf(vault: string) {
@@ -415,7 +429,7 @@ describe("a corpus with no folding variants", () => {
     setCandidateThreshold(vault, 1);
     seed(vault, { topic: "deploy-cadence", slug: "only" });
 
-    dream(vault, { now: NOW, agentName: "claude" });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "claude" });
 
     expect(readReport(vault)).toBe(GOLDEN_PROMOTE);
   });
@@ -426,7 +440,7 @@ describe("a corpus with no folding variants", () => {
     seedPreference(vault, "deploy-cadence", "deploy-cadence");
     seed(vault, { topic: "deploy-cadence", slug: "only" });
 
-    dream(vault, { now: NOW, agentName: "claude" });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "claude" });
 
     expect(readReport(vault)).toBe(GOLDEN_REBUT);
   });

@@ -23,6 +23,7 @@
  * regions; the tension page itself must not be private either.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 import { isAbsolute, join, normalize, relative } from "node:path";
 
@@ -81,6 +82,7 @@ function resolveSubjects(
   vault: string,
   ids: ReadonlySet<string>,
   noteWalk: TensionNoteWalk,
+  platformDirsEnv: PlatformDirsEnv,
 ): Map<string, string> {
   const out = new Map<string, string>();
   const pending = new Set<string>();
@@ -92,7 +94,7 @@ function resolveSubjects(
   if (pending.size === 0) return out;
   const ambiguous = new Set<string>();
   try {
-    const roots = noteWalk.roots(vault);
+    const roots = noteWalk.roots(vault, platformDirsEnv);
     if (roots.length === 0) return out;
     for (const file of noteWalk.files(vault, roots)) {
       let meta: Readonly<Record<string, unknown>>;
@@ -166,6 +168,7 @@ export async function verifyTensions(
     vault,
     new Set(records.flatMap((t) => [t.subjectA, t.subjectB])),
     opts.noteWalk,
+    opts.platformDirsEnv,
   );
   const facts = new Map<string, PageEgressFacts>();
   const factsOf = (abs: string | undefined): PageEgressFacts => {

@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { basename, dirname, join } from "node:path";
 
 import { existingPreferencePageText, writePreferencePageText } from "./preference-page-write.ts";
@@ -27,6 +28,8 @@ import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface ImportClaudeMemoryOpts {
   readonly vault: string;
+  /** Platform directories of the host, for the owner-stamp read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly memoryDir: string;
   readonly mode: "dry-run" | "apply";
   readonly allowArbitraryMemoryPath?: boolean;
@@ -263,7 +266,7 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
         importedAt,
         unconfirmedUntil,
         bodySha256: parsed.bodySha256,
-        owner: resolvedOwnerFor(opts.vault, prefFile, undefined, undefined),
+        owner: resolvedOwnerFor(opts.vault, prefFile, undefined, undefined, opts.platformDirsEnv),
       };
       try {
         // This module renders its own frontmatter and writes it with

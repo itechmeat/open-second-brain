@@ -7,7 +7,6 @@
 {"rule":"C2","file":"src/core/brain/runtime-notices.ts","count":1}
 {"rule":"C2","file":"src/core/brain/snapshot.ts","count":5}
 {"rule":"C2","file":"src/core/brain/sync-lockfile.ts","count":1}
-{"rule":"C2","file":"src/core/brain/write-disposition.ts","count":1}
 {"rule":"C3","file":"src/core/brain/snapshot.ts","external":"node:child_process"}
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/brain/anticipatory-cache.ts","target":"src/core/integrity/stamp.ts"}

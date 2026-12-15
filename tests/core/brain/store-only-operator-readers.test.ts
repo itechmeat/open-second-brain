@@ -521,7 +521,7 @@ describe("legacy record listing order", () => {
               status: "unconfirmed",
               evidenced_by: [],
             },
-            { authority: "agent" },
+            { platformDirsEnv: processDirsEnv(), authority: "agent" },
           );
         }
         for (const slug of RETIRED) {

@@ -9,6 +9,7 @@
  *   - Non-session / non-signal files are ignored.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,18 +36,22 @@ afterEach(() => {
 
 /** A pre-feature session signal: turn instant preserved, no authored_at. */
 function oldSessionSignal(slug: string, instant: string): string {
-  const { path } = writeSignal(vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "test",
-    principle: `pre-feature session turn ${slug}`,
-    created_at: instant,
-    date: instant.slice(0, 10),
-    slug,
-    source_type: "session",
-    valid_from: instant,
-    recorded_at: instant,
-  });
+  const { path } = writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "test",
+      principle: `pre-feature session turn ${slug}`,
+      created_at: instant,
+      date: instant.slice(0, 10),
+      slug,
+      source_type: "session",
+      valid_from: instant,
+      recorded_at: instant,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return path;
 }
 
@@ -88,34 +93,42 @@ describe("planAuthoredAtBackfill", () => {
   });
 
   test("a signal with no turn instant is unchanged", () => {
-    const { path } = writeSignal(vault, {
-      topic: "live",
-      signal: "positive",
-      agent: "test",
-      principle: "a live signal with no turn instant",
-      created_at: "2026-05-20T13:00:00Z",
-      date: "2026-05-20",
-      slug: "live",
-      source_type: "session",
-      // No valid_from / recorded_at → no turn instant.
-    });
+    const { path } = writeSignal(
+      vault,
+      {
+        topic: "live",
+        signal: "positive",
+        agent: "test",
+        principle: "a live signal with no turn instant",
+        created_at: "2026-05-20T13:00:00Z",
+        date: "2026-05-20",
+        slug: "live",
+        source_type: "session",
+        // No valid_from / recorded_at → no turn instant.
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const result = planAuthoredAtBackfill(vault, { apply: true });
     expect(result.updated).toBe(0);
     expect(frontmatter(path)["authored_at"]).toBeUndefined();
   });
 
   test("a non-session signal is not touched", () => {
-    const { path } = writeSignal(vault, {
-      topic: "inline",
-      signal: "positive",
-      agent: "test",
-      principle: "an inline signal, not from a session",
-      created_at: "2026-05-20T14:00:00Z",
-      date: "2026-05-20",
-      slug: "inline",
-      source_type: "inline",
-      valid_from: "2026-05-20T14:00:00Z",
-    });
+    const { path } = writeSignal(
+      vault,
+      {
+        topic: "inline",
+        signal: "positive",
+        agent: "test",
+        principle: "an inline signal, not from a session",
+        created_at: "2026-05-20T14:00:00Z",
+        date: "2026-05-20",
+        slug: "inline",
+        source_type: "inline",
+        valid_from: "2026-05-20T14:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const result = planAuthoredAtBackfill(vault, { apply: true });
     expect(result.scanned).toBe(0);
     expect(result.updated).toBe(0);

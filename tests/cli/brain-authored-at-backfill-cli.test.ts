@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,18 +39,22 @@ async function bootstrap(): Promise<void> {
 
 /** A pre-feature session signal: turn instant preserved, no authored_at. */
 function oldSessionSignal(): string {
-  const { path } = writeSignal(vault, {
-    topic: "alpha",
-    signal: "positive",
-    agent: "test",
-    principle: "pre-feature session turn",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "alpha",
-    source_type: "session",
-    valid_from: "2026-05-20T10:00:00Z",
-    recorded_at: "2026-05-20T10:00:00Z",
-  });
+  const { path } = writeSignal(
+    vault,
+    {
+      topic: "alpha",
+      signal: "positive",
+      agent: "test",
+      principle: "pre-feature session turn",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "alpha",
+      source_type: "session",
+      valid_from: "2026-05-20T10:00:00Z",
+      recorded_at: "2026-05-20T10:00:00Z",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return path;
 }
 

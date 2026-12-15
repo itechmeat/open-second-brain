@@ -325,7 +325,6 @@ const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/store-migration/lane-id-repair.ts", "src/core/config.ts"),
   pair("module", "src/core/store-migration/lane-id-repair.ts", "src/core/platform-dirs.ts"),
   pair("module", "src/core/store-migration/lane-map.ts", "src/core/brain/git/store.ts"),
-  pair("module", "src/core/store-migration/legacy-kept.ts", "src/core/platform-dirs.ts"),
   pair("module", "src/core/store-migration/local-state.ts", "src/core/surface/skills-dir.ts"),
   pair("module", "src/core/store-migration/migrate.ts", "src/core/config.ts"),
   pair("module", "src/core/store-migration/move-into-vault.ts", "src/core/config.ts"),

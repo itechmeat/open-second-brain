@@ -3,6 +3,7 @@
  * spec "An existing brain starts from its retained history", "A brain
  * that is not on the store is never reported as covered").
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,16 +38,20 @@ function end(day: number): Date {
 }
 
 function capture(vault: string, slug: string, topic: string, day: number, agent = "claude") {
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent,
-    principle: `Follow the rule of ${topic}.`,
-    created_at: at(day, 9),
-    date: dateOf(day),
-    slug,
-    scope: "coding",
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent,
+      principle: `Follow the rule of ${topic}.`,
+      created_at: at(day, 9),
+      date: dateOf(day),
+      slug,
+      scope: "coding",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function admittedDays(f: DreamReplayFixture): string[] {
@@ -99,7 +104,7 @@ describe("dream replay: the first replay on an existing brain", () => {
     capture(fx.vault, "b2", "tabs", 0, "codex");
     capture(fx.vault, "b3", "tabs", 0, "hermes");
     capture(fx.vault, "lonely", "lint", 5);
-    dream(fx.vault, { now: end(40) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(40) });
     const days = admittedDays(fx);
     expect(days[0]).toBe(dateOf(0));
     expect(days.at(-1)).toBe(dateOf(40));
@@ -117,13 +122,13 @@ describe("dream replay: the first replay on an existing brain", () => {
       eventType: "dream",
       body: { run_id: "dream-earlier" },
     });
-    dream(fx.vault, { now: end(6) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(6) });
     expect(admittedDays(fx)).toEqual([dateOf(4), dateOf(5), dateOf(6)]);
   });
 
   test("a brain that never ran a pass starts today", () => {
     fx = makeDreamReplayFixture();
-    dream(fx.vault, { now: end(6) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(6) });
     expect(admittedDays(fx)).toEqual([dateOf(6)]);
     expect(bootstraps(fx).at(-1)?.["start"]).toBe(dateOf(6));
   });
@@ -154,12 +159,12 @@ describe("dream replay: the first replay on an existing brain", () => {
           throw new Error("stopped in the inventory");
       },
     };
-    expect(() => dream(fx!.vault, { now: end(3), safeguard: guard })).toThrow(
-      "stopped in the inventory",
-    );
+    expect(() =>
+      dream(fx!.vault, { platformDirsEnv: processDirsEnv(), now: end(3), safeguard: guard }),
+    ).toThrow("stopped in the inventory");
     expect(bootstraps(fx)).toHaveLength(1);
     expect(bootstraps(fx)[0]!["done"]).toBe(false);
-    dream(fx.vault, { now: end(3) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     const written = bootstraps(fx);
     expect(written.map((b) => b["done"])).toEqual([false, false, true]);
     expect((written.at(-1)!["counts"] as Record<string, unknown>)["signals_seen"]).toBe(total);
@@ -172,7 +177,7 @@ describe("dream replay: the first replay on an existing brain", () => {
       const id = storedSignal(fx, stem, "lost", 1);
       fx.append("signal-state", { authority: "agent", signal: id, state: "archived" }, "events");
     }
-    dream(fx.vault, { now: end(20) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(20) });
     expect(bootstraps(fx).at(-1)?.["unrecoverable"]).toBe(3);
     const first = auditEvents(dumpStore(fx.storeRoot), "dream").find(
       (body) => body["unrecoverable_archived"] !== undefined,
@@ -188,13 +193,13 @@ describe("dream replay: the first replay on an existing brain", () => {
   test("the first live pass after the switch is the inventory; a legacy pass is never covered", () => {
     legacy = makeStoreEnv("o2b-dream-replay-legacy-");
     capture(legacy.vault, "l1", "tabs", 0);
-    const before = dream(legacy.vault, { now: end(2) });
+    const before = dream(legacy.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     expect(before.windows).toBeUndefined();
     legacy.cleanup();
     legacy = null;
     fx = makeDreamReplayFixture();
     capture(fx.vault, "s1", "tabs", 0);
-    const after = dream(fx.vault, { now: end(2) });
+    const after = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     expect(bootstraps(fx).at(-1)?.["done"]).toBe(true);
     expect(after.windows?.covered).toBe(dateOf(2));
   });
@@ -211,13 +216,13 @@ describe("dream replay: an inventory over an incomplete read", () => {
     const shard = join(dir, readdirSync(dir)[0]!);
     const original = readFileSync(shard, "utf8");
     writeFileSync(shard, original.replace('"kind":"signal"', '"kind":"signal"#'));
-    const stopped = dream(fx.vault, { now: end(5) });
+    const stopped = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(5) });
     expect(bootstraps(fx)).toEqual([]);
     expect(admittedDays(fx)).toEqual([]);
     expect(stopped.warnings.map((w) => w.code)).toContain("dream-replay-gap");
     // Once it reads, the inventory runs and starts at the oldest signal.
     writeFileSync(shard, original);
-    dream(fx.vault, { now: end(5) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(5) });
     expect(bootstraps(fx).at(-1)?.["start"]).toBe(dateOf(1));
   });
 });

@@ -4,6 +4,7 @@
  * input stops coverage", "A replaced shard is rebased and the loss is
  * reported").
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,17 +43,21 @@ function capture(
   options: { readonly agent?: string; readonly raw?: string; readonly hour?: number } = {},
 ): void {
   const createdAt = at(day, options.hour ?? 9);
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: options.agent ?? "claude",
-    principle: `Follow the rule of ${topic}.`,
-    created_at: createdAt,
-    date: createdAt.slice(0, 10),
-    slug,
-    scope: "coding",
-    ...(options.raw !== undefined ? { raw: options.raw } : {}),
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: options.agent ?? "claude",
+      principle: `Follow the rule of ${topic}.`,
+      created_at: createdAt,
+      date: createdAt.slice(0, 10),
+      slug,
+      scope: "coding",
+      ...(options.raw !== undefined ? { raw: options.raw } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function admissions(f: DreamReplayFixture): DreamAdmissionBody[] {
@@ -117,7 +122,9 @@ describe("dream replay: admission", () => {
         if (calls > 2) throw new Error("stopped inside the window");
       },
     };
-    expect(() => dream(fx!.vault, { now: end(1), safeguard })).toThrow("stopped inside the window");
+    expect(() =>
+      dream(fx!.vault, { platformDirsEnv: processDirsEnv(), now: end(1), safeguard }),
+    ).toThrow("stopped inside the window");
     const records = fx.replayRecords();
     expect(records.filter((r) => r.kind === "dream-admission")).toHaveLength(1);
     expect(records.filter((r) => r.kind === "dream-coverage")).toHaveLength(1); // the seeded one
@@ -128,17 +135,17 @@ describe("dream replay: admission", () => {
     fx.cover(dateOf(5));
     // Dated on day 2, first seen after day 5 was covered.
     capture(fx.vault, "late", "tabs", 2);
-    dream(fx.vault, { now: end(6) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(6) });
     const first = admissions(fx);
     expect(first).toHaveLength(1);
     expect(first[0]!.late).toHaveLength(1);
     expect(first[0]!.late[0]!.at).toBe(`${dateOf(6)}T00:00:00.000Z`);
     // Its own date left the 14-day window on day 17; its admission keeps it
     // until day 21, so the pass of day 18 does not archive it.
-    dream(fx.vault, { now: end(18) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(18) });
     expect(fx.replayState().effective.get(first[0]!.late[0]!.id)).toBe(first[0]!.late[0]!.at);
     expect(signalState(fx, "late")).toBe("active");
-    dream(fx.vault, { now: end(21) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(21) });
     expect(signalState(fx, "late")).toBe("archived");
   });
 
@@ -146,7 +153,7 @@ describe("dream replay: admission", () => {
     fx = makeDreamReplayFixture();
     fx.cover(dateOf(0));
     capture(fx.vault, "ahead", "tabs", 30);
-    dream(fx.vault, { now: end(1) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     const [admission] = admissions(fx);
     expect(admission!.clamped).toEqual([
       { id: expect.any(String), at: end(1).toISOString() } as never,
@@ -163,7 +170,7 @@ describe("dream replay: admission", () => {
     ] as const) {
       capture(fx.vault, slug, "naming", 3, { agent });
     }
-    dream(fx.vault, { now: end(5) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(5) });
     // Five windows, one admission each; the first read the three signals.
     expect(admissions(fx).map((a) => a.day)).toEqual([1, 2, 3, 4, 5].map(dateOf));
     expect(admissions(fx)[0]!.late).toEqual([]);
@@ -179,14 +186,14 @@ describe("dream replay: admission", () => {
     // A body larger than a line is a blob; without the blob the shard reads incomplete.
     bigCapture(fx, "big", 1);
     const restore = hideBlobs(fx);
-    const stopped = dream(fx.vault, { now: end(2) });
+    const stopped = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     expect(stopped.warnings.map((w) => w.code)).toContain("dream-replay-gap");
     expect(admissions(fx)).toHaveLength(1);
     expect(admissions(fx)[0]!.gaps).not.toHaveLength(0);
     expect(fx.replayState().lastCovered).toBe(dateOf(0));
     expect(fx.replayRecords().some((r) => r.kind === "dream-window-plan")).toBe(false);
     restore();
-    dream(fx.vault, { now: end(2) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     const again = admissions(fx);
     expect(again.map((a) => a.day)).toEqual([dateOf(1), dateOf(1), dateOf(2)]);
     expect(again[1]!.gaps).toEqual([]);
@@ -199,15 +206,18 @@ describe("dream replay: admission", () => {
     fx.cover(dateOf(0));
     bigCapture(fx, "stuck", 1);
     const restore = hideBlobs(fx);
-    dream(fx.vault, { now: end(1) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     expect(admissions(fx)[0]!.gaps).not.toHaveLength(0);
     // Three days of passes later the window goes on without the shard.
-    dream(fx.vault, { now: new Date(end(1).getTime() + 3 * 86_400_000) });
+    dream(fx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(end(1).getTime() + 3 * 86_400_000),
+    });
     const leftOut = admissions(fx).find((a) => a.left_out.length > 0);
     expect(leftOut?.day).toBe(dateOf(1));
     expect(fx.replayState().lastCovered).toBe(dateOf(4));
     restore();
-    dream(fx.vault, { now: end(5) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(5) });
     const last = admissions(fx).at(-1)!;
     expect(last.day).toBe(dateOf(5));
     expect(last.late.length).toBeGreaterThan(0);
@@ -218,20 +228,23 @@ describe("dream replay: admission", () => {
     fx.cover(dateOf(0));
     bigCapture(fx, "gone", 1);
     hideBlobs(fx);
-    dream(fx.vault, { now: end(1) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     const [gap] = admissions(fx)[0]!.gaps;
     expect(gap).toBeDefined();
     expect(admissions(fx)[0]!.positions.some((p) => p.shard === gap!.shard)).toBe(false);
     // The shard goes before any admission read it: no position names it.
     rmSync(join(fx.storeRoot, gap!.partition, gap!.shard));
-    const stopped = dream(fx.vault, { now: end(2) });
+    const stopped = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     expect(stopped.warnings.map((w) => w.code)).toContain("dream-replay-gap");
     const again = admissions(fx).at(-1)!;
     expect(again.day).toBe(dateOf(1));
     expect(again.gaps.map((g) => [g.shard, g.since])).toEqual([[gap!.shard, gap!.since]]);
     expect(fx.replayState().lastCovered).toBe(dateOf(0));
     // Three days after it was first seen incomplete it is left out and reported.
-    dream(fx.vault, { now: new Date(end(1).getTime() + 3 * 86_400_000) });
+    dream(fx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(end(1).getTime() + 3 * 86_400_000),
+    });
     const leftOut = admissions(fx).find((a) => a.left_out.length > 0);
     expect(leftOut?.day).toBe(dateOf(1));
     expect(leftOut!.left_out.map((l) => [l.shard, l.since])).toEqual([[gap!.shard, gap!.since]]);
@@ -243,7 +256,7 @@ describe("dream replay: admission", () => {
     fx.cover(dateOf(0));
     capture(fx.vault, "seen", "tabs", 0);
     capture(fx.vault, "also", "lint", 0);
-    dream(fx.vault, { now: end(1) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     // Rewrite the events shard under its name: same records, another order
     // of bytes before the recorded offset.
     const dir = join(fx.storeRoot, "shared", "events", "dev-a");
@@ -252,7 +265,7 @@ describe("dream replay: admission", () => {
       .split("\n")
       .filter((l) => l.length > 0);
     writeFileSync(shard, `${[...lines].toReversed().join("\n")}\n`);
-    dream(fx.vault, { now: end(2) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     const last = admissions(fx).at(-1)!;
     expect(last.rebased).not.toBeNull();
     expect(last.rebased!.seen).toBeGreaterThan(0);
@@ -265,7 +278,7 @@ describe("dream replay: a clock behind the windows", () => {
     fx = makeDreamReplayFixture();
     fx.cover(dateOf(5));
     capture(fx.vault, "early", "tabs", 2);
-    const back = dream(fx.vault, { now: end(3) });
+    const back = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     expect(back.warnings.map((w) => w.code)).toContain("dream-replay-clock-behind");
     expect(admissions(fx)).toEqual([]);
     expect(fx.replayState().lastCovered).toBe(dateOf(5));
@@ -284,9 +297,11 @@ describe("dream replay: a clock behind the windows", () => {
         if (calls > 2) throw new Error("stopped inside the window");
       },
     };
-    expect(() => dream(fx!.vault, { now: end(6), safeguard })).toThrow("stopped inside the window");
+    expect(() =>
+      dream(fx!.vault, { platformDirsEnv: processDirsEnv(), now: end(6), safeguard }),
+    ).toThrow("stopped inside the window");
     expect(fx.replayState().open?.body.day).toBe(dateOf(6));
-    const back = dream(fx.vault, { now: end(4) });
+    const back = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(4) });
     expect(back.warnings.map((w) => w.code)).toContain("dream-replay-clock-behind");
     expect(admissions(fx).map((a) => a.day)).toEqual([dateOf(6)]);
     expect(fx.replayState().open?.body.day).toBe(dateOf(6));
@@ -297,17 +312,21 @@ describe("dream replay: a clock behind the windows", () => {
 describe("dream replay: the inputs of a window", () => {
   test("captures and applications are judged by time below the boundary; state is read as it is", () => {
     fx = makeDreamReplayFixture();
-    writePreference(fx.vault, {
-      slug: "rule",
-      topic: "rule-topic",
-      principle: "Keep the rule.",
-      created_at: at(0, 0),
-      unconfirmed_until: at(14, 0),
-      status: "confirmed",
-      confirmed_at: at(0, 0),
-      evidenced_by: [],
-      scope: "coding",
-    });
+    writePreference(
+      fx.vault,
+      {
+        slug: "rule",
+        topic: "rule-topic",
+        principle: "Keep the rule.",
+        created_at: at(0, 0),
+        unconfirmed_until: at(14, 0),
+        status: "confirmed",
+        confirmed_at: at(0, 0),
+        evidenced_by: [],
+        scope: "coding",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     for (const day of [1, 3]) {
       appendApplyEvidence(
         fx.vault,
@@ -317,12 +336,12 @@ describe("dream replay: the inputs of a window", () => {
           result: "applied",
           agent: "c",
         },
-        { now: new Date(at(day, 10)) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(at(day, 10)) },
       );
     }
     capture(fx.vault, "early", "tabs", 1);
     capture(fx.vault, "later", "tabs", 3);
-    dream(fx.vault, { now: end(0) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(0) });
     const boundary = admissions(fx).at(-1)!.positions;
     // A person's edit beyond the boundary.
     writePreference(
@@ -338,7 +357,7 @@ describe("dream replay: the inputs of a window", () => {
         evidenced_by: [],
         scope: "coding",
       },
-      { overwrite: true },
+      { platformDirsEnv: processDirsEnv(), overwrite: true },
     );
     capture(fx.vault, "beyond", "tabs", 1);
     const view = { token: "t", boundary, instant: end(2), effective: new Map<string, string>() };
@@ -367,14 +386,23 @@ describe("dream replay: the inputs of a window", () => {
     const f = makeDreamReplayFixture();
     fx = f;
     f.cover(dateOf(2));
-    dream(f.vault, { now: new Date(`${dateOf(3)}T12:00:00.000Z`) });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(3)}T12:00:00.000Z`),
+    });
     // A lone signal of the same day changes nothing when the day is evaluated again.
     capture(f.vault, "lone", "lone-topic", 3, { hour: 13 });
-    const repeat = dream(f.vault, { now: new Date(`${dateOf(3)}T18:00:00.000Z`) });
+    const repeat = dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(3)}T18:00:00.000Z`),
+    });
     expect(repeat.changed).toBe(false);
     expect(f.replayState().lastCovered).toBe(dateOf(3));
     // The next day reads it as already admitted, not as late.
-    dream(f.vault, { now: new Date(`${dateOf(4)}T12:00:00.000Z`) });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(4)}T12:00:00.000Z`),
+    });
     const day4 = admissions(f).filter((a) => a.day === dateOf(4));
     expect(day4).toHaveLength(1);
     expect(day4[0]!.late).toEqual([]);

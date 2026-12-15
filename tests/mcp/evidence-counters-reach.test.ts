@@ -32,22 +32,30 @@ beforeEach(() => {
       status: "confirmed",
       evidenced_by: [],
     },
-    { authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent" },
   );
-  appendApplyEvidence(env.vault, {
-    pref_id: "pref-tabs",
-    artifact: "[[notes/open]]",
-    agent: "claude",
-    result: "applied",
-  });
+  appendApplyEvidence(
+    env.vault,
+    {
+      pref_id: "pref-tabs",
+      artifact: "[[notes/open]]",
+      agent: "claude",
+      result: "applied",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   // Its note names a preference the store cannot resolve: judged private.
-  appendApplyEvidence(env.vault, {
-    pref_id: "pref-tabs",
-    artifact: "[[notes/work]]",
-    agent: "claude",
-    result: "applied",
-    note: "[[pref-unknown-private]]",
-  });
+  appendApplyEvidence(
+    env.vault,
+    {
+      pref_id: "pref-tabs",
+      artifact: "[[notes/work]]",
+      agent: "claude",
+      result: "applied",
+      note: "[[pref-unknown-private]]",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 });
 afterEach(() => env.cleanup());
 

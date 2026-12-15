@@ -992,7 +992,7 @@ function emitSignal(
   const sessionRef = sessionReference(payload);
   let result: ReturnType<typeof writeSignal>;
   try {
-    result = writeSignalFor(vault, payload, now, signal, sessionRef);
+    result = writeSignalFor(vault, payload, now, signal, sessionRef, opts.platformDirsEnv);
   } catch (err) {
     // A fail-open caller (the hook) counts the refused write and the
     // capture goes on; the signal is not created. Anyone else gets the
@@ -1012,25 +1012,30 @@ function writeSignalFor(
   now: Date,
   signal: SignalPayload,
   sessionRef: string,
+  platformDirsEnv: PlatformDirsEnv,
 ): ReturnType<typeof writeSignal> {
-  return writeSignal(vault, {
-    topic: signal.topic,
-    signal: signal.signal,
-    agent: signal.agent,
-    principle: signal.principle,
-    created_at: isoSecond(now),
-    date: isoDate(now),
-    slug: signal.topic,
-    ...(signal.scope ? { scope: signal.scope } : {}),
-    source: [`[[${sessionRef}]]`],
-    source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
-    dedup_hash: signal.dedupHash,
-    session_ref: sessionRef,
-    ...(signal.raw ? { raw: signal.raw } : {}),
-    // The host's facts: the session's working directory and its id
-    // (`record-origin.ts`); a payload without them stamps neither.
-    origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
-  });
+  return writeSignal(
+    vault,
+    {
+      topic: signal.topic,
+      signal: signal.signal,
+      agent: signal.agent,
+      principle: signal.principle,
+      created_at: isoSecond(now),
+      date: isoDate(now),
+      slug: signal.topic,
+      ...(signal.scope ? { scope: signal.scope } : {}),
+      source: [`[[${sessionRef}]]`],
+      source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
+      dedup_hash: signal.dedupHash,
+      session_ref: sessionRef,
+      ...(signal.raw ? { raw: signal.raw } : {}),
+      // The host's facts: the session's working directory and its id
+      // (`record-origin.ts`); a payload without them stamps neither.
+      origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
+    },
+    { platformDirsEnv },
+  );
 }
 
 function appendLifecycleLog(

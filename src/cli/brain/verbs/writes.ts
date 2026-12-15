@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   NOTE_REVERT_ACTION,
   NoteRevertError,
@@ -470,7 +471,9 @@ function printApply(
   digest: string,
   json: boolean,
 ): number {
-  const result = applyNoteRevert(vault, selector, digest, withDestructiveSnapshot);
+  const result = applyNoteRevert(vault, selector, digest, withDestructiveSnapshot, {
+    platformDirsEnv: processDirsEnv(),
+  });
   if (json) {
     okJson({
       snapshot: { ...result.snapshot },

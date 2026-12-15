@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,12 +68,14 @@ async function bootstrap(): Promise<void> {
 
 test("brain semantics-backfill --json prints a dry-run proposal plan", async () => {
   await bootstrap();
-  const old = writePreference(vault, basePref("old"));
+  const old = writePreference(vault, basePref("old"), { platformDirsEnv: processDirsEnv() });
   moveToRetired(vault, old.path, BRAIN_RETIRED_REASON.rebutted, {
     now: new Date("2026-06-01T00:00:00Z"),
     retired_by: "[[Brain/log/2026-06-01]]",
   });
-  writePreference(vault, basePref("new", { supersedes: "[[ret-old]]" }));
+  writePreference(vault, basePref("new", { supersedes: "[[ret-old]]" }), {
+    platformDirsEnv: processDirsEnv(),
+  });
 
   const result = await runCli(["brain", "semantics-backfill", "--vault", vault, "--json"], {
     env: { OPEN_SECOND_BRAIN_CONFIG: config },

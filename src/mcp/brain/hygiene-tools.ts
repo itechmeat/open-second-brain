@@ -457,6 +457,7 @@ async function toolBrainHygiene(
   // (`members-at-reach.ts`): a refused action is one entry of `errors`.
   const result = await applyHygienePlan(ctx.vault, plan, {
     dryRun,
+    platformDirsEnv: processDirsEnv(),
     agent: resolveAgentName(ctx.configPath ?? undefined),
     now,
     resolveDeviceId,

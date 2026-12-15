@@ -5,6 +5,7 @@
  * unswitched machine reads; the store side is what the same machine reads
  * once switched (injected here so the fixture stays identical).
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -38,19 +39,23 @@ function store(): ReadContext {
 }
 
 function writePref(slug: string, extra: Record<string, unknown> = {}): string {
-  return writePreference(env.vault, {
-    slug,
-    topic: slug,
-    principle: `principle ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-30T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-    confidence: "high",
-    scope: "writing",
-    ...extra,
-  }).path;
+  return writePreference(
+    env.vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-30T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+      confidence: "high",
+      scope: "writing",
+      ...extra,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
 }
 
 beforeEach(() => {
@@ -62,17 +67,21 @@ beforeEach(() => {
     now: new Date("2026-11-06T12:00:00Z"),
     retired_by: "[[operator]]",
   });
-  writeSignal(env.vault, {
-    topic: "facades",
-    signal: "positive",
-    agent: "claude",
-    principle: "Read through one facade",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "facades",
-    scope: "coding",
-    raw: "the user said so",
-  });
+  writeSignal(
+    env.vault,
+    {
+      topic: "facades",
+      signal: "positive",
+      agent: "claude",
+      principle: "Read through one facade",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "facades",
+      scope: "coding",
+      raw: "the user said so",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   writePinnedContext(env.vault, "first line");
   appendPinnedContext(env.vault, "second line");
   appendLogEvent(env.vault, {
@@ -87,7 +96,7 @@ beforeEach(() => {
   appendApplyEvidence(
     env.vault,
     { pref_id: "pref-alpha", artifact: "[[some-note]]", result: "applied", agent: "claude" },
-    { now: new Date("2026-11-06T10:02:00Z") },
+    { platformDirsEnv: processDirsEnv(), now: new Date("2026-11-06T10:02:00Z") },
   );
   recordQueryDemand(env.vault, { query: "salary negotiation", resultCount: 1 });
 });

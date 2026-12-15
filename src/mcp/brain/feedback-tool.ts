@@ -398,7 +398,10 @@ export async function toolBrainFeedback(
   // all land on the same scope.
   const defaultScope = loadFeedbackDefaultScopeSafe(vault);
   const effectiveScope = resolveEffectiveScope(scope, defaultScope);
-  const writeOpts = defaultScope !== undefined ? { defaultScope } : {};
+  const writeOpts = {
+    platformDirsEnv: processDirsEnv(),
+    ...(defaultScope !== undefined ? { defaultScope } : {}),
+  };
 
   // 1. Always write the signal to inbox/. Mirrors the CLI handler so the
   //    audit trail in `Brain/log/` and `inbox/processed/` stays consistent
@@ -512,6 +515,7 @@ export async function toolBrainFeedback(
         {
           ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
           ...(identity !== undefined ? { subject: identity } : {}),
+          platformDirsEnv: processDirsEnv(),
         },
       ),
     );

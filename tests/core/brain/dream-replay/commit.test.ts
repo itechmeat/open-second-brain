@@ -8,6 +8,7 @@
  * records of an uninterrupted pass, with one set of audit events and one
  * spend of each allowance.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
@@ -51,17 +52,21 @@ function busyBrain(): DreamReplayFixture {
   const human = { vault: f.vault, authority: "human" as const, agent: "test" };
   setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, "cross_topic.enabled", true);
   const pref = (slug: string, topic: string, principle: string, status = "confirmed") =>
-    writePreference(f.vault, {
-      slug,
-      topic,
-      principle,
-      created_at: at(0, 0),
-      unconfirmed_until: status === "confirmed" ? at(14, 0) : at(2, 12),
-      status: status as "confirmed" | "unconfirmed",
-      confirmed_at: status === "confirmed" ? at(0, 0) : null,
-      evidenced_by: [],
-      scope: "coding",
-    });
+    writePreference(
+      f.vault,
+      {
+        slug,
+        topic,
+        principle,
+        created_at: at(0, 0),
+        unconfirmed_until: status === "confirmed" ? at(14, 0) : at(2, 12),
+        status: status as "confirmed" | "unconfirmed",
+        confirmed_at: status === "confirmed" ? at(0, 0) : null,
+        evidenced_by: [],
+        scope: "coding",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   pref("alpha-one", "deps", ALPHA);
   pref("alpha-two", "packaging", ALPHA);
   pref("trial", "trial-topic", "Keep the trial rule.", "unconfirmed");
@@ -72,16 +77,20 @@ function busyBrain(): DreamReplayFixture {
     ["s2", "codex", 1],
     ["s3", "hermes", 2],
   ] as const) {
-    writeSignal(f.vault, {
-      topic: "tabs",
-      signal: "positive",
-      agent,
-      principle: "Follow the rule of tabs.",
-      created_at: at(day, 9),
-      date: dateOf(day),
-      slug,
-      scope: "coding",
-    });
+    writeSignal(
+      f.vault,
+      {
+        topic: "tabs",
+        signal: "positive",
+        agent,
+        principle: "Follow the rule of tabs.",
+        created_at: at(day, 9),
+        date: dateOf(day),
+        slug,
+        scope: "coding",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   for (const day of [1, 2, 3]) {
     appendApplyEvidence(
@@ -92,7 +101,7 @@ function busyBrain(): DreamReplayFixture {
         result: "applied",
         agent: "c",
       },
-      { now: new Date(at(day, 10)) },
+      { platformDirsEnv: processDirsEnv(), now: new Date(at(day, 10)) },
     );
   }
   return f;
@@ -160,9 +169,15 @@ describe("dream replay: a window is finished once", () => {
   test("a stop at any checkpoint, then a new pass, ends in the uninterrupted records", () => {
     const reference = busyBrain();
     const counter = stopping(Number.POSITIVE_INFINITY);
-    expect(outcomeOf(() => dream(reference.vault, { now: end(3), safeguard: counter }))).toBe(
-      "finished",
-    );
+    expect(
+      outcomeOf(() =>
+        dream(reference.vault, {
+          platformDirsEnv: processDirsEnv(),
+          now: end(3),
+          safeguard: counter,
+        }),
+      ),
+    ).toBe("finished");
     const expected = dumpStore(reference.storeRoot);
     const total = counter.calls();
     expect(total).toBeGreaterThan(10);
@@ -176,10 +191,12 @@ describe("dream replay: a window is finished once", () => {
       // fewer checkpoints would compare an uninterrupted pass and prove
       // nothing. A stop throws, except in the topic stage, which takes it.
       const trial = stopping(stopAt);
-      const outcome = outcomeOf(() => dream(f.vault, { now: end(3), safeguard: trial }));
+      const outcome = outcomeOf(() =>
+        dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3), safeguard: trial }),
+      );
       expect({ stopAt, reached: trial.calls() >= stopAt }).toEqual({ stopAt, reached: true });
       expect([`stopped at checkpoint ${stopAt}`, TOPICS_LEFT]).toContain(outcome);
-      dream(f.vault, { now: end(3) });
+      dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
       const difference = firstDreamHistoryDifference(expected, dumpStore(f.storeRoot));
       expect({ stopAt, difference }).toEqual({ stopAt, difference: null });
     }
@@ -197,11 +214,13 @@ describe("dream replay: a window is finished once", () => {
         stopNext = f.replayRecords().some((r) => r.kind === DREAM_WINDOW_PLAN_KIND);
       },
     };
-    expect(() => dream(f.vault, { now: end(3), safeguard: guard })).toThrow();
+    expect(() =>
+      dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3), safeguard: guard }),
+    ).toThrow();
     const plans = () => f.replayRecords().filter((r) => r.kind === DREAM_WINDOW_PLAN_KIND);
     expect(plans()).toHaveLength(1);
     const first = plans()[0]!;
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     // Window 1 has one plan, the same record; the later windows one each.
     const byWindow = new Map<string, number>();
     for (const plan of plans()) {
@@ -215,7 +234,7 @@ describe("dream replay: a window is finished once", () => {
   test("the budget spent inside a window ends the pass; the next pass applies the same plan", () => {
     // One fixture at a time: each points the process at its own store.
     const reference = busyBrain();
-    dream(reference.vault, { now: end(3) });
+    dream(reference.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     const expected = dumpStore(reference.storeRoot);
     const f = busyBrain();
     budget(f, 200);
@@ -230,13 +249,17 @@ describe("dream replay: a window is finished once", () => {
         if (calls === 5) clock.spend(300);
       },
     };
-    const stopped = dream(f.vault, { now: end(3), safeguard: slow });
+    const stopped = dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: end(3),
+      safeguard: slow,
+    });
     expect(stopped.warnings.map((w) => w.code)).toContain("dream-replay-budget");
     expect(stopped.windows?.behind).toBeGreaterThan(0);
     const open = f.replayState().open;
     expect(open).not.toBeNull();
     // The clock stands still, so the next pass cannot spend its budget.
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     expect(f.replayState().lastCovered).toBe(dateOf(3));
     expect(firstDreamHistoryDifference(expected, dumpStore(f.storeRoot))).toBeNull();
   });
@@ -248,6 +271,7 @@ describe("dream replay: a window is finished once", () => {
     // The end of the first window's stream takes longer than the budget.
     let spent = false;
     const result = dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
       now: end(3),
       onProgress: (event) => {
         if (!spent && event.stage === "finalize" && event.kind === "advanced") {
@@ -274,6 +298,7 @@ describe("dream replay: a window is finished once", () => {
     // The first window's apply takes longer than the budget: no window of
     // the pass finishes, and its stream has already left the scan.
     const result = dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
       now: end(3),
       onProgress: (event) => {
         events.push(event);
@@ -301,7 +326,7 @@ describe("dream replay: a window is finished once", () => {
     expect(events.filter((e) => e.kind === "finished")).toHaveLength(1);
     expect(events.at(-1)?.kind).toBe("finished");
     // The next pass finishes the window from the plan it froze.
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     expect(f.replayState().lastCovered).toBe(dateOf(3));
   });
 
@@ -309,20 +334,20 @@ describe("dream replay: a window is finished once", () => {
     const f = makeDreamReplayFixture();
     opened.push(f);
     f.cover(dateOf(0));
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     expect(snapshotEvents(f)).toBe(0);
     expect(f.replayState().lastCovered).toBe(dateOf(3));
   });
 
   test("a replay takes one snapshot however many windows change", () => {
     const f = busyBrain();
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     expect(snapshotEvents(f)).toBe(1);
   });
 
   test("a window after the snapshot names its workrun after itself, not the run id ladder", () => {
     const f = busyBrain();
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     const run = "dream-2026-04-04-235959";
     // Window 1 took the pass's snapshot and run id; windows 2 and 3 are named.
     expect(existsSync(workrunPath(f.vault, run))).toBe(true);
@@ -335,7 +360,11 @@ describe("dream replay: a window is finished once", () => {
     const f = busyBrain();
     const spy = spyOn(healRun, "runHealEnrichment");
     try {
-      dream(f.vault, { now: end(3), gates: { heal_enrich: true } });
+      dream(f.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: end(3),
+        gates: { heal_enrich: true },
+      });
       expect(spy).toHaveBeenCalledTimes(1);
     } finally {
       spy.mockRestore();
@@ -344,7 +373,7 @@ describe("dream replay: a window is finished once", () => {
 
   test("audit events carry the window and the effect, and none is written twice", () => {
     const f = busyBrain();
-    dream(f.vault, { now: end(3) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     const events = dumpRowsOf(dumpStore(f.storeRoot), "log-event")
       .map((row) => row.body["body"] as Record<string, unknown>)
       .filter((body) => typeof body["effect"] === "string");
@@ -383,7 +412,7 @@ describe("dream replay: a plan of another encoding", () => {
       frozen: null,
     });
     const stale = f.replayRecords().find((r) => r.kind === DREAM_WINDOW_PLAN_KIND)!;
-    dream(f.vault, { now: end(1) });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     const coverage = f
       .replayRecords()
       .find((r) => r.kind === "dream-coverage" && r.body["window"] === day)!;

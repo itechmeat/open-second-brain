@@ -4,6 +4,7 @@
  * shell wrappers can detect a Brain root without MCP.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -34,17 +35,21 @@ beforeEach(() => {
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
   mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
   mkdirSync(join(vault, "Brain", "log"), { recursive: true });
-  writePreference(vault, {
-    slug: "no-shouting",
-    topic: "no-shouting",
-    principle: "Do not use exclamation marks in docs.",
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: ["[[sig-2026-05-01-no-shouting]]"],
-    confidence_value: 0.9,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "no-shouting",
+      topic: "no-shouting",
+      principle: "Do not use exclamation marks in docs.",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: ["[[sig-2026-05-01-no-shouting]]"],
+      confidence_value: 0.9,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   writeFileSync(join(vault, "Brain", "inbox", "sig-sample.md"), "---\ntopic: sample\n---\n");
 });
 

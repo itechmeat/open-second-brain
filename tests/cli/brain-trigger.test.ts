@@ -8,6 +8,7 @@
  * suppressed summary, the usage string and the verb routing.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,7 +122,7 @@ function seedBurstMember(index: number): void {
       violated_count: 0,
       last_evidence_at: burstHour(index),
     },
-    { overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true },
   );
 }
 

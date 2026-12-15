@@ -4,6 +4,7 @@
  * so no persistent state mutates between invocations.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -48,7 +49,10 @@ afterEach(() => {
 
 describe("buildReviewCandidates", () => {
   test("returns a frozen report with all six top-level fields", async () => {
-    const r = await buildReviewCandidates(vault, { now: new Date("2026-05-27T12:00:00Z") });
+    const r = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-27T12:00:00Z"),
+    });
     expect(Object.isFrozen(r)).toBe(true);
     expect(Array.isArray(r.would_create)).toBe(true);
     expect(Array.isArray(r.would_promote)).toBe(true);
@@ -59,7 +63,10 @@ describe("buildReviewCandidates", () => {
   });
 
   test("returns empty arrays on a fresh-bootstrap vault", async () => {
-    const r = await buildReviewCandidates(vault, { now: new Date("2026-05-27T12:00:00Z") });
+    const r = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-27T12:00:00Z"),
+    });
     expect(r.would_create).toEqual([]);
     expect(r.would_promote).toEqual([]);
     expect(r.would_retire).toEqual([]);
@@ -69,7 +76,10 @@ describe("buildReviewCandidates", () => {
   });
 
   test("does NOT create a workrun file (dry-run path)", async () => {
-    await buildReviewCandidates(vault, { now: new Date("2026-05-27T12:00:00Z") });
+    await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-27T12:00:00Z"),
+    });
     const dir = dreamRunsDir(vault);
     if (existsSync(dir)) {
       const entries = readdirSync(dir);
@@ -78,13 +88,21 @@ describe("buildReviewCandidates", () => {
   });
 
   test("invoked twice in a row produces identical output (idempotent)", async () => {
-    const a = await buildReviewCandidates(vault, { now: new Date("2026-05-27T12:00:00Z") });
-    const b = await buildReviewCandidates(vault, { now: new Date("2026-05-27T12:00:00Z") });
+    const a = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-27T12:00:00Z"),
+    });
+    const b = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-27T12:00:00Z"),
+    });
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 
   test("a real pass refuses a preview filter by name", () => {
-    expect(() => dream(vault, { previewReadable: () => true })).toThrow(DreamPreviewReadableError);
+    expect(() =>
+      dream(vault, { platformDirsEnv: processDirsEnv(), previewReadable: () => true }),
+    ).toThrow(DreamPreviewReadableError);
   });
 });
 
@@ -98,20 +116,24 @@ const SEMANTIC = "keep source tidy with the code styler ahead of saving changes"
 const UNRELATED = "prefer tabs over spaces inside every makefile you touch";
 
 function seedPreference(slug: string, topic: string, principle: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle,
-    created_at: "2026-06-01T00:00:00Z",
-    confirmed_at: "2026-06-02T00:00:00Z",
-    unconfirmed_until: "2026-06-15T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: ["[[sig-1]]"],
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-06-02T00:00:00Z",
-    confidence: "low",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle,
+      created_at: "2026-06-01T00:00:00Z",
+      confirmed_at: "2026-06-02T00:00:00Z",
+      unconfirmed_until: "2026-06-15T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: ["[[sig-1]]"],
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-06-02T00:00:00Z",
+      confidence: "low",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function searchConfig(): ResolvedSearchConfig {
@@ -158,7 +180,7 @@ describe("buildReviewCandidates retire_siblings", () => {
     appendApplyEvidence(
       vault,
       { pref_id: "pref-old", artifact: "[[AA-artifact]]", result: "outdated", agent: "test-agent" },
-      { now: new Date("2026-06-09T12:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-09T12:00:00Z") },
     );
   });
 
@@ -176,7 +198,7 @@ describe("buildReviewCandidates retire_siblings", () => {
 
   test("with the key on, the lexical siblings are projected", async () => {
     process.env[FLAG_ENV] = "1";
-    const r = await buildReviewCandidates(vault, { now: NOW });
+    const r = await buildReviewCandidates(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
     expect(r.retire_siblings).toEqual([LEXICAL]);
     expect("retire_siblings_semantic" in r).toBe(false);
   });
@@ -193,7 +215,11 @@ describe("buildReviewCandidates retire_siblings", () => {
         semantic: [1, 0.3, 0, 0],
         unrelated: [1, 1, 0, 0],
       });
-      const r = await buildReviewCandidates(vault, { now: NOW, searchConfig: config });
+      const r = await buildReviewCandidates(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        searchConfig: config,
+      });
       expect(r.retire_siblings_semantic).toBe("used");
       // `paraphrase` stays lexical; `semantic` (cosine 0.958) joins by
       // embedding; `unrelated` (0.707) is below the 0.92 bar.
@@ -219,7 +245,11 @@ describe("buildReviewCandidates retire_siblings", () => {
       const config = searchConfig();
       await indexVault(config);
       await plant(config, { old: [1, 0, 0, 0], semantic: [1, 0.3, 0, 0] });
-      const r = await buildReviewCandidates(vault, { now: NOW, searchConfig: config });
+      const r = await buildReviewCandidates(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        searchConfig: config,
+      });
       expect(r.would_retire).toEqual([{ id: "ret-old", reason: "superseded-by-context" }]);
       expect("retire_siblings" in r).toBe(false);
       expect("retire_siblings_semantic" in r).toBe(false);
@@ -228,7 +258,11 @@ describe("buildReviewCandidates retire_siblings", () => {
 
   test("a missing index is reported by name and leaves the lexical list", async () => {
     process.env[FLAG_ENV] = "1";
-    const r = await buildReviewCandidates(vault, { now: NOW, searchConfig: searchConfig() });
+    const r = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      searchConfig: searchConfig(),
+    });
     expect(r.retire_siblings_semantic).toBe("index_missing");
     expect(r.retire_siblings).toEqual([LEXICAL]);
     expect("retire_siblings_semantic_detail" in r).toBe(false);
@@ -239,7 +273,11 @@ describe("buildReviewCandidates retire_siblings", () => {
     const config = searchConfig();
     mkdirSync(join(config.dbPath, ".."), { recursive: true });
     writeFileSync(config.dbPath, "not a database");
-    const r = await buildReviewCandidates(vault, { now: NOW, searchConfig: config });
+    const r = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      searchConfig: config,
+    });
     expect(r.retire_siblings_semantic).toBe("index_unavailable");
     expect(r.retire_siblings_semantic_detail).toBe("INDEX_UNREADABLE");
     expect(r.retire_siblings).toEqual([LEXICAL]);
@@ -252,22 +290,38 @@ describe("buildReviewCandidates retire_siblings", () => {
       process.env[FLAG_ENV] = "1";
       const config = searchConfig();
       await indexVault(config);
-      const r = await buildReviewCandidates(vault, { now: NOW, searchConfig: config });
+      const r = await buildReviewCandidates(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        searchConfig: config,
+      });
       expect(r.retire_siblings_semantic).toBe("not_embedded");
       expect(r.retire_siblings).toEqual([LEXICAL]);
     },
   );
 
   test("an explicit retireSiblingsEnabled decides over the default config", async () => {
-    const on = await buildReviewCandidates(vault, { now: NOW, retireSiblingsEnabled: true });
+    const on = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      retireSiblingsEnabled: true,
+    });
     expect(on.retire_siblings).toEqual([LEXICAL]);
     process.env[FLAG_ENV] = "1";
-    const off = await buildReviewCandidates(vault, { now: NOW, retireSiblingsEnabled: false });
+    const off = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      retireSiblingsEnabled: false,
+    });
     expect("retire_siblings" in off).toBe(false);
   });
 
   test("with the key off, both fields are absent", async () => {
-    const r = await buildReviewCandidates(vault, { now: NOW, searchConfig: searchConfig() });
+    const r = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      searchConfig: searchConfig(),
+    });
     expect("retire_siblings" in r).toBe(false);
     expect("retire_siblings_semantic" in r).toBe(false);
     expect(r.would_retire).toEqual([{ id: "ret-old", reason: "superseded-by-context" }]);

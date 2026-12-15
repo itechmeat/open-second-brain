@@ -259,6 +259,7 @@ export async function toolBrainDream(
     // nothing and see nothing for the whole pass.
     const stageOpts = {
       now,
+      platformDirsEnv: processDirsEnv(),
       safeguard: toolSafeguard(ctx, OPERATION.dream),
       ...configOpt,
       readable,
@@ -375,6 +376,7 @@ export async function toolBrainDream(
   // the run is byte-identical to before.
   if (expect !== null || strict) {
     const preview = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
       dryRun: true,
       safeguard,
       readable,
@@ -447,6 +449,7 @@ export async function toolBrainDream(
     };
     try {
       summary = dream(vault, {
+        platformDirsEnv: processDirsEnv(),
         dryRun,
         safeguard,
         readable,

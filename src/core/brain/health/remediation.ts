@@ -19,6 +19,7 @@
  */
 
 import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { join } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
@@ -89,6 +90,8 @@ export interface PlanRemediationOptions {
 export interface ApplyRemediationOptions {
   /** When true, compute the outcome but make no writes. */
   readonly dryRun: boolean;
+  /** Platform directories of the host, for the preference lock path. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface RemediationOutcome {
@@ -312,7 +315,11 @@ export function planRemediation(
  * Returns true when a write happened, false when the file is gone, the
  * hash was already correct, or the lock could not be acquired.
  */
-function restampContentHash(vault: string, slug: string): boolean {
+function restampContentHash(
+  vault: string,
+  slug: string,
+  platformDirsEnv: PlatformDirsEnv,
+): boolean {
   const path = preferencePath(vault, slug);
   // Store-only (task 2.10): the preference is the store's fold, the lock is
   // device-local, and the re-stamp is one record of the field.
@@ -320,7 +327,7 @@ function restampContentHash(vault: string, slug: string): boolean {
   if (!storeOnly && !existsSync(path)) return false;
   let handle: ReturnType<typeof acquireLockSync>;
   try {
-    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly));
+    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly, platformDirsEnv));
   } catch {
     return false; // contended - leave for a later run
   }
@@ -408,7 +415,7 @@ export function applyRemediation(
     }
     let didWrite = false;
     if (step.action === "restamp-content-hash") {
-      didWrite = restampContentHash(vault, step.target);
+      didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
     } else if (step.action === "harden-permissions") {
       didWrite = hardenPermissions(vault, step.target);
     }

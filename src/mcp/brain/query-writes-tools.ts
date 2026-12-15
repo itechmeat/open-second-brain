@@ -6,6 +6,7 @@
  * which preserves the public QUERY_TOOLS surface.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import {
   NoteRevertError,
   noteRevertDigest,

@@ -67,15 +67,19 @@ test("the archived tree is not walked or judged; the store and the cohort still 
   writeFileSync(join(log, "2026-05-25.md"), "# 2026-05-25\n\nCalled brain_digest for the week.\n");
   writeFileSync(join(log, "2026-05-26.dev-b.jsonl"), "not a record\n");
   // A store preference with a dead evidence link: a store finding.
-  writePreference(a.vault, {
-    slug: "archived-probe",
-    topic: "archived-probe",
-    principle: "rule",
-    created_at: "2026-05-14T10:00:00Z",
-    unconfirmed_until: "2026-05-28T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: ["[[sig-never-existed]]"],
-  });
+  writePreference(
+    a.vault,
+    {
+      slug: "archived-probe",
+      topic: "archived-probe",
+      principle: "rule",
+      created_at: "2026-05-14T10:00:00Z",
+      unconfirmed_until: "2026-05-28T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: ["[[sig-never-existed]]"],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   const result = runDoctor(a.vault, {
     protectToOwner: restrictToOwner,

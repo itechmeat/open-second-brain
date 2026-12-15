@@ -6,6 +6,7 @@
  * private partition removes the page without the store"; lead brief point
  * 5).
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -275,7 +276,7 @@ describe("a lost private partition, with no store handle", () => {
         expect(result?.status).toBe("error");
       } else {
         try {
-          dream(e.vault, { configPath: e.configPath });
+          dream(e.vault, { platformDirsEnv: processDirsEnv(), configPath: e.configPath });
         } catch {
           // The pass reports the store's refusal its own way.
         }
@@ -409,7 +410,7 @@ describe("a lost private partition, with no store handle", () => {
     dropPrivateIdentity(e.storeRoot);
     let thrown: unknown = null;
     try {
-      dream(null, { configPath: e.configPath });
+      dream(null, { platformDirsEnv: processDirsEnv(), configPath: e.configPath });
     } catch (err) {
       thrown = err;
     }

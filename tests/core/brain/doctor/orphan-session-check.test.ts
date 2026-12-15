@@ -61,18 +61,22 @@ afterEach(() => {
 });
 
 function writeObservation(sessionRef: string | undefined): string {
-  const result = writeSignal(vault, {
-    topic: "orphan-lane",
-    signal: "positive",
-    agent: "tester",
-    principle: "observations keep their provenance",
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug: "orphan-lane",
-    source_type: "session",
-    ...(sessionRef !== undefined ? { session_ref: sessionRef } : {}),
-    raw: "the observation body survives any repair",
-  });
+  const result = writeSignal(
+    vault,
+    {
+      topic: "orphan-lane",
+      signal: "positive",
+      agent: "tester",
+      principle: "observations keep their provenance",
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug: "orphan-lane",
+      source_type: "session",
+      ...(sessionRef !== undefined ? { session_ref: sessionRef } : {}),
+      raw: "the observation body survives any repair",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return result.path;
 }
 

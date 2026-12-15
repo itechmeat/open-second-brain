@@ -187,7 +187,11 @@ describe("ingest stamps the class", () => {
 describe("operator-authored CLI writes stay unmarked", () => {
   test("a note created under a claimed cli channel carries no class", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    const res = createNote(vault, { path: "Notes/ByHand.md", content: "operator words" });
+    const res = createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "Notes/ByHand.md",
+      content: "operator words",
+    });
     expect(res.created).toBe(true);
     const text = readFileSync(join(vault, "Notes/ByHand.md"), "utf8");
     expect(text).not.toContain(CONTENT_CLASS_FIELD);

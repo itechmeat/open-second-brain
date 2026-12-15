@@ -46,6 +46,7 @@
  *     `LANE_TASK`, so a fifth task is added in one place or not at all.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -784,24 +785,28 @@ describe("the relink arm is opt-in on the tool too", () => {
       "# Meeting\n\n- [[ent-people-ada-lovelace]] joined the review.\n",
       "utf8",
     );
-    writeSignal(vault, {
-      topic: "relink-surface",
-      signal: "positive",
-      agent: "tester",
-      principle: "the review concluded with five follow-ups",
-      created_at: now,
-      date: now.slice(0, 10),
-      slug: "relink-surface",
-      scope: "writing",
-      source: ["[[notes/meeting.md]]"],
-      // The pass's in-scope stamp: relink reads only server-derived
-      // sources, so the fixture signal is extraction-written.
-      source_type: "extracted",
-      dedup_hash: `relink-surface-${now}`,
-      // The placeholder Raw section: the shape a signal stored without a
-      // verbatim quote carries, and the line the relink rewrite can fill.
-      raw: "_(not provided)_",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "relink-surface",
+        signal: "positive",
+        agent: "tester",
+        principle: "the review concluded with five follow-ups",
+        created_at: now,
+        date: now.slice(0, 10),
+        slug: "relink-surface",
+        scope: "writing",
+        source: ["[[notes/meeting.md]]"],
+        // The pass's in-scope stamp: relink reads only server-derived
+        // sources, so the fixture signal is extraction-written.
+        source_type: "extracted",
+        dedup_hash: `relink-surface-${now}`,
+        // The placeholder Raw section: the shape a signal stored without a
+        // verbatim quote carries, and the line the relink rewrite can fill.
+        raw: "_(not provided)_",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const inbox = join(vault, "Brain", "inbox");
     const name = readdirSync(inbox).find((f) => f.startsWith("sig-") && f.endsWith(".md"));
     if (name === undefined) throw new Error("fixture signal was not written");

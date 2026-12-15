@@ -104,6 +104,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
           jaccard = parsed;
         }
         const res = detectTensionsInVault(vault, {
+          platformDirsEnv: processDirsEnv(),
           noteWalk: TENSION_NOTE_WALK,
           resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),

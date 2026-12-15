@@ -308,7 +308,7 @@ export function renderScopedBlock(
     block = readScopedRules(
       vault,
       { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
-      { maxChars, hostUnreadable: host.unreadable },
+      { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
     ).text;
   } catch {
     return "";

@@ -6,6 +6,7 @@
  * the public CONTEXT_TOOLS surface.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -421,7 +422,10 @@ export function readStandingBlock(vault: string): StandingBlock {
     // slot that the regenerate arm above already populates.
   }
   try {
-    const rules = readStandingRules(vault, { maxChars: resolveStandingRulesMaxChars(cfg) });
+    const rules = readStandingRules(vault, {
+      platformDirsEnv: processDirsEnv(),
+      maxChars: resolveStandingRulesMaxChars(cfg),
+    });
     if (rules === null) return NO_STANDING_BLOCK;
     return Object.freeze({ text: renderStandingRules(rules), rules });
   } catch (err) {
@@ -505,6 +509,7 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
   let rules: ScopedRules;
   try {
     rules = readScopedRules(ctx.vault, identity, {
+      platformDirsEnv: processDirsEnv(),
       maxChars: scopedRulesMaxChars(ctx.vault),
       hostUnreadable: host.unreadable,
     });

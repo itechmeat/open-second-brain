@@ -587,6 +587,7 @@ export async function toolBrainDeleteBySource(
   // An original the caller may not read at its reach is planned and
   // deleted exactly as an absent one: never confirmed, never removed.
   const baseOpts = {
+    platformDirsEnv: processDirsEnv(),
     includeOriginals,
     now,
     include: readableAtContextReach(ctx),

@@ -11,6 +11,7 @@
  */
 
 import type { TopicPlanningReport } from "../topics/planning.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
 import type { DreamQuarantinedEntry } from "./dream-plan.ts";
 import type { DreamOutcomeRegression } from "./dream-refresh.ts";
@@ -333,6 +334,8 @@ export interface ClosedQuestionsRun {
 }
 
 export interface DreamOptions {
+  /** Platform directories of the host, for preference and digest reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * The machine config whose brain store the topic planning and the view
    * render at the end of the pass use (absent: the process's own).

@@ -212,7 +212,7 @@ export function mirrorSignal(
   sharedVault: string,
   originVault: string,
   input: WriteSignalInput,
-  options: WriteSignalOptions = {},
+  options: WriteSignalOptions,
   configPath?: string | null,
 ): MirrorReport {
   const refused = mirrorRefusal(sharedVault, originVault, configPath ?? undefined);

@@ -277,7 +277,8 @@
         "core/brain/shared-namespace.ts",
         "core/brain/signal*.ts",
         "core/brain/standing-rules*.ts",
-        "core/brain/store-record-visibility.ts"
+        "core/brain/store-record-visibility.ts",
+        "core/brain/write-disposition.ts"
       ],
       "hypothesis": true,
       "allow": [
@@ -311,7 +312,6 @@
         "core/brain/write-batch*.ts",
         "core/brain/write-advisory.ts",
         "core/brain/write-path-advisory.ts",
-        "core/brain/write-disposition.ts",
         "core/brain/writeback-contract.ts",
         "core/brain/inline*.ts",
         "core/brain/marker-*.ts",
@@ -377,7 +377,6 @@
         "core/audit",
         "core/brain/notes",
         "core/brain/policy",
-        "core/brain/secrets",
         "core/claims",
         "core/egress",
         "core/fs",

@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import {
   appendApplyEvidence,
@@ -44,14 +45,18 @@ export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {
   }
 
   try {
-    const out = appendApplyEvidence(vault, {
-      pref_id: String(flags["pref"]),
-      artifact: String(flags["artifact"]),
-      result: resultStr,
-      agent,
-      ...(outcomeStr !== undefined ? { outcome: outcomeStr } : {}),
-      ...(flags["note"] ? { note: String(flags["note"]) } : {}),
-    });
+    const out = appendApplyEvidence(
+      vault,
+      {
+        pref_id: String(flags["pref"]),
+        artifact: String(flags["artifact"]),
+        result: resultStr,
+        agent,
+        ...(outcomeStr !== undefined ? { outcome: outcomeStr } : {}),
+        ...(flags["note"] ? { note: String(flags["note"]) } : {}),
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     if (flags["json"]) {
       okJson({ logged_at: out.logged_at, log_path: out.log_path });
     } else {

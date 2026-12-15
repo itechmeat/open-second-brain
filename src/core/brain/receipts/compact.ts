@@ -62,6 +62,7 @@
  */
 
 import { readFileSync, statSync } from "node:fs";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 import { isStoreOnly } from "../../store/store-only.ts";
 import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
@@ -235,8 +236,15 @@ export interface ReceiptCompactInput {
    * by the caller.
    */
   readonly resolveAgent: () => string;
+  /** Platform directories of the host, forwarded to the deny consult. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The permissions-document deny consult; supplied by the caller. */
-  readonly refuseDocumentDeny: (vault: string, lane: ReviewLane, subject: WriteSubject) => void;
+  readonly refuseDocumentDeny: (
+    vault: string,
+    lane: ReviewLane,
+    platformDirsEnv: PlatformDirsEnv,
+    subject: WriteSubject,
+  ) => void;
   /** The destructive-snapshot span the rewrites sit inside; supplied by the caller. */
   readonly withDestructiveSnapshot: <T>(
     vault: string,
@@ -646,6 +654,7 @@ export function compactReceiptLedgers(
   input.refuseDocumentDeny(
     vault,
     REVIEW_LANE.ingest,
+    input.platformDirsEnv,
     input.subject ?? { agent: input.resolveAgent(), via: "config" },
   );
 

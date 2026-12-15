@@ -12,6 +12,7 @@
  * local control proves the withheld records are there to plan over.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,15 +63,19 @@ function seedCluster(vault: string, topic: string): ReadonlyArray<string> {
   const now = Date.now();
   return AGENTS.map((agent, i) => {
     const at = new Date(now - (i + 1) * MINUTE_MS).toISOString();
-    return writeSignal(vault, {
-      topic,
-      signal: BRAIN_SIGNAL_SIGN.positive,
-      agent,
-      principle: `Always follow the ${topic} rule.`,
-      created_at: `${at.slice(0, 19)}Z`,
-      date: at.slice(0, 10),
-      slug: topic,
-    }).path;
+    return writeSignal(
+      vault,
+      {
+        topic,
+        signal: BRAIN_SIGNAL_SIGN.positive,
+        agent,
+        principle: `Always follow the ${topic} rule.`,
+        created_at: `${at.slice(0, 19)}Z`,
+        date: at.slice(0, 10),
+        slug: topic,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    ).path;
   });
 }
 

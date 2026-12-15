@@ -65,6 +65,7 @@
  * came from, which is strictly more than a `restore` op could carry.
  */
 
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import {
   collectPreferenceRows,
@@ -276,6 +277,8 @@ export interface PreferenceRestoreResult {
 }
 
 export interface RestorePreferencesOptions {
+  /** Platform directories of the host, for preference writes. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Identity recorded on the audit line and the edit-history entries. */
   readonly agent?: string;
   /** Clock for the audit timestamp; defaults to wall-clock. */
@@ -577,7 +580,7 @@ function reasonForCollision(kind: BrainCollisionError["kind"]): PreferenceRestor
 export function restorePreferences(
   vault: string,
   rows: ReadonlyArray<unknown>,
-  opts: RestorePreferencesOptions = {},
+  opts: RestorePreferencesOptions,
 ): PreferenceRestoreResult {
   const agent = opts.agent?.trim() ? opts.agent.trim() : DEFAULT_RESTORE_AGENT;
   // One clock for both opt-in sinks: the edit-history entry and the audit
@@ -635,7 +638,7 @@ export function restorePreferences(
         vault,
         effective,
         [noRevisionRewind(effective.revision ?? 0)],
-        { overwrite: true },
+        { overwrite: true, platformDirsEnv: opts.platformDirsEnv },
         { agent, ...clock },
         { agent, reason: auditReason, ...clock },
       );

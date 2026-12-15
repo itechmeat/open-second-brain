@@ -9,6 +9,7 @@
  * by an operator typing the command.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,19 +59,23 @@ function signalPath(): string {
 function writeOrphan(): void {
   // The canonical writer, so the doctor's own record check parses the
   // fixture cleanly and the only finding in play is the orphan itself.
-  writeSignal(vault, {
-    topic: FIXTURE_SLUG,
-    signal: "positive",
-    agent: "tester",
-    principle: "observations keep their provenance",
-    created_at: "2026-06-01T00:00:00Z",
-    date: FIXTURE_DATE,
-    slug: FIXTURE_SLUG,
-    source_type: "session",
-    source: ["[[session:sess-gone#turn-1]]"],
-    session_ref: "session:sess-gone#turn-1",
-    raw: "the observation body",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: FIXTURE_SLUG,
+      signal: "positive",
+      agent: "tester",
+      principle: "observations keep their provenance",
+      created_at: "2026-06-01T00:00:00Z",
+      date: FIXTURE_DATE,
+      slug: FIXTURE_SLUG,
+      source_type: "session",
+      source: ["[[session:sess-gone#turn-1]]"],
+      session_ref: "session:sess-gone#turn-1",
+      raw: "the observation body",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 const env = () => ({ OPEN_SECOND_BRAIN_CONFIG: config });

@@ -12,6 +12,7 @@
  * module owns the vocabularies, the key normaliser and the reader.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { join, posix } from "node:path";
 
 import { listLaneFiles } from "../store/lane-pages.ts";
@@ -141,6 +142,8 @@ export interface ScopedRules {
 }
 
 export interface ReadScopedRulesOptions {
+  /** Platform directories of the host, for the legacy archive path. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Character cap over the per-file sections; the header and the notices
    * ride on top (see {@link SCOPED_RULES_NOTICE_RESERVE}).
@@ -169,7 +172,7 @@ interface MatchedFile {
 export function readScopedRules(
   vault: string,
   identity: ScopedRuleIdentity,
-  opts: ReadScopedRulesOptions = {},
+  opts: ReadScopedRulesOptions,
 ): ScopedRules {
   const matched: MatchedFile[] = [];
   SCOPED_RULE_AXES.forEach((axis, priority) => {
@@ -179,7 +182,12 @@ export function readScopedRules(
     const key = value === null ? null : scopedRuleKey(value);
     if (key === null) return;
     const path = posix.join(BRAIN_ROOT_REL, BRAIN_SCOPED_RULES_DIR, axis, `${key}.md`);
-    const body = readRuleBody(vault, () => brainScopedRulePath(vault, axis, key), path);
+    const body = readRuleBody(
+      vault,
+      () => brainScopedRulePath(vault, axis, key),
+      path,
+      opts.platformDirsEnv,
+    );
     if (body === null) return;
     const heading = `### ${SCOPED_RULE_AXIS_LABEL[axis]}: ${key}`;
     matched.push({
@@ -254,11 +262,16 @@ function isTruncated(
  * (with the absolute path in its message) for a file or axis folder that
  * is a symlink leaving the vault, and that is one more per-file failure.
  */
-function readRuleBody(vault: string, absPath: () => string, relPath: string): string | null {
+function readRuleBody(
+  vault: string,
+  absPath: () => string,
+  relPath: string,
+  platformDirsEnv: PlatformDirsEnv,
+): string | null {
   let raw: string;
   try {
     // The store's entry on a switched machine (`readOperatorRuleFile`).
-    raw = readOperatorRuleFile(vault, absPath());
+    raw = readOperatorRuleFile(vault, absPath(), platformDirsEnv);
   } catch (err) {
     const code = errorCode(err);
     if (code === "ENOENT") return null;

@@ -38,6 +38,7 @@ import { loadVaultMap, resolveTokens } from "./role-tokens.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { renderStub } from "../notes/stub-render.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -217,7 +218,7 @@ export function importVaultGraph(
   // is shape-guarded per entry below, so the element type is `unknown`
   // rather than a structural promise the runtime does not enforce.
   graph: { nodes?: ReadonlyArray<unknown> },
-  opts: { mode?: GraphImportMode } = {},
+  opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode },
 ): GraphImportResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -230,7 +231,7 @@ export function importVaultGraph(
     rejected: [],
   };
 
-  const vaultMap = loadVaultMap(vault);
+  const vaultMap = loadVaultMap(vault, opts.platformDirsEnv);
   // Guard the container shape: a non-array `nodes` (string, object, scalar)
   // from untrusted JSON would otherwise throw or mis-iterate. Per-entry
   // validation below still rejects each malformed element.

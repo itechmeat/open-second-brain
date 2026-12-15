@@ -8,6 +8,7 @@
  * same plan byte for byte.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,23 +43,27 @@ afterEach(() => {
 
 function seedCluster(topic: string): void {
   for (const i of [1, 2, 3]) {
-    writeSignal(vault, {
-      topic,
-      signal: "positive",
-      agent: "claude",
-      principle: `Rule for ${topic}.`,
-      created_at: "2026-06-01T10:00:00Z",
-      date: "2026-06-01",
-      slug: `${topic}-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic,
+        signal: "positive",
+        agent: "claude",
+        principle: `Rule for ${topic}.`,
+        created_at: "2026-06-01T10:00:00Z",
+        date: "2026-06-01",
+        slug: `${topic}-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 }
 
 describe("stageDream", () => {
   test("persists a complete bundle and mutates nothing", () => {
     seedCluster("stage-rules");
-    const bundle = stageDream(vault, { now: NOW });
+    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
 
     const dir = join(vault, "Brain", "dream", "staged", bundle.runId);
     expect(existsSync(join(dir, "manifest.json"))).toBe(true);
@@ -93,16 +98,22 @@ describe("stageDream", () => {
 
   test("the plan projection is stable across two stages of an unchanged vault", () => {
     seedCluster("stable-topic");
-    const first = stageDream(vault, { now: new Date("2026-06-05T12:00:00Z") });
-    const second = stageDream(vault, { now: new Date("2026-06-05T13:30:00Z") });
+    const first = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-06-05T12:00:00Z"),
+    });
+    const second = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-06-05T13:30:00Z"),
+    });
     expect(JSON.stringify(first.plan)).toBe(JSON.stringify(second.plan));
     expect(first.runId).not.toBe(second.runId);
   });
 
   test("listDreamBundles surfaces staged bundles newest-first", () => {
     seedCluster("list-topic");
-    stageDream(vault, { now: new Date("2026-06-05T12:00:00Z") });
-    stageDream(vault, { now: new Date("2026-06-05T12:05:00Z") });
+    stageDream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-05T12:00:00Z") });
+    stageDream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-05T12:05:00Z") });
     const bundles = listDreamBundles(vault);
     expect(bundles).toHaveLength(2);
     expect(bundles[0]!.status).toBe("staged");
@@ -110,7 +121,7 @@ describe("stageDream", () => {
   });
 
   test("an empty vault stages an empty plan without error", () => {
-    const bundle = stageDream(vault, { now: NOW });
+    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
     expect(bundle.plan.changed).toBe(false);
     expect(bundle.plan.new_unconfirmed).toEqual([]);
   });

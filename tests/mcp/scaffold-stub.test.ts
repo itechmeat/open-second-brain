@@ -25,7 +25,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import {
   DANGLING_SCAN,
   DANGLING_SCAN_DEFAULT_LIMIT,
-} from "../../src/core/brain/notes/scaffold-stub.ts";
+} from "../../src/core/search/dangling-targets.ts";
 import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";

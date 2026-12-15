@@ -23,6 +23,7 @@
  * receipt, not the carrier.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import type { DigestCut } from "../../src/core/agent-context/digest-cut-note.ts";
 import {
   brainStandingRulesPath,
@@ -135,7 +136,7 @@ export function renderStandingBlock(
     );
   } else {
     try {
-      const rules = readStandingRules(vault, { maxChars });
+      const rules = readStandingRules(vault, { platformDirsEnv: processDirsEnv(), maxChars });
       if (rules === null) return "";
       block = renderStandingRules(rules);
     } catch (err) {

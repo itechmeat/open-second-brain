@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,20 +50,24 @@ describe("computeVerificationDelta", () => {
   });
 
   test("confirmed: pref exists with applied_count > 0", () => {
-    writePreference(vault, {
-      slug: "test-rule",
-      topic: "test-topic",
-      principle: "limit X to 10",
-      created_at: "2026-05-20T00:00:00Z",
-      confirmed_at: "2026-05-21T00:00:00Z",
-      unconfirmed_until: "2026-06-03T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-1]]"],
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-05-22T00:00:00Z",
-      confidence: "high",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "test-rule",
+        topic: "test-topic",
+        principle: "limit X to 10",
+        created_at: "2026-05-20T00:00:00Z",
+        confirmed_at: "2026-05-21T00:00:00Z",
+        unconfirmed_until: "2026-06-03T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-1]]"],
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-05-22T00:00:00Z",
+        confidence: "high",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-test-rule"] }));
     expect(r.summary.confirmed).toBe(1);
@@ -73,20 +78,24 @@ describe("computeVerificationDelta", () => {
   });
 
   test("drift: pref exists with applied_count == 0", () => {
-    writePreference(vault, {
-      slug: "no-evidence",
-      topic: "topic-2",
-      principle: "limit Y to 5",
-      created_at: "2026-05-20T00:00:00Z",
-      confirmed_at: "2026-05-21T00:00:00Z",
-      unconfirmed_until: "2026-06-03T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-2]]"],
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "no-evidence",
+        topic: "topic-2",
+        principle: "limit Y to 5",
+        created_at: "2026-05-20T00:00:00Z",
+        confirmed_at: "2026-05-21T00:00:00Z",
+        unconfirmed_until: "2026-06-03T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-2]]"],
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-no-evidence"] }));
     expect(r.summary.drift).toBe(1);
@@ -101,34 +110,42 @@ describe("computeVerificationDelta", () => {
   });
 
   test("mixed scenarios produce distinct counts", () => {
-    writePreference(vault, {
-      slug: "good",
-      topic: "t1",
-      principle: "limit A to 100",
-      created_at: "2026-05-20T00:00:00Z",
-      confirmed_at: "2026-05-21T00:00:00Z",
-      unconfirmed_until: "2026-06-03T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-good]]"],
-      applied_count: 5,
-      violated_count: 0,
-      last_evidence_at: "2026-05-22T00:00:00Z",
-      confidence: "high",
-    });
-    writePreference(vault, {
-      slug: "drifty",
-      topic: "t2",
-      principle: "limit B to 50",
-      created_at: "2026-05-20T00:00:00Z",
-      confirmed_at: "2026-05-21T00:00:00Z",
-      unconfirmed_until: "2026-06-03T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-drifty]]"],
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "good",
+        topic: "t1",
+        principle: "limit A to 100",
+        created_at: "2026-05-20T00:00:00Z",
+        confirmed_at: "2026-05-21T00:00:00Z",
+        unconfirmed_until: "2026-06-03T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-good]]"],
+        applied_count: 5,
+        violated_count: 0,
+        last_evidence_at: "2026-05-22T00:00:00Z",
+        confidence: "high",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "drifty",
+        topic: "t2",
+        principle: "limit B to 50",
+        created_at: "2026-05-20T00:00:00Z",
+        confirmed_at: "2026-05-21T00:00:00Z",
+        unconfirmed_until: "2026-06-03T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-drifty]]"],
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const r = computeVerificationDelta(
       vault,
@@ -144,15 +161,19 @@ describe("computeVerificationDelta", () => {
 
 describe("computeVerificationDelta - regression + path contract", () => {
   test("regression: dream cited as confirmed but on-disk status is unconfirmed", () => {
-    writePreference(vault, {
-      slug: "claim-mismatch",
-      topic: "claim-mismatch",
-      principle: "limit Z to 10",
-      created_at: "2026-05-20T00:00:00Z",
-      unconfirmed_until: "2026-06-03T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-z]]"],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "claim-mismatch",
+        topic: "claim-mismatch",
+        principle: "limit Z to 10",
+        created_at: "2026-05-20T00:00:00Z",
+        unconfirmed_until: "2026-06-03T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-z]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-claim-mismatch"] }));
     expect(r.summary.drift).toBe(1);
     expect(r.entries[0]?.state).toBe("drift");
@@ -160,18 +181,22 @@ describe("computeVerificationDelta - regression + path contract", () => {
   });
 
   test("entries carry vault-relative paths (no absolute host paths leak)", () => {
-    writePreference(vault, {
-      slug: "path-shape",
-      topic: "path-shape",
-      principle: "limit P to 5",
-      created_at: "2026-05-20T00:00:00Z",
-      confirmed_at: "2026-05-21T00:00:00Z",
-      unconfirmed_until: "2026-06-03T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-p]]"],
-      applied_count: 1,
-      last_evidence_at: "2026-05-22T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "path-shape",
+        topic: "path-shape",
+        principle: "limit P to 5",
+        created_at: "2026-05-20T00:00:00Z",
+        confirmed_at: "2026-05-21T00:00:00Z",
+        unconfirmed_until: "2026-06-03T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-p]]"],
+        applied_count: 1,
+        last_evidence_at: "2026-05-22T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-path-shape"] }));
     const path = r.entries[0]?.path ?? "";
     // Vault-relative path: starts with `Brain/preferences/`, never

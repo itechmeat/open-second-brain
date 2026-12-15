@@ -8,6 +8,7 @@
  * re-read per receipt, and every log event and topic assignment was its own
  * synced write: on a real store the pass ran for most of an hour.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 
 import { dream } from "../../../src/core/brain/dream.ts";
@@ -162,7 +163,7 @@ test("a pass that changes many entities reads the events stream a bounded number
   );
   let summary: ReturnType<typeof dream>;
   try {
-    summary = dream(a.vault, { now: NOW });
+    summary = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
   } finally {
     readSpy.mockRestore();
     appendSpy.mockRestore();
@@ -214,14 +215,16 @@ test("a pass past its deadline stops between retires, keeps them, and the next p
     },
   });
   try {
-    expect(() => dream(a.vault, { now: NOW, safeguard: guard })).toThrow(SafeguardTimeoutError);
+    expect(() =>
+      dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard }),
+    ).toThrow(SafeguardTimeoutError);
   } finally {
     appendSpy.mockRestore();
   }
   // Stopped right after the first retire (before: every retire landed,
   // and only then did the pass look at its deadline).
   expect(retiredWrites).toBe(1);
-  const next = dream(a.vault, { now: NOW });
+  const next = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
   expect(next.retired.length).toBe(STALE - 1);
   expect(next.topics?.report.status).toBe("planned");
 });
@@ -248,7 +251,7 @@ test("a migrated history whose records name no project groups by theme into a to
   const store = a.store();
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
-  const topics = dream(a.vault, { now: NOW }).topics;
+  const topics = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW }).topics;
   expect(topics?.report.status).toBe("planned");
   if (topics?.report.status !== "planned") return;
   // No project is no obstacle: the six notes of six days (six sessions)
@@ -276,7 +279,7 @@ test("the retire evidence gate reads the loop's snapshot, not the loader once pe
   });
   let summary: ReturnType<typeof dream>;
   try {
-    summary = dream(a.vault, { now: NOW });
+    summary = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
   } finally {
     readSpy.mockRestore();
   }
@@ -314,7 +317,9 @@ test("a pass stopped between rewrites keeps the confidence receipt of each rewri
     },
   });
   try {
-    expect(() => dream(a.vault, { now: NOW, safeguard: guard })).toThrow(SafeguardTimeoutError);
+    expect(() =>
+      dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard }),
+    ).toThrow(SafeguardTimeoutError);
   } finally {
     appendSpy.mockRestore();
   }
@@ -358,7 +363,7 @@ test("a removal that lands while the retire loop runs is not undone by a later r
   });
   let summary: ReturnType<typeof dream>;
   try {
-    summary = dream(a.vault, { now: NOW });
+    summary = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
   } finally {
     appendSpy.mockRestore();
   }

@@ -271,7 +271,7 @@ describe("the dream pass runs behind the gate, not beside it", () => {
     // before updating: with that one template line removed, this branch
     // reproduces the previous literal exactly.
     seedSignal("tidy");
-    dream(vault, { now: NOW, agentName: "tester" });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "tester" });
     expect(dreamOutputDigest(join(vault, "Brain"))).toBe(
       "044a18bcd0538c768e0c5d98e071125683805ceb6579f2acbadc96916a126210",
     );
@@ -283,7 +283,11 @@ describe("the dream pass runs behind the gate, not beside it", () => {
     // crashed pass is reconstructed from, and moving the snapshot onto
     // the gate moved the point at which the journal opens.
     seedSignal("tidy");
-    const summary = dream(vault, { now: NOW, agentName: "tester" });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "tester",
+    });
     const journal = readFileSync(dreamWorkrunPath(vault, summary.run_id), "utf8")
       .split("\n")
       .filter((line) => line.trim().length > 0)
@@ -303,7 +307,11 @@ describe("the dream pass runs behind the gate, not beside it", () => {
 
   test("the archive still carries the dream run id, not a second id of its own", () => {
     seedSignal("tidy");
-    const summary = dream(vault, { now: NOW, agentName: "tester" });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "tester",
+    });
     const ids = listSnapshots(vault).snapshots.map((s) => s.run_id);
     expect(ids).toContain(summary.run_id);
     // Exactly one archive per run. A gate that minted its own id beside
@@ -319,13 +327,22 @@ describe("the dream pass runs behind the gate, not beside it", () => {
     mkdirSync(dirname(taken), { recursive: true });
     writeFileSync(taken, "", "utf8");
 
-    const summary = dream(vault, { now: NOW, agentName: "tester" });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "tester",
+    });
     expect(summary.run_id).toBe(`${BRAIN_SNAPSHOT_REASON.dream}-2026-06-01-000000-2`);
   });
 
   test("a dry run still takes no snapshot at all", () => {
     seedSignal("tidy");
-    dream(vault, { now: NOW, dryRun: true, agentName: "tester" });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      dryRun: true,
+      agentName: "tester",
+    });
     expect(listSnapshots(vault).snapshots).toEqual([]);
   });
 });
@@ -400,6 +417,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
   test("without --include-originals the archive really does cover the deletion", () => {
     seedSource();
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
     });
@@ -411,6 +429,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
   test("with --include-originals it names the bytes no archive holds", () => {
     seedSource();
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
       now: NOW,
@@ -428,6 +447,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
   test("a dry run promises nothing, because it destroys nothing", () => {
     seedSource();
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       includeOriginals: true,
     });
     expect(plan.recoverability.state).toBe(RECOVERABILITY_STATE.nothingAtRisk);
@@ -436,6 +456,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
 
   test("a confirmed run with no work reports nothing at risk, not a lost archive", () => {
     const plan = deleteBySource(vault, "imports/absent.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
     });

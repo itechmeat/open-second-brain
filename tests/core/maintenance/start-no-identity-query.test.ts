@@ -82,15 +82,19 @@ beforeEach(() => {
   forgetMachineStateCache();
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath });
-  writeSignal(vault, {
-    topic: "legacy",
-    signal: "positive",
-    agent: "@a",
-    principle: "A legacy signal to migrate",
-    created_at: "2026-11-17T09:00:00.000Z",
-    date: "2026-11-17",
-    slug: "legacy-signal",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "legacy",
+      signal: "positive",
+      agent: "@a",
+      principle: "A legacy signal to migrate",
+      created_at: "2026-11-17T09:00:00.000Z",
+      date: "2026-11-17",
+      slug: "legacy-signal",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 });
 
 afterEach(async () => {

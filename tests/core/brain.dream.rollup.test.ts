@@ -6,6 +6,7 @@
  * not re-fire.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,20 +42,24 @@ afterEach(() => {
 });
 
 function seedPref(slug: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule ${slug}`,
-    created_at: "2026-04-01T00:00:00Z",
-    unconfirmed_until: "2026-04-15T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    confirmed_at: "2026-04-05T00:00:00Z",
-    applied_count: 3,
-    violated_count: 0,
-    last_evidence_at: "2026-05-10T00:00:00Z",
-    confidence: "medium",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule ${slug}`,
+      created_at: "2026-04-01T00:00:00Z",
+      unconfirmed_until: "2026-04-15T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      confirmed_at: "2026-04-05T00:00:00Z",
+      applied_count: 3,
+      violated_count: 0,
+      last_evidence_at: "2026-05-10T00:00:00Z",
+      confidence: "medium",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function setRollupThreshold(fact: number): void {
@@ -71,17 +76,24 @@ test("below threshold the dream output carries no rollup and writes no ledger", 
   seedPref("beta");
   // A signal cluster to force an ordinary changed run.
   for (const n of ["s1", "s2", "s3"]) {
-    writeSignal(vault, {
-      topic: "capture-style",
-      signal: "positive",
-      agent: "claude",
-      principle: "Prefer terse capture",
-      created_at: "2026-05-14T10:00:00Z",
-      date: "2026-05-14",
-      slug: n,
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "capture-style",
+        signal: "positive",
+        agent: "claude",
+        principle: "Prefer terse capture",
+        created_at: "2026-05-14T10:00:00Z",
+        date: "2026-05-14",
+        slug: n,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
-  const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+  const res = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-05-14T20:00:00Z"),
+  });
   expect(res.changed).toBe(true);
   expect(res.rollups).toHaveLength(0);
   expect(existsSync(rollupLedgerPath(vault))).toBe(false);
@@ -91,7 +103,10 @@ test("below threshold the dream output carries no rollup and writes no ledger", 
 });
 
 test("a no-op run stays a no-op with the ladder wired in", () => {
-  const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+  const res = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-05-14T20:00:00Z"),
+  });
   expect(res.changed).toBe(false);
   expect(res.rollups).toHaveLength(0);
   expect(existsSync(rollupLedgerPath(vault))).toBe(false);
@@ -102,7 +117,7 @@ test("a colliding-second rerun rebuilds the rollup so target_path matches the co
   seedPref("alpha");
   seedPref("beta");
   const now = new Date("2026-05-14T20:00:00Z");
-  const first = dream(vault, { now });
+  const first = dream(vault, { platformDirsEnv: processDirsEnv(), now });
   expect(first.rollups).toHaveLength(1);
   expect(first.rollups[0]!.envelope.target_path).toContain(first.run_id);
 
@@ -110,7 +125,7 @@ test("a colliding-second rerun rebuilds the rollup so target_path matches the co
   // uses the identical `now`, so its run id collides and is corrected.
   seedPref("gamma");
   seedPref("delta");
-  const second = dream(vault, { now });
+  const second = dream(vault, { platformDirsEnv: processDirsEnv(), now });
 
   expect(second.run_id).toBe(`${first.run_id}-2`);
   expect(second.rollups).toHaveLength(1);
@@ -126,7 +141,10 @@ test("reaching the threshold fires one rollup envelope and records the reset", (
   setRollupThreshold(2);
   seedPref("alpha");
   seedPref("beta");
-  const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+  const res = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-05-14T20:00:00Z"),
+  });
   expect(res.changed).toBe(true);
   expect(res.rollups).toHaveLength(1);
   const entry = res.rollups[0]!;
@@ -140,6 +158,9 @@ test("reaching the threshold fires one rollup envelope and records the reset", (
   expect(log).toContain("rollups");
 
   // Rerun: the counter is consumed, so the rollup does not re-fire.
-  const again = dream(vault, { now: new Date("2026-05-15T20:00:00Z") });
+  const again = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-05-15T20:00:00Z"),
+  });
   expect(again.rollups).toHaveLength(0);
 });

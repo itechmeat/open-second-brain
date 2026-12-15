@@ -14,7 +14,7 @@ import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { Database } from "bun:sqlite";
 
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
-import { claimNoteWriteRefresh } from "../../../src/core/brain/notes/index-refresh.ts";
+import { claimNoteWriteRefresh } from "../../../src/core/search/post-write-refresh.ts";
 import { indexBehindCount, indexVault } from "../../../src/core/search/indexer.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
 import {
@@ -275,18 +275,21 @@ test("an in-process note write invalidates the served behind count inside the wi
   // the claim's detached child is not what retires the memo, the write
   // is.
   const memoOne = createNote(vault, {
+    platformDirsEnv: processDirsEnv(),
     path: "notes/memo-one.md",
     content: "# Memo one\n\nwritten after the measurement.\n",
   });
   expect(memoOne.outcome).toBe("created");
   await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
   const memoTwo = createNote(vault, {
+    platformDirsEnv: processDirsEnv(),
     path: "notes/memo-two.md",
     content: "# Memo two\n\nwritten after the measurement.\n",
   });
   expect(memoTwo.outcome).toBe("created");
   await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
   const memoThree = createNote(vault, {
+    platformDirsEnv: processDirsEnv(),
     path: "notes/memo-three.md",
     content: "# Memo three\n\nwritten after the measurement.\n",
   });

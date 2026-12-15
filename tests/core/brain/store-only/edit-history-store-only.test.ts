@@ -6,6 +6,7 @@
  * gives way to the store identity check. Unswitched, the sidecar shard
  * and the guard stay.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -57,8 +58,8 @@ describe("edit history once switched", () => {
     env = makeStoreEnv("o2b-wp7a-edit-history-", { dualWrite: false });
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
-    expect(appendEditHistory(env.vault, "alpha", [ENTRY])).toBe(1);
-    expect(appendEditHistory(env.vault, "alpha", [ENTRY, ENTRY])).toBe(0);
+    expect(appendEditHistory(env.vault, "alpha", [ENTRY], processDirsEnv())).toBe(1);
+    expect(appendEditHistory(env.vault, "alpha", [ENTRY, ENTRY], processDirsEnv())).toBe(0);
     expect(rows(env)).toEqual([{ slug: "alpha", entry: ENTRY }]);
     expect(readEditHistory(env.vault, "alpha")).toEqual([ENTRY]);
     expect(readEditHistory(env.vault, "beta")).toEqual([]);
@@ -70,9 +71,11 @@ describe("edit history once switched", () => {
     env = makeStoreEnv("o2b-wp7a-edit-history-guard-", { dualWrite: false });
     switchDevice(env.storeRoot);
     markVault(env.vault, "vault-a");
-    expect(appendEditHistory(env.vault, "alpha", [ENTRY])).toBe(1);
+    expect(appendEditHistory(env.vault, "alpha", [ENTRY], processDirsEnv())).toBe(1);
     markVault(env.vault, "vault-b");
-    expect(appendEditHistory(env.vault, "alpha", [{ ...ENTRY, revision: 3 }])).toBe(1);
+    expect(
+      appendEditHistory(env.vault, "alpha", [{ ...ENTRY, revision: 3 }], processDirsEnv()),
+    ).toBe(1);
     expect(rows(env)).toHaveLength(2);
   });
 });
@@ -81,10 +84,12 @@ describe("edit history on an unswitched machine", () => {
   test("keeps the sidecar shard and the vault identity guard", () => {
     env = makeStoreEnv("o2b-wp7a-edit-history-legacy-", { dualWrite: false });
     markVault(env.vault, "vault-a");
-    expect(appendEditHistory(env.vault, "alpha", [ENTRY])).toBe(1);
+    expect(appendEditHistory(env.vault, "alpha", [ENTRY], processDirsEnv())).toBe(1);
     expect(existsSync(preferenceHistoryPath(env.vault, "alpha"))).toBe(true);
     expect(rows(env)).toEqual([]);
     markVault(env.vault, "vault-b");
-    expect(() => appendEditHistory(env!.vault, "alpha", [{ ...ENTRY, revision: 3 }])).toThrow();
+    expect(() =>
+      appendEditHistory(env!.vault, "alpha", [{ ...ENTRY, revision: 3 }], processDirsEnv()),
+    ).toThrow();
   });
 });

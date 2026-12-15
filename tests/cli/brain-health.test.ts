@@ -4,6 +4,7 @@
  * `o2b brain doctor --remediate [--dry-run]`.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,7 +56,7 @@ function writeDriftedPref(slug: string): void {
       evidenced_by: [],
       content_hash: "0".repeat(64),
     },
-    { overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true },
   );
 }
 
@@ -76,16 +77,21 @@ describe("o2b brain health", () => {
 
 describe("o2b brain history", () => {
   test("renders an edit-history timeline", async () => {
-    appendEditHistory(vault, "tabs", [
-      {
-        ts: "2026-05-27T00:00:00Z",
-        agent: "tester",
-        revision: 1,
-        field: "principle",
-        before: "use tabs",
-        after: "use spaces",
-      },
-    ]);
+    appendEditHistory(
+      vault,
+      "tabs",
+      [
+        {
+          ts: "2026-05-27T00:00:00Z",
+          agent: "tester",
+          revision: 1,
+          field: "principle",
+          before: "use tabs",
+          after: "use spaces",
+        },
+      ],
+      processDirsEnv(),
+    );
     const r = await runCli(["brain", "history", "tabs"], { env: env() });
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("rev 1");

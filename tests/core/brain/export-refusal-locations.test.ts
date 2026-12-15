@@ -20,6 +20,7 @@
  * failing wholesale, on a condition unrelated to the data being carried.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,16 +53,20 @@ afterEach(() => {
 });
 
 function seed(vault: string, slug: string, topic = "writing"): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle: `state the ${slug} rule and name the artifact it governs`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle: `state the ${slug} rule and name the artifact it governs`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /**
@@ -148,7 +153,10 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seed(dest, "existing-rule", "reviewing");
     const brokenRel = seedUnparseable(dest, "legacy-rule");
 
-    const result = restorePreferences(dest, rows, { agent: "bank-import" });
+    const result = restorePreferences(dest, rows, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "bank-import",
+    });
 
     // The rows the caller actually asked for are on disk.
     expect(result.restored).toEqual(["pref-alpha-rule"]);
@@ -164,7 +172,10 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seed(src, "alpha-rule");
     seed(dest, "existing-rule", "reviewing");
 
-    const result = restorePreferences(dest, collectExportRows(src), { agent: "bank-import" });
+    const result = restorePreferences(dest, collectExportRows(src), {
+      platformDirsEnv: processDirsEnv(),
+      agent: "bank-import",
+    });
 
     expect(result.topicScanUnreadable).toEqual([]);
     expect(result.topicKeyCollisions).toEqual([]);
@@ -178,7 +189,10 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seed(dest, "existing-rule", "Code Review");
     seedUnparseable(dest, "legacy-rule");
 
-    const result = restorePreferences(dest, collectExportRows(src), { agent: "bank-import" });
+    const result = restorePreferences(dest, collectExportRows(src), {
+      platformDirsEnv: processDirsEnv(),
+      agent: "bank-import",
+    });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);
     expect(result.topicKeyCollisions.map((c) => c.key)).toEqual(["code review"]);

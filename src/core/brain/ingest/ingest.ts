@@ -410,6 +410,7 @@ export function ingestSource(
   const decided = decideWriteDisposition(
     vault,
     REVIEW_LANE.ingest,
+    opts.platformDirsEnv,
     opts.subject ?? (opts.agent !== undefined ? { agent: opts.agent, via: "config" } : undefined),
     { target: summaryPath, ...(opts.now !== undefined ? { now: opts.now } : {}) },
   );

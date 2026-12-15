@@ -234,7 +234,7 @@ describe("bootstrapBrain --starter", () => {
     // dream then reads it as of the same day the history ends on.
     const now = new Date("2026-05-17T12:00:00Z");
     bootstrapBrain(vault, { configPath: config, starter: true, now });
-    const result = dream(vault, { now, dryRun: true });
+    const result = dream(vault, { platformDirsEnv: processDirsEnv(), now, dryRun: true });
     expect(result.changed).toBe(false);
   });
 

@@ -234,7 +234,7 @@ export interface FactRouteHost {
   readonly writeSignal: (
     vault: string,
     input: RoutedFactSignal,
-    options: { readonly targetDir?: string },
+    options: { readonly targetDir?: string; readonly platformDirsEnv: PlatformDirsEnv },
   ) => { readonly id: string; readonly path: string };
 }
 
@@ -674,7 +674,10 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
             : {}),
           ...(anchors.length > 0 ? { raw: `entities: ${anchors.join(", ")}` } : {}),
         },
-        targetDir !== undefined ? { targetDir } : {},
+        {
+          ...(targetDir !== undefined ? { targetDir } : {}),
+          platformDirsEnv: input.platformDirsEnv,
+        },
       );
       input.dedup.set(hash, { id: result.id, path: result.path });
       created++;

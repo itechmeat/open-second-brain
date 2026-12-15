@@ -283,18 +283,22 @@ describe("writeSignal — additive bi-temporal event-time slots", () => {
   };
 
   test("valid_from + recorded_at flow into frontmatter the read-side parses", () => {
-    const { path } = writeSignal(tmp, {
-      ...base,
-      valid_from: "2020-03-15T08:30:00Z",
-      recorded_at: "2020-03-15T08:30:00Z",
-    });
+    const { path } = writeSignal(
+      tmp,
+      {
+        ...base,
+        valid_from: "2020-03-15T08:30:00Z",
+        recorded_at: "2020-03-15T08:30:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const sig = parseSignal(path);
     expect(sig.valid_from).toBe("2020-03-15T08:30:00Z");
     expect(sig.recorded_at).toBe("2020-03-15T08:30:00Z");
   });
 
   test("absent slots leave the file free of event-time keys (byte-identity guard)", () => {
-    const { path } = writeSignal(tmp, base);
+    const { path } = writeSignal(tmp, base, { platformDirsEnv: processDirsEnv() });
     const sig = parseSignal(path);
     expect(sig.valid_from).toBeUndefined();
     expect(sig.recorded_at).toBeUndefined();

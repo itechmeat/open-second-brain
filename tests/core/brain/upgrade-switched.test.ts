@@ -65,15 +65,19 @@ describe("upgrade on a switched machine", () => {
   test("brain upgrade --dry-run on a switched machine carries the store migration's state", async () => {
     env = makeStoreEnv("o2b-upgrade-switched-report-");
     // Legacy data the switch did not import: the report has a state to name.
-    writeSignal(env.vault, {
-      topic: "legacy",
-      signal: "positive",
-      agent: "@a",
-      principle: "A legacy signal",
-      created_at: "2026-11-17T09:00:00.000Z",
-      date: "2026-11-17",
-      slug: "legacy-signal",
-    });
+    writeSignal(
+      env.vault,
+      {
+        topic: "legacy",
+        signal: "positive",
+        agent: "@a",
+        principle: "A legacy signal",
+        created_at: "2026-11-17T09:00:00.000Z",
+        date: "2026-11-17",
+        slug: "legacy-signal",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     switchDevice(env);
     const look = await runCli(["brain", "upgrade", "--dry-run", "--json", "--vault", env.vault]);
     expect(look.returncode).toBe(0);

@@ -4,6 +4,7 @@
  * source files.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,6 +60,7 @@ describe("scanInline empty notes.read_paths", () => {
     // Plant a marker in Daily/ — old behaviour would find it.
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=should-be-skipped principle=p\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -74,6 +76,7 @@ describe("scanInline empty notes.read_paths", () => {
       "@o2b feedback negative topic=explicit-override principle=p\n",
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       paths: ["Journal"],
@@ -90,6 +93,7 @@ describe("scanInline empty notes.read_paths", () => {
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=daily-one principle=p\n");
     writeMd("Journal/2026-05-16.md", "@o2b feedback negative topic=journal-one principle=p\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -104,6 +108,7 @@ describe("scanInline empty notes.read_paths", () => {
     );
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=found-here principle=p\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -119,7 +124,10 @@ describe("scanInline required operations", () => {
       '@o2b skill name="release check" body="run the suite, then the linter"\n';
     const path = writeMd("Daily/2026-05-16.md", before);
     await expect(
-      scanInline(tmp, { agent: "test" } as unknown as Parameters<typeof scanInline>[1]),
+      scanInline(tmp, {
+        ...({ agent: "test" } as unknown as Parameters<typeof scanInline>[1]),
+        platformDirsEnv: processDirsEnv(),
+      }),
     ).rejects.toThrow(/scanInline requires .*skillProposals/);
     expect(readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md"))).toEqual([]);
     expect(readFileSync(path, "utf8")).toBe(before);
@@ -133,6 +141,7 @@ describe("scanInline", () => {
       'Note text\n@o2b feedback negative topic=mocking principle="don\'t mock DB"\n',
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -157,6 +166,7 @@ describe("scanInline", () => {
       "utf8",
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -168,7 +178,11 @@ describe("scanInline", () => {
       "Daily/2026-05-16.md",
       "@o2b feedback negative topic=rewrite principle=p\n",
     );
-    await scanInline(tmp, { skillProposals: DECLARED_SKILL_PROPOSALS, agent: "test" });
+    await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+    });
     const after = readFileSync(notePath, "utf8");
     expect(after).toMatch(
       /^@o2b✓ \[\[sig-.*-rewrite\]\] feedback negative topic=rewrite principle=p$/m,
@@ -178,12 +192,14 @@ describe("scanInline", () => {
   test("is idempotent on second run (rewritten markers ignored)", async () => {
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=idemp principle=p\n");
     const first = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
     expect(first.created).toBe(1);
 
     const second = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -198,12 +214,17 @@ describe("scanInline", () => {
       "Daily/2026-05-16.md",
       "@o2b feedback negative topic=dup principle=p\n",
     );
-    await scanInline(tmp, { skillProposals: DECLARED_SKILL_PROPOSALS, agent: "test" });
+    await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+    });
 
     // Restore the marker (simulate user re-pasting).
     writeFileSync(notePath, "@o2b feedback negative topic=dup principle=p\n");
 
     const second = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -223,6 +244,7 @@ describe("scanInline", () => {
     );
     const before = readFileSync(notePath, "utf8");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       dryRun: true,
@@ -254,6 +276,7 @@ describe("scanInline", () => {
       ].join("\n"),
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -267,6 +290,7 @@ describe("scanInline", () => {
     writeMd("Daily/d.md", "@o2b feedback negative topic=in-daily principle=p\n");
     writeMd("Projects/p.md", "@o2b feedback negative topic=in-projects principle=p\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       paths: ["Daily"],
@@ -283,6 +307,7 @@ describe("scanInline", () => {
     writeMd("Daily/d.md", "@o2b feedback negative topic=ok principle=p\n");
     writeMd("Private/p.md", "@o2b feedback negative topic=secret principle=p\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       exclude: ["Private"],
@@ -301,6 +326,7 @@ describe("scanInline", () => {
     writeMd("node_modules/lib.md", "@o2b feedback negative topic=nm principle=p\n");
     writeMd("Daily/d.md", "@o2b feedback negative topic=visible principle=p\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -316,6 +342,7 @@ describe("scanInline", () => {
     const filler = "x".repeat(1_500_000);
     writeMd("Big/huge.md", `${filler}\n@o2b feedback negative topic=huge principle=p\n`);
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -335,6 +362,7 @@ describe("scanInline", () => {
       ].join("\n"),
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -356,6 +384,7 @@ describe("scanInline", () => {
   test("counts malformed marker attempts without creating signals", async () => {
     writeMd("Daily/bad.md", "@o2b feedback negative topic=missing-principle\n");
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -375,6 +404,7 @@ describe("scanInline", () => {
     );
     writeMd("Daily/keep.md", `@o2b feedback negative topic=visible principle=p\n`);
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -398,6 +428,7 @@ describe("scanInline", () => {
       "utf8",
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -417,6 +448,7 @@ describe("scanInline", () => {
       `@o2b feedback negative topic=nested-brain-keep principle=p\n`,
     );
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });
@@ -433,6 +465,7 @@ describe("scanInline", () => {
     writeMd("Drafts/x.md", `@o2b feedback negative topic=drafted principle=p\n`);
     writeMd("Daily/d.md", `@o2b feedback negative topic=visible principle=p\n`);
     const result = await scanInline(tmp, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
     });

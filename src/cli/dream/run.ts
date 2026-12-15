@@ -454,6 +454,7 @@ async function runOnePass(
     // Scoped to this synchronous call, so no other lock inherits it.
     summary = withBackgroundLockWait(() =>
       dream(vault, {
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         ...(closedQuestions !== undefined ? { closedQuestions } : {}),
         ...(boardReads !== undefined ? { boardReads } : {}),

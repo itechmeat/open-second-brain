@@ -14,6 +14,7 @@
  *    released by a person's retirement, and waited on again once it writes;
  *  - the cut such a device publishes, whatever its own removal setting.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -138,15 +139,19 @@ describe("a first machine whose run resumed after its migration-done", () => {
     expect(start(a, MIGRATION_STEP.migrationDone).outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     // B, still on the legacy layout, writes; sync brings it to A, and A's store to B.
     b.use();
-    writeSignal(b.vault, {
-      topic: "late-b",
-      signal: "positive",
-      agent: "@t",
-      principle: "Written on dev-b after dev-a recorded its completion",
-      created_at: "2026-11-24T10:00:00Z",
-      date: "2026-11-24",
-      slug: "late-b",
-    });
+    writeSignal(
+      b.vault,
+      {
+        topic: "late-b",
+        signal: "positive",
+        agent: "@t",
+        principle: "Written on dev-b after dev-a recorded its completion",
+        created_at: "2026-11-24T10:00:00Z",
+        date: "2026-11-24",
+        slug: "late-b",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     fleet.syncVault("dev-b", "dev-a");
     fleet.syncVault("dev-a", "dev-b");
     // A resumes: it imports B's item after its kept migration-done, and switches.

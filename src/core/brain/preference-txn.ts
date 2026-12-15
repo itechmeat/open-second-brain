@@ -179,7 +179,7 @@ export function writePreferenceTxn(
   vault: string | null,
   input: WritePreferenceInput,
   expectations: ReadonlyArray<WritePreferenceExpectation>,
-  options: WritePreferenceOptions = {},
+  options: WritePreferenceOptions,
   history?: EditHistoryOptions,
   audit?: PrefAuditSink,
 ): WritePreferenceResult {
@@ -192,7 +192,7 @@ export function writePreferenceTxn(
 
   let handle: ReturnType<typeof acquireLockSync>;
   try {
-    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly));
+    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly, options.platformDirsEnv));
   } catch (err) {
     const e = err as NodeJS.ErrnoException;
     if (e.code === "ELOCKED") {
@@ -248,7 +248,9 @@ export function writePreferenceTxn(
       revision: input.revision ?? existing?.revision ?? 0,
     };
     const willChange =
-      input.revision !== undefined || existing === null || wouldRewritePreference(vault, candidate);
+      input.revision !== undefined ||
+      existing === null ||
+      wouldRewritePreference(vault, candidate, options.platformDirsEnv);
     const inputWithDefaults: WritePreferenceInput = willChange
       ? {
           ...candidate,
@@ -266,7 +268,7 @@ export function writePreferenceTxn(
         inputWithDefaults.revision ?? 1,
         history,
       );
-      appendEditHistory(vault, slug, entries);
+      appendEditHistory(vault, slug, entries, options.platformDirsEnv);
     }
     // Per-preference mutation audit (opt-in, Brain lifecycle suite F1).
     // Recorded only when the write actually changed bytes; the op is the

@@ -318,6 +318,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
     );
 
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
     });

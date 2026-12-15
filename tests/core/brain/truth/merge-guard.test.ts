@@ -276,12 +276,19 @@ describe("mergePreferences integration", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    writePreference(vault, pref("alice-deploy", "Alice Mason approves every deploy"));
-    writePreference(vault, pref("bob-deploy", "Bob Hale approves every deploy"));
+    writePreference(vault, pref("alice-deploy", "Alice Mason approves every deploy"), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    writePreference(vault, pref("bob-deploy", "Bob Hale approves every deploy"), {
+      platformDirsEnv: processDirsEnv(),
+    });
 
     let thrown: unknown;
     try {
-      mergePreferences(vault, "pref-alice-deploy", "pref-bob-deploy", { now: NOW });
+      mergePreferences(vault, "pref-alice-deploy", "pref-bob-deploy", {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+      });
     } catch (exc) {
       thrown = exc;
     }
@@ -289,6 +296,7 @@ describe("mergePreferences integration", () => {
     expect((thrown as BrainMergeError).code).toBe("entity-guard");
 
     const plan = mergePreferences(vault, "pref-alice-deploy", "pref-bob-deploy", {
+      platformDirsEnv: processDirsEnv(),
       now: NOW,
       bypassEntityGuard: true,
       dryRun: true,
@@ -304,9 +312,17 @@ describe("mergePreferences integration", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    writePreference(vault, pref("a-one", "Alice Mason approves every deploy"));
-    writePreference(vault, pref("a-two", "Alice Mason signs off on deploys"));
-    const plan = mergePreferences(vault, "pref-a-one", "pref-a-two", { now: NOW, dryRun: true });
+    writePreference(vault, pref("a-one", "Alice Mason approves every deploy"), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    writePreference(vault, pref("a-two", "Alice Mason signs off on deploys"), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    const plan = mergePreferences(vault, "pref-a-one", "pref-a-two", {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      dryRun: true,
+    });
     expect(plan.keep_id).toBe("pref-a-one");
   });
 });

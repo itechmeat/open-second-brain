@@ -742,7 +742,10 @@ describe("ingestSource under the ingest review gate", () => {
       platformDirsEnv: processDirsEnv(),
     });
     expect(existsSync(join(vault, "Brain/pending/ingest", `${res.pendingId}.md`))).toBe(true);
-    const plan = deleteBySource(vault, INPUT.sourcePath, SOURCE_CLEANUP_EFFECTS, { confirm: true });
+    const plan = deleteBySource(vault, INPUT.sourcePath, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+    });
     // The staged page is derived solely from this source (its bytes carry
     // the same `source_path` the published page would), so the cleanup's
     // trace finds it under Brain/pending/ingest/ and removes it.

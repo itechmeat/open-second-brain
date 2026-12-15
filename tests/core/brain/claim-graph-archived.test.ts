@@ -6,6 +6,7 @@
  * reads the archive the way it reads `inbox/processed/`.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,21 +36,27 @@ afterEach(() => {
 });
 
 test("a signal archived by the dream pass stays in the claim graph", () => {
-  const { id } = writeSignal(vault, {
-    topic: "old-claim",
-    signal: "positive",
-    agent: "claude",
-    principle: "Principle for old-claim",
-    created_at: "2026-05-01T10:00:00Z",
-    date: "2026-05-01",
-    slug: "old-claim",
-  });
+  const { id } = writeSignal(
+    vault,
+    {
+      topic: "old-claim",
+      signal: "positive",
+      agent: "claude",
+      principle: "Principle for old-claim",
+      created_at: "2026-05-01T10:00:00Z",
+      date: "2026-05-01",
+      slug: "old-claim",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   expect(
     buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find((n) => n.id === id)
       ?.path,
   ).toBe(`Brain/inbox/${id}.md`);
 
-  expect(dream(vault, { now: NOW }).archived_signals).toEqual([id]);
+  expect(dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW }).archived_signals).toEqual([
+    id,
+  ]);
 
   const node = buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find(
     (n) => n.id === id,

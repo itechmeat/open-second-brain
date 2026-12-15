@@ -6,6 +6,7 @@
  * SafeguardTimeoutError; an absent guard changes nothing.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,7 +93,9 @@ describe("discoverBridges and detectCommunities", () => {
 describe("dream", () => {
   test("aborts under a tripped guard", () => {
     bootstrapBrain(vault, { configPath });
-    expect(() => dream(vault, { safeguard: trippedGuard("dream") })).toThrow(SafeguardTimeoutError);
+    expect(() =>
+      dream(vault, { platformDirsEnv: processDirsEnv(), safeguard: trippedGuard("dream") }),
+    ).toThrow(SafeguardTimeoutError);
   });
 });
 

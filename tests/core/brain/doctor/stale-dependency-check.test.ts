@@ -78,15 +78,19 @@ afterEach(() => {
 
 /** A preference whose `evidenced_by` cites `cites` by wikilink. */
 function seedPreference(slug: string, createdAt: string, cites: ReadonlyArray<string> = []): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `rule ${slug}`,
-    created_at: createdAt,
-    unconfirmed_until: "2030-01-01T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: cites.map((target) => `[[${target}]]`),
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `rule ${slug}`,
+      created_at: createdAt,
+      unconfirmed_until: "2030-01-01T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: cites.map((target) => `[[${target}]]`),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function retire(slug: string, at: string): void {

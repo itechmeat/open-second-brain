@@ -7,6 +7,7 @@
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,23 +94,28 @@ function ledgerRows(partition: "shared" | "private", ledger: string): StoreRecor
 }
 
 function seedPreference(slug: string, extra: Record<string, unknown> = {}): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-30T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-    confidence: "high",
-    ...extra,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-30T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+      confidence: "high",
+      ...extra,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("log events", () => {
   test("a note whose text had a <private> region goes to private only", () => {
     appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault,
       text: "met <private>the landlord about the lease</private> today",
       agent: "claude",
@@ -130,29 +136,43 @@ describe("log events", () => {
   });
 
   test("an event with no region and no private reference still goes to shared", () => {
-    appendBrainNote({ vault, text: "a plain milestone", agent: "claude" });
+    appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      text: "a plain milestone",
+      agent: "claude",
+    });
     expect(logEvents("shared").length).toBe(1);
     expect(logEvents("private")).toEqual([]);
   });
 
   test("on a machine without the private partition the event is refused, not shared", () => {
     neverHeld(storeRoot);
-    appendBrainNote({ vault, text: "a <private>secret</private> note", agent: "claude" });
+    appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      text: "a <private>secret</private> note",
+      agent: "claude",
+    });
     expect(logEvents("shared")).toEqual([]);
   });
 });
 
 describe("other dual-written records", () => {
   test("a signal whose principle carries a <private> region goes to private only", () => {
-    writeSignal(vault, {
-      topic: "lease",
-      signal: "positive",
-      agent: "claude",
-      principle: "Ask <private>the landlord</private> before renewing",
-      created_at: "2026-11-06T10:00:00Z",
-      date: "2026-11-06",
-      slug: "lease",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "lease",
+        signal: "positive",
+        agent: "claude",
+        principle: "Ask <private>the landlord</private> before renewing",
+        created_at: "2026-11-06T10:00:00Z",
+        date: "2026-11-06",
+        slug: "lease",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(ofKind("shared", SIGNAL_KIND)).toEqual([]);
     expect(ofKind("private", SIGNAL_KIND).length).toBe(1);
   });
@@ -165,12 +185,16 @@ describe("other dual-written records", () => {
 
   test("evidence whose artifact carries a <private> region goes to private only", () => {
     seedPreference("open");
-    appendApplyEvidence(vault, {
-      pref_id: "pref-open",
-      artifact: "draft <private>for the landlord</private>",
-      result: "applied",
-      agent: "claude",
-    });
+    appendApplyEvidence(
+      vault,
+      {
+        pref_id: "pref-open",
+        artifact: "draft <private>for the landlord</private>",
+        result: "applied",
+        agent: "claude",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(ofKind("shared", PREFERENCE_EVIDENCE_KIND)).toEqual([]);
     expect(ofKind("private", PREFERENCE_EVIDENCE_KIND).length).toBe(1);
   });
@@ -180,12 +204,16 @@ describe("other dual-written records", () => {
     const path = join(vault, "Notes/secret.md");
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, "---\nvisibility: [private]\n---\nbody\n");
-    appendApplyEvidence(vault, {
-      pref_id: "pref-open",
-      artifact: "[[Notes/secret]]",
-      result: "applied",
-      agent: "claude",
-    });
+    appendApplyEvidence(
+      vault,
+      {
+        pref_id: "pref-open",
+        artifact: "[[Notes/secret]]",
+        result: "applied",
+        agent: "claude",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(logEvents("private").length).toBe(1);
     expect(ofKind("shared", PREFERENCE_EVIDENCE_KIND)).toEqual([]);
     expect(ofKind("private", PREFERENCE_EVIDENCE_KIND).length).toBe(1);

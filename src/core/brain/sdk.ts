@@ -15,6 +15,7 @@
  * `kind: brain-source` summary pages.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { CreateNoteInput, CreateNoteResult } from "./notes/create-note.ts";
 import { createNote } from "./notes/create-note.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./export.ts";
@@ -67,14 +68,14 @@ export interface BrainSdk {
   exportBank(): BankBundle;
   importBank(
     bundle: Parameters<typeof importBankBundle>[1],
-    opts?: { mode?: GraphImportMode; agent?: string },
+    opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode; agent?: string },
   ): BankImportResult;
 
   // Page link-graph export/import.
   exportGraph(): VaultGraph;
   importGraph(
     graph: { nodes?: ReadonlyArray<unknown> },
-    opts?: { mode?: GraphImportMode },
+    opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode },
   ): GraphImportResult;
 
   // Preference export.
@@ -118,10 +119,10 @@ export function createBrain(vault: string): BrainSdk {
     vault,
 
     exportBank: () => exportBankBundle(vault),
-    importBank: (bundle, opts) => importBankBundle(vault, bundle, opts ?? {}),
+    importBank: (bundle, opts) => importBankBundle(vault, bundle, opts),
 
     exportGraph: () => exportVaultGraph(vault),
-    importGraph: (graph, opts) => importVaultGraph(vault, graph, opts ?? {}),
+    importGraph: (graph, opts) => importVaultGraph(vault, graph, opts),
 
     exportPreferencesJson: () => exportPreferencesJson(vault),
     exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault),

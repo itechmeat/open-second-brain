@@ -6,6 +6,7 @@
  * summary's board line says so in fixed words, while the deterministic
  * parts (expiry, the quiet question, the relayed-quote check) still run.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -92,7 +93,11 @@ describe("board.capture: off stops the dream's own capture (part A point 5)", ()
     const old = card(d.e.vault, "Old candidate", { column: "inbox", origin: "candidate" });
     capture(d, "off");
 
-    const summary = dream(d.e.vault, { now: onDay(31), boardReads: await readsOf(d) });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(31),
+      boardReads: await readsOf(d),
+    });
     expect(summary.board).toEqual({
       summary: CAPTURE_OFF_LINE,
       offeredLogs: 0,
@@ -114,7 +119,11 @@ describe("board.capture: off stops the dream's own capture (part A point 5)", ()
     expect(stateOf(d, relayed)).toBe("todo");
 
     capture(d, "on");
-    const next = dream(d.e.vault, { now: onDay(32), boardReads: await readsOf(d) });
+    const next = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(32),
+      boardReads: await readsOf(d),
+    });
     expect(next.board?.summary).not.toBe(CAPTURE_OFF_LINE);
     expect(next.board?.offeredLogs).toBe(1);
     expect(candidates(d)).toBe(1);

@@ -11,6 +11,7 @@
  * because the work did not happen.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -58,16 +59,20 @@ afterEach(() => {
 /** Three same-sign signals: enough that a full pass would promote them. */
 function seedPromotion(): void {
   for (const [i, date] of ["2026-05-20", "2026-05-21", "2026-05-22"].entries()) {
-    writeSignal(vault, {
-      topic: "step-topic",
-      signal: "positive",
-      agent: "claude",
-      principle: "Prefer the stepped approach",
-      created_at: `${date}T10:00:00Z`,
-      date,
-      slug: `step-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "step-topic",
+        signal: "positive",
+        agent: "claude",
+        principle: "Prefer the stepped approach",
+        created_at: `${date}T10:00:00Z`,
+        date,
+        slug: `step-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 }
 

@@ -4,6 +4,7 @@
  * of the run that planned it, so a later run that finishes the window
  * queues the same targets an uninterrupted run queues.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { dream } from "../../../../src/core/brain/dream.ts";
@@ -43,17 +44,21 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
   const human = { vault: f.vault, authority: "human" as const, agent: "t" };
   setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, "rollup.fact_threshold", 3);
   for (const slug of slugs) {
-    writePreference(f.vault, {
-      slug,
-      topic: slug,
-      principle: `Keep rule ${slug}.`,
-      created_at: at(0, 0),
-      unconfirmed_until: at(14, 0),
-      status: "confirmed",
-      confirmed_at: at(0, 0),
-      evidenced_by: [],
-      scope: "coding",
-    });
+    writePreference(
+      f.vault,
+      {
+        slug,
+        topic: slug,
+        principle: `Keep rule ${slug}.`,
+        created_at: at(0, 0),
+        unconfirmed_until: at(14, 0),
+        status: "confirmed",
+        confirmed_at: at(0, 0),
+        evidenced_by: [],
+        scope: "coding",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   f.cover(dateOf(0));
   claimDreamOwner(openStore({ root: f.storeRoot, device: "dev-a" }), "claude", {
@@ -91,7 +96,7 @@ function stopping(stopAt: number): Safeguard {
 describe("dream replay: a resumed window", () => {
   test("queues the rollup targets its plan froze, not ones named after the resuming run", () => {
     const reference = rollupBrain();
-    dream(reference.vault, { now: end(1) });
+    dream(reference.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     const expected = targets(reference);
     expect(expected).toHaveLength(1);
     // Named after the run of day 1, the run that planned the window.
@@ -103,7 +108,11 @@ describe("dream replay: a resumed window", () => {
     for (let stopAt = 1; stopAt < 200 && resumed === null; stopAt++) {
       const f = rollupBrain();
       try {
-        dream(f.vault, { now: end(1), safeguard: stopping(stopAt) });
+        dream(f.vault, {
+          platformDirsEnv: processDirsEnv(),
+          now: end(1),
+          safeguard: stopping(stopAt),
+        });
       } catch (error) {
         expect(String(error)).toContain(`stopped at checkpoint ${stopAt}`);
       }
@@ -112,7 +121,7 @@ describe("dream replay: a resumed window", () => {
     }
     expect(resumed).not.toBeNull();
     // A later run, with its own run id, finishes the open window.
-    dream(resumed!.vault, { now: end(2) });
+    dream(resumed!.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     expect(targets(resumed!)).toEqual(expected);
     expect(expected[0]).not.toContain(`dream-${dateOf(2)}-`);
   }, 120_000);
@@ -144,7 +153,11 @@ describe("dream replay: a resumed window", () => {
       return state.order.flatMap((id) => [...state.items.get(id)!.body.evidence]);
     };
     try {
-      const first = dream(f.vault, { now: end(1), agentName: "claude" });
+      const first = dream(f.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: end(1),
+        agentName: "claude",
+      });
       expect(first.warnings.map((w) => w.code)).toContain("dream-queue-produce-failed");
       // The window's plan is written; its coverage is not.
       expect(f.replayRecords().some((r) => r.kind === DREAM_WINDOW_PLAN_KIND)).toBe(true);
@@ -155,7 +168,7 @@ describe("dream replay: a resumed window", () => {
       produce.mockRestore();
     }
     // A later pass finishes the open window from its plan.
-    dream(f.vault, { now: end(2), agentName: "claude" });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(2), agentName: "claude" });
     const handed = facts();
     expect(handed.toSorted()).toEqual(slugs.map((s) => `pref-${s}`).toSorted());
     expect(new Set(handed).size).toBe(handed.length);

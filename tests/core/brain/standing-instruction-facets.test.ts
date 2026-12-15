@@ -66,18 +66,22 @@ afterEach(() => {
 });
 
 function writeConfirmed(slug: string, scope: string, evidenced_by: string[], owner?: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `rule ${slug}`,
-    created_at: "2026-06-01T00:00:00Z",
-    unconfirmed_until: "2026-07-01T00:00:00Z",
-    confirmed_at: "2026-06-02T00:00:00Z",
-    status: "confirmed",
-    evidenced_by,
-    scope,
-    ...(owner !== undefined ? { owner } : {}),
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `rule ${slug}`,
+      created_at: "2026-06-01T00:00:00Z",
+      unconfirmed_until: "2026-07-01T00:00:00Z",
+      confirmed_at: "2026-06-02T00:00:00Z",
+      status: "confirmed",
+      evidenced_by,
+      scope,
+      ...(owner !== undefined ? { owner } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function writeStandingFlow(scopes: string[]): void {
@@ -126,34 +130,42 @@ async function importFixtureSignal(): Promise<{ id: string; session_ref: string 
 
 /** A capture-lifecycle-shaped signal: `session:<id>#<event>` (lifecycle.ts:858). */
 function writeLifecycleSignal(): string {
-  return writeSignal(vault, {
-    topic: "lifecycle-rule",
-    signal: "positive",
-    agent: "test",
-    principle: "greet before asking",
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug: "lifecycle-rule",
-    scope: "testing",
-    session_ref: "session:00000000-0000-0000-0000-000000000003#UserPromptSubmit",
-    source: ["[[session:00000000-0000-0000-0000-000000000003#UserPromptSubmit]]"],
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: "lifecycle-rule",
+      signal: "positive",
+      agent: "test",
+      principle: "greet before asking",
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug: "lifecycle-rule",
+      scope: "testing",
+      session_ref: "session:00000000-0000-0000-0000-000000000003#UserPromptSubmit",
+      source: ["[[session:00000000-0000-0000-0000-000000000003#UserPromptSubmit]]"],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 /** An auto-extract-shaped signal: a bare session id, no fragment (extract-signals.ts:646). */
 function writeBareSignal(): string {
-  return writeSignal(vault, {
-    topic: "bare-rule",
-    signal: "positive",
-    agent: "test",
-    principle: "prefer small commits",
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug: "bare-rule",
-    scope: "testing",
-    session_ref: "session:conv-02",
-    source: ["[[session:conv-02]]"],
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: "bare-rule",
+      signal: "positive",
+      agent: "test",
+      principle: "prefer small commits",
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug: "bare-rule",
+      scope: "testing",
+      session_ref: "session:conv-02",
+      source: ["[[session:conv-02]]"],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 function standingSection(evaluation: ReturnType<typeof evaluateAttentionFlow>) {

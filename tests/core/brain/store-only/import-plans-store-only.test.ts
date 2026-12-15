@@ -6,6 +6,7 @@
  * promotion history lives in the device-local state, never under
  * `Brain/`.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,6 +59,7 @@ describe("claude memory re-import once switched", () => {
     writeFileSync(join(memDir, "feedback_x.md"), memory("Body v1."), "utf8");
     const run = (at: Date) =>
       importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault: env!.vault,
         memoryDir: memDir!,
         mode: "apply",
@@ -78,6 +80,7 @@ describe("claude memory re-import once switched", () => {
     writeFileSync(join(memDir, "feedback_x.md"), memory("Body v1."), "utf8");
     const run = (at: Date) =>
       importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault: env!.vault,
         memoryDir: memDir!,
         mode: "apply",
@@ -117,7 +120,12 @@ describe("host memory promotion once switched", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,
@@ -132,7 +140,12 @@ describe("host memory promotion once switched", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,
@@ -158,7 +171,12 @@ describe("host memory promotion once switched", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,
@@ -178,7 +196,12 @@ describe("host memory promotion once switched", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,

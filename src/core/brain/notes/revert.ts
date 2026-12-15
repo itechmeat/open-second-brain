@@ -44,6 +44,7 @@
  * what the destructive-site census reads.
  */
 
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -308,6 +309,8 @@ export interface PlanNoteRevertOptions {
 
 /** How an apply attributes the `revert` writes it records. */
 export interface ApplyNoteRevertOptions extends Omit<PlanNoteRevertOptions, "withholdsPrivate"> {
+  /** Platform directories of the host, for the writing agent read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Caller-asserted identity; defaults to the resolved agent name. */
   readonly agent?: string;
   /** Config file that names the writing agent, threaded to the record. */
@@ -636,7 +639,7 @@ export function applyNoteRevert(
   selector: NoteRevertSelector,
   digest: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: ApplyNoteRevertOptions = {},
+  opts: ApplyNoteRevertOptions,
 ): NoteRevertApplyResult {
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
@@ -679,6 +682,7 @@ export function applyNoteRevert(
           before: before === null ? null : { bytes: before },
           after: after === null ? null : { bytes: after },
           timestamp,
+          platformDirsEnv: opts.platformDirsEnv,
           ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
           ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
         }),

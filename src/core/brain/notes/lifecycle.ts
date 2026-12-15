@@ -288,15 +288,14 @@ export {
   type IndexRefresh,
   type PostWriteRefreshClaim,
 } from "./index-refresh.ts";
-export { INDEX_EVIDENCE, INDEX_REFRESH, readIndexEvidence, type IndexEvidence };
+export { INDEX_EVIDENCE, INDEX_REFRESH, type IndexEvidence };
 
 import {
-  claimPostWriteRefresh,
   INDEX_EVIDENCE,
   INDEX_REFRESH,
-  readIndexEvidence,
   type IndexEvidence,
   type IndexRefresh,
+  type NoteRefreshOperations,
 } from "./index-refresh.ts";
 import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
 import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
@@ -437,6 +436,8 @@ export class NoteLifecycleError extends Error {
 }
 
 export interface NoteLifecycleInput {
+  /** The post-write index operations, supplied by host or entry code. */
+  readonly refresh: NoteRefreshOperations;
   readonly action: NoteLifecycleAction;
   /** Vault-relative path of the subject note; must end in `.md`. */
   readonly path: string;
@@ -607,6 +608,7 @@ function resolveDestination(
   input: NoteLifecycleInput,
   source: ResolvedNoteTarget,
 ): ResolvedNoteTarget | null {
+  const platformDirsEnv = input.platformDirsEnv;
   const action = input.action;
   if (action === NOTE_LIFECYCLE_ACTION.delete) {
     if (input.to !== undefined) {
@@ -634,7 +636,7 @@ function resolveDestination(
         `${source.relPath} is already under ${NOTE_ARCHIVE_ROOT}/`,
       );
     }
-    return resolveNoteTarget(vault, posix.join(NOTE_ARCHIVE_ROOT, source.relPath));
+    return resolveNoteTarget(vault, posix.join(NOTE_ARCHIVE_ROOT, source.relPath), platformDirsEnv);
   }
 
   if (input.to === undefined) {
@@ -643,7 +645,7 @@ function resolveDestination(
       `${action} requires a destination path ('to')`,
     );
   }
-  const destination = resolveNoteTarget(vault, input.to);
+  const destination = resolveNoteTarget(vault, input.to, input.platformDirsEnv);
   if (destination.relPath === source.relPath) {
     throw new NoteLifecycleError(
       "destination_unchanged",
@@ -921,7 +923,7 @@ export async function noteLifecycle(
         `'${action}' is a folder action and runs in the folder lifecycle`,
     );
   }
-  const source = resolveNoteTarget(vault, input.path);
+  const source = resolveNoteTarget(vault, input.path, input.platformDirsEnv);
   // `isFile`, not merely `exists`: a DIRECTORY named `Notes.md` is a
   // perfectly legal thing for a vault to contain, and checking existence
   // alone let it through to `readFileSync`, which raised a bare `EISDIR`
@@ -1078,14 +1080,14 @@ export async function noteLifecycle(
         },
       );
       snapshot = Object.freeze({ runId: gated.snapshot.runId, path: gated.snapshot.path });
-      const index = await readIndexEvidence(
+      const index = await input.refresh.readIndexEvidence(
         vault,
         true,
         input.refreshConfigPath,
         input.protectToOwner,
         input.platformDirsEnv,
       );
-      const claim = await claimPostWriteRefresh(
+      const claim = await input.refresh.claimPostWriteRefresh(
         vault,
         index,
         input.protectToOwner,
@@ -1190,7 +1192,7 @@ export async function noteLifecycle(
     },
   });
 
-  const index = await readIndexEvidence(
+  const index = await input.refresh.readIndexEvidence(
     vault,
     apply,
     input.refreshConfigPath,
@@ -1203,7 +1205,7 @@ export async function noteLifecycle(
   // observe. A plan-only run aged nothing and claims nothing - and
   // refused nothing, so its reason is null rather than a borrowed token.
   const claim = apply
-    ? await claimPostWriteRefresh(
+    ? await input.refresh.claimPostWriteRefresh(
         vault,
         index,
         input.protectToOwner,

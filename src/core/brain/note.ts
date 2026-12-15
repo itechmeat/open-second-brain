@@ -10,7 +10,8 @@ import { originFields, type RecordOrigin } from "./record-origin.ts";
 import { resolve } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName, resolveSharedNamespace } from "../config.ts";
+import { resolveAgentNameWith, resolveSharedNamespaceWith } from "../paths/index.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { sanitiseTextField } from "../redactor.ts";
 
@@ -31,6 +32,8 @@ import type { WriteSubject } from "./write-disposition.ts";
 const NOTE_TEXT_MAX_LEN = 4096;
 
 export interface AppendBrainNoteInput {
+  /** Platform directories of the host, for the agent and shared-namespace reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The vault; `null` on a store-only machine with none (design D14). */
   readonly vault: string | null;
   readonly text: string;
@@ -129,7 +132,7 @@ function noteSubjectAgent(input: Pick<AppendBrainNoteInput, "subject">): string 
  */
 export function brainNotePrivacy(
   vault: string | null,
-  input: Omit<AppendBrainNoteInput, "vault">,
+  input: Omit<AppendBrainNoteInput, "vault" | "platformDirsEnv">,
   inherit?: PrivacyVerdict,
 ): OperationPrivacy {
   const tokenAgent = noteSubjectAgent(input);
@@ -181,7 +184,7 @@ function appendJudgedNote(
   const agent =
     noteSubjectAgent(input) ??
     normalizeAgentArgument(input.agent ?? null) ??
-    resolveAgentName(input.configPath);
+    resolveAgentNameWith(input.platformDirsEnv, input.configPath);
   const timestamp = isoSecond(input.now ?? new Date());
   const entry = {
     timestamp,
@@ -203,7 +206,7 @@ function appendJudgedNote(
   const shared =
     vault === null || res.stored === "store"
       ? null
-      : resolveSharedNamespace(input.configPath ?? null);
+      : resolveSharedNamespaceWith(input.platformDirsEnv, input.configPath ?? null);
   const mirror =
     shared === null || vault === null
       ? undefined

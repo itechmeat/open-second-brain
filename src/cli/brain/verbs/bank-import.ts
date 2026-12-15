@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
 import { BankImportError, importBankBundle } from "../../../core/brain/portability/bundle.ts";
 import type { GraphImportMode } from "../../../core/brain/portability/graph.ts";
@@ -71,6 +72,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
   let result;
   try {
     result = importBankBundle(vault, bundle, {
+      platformDirsEnv: processDirsEnv(),
       mode: mode as GraphImportMode,
       agent,
       ...(flags["trusted-restore"] === true ? { trustedRestore: true } : {}),

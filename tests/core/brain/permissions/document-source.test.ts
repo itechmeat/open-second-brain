@@ -125,12 +125,16 @@ describe("permissions.document setting", () => {
     writeLegacy(env.vault, ALLOW_ALL);
     switchDevice(env.storeRoot);
     expect(loadPermissionsDocumentFor(env.vault).document).toBeNull();
-    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("none");
+    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv()))).toBe(
+      "none",
+    );
     setBrainSetting(human(env.vault), PERMISSIONS_DOCUMENT_SETTING, DENY_ALL);
     const loaded = loadPermissionsDocumentFor(env.vault);
     expect(loaded.path).toBe(PERMISSIONS_SETTING_LABEL);
     expect(loaded.document?.default_action).toBe("deny");
-    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("WriteRefusedError");
+    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv()))).toBe(
+      "WriteRefusedError",
+    );
   });
 
   test("a lost private partition stays out of the write gate's refusal text", () => {
@@ -141,7 +145,7 @@ describe("permissions.document setting", () => {
     rmSync(join(env.storeRoot, "private", "store.json"));
     let caught: unknown = null;
     try {
-      resolveWriteDisposition(env.vault, "notes");
+      resolveWriteDisposition(env.vault, "notes", processDirsEnv());
     } catch (err) {
       caught = err;
     }
@@ -156,7 +160,7 @@ describe("permissions.document setting", () => {
 
   test("with no vault the deny still holds", () => {
     env = makeStoreEnv("o2b-perm-src-novault-", { legacyTree: false, configureVault: false });
-    expect(refusal(() => resolveWriteDisposition(null, "signals"))).toBe("none");
+    expect(refusal(() => resolveWriteDisposition(null, "signals", processDirsEnv()))).toBe("none");
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
       stream: "settings",
@@ -164,7 +168,9 @@ describe("permissions.document setting", () => {
       agent: "o",
       body: { [AUTHORITY_FIELD]: "human", key: PERMISSIONS_DOCUMENT_SETTING, value: DENY_ALL },
     });
-    expect(refusal(() => resolveWriteDisposition(null, "signals"))).toBe("WriteRefusedError");
+    expect(refusal(() => resolveWriteDisposition(null, "signals", processDirsEnv()))).toBe(
+      "WriteRefusedError",
+    );
   });
 
   test("an unswitched machine reads the legacy file until the setting is set", () => {
@@ -172,10 +178,14 @@ describe("permissions.document setting", () => {
     writeLegacy(env.vault, DENY_ALL);
     const fromFile = loadPermissionsDocumentFor(env.vault);
     expect(fromFile.path).toBe(join(env.vault, "Brain", "_permissions.yaml"));
-    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("WriteRefusedError");
+    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv()))).toBe(
+      "WriteRefusedError",
+    );
     setBrainSetting(human(env.vault), PERMISSIONS_DOCUMENT_SETTING, ALLOW_ALL);
     expect(loadPermissionsDocumentFor(env.vault).path).toBe(PERMISSIONS_SETTING_LABEL);
-    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("none");
+    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv()))).toBe(
+      "none",
+    );
   });
 
   test("a value won by agent authority is not a policy", () => {
@@ -215,12 +225,14 @@ describe("permissions.document setting", () => {
       env = makeStoreEnv("o2b-perm-src-unreadable-");
       switchDevice(env.storeRoot);
       setBrainSetting(human(env.vault), PERMISSIONS_DOCUMENT_SETTING, DENY_ALL);
-      expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("WriteRefusedError");
+      expect(refusal(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv()))).toBe(
+        "WriteRefusedError",
+      );
       const settings = join(env.storeRoot, "shared", "settings");
       chmodSync(settings, 0o000);
       try {
         expect(() => loadPermissionsDocumentFor(env!.vault)).toThrow(PermissionsDocumentError);
-        expect(() => resolveWriteDisposition(env!.vault, "notes")).toThrow();
+        expect(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv())).toThrow();
         const out: DoctorFindings = { issues: [], uncertain: [] };
         permissionsDocumentCheck.run(doctorContext(env!), out);
         expect(out.issues.map((i) => i.code)).toEqual([PERMISSIONS_UNREADABLE_CODE]);
@@ -242,11 +254,13 @@ describe("permissions.document setting", () => {
       agent: "o",
       body: { [AUTHORITY_FIELD]: "human", key: PERMISSIONS_DOCUMENT_SETTING, value: DENY_ALL },
     }).path;
-    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("WriteRefusedError");
+    expect(refusal(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv()))).toBe(
+      "WriteRefusedError",
+    );
     // Taken away mid-sync, `shared/store.json` left in place.
     rmSync(shard);
     expect(() => loadPermissionsDocumentFor(env!.vault)).toThrow(PermissionsDocumentError);
-    expect(() => resolveWriteDisposition(env!.vault, "notes")).toThrow();
+    expect(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv())).toThrow();
     const out: DoctorFindings = { issues: [], uncertain: [] };
     permissionsDocumentCheck.run(doctorContext(env), out);
     expect(out.issues.map((i) => i.code)).toEqual([PERMISSIONS_UNREADABLE_CODE]);
@@ -261,7 +275,9 @@ function switchedWithDeny(prefix: string): StoreEnv {
   switchDevice(e.storeRoot);
   setBrainSetting(human(e.vault), PERMISSIONS_DOCUMENT_SETTING, DENY_ALL);
   // The gate reads the setting, which also records the sticky switch.
-  expect(refusal(() => resolveWriteDisposition(e.vault, "notes"))).toBe("WriteRefusedError");
+  expect(refusal(() => resolveWriteDisposition(e.vault, "notes", processDirsEnv()))).toBe(
+    "WriteRefusedError",
+  );
   return e;
 }
 
@@ -290,7 +306,7 @@ describe("a switched machine whose store cannot be opened", () => {
       env = switchedWithDeny("o2b-perm-src-nostore-");
       breakStore(env);
       expect(() => loadPermissionsDocumentFor(env!.vault)).toThrow(PermissionsDocumentError);
-      expect(() => resolveWriteDisposition(env!.vault, "notes")).toThrow();
+      expect(() => resolveWriteDisposition(env!.vault, "notes", processDirsEnv())).toThrow();
       const out: DoctorFindings = { issues: [], uncertain: [] };
       permissionsDocumentCheck.run(doctorContext(env), out);
       expect(out.issues.map((i) => i.code)).toEqual([PERMISSIONS_UNREADABLE_CODE]);

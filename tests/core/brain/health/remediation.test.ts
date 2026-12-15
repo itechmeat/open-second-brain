@@ -8,6 +8,7 @@
  * cap. The single auto-safe action is a lossless content-hash re-stamp.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +49,7 @@ function writeDriftedPref(slug: string): void {
       evidenced_by: [],
       content_hash: "0000000000000000000000000000000000000000000000000000000000000000",
     },
-    { overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true },
   );
 }
 
@@ -92,7 +93,10 @@ describe("applyRemediation", () => {
   test("dry-run applies nothing and leaves the file untouched", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
-    const outcome = applyRemediation(vault, plan, { dryRun: true });
+    const outcome = applyRemediation(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+    });
     expect(outcome.dryRun).toBe(true);
     expect(outcome.applied.map((s) => s.target)).toEqual(["a-drift"]);
     // still drifted - no write happened
@@ -103,7 +107,10 @@ describe("applyRemediation", () => {
   test("re-stamps a drifted content hash and skips needs-review steps", () => {
     writeDriftedPref("a-drift");
     const plan = planRemediation({ ...allFindings, driftedSlugs: ["a-drift"] }, { stepCap: 10 });
-    const outcome = applyRemediation(vault, plan, { dryRun: false });
+    const outcome = applyRemediation(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
     expect(outcome.applied.map((s) => s.code)).toEqual(["content-hash-drift"]);
     expect(outcome.skipped.every((s) => s.classification === "needs-review")).toBe(true);
     const pref = parsePreference(brainDirs(vault).preferences + "/pref-a-drift.md");
@@ -123,7 +130,10 @@ describe("applyRemediation", () => {
       },
       { stepCap: 1 },
     );
-    const outcome = applyRemediation(vault, plan, { dryRun: false });
+    const outcome = applyRemediation(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
     expect(outcome.applied.length).toBe(1);
     expect(outcome.applied[0]!.target).toBe("a-drift");
     expect(outcome.skipped.map((s) => s.target)).toContain("b-drift");
@@ -177,7 +187,10 @@ describe("harden-permissions (D2)", () => {
     expect(permStep).toBeDefined();
     expect(permStep!.classification).toBe("auto-safe");
 
-    const outcome = applyRemediation(vault, plan, { dryRun: false });
+    const outcome = applyRemediation(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
     expect(outcome.applied.some((s) => s.action === "harden-permissions")).toBe(true);
     expect(statSync(wideFile).mode & 0o777).toBe(0o600);
   });
@@ -199,7 +212,10 @@ describe("harden-permissions (D2)", () => {
       },
       { stepCap: 10 },
     );
-    const outcome = applyRemediation(vault, plan, { dryRun: true });
+    const outcome = applyRemediation(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+    });
     expect(outcome.applied.some((s) => s.action === "harden-permissions")).toBe(true);
     // File is untouched under dry-run.
     expect(statSync(wideFile).mode & 0o777).toBe(0o644);
@@ -222,7 +238,7 @@ describe("harden-permissions (D2)", () => {
       },
       { stepCap: 10 },
     );
-    applyRemediation(vault, plan, { dryRun: false });
+    applyRemediation(vault, plan, { platformDirsEnv: processDirsEnv(), dryRun: false });
     // The second collection sees a hardened tree.
     const second = collectWidePermissions(vault, { platform: "linux" });
     expect(second.some((f) => f.path === "Brain/preferences/wide.md")).toBe(false);

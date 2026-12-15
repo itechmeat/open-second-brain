@@ -241,7 +241,7 @@ function scanAsAdmitted(
  * not tell a cancelled pass from a crashed one from a hung one, which is
  * the whole distinction `SafeguardAbortError` exists to preserve.
  */
-export function dream(vault: string | null, opts: DreamOptions = {}): DreamRunSummary {
+export function dream(vault: string | null, opts: DreamOptions): DreamRunSummary {
   // The dream owner gate (dream-owner/gate.ts) comes first, before the
   // tail wrappers and the lane-id repair write: a live pass on a device
   // that is not the owner writes nothing. The owner's live pass holds the
@@ -646,6 +646,7 @@ function dreamWindow(run: WindowRun): DreamRunSummary {
       context.instant,
       plan,
       context.evidence,
+      opts.platformDirsEnv,
       checkpoint,
     );
 
@@ -868,6 +869,7 @@ function dreamWindow(run: WindowRun): DreamRunSummary {
       handle.checkpoint(WORKRUN_PHASE.closeComplete);
       const applied = applyDreamPlan({
         vault,
+        platformDirsEnv: opts.platformDirsEnv,
         cfg,
         plan,
         refresh,

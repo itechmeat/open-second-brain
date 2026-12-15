@@ -11,6 +11,7 @@
  * dream pass, which groups signals by topic, never by slug.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -136,7 +137,7 @@ describe("a rule an older release filed under the Latin-only slug", () => {
     test(`a plain re-record reinforces it on the dream pass (${label})`, async () => {
       const old = await storeUnderOldSlug(topic);
       await record(topic, false);
-      dream(vault, { configPath });
+      dream(vault, { platformDirsEnv: processDirsEnv(), configPath });
       expect(prefsOf(topic)).toEqual([`pref-${old}.md`]);
     });
   }

@@ -13,6 +13,7 @@
  * generic one.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,15 +87,19 @@ function issues(payload: Record<string, unknown>, key: string): ReadonlyArray<Is
 describe("brain_doctor - the next command reaches an MCP caller", () => {
   test("a registered warning carries next_command", async () => {
     mkdirSync(join(vault, "Brain", "log", "dream-runs"), { recursive: true });
-    writePreference(vault, {
-      slug: "dead-pointer",
-      topic: "dead-pointer",
-      principle: "a rule whose evidence pointer went missing",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-does-not-exist]]"],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "dead-pointer",
+        topic: "dead-pointer",
+        principle: "a rule whose evidence pointer went missing",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-does-not-exist]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const payload = await callDoctor();
     const hit = issues(payload, "warnings").find((w) => w.code === "broken-wikilink");
     expect(hit).toBeDefined();
@@ -102,15 +107,19 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
   });
 
   test("an unregistered warning carries no next_command key", async () => {
-    writePreference(vault, {
-      slug: "mismatch",
-      topic: "mismatch",
-      principle: "a rule filed under the wrong folder",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "mismatch",
+        topic: "mismatch",
+        principle: "a rule filed under the wrong folder",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
     writeFileSync(
       path,
@@ -124,15 +133,19 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
   });
 
   test("an unregistered warning arrives with the published reason it has none", async () => {
-    writePreference(vault, {
-      slug: "mismatch",
-      topic: "mismatch",
-      principle: "a rule filed under the wrong folder",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "mismatch",
+        topic: "mismatch",
+        principle: "a rule filed under the wrong folder",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
     writeFileSync(
       path,

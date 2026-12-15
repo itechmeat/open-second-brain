@@ -179,21 +179,25 @@ describe("recall telemetry", () => {
 
   test("buildPreCompressPack can opt in to recall telemetry", () => {
     mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
-    writePreference(vault, {
-      slug: "bravo",
-      topic: "bravo",
-      principle: "Keep decisions explicit",
-      created_at: "2026-05-20T00:00:00.000Z",
-      unconfirmed_until: "2026-05-21T00:00:00.000Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: ["[[sig-2026-05-20-bravo]]"],
-      confirmed_at: "2026-05-20T01:00:00.000Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-20T01:00:00.000Z",
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.9,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "bravo",
+        topic: "bravo",
+        principle: "Keep decisions explicit",
+        created_at: "2026-05-20T00:00:00.000Z",
+        unconfirmed_until: "2026-05-21T00:00:00.000Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: ["[[sig-2026-05-20-bravo]]"],
+        confirmed_at: "2026-05-20T01:00:00.000Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-20T01:00:00.000Z",
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.9,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const pack = buildPreCompressPack(vault, {
       topK: 3,

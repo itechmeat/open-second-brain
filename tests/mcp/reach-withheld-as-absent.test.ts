@@ -11,6 +11,7 @@
  * may read it, so an identical pair is not an empty surface.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -163,20 +164,24 @@ function armRollup(vault: string): void {
     brainConfigPath(vault),
     "schema_version: 1\nrollup:\n  fact_threshold: 1\n  identity_threshold: 5\n",
   );
-  writePreference(vault, {
-    slug: "one-fact",
-    topic: "one-fact",
-    principle: "principle for one fact",
-    created_at: "2026-01-01T00:00:00Z",
-    unconfirmed_until: "2026-01-08T00:00:00Z",
-    confirmed_at: new Date().toISOString(),
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    applied_count: 0,
-    violated_count: 0,
-    last_evidence_at: null,
-    confidence_value: 0,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "one-fact",
+      topic: "one-fact",
+      principle: "principle for one fact",
+      created_at: "2026-01-01T00:00:00Z",
+      unconfirmed_until: "2026-01-08T00:00:00Z",
+      confirmed_at: new Date().toISOString(),
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      applied_count: 0,
+      violated_count: 0,
+      last_evidence_at: null,
+      confidence_value: 0,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** The rollup envelope's link candidates of a dream pass bound to the handler's predicate. */
@@ -189,7 +194,11 @@ async function dreamCandidates(dropSecret: boolean, reach?: "local"): Promise<st
     repoRoot: null,
     ...(reach !== undefined ? { reach: TRANSPORT_REACH.local } : {}),
   };
-  const summary = dream(fx.vault, { dryRun: true, readable: readableAtContextReach(ctx) });
+  const summary = dream(fx.vault, {
+    platformDirsEnv: processDirsEnv(),
+    dryRun: true,
+    readable: readableAtContextReach(ctx),
+  });
   expect(summary.rollups).toHaveLength(1);
   return JSON.stringify(summary.rollups[0]!.envelope.link_candidates);
 }

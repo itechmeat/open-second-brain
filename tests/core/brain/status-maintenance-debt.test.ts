@@ -30,6 +30,7 @@
  *      maintenance from an empty file.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,16 +80,20 @@ function logEvent(timestamp: string): void {
 /** Three same-sign signals: enough for `dream` to plan a real change. */
 function seedPromotion(topic = "maint-debt-topic"): void {
   for (const [i, date] of ["2026-05-20", "2026-05-21", "2026-05-22"].entries()) {
-    writeSignal(vault, {
-      topic,
-      signal: "positive",
-      agent: "claude",
-      principle: `Prefer the ${topic} approach`,
-      created_at: `${date}T10:00:00Z`,
-      date,
-      slug: `${topic}-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic,
+        signal: "positive",
+        agent: "claude",
+        principle: `Prefer the ${topic} approach`,
+        created_at: `${date}T10:00:00Z`,
+        date,
+        slug: `${topic}-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 }
 
@@ -217,7 +222,11 @@ describe("computeBrainStatus — dry-run dream moves nothing in the ledger", () 
     const before = computeBrainStatus(vault);
     expect(before.last_dream_at).toBeNull();
 
-    dream(vault, { now: new Date("2026-05-23T12:00:00Z"), dryRun: true });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-23T12:00:00Z"),
+      dryRun: true,
+    });
 
     const after = computeBrainStatus(vault);
     expect(after.last_dream_at).toBeNull();
@@ -228,7 +237,7 @@ describe("computeBrainStatus — dry-run dream moves nothing in the ledger", () 
     seedPromotion();
     logEvent("2026-05-19T09:00:00Z");
 
-    dream(vault, { now: new Date("2026-05-23T12:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-23T12:00:00Z") });
 
     const after = computeBrainStatus(vault);
     expect(after.last_dream_at).not.toBeNull();

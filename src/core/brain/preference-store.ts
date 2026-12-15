@@ -20,7 +20,7 @@
 
 import { join } from "node:path";
 
-import { processDirsEnv } from "../platform-dirs.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { canonicalJson } from "../integrity/digest.ts";
 import { readStoreEntities, type StorePreference } from "../store/read/store-entities.ts";
 import { isStoreOnly } from "../store/store-only.ts";
@@ -96,9 +96,14 @@ export function fieldsUnchanged(
  * The lock target a preference write holds: beside the page on an
  * unswitched machine, in the device-local state once switched.
  */
-export function preferenceLockTarget(pagePath: string, slug: string, storeOnly: boolean): string {
+export function preferenceLockTarget(
+  pagePath: string,
+  slug: string,
+  storeOnly: boolean,
+  platformDirsEnv: PlatformDirsEnv,
+): string {
   if (!storeOnly) return pagePath;
-  return join(storesStateDir(processDirsEnv()), "preference-locks", `pref-${slug}`);
+  return join(storesStateDir(platformDirsEnv), "preference-locks", `pref-${slug}`);
 }
 
 /** Slugs of every preference the store's fold holds, active and retired, sorted. */

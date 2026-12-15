@@ -7,6 +7,7 @@
  * shared instant, the discipline of `pinned-concurrency.test.ts`.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +50,7 @@ test(
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { authority: "agent" },
+      { platformDirsEnv: processDirsEnv(), authority: "agent" },
     );
     const script = join(env.vault, "..", "evidence-writer.ts");
     const module = join(import.meta.dir, "../../../src/core/brain/apply-evidence.ts");

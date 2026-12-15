@@ -26,22 +26,30 @@ afterEach(() => {
 });
 
 function pref(e: LaneEnv, slug: string, principle: string): void {
-  writePreference(e.vault, {
-    slug,
-    topic: "zqrelease review",
-    principle,
-    created_at: "2026-11-01T00:00:00Z",
-    unconfirmed_until: "2026-11-08T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-11-01T00:00:00Z",
-    evidenced_by: [],
-  });
+  writePreference(
+    e.vault,
+    {
+      slug,
+      topic: "zqrelease review",
+      principle,
+      created_at: "2026-11-01T00:00:00Z",
+      unconfirmed_until: "2026-11-08T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-11-01T00:00:00Z",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function attempt(e: LaneEnv, remote: boolean): unknown {
   return withPrivateWithheld(remote, () => {
     try {
-      mergePreferences(e.vault, "pref-zqkeep", "pref-zqdrop", { dryRun: true, now: NOW });
+      mergePreferences(e.vault, "pref-zqkeep", "pref-zqdrop", {
+        platformDirsEnv: processDirsEnv(),
+        dryRun: true,
+        now: NOW,
+      });
       return null;
     } catch (err) {
       return err;

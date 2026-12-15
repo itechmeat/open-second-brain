@@ -55,6 +55,7 @@
  */
 
 import { existsSync, statSync } from "node:fs";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { join } from "node:path";
 
 import { parseFrontmatter } from "../vault.ts";
@@ -118,6 +119,8 @@ export interface RetireDocumentCopyInput {
 }
 
 export interface RetireDocumentsOptions {
+  /** Platform directories of the host, for the review-disposition read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Named on the audit record. Defaults to {@link DEFAULT_AGENT}. */
   readonly agent?: string;
   /** Injected clock for the audit stamps. */
@@ -227,7 +230,7 @@ function readCopyFacts(vault: string, pagePath: string): CopyFacts | null {
 export function retireDocumentCopies(
   vault: string,
   copies: ReadonlyArray<RetireDocumentCopyInput>,
-  opts: RetireDocumentsOptions = {},
+  opts: RetireDocumentsOptions,
 ): RetireDocumentsResult {
   // Write guard first - see the module header. This applier always
   // writes when called; the dry-run boundary lives in the hygiene plan.
@@ -260,7 +263,7 @@ export function retireDocumentCopies(
   // has been snapshotted or removed when it lands.
   const denyOpts: ResolveWriteDispositionOptions = opts.now !== undefined ? { now: opts.now } : {};
   for (const copy of copies) {
-    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.subject, {
+    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.subject, {
       target: copy.path,
       ...denyOpts,
     });

@@ -620,17 +620,21 @@ function writePage(rel: string, body: string): void {
 }
 
 function writePref(slug: string, topic: string, principle: string, body: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle,
-    created_at: "2026-05-31T00:00:00Z",
-    unconfirmed_until: "2026-06-07T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [`[[sig-2026-05-31-${slug}]]`],
-    confirmed_at: "2026-05-31T00:00:00Z",
-    howToApply: body,
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.9,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle,
+      created_at: "2026-05-31T00:00:00Z",
+      unconfirmed_until: "2026-06-07T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [`[[sig-2026-05-31-${slug}]]`],
+      confirmed_at: "2026-05-31T00:00:00Z",
+      howToApply: body,
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.9,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }

@@ -166,6 +166,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
           try {
             dream(vault, {
               now,
+              platformDirsEnv: opts.platformDirsEnv,
               ...configOpt,
               ...(closedQuestions !== undefined ? { closedQuestions } : {}),
               ...(boardReads !== undefined ? { boardReads } : {}),

@@ -68,7 +68,7 @@ function stampMarker(path: string, line: string): void {
 
 /** The visibility tokens of the one drafted preference, after a real pass. */
 function draftedVisibility(vault: string): ReadonlyArray<string> {
-  const report = dream(vault, { now: NOW, agentName: AGENT });
+  const report = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: AGENT });
   expect(report.new_unconfirmed).toHaveLength(1);
   const path = preferencePath(vault, report.new_unconfirmed[0]!.slice("pref-".length));
   expect(readFileSync(path, "utf8")).toContain(PRINCIPLE);
@@ -90,15 +90,19 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
   }
 
   function seed(vault: string, slug: string, marker: boolean): void {
-    const { path } = writeSignal(vault, {
-      topic: TOPIC,
-      signal: "positive",
-      agent: AGENT,
-      principle: PRINCIPLE,
-      created_at: SIGNAL_STAMP,
-      date: SIGNAL_STAMP.slice(0, 10),
-      slug,
-    });
+    const { path } = writeSignal(
+      vault,
+      {
+        topic: TOPIC,
+        signal: "positive",
+        agent: AGENT,
+        principle: PRINCIPLE,
+        created_at: SIGNAL_STAMP,
+        date: SIGNAL_STAMP.slice(0, 10),
+        slug,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     if (marker) stampMarker(path, "access: private");
   }
 
@@ -112,20 +116,24 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
 
   test("rebutting from marker signals reserves the drafted preference", () => {
     const vault = newVault("rebut");
-    writePreference(vault, {
-      slug: "notes-rule",
-      topic: TOPIC,
-      principle: "The rule of record for release notes.",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-15T00:00:00Z",
-      confirmed_at: "2026-05-08T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      applied_count: 2,
-      violated_count: 0,
-      last_evidence_at: "2026-06-01T00:00:00Z",
-      confidence: "medium",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "notes-rule",
+        topic: TOPIC,
+        principle: "The rule of record for release notes.",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-15T00:00:00Z",
+        confirmed_at: "2026-05-08T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        applied_count: 2,
+        violated_count: 0,
+        last_evidence_at: "2026-06-01T00:00:00Z",
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // No evidence resolves the active sign, so a unanimous batch reads as
     // a rebuttal and drafts a `-rebut` preference from the signals.
     seed(vault, "a", true);
@@ -148,20 +156,24 @@ describe("the cross-topic planner folds a marker into the rule it promotes", () 
       ["beta", "tooling", "prefer bun over node for tooling", false],
     ];
     for (const [slug, topic, principle, marked] of sources) {
-      const { path } = writePreference(vault, {
-        slug,
-        topic,
-        principle,
-        created_at: "2026-05-01T00:00:00Z",
-        unconfirmed_until: "2026-05-15T00:00:00Z",
-        confirmed_at: "2026-05-08T00:00:00Z",
-        status: "confirmed",
-        evidenced_by: [],
-        applied_count: 1,
-        violated_count: 0,
-        last_evidence_at: "2026-06-01T00:00:00Z",
-        confidence: "medium",
-      });
+      const { path } = writePreference(
+        vault,
+        {
+          slug,
+          topic,
+          principle,
+          created_at: "2026-05-01T00:00:00Z",
+          unconfirmed_until: "2026-05-15T00:00:00Z",
+          confirmed_at: "2026-05-08T00:00:00Z",
+          status: "confirmed",
+          evidenced_by: [],
+          applied_count: 1,
+          violated_count: 0,
+          last_evidence_at: "2026-06-01T00:00:00Z",
+          confidence: "medium",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
       if (marked) stampMarker(path, "access: private");
     }
     const scan: ScanResult = scanBrain(vault);

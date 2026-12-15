@@ -11,6 +11,7 @@
  * to the store with their own writers), so the tree comparison here
  * covers every file under `Brain/` outside those two folders.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -98,8 +99,12 @@ describe("signals once switched", () => {
   test("a signal is a record only, with its id allocated against the fold", () => {
     env = switchedEnv();
     const before = brainOutsideLog(env.vault);
-    const first = writeSignal(env.vault, signalInput("tabs"));
-    const second = writeSignal(env.vault, signalInput("tabs"));
+    const first = writeSignal(env.vault, signalInput("tabs"), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    const second = writeSignal(env.vault, signalInput("tabs"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     // A switched machine's ids carry its device tag; the collision suffix
     // still separates two mints on one device.
     const tag = deviceMintTag();
@@ -115,7 +120,9 @@ describe("signals once switched", () => {
 
   test("a retire is a signal-state record; the facade leaves the signal out by default", () => {
     env = switchedEnv();
-    const { id } = writeSignal(env.vault, signalInput("retire-me"));
+    const { id } = writeSignal(env.vault, signalInput("retire-me"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const before = brainOutsideLog(env.vault);
     retireSignal(env.vault, id, { reason: "superseded", agent: "claude", now: NOW });
     expect(brainOutsideLog(env.vault)).toEqual(before);
@@ -138,13 +145,14 @@ describe("signals once switched", () => {
 
   test("the dream pass consumes and archives signals as records, moving no file", () => {
     env = switchedEnv();
-    const a = writeSignal(env.vault, signalInput("consume"));
-    const b = writeSignal(env.vault, signalInput("archive"));
+    const a = writeSignal(env.vault, signalInput("consume"), { platformDirsEnv: processDirsEnv() });
+    const b = writeSignal(env.vault, signalInput("archive"), { platformDirsEnv: processDirsEnv() });
     const plan = emptyPlan();
     plan.signalsToMove.set(a.id, { id: a.id, date: "2026-11-06", slug: "consume", path: a.path });
     plan.signalsToArchive.set(b.id, { id: b.id, path: b.path });
     const before = brainOutsideLog(env.vault);
     const result = applyDreamPlan({
+      platformDirsEnv: processDirsEnv(),
       vault: env.vault,
       cfg: loadBrainConfig(env.vault),
       window: makeTestDreamWindow(env.vault, NOW),
@@ -170,15 +178,25 @@ describe("preferences once switched", () => {
   test("a preference write, rewrite and retire are records only", () => {
     env = switchedEnv();
     const before = brainOutsideLog(env.vault);
-    writePreference(env.vault, prefInput("tabs"), { authority: "agent" });
-    expect(() => writePreference(env!.vault, prefInput("tabs"))).toThrow(/exists/);
+    writePreference(env.vault, prefInput("tabs"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
+    expect(() =>
+      writePreference(env!.vault, prefInput("tabs"), { platformDirsEnv: processDirsEnv() }),
+    ).toThrow(/exists/);
     expect(loadPreference(env.vault, "tabs")?.principle).toBe("principle tabs");
 
     const sets = records(env, "preference-set").length;
     // A rewrite that changes no field writes nothing (the no-op rerun rule).
-    writePreference(env.vault, prefInput("tabs"), { overwrite: true, authority: "agent" });
+    writePreference(env.vault, prefInput("tabs"), {
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      authority: "agent",
+    });
     expect(records(env, "preference-set")).toHaveLength(sets);
     writePreference(env.vault, prefInput("tabs", { principle: "changed" }), {
+      platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
     });
@@ -202,8 +220,12 @@ describe("preferences once switched", () => {
   test("the preference transaction locks outside the vault and bumps the revision", () => {
     env = switchedEnv();
     const before = brainOutsideLog(env.vault);
-    writePreferenceTxn(env.vault, prefInput("txn"), [], { authority: "agent" });
+    writePreferenceTxn(env.vault, prefInput("txn"), [], {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     writePreferenceTxn(env.vault, prefInput("txn", { principle: "second" }), [], {
+      platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
     });
@@ -213,16 +235,23 @@ describe("preferences once switched", () => {
 
   test("pins and evidence are records only and fold into the preference", () => {
     env = switchedEnv();
-    writePreference(env.vault, prefInput("pinme"), { authority: "agent" });
+    writePreference(env.vault, prefInput("pinme"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     const before = brainOutsideLog(env.vault);
     expect(setPinned(env.vault, "pref-pinme", true, { now: NOW }).changed).toBe(true);
     expect(setPinned(env.vault, "pref-pinme", true, { now: NOW }).changed).toBe(false);
-    appendApplyEvidence(env.vault, {
-      pref_id: "pref-pinme",
-      artifact: "[[note]]",
-      agent: "claude",
-      result: "applied",
-    });
+    appendApplyEvidence(
+      env.vault,
+      {
+        pref_id: "pref-pinme",
+        artifact: "[[note]]",
+        agent: "claude",
+        result: "applied",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(brainOutsideLog(env.vault)).toEqual(before);
     const [entry] = readPreferences({ vault: env.vault }, preferencePageProse);
     expect(entry?.fields["pinned"]).toBe(true);
@@ -236,7 +265,10 @@ describe("a preference private by its partition alone", () => {
     // Written inside a private operation: its records live in `private`
     // with no visibility field to say so.
     withOperationPrivacy(true, () =>
-      writePreference(env!.vault, prefInput("hush"), { authority: "agent" }),
+      writePreference(env!.vault, prefInput("hush"), {
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+      }),
     );
     const shared = () =>
       records(env!).filter((r) => JSON.stringify(r).includes("hush") && sharedIds(env!).has(r.id));
@@ -276,7 +308,9 @@ describe("pinned context once switched", () => {
 describe("unswitched machines keep the legacy tree", () => {
   test("a retire moves the file and dual-writes its signal-state record", () => {
     env = makeStoreEnv("o2b-wp1-legacy-");
-    const { id } = writeSignal(env.vault, signalInput("legacy"));
+    const { id } = writeSignal(env.vault, signalInput("legacy"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     retireSignal(env.vault, id, { reason: "done", now: NOW });
     expect(existsSync(join(env.vault, "Brain", "retired", `${id}.md`))).toBe(true);
     expect(records(env, SIGNAL_STATE_KIND).map((r) => r.body["state"])).toEqual(["retired"]);
@@ -287,7 +321,9 @@ describe("unswitched machines keep the legacy tree", () => {
 
   test("a retired preference record carries real booleans and numbers", () => {
     env = makeStoreEnv("o2b-wp1-legacy-");
-    writePreference(env.vault, prefInput("typed", { confidence_value: 0.5, pinned: false }));
+    writePreference(env.vault, prefInput("typed", { confidence_value: 0.5, pinned: false }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     moveToRetired(env.vault, preferencePath(env.vault, "typed"), "stale-no-evidence", {
       now: NOW,
       retired_by: "[[Brain/log/2026-11-06]]",

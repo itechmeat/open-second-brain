@@ -22,6 +22,7 @@
  * prevent.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -86,17 +87,21 @@ function readPref(id: string): string {
 }
 
 function makePref(slug: string, owner?: string, topic?: string): void {
-  writePreference(vault, {
-    slug,
-    topic: topic ?? slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    ...(owner !== undefined ? { owner } : {}),
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: topic ?? slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      ...(owner !== undefined ? { owner } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function setGate(mode: string): void {
@@ -225,31 +230,39 @@ test("gate off leaves every resource unfiltered", () => {
  */
 test("o2b://digest/latest: the actions section carries the ownership rule too", () => {
   const now = new Date();
-  writePreference(vault, {
-    slug: "digest-window-active",
-    topic: "digest-window-active",
-    principle: "principle for digest-window-active",
-    created_at: now.toISOString(),
-    unconfirmed_until: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
-    status: BRAIN_PREFERENCE_STATUS.unconfirmed,
-    evidenced_by: ["[[sig-digest-window-active]]"],
-  });
-  writePreference(vault, {
-    slug: `${MARKER}-stale`,
-    topic: `${MARKER}-stale`,
-    principle: `principle for ${MARKER}-stale`,
-    created_at: "2024-01-01T00:00:00Z",
-    unconfirmed_until: "2024-01-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [`[[sig-2024-01-01-${MARKER}]]`],
-    confirmed_at: "2024-01-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2024-01-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-    owner: OWNER_A,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "digest-window-active",
+      topic: "digest-window-active",
+      principle: "principle for digest-window-active",
+      created_at: now.toISOString(),
+      unconfirmed_until: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+      status: BRAIN_PREFERENCE_STATUS.unconfirmed,
+      evidenced_by: ["[[sig-digest-window-active]]"],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writePreference(
+    vault,
+    {
+      slug: `${MARKER}-stale`,
+      topic: `${MARKER}-stale`,
+      principle: `principle for ${MARKER}-stale`,
+      created_at: "2024-01-01T00:00:00Z",
+      unconfirmed_until: "2024-01-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [`[[sig-2024-01-01-${MARKER}]]`],
+      confirmed_at: "2024-01-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2024-01-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+      owner: OWNER_A,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   setGate(GATE_MODE.off);
   const unscoped = read("o2b://digest/latest");

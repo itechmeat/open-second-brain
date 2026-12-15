@@ -33,6 +33,7 @@
  * surface because `failed_gates` flips).
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -172,6 +173,8 @@ export interface DreamBundleInfo {
 }
 
 export interface DreamStageOptions {
+  /** Platform directories of the host, forwarded to the dream pass. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   /** Forwarded to the underlying dream pass. */
   readonly safeguard?: DreamOptions["safeguard"];
@@ -409,6 +412,7 @@ export function stageDream(vault: string, opts: DreamStageOptions): DreamStageBu
   assertLaneWrite(vault);
   const summary = dream(vault, {
     now: opts.now,
+    platformDirsEnv: opts.platformDirsEnv,
     dryRun: true,
     ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
     ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -578,6 +582,7 @@ export function validateDreamBundle(
   const staged = planRaw as DreamStagePlan;
   const summary = dream(vault, {
     now: opts.now,
+    platformDirsEnv: opts.platformDirsEnv,
     dryRun: true,
     ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
     ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -614,6 +619,7 @@ export function applyDreamBundle(
   }
   const summary = dream(vault, {
     now: opts.now,
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
     ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
     ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),

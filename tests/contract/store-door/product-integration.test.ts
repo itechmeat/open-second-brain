@@ -7,6 +7,7 @@
  * and the view writer takes both handle shapes, refusing a per-call clock
  * on an engine handle.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -162,17 +163,21 @@ function servedStore(marker: string | null) {
   };
   use();
   if (marker !== null) {
-    writePreference(harness.vault, {
-      slug: `rule-${marker}`,
-      topic: `rule-${marker}`,
-      principle: ruleOf(marker),
-      created_at: "2026-11-01T00:00:00Z",
-      unconfirmed_until: "2026-11-02T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-11-02T00:00:00Z",
-      evidenced_by: ["[[sig-x]]"],
-      confidence_value: 0.9,
-    });
+    writePreference(
+      harness.vault,
+      {
+        slug: `rule-${marker}`,
+        topic: `rule-${marker}`,
+        principle: ruleOf(marker),
+        created_at: "2026-11-01T00:00:00Z",
+        unconfirmed_until: "2026-11-02T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-11-02T00:00:00Z",
+        evidenced_by: ["[[sig-x]]"],
+        confidence_value: 0.9,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   const restore = () => {
     if (previous === undefined) delete process.env[STORE_ROOT_ENV];

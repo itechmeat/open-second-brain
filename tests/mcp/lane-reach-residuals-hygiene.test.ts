@@ -136,7 +136,13 @@ function applyAt(
     applyHygienePlan(
       e.vault,
       { selected: findings, excluded_review: [], unknown_ids: [] },
-      { resolveDeviceId, agent: AGENT, now: NOW, configPath: e.env.configPath },
+      {
+        platformDirsEnv: processDirsEnv(),
+        resolveDeviceId,
+        agent: AGENT,
+        now: NOW,
+        configPath: e.env.configPath,
+      },
     ),
   );
 }
@@ -209,8 +215,12 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
   {
     name: "merge",
     seed: (e) => {
-      writePreference(e.vault, pref("zqhyg-keep", "Prefer the zqhyg way"));
-      writePreference(e.vault, pref("zqhyg-drop", `Prefer the zqhyg way ${REGION}`));
+      writePreference(e.vault, pref("zqhyg-keep", "Prefer the zqhyg way"), {
+        platformDirsEnv: processDirsEnv(),
+      });
+      writePreference(e.vault, pref("zqhyg-drop", `Prefer the zqhyg way ${REGION}`), {
+        platformDirsEnv: processDirsEnv(),
+      });
       expect(storePreferenceEntry("zqhyg-drop", e.env.configPath)?.private).toBe(true);
       return finding("merge", ["pref-zqhyg-keep", "pref-zqhyg-drop"]);
     },
@@ -237,7 +247,9 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
       const canonical = summaryPage(e, "zqhyg-canonical", "2026-11-02T00:00:00Z");
       // A preference held in `private` links the copy: the retirement
       // would rewrite that link.
-      writePreference(e.vault, pref("zqhyg-linker", `See [[zqhyg-copy]] ${REGION}`));
+      writePreference(e.vault, pref("zqhyg-linker", `See [[zqhyg-copy]] ${REGION}`), {
+        platformDirsEnv: processDirsEnv(),
+      });
       expect(storePreferenceEntry("zqhyg-linker", e.env.configPath)?.private).toBe(true);
       return finding("retire", [copy, canonical], { canonical });
     },

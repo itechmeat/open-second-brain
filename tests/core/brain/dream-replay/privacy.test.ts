@@ -5,6 +5,7 @@
  * records, and those go to `private` the way every other writer's
  * private-derived records do.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -57,16 +58,20 @@ function privateBacklog(f: DreamReplayFixture, lateDay?: number): string[] {
     ["p2", "codex", 1],
     ["p3", "hermes", lateDay ?? 2],
   ] as const) {
-    const written = writeSignal(f.vault, {
-      topic: "proxy",
-      signal: "positive",
-      agent,
-      principle: `${SECRET} <private>clinic</private>`,
-      created_at: at(day, 9),
-      date: dateOf(day),
-      slug,
-      scope: "coding",
-    });
+    const written = writeSignal(
+      f.vault,
+      {
+        topic: "proxy",
+        signal: "positive",
+        agent,
+        principle: `${SECRET} <private>clinic</private>`,
+        created_at: at(day, 9),
+        date: dateOf(day),
+        slug,
+        scope: "coding",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     ids.push(written.id);
   }
   return ids;
@@ -85,7 +90,10 @@ function passOverLatePrivate(stopBetween: boolean): { f: DreamReplayFixture; ids
   const f = makeDreamReplayFixture();
   opened.push(f);
   f.cover(dateOf(2));
-  dream(f.vault, { now: new Date(`${dateOf(3)}T23:00:00.000Z`) });
+  dream(f.vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+  });
   const ids = privateBacklog(f, 1);
   const day4 = new Date(`${dateOf(4)}T23:00:00.000Z`);
   if (stopBetween) {
@@ -104,12 +112,14 @@ function passOverLatePrivate(stopBetween: boolean): { f: DreamReplayFixture; ids
       },
     );
     try {
-      expect(() => dream(f.vault, { now: day4 })).toThrow("stopped between the admission records");
+      expect(() => dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day4 })).toThrow(
+        "stopped between the admission records",
+      );
     } finally {
       spy.mockRestore();
     }
   }
-  dream(f.vault, { now: day4 });
+  dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day4 });
   return { f, ids };
 }
 
@@ -119,7 +129,10 @@ describe("dream replay: private inputs stay out of shared", () => {
     opened.push(f);
     const ids = privateBacklog(f);
     expect(partitionRecords(f.storeRoot, "private").some((r) => r.kind === "signal")).toBe(true);
-    dream(f.vault, { now: new Date(`${dateOf(3)}T23:00:00.000Z`) });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+    });
     const text = sharedText(f);
     expect(text).not.toContain("clinic proxy");
     for (const id of ids) expect(text).not.toContain(id);
@@ -139,9 +152,15 @@ describe("dream replay: private inputs stay out of shared", () => {
     const f = makeDreamReplayFixture();
     opened.push(f);
     f.cover(dateOf(2));
-    dream(f.vault, { now: new Date(`${dateOf(3)}T23:00:00.000Z`) });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+    });
     const ids = privateBacklog(f, 1);
-    dream(f.vault, { now: new Date(`${dateOf(4)}T23:00:00.000Z`) });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(4)}T23:00:00.000Z`),
+    });
     const text = sharedText(f);
     for (const id of ids) expect(text).not.toContain(id);
     const sharedAdmission = replayRecords(f, "shared").filter(
@@ -164,7 +183,10 @@ describe("dream replay: private inputs stay out of shared", () => {
     const f = makeDreamReplayFixture();
     opened.push(f);
     f.cover(dateOf(2));
-    dream(f.vault, { now: new Date(`${dateOf(3)}T23:00:00.000Z`) });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+    });
     // Another device admitted and covered day 4 with a late private record;
     // its private part is still on its way here.
     const other = openStore({ root: f.storeRoot, device: "dev-b" });
@@ -221,11 +243,11 @@ describe("dream replay: private inputs stay out of shared", () => {
       replayRecords(f, "shared")
         .filter((r) => r.kind === DREAM_ADMISSION_KIND)
         .map((r) => r.body["day"]);
-    const waiting = dream(f.vault, { now: day5 });
+    const waiting = dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day5 });
     expect(waiting.warnings.map((w) => w.code)).toContain("dream-replay-waiting-sync");
     expect(days()).not.toContain(dateOf(5));
     renameSync(aside, join(dir, shard!));
-    dream(f.vault, { now: day5 });
+    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day5 });
     expect(days()).toContain(dateOf(5));
     expect(f.replayState().effective.get("sig-late-private")).toBe(late[0]!.at);
   });
@@ -246,11 +268,11 @@ describe("dream replay: private inputs stay out of shared", () => {
       `vault: ${f.vault}\n${STORE_ROOT_CONFIG_KEY}: ${join(f.parent, "no-store")}\n`,
     );
     delete process.env[STORE_ROOT_ENV];
-    const opts = { now, configPath: passConfig };
+    const opts = { now, configPath: passConfig, platformDirsEnv: processDirsEnv() };
     const pass = openReplayPass(
       f.vault,
       openStore({ root: f.storeRoot, device: "dev-a" }),
-      opts,
+      { ...opts, platformDirsEnv: processDirsEnv() },
       now,
       "run-config",
     );

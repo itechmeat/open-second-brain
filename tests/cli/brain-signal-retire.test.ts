@@ -6,6 +6,7 @@
  * non-signal id exits 2 (never a silent no-op).
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,17 +40,21 @@ afterEach(() => {
 const env = () => ({ OPEN_SECOND_BRAIN_CONFIG: configPath });
 
 function seed(slug: string): string {
-  const res = writeSignal(vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "test-agent",
-    principle: `https://${slug}.dev`,
-    created_at: "2026-07-18T12:00:00Z",
-    date: "2026-07-18",
-    slug,
-    source_type: "extracted",
-    dedup_hash: `hash-${slug}`,
-  });
+  const res = writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "test-agent",
+      principle: `https://${slug}.dev`,
+      created_at: "2026-07-18T12:00:00Z",
+      date: "2026-07-18",
+      slug,
+      source_type: "extracted",
+      dedup_hash: `hash-${slug}`,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return res.id;
 }
 

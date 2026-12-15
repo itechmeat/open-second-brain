@@ -18,6 +18,7 @@
  * than carrying a second copy of the snapshot path.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -464,7 +465,7 @@ describe("an unusable Brain/.snapshots is diagnosed, not laddered past", () => {
     const path = replaceSnapshotsDirWithFile();
     let thrown: unknown;
     try {
-      dream(vault, { now: new Date("2026-05-27T12:00:00Z") });
+      dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-27T12:00:00Z") });
     } catch (err) {
       thrown = err;
     }

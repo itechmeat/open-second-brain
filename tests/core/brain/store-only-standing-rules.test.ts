@@ -5,6 +5,7 @@
  * sub-agent carrier, `brain_context`) reads them back from there, byte for
  * byte as the files said, with no `Brain/` folder written.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,8 +56,8 @@ function migratedBench(): MigrationBench {
 test("standing and scoped rules read back whole from the store after the legacy tree is removed", () => {
   bench = migratedBench();
   const { vault } = bench;
-  const before = readStandingRules(vault);
-  const scopedBefore = readScopedRules(vault, IDENTITY);
+  const before = readStandingRules(vault, { platformDirsEnv: processDirsEnv() });
+  const scopedBefore = readScopedRules(vault, IDENTITY, { platformDirsEnv: processDirsEnv() });
   expect(before?.text).toBe(CONSTITUTION.trim());
   expect(scopedBefore.files.map((f) => f.key)).toEqual(["o2b", "claude-code"]);
 
@@ -64,11 +65,13 @@ test("standing and scoped rules read back whole from the store after the legacy 
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
 
-  const after = readStandingRules(vault);
+  const after = readStandingRules(vault, { platformDirsEnv: processDirsEnv() });
   expect(after).not.toBeNull();
   expect(after!.text).toBe(before!.text);
   expect(after!.truncated).toBe(false);
-  expect(readScopedRules(vault, IDENTITY).text).toBe(scopedBefore.text);
+  expect(readScopedRules(vault, IDENTITY, { platformDirsEnv: processDirsEnv() }).text).toBe(
+    scopedBefore.text,
+  );
 
   // The SessionStart block (and the sub-agent carrier, which renders the
   // same block) carries the operator's text under the header.
@@ -88,6 +91,10 @@ test("on a switched machine whose legacy tree is still there, the store is the t
   // A stale legacy file edited after the switch is not what is in force.
   writeFileSync(join(vault, "Brain", "standing-rules.md"), "Stale text after the switch.\n");
   rmSync(join(vault, "Brain", "standing-rules", "harness"), { recursive: true });
-  expect(readStandingRules(vault)?.text).toBe(CONSTITUTION.trim());
-  expect(readScopedRules(vault, IDENTITY).files.map((f) => f.key)).toEqual(["o2b", "claude-code"]);
+  expect(readStandingRules(vault, { platformDirsEnv: processDirsEnv() })?.text).toBe(
+    CONSTITUTION.trim(),
+  );
+  expect(
+    readScopedRules(vault, IDENTITY, { platformDirsEnv: processDirsEnv() }).files.map((f) => f.key),
+  ).toEqual(["o2b", "claude-code"]);
 });

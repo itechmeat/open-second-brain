@@ -16,6 +16,7 @@
  * writers, with the dual write off, for tests that need a switched machine
  * with no records, or an unswitched one that switches afterwards.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 import {
@@ -125,7 +126,10 @@ const pref = (
 /** Run the fixture's writers against `env`. */
 export function writeMemoryFixture(env: StoreEnv): void {
   const vault = env.vault;
-  writePreference(vault, pref("tabs", "confirmed", { scope: "coding" }), { authority: "agent" });
+  writePreference(vault, pref("tabs", "confirmed", { scope: "coding" }), {
+    platformDirsEnv: processDirsEnv(),
+    authority: "agent",
+  });
   // A near duplicate of `tabs` (same topic and scope), for the merge detector.
   writePreference(
     vault,
@@ -134,11 +138,20 @@ export function writeMemoryFixture(env: StoreEnv): void {
       scope: "coding",
       principle: "Principle of tabs too",
     }),
-    { authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent" },
   );
-  writePreference(vault, pref("spaces", "quarantine"), { authority: "agent" });
-  writePreference(vault, pref("drafty", "unconfirmed"), { authority: "agent" });
-  writePreference(vault, pref("oldrule", "confirmed"), { authority: "agent" });
+  writePreference(vault, pref("spaces", "quarantine"), {
+    platformDirsEnv: processDirsEnv(),
+    authority: "agent",
+  });
+  writePreference(vault, pref("drafty", "unconfirmed"), {
+    platformDirsEnv: processDirsEnv(),
+    authority: "agent",
+  });
+  writePreference(vault, pref("oldrule", "confirmed"), {
+    platformDirsEnv: processDirsEnv(),
+    authority: "agent",
+  });
   moveToRetired(vault, preferencePath(vault, "oldrule"), "stale-no-evidence", {
     now: FIXTURE_NOW,
     retired_by: "[[Brain/log/2026-11-06]]",
@@ -148,18 +161,26 @@ export function writeMemoryFixture(env: StoreEnv): void {
     appendApplyEvidence(
       vault,
       { pref_id: FIXTURE.confirmed, artifact: "[[notes/a]]", agent: "claude", result: "applied" },
-      { now: new Date(at) },
+      { platformDirsEnv: processDirsEnv(), now: new Date(at) },
     );
   }
   appendApplyEvidence(
     vault,
     { pref_id: FIXTURE.quarantine, artifact: "[[notes/b]]", agent: "claude", result: "violated" },
-    { now: new Date("2026-11-05T12:00:00Z") },
+    { platformDirsEnv: processDirsEnv(), now: new Date("2026-11-05T12:00:00Z") },
   );
-  writeSignal(vault, signal("2026-11-05", "tabs", "Use tabs for indentation"));
-  writeSignal(vault, signal("2026-11-05", "lint", "Run the linter before a commit"));
-  const consume = writeSignal(vault, signal("2026-11-04", "consume", "Prefer small PRs"));
-  const gone = writeSignal(vault, signal("2026-11-04", "gone", "Old advice"));
+  writeSignal(vault, signal("2026-11-05", "tabs", "Use tabs for indentation"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  writeSignal(vault, signal("2026-11-05", "lint", "Run the linter before a commit"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  const consume = writeSignal(vault, signal("2026-11-04", "consume", "Prefer small PRs"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  const gone = writeSignal(vault, signal("2026-11-04", "gone", "Old advice"), {
+    platformDirsEnv: processDirsEnv(),
+  });
   retireSignal(vault, gone.id, { reason: "superseded", agent: "claude", now: FIXTURE_NOW });
   const plan = emptyPlan();
   plan.signalsToMove.set(consume.id, {
@@ -169,6 +190,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
     path: consume.path,
   });
   applyDreamPlan({
+    platformDirsEnv: processDirsEnv(),
     vault,
     cfg: loadBrainConfig(vault),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
@@ -246,10 +268,18 @@ function operatorPreference(slug: string, extra: Record<string, unknown> = {}) {
  * and a second retired preference.
  */
 function writeOperatorRecords(vault: string): void {
-  writeSignal(vault, operatorSignal("tabs", "positive", "coding"));
-  const spaces = writeSignal(vault, operatorSignal("spaces", "negative", "writing"));
-  const consumed = writeSignal(vault, operatorSignal("consumed", "positive"));
-  const archived = writeSignal(vault, operatorSignal("archived", "negative"));
+  writeSignal(vault, operatorSignal("tabs", "positive", "coding"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  const spaces = writeSignal(vault, operatorSignal("spaces", "negative", "writing"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  const consumed = writeSignal(vault, operatorSignal("consumed", "positive"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  const archived = writeSignal(vault, operatorSignal("archived", "negative"), {
+    platformDirsEnv: processDirsEnv(),
+  });
   const plan = emptyPlan();
   plan.signalsToMove.set(consumed.id, {
     id: consumed.id,
@@ -259,6 +289,7 @@ function writeOperatorRecords(vault: string): void {
   });
   plan.signalsToArchive.set(archived.id, { id: archived.id, path: archived.path });
   applyDreamPlan({
+    platformDirsEnv: processDirsEnv(),
     vault,
     cfg: loadBrainConfig(vault),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
@@ -270,6 +301,7 @@ function writeOperatorRecords(vault: string): void {
     workrun: null,
   });
   writePreference(vault, operatorPreference("naming", { scope: "writing" }), {
+    platformDirsEnv: processDirsEnv(),
     authority: "agent",
   });
   // Prose the fields do not render: a writer's guidance, and an imported
@@ -280,9 +312,12 @@ function writeOperatorRecords(vault: string): void {
       ...operatorPreference("notes"),
       howToApply: "Prefer short words when naming the flamingo helpers.",
     },
-    { authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent" },
   );
-  writePreference(vault, operatorPreference("imported"), { authority: "agent" });
+  writePreference(vault, operatorPreference("imported"), {
+    platformDirsEnv: processDirsEnv(),
+    authority: "agent",
+  });
   const existing = existingPreferencePageText(vault, "imported", (path) =>
     readFileSync(path, "utf8"),
   );
@@ -307,9 +342,12 @@ function writeOperatorRecords(vault: string): void {
       confirmed_at: "2026-11-02T00:00:00Z",
       content_hash: computeContentHash("an earlier principle", undefined),
     }),
-    { authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent" },
   );
-  writePreference(vault, operatorPreference("gone"), { authority: "agent" });
+  writePreference(vault, operatorPreference("gone"), {
+    platformDirsEnv: processDirsEnv(),
+    authority: "agent",
+  });
   moveToRetired(vault, preferencePath(vault, "gone"), "stale-no-evidence", {
     now: FIXTURE_NOW,
     retired_by: "[[Brain/log/2026-11-06]]",

@@ -12,6 +12,7 @@
  * their real entry points. The default view folder's name comes from
  * `VIEW_DEFAULT_DIR`, never a literal.
  */
+import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -202,19 +203,14 @@ describe("isBoardFamilyPath", () => {
   });
 
   test("census: the module imports no file or store reader", () => {
-    const path = join(REPO, "src", "core", "view", "board-names.ts");
+    const path = join(REPO, "src", "core", "brain", "gates", "view-board.ts");
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
     const imports = file.statements
       .filter(ts.isImportDeclaration)
       .map((s) => (s.moduleSpecifier as ts.StringLiteral).text)
       .toSorted();
     // `ledger-shards.ts` gives the sync tools' conflict-copy names, a pure function.
-    expect(imports).toEqual([
-      "../brain/ledger-shards.ts",
-      "./constants.ts",
-      "node:crypto",
-      "node:path",
-    ]);
+    expect(imports).toEqual(["../ledger-shards.ts", "./view-names.ts", "node:crypto", "node:path"]);
     const source = readFileSync(path, "utf8");
     expect(source).not.toMatch(/\b(readFileSync|readdirSync|statSync|existsSync|openStore)\b/);
   });
@@ -297,7 +293,7 @@ function refused(fn: () => unknown): string {
 }
 
 function created(path: string): boolean {
-  return createNote(vault, { path, content: "x\n" }).created;
+  return createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }).created;
 }
 
 describe("the note tools refuse the family's names inside the view folder", () => {
@@ -311,19 +307,29 @@ describe("the note tools refuse the family's names inside the view folder", () =
       "o2b-board.md",
       "board.sync-conflict-20261127-120000-ABCDEFG.md",
     ]) {
-      expect(() => createNote(vault, { path, content: "x\n" })).toThrow(CreateNoteError);
-      expect(refused(() => createNote(vault, { path, content: "x\n" }))).toContain(
-        "human view folder",
-      );
+      expect(() =>
+        createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }),
+      ).toThrow(CreateNoteError);
       expect(
-        refused(() => applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }])),
+        refused(() =>
+          createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }),
+        ),
+      ).toContain("human view folder");
+      expect(
+        refused(() =>
+          applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }], {
+            platformDirsEnv: processDirsEnv(),
+          }),
+        ),
       ).toContain("human view folder");
     }
     // update_note over a file a sync tool brought in: refused too.
     writeFileSync(join(vault, "board.md"), "- [ ] x\n");
     expect(
       refused(() =>
-        applyWriteBatch(vault, [{ kind: "update_note", path: "board.md", body: "y\n" }]),
+        applyWriteBatch(vault, [{ kind: "update_note", path: "board.md", body: "y\n" }], {
+          platformDirsEnv: processDirsEnv(),
+        }),
       ),
     ).toContain("human view folder");
     expect(readFileSync(join(vault, "board.md"), "utf8")).toBe("- [ ] x\n");
@@ -331,6 +337,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     mkdirSync(join(vault, "board-cards"), { recursive: true });
     await expect(
       folderLifecycle(vault, {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -362,23 +369,37 @@ describe("the note tools refuse the family's names inside the view folder", () =
       expect({ path, created: created(path) }).toEqual({ path, created: true });
     }
     expect(
-      refused(() => createNote(vault, { path: "board (conflicted copy 2026-11-27).md" })),
+      refused(() =>
+        createNote(vault, {
+          platformDirsEnv: processDirsEnv(),
+          path: "board (conflicted copy 2026-11-27).md",
+        }),
+      ),
     ).toContain("human view folder");
   });
 
   test("view folder at its default inside the vault: refused there, board.md at the root is free", () => {
     process.env[VIEW_TARGET_ENV] = join(vault, VIEW_DEFAULT_DIR);
     // board.base is refused before the guard: the note tools write `.md` notes only.
-    expect(() => createNote(vault, { path: `${VIEW_DEFAULT_DIR}/board.base` })).toThrow(
-      CreateNoteError,
-    );
+    expect(() =>
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: `${VIEW_DEFAULT_DIR}/board.base`,
+      }),
+    ).toThrow(CreateNoteError);
     for (const name of ["board.md", `board-cards/o2b-${KEY}.md`, "o2b-board.md"]) {
       const path = `${VIEW_DEFAULT_DIR}/${name}`;
-      expect(refused(() => createNote(vault, { path, content: "x\n" }))).toContain(
-        "human view folder",
-      );
       expect(
-        refused(() => applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }])),
+        refused(() =>
+          createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }),
+        ),
+      ).toContain("human view folder");
+      expect(
+        refused(() =>
+          applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }], {
+            platformDirsEnv: processDirsEnv(),
+          }),
+        ),
       ).toContain("human view folder");
     }
     expect(created("board.md")).toBe(true);

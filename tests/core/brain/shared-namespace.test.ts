@@ -66,7 +66,9 @@ test("resolveSharedNamespace reads the config key; absent means off", () => {
 });
 
 test("mirrorSignal lands the signal in the shared vault with origin attribution", () => {
-  expect(mirrorSignal(shared, vault, SIGNAL_INPUT)).toEqual({ outcome: MIRROR_OUTCOME.ok });
+  expect(mirrorSignal(shared, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() })).toEqual({
+    outcome: MIRROR_OUTCOME.ok,
+  });
   const inbox = join(shared, "Brain", "inbox");
   const files = readdirSync(inbox).filter((f) => f.endsWith(".md"));
   expect(files).toHaveLength(1);
@@ -86,7 +88,7 @@ test("mirrorSignal lands the signal in the shared vault with origin attribution"
 test("a broken shared namespace degrades to failed and says why", () => {
   rmSync(shared, { recursive: true, force: true });
   writeFileSync(shared, "not a directory");
-  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT);
+  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.failed);
   expect(signal.reason).toBeDefined();
   expect(signal.reason).not.toBe("");
@@ -101,7 +103,7 @@ test("a broken shared namespace degrades to failed and says why", () => {
  * as `failed` sent the operator after the wrong fault.
  */
 test("a shared namespace pointing at the origin vault is misconfigured, not failed", () => {
-  const signal = mirrorSignal(vault, vault, SIGNAL_INPUT);
+  const signal = mirrorSignal(vault, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.misconfigured);
   expect(signal.outcome).not.toBe(MIRROR_OUTCOME.failed);
   expect(signal.reason).toContain("shared_namespace");
@@ -141,6 +143,7 @@ test("mirrorNote lands a note event with origin attribution", () => {
 
 test("appendBrainNote mirrors when configured and reports the outcome", () => {
   const res = appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
     vault,
     text: "fact discovered",
     agent: "coding-agent",
@@ -156,7 +159,13 @@ test("appendBrainNote mirrors when configured and reports the outcome", () => {
 
 test("appendBrainNote without the key stays silent about mirroring", () => {
   writeFileSync(configPath, `vault: "${vault}"\n`);
-  const res = appendBrainNote({ vault, text: "no mirror", agent: "a", configPath });
+  const res = appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
+    vault,
+    text: "no mirror",
+    agent: "a",
+    configPath,
+  });
   expect(res.mirror).toBeUndefined();
 });
 
@@ -215,7 +224,7 @@ test("unconfigured setups keep the previous result shape (no mirror key)", async
  */
 test("a shared vault with no legacy tree is a misconfigured mirror, and nothing is written", () => {
   rmSync(join(shared, "Brain"), { recursive: true, force: true });
-  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT);
+  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.misconfigured);
   expect(signal.reason).toContain("store-only");
   expect(mirrorNote(shared, vault, { text: "hello", agent: "a" }).outcome).toBe(

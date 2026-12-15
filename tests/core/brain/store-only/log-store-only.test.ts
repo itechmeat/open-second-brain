@@ -156,7 +156,12 @@ describe("appendLogEvent on a store-only machine", () => {
     env = makeStoreEnv("o2b-wp3-log-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
-    const res = appendBrainNote({ vault: env.vault, text: "shipped", agent: "@tester" });
+    const res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
+      vault: env.vault,
+      text: "shipped",
+      agent: "@tester",
+    });
     expect(brainTreeDigest(env.vault)).toBe(before);
     expect(res.log_path).toMatch(/^shared\/log\/dev-a\//);
     expect(res.record_id).toBe(logRecords(env.storeRoot, "shared")[0]!.id);
@@ -186,6 +191,7 @@ describe("a note's shared-namespace mirror once switched", () => {
     mkdirSync(shared, { recursive: true });
     writeFileSync(env.configPath, `vault: ${env.vault}\nshared_namespace: ${shared}\n`);
     const res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault: env.vault,
       text: "shipped",
       agent: "@tester",

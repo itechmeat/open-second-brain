@@ -5,6 +5,7 @@
  * jobs and shell scripts that cannot reach the MCP surface.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { appendBrainNote } from "../../../core/brain/note.ts";
@@ -82,6 +83,7 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
   let res;
   try {
     res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault,
       text,
       ...(explicitAgent ? { agent: explicitAgent } : {}),

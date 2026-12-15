@@ -10,6 +10,7 @@
  * phrase, hard per-run write cap, and an idempotent rescan.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,18 +40,22 @@ afterEach(() => {
 });
 
 function writeOrphan(sessionRef = "session:sess-gone#turn-1"): string {
-  const result = writeSignal(vault, {
-    topic: "orphan-repair",
-    signal: "positive",
-    agent: "tester",
-    principle: "repairs detach, never delete",
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug: "orphan-repair",
-    source_type: "session",
-    session_ref: sessionRef,
-    raw: "the observation body",
-  });
+  const result = writeSignal(
+    vault,
+    {
+      topic: "orphan-repair",
+      signal: "positive",
+      agent: "tester",
+      principle: "repairs detach, never delete",
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug: "orphan-repair",
+      source_type: "session",
+      session_ref: sessionRef,
+      raw: "the observation body",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return result.path;
 }
 
@@ -104,17 +109,21 @@ describe("apply requires the exact confirmation phrase", () => {
 describe("the hard per-run write cap stops a run", () => {
   test("findings past the cap are skip-cap, and an apply writes no more than the cap", () => {
     for (let i = 0; i < ORPHAN_REPAIR_WRITE_CAP + 5; i++) {
-      writeSignal(vault, {
-        topic: `cap-${i}`,
-        signal: "positive",
-        agent: "tester",
-        principle: "repairs detach, never delete",
-        created_at: "2026-06-01T00:00:00Z",
-        date: "2026-06-01",
-        slug: `cap-${i}`,
-        source_type: "session",
-        session_ref: `session:sess-gone-${i}#turn-1`,
-      });
+      writeSignal(
+        vault,
+        {
+          topic: `cap-${i}`,
+          signal: "positive",
+          agent: "tester",
+          principle: "repairs detach, never delete",
+          created_at: "2026-06-01T00:00:00Z",
+          date: "2026-06-01",
+          slug: `cap-${i}`,
+          source_type: "session",
+          session_ref: `session:sess-gone-${i}#turn-1`,
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     }
     const report = runOrphanRepair(vault, {
       apply: true,
@@ -126,17 +135,21 @@ describe("the hard per-run write cap stops a run", () => {
 
   test("a caller-named cap bounds the run the same way", () => {
     writeOrphan("session:sess-gone-a#turn-1");
-    writeSignal(vault, {
-      topic: "second",
-      signal: "negative",
-      agent: "tester",
-      principle: "repairs detach, never delete",
-      created_at: "2026-06-01T00:00:00Z",
-      date: "2026-06-01",
-      slug: "second",
-      source_type: "session",
-      session_ref: "session:sess-gone-b#turn-1",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "second",
+        signal: "negative",
+        agent: "tester",
+        principle: "repairs detach, never delete",
+        created_at: "2026-06-01T00:00:00Z",
+        date: "2026-06-01",
+        slug: "second",
+        source_type: "session",
+        session_ref: "session:sess-gone-b#turn-1",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const report = runOrphanRepair(vault, {
       apply: true,
       confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,

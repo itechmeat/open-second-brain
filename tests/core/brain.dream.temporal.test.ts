@@ -6,6 +6,7 @@
  * promote with no temporal fields (byte-identical to pre-suite).
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,16 +36,20 @@ afterEach(() => {
 });
 
 function seed(topic: string, slug: string, date: string, principle: string): void {
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "claude",
-    principle,
-    created_at: `${date}T10:00:00Z`,
-    date,
-    slug,
-    scope: "writing",
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "claude",
+      principle,
+      created_at: `${date}T10:00:00Z`,
+      date,
+      slug,
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 const now = new Date("2026-05-29T12:00:00Z");
@@ -55,7 +60,7 @@ describe("dream temporal extraction on promotion", () => {
     seed("temporal-topic", "t2", "2026-05-21", "Rule expires P30D");
     seed("temporal-topic", "t3", "2026-05-22", "Rule expires P30D");
 
-    const summary = dream(vault, { now });
+    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now });
     expect(summary.new_unconfirmed).toContain("pref-temporal-topic");
 
     const pref = parsePreference(preferencePath(vault, "temporal-topic"));
@@ -68,7 +73,7 @@ describe("dream temporal extraction on promotion", () => {
     seed("plain-topic", "p2", "2026-05-21", "Prefer the plain approach");
     seed("plain-topic", "p3", "2026-05-22", "Prefer the plain approach");
 
-    dream(vault, { now });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now });
     const pref = parsePreference(preferencePath(vault, "plain-topic"));
     expect(pref.valid_from).toBeUndefined();
     expect(pref.valid_until).toBeUndefined();

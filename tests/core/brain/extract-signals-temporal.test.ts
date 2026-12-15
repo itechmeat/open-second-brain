@@ -117,7 +117,7 @@ test("an ISO interval in an extracted principle becomes the dream validity windo
     expect(signal.valid_until).toBeUndefined();
   }
 
-  const summary = dream(vault, { now: NOW });
+  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
   expect(summary.new_unconfirmed).toContain(`pref-${TOPIC}`);
   const pref = parsePreference(preferencePath(vault, TOPIC));
   expect(pref.valid_from).toBe("2026-10-10T00:00:00Z");

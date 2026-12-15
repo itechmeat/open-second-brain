@@ -38,17 +38,21 @@ let vault: string;
 const NOW = new Date("2026-07-18T12:00:00Z");
 
 function confirmPref(slug: string, principle: string, scope?: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle,
-    created_at: NOW.toISOString(),
-    unconfirmed_until: NOW.toISOString(),
-    confirmed_at: NOW.toISOString(),
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: ["[[sig-2026-07-18-seed]]"],
-    ...(scope !== undefined ? { scope } : {}),
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle,
+      created_at: NOW.toISOString(),
+      unconfirmed_until: NOW.toISOString(),
+      confirmed_at: NOW.toISOString(),
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: ["[[sig-2026-07-18-seed]]"],
+      ...(scope !== undefined ? { scope } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 beforeEach(() => {

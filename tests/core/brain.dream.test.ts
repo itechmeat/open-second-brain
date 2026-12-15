@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,16 +52,20 @@ function seedSignal(opts: {
   date: string;
   principle?: string;
 }): void {
-  writeSignal(vault, {
-    topic: opts.topic,
-    signal: opts.signal,
-    agent: "claude",
-    principle: opts.principle ?? `Rule for ${opts.topic}`,
-    created_at: `${opts.date}T10:00:00Z`,
-    date: opts.date,
-    slug: opts.slug,
-    scope: "writing",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: opts.topic,
+      signal: opts.signal,
+      agent: "claude",
+      principle: opts.principle ?? `Rule for ${opts.topic}`,
+      created_at: `${opts.date}T10:00:00Z`,
+      date: opts.date,
+      slug: opts.slug,
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function listInboxActive(): string[] {
@@ -93,7 +98,10 @@ describe("dream — happy-path threshold (3 same-sign signals)", () => {
     seedSignal({ topic: "no-abbrev", slug: "c", signal: "negative", date: "2026-05-14" });
     expect(listInboxActive()).toHaveLength(3);
 
-    const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
     expect(res.changed).toBe(true);
     expect(res.new_unconfirmed).toEqual(["pref-no-abbrev"]);
 
@@ -118,7 +126,10 @@ describe("dream — mixed-sign within window does not create a preference", () =
     seedSignal({ topic: "mixed", slug: "b", signal: "negative", date: "2026-05-14" });
     seedSignal({ topic: "mixed", slug: "c", signal: "positive", date: "2026-05-14" });
 
-    const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
     // Some bookkeeping still happens (contradiction flag), so we don't
     // assert `changed: false` strictly — but a pref must not appear.
     expect(listPreferences()).toEqual([]);
@@ -136,26 +147,33 @@ describe("dream — rebuttal of a confirmed preference", () => {
     // detects positive, and a single negative will count against it.
     // To simplify, we'll instead seed 3 negative signals to attack a
     // positive preference. We construct the pref by hand.
-    writePreference(vault, {
-      slug: "positive-rule",
-      topic: "positive-rule",
-      principle: "Do X (positive rule)",
-      created_at: "2026-04-01T00:00:00Z",
-      unconfirmed_until: "2026-04-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confirmed_at: "2026-04-05T00:00:00Z",
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-05-10T00:00:00Z",
-      confidence: "medium",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "positive-rule",
+        topic: "positive-rule",
+        principle: "Do X (positive rule)",
+        created_at: "2026-04-01T00:00:00Z",
+        unconfirmed_until: "2026-04-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: "2026-04-05T00:00:00Z",
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-05-10T00:00:00Z",
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // 3 opposite-sign signals.
     seedSignal({ topic: "positive-rule", slug: "r1", signal: "negative", date: "2026-05-14" });
     seedSignal({ topic: "positive-rule", slug: "r2", signal: "negative", date: "2026-05-14" });
     seedSignal({ topic: "positive-rule", slug: "r3", signal: "negative", date: "2026-05-14" });
 
-    const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
 
     // The pref should have been retired with reason rebutted.
     expect(listPreferences().some((n) => n === "pref-positive-rule.md")).toBe(false);
@@ -170,24 +188,31 @@ describe("dream — rebuttal of a confirmed preference", () => {
 
 describe("dream — pinned preference survives stale-no-evidence", () => {
   test("clock past stale_evidence_days does NOT retire a pinned pref", () => {
-    writePreference(vault, {
-      slug: "pinned-stale",
-      topic: "pinned-stale",
-      principle: "Pinned rule",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confirmed_at: "2026-01-05T00:00:00Z",
-      applied_count: 5,
-      violated_count: 0,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      confidence: "medium",
-      pinned: true,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "pinned-stale",
+        topic: "pinned-stale",
+        principle: "Pinned rule",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: "2026-01-05T00:00:00Z",
+        applied_count: 5,
+        violated_count: 0,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        confidence: "medium",
+        pinned: true,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     // Default stale_evidence_days = 90; pick a now well past that.
-    const res = dream(vault, { now: new Date("2026-08-01T00:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-08-01T00:00:00Z"),
+    });
     expect(listPreferences()).toContain("pref-pinned-stale.md");
     expect(listRetired()).not.toContain("ret-pinned-stale.md");
     expect(res.retired.map((r) => r.id)).not.toContain("ret-pinned-stale");
@@ -208,41 +233,52 @@ describe("dream — pinned preference survives stale-no-evidence", () => {
 
 describe("dream — stale-no-evidence retires confirmed pref", () => {
   test("confirmed pref with old last_evidence_at retires", () => {
-    writePreference(vault, {
-      slug: "stale-rule",
-      topic: "stale-rule",
-      principle: "Old rule",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confirmed_at: "2026-01-05T00:00:00Z",
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      confidence: "medium",
+    writePreference(
+      vault,
+      {
+        slug: "stale-rule",
+        topic: "stale-rule",
+        principle: "Old rule",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: "2026-01-05T00:00:00Z",
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-08-01T00:00:00Z"),
     });
-    const res = dream(vault, { now: new Date("2026-08-01T00:00:00Z") });
     expect(listPreferences()).not.toContain("pref-stale-rule.md");
     expect(listRetired()).toContain("ret-stale-rule.md");
     expect(res.retired.map((r) => r.reason)).toContain("stale-no-evidence");
   });
 
   test("superseding a retired topic uses a fresh slug so later retire does not collide", () => {
-    writePreference(vault, {
-      slug: "evolving-rule",
-      topic: "evolving-rule",
-      principle: "Old rule",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confirmed_at: "2026-01-05T00:00:00Z",
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      confidence: "medium",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "evolving-rule",
+        topic: "evolving-rule",
+        principle: "Old rule",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confirmed_at: "2026-01-05T00:00:00Z",
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     moveToRetired(vault, preferencePath(vault, "evolving-rule"), "rebutted", {
       now: new Date("2026-02-01T00:00:00Z"),
       retired_by: "[[Brain/log/2026-02-01]]",
@@ -252,12 +288,18 @@ describe("dream — stale-no-evidence retires confirmed pref", () => {
     seedSignal({ topic: "evolving-rule", slug: "b", signal: "negative", date: "2026-05-14" });
     seedSignal({ topic: "evolving-rule", slug: "c", signal: "negative", date: "2026-05-14" });
 
-    const created = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const created = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
     expect(created.new_unconfirmed).toEqual(["pref-evolving-rule-2"]);
     expect(listPreferences()).toContain("pref-evolving-rule-2.md");
     expect(listRetired()).toContain("ret-evolving-rule.md");
 
-    const retired = dream(vault, { now: new Date("2026-06-15T00:00:00Z") });
+    const retired = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-06-15T00:00:00Z"),
+    });
     expect(retired.retired).toContainEqual({
       id: "ret-evolving-rule-2",
       reason: "expired-unconfirmed",
@@ -273,16 +315,23 @@ describe("dream — stale-no-evidence retires confirmed pref", () => {
 
 describe("dream — expired-unconfirmed retires unconfirmed pref past window", () => {
   test("now > unconfirmed_until triggers retire", () => {
-    writePreference(vault, {
-      slug: "expiring",
-      topic: "expiring",
-      principle: "Trial rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-10T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
+    writePreference(
+      vault,
+      {
+        slug: "expiring",
+        topic: "expiring",
+        principle: "Trial rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-10T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T00:00:00Z"),
     });
-    const res = dream(vault, { now: new Date("2026-05-14T00:00:00Z") });
     expect(listPreferences()).not.toContain("pref-expiring.md");
     expect(listRetired()).toContain("ret-expiring.md");
     const retired = parseRetired(retiredPath(vault, "expiring"));
@@ -295,15 +344,19 @@ describe("dream — expired-unconfirmed retires unconfirmed pref past window", (
 
 describe("dream — unconfirmed → confirmed promotion on first applied evidence", () => {
   test("first applied apply-evidence flips status and stamps confirmed_at", () => {
-    writePreference(vault, {
-      slug: "promote-me",
-      topic: "promote-me",
-      principle: "Trial rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "promote-me",
+        topic: "promote-me",
+        principle: "Trial rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // Drop an apply-evidence log entry.
     appendApplyEvidence(
       vault,
@@ -313,10 +366,13 @@ describe("dream — unconfirmed → confirmed promotion on first applied evidenc
         result: "applied",
         agent: "claude",
       },
-      { now: new Date("2026-05-05T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T10:00:00Z") },
     );
 
-    const res = dream(vault, { now: new Date("2026-05-06T00:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-06T00:00:00Z"),
+    });
     expect(res.confirmed).toContain("pref-promote-me");
 
     const pref = parsePreference(preferencePath(vault, "promote-me"));
@@ -328,54 +384,63 @@ describe("dream — unconfirmed → confirmed promotion on first applied evidenc
   });
 
   test("preserves evidence counts folded by brain merge", () => {
-    writePreference(vault, {
-      slug: "keep",
-      topic: "merge-evidence",
-      principle: "Keep this merged preference",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: ["[[sig-keep]]"],
-    });
-    writePreference(vault, {
-      slug: "drop",
-      topic: "merge-evidence",
-      principle: "Drop this merged preference",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: ["[[sig-drop]]"],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "keep",
+        topic: "merge-evidence",
+        principle: "Keep this merged preference",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: ["[[sig-keep]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "drop",
+        topic: "merge-evidence",
+        principle: "Drop this merged preference",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: ["[[sig-drop]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     appendApplyEvidence(
       vault,
       { pref_id: "keep", artifact: "[[k1]]", result: "applied", agent: "claude" },
-      { now: new Date("2026-05-03T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-03T10:00:00Z") },
     );
     appendApplyEvidence(
       vault,
       { pref_id: "keep", artifact: "[[k2]]", result: "applied", agent: "claude" },
-      { now: new Date("2026-05-03T11:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-03T11:00:00Z") },
     );
     appendApplyEvidence(
       vault,
       { pref_id: "drop", artifact: "[[d1]]", result: "applied", agent: "claude" },
-      { now: new Date("2026-05-04T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-04T10:00:00Z") },
     );
     appendApplyEvidence(
       vault,
       { pref_id: "drop", artifact: "[[d2]]", result: "violated", agent: "claude" },
-      { now: new Date("2026-05-05T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T10:00:00Z") },
     );
 
-    dream(vault, { now: new Date("2026-05-06T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-06T00:00:00Z") });
     mergePreferences(vault, "pref-keep", "pref-drop", {
+      platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-07T00:00:00Z"),
       agentName: "test-agent",
     });
 
-    dream(vault, { now: new Date("2026-05-08T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-08T00:00:00Z") });
     const pref = parsePreference(preferencePath(vault, "keep"));
     expect(pref.applied_count).toBe(3);
     expect(pref.violated_count).toBe(1);
@@ -396,15 +461,19 @@ describe("dream — confidence formula at boundaries", () => {
     violated: number,
     fresh: boolean,
   ): void {
-    writePreference(vault, {
-      slug,
-      topic: slug,
-      principle: "rule",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-12-31T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug,
+        topic: slug,
+        principle: "rule",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-12-31T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // Generate apply-evidence entries spread over days. The most
     // recent one drives `last_evidence_at`. "fresh" anchors near
     // `now` so freshness ≈ 1.0; "stale" puts evidence ~78 days back
@@ -415,7 +484,7 @@ describe("dream — confidence formula at boundaries", () => {
       appendApplyEvidence(
         vault,
         { pref_id: slug, artifact: `[[a${i}]]`, result: "applied", agent: "claude" },
-        { now: d },
+        { platformDirsEnv: processDirsEnv(), now: d },
       );
     }
     for (let i = 0; i < violated; i++) {
@@ -423,14 +492,14 @@ describe("dream — confidence formula at boundaries", () => {
       appendApplyEvidence(
         vault,
         { pref_id: slug, artifact: `[[v${i}]]`, result: "violated", agent: "claude" },
-        { now: d },
+        { platformDirsEnv: processDirsEnv(), now: d },
       );
     }
   }
 
   test("applied=0 → low", () => {
     setupForConfidence("c-zero", 0, 0, true);
-    dream(vault, { now: new Date("2026-05-15T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T00:00:00Z") });
     // No evidence at all means no refresh; the original `low` default
     // remains.
     const p = parsePreference(preferencePath(vault, "c-zero"));
@@ -439,35 +508,35 @@ describe("dream — confidence formula at boundaries", () => {
 
   test("applied=2 (== low_max_applied) → low", () => {
     setupForConfidence("c-low-boundary", 2, 0, true);
-    dream(vault, { now: new Date("2026-05-15T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T00:00:00Z") });
     const p = parsePreference(preferencePath(vault, "c-low-boundary"));
     expect(p.confidence).toBe("low");
   });
 
   test("applied=3, violated=0, fresh → medium", () => {
     setupForConfidence("c-medium", 3, 0, true);
-    dream(vault, { now: new Date("2026-05-15T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T00:00:00Z") });
     const p = parsePreference(preferencePath(vault, "c-medium"));
     expect(p.confidence).toBe("medium");
   });
 
   test("applied=10, violated=0, fresh → medium (Wilson ≈ 0.72, below high_min)", () => {
     setupForConfidence("c-medium-10", 10, 0, true);
-    dream(vault, { now: new Date("2026-05-15T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T00:00:00Z") });
     const p = parsePreference(preferencePath(vault, "c-medium-10"));
     expect(p.confidence).toBe("medium");
   });
 
   test("applied=20, violated=0, fresh → high (Wilson ≈ 0.84, crosses high_min)", () => {
     setupForConfidence("c-high", 20, 0, true);
-    dream(vault, { now: new Date("2026-05-15T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T00:00:00Z") });
     const p = parsePreference(preferencePath(vault, "c-high"));
     expect(p.confidence).toBe("high");
   });
 
   test("applied=10, violated>=applied → low", () => {
     setupForConfidence("c-violated", 10, 10, true);
-    dream(vault, { now: new Date("2026-05-15T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T00:00:00Z") });
     const p = parsePreference(preferencePath(vault, "c-violated"));
     expect(p.confidence).toBe("low");
   });
@@ -478,7 +547,7 @@ describe("dream — confidence formula at boundaries", () => {
     // stale_evidence_days retire boundary (90 days). 2026-03-20 sits
     // 78 days after the seeded evidence; freshness ≈ 0.13 multiplied
     // by Wilson ≈ 0.72 yields value ≈ 0.10 — squarely in the low band.
-    dream(vault, { now: new Date("2026-03-20T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-03-20T00:00:00Z") });
     const p = parsePreference(preferencePath(vault, "c-stale"));
     expect(p.confidence).toBe("low");
   });
@@ -492,13 +561,19 @@ describe("dream — idempotency and determinism", () => {
     seedSignal({ topic: "idem", slug: "b", signal: "negative", date: "2026-05-14" });
     seedSignal({ topic: "idem", slug: "c", signal: "negative", date: "2026-05-14" });
 
-    const first = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const first = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
     expect(first.changed).toBe(true);
 
     const logBefore = readFileSync(join(brainDirs(vault).log, "2026-05-14.md"), "utf8");
 
     // Second run on a fresh `now` so the run_id would be different.
-    const second = dream(vault, { now: new Date("2026-05-14T20:01:00Z") });
+    const second = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:01:00Z"),
+    });
     expect(second.changed).toBe(false);
 
     const logAfter = readFileSync(join(brainDirs(vault).log, "2026-05-14.md"), "utf8");
@@ -511,13 +586,13 @@ describe("dream — idempotency and determinism", () => {
     seedSignal({ topic: "det", slug: "c", signal: "negative", date: "2026-05-14" });
 
     const now = new Date("2026-05-14T20:00:00Z");
-    dream(vault, { now });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now });
     const prefBytes1 = readFileSync(preferencePath(vault, "det"), "utf8");
 
     // Run dream again at the same now; since nothing else changed and
     // the pref already exists, the second run should be a no-op and
     // the bytes must match exactly.
-    dream(vault, { now });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now });
     const prefBytes2 = readFileSync(preferencePath(vault, "det"), "utf8");
     expect(prefBytes2).toBe(prefBytes1);
   });
@@ -537,7 +612,10 @@ describe("dream — corrupted frontmatter tolerance", () => {
       "---\nbroken: yaml\nno-required-fields: true\n---\n\nbody\n",
     );
 
-    const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
     expect(res.changed).toBe(true);
     // The valid topic still got its preference.
     expect(listPreferences()).toContain("pref-okay.md");
@@ -562,6 +640,7 @@ describe("dream — dryRun mode", () => {
     const beforeLog = existsSync(join(brainDirs(vault).log, "2026-05-14.md"));
 
     const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-14T20:00:00Z"),
       dryRun: true,
     });
@@ -584,7 +663,10 @@ describe("dream — dryRun mode", () => {
 
 describe("dream — empty Brain (no signals, no prefs)", () => {
   test("returns changed=false with no log entry and no snapshot", () => {
-    const res = dream(vault, { now: new Date("2026-05-14T20:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-14T20:00:00Z"),
+    });
     expect(res.changed).toBe(false);
     expect(res.snapshot_path).toBeUndefined();
     expect(existsSync(join(brainDirs(vault).log, "2026-05-14.md"))).toBe(false);
@@ -602,37 +684,44 @@ describe("dream — empty Brain (no signals, no prefs)", () => {
 
 describe("dream — quarantine entry", () => {
   test("confirmed pref crosses violated≥applied with applied>low_max → quarantine", () => {
-    writePreference(vault, {
-      slug: "quarantine-target",
-      topic: "quarantine-target",
-      principle: "Trial rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "quarantine-target",
+        topic: "quarantine-target",
+        principle: "Trial rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // 3 applied + 3 violated → entry condition met (applied=3 > 2 and violated=3 ≥ applied=3).
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(
         vault,
         { pref_id: "quarantine-target", artifact: "[[a]]", result: "applied", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
       );
     }
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(
         vault,
         { pref_id: "quarantine-target", artifact: "[[b]]", result: "violated", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
       );
     }
 
-    const res = dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-10T00:00:00Z"),
+    });
     expect(res.changed).toBe(true);
 
     const pref = parsePreference(preferencePath(vault, "quarantine-target"));
@@ -645,34 +734,38 @@ describe("dream — quarantine entry", () => {
   });
 
   test("low_max_applied gating — applied=2 with violated=2 stays confirmed", () => {
-    writePreference(vault, {
-      slug: "below-threshold",
-      topic: "below-threshold",
-      principle: "Trial rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "below-threshold",
+        topic: "below-threshold",
+        principle: "Trial rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     for (let i = 0; i < 2; i++) {
       appendApplyEvidence(
         vault,
         { pref_id: "below-threshold", artifact: "[[a]]", result: "applied", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
       );
       appendApplyEvidence(
         vault,
         { pref_id: "below-threshold", artifact: "[[b]]", result: "violated", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 5}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 5}T10:00:00Z`) },
       );
     }
 
-    dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-10T00:00:00Z") });
     const pref = parsePreference(preferencePath(vault, "below-threshold"));
     expect(pref.status).toBe("confirmed");
   });
@@ -684,41 +777,48 @@ describe("dream — quarantine → retired (quarantine-violated)", () => {
     // accepts the new status. applied=3, violated=3 is the persisted
     // snapshot. Then add one more violated event in the log so
     // dream sees violated > rec.pref.violated_count.
-    writePreference(vault, {
-      slug: "to-retire",
-      topic: "to-retire",
-      principle: "Probationary rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "quarantine",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      violated_count: 3,
-      last_evidence_at: "2026-05-08T00:00:00Z",
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "to-retire",
+        topic: "to-retire",
+        principle: "Probationary rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "quarantine",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        violated_count: 3,
+        last_evidence_at: "2026-05-08T00:00:00Z",
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // Mirror those counters in the log so the recompute matches the
     // persisted snapshot, then add the trigger event.
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(
         vault,
         { pref_id: "to-retire", artifact: "[[a]]", result: "applied", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
       );
       appendApplyEvidence(
         vault,
         { pref_id: "to-retire", artifact: "[[b]]", result: "violated", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
       );
     }
     appendApplyEvidence(
       vault,
       { pref_id: "to-retire", artifact: "[[c]]", result: "violated", agent: "claude" },
-      { now: new Date("2026-05-09T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-09T10:00:00Z") },
     );
 
-    const res = dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-10T00:00:00Z"),
+    });
     expect(res.changed).toBe(true);
     expect(listPreferences()).not.toContain("pref-to-retire.md");
     expect(listRetired()).toContain("ret-to-retire.md");
@@ -729,40 +829,44 @@ describe("dream — quarantine → retired (quarantine-violated)", () => {
   });
 
   test("pinned quarantine pref logs retain-pinned instead of retiring", () => {
-    writePreference(vault, {
-      slug: "pinned-quar",
-      topic: "pinned-quar",
-      principle: "Pinned rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "quarantine",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      violated_count: 3,
-      last_evidence_at: "2026-05-08T00:00:00Z",
-      confidence: "low",
-      pinned: true,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "pinned-quar",
+        topic: "pinned-quar",
+        principle: "Pinned rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "quarantine",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        violated_count: 3,
+        last_evidence_at: "2026-05-08T00:00:00Z",
+        confidence: "low",
+        pinned: true,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(
         vault,
         { pref_id: "pinned-quar", artifact: "[[a]]", result: "applied", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
       );
       appendApplyEvidence(
         vault,
         { pref_id: "pinned-quar", artifact: "[[b]]", result: "violated", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
       );
     }
     appendApplyEvidence(
       vault,
       { pref_id: "pinned-quar", artifact: "[[c]]", result: "violated", agent: "claude" },
-      { now: new Date("2026-05-09T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-09T10:00:00Z") },
     );
 
-    dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-10T00:00:00Z") });
     expect(listPreferences()).toContain("pref-pinned-quar.md");
     expect(listRetired()).not.toContain("ret-pinned-quar.md");
     const log = parseLogDay(vault, "2026-05-10");
@@ -779,27 +883,34 @@ describe("dream — quarantine → retired (quarantine-violated)", () => {
 
 describe("dream — outdated evidence retires with superseded-by-context", () => {
   test("single outdated event retires a confirmed pref", () => {
-    writePreference(vault, {
-      slug: "context-shift",
-      topic: "context-shift",
-      principle: "Recoverable rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 4,
-      violated_count: 0,
-      last_evidence_at: "2026-05-08T00:00:00Z",
-      confidence: "medium",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "context-shift",
+        topic: "context-shift",
+        principle: "Recoverable rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 4,
+        violated_count: 0,
+        last_evidence_at: "2026-05-08T00:00:00Z",
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     appendApplyEvidence(
       vault,
       { pref_id: "context-shift", artifact: "[[x]]", result: "outdated", agent: "claude" },
-      { now: new Date("2026-05-09T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-09T10:00:00Z") },
     );
 
-    const res = dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-10T00:00:00Z"),
+    });
     expect(res.changed).toBe(true);
     expect(listPreferences()).not.toContain("pref-context-shift.md");
     expect(listRetired()).toContain("ret-context-shift.md");
@@ -809,28 +920,35 @@ describe("dream — outdated evidence retires with superseded-by-context", () =>
   });
 
   test("pinned pref also retires on outdated — pin doesn't protect against context shifts", () => {
-    writePreference(vault, {
-      slug: "pinned-outdated",
-      topic: "pinned-outdated",
-      principle: "Pinned rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-05-08T00:00:00Z",
-      confidence: "medium",
-      pinned: true,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "pinned-outdated",
+        topic: "pinned-outdated",
+        principle: "Pinned rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-05-08T00:00:00Z",
+        confidence: "medium",
+        pinned: true,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     appendApplyEvidence(
       vault,
       { pref_id: "pinned-outdated", artifact: "[[x]]", result: "outdated", agent: "claude" },
-      { now: new Date("2026-05-09T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-09T10:00:00Z") },
     );
 
-    const res = dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-10T00:00:00Z"),
+    });
     expect(res.changed).toBe(true);
     expect(listPreferences()).not.toContain("pref-pinned-outdated.md");
     expect(listRetired()).toContain("ret-pinned-outdated.md");
@@ -839,45 +957,49 @@ describe("dream — outdated evidence retires with superseded-by-context", () =>
 
 describe("dream — quarantine → confirmed (recovery)", () => {
   test("applied > violated returns quarantine pref to confirmed", () => {
-    writePreference(vault, {
-      slug: "recover",
-      topic: "recover",
-      principle: "Recoverable rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "quarantine",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      violated_count: 3,
-      last_evidence_at: "2026-05-08T00:00:00Z",
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "recover",
+        topic: "recover",
+        principle: "Recoverable rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "quarantine",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        violated_count: 3,
+        last_evidence_at: "2026-05-08T00:00:00Z",
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(
         vault,
         { pref_id: "recover", artifact: "[[a]]", result: "applied", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 3}T10:00:00Z`) },
       );
       appendApplyEvidence(
         vault,
         { pref_id: "recover", artifact: "[[b]]", result: "violated", agent: "claude" },
-        { now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
+        { platformDirsEnv: processDirsEnv(), now: new Date(`2026-05-0${i + 6}T10:00:00Z`) },
       );
     }
     // Two fresh applied events flip the balance: applied=5 > violated=3.
     appendApplyEvidence(
       vault,
       { pref_id: "recover", artifact: "[[c]]", result: "applied", agent: "claude" },
-      { now: new Date("2026-05-09T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-09T10:00:00Z") },
     );
     appendApplyEvidence(
       vault,
       { pref_id: "recover", artifact: "[[d]]", result: "applied", agent: "claude" },
-      { now: new Date("2026-05-09T11:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-09T11:00:00Z") },
     );
 
-    dream(vault, { now: new Date("2026-05-10T00:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-10T00:00:00Z") });
     const pref = parsePreference(preferencePath(vault, "recover"));
     expect(pref.status).toBe("confirmed");
     expect(pref.applied_count).toBe(5);

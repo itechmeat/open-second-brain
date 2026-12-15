@@ -56,7 +56,8 @@ const SCHEMA_REPORT_READS: SchemaReportReads = {
  * default configuration and process, as the apply read them itself.
  */
 const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
+    refuseDocumentDeny(vault, lane, platformDirsEnv, subject, opts),
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
 };

@@ -8,6 +8,7 @@
  * unchanged; this only adds observable phase structure.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,16 +37,20 @@ afterEach(() => {
 });
 
 function seed(slug: string, date: string): void {
-  writeSignal(vault, {
-    topic: "phase-topic",
-    signal: "positive",
-    agent: "claude",
-    principle: "Prefer the phased approach",
-    created_at: `${date}T10:00:00Z`,
-    date,
-    slug,
-    scope: "writing",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "phase-topic",
+      signal: "positive",
+      agent: "claude",
+      principle: "Prefer the phased approach",
+      created_at: `${date}T10:00:00Z`,
+      date,
+      slug,
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function workrunPhases(): string[] {
@@ -65,7 +70,10 @@ describe("dream multi-phase pipeline", () => {
     seed("phase-topic-a", "2026-05-20");
     seed("phase-topic-b", "2026-05-21");
     seed("phase-topic-c", "2026-05-22");
-    const summary = dream(vault, { now: new Date("2026-05-23T12:00:00Z") });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-23T12:00:00Z"),
+    });
     expect(summary.changed).toBe(true);
     expect(summary.phases.map((p) => p.phase)).toEqual([
       "close",
@@ -82,7 +90,7 @@ describe("dream multi-phase pipeline", () => {
     seed("phase-topic-a", "2026-05-20");
     seed("phase-topic-b", "2026-05-21");
     seed("phase-topic-c", "2026-05-22");
-    dream(vault, { now: new Date("2026-05-23T12:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-23T12:00:00Z") });
     const phases = workrunPhases();
     // Emission order is execution order, not DREAM_PHASE_ORDER
     // (no-dead-ends, Unit E). `reconcile_complete` trails the mutation
@@ -101,7 +109,10 @@ describe("dream multi-phase pipeline", () => {
   });
 
   test("a no-op run returns empty phases and writes no workrun", () => {
-    const summary = dream(vault, { now: new Date("2026-05-23T12:00:00Z") });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-23T12:00:00Z"),
+    });
     expect(summary.changed).toBe(false);
     expect(summary.phases).toEqual([]);
     expect(existsSync(dreamRunsDir(vault))).toBe(false);

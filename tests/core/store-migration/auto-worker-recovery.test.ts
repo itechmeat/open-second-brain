@@ -8,6 +8,7 @@
  * between two reads is a wait, and conversion that meets an unparseable
  * item refuses the automatic switch.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -121,15 +122,19 @@ describe("finishing an interrupted switch", () => {
     // Another vault with legacy data of its own, which this switch never touched.
     const other = join(bench.fx.parent, "vault-b");
     bootstrapBrain(other, {});
-    writeSignal(other, {
-      topic: "b",
-      signal: "positive",
-      agent: "@b",
-      principle: "A legacy signal of vault B",
-      created_at: "2026-11-17T09:00:00.000Z",
-      date: "2026-11-17",
-      slug: "b-signal",
-    });
+    writeSignal(
+      other,
+      {
+        topic: "b",
+        signal: "positive",
+        agent: "@b",
+        principle: "A legacy signal of vault B",
+        created_at: "2026-11-17T09:00:00.000Z",
+        date: "2026-11-17",
+        slug: "b-signal",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     stopAfterSwitch();
     // It is configured now, and the automatic migration is off.
     const configPath = bench.env["OPEN_SECOND_BRAIN_CONFIG"]!;

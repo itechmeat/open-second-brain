@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,24 +40,32 @@ describe("buildBacklinkIndex — empty Brain", () => {
 
 describe("buildBacklinkIndex — preference evidenced_by", () => {
   test("indexes signal refs from evidenced_by[]", () => {
-    writeSignal(vault, {
-      topic: "rule",
-      signal: "negative",
-      agent: "claude",
-      principle: "test",
-      created_at: "2026-05-14T10:00:00Z",
-      date: "2026-05-14",
-      slug: "alpha",
-    });
-    writePreference(vault, {
-      slug: "rule",
-      topic: "rule",
-      principle: "test",
-      created_at: "2026-05-14T11:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-2026-05-14-alpha]]"],
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "rule",
+        signal: "negative",
+        agent: "claude",
+        principle: "test",
+        created_at: "2026-05-14T10:00:00Z",
+        date: "2026-05-14",
+        slug: "alpha",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "rule",
+        topic: "rule",
+        principle: "test",
+        created_at: "2026-05-14T11:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-2026-05-14-alpha]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const idx = buildBacklinkIndex(vault);
     expect(backlinkCount(idx, "sig-2026-05-14-alpha")).toBe(1);
@@ -69,28 +78,36 @@ describe("buildBacklinkIndex — preference evidenced_by", () => {
 
 describe("buildBacklinkIndex — retired bookkeeping", () => {
   test("indexes superseded_by / retired_by on retired entries", () => {
-    writePreference(vault, {
-      slug: "old",
-      topic: "old",
-      principle: "old",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-15T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1,
-    });
-    writePreference(vault, {
-      slug: "new",
-      topic: "old",
-      principle: "new",
-      created_at: "2026-05-10T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-11T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "old",
+        topic: "old",
+        principle: "old",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-15T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "new",
+        topic: "old",
+        principle: "new",
+        created_at: "2026-05-10T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-11T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     moveToRetired(vault, preferencePath(vault, "old"), "rebutted", {
       now: new Date("2026-05-12T00:00:00Z"),
       retired_by: "[[Brain/log/2026-05-12]]",
@@ -110,19 +127,23 @@ describe("buildBacklinkIndex — retired bookkeeping", () => {
 
 describe("buildBacklinkIndex — log apply-evidence entries", () => {
   test("indexes preference references from log payloads", () => {
-    writePreference(vault, {
-      slug: "logged",
-      topic: "logged",
-      principle: "rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "logged",
+        topic: "logged",
+        principle: "rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     appendApplyEvidence(
       vault,
       { pref_id: "logged", artifact: "[[some-file]]", result: "applied", agent: "claude" },
-      { now: new Date("2026-05-05T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T10:00:00Z") },
     );
 
     const idx = buildBacklinkIndex(vault);
@@ -137,15 +158,19 @@ describe("buildBacklinkIndex — log apply-evidence entries", () => {
 
 describe("buildBacklinkIndex — self-reference skip", () => {
   test("does not record a pref as a backlink to itself", () => {
-    writePreference(vault, {
-      slug: "self",
-      topic: "self",
-      principle: "rule referencing [[pref-self]] in body",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "self",
+        topic: "self",
+        principle: "rule referencing [[pref-self]] in body",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const idx = buildBacklinkIndex(vault);
     const refs = idx.get("pref-self") ?? [];
     expect(refs.find((r) => r.source === "pref-self")).toBeUndefined();
@@ -154,15 +179,19 @@ describe("buildBacklinkIndex — self-reference skip", () => {
 
 describe("brainArtifactSlug — the key both sides of a reverse lookup fold to", () => {
   test("every spelling of a retired rule folds to one key", () => {
-    writePreference(vault, {
-      slug: "folded",
-      topic: "folded",
-      principle: "test",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "folded",
+        topic: "folded",
+        principle: "test",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     moveToRetired(vault, preferencePath(vault, "folded"), "rebutted", {
       now: new Date("2026-05-12T00:00:00Z"),
       retired_by: "[[Brain/log/2026-05-12]]",
@@ -200,15 +229,19 @@ describe("brainArtifactSlug — the key both sides of a reverse lookup fold to",
 
 describe("buildBacklinkIndex — frozen result", () => {
   test("returned arrays are frozen", () => {
-    writePreference(vault, {
-      slug: "frozen",
-      topic: "frozen",
-      principle: "test",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-2026-05-01-x]]"],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "frozen",
+        topic: "frozen",
+        principle: "test",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-2026-05-01-x]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const idx = buildBacklinkIndex(vault);
     const refs = idx.get("sig-2026-05-01-x");
     expect(refs).toBeDefined();

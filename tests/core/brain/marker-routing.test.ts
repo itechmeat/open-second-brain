@@ -11,6 +11,7 @@
  * no-op.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,15 +72,19 @@ function writeNote(rel: string, content: string): string {
 }
 
 function seedPremise(slug: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `premise ${slug}`,
-    created_at: "2026-07-01T00:00:00Z",
-    unconfirmed_until: "2026-08-01T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `premise ${slug}`,
+      created_at: "2026-07-01T00:00:00Z",
+      unconfirmed_until: "2026-08-01T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function acceptedProposalCount(): number {
@@ -97,6 +102,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -119,6 +125,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     writeNote("Daily/2026-07-27.md", `@o2b fact topic=t principle=p premise=nope level=deduced\n`);
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -134,6 +141,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     const note = writeNote("Daily/2026-07-27.md", `@o2b fact topic=t principle=p premise=x\n`);
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -163,6 +171,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -182,6 +191,7 @@ describe("skill markers route to the pending proposal queue", () => {
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -215,6 +225,7 @@ describe("skill markers route to the pending proposal queue", () => {
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -236,6 +247,7 @@ describe("skill markers route to the pending proposal queue", () => {
     writeNote("Daily/2026-07-27.md", `@o2b skill name="release check"\n`);
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -258,6 +270,7 @@ describe("skill markers route to the pending proposal queue", () => {
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -284,6 +297,7 @@ describe("a destination that refuses a marker leaves it live and says why", () =
     const before = readFileSync(preferencePath(vault, "deploy-gate"), "utf8");
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -311,6 +325,7 @@ describe("re-running the scan is idempotent for the new kinds", () => {
     );
 
     const first = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -320,6 +335,7 @@ describe("re-running the scan is idempotent for the new kinds", () => {
     const afterFirst = readFileSync(note, "utf8");
 
     const second = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -343,6 +359,7 @@ describe("a file with no markers of the new kinds is untouched by the new routin
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -376,6 +393,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const before = readFileSync(note, "utf8");
 
     const dry = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -412,12 +430,14 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const before = readFileSync(note, "utf8");
 
     const dry = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
       dryRun: true,
     });
     const real = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -443,6 +463,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     expect(
       (
         await scanInline(vault, {
+          platformDirsEnv: processDirsEnv(),
           skillProposals: DECLARED_SKILL_PROPOSALS,
           agent: "tester",
           now: NOW,
@@ -461,6 +482,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const before = readFileSync(note, "utf8");
 
     const dry = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -478,6 +500,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
   test("a rejected name is reported, counted, and leaves the marker live", async () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -493,6 +516,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -513,6 +537,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
   test("an accepted name is reported the same way", async () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -525,6 +550,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -539,6 +565,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
   test("a second declaration of a still-pending name stays benign dedup", async () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -550,6 +577,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -576,6 +604,7 @@ describe("a file whose only markers are routed still appears in the report", () 
     );
 
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -598,7 +627,7 @@ describe("the fact route reads its outcome off the destination's contract", () =
         premises: ["gate-green"],
         level: "deduced",
       },
-      { host: DERIVE_FACT_HOST, now: NOW },
+      { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
     );
     // `routeFactMarker` concludes "created" from the fact that deriveFact
     // has no branch resolving to an artifact it did not write. The day it
@@ -624,6 +653,7 @@ describe("fact markers with a topic outside the Latin script", () => {
         `@o2b fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
       );
       const result = await scanInline(vault, {
+        platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
         now: NOW,
@@ -635,20 +665,25 @@ describe("fact markers with a topic outside the Latin script", () => {
     test(`a rule filed under the old slug is met, not doubled (${codePointsOf(topic)})`, async () => {
       seedPremise("gate-green");
       const legacy = slugify(topic);
-      writePreference(vault, {
-        slug: legacy,
-        topic,
-        principle: "ship only when the gate is green",
-        created_at: "2026-07-01T00:00:00Z",
-        unconfirmed_until: "2026-08-01T00:00:00Z",
-        status: "confirmed",
-        evidenced_by: [],
-      });
+      writePreference(
+        vault,
+        {
+          slug: legacy,
+          topic,
+          principle: "ship only when the gate is green",
+          created_at: "2026-07-01T00:00:00Z",
+          unconfirmed_until: "2026-08-01T00:00:00Z",
+          status: "confirmed",
+          evidenced_by: [],
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
       writeNote(
         "Daily/2026-07-27.md",
         `@o2b fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
       );
       const result = await scanInline(vault, {
+        platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
         now: NOW,

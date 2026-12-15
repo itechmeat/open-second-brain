@@ -7,6 +7,7 @@
  * writes nothing.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,16 +62,20 @@ test("daily brief: first run no delta, second run reports the change", async () 
   expect(existsSync(join(vault, "Brain", "reports", "daily", "2026-06-04.json"))).toBe(true);
 
   // A new signal shifts the daily counters for the later date.
-  writeSignal(vault, {
-    topic: "delta-topic",
-    signal: "positive",
-    agent: "claude",
-    principle: "Rule for delta-topic.",
-    created_at: "2026-06-05T09:00:00Z",
-    date: "2026-06-05",
-    slug: "delta-1",
-    scope: "writing",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "delta-topic",
+      signal: "positive",
+      agent: "claude",
+      principle: "Rule for delta-topic.",
+      created_at: "2026-06-05T09:00:00Z",
+      date: "2026-06-05",
+      slug: "delta-1",
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const second = await runCli(
     ["brain", "daily", "--date", "2026-06-05", "--vault", vault, "--json"],
     { env: env() },

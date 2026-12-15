@@ -15,6 +15,7 @@
  *     `processed/`.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,31 +44,39 @@ afterEach(() => {
 
 describe("signal body — no placeholder Raw", () => {
   test("Raw section is omitted entirely when `raw` is not provided", () => {
-    writeSignal(vault, {
-      topic: "no-raw-here",
-      slug: "no-raw-here",
-      date: "2026-05-16",
-      created_at: "2026-05-16T10:00:00Z",
-      signal: "negative",
-      agent: "claude",
-      principle: "Something",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "no-raw-here",
+        slug: "no-raw-here",
+        date: "2026-05-16",
+        created_at: "2026-05-16T10:00:00Z",
+        signal: "negative",
+        agent: "claude",
+        principle: "Something",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const content = readFileSync(signalPath(vault, "2026-05-16", "no-raw-here"), "utf8");
     expect(content).not.toContain("## Raw");
     expect(content).not.toContain("_(not provided)_");
   });
 
   test("Raw section is rendered when `raw` is provided", () => {
-    writeSignal(vault, {
-      topic: "with-raw",
-      slug: "with-raw",
-      date: "2026-05-16",
-      created_at: "2026-05-16T10:00:00Z",
-      signal: "negative",
-      agent: "claude",
-      principle: "Something",
-      raw: "verbatim user quote",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "with-raw",
+        slug: "with-raw",
+        date: "2026-05-16",
+        created_at: "2026-05-16T10:00:00Z",
+        signal: "negative",
+        agent: "claude",
+        principle: "Something",
+        raw: "verbatim user quote",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const content = readFileSync(signalPath(vault, "2026-05-16", "with-raw"), "utf8");
     expect(content).toContain("## Raw");
     expect(content).toContain("verbatim user quote");
@@ -76,17 +85,21 @@ describe("signal body — no placeholder Raw", () => {
 
 describe("preference body — only sections with content", () => {
   test("no Principle/Origin/HowToApply duplicate dead weight", () => {
-    writePreference(vault, {
-      slug: "lean",
-      topic: "lean",
-      principle: "Be lean",
-      created_at: "2026-05-16T10:00:00Z",
-      unconfirmed_until: "2026-05-30T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-      recentApplied: [],
-      recentViolated: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "lean",
+        topic: "lean",
+        principle: "Be lean",
+        created_at: "2026-05-16T10:00:00Z",
+        unconfirmed_until: "2026-05-30T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+        recentApplied: [],
+        recentViolated: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const content = readFileSync(preferencePath(vault, "lean"), "utf8");
     expect(content).not.toContain("## Principle");
     expect(content).not.toContain("_(no evidence yet)_");
@@ -95,15 +108,19 @@ describe("preference body — only sections with content", () => {
   });
 
   test("Origin renders wikilinks when evidenced_by is non-empty", () => {
-    writePreference(vault, {
-      slug: "with-origin",
-      topic: "with-origin",
-      principle: "P",
-      created_at: "2026-05-16T10:00:00Z",
-      unconfirmed_until: "2026-05-30T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-2026-05-16-a]]", "[[sig-2026-05-16-b]]"],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "with-origin",
+        topic: "with-origin",
+        principle: "P",
+        created_at: "2026-05-16T10:00:00Z",
+        unconfirmed_until: "2026-05-30T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-2026-05-16-a]]", "[[sig-2026-05-16-b]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const content = readFileSync(preferencePath(vault, "with-origin"), "utf8");
     expect(content).toContain("## Origin");
     expect(content).toContain("- [[sig-2026-05-16-a]]");
@@ -111,31 +128,35 @@ describe("preference body — only sections with content", () => {
   });
 
   test("Recent applications / violations render in priority order", () => {
-    writePreference(vault, {
-      slug: "tracked",
-      topic: "tracked",
-      principle: "P",
-      created_at: "2026-05-16T10:00:00Z",
-      unconfirmed_until: "2026-05-30T10:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      recentApplied: [
-        {
-          timestamp: "2026-05-16T13:00:00Z",
-          artifact: "[[docs/a.md:1-10]]",
-          result: "applied",
-          agent: "claude",
-        },
-      ],
-      recentViolated: [
-        {
-          timestamp: "2026-05-16T14:00:00Z",
-          artifact: "[[docs/b.md]]",
-          result: "violated",
-          note: "missed it",
-        },
-      ],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "tracked",
+        topic: "tracked",
+        principle: "P",
+        created_at: "2026-05-16T10:00:00Z",
+        unconfirmed_until: "2026-05-30T10:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        recentApplied: [
+          {
+            timestamp: "2026-05-16T13:00:00Z",
+            artifact: "[[docs/a.md:1-10]]",
+            result: "applied",
+            agent: "claude",
+          },
+        ],
+        recentViolated: [
+          {
+            timestamp: "2026-05-16T14:00:00Z",
+            artifact: "[[docs/b.md]]",
+            result: "violated",
+            note: "missed it",
+          },
+        ],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const content = readFileSync(preferencePath(vault, "tracked"), "utf8");
     expect(content).toContain("## Recent applications");
     expect(content).toContain("[[docs/a.md:1-10]]");
@@ -236,18 +257,25 @@ describe("§6 signal suppression", () => {
     // Three fresh signals on the same topic that would otherwise
     // cross the candidate_threshold.
     for (let i = 1; i <= 3; i++) {
-      writeSignal(vault, {
-        topic: "noisy",
-        slug: `noisy-${i}`,
-        date: "2026-05-16",
-        created_at: `2026-05-16T10:0${i}:00Z`,
-        signal: "negative",
-        agent: "claude",
-        principle: "be noisy",
-      });
+      writeSignal(
+        vault,
+        {
+          topic: "noisy",
+          slug: `noisy-${i}`,
+          date: "2026-05-16",
+          created_at: `2026-05-16T10:0${i}:00Z`,
+          signal: "negative",
+          agent: "claude",
+          principle: "be noisy",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     }
 
-    const summary = dream(vault, { now: new Date("2026-05-16T12:00:00Z") });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-16T12:00:00Z"),
+    });
     expect(summary.changed).toBe(true);
     expect(summary.suppressed.length).toBe(3);
     // No new pref must be created.
@@ -296,19 +324,26 @@ describe("§6 signal suppression", () => {
 
     // Three fresh signals on the SAME topic but a DIFFERENT scope.
     for (let i = 1; i <= 3; i++) {
-      writeSignal(vault, {
-        topic: "scoped",
-        slug: `scoped-${i}`,
-        date: "2026-05-16",
-        created_at: `2026-05-16T10:0${i}:00Z`,
-        signal: "negative",
-        agent: "claude",
-        principle: "different-scope rule",
-        scope: "coding",
-      });
+      writeSignal(
+        vault,
+        {
+          topic: "scoped",
+          slug: `scoped-${i}`,
+          date: "2026-05-16",
+          created_at: `2026-05-16T10:0${i}:00Z`,
+          signal: "negative",
+          agent: "claude",
+          principle: "different-scope rule",
+          scope: "coding",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     }
 
-    const summary = dream(vault, { now: new Date("2026-05-16T12:00:00Z") });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-16T12:00:00Z"),
+    });
     expect(summary.suppressed.length).toBe(0);
     // A new pref is created (slug is suffixed because ret-scoped reserves
     // the bare slug, hence pref-scoped-2).
@@ -360,7 +395,7 @@ describe("dream — body migration of v0.9.x preferences", () => {
       ].join("\n"),
       "utf8",
     );
-    dream(vault, { now: new Date("2026-05-16T12:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-16T12:00:00Z") });
     const after = readFileSync(path, "utf8");
     expect(after).not.toContain("_(no evidence yet)_");
     expect(after).not.toContain("_(not provided)_");

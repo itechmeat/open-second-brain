@@ -805,7 +805,10 @@ export function commitExtractedSignals(
           // equally plausible, and the dream pass has no other way to see it.
           raw: `confidence: ${item.confidence}`,
         },
-        targetDir !== undefined ? { targetDir } : {},
+        {
+          ...(targetDir !== undefined ? { targetDir } : {}),
+          platformDirsEnv: opts.platformDirsEnv,
+        },
       );
     } catch (err) {
       // Everything from the failing item onward is unwritten. Some of the

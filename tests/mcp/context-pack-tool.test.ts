@@ -1429,36 +1429,44 @@ describe("brain_pre_compress_pack tool — derived caps", () => {
   const LONG_PRINCIPLE = "never deploy on a friday afternoon".padEnd(2_400, " filler");
 
   function seedTwoLongConfirmedPreferences(): void {
-    writePreference(vault, {
-      slug: "pref-long-a",
-      topic: "deploy",
-      principle: LONG_PRINCIPLE,
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: ["[[sig-a]]"],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.9,
-    });
-    writePreference(vault, {
-      slug: "pref-long-b",
-      topic: "deploy",
-      principle: LONG_PRINCIPLE,
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: ["[[sig-b]]"],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.8,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "pref-long-a",
+        topic: "deploy",
+        principle: LONG_PRINCIPLE,
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: ["[[sig-a]]"],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.9,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "pref-long-b",
+        topic: "deploy",
+        principle: LONG_PRINCIPLE,
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: ["[[sig-b]]"],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.8,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   async function callPreCompress(

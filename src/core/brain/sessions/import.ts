@@ -489,38 +489,45 @@ export async function importSession(
       opts.preserveEventTime === true,
     );
     try {
-      const res = writeSignal(vault, {
-        topic: input.topic,
-        signal: input.signal,
-        agent: input.agent,
-        principle: input.principle,
-        created_at: isoSecondAt({ nowMs: instant.getTime() }),
-        date: isoDateAt({ nowMs: instant.getTime() }),
-        slug: input.topic,
-        ...(fromTurn
-          ? {
-              recorded_at: isoSecondAt({ nowMs: instant.getTime() }),
-              valid_from: isoSecondAt({ nowMs: instant.getTime() }),
-              // Conversation chronology (S1): carry the turn instant as
-              // the authoring time so the search layer can expose it and
-              // break exact hybrid-score ties toward more recent turns.
-              authored_at: isoSecondAt({ nowMs: instant.getTime() }),
-            }
-          : {}),
-        ...(input.scope ? { scope: input.scope } : {}),
-        source: [`[[${sessionRef}]]`],
-        source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
-        dedup_hash: input.dedupHash,
-        session_ref: sessionRef,
-        ...(input.note || opts.ingestScope
-          ? {
-              raw: [opts.ingestScope ? `[ingest_scope:${opts.ingestScope}]` : "", input.note ?? ""]
-                .filter((chunk) => chunk.length > 0)
-                .join("\n"),
-            }
-          : {}),
-        ...(opts.rawCodec === true ? { rawCodec: true } : {}),
-      });
+      const res = writeSignal(
+        vault,
+        {
+          topic: input.topic,
+          signal: input.signal,
+          agent: input.agent,
+          principle: input.principle,
+          created_at: isoSecondAt({ nowMs: instant.getTime() }),
+          date: isoDateAt({ nowMs: instant.getTime() }),
+          slug: input.topic,
+          ...(fromTurn
+            ? {
+                recorded_at: isoSecondAt({ nowMs: instant.getTime() }),
+                valid_from: isoSecondAt({ nowMs: instant.getTime() }),
+                // Conversation chronology (S1): carry the turn instant as
+                // the authoring time so the search layer can expose it and
+                // break exact hybrid-score ties toward more recent turns.
+                authored_at: isoSecondAt({ nowMs: instant.getTime() }),
+              }
+            : {}),
+          ...(input.scope ? { scope: input.scope } : {}),
+          source: [`[[${sessionRef}]]`],
+          source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
+          dedup_hash: input.dedupHash,
+          session_ref: sessionRef,
+          ...(input.note || opts.ingestScope
+            ? {
+                raw: [
+                  opts.ingestScope ? `[ingest_scope:${opts.ingestScope}]` : "",
+                  input.note ?? "",
+                ]
+                  .filter((chunk) => chunk.length > 0)
+                  .join("\n"),
+              }
+            : {}),
+          ...(opts.rawCodec === true ? { rawCodec: true } : {}),
+        },
+        { platformDirsEnv: opts.platformDirsEnv },
+      );
       // A session-replayed signal is prompt-derived material by
       // definition - it is a turn of an agent conversation - so the
       // content-class stamp rides the same run that wrote it (F5). The

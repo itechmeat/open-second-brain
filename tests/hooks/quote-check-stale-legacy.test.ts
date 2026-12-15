@@ -6,6 +6,7 @@
  * stale file; it now reads `unavailable` (reported `note-unavailable`,
  * never an all-clear), while a user note outside `Brain/` still reads.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,15 +49,19 @@ test("a legacy Brain/ file on a switched machine is not quote evidence", () => {
 test("a preference page is judged against the bullet the session received, never a later read", () => {
   env = makeStoreEnv("o2b-quote-stored-pref-");
   switchDevice(env.storeRoot);
-  writePreference(env.vault, {
-    slug: "otters",
-    topic: "otters",
-    principle: "Feed the otters after the herons.",
-    created_at: "2026-11-01T00:00:00Z",
-    unconfirmed_until: "2026-11-02T00:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [],
-  });
+  writePreference(
+    env.vault,
+    {
+      slug: "otters",
+      topic: "otters",
+      principle: "Feed the otters after the herons.",
+      created_at: "2026-11-01T00:00:00Z",
+      unconfirmed_until: "2026-11-02T00:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   mkdirSync(join(env.vault, "Brain", "preferences"), { recursive: true });
   writeFileSync(
     join(env.vault, "Brain", "preferences", "pref-otters.md"),

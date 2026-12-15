@@ -402,6 +402,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "stage") {
       const bundle = stageDream(vaultFor(`dream ${action}`), {
         now: now ?? new Date(),
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         safeguard: guard(),
         ...stagedProgress,
@@ -425,6 +426,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const runId = positional[1]!;
       const stageOpts = {
         now: now ?? new Date(),
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         safeguard: guard(),
         ...stagedProgress,
@@ -467,6 +469,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const runId = positional[1]!;
       const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
         now: now ?? new Date(),
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         safeguard: guard(),
         ...(agent ? { agentName: agent } : {}),
@@ -564,6 +567,7 @@ async function brainDream(argv: string[]): Promise<number> {
     try {
       const preview = dream(vault, {
         ...(now !== null ? { now } : {}),
+        platformDirsEnv: processDirsEnv(),
         dryRun: true,
         ...(agent ? { agentName: agent } : {}),
         // The guard must preview the run it is guarding, overrides and
@@ -661,6 +665,7 @@ async function brainDream(argv: string[]): Promise<number> {
     try {
       summary = dream(vault, {
         ...(now !== null ? { now } : {}),
+        platformDirsEnv: processDirsEnv(),
         dryRun,
         ...(closedQuestions !== undefined ? { closedQuestions } : {}),
         ...(boardReads !== undefined ? { boardReads } : {}),

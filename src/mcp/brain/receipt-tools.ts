@@ -21,6 +21,7 @@
  *     vocabulary on every surface.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { compactReceiptLedgers } from "../../core/brain/receipts/compact.ts";
 import { receiptShardNameError, scanReceiptLedgers } from "../../core/brain/receipts/scan.ts";
@@ -159,7 +160,9 @@ async function toolBrainReceipts(
       },
       configPath: ctx.configPath ?? undefined,
       resolveAgent: () => resolveAgentName(ctx.configPath ?? undefined),
-      refuseDocumentDeny,
+      platformDirsEnv: processDirsEnv(),
+      refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
+        refuseDocumentDeny(vault, lane, platformDirsEnv, subject),
       withDestructiveSnapshot,
     });
     return compactView(result);

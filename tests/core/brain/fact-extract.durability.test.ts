@@ -139,15 +139,19 @@ describe("routeExtractedFacts durability gate", () => {
   test("the operator writeSignal path is NOT gated by durability", () => {
     // brain_feedback writes go straight through writeSignal (not
     // routeExtractedFacts). A transient-looking principle must still land.
-    const res = writeSignal(vault, {
-      topic: "fact-check",
-      signal: "positive",
-      agent: "claude-dev-agent",
-      principle: "load 500ms render 200ms", // would be rejected on the extracted path
-      created_at: "2026-07-18T12:00:00Z",
-      date: "2026-07-18",
-      slug: "fact-check",
-    });
+    const res = writeSignal(
+      vault,
+      {
+        topic: "fact-check",
+        signal: "positive",
+        agent: "claude-dev-agent",
+        principle: "load 500ms render 200ms", // would be rejected on the extracted path
+        created_at: "2026-07-18T12:00:00Z",
+        date: "2026-07-18",
+        slug: "fact-check",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(res.id).toContain("sig-2026-07-18-fact-check");
     expect(inboxSignalNames().length).toBe(1);
   });

@@ -473,7 +473,7 @@ describe("the guard fires on Brain write paths", () => {
   const CASES: ReadonlyArray<WriteCase> = [
     {
       name: "writeSignal",
-      write: (v) => void writeSignal(v, SIGNAL_INPUT),
+      write: (v) => void writeSignal(v, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() }),
     },
     {
       name: "appendLogEvent",
@@ -487,21 +487,21 @@ describe("the guard fires on Brain write paths", () => {
     },
     {
       name: "retireSignal",
-      seed: (v) => void writeSignal(v, SIGNAL_INPUT),
+      seed: (v) => void writeSignal(v, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() }),
       write: (v) => void retireSignal(v, "sig-2026-07-26-guard-topic", { reason: "obsolete" }),
     },
     {
       name: "stagePendingSignal",
-      write: (v) => void stagePendingSignal(v, SIGNAL_INPUT),
+      write: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
     },
     {
       name: "applyPending",
-      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT),
+      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
       write: (v) => void applyPending(v, "sig-2026-07-26-guard-topic"),
     },
     {
       name: "rejectPending",
-      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT),
+      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
       write: (v) => void rejectPending(v, "sig-2026-07-26-guard-topic", "not durable"),
     },
     {
@@ -527,11 +527,11 @@ describe("the guard fires on Brain write paths", () => {
     // writer in the system, and the one the first cut of the guard missed.
     {
       name: "writePreference",
-      write: (v) => void writePreference(v, PREF_INPUT),
+      write: (v) => void writePreference(v, PREF_INPUT, { platformDirsEnv: processDirsEnv() }),
     },
     {
       name: "setPinned",
-      seed: (v) => void writePreference(v, PREF_INPUT),
+      seed: (v) => void writePreference(v, PREF_INPUT, { platformDirsEnv: processDirsEnv() }),
       write: (v) => void setPinned(v, `pref-${PREF_INPUT.slug}`, true),
     },
     {
@@ -550,16 +550,21 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "appendEditHistory",
       write: (v) =>
-        void appendEditHistory(v, PREF_INPUT.slug, [
-          {
-            ts: "2026-07-26T00:00:00Z",
-            agent: "test-agent",
-            revision: 1,
-            field: "principle",
-            before: "a",
-            after: "b",
-          },
-        ]),
+        void appendEditHistory(
+          v,
+          PREF_INPUT.slug,
+          [
+            {
+              ts: "2026-07-26T00:00:00Z",
+              agent: "test-agent",
+              revision: 1,
+              field: "principle",
+              before: "a",
+              after: "b",
+            },
+          ],
+          processDirsEnv(),
+        ),
     },
     {
       name: "writePinnedContext",
@@ -704,9 +709,11 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "applyWriteBatch",
       write: (v) =>
-        void applyWriteBatch(v, [
-          { kind: "create_note", path: "guard-note.md", content: "guarded" },
-        ]),
+        void applyWriteBatch(
+          v,
+          [{ kind: "create_note", path: "guard-note.md", content: "guarded" }],
+          { platformDirsEnv: processDirsEnv() },
+        ),
     },
 
     // ----- Writers whose only guard was a TRAILING audit append --------
@@ -821,6 +828,7 @@ describe("the guard fires on Brain write paths", () => {
       seed: (v) => void writeGuardPage(v),
       write: async (v) => {
         await applyHygienePlan(v, archivePlan(guardPagePath(v)), {
+          platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
           agent: "test-agent",
           now: NOW,
@@ -861,7 +869,12 @@ describe("the guard fires on Brain write paths", () => {
     // ----- High-traffic MCP-reachable writers with no guard at all -----
     {
       name: "createNote",
-      write: (v) => void createNote(v, { path: "notes/guard-created.md", content: "x" }),
+      write: (v) =>
+        void createNote(v, {
+          platformDirsEnv: processDirsEnv(),
+          path: "notes/guard-created.md",
+          content: "x",
+        }),
     },
     {
       name: "appendContinuityRecord",
@@ -1241,7 +1254,7 @@ describe("writeSignal review gate", () => {
 
   test("gate off writes to the inbox with staged false", () => {
     setGate(false);
-    const res = writeSignal(vault, GATED_INPUT);
+    const res = writeSignal(vault, GATED_INPUT, { platformDirsEnv: processDirsEnv() });
     expect(res.staged).toBe(false);
     expect(res.path.startsWith(brainDirs(vault).inbox)).toBe(true);
     expect(existsSync(brainDirs(vault).pending)).toBe(false);
@@ -1249,7 +1262,7 @@ describe("writeSignal review gate", () => {
 
   test("gate on stages into Brain/pending with staged true", () => {
     setGate(true);
-    const res = writeSignal(vault, GATED_INPUT);
+    const res = writeSignal(vault, GATED_INPUT, { platformDirsEnv: processDirsEnv() });
     expect(res.staged).toBe(true);
     expect(res.path.startsWith(brainDirs(vault).pending)).toBe(true);
     expect(readdirSync(brainDirs(vault).pending).filter((f) => f.endsWith(".md"))).toEqual([
@@ -1265,33 +1278,53 @@ describe("writeSignal review gate", () => {
 
   test("the staged document is byte-identical to the inbox document", () => {
     setGate(false);
-    const direct = writeSignal(vault, { ...GATED_INPUT, slug: "byte-compare" });
+    const direct = writeSignal(
+      vault,
+      { ...GATED_INPUT, slug: "byte-compare" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     setGate(true);
-    const staged = writeSignal(vault, { ...GATED_INPUT, slug: "byte-compare" });
+    const staged = writeSignal(
+      vault,
+      { ...GATED_INPUT, slug: "byte-compare" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(staged.id).toBe(direct.id);
     expect(readFileSync(staged.path, "utf8")).toBe(readFileSync(direct.path, "utf8"));
   });
 
   test("a deduped retry under the gate reports staged false and deduped true", () => {
     setGate(true);
-    const first = writeSignal(vault, {
-      ...GATED_INPUT,
-      slug: "dedup-under-gate",
-      idempotency_key: "gate-dedup-1",
-    });
+    const first = writeSignal(
+      vault,
+      {
+        ...GATED_INPUT,
+        slug: "dedup-under-gate",
+        idempotency_key: "gate-dedup-1",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(first.staged).toBe(true);
-    const second = writeSignal(vault, {
-      ...GATED_INPUT,
-      slug: "dedup-under-gate",
-      idempotency_key: "gate-dedup-1",
-    });
+    const second = writeSignal(
+      vault,
+      {
+        ...GATED_INPUT,
+        slug: "dedup-under-gate",
+        idempotency_key: "gate-dedup-1",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(second.deduped).toBe(true);
     expect(second.staged).toBe(false);
   });
 
   test("stagePendingSignal never re-enters the gate", () => {
     setGate(true);
-    const res = stagePendingSignal(vault, { ...GATED_INPUT, slug: "explicit-stage" });
+    const res = stagePendingSignal(
+      vault,
+      { ...GATED_INPUT, slug: "explicit-stage" },
+      processDirsEnv(),
+    );
     // Exactly one staged document, written by the explicit path: the gate
     // would have routed an ungated write to the same directory, but the
     // explicit stage must not depend on (or double-fire through) it.
