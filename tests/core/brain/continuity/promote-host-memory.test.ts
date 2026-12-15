@@ -191,6 +191,18 @@ describe("promoteHostMemory", () => {
     expect(manifest?.promoted_at).toBe("2026-07-01T12:00:00Z");
   });
 
+  test("apply without the agent resolver refuses before any page, manifest or snapshot", () => {
+    const record = writeHostMemory("User prefers dark mode");
+    const { resolveAgent: _omitted, ...withoutResolver } = promotionDeps();
+    const opts = { ...withoutResolver, vault, mode: "apply", now: NOW } as unknown as Parameters<
+      typeof promoteHostMemory
+    >[0];
+    expect(() => promoteHostMemory(opts)).toThrow(/resolveAgent/);
+    expect(existsSync(preferencePath(vault, hostRef(record.id)))).toBe(false);
+    expect(existsSync(promotionsJson())).toBe(false);
+    expect(promoteSnapshots()).toEqual([]);
+  });
+
   test("the trial window reads the vault config", () => {
     const record = writeHostMemory("User prefers dark mode");
     atomicWriteFileSync(

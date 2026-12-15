@@ -312,7 +312,33 @@ function ledgerShardRef(vault: string, createdAt: string): string {
   return vaultRelative(continuityLogPath(vault, createdAt.slice(0, 7), ""), vault);
 }
 
+/** The subject reads and writes the caller supplies; each is required. */
+const PROMOTION_DEPENDENCIES = Object.freeze([
+  "resolveAgent",
+  "loadManifest",
+  "saveManifest",
+  "preferencesStoreOnly",
+  "preferencePresence",
+  "resolvedOwnerFor",
+  "existingPreferencePageText",
+  "writePreferencePageText",
+  "takeSnapshot",
+] as const satisfies ReadonlyArray<keyof PromoteHostMemoryOpts>);
+
+/**
+ * Refuse by name a caller that omitted a required dependency, before any
+ * snapshot or write, so a promotion never lands without its log event.
+ */
+function requirePromotionDependencies(opts: PromoteHostMemoryOpts): void {
+  for (const name of PROMOTION_DEPENDENCIES) {
+    if (typeof opts[name] !== "function") {
+      throw new TypeError(`promoteHostMemory requires opts.${name} from the caller`);
+    }
+  }
+}
+
 export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemoryResult {
+  requirePromotionDependencies(opts);
   // Vault-identity write guard (context-integrity-gates, Unit J). The
   // dry-run form writes nothing, so it stays a read and is not gated -
   // guarding a preview would refuse the very inspection an operator
