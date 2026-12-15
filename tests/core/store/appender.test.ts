@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   appendFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -27,7 +28,8 @@ import {
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { compareRecords } from "../../../src/core/store/envelope.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
-import { parseHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { noteRootClock } from "../../../src/core/store/clock-floor.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import {
@@ -90,6 +92,39 @@ describe("a legacy descriptor bounds its own writes", () => {
     expect(existsSync(join(tmp.root, "shared", "events"))).toBe(false);
     expect(existsSync(clockFilePath(elsewhere, "dev-a"))).toBe(false);
     expect(existsSync(clockFilePath(opened.deviceStateDir, "dev-a"))).toBe(false);
+  });
+});
+
+describe("the legacy receive floor follows the write destination", () => {
+  let tmp: TempStore;
+  beforeEach(() => {
+    tmp = makeTempStore("o2b-store-append-floor-dest-");
+  });
+  afterEach(() => tmp.cleanup());
+
+  test("a root-only floor at the root the store moved to orders the next append", () => {
+    const store = tmp.open("dev-a");
+    const note = (text: string) => ({
+      partition: "shared" as const,
+      stream: "events" as const,
+      kind: "note",
+      agent: "tester",
+      body: { text },
+    });
+    appendRecord(store, note("before the move"));
+    const moved = join(tmp.parent, "moved");
+    cpSync(tmp.root, moved, { recursive: true });
+    writeFileSync(
+      join(tmp.root, "relocated.json"),
+      `${JSON.stringify({ store_id: store.storeId, to: moved, device: "dev-a", at: new Date().toISOString(), files: {} })}\n`,
+    );
+    // A peer record read at the new root while its identity could not be
+    // read: the floor is kept by that root alone.
+    const peer = { physical: Date.now() + 2_000, counter: 7 };
+    noteRootClock(moved, peer);
+    const result = appendRecord(store, note("after the move"));
+    expect(result.path.startsWith(moved)).toBe(true);
+    expect(compareHlc(parseHlc(result.record.hlc)!, peer)).toBeGreaterThan(0);
   });
 });
 

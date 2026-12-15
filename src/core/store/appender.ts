@@ -30,6 +30,7 @@ import {
   StoreIdentityError,
   StoreOpenError,
   type AppendResult as EngineAppendResult,
+  type Hlc,
   type StoreContext,
   type StoreHandle as EngineStoreHandle,
   type StoreResources,
@@ -44,7 +45,7 @@ import { withLocalLock } from "./local-lock.ts";
 import { processLockHeld } from "./process-lock.ts";
 import { assertStoreTargetNotFrozen } from "./content-write-gates.ts";
 import { isAuditLaneStoreWrite, isViewLogStoreWrite } from "./freeze-gate.ts";
-import { waitForRelocation } from "./relocation-marker.ts";
+import { followRelocation, waitForRelocation } from "./relocation-marker.ts";
 import type { StoreHandle } from "./store-handle.ts";
 
 export type { StoreHandle };
@@ -275,18 +276,23 @@ function engineHandleFor(store: StoreHandle): {
  * Carry the floor the legacy reader raised into the key the engine
  * handle reads: the newer of the floor kept by root and the one kept for
  * the store the root names now (keyed by this process's stores state
- * directory), at the descriptor's root and at the root the handle found
- * the store at. A root whose identity cannot be read at write time keeps
- * the floor of what this process read from it.
+ * directory), at the descriptor's root, at the root the handle found the
+ * store at, and at the root the store moved to from there, where the
+ * engine settles the write. A root whose identity cannot be read at write
+ * time keeps the floor of what this process read from it.
  */
 function bridgeFloor(store: StoreHandle, handle: EngineStoreHandle): void {
   const own = nativeStorePath(store.root);
-  const here = legacyObservedClockFloor(own);
-  const there = handle.root === own ? null : legacyObservedClockFloor(handle.root);
-  const floor = here === null ? there : there === null ? here : maxHlc(here, there);
+  const roots = new Set([own, handle.root]);
+  const followed = followRelocation(handle.root, handle.storeId);
+  if (followed.kind === "moved") roots.add(nativeStorePath(followed.to));
+  let floor: Hlc | null = null;
+  for (const root of roots) {
+    const seen = legacyObservedClockFloor(root);
+    if (seen !== null) floor = floor === null ? seen : maxHlc(floor, seen);
+  }
   if (floor === null) return;
   const storesDir = storesDirOf(store);
-  const roots = new Set([handle.root, own]);
   for (const root of roots) {
     noteEngineFloor(
       legacyStoreResources(),
