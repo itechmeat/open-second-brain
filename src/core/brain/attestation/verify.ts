@@ -65,6 +65,7 @@ import {
   collectAttestationManifest,
   isGrammarValidName,
   ledgerGrowthGrammars,
+  requireIndexStampReader,
   type AttestationManifest,
   type CollectAttestationManifestOptions,
 } from "./digest.ts";
@@ -266,6 +267,9 @@ export function verifyAttestation(
   record: AttestationRecord,
   opts: VerifyAttestationOptions,
 ): AttestationVerification {
+  // Checked here, outside the recomputation's catch, so a missing reader
+  // refuses by name instead of reporting the store as unmeasured.
+  requireIndexStampReader(opts.readIndexStamp);
   const checkpoint = (): void => opts.safeguard?.checkpoint();
   const signatureValid =
     opts.publicPath !== undefined

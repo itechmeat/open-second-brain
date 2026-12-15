@@ -171,6 +171,21 @@ describe("collectLogShardHeads", () => {
 });
 
 describe("collectAttestationManifest", () => {
+  test("a missing index stamp reader refuses before the log is read", () => {
+    const noReader = {} as Parameters<typeof collectAttestationManifest>[1];
+    let heads = 0;
+    const counting = {
+      ...noReader,
+      safeguard: {
+        checkpoint: () => {
+          heads++;
+        },
+      },
+    } as unknown as Parameters<typeof collectAttestationManifest>[1];
+    expect(() => collectAttestationManifest(vault, counting)).toThrow(/index stamp read/);
+    expect(heads).toBe(0);
+  });
+
   test("carries the manifest schema version and the vault identity id", () => {
     const identity = writeVaultIdentity(vault);
     const manifest = collectAttestationManifest(vault, { readIndexStamp: attestationIndexStamp });

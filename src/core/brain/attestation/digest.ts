@@ -273,24 +273,20 @@ function inventoryKey(vault: string, dir: string): string {
 }
 
 /**
- * The index stamp token, or null when no index exists.
- *
- * An index that EXISTS but cannot be read is not "no index": the peek's
- * three outcomes are kept apart, and an unreadable one refuses the
- * manifest - signing a corrupt index as the null stamp would make it
- * digest-identical to a vault with no index, and the recomputed
- * manifest at verify time would call the same corruption a match.
+ * Return the index stamp read itself, or refuse by name when a caller
+ * omitted it. The public operations call it at entry, before any lock or
+ * read, so a wiring error never reads as a store that could not be
+ * measured.
  */
-function indexStampToken(
-  vault: string,
-  readIndexStamp: (vault: string) => string | null,
-): string | null {
+export function requireIndexStampReader(
+  readIndexStamp: ((vault: string) => string | null) | undefined,
+): (vault: string) => string | null {
   if (typeof readIndexStamp !== "function") {
     throw new Error(
       "attestation: the index stamp read is required; supply it from host or entry code",
     );
   }
-  return readIndexStamp(vault);
+  return readIndexStamp;
 }
 
 /**
@@ -328,6 +324,7 @@ export function collectAttestationManifest(
   vault: string,
   opts: CollectAttestationManifestOptions,
 ): AttestationManifest {
+  const readIndexStamp = requireIndexStampReader(opts.readIndexStamp);
   const checkpoint = (): void => opts.safeguard?.checkpoint();
   checkpoint();
   const identity = readVaultIdentity(vault);
@@ -341,7 +338,13 @@ export function collectAttestationManifest(
     ledgerInventories[inventoryKey(vault, dir)] = inventory;
   }
   checkpoint();
-  const indexStamp = indexStampToken(vault, opts.readIndexStamp);
+  // The index stamp token, or null when no index exists. An index that
+  // EXISTS but cannot be read is not "no index": the peek's three outcomes
+  // are kept apart, and an unreadable one refuses the manifest - signing a
+  // corrupt index as the null stamp would make it digest-identical to a
+  // vault with no index, and the recomputed manifest at verify time would
+  // call the same corruption a match.
+  const indexStamp = readIndexStamp(vault);
   return Object.freeze({
     schemaVersion: ATTESTATION_MANIFEST_SCHEMA_VERSION,
     vaultIdentityId: identity?.vault_id ?? "",

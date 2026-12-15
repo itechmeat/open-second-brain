@@ -92,6 +92,13 @@ function shardState(result: ReturnType<typeof verifyAttestation>, shardId: strin
 }
 
 describe("verifyAttestation", () => {
+  test("a missing index stamp reader refuses by name instead of reporting an unmeasured store", () => {
+    append(1);
+    const record = signedRecord();
+    const noReader = {} as Parameters<typeof verifyAttestation>[2];
+    expect(() => verifyAttestation(vault, record, noReader)).toThrow(/index stamp read/);
+  });
+
   test("an untouched store is intact everywhere, signature and store digest true", () => {
     append(2);
     append(1, "device-b");
