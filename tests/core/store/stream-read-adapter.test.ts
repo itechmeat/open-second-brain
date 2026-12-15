@@ -111,9 +111,14 @@ describe("the legacy stream reader over the engine read", () => {
   /**
    * Read the events while a late shard is delivered after this reader's
    * own listing and before the engine lists the stream, and `meanwhile`
-   * runs once before the engine scans its first shard.
+   * runs once: before the engine scans its first shard, or with `after`
+   * right after the late shard's record was read.
    */
-  function readWithLateShard(prefix: string, meanwhile: (late: string, aside: string) => void) {
+  function readWithLateShard(
+    prefix: string,
+    meanwhile: (late: string, aside: string) => void,
+    after: "before-scan" | "late-record-read" = "before-scan",
+  ) {
     const e = makeStoreEnv(prefix, { legacyTree: false });
     env = e;
     append(e, "note", { text: "october" }, OCT);
@@ -135,18 +140,24 @@ describe("the legacy stream reader over the engine read", () => {
     }) as typeof fs.readFileSync);
     let ran = false;
     try {
+      const once = () => {
+        if (delivered && !ran) {
+          ran = true;
+          meanwhile(late, aside);
+        }
+      };
       const read = readStreamRecords(
         e.storeRoot,
         "shared",
         { stream: "events" },
-        {
-          checkpoint: () => {
-            if (delivered && !ran) {
-              ran = true;
-              meanwhile(late, aside);
-            }
-          },
-        },
+        after === "before-scan"
+          ? { checkpoint: once }
+          : {
+              keep: (record) => {
+                if (record.body["text"] === "november") once();
+                return true;
+              },
+            },
       );
       expect(delivered && ran).toBe(true);
       return { read, late };
@@ -161,6 +172,23 @@ describe("the legacy stream reader over the engine read", () => {
     );
     // Neither listing of this reader holds the shard and no file stands for
     // it: a read of the tree as it is after the read names nothing either.
+    expect(read.records.map((r) => r.body["text"])).toEqual(["october"]);
+    expect(read.unreadable).toEqual([]);
+    expect(events(env!).unreadable).toEqual([]);
+  });
+
+  test("a late shard read by the engine and gone before the second listing returns no record", () => {
+    const { read, late } = readWithLateShard(
+      "o2b-adapter-late-read-gone-",
+      (shard, aside) => renameSync(shard, aside),
+      "late-record-read",
+    );
+    // The engine listed and read the late shard, which was gone again as
+    // soon as its record was read, so neither listing of this reader holds
+    // it. A record returned from it would sit in no seen ledger, and its
+    // loss would go unreported: the read is answered from the tree as it
+    // stands, with no record of that shard and no gap, now or later.
+    expect(fs.existsSync(late)).toBe(false);
     expect(read.records.map((r) => r.body["text"])).toEqual(["october"]);
     expect(read.unreadable).toEqual([]);
     expect(events(env!).unreadable).toEqual([]);

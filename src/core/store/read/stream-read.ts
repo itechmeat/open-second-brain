@@ -488,6 +488,14 @@ function sameListing(
   return a.length === b.length && a.every((shard, i) => shard.rel === b[i]!.rel);
 }
 
+/** Whether `listing` names exactly the shard paths `rels`, in the same order. */
+function sameRels(
+  listing: ReadonlyArray<{ readonly rel: string }>,
+  rels: ReadonlyArray<string>,
+): boolean {
+  return listing.length === rels.length && listing.every((shard, i) => shard.rel === rels[i]);
+}
+
 /** Whether `err` is a file system failure (it carries a string `code`, as `node:fs` errors do). */
 function isFileSystemError(err: unknown): boolean {
   return err instanceof Error && typeof (err as NodeJS.ErrnoException).code === "string";
@@ -581,9 +589,13 @@ function readStreamRecordsEngineAdapter(
     return null;
   }
   let result: ReturnType<typeof readStreamRecordsEngine>;
+  const engineListing: { rels?: ReadonlyArray<string> } = {};
   try {
     result = readStreamRecordsEngine(handle, partition, ref, {
       keep,
+      onListing: (rels) => {
+        engineListing.rels = rels;
+      },
       ...(options.device !== undefined ? { device: options.device } : {}),
       ...(options.month !== undefined ? { month: options.month } : {}),
       ...(options.checkpoint !== undefined ? { checkpoint: options.checkpoint } : {}),
@@ -595,9 +607,11 @@ function readStreamRecordsEngineAdapter(
   // The engine scanned a listing of its own. The ledger below records
   // this reader's listing, so the two must be one: a shard delivered or
   // removed between them (sync) would leave records returned from a shard
-  // the ledger never saw, or the reverse. Listed again after the read, an
-  // unchanged listing is the one the engine scanned; any change hands the
-  // read to the loop, which scans and records one listing.
+  // the ledger never saw, or the reverse. The engine's own listing must
+  // match this reader's, and so must a listing taken again after the read
+  // (a shard of that listing removed or replaced meanwhile); any change
+  // hands the read to the loop, which scans and records one listing.
+  if (engineListing.rels !== undefined && !sameRels(listed, engineListing.rels)) return null;
   let after: ReturnType<typeof listShards>;
   try {
     after = listShards(partitionRoot, ref);

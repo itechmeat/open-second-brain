@@ -202,6 +202,12 @@ export interface StreamReadOptions {
    * partition-relative path. A shard the map does not name is not read.
    */
   readonly until?: ReadonlyMap<string, number>;
+  /**
+   * Called once with the partition-relative paths of the shards the read
+   * listed, in its order, before it scans any. Not called when the stream
+   * cannot be listed.
+   */
+  readonly onListing?: (rels: ReadonlyArray<string>) => void;
 }
 
 /** What one stream read found. */

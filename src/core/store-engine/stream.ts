@@ -163,6 +163,7 @@ export function readStreamRecords(
       pendingKinds: new Map(),
     };
   }
+  options.onListing?.(shards.map((shard) => shard.rel));
   const compactions: Compaction[] = [];
   let skippedPending = false;
   const pendingKinds = new Map<string, number>();
