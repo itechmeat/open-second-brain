@@ -507,6 +507,13 @@ describe("direct refusals write nothing", () => {
     );
   });
 
+  test.each([
+    ["concatenated", `mock.module("../src/core/old/" + "a.ts", () => ({}));\n`],
+    ["completed by a computed name", `mock.module("../src/core/old/" + name(), () => ({}));\n`],
+  ])("unresolved-reference: a mock argument %s from a moved file's directory", (_, text) => {
+    refused({ [A]: BODY, "tests/m.test.ts": text }, dplan([[A, A_NEW]]), "unresolved-reference");
+  });
+
   test("the same test listed as manual lets the run proceed", () => {
     const root = tree({
       [A]: BODY,

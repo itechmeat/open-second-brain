@@ -20,6 +20,7 @@ import ts from "typescript";
 
 import { flatRootClaimant, readCatalogue, type Catalogue } from "../boundaries/catalogue.ts";
 import { DECLARATION_FILE, SOURCE_PREFIX, unitKind, unitOf } from "../boundaries/units.ts";
+import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { ENTRY_FILES, TreeFacts, isPlanSource } from "./classify.ts";
 import { workingFiles } from "./derive.ts";
 import {
@@ -265,10 +266,14 @@ function freshRefusal(
   return null;
 }
 
+/** The closing slash of a directory path. */
+const TRAILING_SLASH = /\/$/;
+
 /**
  * Whether an unreadable mock argument may name a moved file: the test
  * imports a moved file, the argument (through its constants) holds a
- * literal that resolves to a moved path, or any string of the test
+ * literal that resolves to a moved path, joined or concatenated, or
+ * names a directory a moved file leaves, or any string of the test
  * names or resolves to a moved path, since an argument that is a
  * parameter carries its value from a call the argument does not show.
  * A computed mock of an unrelated module does not block a relocation
@@ -309,6 +314,13 @@ function mockMayNameMoved(
   const namesMoved = (literal: string): boolean =>
     targetsAll.has(literal) ||
     moduleCandidates(path, literal).some((candidate) => targetsAll.has(candidate));
+  // A relative literal that names a directory a moved file leaves may
+  // be completed by a part the argument computes.
+  const namesMovedDirectory = (literal: string): boolean => {
+    if (!isRelativeSpecifier(literal)) return false;
+    const directory = posixJoin(posixDirname(path), literal).replace(TRAILING_SLASH, "");
+    return [...targetsAll.keys()].some((from) => from.startsWith(`${directory}/`));
+  };
   let may = false;
   const visit = (node: ts.Node): void => {
     if (may) return;
@@ -320,7 +332,13 @@ function mockMayNameMoved(
       if (isMock && first !== undefined && !ts.isStringLiteralLike(first)) {
         const literals: string[] = [];
         literalsOf(first, new Set(), literals);
-        if (targetsAll.has(literals.join("/")) || literals.some(namesMoved)) may = true;
+        if (
+          targetsAll.has(literals.join("/")) ||
+          namesMoved(literals.join("")) ||
+          literals.some((literal) => namesMoved(literal) || namesMovedDirectory(literal))
+        ) {
+          may = true;
+        }
       }
     }
     ts.forEachChild(node, visit);
