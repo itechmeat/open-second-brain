@@ -5,7 +5,6 @@ import { spawnPulseWatch } from "../../../src/core/pulse/watch.ts";
 import {
   PulseLaunchOperationsError,
   PulseViewOperationsError,
-  requirePulseViewOperations,
   type PulseLaunchOperations,
   type PulseViewOperations,
 } from "../../../src/core/pulse/view-operations.ts";
@@ -18,11 +17,17 @@ const VIEW_WITHOUT_LAUNCH = {
   pageLocation: () => null,
 } as unknown as PulseViewOperations;
 
+function refreshWithoutView(): void {
+  refreshPulse({} as StoreHandle, {
+    now: () => 0,
+    view: undefined as unknown as PulseViewOperations,
+  });
+}
+
 describe("pulse host inputs are required", () => {
   test("a missing view operations record is refused by name", () => {
-    expect(() => requirePulseViewOperations(undefined, "refreshPulse")).toThrow(
-      PulseViewOperationsError,
-    );
+    expect(refreshWithoutView).toThrow(PulseViewOperationsError);
+    expect(refreshWithoutView).toThrow(/^refreshPulse: /);
   });
 
   test("a missing launch operations record is refused before any read or write", () => {
