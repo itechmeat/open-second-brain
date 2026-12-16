@@ -142,6 +142,7 @@ import {
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
 import {
+  requirePulseLaunchOperations,
   requirePulseViewOperations,
   type PulseLaunchOperations,
   type PulseViewOperations,
@@ -566,18 +567,22 @@ export function spawnPulseWatch(
   launch: PulseLaunchOperations,
   options: { readonly shared?: boolean } = {},
 ): number {
+  const launchOps = requirePulseLaunchOperations(launch, "spawnPulseWatch");
   const stderrLog = join(pulseWatchFiles(store).dir, PULSE_WATCH_ERRORS_FILE);
   boundPulseWatchRunLog(stderrLog);
   const env = pulseWatchSpawnEnv(process.env, {
     ...(configPath !== undefined ? { configPath } : {}),
     ...(options.shared === true ? { shared: true } : {}),
   });
-  const { pid } = launch.spawnSelfDetached([...launch.o2bCommand(), "brain", "pulse", "watch"], {
-    stderrLog,
-    // Appended: the error output of an earlier service is still there to read.
-    appendStderrLog: true,
-    ...(env !== null ? { env } : {}),
-  });
+  const { pid } = launchOps.spawnSelfDetached(
+    [...launchOps.o2bCommand(), "brain", "pulse", "watch"],
+    {
+      stderrLog,
+      // Appended: the error output of an earlier service is still there to read.
+      appendStderrLog: true,
+      ...(env !== null ? { env } : {}),
+    },
+  );
   return pid;
 }
 
