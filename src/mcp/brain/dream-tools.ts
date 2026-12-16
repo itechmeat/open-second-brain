@@ -262,6 +262,7 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
+      host: dreamPassHost(),
       now,
       safeguard: toolSafeguard(ctx, OPERATION.dream),
       ...configOpt,
