@@ -341,6 +341,28 @@ test("the durability denylist is read from the default config, not the explicit 
   expect(res.written.length).toBe(1);
 });
 
+test("the same denylist file rejects the item once it is the default config", () => {
+  // The control of the test above: the file and the item do deny when the
+  // host's default config resolves to that file.
+  const defaultConfig = join(vault, "default-config.yaml");
+  writeFileSync(defaultConfig, `${DURABILITY_DENYLIST_CONFIG_KEY}: scratch\n`);
+  const host = processDirsEnv();
+  const res = commitExtractedSignals(
+    vault,
+    SESSION,
+    { items: [item({ topic: "noise", principle: "temporary scratch note" })] },
+    {
+      configPath: defaultConfig,
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: { ...host, env: { ...host.env, OPEN_SECOND_BRAIN_CONFIG: defaultConfig } },
+    },
+  );
+  expect(res.written).toEqual([]);
+  expect(res.rejected.map((r) => r.topic)).toEqual(["noise"]);
+});
+
 test("write approval on stages every item into pending and writes no inbox file", () => {
   const res = commitExtractedSignals(
     vault,
