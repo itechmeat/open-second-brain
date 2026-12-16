@@ -846,7 +846,7 @@ class HttpBrainBridge:
     Speaks the same MCP JSON-RPC surface as :class:`McpBrainBridge`, but to a
     shared ``o2b mcp --transport http`` server instead of spawning a local
     child. Used when the provider is configured with
-    ``OPEN_SECOND_BRAIN_MCP_URL`` (fleet Variante B: every Hermes profile talks
+    ``OPEN_SECOND_BRAIN_MCP_URL`` (fleet variant B: every Hermes profile talks
     to one central brain; no local vault copies, no per-profile o2b child).
     """
 
@@ -873,6 +873,23 @@ class HttpBrainBridge:
     def _deadline(self) -> float | None:
         return self._timeout if self._timeout is not None else resolve_request_timeout()
 
+    def _acquire(self, operation: str) -> None:
+        """Take the bridge lock within the lock wait, or raise BridgeBusyError.
+
+        Same rule as the stdio bridge (:func:`resolve_lock_wait`): a caller
+        waits as long as the one request ahead of it may legitimately run, so
+        a hung HTTP call cannot wedge the whole gateway beyond that.
+        """
+        wait = resolve_lock_wait(self._deadline())
+        if wait is None:
+            self._lock.acquire()
+            return
+        if not self._lock.acquire(timeout=wait):
+            raise BridgeBusyError(
+                f"open-second-brain MCP bridge busy: {operation} waited {wait:g}s "
+                "while another call held the HTTP bridge; nothing was sent"
+            )
+
     def _headers(self) -> dict[str, str]:
         headers = {
             "Content-Type": "application/json",
@@ -889,25 +906,37 @@ class HttpBrainBridge:
 
         Handles both body shapes the server may answer with: a bare JSON
         document and a ``text/event-stream`` whose ``data:`` lines carry
-        JSON-RPC messages. An empty 2xx body (202) is a delivered
+        JSON-RPC messages. An empty 2xx body (202 or 204) is a delivered
         notification, not an error.
         """
         import urllib.error
         import urllib.request
 
+        class _NoCrossRedirectHandler(urllib.request.HTTPRedirectHandler):
+            """Refuse redirects: one would carry the Authorization header."""
+
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
         body = json.dumps(payload).encode("utf-8")
         request = urllib.request.Request(
             self._url, data=body, headers=self._headers(), method="POST"
         )
+        # The o2b server never redirects, so a redirect is a misroute, not a
+        # hop to take - and urllib would carry the Bearer key to the target.
+        opener = urllib.request.build_opener(_NoCrossRedirectHandler)
         try:
-            with urllib.request.urlopen(request, timeout=self._deadline()) as response:
+            with opener.open(request, timeout=self._deadline()) as response:
                 session = response.headers.get("mcp-session-id")
                 if session:
                     self._session_id = session
                 raw = response.read()
                 status = response.status
         except urllib.error.HTTPError as exc:
-            detail = exc.read(2048).decode("utf-8", errors="replace").strip()
+            try:
+                detail = exc.read(2048).decode("utf-8", errors="replace").strip()
+            finally:
+                exc.close()
             raise BridgeTransportError(
                 f"open-second-brain HTTP endpoint rejected {payload.get('method')}: "
                 f"HTTP {exc.code} {detail[:200]}"
@@ -920,8 +949,14 @@ class HttpBrainBridge:
             return None, status == 202
         text = raw.decode("utf-8", errors="replace")
         if text.lstrip().startswith("{"):
-            return json.loads(text), False
-        return _json_from_sse(text), False
+            try:
+                return json.loads(text), False
+            except json.JSONDecodeError as exc:
+                raise BridgeTransportError(
+                    f"open-second-brain HTTP endpoint returned a non-JSON body "
+                    f"for {payload.get('method')}: {exc}"
+                ) from exc
+        return _json_from_sse(text, payload.get("id")), False
 
     def _request(self, method: str, params: dict[str, Any]) -> Any:
         self._next_id += 1
@@ -940,7 +975,7 @@ class HttpBrainBridge:
             error = message.get("error") or {}
             raise BridgeError(
                 str(error.get("message") or "MCP error"),
-                code=str(error.get("code")) if error.get("code") is not None else None,
+                code=_error_code(error),
             )
         return message.get("result")
 
@@ -953,7 +988,8 @@ class HttpBrainBridge:
     # --- BrainBridge surface ---------------------------------------------
 
     def start(self) -> None:
-        with self._lock:
+        self._acquire("start")
+        try:
             if self._started:
                 return
             try:
@@ -978,21 +1014,29 @@ class HttpBrainBridge:
                 ) from exc
             self._tools = list((result or {}).get("tools", []))
             self._started = True
+        finally:
+            self._lock.release()
 
     def list_tools(self) -> list[dict[str, Any]]:
-        with self._lock:
+        self._acquire("list_tools")
+        try:
             self._ensure_started()
             return list(self._tools)
+        finally:
+            self._lock.release()
 
     def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        with self._lock:
+        self._acquire("call_tool")
+        try:
             self._ensure_started()
             return self._request("tools/call", {"name": name, "arguments": args}) or {}
+        finally:
+            self._lock.release()
 
     def stop(self) -> None:
         with self._lock:
-            # HTTP is stateless from the client side; dropping the session id
-            # is the whole teardown. The server expires sessions on its own.
+            # Teardown is a client-side state reset: the session id and the
+            # cached tool list are dropped; the server needs nothing from us.
             self._started = False
             self._session_id = None
             self._tools = []
@@ -1002,20 +1046,45 @@ class HttpBrainBridge:
             self.start()
 
 
-def _json_from_sse(text: str) -> Any:
-    """Return the last JSON-RPC message carried in an SSE body, or None."""
-    for line in reversed(text.splitlines()):
-        stripped = line.strip()
-        if not stripped.startswith("data:"):
+def _json_from_sse(text: str, request_id: Any = None) -> Any:
+    """Return the JSON-RPC message an SSE body carries, or None.
+
+    Events are blocks of field lines separated by blank lines; consecutive
+    data lines join into one payload. The event whose id matches the request
+    wins over anything else; without a request id the last message event
+    does, and events without an id are ignored so a trailing notification
+    cannot shadow the response.
+    """
+    body = text.replace("\r\n", "\n")
+    best: Any = None
+    for block in body.split("\n\n"):
+        event_name = None
+        data_lines = []
+        for line in block.splitlines():
+            if not line.strip() or line.startswith(":"):
+                continue
+            field, _, value = line.partition(":")
+            if value.startswith(" "):
+                value = value[1:]
+            if field == "event":
+                event_name = value
+            elif field == "data":
+                data_lines.append(value)
+        if not data_lines:
             continue
-        payload = stripped[len("data:"):].strip()
+        payload = "\n".join(data_lines)
         if not payload or payload == "[DONE]":
             continue
         try:
-            return json.loads(payload)
+            message = json.loads(payload)
         except json.JSONDecodeError:
             continue
-    return None
+        if request_id is not None:
+            if isinstance(message, dict) and message.get("id") == request_id:
+                return message
+        elif event_name == "message":
+            best = message
+    return best
 
 class FakeBrainBridge:
     """In-memory ``BrainBridge`` for tests: records calls, returns canned data."""

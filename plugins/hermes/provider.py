@@ -194,7 +194,11 @@ def _bounded_prefetch_query(query: str) -> str:
 # The trailing tuple is the identity the child runs under on a multiplexed
 # gateway (agent name, timezone, config path, request deadline); it is empty
 # without multiplexing, where those are constant for the whole process.
-_SharedBridgeKey = tuple[str | None, str | None, tuple[str, ...], str | None, tuple[Any, ...]]
+# A bridge identity: what it runs, where, and with which environment. The
+# trailing ``str`` carries the remote MCP URL the factory was asked for
+# (empty for a local spawn), so gateways pointing at different brain
+# servers never share one bridge object.
+_SharedBridgeKey = tuple[str | None, str | None, tuple[str, ...], str | None, tuple[Any, ...], str]
 _SHARED_BRIDGES: dict[_SharedBridgeKey, BrainBridge] = {}
 _SHARED_BRIDGES_LOCK = threading.RLock()
 

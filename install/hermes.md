@@ -178,22 +178,27 @@ What stays process-wide on a multiplexed gateway:
 ### One shared brain server
 
 By default the provider starts its own `o2b mcp` child and talks to it over
-stdio. Set `OPEN_SECOND_BRAIN_MCP_URL` in the profile's `.env` (or the
-gateway process environment) to the URL of a running
-`o2b mcp --transport http` server, and the provider sends the same MCP
-calls to that one server over HTTP and starts no child. This is how a
-fleet of Hermes profiles on several machines can share one brain: one
-vault, one process writing it, no copy to keep in step.
+stdio. Set `OPEN_SECOND_BRAIN_MCP_URL` in the gateway process environment -
+on a multiplexed gateway a value in a profile's `.env` is not read for this
+one, because the gateway, not the profile, owns the server - and the
+provider sends the same MCP calls to that one server over HTTP and starts
+no child. This is how a fleet of Hermes profiles on several machines can
+share one brain: one vault, one process writing it, no copy to keep in
+step. The variable is read from the process environment, never the profile
+scope, and a gateway that serves one routed profile home without
+multiplexing reads it there as well.
 
-The server authenticates these calls with the key it was started with
-(`OPEN_SECOND_BRAIN_MCP_API_KEY`); set the same value where the profile
-runs, as `OPEN_SECOND_BRAIN_MCP_API_KEY` or `O2B_MCP_KEY`. The calls carry
-the profile's agent name and timezone as before, so every profile still
-writes under its own name. The variable and the key are read from the
-gateway process environment, not the profile scope: one gateway talks to
-one brain server. A server that is down fails a memory call the way an
-unreachable child does. Unset the variable and the provider goes back to
-starting its own child.
+The server authenticates these calls with the key it was started with; set
+the same value where the gateway runs, as `OPEN_SECOND_BRAIN_MCP_API_KEY`
+or `O2B_MCP_KEY`. The MCP calls carry no identity field. Under key auth
+the server writes with the identity its own config carries - its agent
+name, its timezone - so every profile writing through one shared server
+writes under that server's identity. A server started with a minted agent
+token carries that token's identity instead: mint one per profile and set
+it where the profile runs when profiles must write under their own names.
+A server that is down fails a memory call the way an unreachable child
+does. Unset the variable and the provider goes back to starting its own
+child.
 
 One install pitfall: Hermes looks for a memory provider in its own
 bundled `plugins/memory/open-second-brain/` before

@@ -44,7 +44,14 @@ SESSION_ID = "test-session-0123456789abcdef"
 
 
 class _McpHttpHandler(BaseHTTPRequestHandler):
-    """A minimal Streamable-HTTP MCP server: enough for the handshake path."""
+    """A minimal Streamable-HTTP MCP server: enough for the handshake path.
+
+    Flags on the server instance vary the shapes the bridge must survive:
+    ``send_session`` (the production o2b server is sessionless), a
+    configurable notification status, SSE-wrapped replies for every
+    request, and a one-shot failure status for the next tools/call (a
+    drain).
+    """
 
     server_version = "o2b-http-mock/1"
 
@@ -61,6 +68,18 @@ class _McpHttpHandler(BaseHTTPRequestHandler):
 
     def _json(self, payload, headers=None):
         self._reply(200, json.dumps(payload).encode("utf-8"), headers)
+
+    def _maybe_sse(self, message, headers=None):
+        """The bare-JSON shape, or the SSE shape the server prefers."""
+        body = json.dumps(message)
+        if not getattr(self.server, "sse_all", True):
+            self._reply(200, body.encode("utf-8"), headers)
+            return
+        self._reply(
+            200,
+            ("event: message\ndata: " + body + "\n\n").encode("utf-8"),
+            dict(headers or {}, **{"Content-Type": "text/event-stream"}),
+        )
 
     def do_POST(self):  # noqa: N802 - http.server API
         length = int(self.headers.get("Content-Length", "0"))
@@ -80,11 +99,18 @@ class _McpHttpHandler(BaseHTTPRequestHandler):
             return
         if "id" not in payload:
             # A notification: accepted with no body.
-            self._reply(202, b"")
+            self._reply(
+                getattr(self.server, "notification_status", 204), b""
+            )
             return
         method = payload.get("method")
         if method == "initialize":
-            self._json(
+            headers = (
+                {"mcp-session-id": SESSION_ID}
+                if getattr(self.server, "send_session", False)
+                else None
+            )
+            self._maybe_sse(
                 {
                     "jsonrpc": "2.0",
                     "id": payload["id"],
@@ -94,26 +120,28 @@ class _McpHttpHandler(BaseHTTPRequestHandler):
                         "serverInfo": {"name": "o2b-http-mock", "version": "0"},
                     },
                 },
-                headers={"mcp-session-id": SESSION_ID},
+                headers=headers,
             )
         elif method == "tools/list":
             # The SSE shape: one event, the message in a data line.
-            message = json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": payload["id"],
-                    "result": {
-                        "tools": [
-                            {"name": "second_brain_status", "inputSchema": {}},
-                            {"name": "brain_note", "inputSchema": {}},
-                        ]
-                    },
-                }
-            )
-            body = "event: message\ndata: " + message + "\n\n"
-            self._reply(200, body.encode("utf-8"), {"Content-Type": "text/event-stream"})
+            message = {
+                "jsonrpc": "2.0",
+                "id": payload["id"],
+                "result": {
+                    "tools": [
+                        {"name": "second_brain_status", "inputSchema": {}},
+                        {"name": "brain_note", "inputSchema": {}},
+                    ]
+                },
+            }
+            self._maybe_sse(message, {"Content-Type": "text/event-stream"})
         elif method == "tools/call":
-            self._json(
+            drain = getattr(self.server, "fail_next_tool_call", None)
+            if drain is not None:
+                self.server.fail_next_tool_call = None
+                self._reply(drain, b'{"error":"draining, retry after 1"}')
+                return
+            self._maybe_sse(
                 {
                     "jsonrpc": "2.0",
                     "id": payload["id"],
@@ -124,10 +152,27 @@ class _McpHttpHandler(BaseHTTPRequestHandler):
             self._reply(400, b'{"error":"unknown method"}')
 
 
+class _FlaggedServer(ThreadingHTTPServer):
+    """A ``ThreadingHTTPServer`` carrying the mock's shape flags as attributes."""
+
+    send_session = False
+    notification_status = 204
+    sse_all = True
+    fail_next_tool_call: int | None = None
+    requests: "list[dict]"
+
+
 class _HttpServer:
     def __init__(self):
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _McpHttpHandler)
+        self.httpd = _FlaggedServer(("127.0.0.1", 0), _McpHttpHandler)
         self.httpd.requests = []
+        # Defaults mirror the production o2b server where it differs from
+        # the specification: sessionless, 204 for notifications, SSE for
+        # every request body.
+        self.httpd.send_session = False
+        self.httpd.notification_status = 204
+        self.httpd.sse_all = True
+        self.httpd.fail_next_tool_call = None
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
 
@@ -152,6 +197,9 @@ class HttpBrainBridgeTest(unittest.TestCase):
         self.addCleanup(self.bridge.stop)
 
     def test_handshake_order_and_session_header(self):
+        # The sessionless production shape is covered separately; this test
+        # pins the session protocol against a server that hands out an id.
+        self.server.httpd.send_session = True
         self.bridge.start()
         methods = [r["method"] for r in self.server.requests]
         self.assertEqual(
@@ -169,6 +217,7 @@ class HttpBrainBridgeTest(unittest.TestCase):
         )
 
     def test_tools_and_call_round_trip(self):
+        self.server.httpd.send_session = True
         self.bridge.start()
         names = [t["name"] for t in self.bridge.list_tools()]
         self.assertEqual(names, ["second_brain_status", "brain_note"])
@@ -196,7 +245,37 @@ class HttpBrainBridgeTest(unittest.TestCase):
         finally:
             bridge.stop()
 
+    def test_a_sessionless_server_works_without_session_headers(self):
+        # The production o2b server is sessionless: the default mock mirrors
+        # it, so no request may carry a session header at all.
+        self.bridge.start()
+        for request in self.server.requests:
+            self.assertNotIn("mcp-session-id", request["headers"])
+        result = self.bridge.call_tool("second_brain_status", {})
+        self.assertEqual(result["content"][0]["text"], "ok")
+
+    def test_a_draining_server_maps_to_a_transport_error(self):
+        # A drain answers 503 with a retry-after. The bridge surfaces that
+        # as a transport error rather than retrying into the drain.
+        self.server.httpd.fail_next_tool_call = 503
+        self.bridge.start()
+        with self.assertRaises(BridgeTransportError) as ctx:
+            self.bridge.call_tool("second_brain_status", {})
+        self.assertIn("503", str(ctx.exception))
+
     def test_factory_routes_by_environment(self):
+        # Leave the provider's bridge cache as it was found: these probes
+        # must not leak a bridge into other test classes.
+        from plugins.hermes.provider import _SHARED_BRIDGES
+
+        snapshot = dict(_SHARED_BRIDGES)
+
+        def _restore_cache():
+            _SHARED_BRIDGES.clear()
+            _SHARED_BRIDGES.update(snapshot)
+
+        self.addCleanup(_restore_cache)
+
         argv_probe = ("o2b", "mcp")
         env = dict(os.environ)
         env["OPEN_SECOND_BRAIN_MCP_URL"] = self.server.url
