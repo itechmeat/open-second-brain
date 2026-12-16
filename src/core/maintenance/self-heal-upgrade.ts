@@ -43,14 +43,13 @@ import {
   selfHealUpgradeBackoffActive,
   stampSelfHealUpgradeLock,
 } from "./self-heal-upgrade-state.ts";
-
-/** Metrics surface the worker's applied and failed attempts go to. */
-export const SELF_HEAL_UPGRADE_SURFACE = "self_heal_upgrade";
-
 import {
   SELF_HEAL_UPGRADE_OUTCOME,
   type SelfHealUpgradeOutcome,
 } from "../store-migration/upgrade-state.ts";
+
+/** Metrics surface the worker's applied and failed attempts go to. */
+export const SELF_HEAL_UPGRADE_SURFACE = "self_heal_upgrade";
 
 export { SELF_HEAL_UPGRADE_OUTCOME, type SelfHealUpgradeOutcome };
 

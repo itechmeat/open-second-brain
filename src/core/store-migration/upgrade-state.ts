@@ -276,5 +276,8 @@ export function describeSelfHealUpgradeLock(holder: SelfHealUpgradeLockHolder): 
   }
 }
 
-/** The record text a claim writes; used by the maintenance worker's claim step. */
-export { lockRecordText };
+/**
+ * The record text a claim writes and its reader: the maintenance worker's
+ * claim step writes the format this module reads.
+ */
+export { lockRecordText, parseLockRecord };

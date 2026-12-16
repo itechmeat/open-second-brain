@@ -38,7 +38,6 @@
 import { VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { hostname } from "node:os";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -49,6 +48,8 @@ import { machineStatePath } from "../state/machine-state.ts";
 import { tryCreateLockFile } from "../fs-lock.ts";
 import {
   describeSelfHealUpgradeLock,
+  lockRecordText,
+  parseLockRecord,
   readSelfHealUpgradeLock,
   SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
   SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
@@ -303,43 +304,6 @@ export function selfHealUpgradeLockAdvice(holder: SelfHealUpgradeLockHolder): st
         `the automatic Brain upgrade's lock: ${who}. It holds nothing: the next claim takes it ` +
         "over, and a store migration does not wait for it"
       );
-  }
-}
-
-function thisHost(): string {
-  try {
-    return hostname();
-  } catch {
-    return "";
-  }
-}
-
-function lockRecordText(token: string, worker: boolean, now: Date): string {
-  const record: SelfHealUpgradeLockRecord = {
-    token,
-    pid: process.pid,
-    host: thisHost(),
-    since: now.toISOString(),
-    worker,
-  };
-  return `${JSON.stringify(record)}\n`;
-}
-
-function parseLockRecord(text: string): SelfHealUpgradeLockRecord | null {
-  try {
-    const raw: unknown = JSON.parse(text);
-    if (typeof raw !== "object" || raw === null) return null;
-    const r = raw as Record<string, unknown>;
-    if (typeof r["token"] !== "string" || typeof r["pid"] !== "number") return null;
-    return {
-      token: r["token"],
-      pid: r["pid"],
-      host: typeof r["host"] === "string" ? r["host"] : "",
-      since: typeof r["since"] === "string" ? r["since"] : "",
-      worker: r["worker"] === true,
-    };
-  } catch {
-    return null;
   }
 }
 
