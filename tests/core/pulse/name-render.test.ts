@@ -31,7 +31,7 @@ import { commonMarkHtml } from "../../fixtures/pulse-render-cases.ts";
 import { boardStore, BOARD_DEVICE, type BoardStore } from "./fixtures/board-store.ts";
 import { namedBoardRecords } from "./fixtures/named-board.ts";
 import { elementsOf, runShell } from "./fixtures/web-dom.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 /** Every character of the board's one rule of a line break, found by the rule itself. */
 const LINE_BREAKS = Array.from({ length: 0x2030 }, (_, cp) => String.fromCodePoint(cp)).filter(

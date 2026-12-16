@@ -44,7 +44,7 @@ import {
   foldSettings as foldSettings230,
   settingValue as settingValue230,
 } from "../store/fixtures/settings-230/fold-settings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 let store: TestStore;

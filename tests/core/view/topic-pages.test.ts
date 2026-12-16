@@ -7,6 +7,7 @@
  * `sources/` pages from their lane entries. Snapshots in English, also
  * under a `view.language` an earlier release stored.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,7 +63,13 @@ function render(passes = 2): void {
   claimViewWriter(a, { agent: "t", now });
   for (let i = 0; i < passes; i++) {
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
 }
 
@@ -287,7 +294,13 @@ describe("topic pages", () => {
       readFileSync(path, "utf8").replace("Status: Active", "Status: someday (resolved 2026-12-11)"),
     );
     clock += 1000;
-    const report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    const report = runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(report.status).toBe("rendered");
     const own =
       report.status === "rendered" ? report.pages.find((p) => p.page === topicPage) : undefined;

@@ -9,6 +9,7 @@
  * pass, each through `publishBoardHtml`; never at a session start (lead
  * ruling 2.4 on the WP17 report, `html-session-start.test.ts`).
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -164,8 +165,12 @@ describe("a board command rewrites the page while it exists", () => {
     const id = /(c-[0-9a-z]{8})/u.exec(card(env.vault, "No page yet"))![1]!;
     ok(env.vault, { action: "show" });
     ok(env.vault, { action: "move", id, column: "doing" });
-    runAutoViewPass({ trigger: "session-start", configPath: env.configPath });
-    runAutoViewPass({ trigger: "dream", configPath: env.configPath });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "session-start",
+      configPath: env.configPath,
+    });
+    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", configPath: env.configPath });
     const paths = pagePaths(handle(env.storeRoot));
     expect(existsSync(paths.page)).toBe(false);
     expect(existsSync(paths.stamp)).toBe(false);
@@ -213,12 +218,18 @@ describe("the session start and the dream pass", () => {
       card(e.vault, "Card of the other machine");
     });
     const before = pageState(paths);
-    runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "session-start",
+      configPath: e.configPath,
+    });
     expect(pageState(paths)).toBe(before);
     card(e.vault, "Added before the dream pass");
     const summary = withViewPass(
       {} as DreamRunSummary,
       { configPath: e.configPath } as DreamOptions,
+      undefined,
+      PULSE_VIEW_OPERATIONS,
     );
     expect(page(paths)).toContain("Added before the dream pass");
     expect(page(paths)).toContain("Pledge synced from the other machine");
@@ -230,14 +241,29 @@ describe("the session start and the dream pass", () => {
 
   test("a throttled session start, a spent time budget, and a sync with no session start, dream pass, show or open leave it unchanged", () => {
     const { e, paths } = withPage("o2b-html-refresh-unchanged-");
-    runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "session-start",
+      configPath: e.configPath,
+    });
     const before = pageState(paths);
     card(e.vault, "Synced, nothing ran");
     expect(pageState(paths)).toBe(before);
-    expect(runAutoViewPass({ trigger: "session-start", configPath: e.configPath })).toEqual({
+    expect(
+      runAutoViewPass({
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "session-start",
+        configPath: e.configPath,
+      }),
+    ).toEqual({
       status: "throttled",
     });
-    runAutoViewPass({ trigger: "dream", configPath: e.configPath, budgetMs: -1 });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      configPath: e.configPath,
+      budgetMs: -1,
+    });
     expect(pageState(paths)).toBe(before);
     expect(page(paths)).toContain("rewritten by a board command");
   });
@@ -248,12 +274,20 @@ describe("the session start and the dream pass", () => {
       throw new Error("the page could not be written");
     });
     try {
-      const result = runAutoViewPass({ trigger: "dream", configPath: e.configPath });
+      const result = runAutoViewPass({
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        configPath: e.configPath,
+      });
       expect(result?.status).not.toBe("error");
       expect(publishes).toHaveBeenCalledTimes(1);
       publishes.mockClear();
       withPrivateWithheld(true, () => {
-        runAutoViewPass({ trigger: "dream", configPath: e.configPath });
+        runAutoViewPass({
+          pulse: PULSE_VIEW_OPERATIONS,
+          trigger: "dream",
+          configPath: e.configPath,
+        });
       });
       expect(publishes).not.toHaveBeenCalled();
     } finally {
@@ -263,7 +297,11 @@ describe("the session start and the dream pass", () => {
     env = makeStoreEnv("o2b-html-refresh-shared-", { partitions: ["shared"] });
     const spies = [spyOn(htmlState, "publishBoardHtml"), spyOn(projection, "buildBoard")];
     try {
-      runAutoViewPass({ trigger: "dream", configPath: env.configPath });
+      runAutoViewPass({
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "dream",
+        configPath: env.configPath,
+      });
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     } finally {
       for (const spy of spies) spy.mockRestore();
@@ -279,6 +317,7 @@ describe("the session start and the dream pass", () => {
     const started = Date.now();
     try {
       const result = runAutoViewPass({
+        pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         configPath: e.configPath,
         budgetMs,

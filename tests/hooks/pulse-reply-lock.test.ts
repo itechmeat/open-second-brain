@@ -33,7 +33,7 @@ import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { machines, raiseOn } from "../core/pulse/fixtures/machines.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

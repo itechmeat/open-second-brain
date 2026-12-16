@@ -8,6 +8,7 @@
  * move to their names, with the user's files and a pending edit, even
  * when the old page was already gone.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -54,7 +55,13 @@ function render(passes = 2): void {
   claimViewWriter(a, { agent: "t", now });
   for (let i = 0; i < passes; i++) {
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
 }
 
@@ -532,10 +539,22 @@ describe("pages leaving the view: review follow-ups", () => {
     const blocked = view("topics", "docs", "docs.md");
     mkdirSync(blocked, { recursive: true });
     claimViewWriter(a, { agent: "t", now });
-    let report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    let report = runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     for (let i = 0; i < 2 && report.status !== "rendered"; i++) {
       clock += 1000;
-      report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+      report = runViewPass(a, {
+        pulse: PULSE_VIEW_OPERATIONS,
+        target: m.view("dev-a"),
+        vault: null,
+        agent: "t",
+        now,
+      });
     }
     if (report.status !== "rendered") throw new Error(report.status);
     const byPage = new Map(report.pages.map((p) => [p.page, p.status]));
@@ -553,6 +572,7 @@ describe("pages leaving the view: review follow-ups", () => {
     claimViewWriter(a, { agent: "t", now });
     clock += 1000;
     const report = runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

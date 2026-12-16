@@ -39,7 +39,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseChangeInput } from "../../../src/core/pulse/outcomes.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const WORKER = join(import.meta.dir, "fixtures", "raise-worker.ts");
 const DEVICE = "dev-a";

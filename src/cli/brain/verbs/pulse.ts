@@ -54,7 +54,7 @@ import {
   testPulseCommand,
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";

@@ -10,6 +10,7 @@
  * row writes its page as release 2.6.x wrote it in another language (test
  * data).
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -72,6 +73,7 @@ function rec(topic: string, kind: string, body: Record<string, unknown>, human =
 function pass(hooks?: { beforeCapture?: (path: string) => void }): void {
   clock += 1000;
   runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

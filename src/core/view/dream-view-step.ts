@@ -5,6 +5,7 @@
 
 import { holdBackMisfiled } from "../brain/rule-classify.ts";
 import { writeRuleSummary } from "../brain/rule-subject-summary.ts";
+import type { PulseViewOperations } from "../pulse/view-operations.ts";
 import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
 import type {
@@ -25,7 +26,8 @@ import type {
 export function withViewPass(
   summary: DreamRunSummary,
   opts: DreamOptions,
-  stage?: TailStage,
+  stage: TailStage | undefined,
+  pulse: PulseViewOperations,
 ): DreamRunSummary {
   if (opts.dryRun === true) return summary;
   // The later check of the rules about the person, before the render, so a
@@ -45,6 +47,7 @@ export function withViewPass(
   let started = false;
   const result = runAutoViewPass({
     trigger: "dream",
+    pulse,
     onStart: () => {
       started = true;
       stage?.start();
@@ -68,9 +71,9 @@ export function withViewPass(
 }
 
 /** The view step of the pass list (runs last, after the topic and board steps). */
-export function viewDreamPassStep(): DreamPassStep {
+export function viewDreamPassStep(pulse: PulseViewOperations): DreamPassStep {
   return {
     name: "view",
-    run: ({ summary, opts, stages }) => withViewPass(summary, opts, stages.view),
+    run: ({ summary, opts, stages }) => withViewPass(summary, opts, stages.view, pulse),
   };
 }

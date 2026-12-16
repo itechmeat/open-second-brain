@@ -13,6 +13,7 @@
  *     always name one board.
  *  6. Every refresh of a board action checks the caller's machine config.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -213,6 +214,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
       let after = 0;
       try {
         runAutoViewPass({
+          pulse: PULSE_VIEW_OPERATIONS,
           trigger: "dream",
           configPath: e.configPath,
           budgetMs: 2_000,
@@ -233,7 +235,12 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
   test("inside the budget the rewrite goes on as before", () => {
     const { e, paths } = withPage("o2b-html-deadline-inside-");
     card(e.vault, "Added before the dream pass");
-    runAutoViewPass({ trigger: "dream", configPath: e.configPath, budgetMs: 60_000 });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      configPath: e.configPath,
+      budgetMs: 60_000,
+    });
     expect(page(paths)).toContain("Added before the dream pass");
   });
 });

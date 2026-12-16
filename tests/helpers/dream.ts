@@ -1,4 +1,5 @@
 /** Test adapter for the dream entry: live passes receive the production host record. */
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/brain/dream.ts";
 import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
@@ -16,6 +17,6 @@ export function dream(
   return real.dream(
     vault,
     opts,
-    host ?? (opts.dryRun === true ? undefined : dreamPassHost(BOARD_HOST)),
+    host ?? (opts.dryRun === true ? undefined : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS)),
   );
 }

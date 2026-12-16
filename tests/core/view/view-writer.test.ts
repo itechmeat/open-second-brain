@@ -5,6 +5,7 @@
  * by both, a forced move renders at once and the old writer stops at its
  * first catch-up after it.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,7 +36,13 @@ afterEach(() => m.cleanup());
 
 function pass(store: StoreHandle) {
   clock += 1000;
-  return runViewPass(store, { target: m.view(store.device), vault: null, agent, now });
+  return runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view(store.device),
+    vault: null,
+    agent,
+    now,
+  });
 }
 
 function pagesIn(device: string): string[] {

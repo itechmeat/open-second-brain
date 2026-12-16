@@ -27,7 +27,7 @@ import { renderPulseText } from "../../../src/core/view/pulse-render.ts";
 import { utf8Bytes } from "../../../hooks/lib/host-context-ceiling.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { at, linesRec, projectRec, raiseRec, ref } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 /** Every character the rule reads as a line break. */
 const BREAKS: ReadonlyArray<readonly [string, string]> = [

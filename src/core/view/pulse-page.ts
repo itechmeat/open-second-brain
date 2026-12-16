@@ -72,7 +72,6 @@ import type {
   CurrentPulseSnapshot,
   PulsePageOptions,
   PulsePageOutcome,
-  PulseViewOperations,
 } from "../pulse/view-operations.ts";
 
 import {
@@ -654,11 +653,3 @@ export function passPulsePage(
     return null;
   }
 }
-
-/** The view operations the pulse board and its watch service receive. */
-export const PULSE_VIEW_OPERATIONS: PulseViewOperations = Object.freeze({
-  renderPage: (snapshot: PulseSnapshot) => renderPulsePage(snapshot),
-  refreshPage: refreshPulsePage,
-  pageFile: pulsePageFile,
-  pageLocation: pulsePageLocation,
-});

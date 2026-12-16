@@ -80,7 +80,12 @@ describe("the program an opener starts (D11.4)", () => {
     );
     expect(program).toEqual({ argv: ["fake-open", "--new-window", "{target}"] });
     if (IS_WINDOWS) return;
-    expect(openTarget(program!, "/home/user/board.html", { env: { PATH: bin } })).toEqual({
+    expect(
+      openTarget(program!, "/home/user/board.html", {
+        runtimePath: process.execPath,
+        env: { PATH: bin },
+      }),
+    ).toEqual({
       result: "opened",
       program: launcher.path,
     });
@@ -106,7 +111,12 @@ describe("the program an opener starts (D11.4)", () => {
       const bin = temp();
       const xdg = fake(bin, "xdg-open");
       const program = openerProgram({ kind: "unset" }, "linux", { PATH: bin })!;
-      expect(openTarget(program, "/tmp/a page.html", { env: { PATH: bin } })).toEqual({
+      expect(
+        openTarget(program, "/tmp/a page.html", {
+          runtimePath: process.execPath,
+          env: { PATH: bin },
+        }),
+      ).toEqual({
         result: "opened",
         program: xdg.path,
       });
@@ -127,7 +137,9 @@ describe("no shell: the target reaches the program as one unchanged argument (br
       const targets = [obsidianLink(join(dir, "a & b", "board.md")), page, `${page} --flag`];
       for (const target of targets) {
         const program = { argv: [launcher.path, "{target}"] };
-        expect(openTarget(program, target, { env: {} })).toMatchObject({ result: "opened" });
+        expect(
+          openTarget(program, target, { runtimePath: process.execPath, env: {} }),
+        ).toMatchObject({ result: "opened" });
         expect(launcher.args()).toEqual([target]);
       }
       expect(targets[0]).toContain("%26");
@@ -140,7 +152,10 @@ describe("no shell: the target reaches the program as one unchanged argument (br
     () => {
       const dir = temp();
       const launcher = fake(dir, "launcher");
-      openTarget({ argv: [launcher.path, "--url={target}", "--x"] }, "a b;c", { env: {} });
+      openTarget({ argv: [launcher.path, "--url={target}", "--x"] }, "a b;c", {
+        runtimePath: process.execPath,
+        env: {},
+      });
       expect(launcher.args()).toEqual(["--url=a b;c", "--x"]);
     },
   );
@@ -152,26 +167,37 @@ describe("what an opener answers (D11.4)", () => {
     (name) => {
       const dir = temp();
       const launcher = fake(dir, name);
-      expect(openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x.html", { env: {} })).toEqual(
-        {
-          result: "opener-failed",
-          program: launcher.path,
-          reason: "shell-launcher",
-        },
-      );
+      expect(
+        openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x.html", {
+          runtimePath: process.execPath,
+          env: {},
+        }),
+      ).toEqual({
+        result: "opener-failed",
+        program: launcher.path,
+        reason: "shell-launcher",
+      });
       expect(launcher.args()).toBeNull();
     },
   );
 
   test("a missing program is opener-failed with not-found, by path and by name", () => {
     const dir = temp();
-    expect(openTarget({ argv: [join(dir, "absent"), "{target}"] }, "/tmp/x", { env: {} })).toEqual({
+    expect(
+      openTarget({ argv: [join(dir, "absent"), "{target}"] }, "/tmp/x", {
+        runtimePath: process.execPath,
+        env: {},
+      }),
+    ).toEqual({
       result: "opener-failed",
       program: join(dir, "absent"),
       reason: "not-found",
     });
     expect(
-      openTarget({ argv: ["no-such-opener", "{target}"] }, "/tmp/x", { env: { PATH: dir } }),
+      openTarget({ argv: ["no-such-opener", "{target}"] }, "/tmp/x", {
+        runtimePath: process.execPath,
+        env: { PATH: dir },
+      }),
     ).toEqual({
       result: "opener-failed",
       program: "no-such-opener",
@@ -181,7 +207,12 @@ describe("what an opener answers (D11.4)", () => {
 
   test.skipIf(IS_WINDOWS)("a non-zero exit is opener-failed with the status", () => {
     const launcher = fake(temp(), "launcher", "exit 3");
-    expect(openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x", { env: {} })).toEqual({
+    expect(
+      openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x", {
+        runtimePath: process.execPath,
+        env: {},
+      }),
+    ).toEqual({
       result: "opener-failed",
       program: launcher.path,
       reason: "exit status 3",
@@ -194,7 +225,12 @@ describe("what an opener answers (D11.4)", () => {
       const dir = temp();
       const pidFile = join(dir, "child.pid");
       const launcher = fake(dir, "launcher", `sleep 30 &\necho $! > '${pidFile}'\nexit 0`);
-      expect(openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x", { env: {} })).toEqual({
+      expect(
+        openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x", {
+          runtimePath: process.execPath,
+          env: {},
+        }),
+      ).toEqual({
         result: "opened",
         program: launcher.path,
       });
@@ -212,6 +248,7 @@ describe("what an opener answers (D11.4)", () => {
       const launcher = fake(dir, "stays", `echo $$ > '${pidFile}'\nexec sleep 30`);
       const started = Date.now();
       const answer = openTarget({ argv: [launcher.path, "{target}"] }, "/tmp/x", {
+        runtimePath: process.execPath,
         env: {},
         deadlineMs: 400,
       });

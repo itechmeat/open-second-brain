@@ -54,7 +54,7 @@ import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
 import { readCallerTranscript } from "../../core/pulse/rename.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";

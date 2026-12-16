@@ -286,10 +286,13 @@ async function startWatchAgain(configPath: string): Promise<number | null> {
   try {
     const { openPulseStore } = await import("../core/pulse/handler.ts");
     const { spawnPulseWatch } = await import("../core/pulse/watch.ts");
+    const { PULSE_VIEW_OPERATIONS } = await import("../core/maintenance/pulse-operations.ts");
     const opened = openPulseStore(configPath);
     if (opened.store === null) return null;
     // As the shared process that ran it, whatever this shell's switch says.
-    return spawnPulseWatch(opened.store, configPath, { shared: true });
+    return spawnPulseWatch(opened.store, configPath, PULSE_VIEW_OPERATIONS.launch, {
+      shared: true,
+    });
   } catch {
     return null;
   }

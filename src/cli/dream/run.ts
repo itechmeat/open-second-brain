@@ -26,6 +26,7 @@
  * vault the machine config resolves to.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
 import { dream } from "../../core/brain/dream.ts";
@@ -468,7 +469,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       ),
     );
   } catch (err) {

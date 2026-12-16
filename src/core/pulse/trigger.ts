@@ -37,7 +37,6 @@ import {
   resolvePulseCommandWindowMs,
 } from "../config.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { processAlive } from "../runtime/process-alive.ts";
@@ -59,6 +58,7 @@ import {
   pulseOneLine,
 } from "./constants.ts";
 import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
+import type { PulseLaunchOperations } from "./view-operations.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
 import { leftOutLine, type LeftOut } from "./causal-scope.ts";
 import { spokenOfChange, spokenSummaryOf } from "./text-shape.ts";
@@ -1040,6 +1040,7 @@ function startDispatcher(
   now: number,
   configPath: string | undefined,
   previous: PulseTriggerState | null,
+  launch: PulseLaunchOperations,
 ): void {
   const files = pulseTriggerFiles(store);
   // The dispatcher this one starts over, when its pid is still alive (its
@@ -1052,13 +1053,16 @@ function startDispatcher(
       : previous.replaces;
   }
   try {
-    const { pid } = spawnSelfDetached([...o2bCommand(), "brain", "pulse", "trigger", "run"], {
-      stderrLog: files.errors,
-      // The dispatcher reads the machine config this refresh read.
-      ...(configPath !== undefined
-        ? { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: configPath } }
-        : {}),
-    });
+    const { pid } = launch.spawnSelfDetached(
+      [...launch.o2bCommand(), "brain", "pulse", "trigger", "run"],
+      {
+        stderrLog: files.errors,
+        // The dispatcher reads the machine config this refresh read.
+        ...(configPath !== undefined
+          ? { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: configPath } }
+          : {}),
+      },
+    );
     writeTriggerState(files.state, {
       pid,
       started: null,
@@ -1092,6 +1096,8 @@ export interface QueueChangesInput {
   readonly configPath?: string;
   /** What carries a queue of the previous build over: the rebuild's index and snapshot. */
   readonly earlier: EarlierQueueContext;
+  /** The host launch operations of the dispatcher. */
+  readonly launch: PulseLaunchOperations;
 }
 
 /**
@@ -1182,7 +1188,7 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
   if (configured.kind === "unreadable") return;
   const state = readTriggerState(files.state);
   if (!dispatcherRuns(state, input.now, input.configPath)) {
-    startDispatcher(store, input.now, input.configPath, state);
+    startDispatcher(store, input.now, input.configPath, state, input.launch);
   }
 }
 
@@ -1194,6 +1200,8 @@ export interface CheckQueueInput {
   readonly budgetMs?: number;
   /** The caller already holds the refresh lock. */
   readonly locked: boolean;
+  /** The host launch operations of the dispatcher. */
+  readonly launch: PulseLaunchOperations;
 }
 
 /**
@@ -1261,7 +1269,7 @@ export function checkPulseQueue(store: StoreHandle, input: CheckQueueInput): voi
       // Read here, where a process would start: a dispatcher started for a
       // config that cannot be read would only log the failure and leave.
       if (configuredPulseCommand(input.configPath).kind === "unreadable") return;
-      startDispatcher(store, input.now, input.configPath, state);
+      startDispatcher(store, input.now, input.configPath, state, input.launch);
     };
     if (input.locked) startUnlessServed();
     else withLocalLock(files.lock, startUnlessServed, input.budgetMs);

@@ -27,7 +27,7 @@ import { tempDirs } from "../helpers/temp-dir.ts";
 import { ideographs, lettersOutsideLatin } from "../helpers/unicode-samples.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 
 /** The two ways out of a hit of the question-mark rule (the pulse ask rule). */
 const WAYS =

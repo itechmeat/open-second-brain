@@ -44,7 +44,7 @@ import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const stores: TestStore[] = [];
 afterEach(() => {

@@ -11,6 +11,8 @@ import {
   readSessionLedger,
   type SessionAdapterId,
 } from "../brain/sessions/index.ts";
+import { execPath } from "node:process";
+
 import { VIEW_TARGET_HOST } from "../config.ts";
 import type { BoardHost, SessionHost } from "../paths/index.ts";
 
@@ -26,4 +28,5 @@ export const SESSION_HOST: SessionHost = Object.freeze({
 export const BOARD_HOST: BoardHost = Object.freeze({
   sessions: SESSION_HOST,
   view: VIEW_TARGET_HOST,
+  runtimePath: execPath,
 });

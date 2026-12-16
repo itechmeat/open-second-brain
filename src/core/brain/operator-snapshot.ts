@@ -27,7 +27,7 @@ import {
   describeSelfHealUpgradeFailure,
   readSelfHealUpgradeFailure,
   type SelfHealUpgradeFailure,
-} from "../maintenance/self-heal-upgrade-state.ts";
+} from "../store-migration/upgrade-state.ts";
 import { runHygieneScan } from "./hygiene/scan.ts";
 import type { HygieneFinding } from "./hygiene/types.ts";
 import { memoryFromStore, storePagesIn } from "./memory-pages.ts";

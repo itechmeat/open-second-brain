@@ -24,7 +24,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { on, streamDir } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const stores: TestStore[] = [];
 afterEach(() => {

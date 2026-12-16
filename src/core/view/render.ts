@@ -71,7 +71,8 @@ import {
   takeDefaultFolderNotice,
 } from "./default-folder.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
-import { notePulsePageFailure, passPulsePage, PULSE_VIEW_OPERATIONS } from "./pulse-page.ts";
+import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "../pulse/view-operations.ts";
 import { matchLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
 import {
@@ -84,7 +85,7 @@ import {
 } from "./page-io.ts";
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import { aboutMePage, rulesPage } from "./rule-pages.ts";
-import { withoutQuarantined } from "../repairs/records.ts";
+import { withoutQuarantined } from "../store/repair-records.ts";
 import { foldRuleSubjects } from "../brain/rule-subject.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
@@ -161,6 +162,8 @@ export interface ViewPassOptions extends RecordOptions {
    * refresh reads (its page goes to the pass's own folder either way).
    */
   readonly configPath?: string;
+  /** The pulse board's view and launch operations, supplied by host or entry code. */
+  readonly pulse: PulseViewOperations;
 }
 
 /** What happened to one page. */
@@ -677,7 +680,7 @@ function renderBoardPage(
     const started = now();
     const board = refreshPulse(store, {
       now,
-      view: PULSE_VIEW_OPERATIONS,
+      view: options.pulse,
       viewWriter: true,
       viewTarget: target,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
@@ -706,6 +709,7 @@ function renderBoardPage(
 
 /** One render pass on this machine. */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
+  requirePulseViewOperations(options.pulse, "runViewPass");
   // The writer records first: a machine that is not the writer reads
   // nothing else.
   const settings = catchUpSettings(store, options.now);

@@ -11,6 +11,7 @@
  * another language: its words in that language are test data
  * (`fixtures/topic-page-2-6.ts`).
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -75,6 +76,7 @@ const read = (): string => readFileSync(path(), "utf8");
 function pass(hooks?: { beforeCapture?: (path: string) => void }): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

@@ -4,6 +4,7 @@
  * the hook, inside a time budget, fail-open, and a machine that is not the
  * writer reads nothing but the writer records.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -48,30 +49,42 @@ function writerStore(): StoreHandle {
 
 describe("automatic view render", () => {
   test("no store, or no device id: nothing runs", () => {
-    expect(runAutoViewPass({ trigger: "dream" })).toBeNull();
+    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" })).toBeNull();
     initStore({ root });
     process.env["O2B_DEVICE_ID"] = "";
-    expect(runAutoViewPass({ trigger: "session-start" })).toBeNull();
+    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start" })).toBeNull();
   });
 
   test("the session-start trigger renders at most once an hour", () => {
     writerStore();
     let clock = NOW;
     const now = () => clock;
-    expect(runAutoViewPass({ trigger: "session-start", now })?.status).toBe("waiting-for-claim");
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now })?.status,
+    ).toBe("waiting-for-claim");
     clock += HOUR - 1;
-    expect(runAutoViewPass({ trigger: "session-start", now })).toEqual({ status: "throttled" });
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now }),
+    ).toEqual({ status: "throttled" });
     clock += 2;
-    expect(runAutoViewPass({ trigger: "session-start", now })?.status).toBe("rendered");
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start", now })?.status,
+    ).toBe("rendered");
     expect(fs.readFileSync(join(view, "about-me.md"), "utf8")).toContain("- Rule A.");
     // The dream trigger is not throttled.
-    expect(runAutoViewPass({ trigger: "dream", now })?.status).toBe("rendered");
+    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", now })?.status).toBe(
+      "rendered",
+    );
   });
 
   test("a spent time budget defers the remaining pages to the next pass", () => {
     writerStore();
-    runAutoViewPass({ trigger: "dream" });
-    const result = runAutoViewPass({ trigger: "dream", budgetMs: -1 });
+    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" });
+    const result = runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      budgetMs: -1,
+    });
     expect(result?.status).toBe("rendered");
     expect(
       result?.status === "rendered" &&
@@ -83,14 +96,14 @@ describe("automatic view render", () => {
   test("a failure is returned, never thrown", () => {
     writerStore();
     process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
-    const result = runAutoViewPass({ trigger: "dream" });
+    const result = runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" });
     expect(result?.status).toBe("error");
     expect(result?.status === "error" && result.error).toContain("inside the brain store");
   });
 
   test("an idle pass reads no page file, and a machine that is not the writer reads only the writer records", () => {
     const a = writerStore();
-    const opts = { target: view, vault: null, agent: "t" } as const;
+    const opts = { target: view, vault: null, agent: "t", pulse: PULSE_VIEW_OPERATIONS } as const;
     runViewPass(a, opts);
     // A page's stat is kept for the next pass only once the clock has
     // moved past the racy window (`fs-stamp.ts`): a same-size edit in the

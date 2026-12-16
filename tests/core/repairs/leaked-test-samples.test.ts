@@ -6,6 +6,7 @@
  * brings them back.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -93,7 +94,13 @@ test("its read keeps only the log events with a sample's signature, never the wh
 function render(now: number) {
   claimViewWriter(a, { agent: "t", now: () => now });
   for (let i = 0; i < 2; i++) {
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now: () => now + i });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now: () => now + i,
+    });
   }
 }
 

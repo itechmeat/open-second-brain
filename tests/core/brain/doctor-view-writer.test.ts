@@ -4,6 +4,7 @@
  * command that moves the role; a writer that renders or sends its idle
  * heartbeat is not, and nothing is said while the store is not in use.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -89,7 +90,13 @@ function silent(at: number) {
 }
 
 function pass(store: StoreHandle, ms: number): void {
-  runViewPass(store, { target: join(parent, "view"), vault: null, agent: "t", now: () => ms });
+  runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: join(parent, "view"),
+    vault: null,
+    agent: "t",
+    now: () => ms,
+  });
 }
 
 describe("doctor: silent view writer", () => {

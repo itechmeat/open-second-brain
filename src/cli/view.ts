@@ -18,6 +18,7 @@
  * The work lives in `core/view/`; this file parses flags and renders.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../core/maintenance/pulse-operations.ts";
 import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import {
   ConfigReadError,
@@ -197,6 +198,7 @@ function cmdRender(argv: ReadonlyArray<string>): number {
   const vault = resolveVault(configPath);
   const target = resolveViewTarget(store.root, configPath, vault);
   const report = runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,
