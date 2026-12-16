@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { answerClosedQuestions, dreamAnswered } from "../../helpers/closed-answers.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicAction, TopicActionError } from "../../../src/core/topics/actions.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { removeStoreSignal } from "../../../src/core/brain/signal-state.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -457,4 +457,17 @@ test("assign refuses a signal capture whose id is not a non-empty string, and a 
   const listed = runTopicShowWithPage({ action: "show", topic, held: true });
   expect(listed["records"]).toEqual([]);
   expect(listed["records_missing"]).toBeUndefined();
+});
+
+test("runTopicAction refuses show, which the view serves with its page", () => {
+  let thrown: unknown;
+  try {
+    runTopicAction({ action: "show", topic: "missing" });
+  } catch (err) {
+    thrown = err;
+  }
+  expect(thrown).toBeInstanceOf(TopicActionError);
+  expect((thrown as Error).message).toBe(
+    "show is served by runTopicShowWithPage (core/view/topic-show.ts)",
+  );
 });
