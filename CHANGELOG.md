@@ -45,6 +45,10 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **Private files stay yours alone.** Snapshot archives, the records and the temporary database of a store migration, the run files of a dream agent and restored secrets are closed to other accounts of the machine. Migration records an earlier release left open are closed at the next run, import or session start. A secret is not copied into a folder that could not be closed first.
 - **A restore writes through no link that leads out of the vault, and a revoked token stays revoked.** This concerns `o2b state rollback` and the way back from a store migration. The recovery of a stopped skill accept changes a file outside the vault only on the machine that began it.
 
+### Added
+
+- **The Hermes memory provider can speak to a running brain server instead of starting its own.** Set `OPEN_SECOND_BRAIN_MCP_URL` in the profile's `.env` (or the gateway process environment) to the URL of an `o2b mcp --transport http` server, and set `OPEN_SECOND_BRAIN_MCP_API_KEY` (or `O2B_MCP_KEY`) to the key that server was started with. The provider then sends the same MCP calls over HTTP to that one server and starts no local `o2b mcp` child: many Hermes profiles on several machines can share one brain, with one vault and one writer, instead of one child per profile against a copy. The call carries the profile's agent name and timezone as before; the session the server hands out is kept for later requests; a server that is down fails a memory call the way an unreachable child does. Without the variable the provider starts a local child, exactly as before.
+
 ### Fixed
 
 **Your brain and its settings**
