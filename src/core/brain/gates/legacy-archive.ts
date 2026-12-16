@@ -1,9 +1,11 @@
 /**
  * Device-local facts of the legacy-tree removal: the removal marker a
  * machine writes (task 2.5), its identity comparison, and the path of a
- * file in the archive that removal kept. Every read takes the platform
- * directories or the store handle it reads from explicitly, so the rules
- * module that owns the fact reads no process state directly.
+ * file in the archive that removal kept. Every read of the device-local
+ * state takes the platform directories or the store handle it reads from
+ * explicitly, so the rules module that owns the fact reads no process
+ * state directly; the configured store itself is resolved by the store
+ * reader `configuredStore`.
  */
 
 import { readFileSync, realpathSync } from "node:fs";
