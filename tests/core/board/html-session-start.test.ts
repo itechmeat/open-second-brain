@@ -90,7 +90,10 @@ describe("the view pass loads the publisher only when it rewrites", () => {
         `const { runAutoViewPass } = await import(${JSON.stringify(
           join(REPO, "src", "core", "view", "auto-render.ts"),
         )});`,
-        `runAutoViewPass({ trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)} });`,
+        `const { PULSE_VIEW_OPERATIONS } = await import(${JSON.stringify(
+          join(REPO, "src", "core", "maintenance", "pulse-operations.ts"),
+        )});`,
+        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)} });`,
         `console.log(Object.keys(require.cache).some((k) => k.endsWith("html-state.ts")));`,
       ].join("\n");
       const proc = Bun.spawn(["bun", "-e", script], {
