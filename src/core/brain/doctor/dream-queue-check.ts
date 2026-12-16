@@ -35,6 +35,10 @@ import {
   queueStatus,
   waitingByOperation,
 } from "../dream-queue/status-view.ts";
+// The topic and board operations register at module load; the queue view
+// reads from the registry who answers each item.
+import "../../topics/decide-operations.ts";
+import "../../board/dream-operations.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { discoverConfig } from "../../config.ts";
 import { resolveDreamAgentConfig } from "../dream-queue/agent-config.ts";

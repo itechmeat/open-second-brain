@@ -33,6 +33,10 @@ import {
   queueStatus,
   waitingByOperation,
 } from "../../core/brain/dream-queue/status-view.ts";
+// The topic and board operations register at module load; the queue view
+// reads from the registry who answers each item.
+import "../../core/topics/decide-operations.ts";
+import "../../core/board/dream-operations.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
