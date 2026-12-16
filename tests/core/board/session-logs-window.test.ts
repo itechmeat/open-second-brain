@@ -18,6 +18,7 @@ import {
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { claudeLog } from "./fixtures/session-logs.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -51,13 +52,19 @@ describe("the window of twenty (ruling 5)", () => {
   test("fifty newly visible admitted logs, no limit given: at most twenty, the shares unchanged", async () => {
     const { e, home, linked, store, host } = setup("o2b-window-fifty-");
     const fresh = logs(home, linked, "fresh", 50, 0);
-    const alone = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const alone = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(alone.logs.length).toBe(SESSION_LOGS_PER_PASS);
     expect(alone.logs.map((log) => log.path)).toEqual(fresh.slice(0, 20));
     // With the ledger having seen logs that grew, the shares hold: fifteen
     // never named, five grown, twenty in all (review of WP14, ruling 5).
     const seen = logs(home, linked, "seen", 50, 200);
     const shared = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store,
       host,
@@ -76,6 +83,7 @@ describe("the window of twenty (ruling 5)", () => {
     const seen = logs(home, linked, "seen", 25, 100);
     const open = logs(home, linked, "open", 5, 200);
     const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store,
       host,
@@ -93,6 +101,7 @@ describe("the window of twenty (ruling 5)", () => {
     const fresh = logs(first.home, first.linked, "fresh", 25, 0);
     const seen = logs(first.home, first.linked, "seen", 2, 100);
     const a = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: first.e.vault,
       store: first.store,
       host: first.host,
@@ -105,6 +114,7 @@ describe("the window of twenty (ruling 5)", () => {
     const fewFresh = logs(second.home, second.linked, "fresh", 3, 0);
     const manySeen = logs(second.home, second.linked, "seen", 25, 100);
     const b = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: second.e.vault,
       store: second.store,
       host: second.host,
@@ -121,6 +131,7 @@ describe("the window of twenty (ruling 5)", () => {
     const { e, home, linked, store, host } = setup("o2b-window-no-growth-");
     const [done, unknown] = logs(home, linked, "seen", 2, 0);
     const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store,
       host,

@@ -39,6 +39,7 @@ import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { DREAM_OWNER_KINDS, type DreamOwner } from "../dream-owner/fold.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../dream-owner/constants.ts";
+import type { BoardHost } from "../../paths/index.ts";
 import { assertDreamOwnerOn, recheckDreamOwner } from "../dream-owner/gate.ts";
 import { withDreamPassLock } from "../dream-owner/owner.ts";
 import {
@@ -138,6 +139,8 @@ export interface DreamQueue {
    * it. Absent, every reread reads the store afresh.
    */
   readonly reads?: DreamWorkReads;
+  /** The host inputs a board operation needs; absent for a queue that never serves or applies one. */
+  readonly boardHost?: BoardHost;
 }
 
 /** The queue of `store`; every write passes the owner gate. */
@@ -451,6 +454,7 @@ class Step {
       now: this.now,
       ...(this.#queue.configPath !== undefined ? { configPath: this.#queue.configPath } : {}),
       ...(this.#queue.reads !== undefined ? { reads: this.#queue.reads } : {}),
+      ...(this.#queue.boardHost !== undefined ? { boardHost: this.#queue.boardHost } : {}),
     };
   }
 

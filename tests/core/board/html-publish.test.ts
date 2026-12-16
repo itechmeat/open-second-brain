@@ -50,6 +50,7 @@ import {
   writeAlways,
 } from "./fixtures/html-publish.ts";
 import { card, treeState, writeSource } from "./fixtures/projection.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 /** The real lock, for spies that forward to it. */
 const realAcquireDirLock = localLock.acquireDirLock;
@@ -164,7 +165,7 @@ describe("refusals before anything is read", () => {
         expect(publishBoardHtml(store, e.vault, writeAlways(S2), {})).toEqual({
           refused: "local-only",
         });
-        expect(refreshBoardHtml(store, e.vault, Date.now())).toBeNull();
+        expect(refreshBoardHtml(store, e.vault, Date.now(), { view: VIEW_TARGET_HOST })).toBeNull();
         expect(renderBoardHtml({ items: [{ identity: "c-1", title: "x", column: "todo" }] })).toBe(
           "",
         );
@@ -188,7 +189,7 @@ describe("refusals before anything is read", () => {
       expect(publishBoardHtml(store, e.vault, writeAlways(S1), {})).toEqual({
         refused: "needs-private",
       });
-      expect(refreshBoardHtml(store, e.vault, Date.now())).toBeNull();
+      expect(refreshBoardHtml(store, e.vault, Date.now(), { view: VIEW_TARGET_HOST })).toBeNull();
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     } finally {
       for (const spy of spies) spy.mockRestore();

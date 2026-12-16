@@ -25,6 +25,7 @@
  */
 
 import type { DecisionModelUse } from "../../decision-model/contract.ts";
+import type { BoardHost } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import type { DreamWorkAnswer, DreamWorkItem, DreamWorkTraits } from "./fold.ts";
@@ -38,6 +39,8 @@ export interface DreamWorkContext {
   readonly now: number;
   /** What a long-lived caller keeps between entry points ({@link DreamWorkReads}). */
   readonly reads?: DreamWorkReads;
+  /** The host inputs a board operation needs, supplied by its caller's queue. */
+  readonly boardHost?: BoardHost;
 }
 
 /**

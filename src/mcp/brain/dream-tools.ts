@@ -10,6 +10,7 @@ import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../core/brain/dream.ts";
 import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
   decideBudgetWithin,
@@ -228,7 +229,7 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
-          healEnrichment: dreamPassHost().healEnrichment,
+          healEnrichment: dreamPassHost(BOARD_HOST).healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
           ...(onProgress ? { onProgress } : {}),
@@ -262,7 +263,7 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
-      host: dreamPassHost(),
+      host: dreamPassHost(BOARD_HOST),
       now,
       safeguard: toolSafeguard(ctx, OPERATION.dream),
       ...configOpt,
@@ -392,7 +393,7 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(),
+      dreamPassHost(BOARD_HOST),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -443,7 +444,9 @@ export async function toolBrainDream(
       dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
-    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault)) ?? undefined);
+    const boardReads = dryRun
+      ? undefined
+      : ((await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -472,7 +475,7 @@ export async function toolBrainDream(
           ...(onProgress ? { onProgress } : {}),
           ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
         },
-        dreamPassHost(),
+        dreamPassHost(BOARD_HOST),
       );
     } catch (exc) {
       outcome({ threw: exc });

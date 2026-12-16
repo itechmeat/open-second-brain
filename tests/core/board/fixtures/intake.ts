@@ -6,6 +6,7 @@
  * between tests.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { dirname, join } from "node:path";
 
 import type { IntakeItem, IntakeQuote, IntakeSource } from "../../../../src/core/board/intake.ts";
@@ -160,7 +161,7 @@ export async function sessionSource(
   session: string,
   lineageRoot: string | null,
 ): Promise<IntakeSource> {
-  const read = await readSessionTurns(path);
+  const read = await readSessionTurns(path, BOARD_HOST.sessions);
   if (read === null) throw new Error(`no session adapter reads ${path}`);
   return { kind: "session", session, path, turns: read.turns, adapter: read.adapter, lineageRoot };
 }

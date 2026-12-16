@@ -95,10 +95,12 @@ import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
-import { isDreamSessionTranscript } from "../brain/sessions/dream-transcript.ts";
-import { readSessionLedger } from "../brain/sessions/discover.ts";
-import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
-import { SESSION_ADAPTER_ID } from "../paths/index.ts";
+import {
+  requireBoardHost,
+  SESSION_ADAPTER_ID,
+  type BoardHost,
+  type SessionHost,
+} from "../paths/index.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
   realPathKeyLookup,
@@ -200,6 +202,8 @@ export interface EnumerateSessionLogsOptions {
   readonly configPath?: string;
   /** The machine to ask, named by the caller (its home folder and environment). */
   readonly host: HostContext;
+  /** The session facts and view target resolution the caller supplies. */
+  readonly boardHost: BoardHost;
   /** At most this many logs; {@link SESSION_LOGS_PER_PASS} when absent. */
   readonly limit?: number;
   /**
@@ -306,6 +310,7 @@ const claudeShaped = (o: Record<string, unknown>): boolean =>
 function recorded(
   path: string,
   root: ResolvedSessionRoot,
+  sessions: SessionHost,
 ): { adapter: string | null; cwd: string | null; session: string | null } {
   // Detection decides from the bounded head, read first: a file no shipped
   // adapter reads records nothing and is read no further (review round 1,
@@ -313,7 +318,7 @@ function recorded(
   // keeps its former bounds - the 16 KiB head, a first line read up to
   // 1 MiB, no line cap - so a `cwd` below the twenty-line head still
   // records.
-  const adapter = detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
+  const adapter = sessions.detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
   if (adapter === null) return { adapter: null, cwd: null, session: null };
   const lines = (readRegularHead(path, HEAD_BYTES, FIRST_LINE_MAX_BYTES) ?? "").split("\n");
   // The first line the host wrote may open with a byte order mark, as the
@@ -442,6 +447,7 @@ function indexedFile(
   path: string,
   id: string,
   refused: (path: string) => boolean,
+  sessions: SessionHost,
 ): IndexedFile | null {
   if (!isAbsolute(path) || basename(path) !== `${id}.jsonl`) return null;
   let real: string;
@@ -453,7 +459,7 @@ function indexedFile(
     if (!stat.isFile()) return null;
     // The head is read at the real path that was judged, not through the
     // entry's spelling again.
-    const head = recorded(real, LIFECYCLE_ROOT);
+    const head = recorded(real, LIFECYCLE_ROOT, sessions);
     // A file of the lifecycle root is offered only when its head is
     // Claude's, naming the entry's session: the index was written from a
     // hook payload of a Claude Code session, and a rollout copied beside
@@ -470,6 +476,8 @@ function indexedFile(
 export async function enumerateSessionLogs(
   options: EnumerateSessionLogsOptions,
 ): Promise<SessionLogEnumeration> {
+  const boardHost = requireBoardHost(options.boardHost, "enumerateSessionLogs");
+  const sessions = boardHost.sessions;
   const host = options.host;
   const limit = options.limit ?? SESSION_LOGS_PER_PASS;
   const unreadable: string[] = [];
@@ -544,7 +552,8 @@ export async function enumerateSessionLogs(
       storeId: options.store.storeId,
       storeRoot: options.store.root,
       vault: options.vault,
-      configPath: options.configPath,
+      ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+      view: boardHost.view,
     }).sessions,
   );
   // The machine config's view folder is read once for every entry; with a
@@ -553,11 +562,11 @@ export async function enumerateSessionLogs(
   const refused =
     indexed.length === 0
       ? () => true
-      : destinationRefusal(options.store.root, options.vault, options.configPath, {
+      : destinationRefusal(options.store.root, options.vault, options.configPath, boardHost.view, {
           failClosed: true,
         });
   for (const [id, entry] of indexed) {
-    const checked = indexedFile(entry.path, id, refused);
+    const checked = indexedFile(entry.path, id, refused, sessions);
     if (checked === null) continue;
     // A check apart from the file: the hook appends the session's lifecycle
     // record to this store before it writes the entry, so an entry of a
@@ -596,7 +605,7 @@ export async function enumerateSessionLogs(
   // folder found first) still matches its key by real path, each key
   // resolved once a pass after a first miss, and nothing is rewritten
   // (review round 2, finding 16).
-  const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
+  const imported = options.vault === null ? {} : sessions.readSessionLedger(options.vault).entries;
   let importedKey: ((path: string) => string | undefined) | null = null;
   // The projects the board holds cards of, read once a pass and only when a
   // log's folder has a key an earlier release gave otherwise (the resolver's step 5).
@@ -630,7 +639,7 @@ export async function enumerateSessionLogs(
       adapter,
       cwd,
       session: recordedSession,
-    } = file.recorded ?? recorded(file.read, file.root);
+    } = file.recorded ?? recorded(file.read, file.root, sessions);
     // No shipped adapter reads it: no session log of a known format (ruling 7).
     if (adapter === null) continue;
     const stem = basename(file.path).replace(/\.[^.]+$/u, "");
@@ -672,7 +681,9 @@ export async function enumerateSessionLogs(
       unreadable.push(tooLarge);
       return null;
     }
-    if (await isDreamSessionTranscript(file.read, file.root.adapter ?? undefined)) return null;
+    if (await sessions.isDreamSessionTranscript(file.read, file.root.adapter ?? undefined)) {
+      return null;
+    }
     const hashed = hashRegularFile(file.read, SESSION_LOG_HASH_MAX_BYTES);
     if (hashed === null || "over" in hashed) {
       unreadable.push(hashed === null ? `${file.path}: not a regular file that reads` : tooLarge);

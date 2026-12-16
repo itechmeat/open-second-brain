@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { ownerQuoteProblem, readCallerTranscript } from "../../core/pulse/rename.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 
 /**
@@ -31,6 +32,7 @@ export async function ownerQuoteOfSession(
       env: callerEnv(),
       harness: ctx.ruleScope?.harness ?? null,
       home: callerEnv()[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
+      sessions: BOARD_HOST.sessions,
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     });
     if (transcript === null) return undefined;

@@ -72,6 +72,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { requireBoardHost, type BoardHost, type SessionHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, seenFor, type LocalRead } from "./action-writes.ts";
@@ -204,6 +205,7 @@ export interface IntakeContext {
   readonly readable: (rel: string) => boolean;
   readonly store?: StoreHandle;
   readonly configPath?: string;
+  readonly boardHost: BoardHost;
 }
 
 export interface IntakeRefusal {
@@ -440,9 +442,9 @@ const isEntry = (
 export type SessionIntakeSource = Extract<IntakeSource, { readonly kind: "session" }>;
 
 /** `source` with the adapter detected from its file in place of the caller's word (ruling 3). */
-const fileAdapter = (source: SessionIntakeSource): SessionIntakeSource => ({
+const fileAdapter = (source: SessionIntakeSource, sessions?: SessionHost): SessionIntakeSource => ({
   ...source,
-  adapter: detectedSessionAdapter(source.path),
+  adapter: detectedSessionAdapter(source.path, sessions),
 });
 
 /** What a session source gives the check: its turns, or nothing it could read (relayable). */
@@ -471,8 +473,9 @@ export function checkCaptureQuote(
   q: IntakeQuote,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
+  sessions: SessionHost | undefined = undefined,
 ): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
-  return checkQuote(q, fileAdapter(source), sessionText(source), channel);
+  return checkQuote(q, fileAdapter(source, sessions), sessionText(source), channel);
 }
 
 /**
@@ -487,9 +490,10 @@ export function checkCheckpointStepQuote(
   quote: string,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
+  sessions?: SessionHost,
 ): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
   const q: IntakeQuote = { quote, turn: null, role: "assistant" };
-  const unread = { ...fileAdapter(source), turns: null };
+  const unread = { ...fileAdapter(source, sessions), turns: null };
   return checkQuote(q, unread, sessionText(unread), channel, channel === "checkpoint");
 }
 
@@ -505,6 +509,7 @@ export function intakeCandidates(
   items: ReadonlyArray<IntakeItem>,
   context: IntakeContext,
 ): IntakeAnswer {
+  const boardHost = requireBoardHost(context.boardHost, "intakeCandidates");
   if (privateWithheld()) return refusedWith(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_MESSAGE);
   // The held check before anything else is read (L2; review of WP8, finding
   // 5): no view setting, device state, session source or note is touched
@@ -515,7 +520,7 @@ export function intakeCandidates(
     return refusedWith(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
   }
   if (items.length === 0) return nothing();
-  const source = given.kind === "session" ? fileAdapter(given) : given;
+  const source = given.kind === "session" ? fileAdapter(given, boardHost.sessions) : given;
   // A note the caller's reach withholds is asked about before its real path
   // is resolved, so it answers the same whether it exists or not (lead
   // ruling 8 on the review of the WP8 fixes); its quotes cannot be checked.
@@ -534,6 +539,7 @@ export function intakeCandidates(
           ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
           deviceStateDir: store.deviceStateDir,
         },
+        boardHost.view,
       );
   if (generated !== null) return refusedWith(INTAKE_GENERATED_SOURCE, generated);
 

@@ -42,7 +42,7 @@ import { isToolResponseError } from "./tool-outcome.ts";
 import { validateBrainFeedbackInput } from "./sessions/validate-feedback.ts";
 import { resolveSearchConfig } from "../search/index.ts";
 import { clearSessionFocus, sessionFocusPath } from "../search/session-focus.ts";
-import { discoverConfig, resolveSessionHandoff } from "../config.ts";
+import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
 import { writeHandoffNote, type HandoffNoteResult } from "./handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "./sessions/head.ts";
@@ -707,7 +707,7 @@ export async function captureSessionLifecycleEvent(
         // short deadline, past which the write is skipped: a hook never
         // waits for it (review round 1, finding 3; round 2, finding 15).
         recordSessionTranscriptPath(
-          { storeId: store.storeId, storeRoot: store.root, vault },
+          { storeId: store.storeId, storeRoot: store.root, vault, view: VIEW_TARGET_HOST },
           normalized.sessionId,
           normalized.transcriptPath,
           now,

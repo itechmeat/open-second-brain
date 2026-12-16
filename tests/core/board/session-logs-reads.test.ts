@@ -21,6 +21,7 @@ import { mkdirSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import {
   enumerateSessionLogs,
   SESSION_LOG_HASH_MAX_BYTES,
@@ -71,8 +72,9 @@ describe("regular files only (review of WP12, ruling 5)", () => {
         file,
         `import { configuredBoardStore } from ${srcModule("core/board/read.ts")};
 import { detectedSessionAdapter } from ${srcModule("core/board/provenance.ts")};
+import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
 import { enumerateSessionLogs } from ${srcModule("core/board/session-logs.ts")};
-const found = await enumerateSessionLogs({
+const found = await enumerateSessionLogs({ boardHost: BOARD_HOST,
   vault: ${JSON.stringify(e.vault)},
   store: configuredBoardStore()!,
   host: { home: ${JSON.stringify(home)}, env: {} },
@@ -80,8 +82,8 @@ const found = await enumerateSessionLogs({
 console.log(JSON.stringify({
   logs: found.logs.map((log) => log.path),
   withheld: found.withheld,
-  fifo: detectedSessionAdapter(${JSON.stringify(fifo)}),
-  link: detectedSessionAdapter(${JSON.stringify(followed)}),
+  fifo: detectedSessionAdapter(${JSON.stringify(fifo)}, BOARD_HOST.sessions),
+  link: detectedSessionAdapter(${JSON.stringify(followed)}, BOARD_HOST.sessions),
 }));`,
       );
       // A read of the FIFO would wait for a writer that never comes: the child is ended at the bound.
@@ -109,7 +111,12 @@ console.log(JSON.stringify({
     // A sparse file: one byte past the bound, nothing written.
     truncateSync(big, SESSION_LOG_HASH_MAX_BYTES + 1);
     const small = claudeLog(home, "s-small", linked, 2);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => log.path)).toEqual([small]);
     expect(found.unreadable).toEqual([
       `${big}: larger than ${SESSION_LOG_HASH_MAX_BYTES} bytes, not read`,
@@ -130,7 +137,12 @@ describe("the lines the runtime's own format defines (review of WP12, ruling 7)"
       ],
       1,
     );
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect([found.logs, found.withheld]).toEqual([[], 1]);
   });
 
@@ -141,7 +153,12 @@ describe("the lines the runtime's own format defines (review of WP12, ruling 7)"
       [{ cwd: linked, sessionId: "s-unknown", type: "user" }],
       1,
     );
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs).toEqual([]);
   });
 });
@@ -154,7 +171,12 @@ describe("test gaps of the review (review of WP12, ruling 13)", () => {
       [claudeLine("s-long", linked, `please rename the button ${"x".repeat(20 * 1024)}`)],
       1,
     );
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.path, log.session, log.cwd])).toEqual([
       [path, "s-long", linked],
     ]);
@@ -165,7 +187,12 @@ describe("test gaps of the review (review of WP12, ruling 13)", () => {
     const elsewhere = sb.path("elsewhere", true);
     const path = claudeLog(home, "s-recorded", elsewhere, 1);
     seedSessions(e, [{ id: "s-recorded", hooks: true, ago: 0, summary: false }]);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.path, log.cwd, log.project])).toEqual([
       [path, elsewhere, null],
     ]);
@@ -180,9 +207,16 @@ describe("the order the limit takes (WP14 14.1b: no log is left behind)", () => 
     const b = claudeLog(home, "s-b", linked, 2);
     const c = claudeLog(home, "s-c", linked, 3);
     const d = claudeLog(home, "s-d", linked, 4);
-    const plain = await enumerateSessionLogs({ vault: e.vault, store, host, limit: 2 });
+    const plain = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+      limit: 2,
+    });
     expect(plain.logs.map((log) => log.path)).toEqual([a, b]);
     const ordered = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store,
       host,

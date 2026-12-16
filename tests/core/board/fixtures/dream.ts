@@ -11,6 +11,7 @@ import { setSystemTime } from "bun:test";
 
 import { captureItems } from "../../../../src/core/board/capture.ts";
 import { readBoardDreamLogs } from "../../../../src/core/board/dream-reads.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { configuredBoardStore } from "../../../../src/core/board/read.ts";
 import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
@@ -105,7 +106,7 @@ export function claudeSession(
 
 /** The step's reads of this machine's logs, as a caller makes them before the pass. */
 export async function readsOf(d: DreamEnv) {
-  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host });
+  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, boardHost: BOARD_HOST });
   if (reads === null) throw new Error("no reads");
   return reads;
 }

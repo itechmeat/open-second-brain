@@ -51,6 +51,7 @@ import type { BoardCaptureProject, BoardCurrentProject } from "../../core/board/
 import { BOARD_SLICES } from "../../core/board/slices.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
@@ -288,7 +289,7 @@ function toolBrainBoard(
   }
   const request = requestOf(args, action as BoardAction);
   // Without the private partition: the refusal before the workspace is resolved (L2).
-  if (!boardHeldHere(ctx.configPath ?? undefined)) {
+  if (!boardHeldHere(ctx.configPath ?? undefined, BOARD_HOST.view)) {
     return serializeBoardAnswer(boardNotHeldAnswer(request.action));
   }
   let call: BoardCallContext;
@@ -319,6 +320,7 @@ function toolBrainBoard(
     captureProject: call.captureProject,
     directory: call.workspace,
     homeDir: boardHomeDir(),
+    boardHost: BOARD_HOST,
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     ...(session !== undefined && session !== "" ? { session } : {}),
   });

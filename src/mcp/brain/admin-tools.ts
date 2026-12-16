@@ -26,6 +26,7 @@ import {
 } from "../../core/brain/maintenance/custom-tasks.ts";
 import { buildLaneTasks } from "../../core/brain/maintenance/lane-tasks.ts";
 import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
   LANE_TASKS,
@@ -208,7 +209,7 @@ async function toolBrainMaintenance(
   const lane = buildLaneTasks({
     env: callerEnv(),
     o2bCommand,
-    dreamHost: dreamPassHost(),
+    dreamHost: dreamPassHost(BOARD_HOST),
     vault: ctx.vault,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     searchConfig,

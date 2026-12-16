@@ -5,7 +5,11 @@
  * Tests that leave a partition spread it into the options.
  */
 
-import { BOARD_DEPARTURE } from "../../src/core/board/departure.ts";
+import { boardDeparture } from "../../src/core/board/departure.ts";
 import { digestCacheRoot } from "../../src/core/brain/compiled-digest-path.ts";
+import { VIEW_TARGET_HOST } from "../../src/core/config.ts";
 
-export const PARTITION_DEPARTURE = Object.freeze({ board: BOARD_DEPARTURE, digestCacheRoot });
+export const PARTITION_DEPARTURE = Object.freeze({
+  board: boardDeparture(VIEW_TARGET_HOST),
+  digestCacheRoot,
+});

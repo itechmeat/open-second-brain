@@ -43,20 +43,11 @@ export {
   VIEW_TEMP_PREFIX,
 } from "../board/constants.ts";
 
-/**
- * Machine-config key that names the human view folder. No key: the
- * vault's {@link VIEW_DEFAULT_DIR} when the config names a vault, else no
- * view; `none` or `off`: no view.
- */
-export const VIEW_TARGET_CONFIG_KEY = "view_target";
-
-/**
- * The view folder of a machine whose config names a vault and no
- * `view_target`: this folder of the vault. Not `Brain/`, which stays the
- * legacy tree's name until the legacy tree leaves, and is read by every
- * release before the brain store.
- */
-export const VIEW_DEFAULT_DIR = "o2b-memory";
+export {
+  VIEW_DEFAULT_DIR,
+  VIEW_TARGET_CONFIG_KEY,
+  VIEW_TARGET_OFF_VALUES,
+} from "../paths/index.ts";
 
 /**
  * The default view folder of release 2.0.1 and before. The view writer
@@ -64,9 +55,6 @@ export const VIEW_DEFAULT_DIR = "o2b-memory";
  * writes the view, and only when the folder holds pages the view wrote.
  */
 export const LEGACY_VIEW_DEFAULT_DIR = "brain-view";
-
-/** `view_target` values that turn the human view off (case-insensitive). */
-export const VIEW_TARGET_OFF_VALUES: ReadonlyArray<string> = Object.freeze(["none", "off"]);
 
 /** The profile page: who the owner is, only the rules about the owner as a person. */
 export const VIEW_ABOUT_ME_PAGE = "about-me.md";

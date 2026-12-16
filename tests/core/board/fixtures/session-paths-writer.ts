@@ -10,6 +10,7 @@
  * if the barrier never opens.
  */
 import { existsSync, writeFileSync } from "node:fs";
+import { VIEW_TARGET_HOST } from "../../../../src/core/config.ts";
 import { join } from "node:path";
 
 import { recordSessionTranscriptPath } from "../../../../src/core/board/session-paths.ts";
@@ -38,7 +39,7 @@ const now = new Date("2026-11-15T10:00:00Z");
 for (let i = 0; i < Number(count); i += 1) {
   if (
     recordSessionTranscriptPath(
-      { storeId, storeRoot, vault, configPath },
+      { storeId, storeRoot, vault, configPath, view: VIEW_TARGET_HOST },
       `${label}-${i}`,
       `/srv/claude/projects/p/${label}-${i}.jsonl`,
       now,

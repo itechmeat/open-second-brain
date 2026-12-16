@@ -20,7 +20,7 @@
  * pass, and the pass record names both.
  */
 
-import { readDeviceId, resolveAgentName } from "../../config.ts";
+import { readDeviceId, resolveAgentName, VIEW_TARGET_HOST } from "../../config.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { purgeLostBoardHtml } from "../../store/partition-leave.ts";
 import {
@@ -139,7 +139,7 @@ export function openDreamOwnerStore(
   if (vault !== null && !isStoreOnly(context)) return { store: null, reason: "legacy-tree" };
   const { root } = resolveConfiguredStoreRoot(configPath);
   // The board's page goes first when the private partition is lost (task-board, D20.7).
-  purgeLostBoardHtml(root, vault);
+  purgeLostBoardHtml(root, vault, VIEW_TARGET_HOST);
   if (inspectStore(root) === null) return { store: null, reason: "no-store" };
   const device = readDeviceId(configPath ?? null);
   if (device === null) return { store: null, reason: "no-device" };

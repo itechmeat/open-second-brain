@@ -69,6 +69,7 @@ import type { StoreHandle } from "../core/store/store-open.ts";
 // The operations a session may answer register at module load.
 import "../core/brain/dream-queue/rollup-work.ts";
 import "../core/brain/dream-queue/agent-check.ts";
+import { BOARD_HOST } from "../core/install/board-host.ts";
 // The only load of the topic operations in this process.
 import "../core/topics/decide-operations.ts";
 import "../core/board/dream-operations.ts";
@@ -306,6 +307,7 @@ export class DreamExecutorServer {
       vault: this.#options.vault,
       writer: record.agent,
       reads: this.#reads,
+      boardHost: BOARD_HOST,
       ...(this.#options.configPath !== undefined ? { configPath: this.#options.configPath } : {}),
       ...(this.#options.now !== undefined ? { now: this.#options.now } : {}),
     });

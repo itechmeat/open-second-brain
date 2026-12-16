@@ -16,8 +16,8 @@ import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { toPosix } from "../path-safety.ts";
+import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
-import { configuredViewTargetDir } from "../view/target.ts";
 
 /** How a refusal answers when the view folder cannot be resolved. */
 export interface DestinationRefusalOptions {
@@ -46,12 +46,14 @@ export function destinationRefusal(
   storeRoot: string,
   vault: string | null,
   configPath: string | undefined,
+  viewTargets: ViewTargetHost,
   options: DestinationRefusalOptions = {},
 ): (path: string) => boolean {
+  const viewHost = requireViewTargetHost(viewTargets, "destinationRefusal");
   const platform = process.platform;
   let view: string | null = null;
   try {
-    view = configuredViewTargetDir(configPath);
+    view = viewHost.configuredViewTargetDir(configPath);
   } catch {
     if (options.failClosed === true) return () => true;
     view = null;
@@ -79,9 +81,10 @@ export function destinationRefused(
   storeRoot: string,
   vault: string | null,
   configPath: string | undefined,
+  viewTargets: ViewTargetHost,
   options: DestinationRefusalOptions = {},
 ): boolean {
-  return destinationRefusal(storeRoot, vault, configPath, options)(dir);
+  return destinationRefusal(storeRoot, vault, configPath, viewTargets, options)(dir);
 }
 
 /**
@@ -111,17 +114,4 @@ export function viewFolderInVaultFrom(vault: string, dir: string | null): string
   const rel = relative(realOrResolved(vault), realOrResolved(dir));
   if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
   return toPosix(rel);
-}
-
-/**
- * The configured view folder as a forward-slash path relative to `vault`
- * (`""` for the vault root), or `null` when no view folder is configured,
- * it lies outside the vault, or the machine config cannot be read.
- */
-export function viewFolderInVault(vault: string, configPath?: string): string | null {
-  try {
-    return viewFolderInVaultFrom(vault, configuredViewTargetDir(configPath));
-  } catch {
-    return null;
-  }
 }

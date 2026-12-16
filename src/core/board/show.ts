@@ -53,11 +53,11 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
 import { discoverConfig } from "../config.ts";
+import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_NOTES } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { resolveViewTarget } from "../view/target.ts";
 import { BOARD_NEEDS_PRIVATE } from "./constants.ts";
 import { noDesktopReason } from "./desktop.ts";
 import { boardHtmlPath } from "./html-paths.ts";
@@ -197,7 +197,9 @@ export function showBoard(
   request: ShowBoardRequest,
   context: BoardReadContext & { readonly configPath?: string; readonly channel?: string },
   store: StoreHandle,
+  viewTargets: ViewTargetHost,
 ): ShowBoardResult {
+  const view = requireViewTargetHost(viewTargets, "showBoard");
   // Anyone but a person at the command line starts an opener at most once per window (finding 1).
   const limited = context.channel !== "cli";
   let rendered: ReadonlySet<string> | undefined;
@@ -227,7 +229,7 @@ export function showBoard(
   const htmlPath = boardHtmlPath(store);
   let viewDir: string | null = null;
   try {
-    viewDir = resolveViewTarget(store.root, context.configPath, vault)?.dir ?? null;
+    viewDir = view.resolveViewTargetDir(store.root, context.configPath, vault);
   } catch {
     viewDir = null;
   }
@@ -278,7 +280,10 @@ export function showBoard(
   // An agent's launch window: the setting above 0, otherwise the default (closure finding 2).
   const launchMs =
     (settings.htmlReuseMinutes > 0 ? settings.htmlReuseMinutes : REUSE_MINUTES_DEFAULT) * 60_000;
-  const stampOptions = context.configPath !== undefined ? { configPath: context.configPath } : {};
+  const stampOptions = {
+    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+    view,
+  };
   /** The stamp `stamp` with `opened_at` put back to `previous` when it still holds `ours` (finding 5). */
   const takeBack = (ours: string, previous: string): void => {
     updateHtmlStamp(
@@ -296,7 +301,7 @@ export function showBoard(
    */
   const reserveVault = (): "granted" | "recent" | "busy" | "refused" => {
     if (!limited) return "granted";
-    if (boardStateRefused(store, vault, context.configPath)) return "refused";
+    if (boardStateRefused(store, vault, context.configPath, view)) return "refused";
     let asked = false;
     let recent = false;
     const wrote = updateHtmlStamp(
@@ -454,6 +459,7 @@ export function showBoard(
     const published = publishBoardHtml(store, vault, {
       ...shown,
       context,
+      view,
       ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
       decide: (answer, stamp, projected): HtmlStamp | null => {
         const items = itemsOf(answer);

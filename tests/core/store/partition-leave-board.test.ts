@@ -46,6 +46,8 @@ import {
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 /** The real lock, for spies that forward to it. */
 const realAcquireDirLock = localLock.acquireDirLock;
@@ -191,7 +193,8 @@ describe("a publisher in flight during the leave", () => {
     try {
       result = withLockTimersCleared(() =>
         withBackgroundLockWait(
-          () => refreshBoardHtml(store, e.vault, Date.now(), { waitMs: 5_000 }),
+          () =>
+            refreshBoardHtml(store, e.vault, Date.now(), { waitMs: 5_000, view: VIEW_TARGET_HOST }),
           {
             sleep: (ms) => {
               expect(builds).not.toHaveBeenCalled();
@@ -285,17 +288,17 @@ describe("a lost private partition, with no store handle", () => {
     },
   );
 
-  test("purgeLostBoardHtml(root) removes the page and returns true; with the lock held by another process it removes nothing and returns false; with no partition showing the store id it removes nothing", () => {
+  test("purgeLostBoardHtml(root, null, VIEW_TARGET_HOST) removes the page and returns true; with the lock held by another process it removes nothing and returns false; with no partition showing the store id it removes nothing", () => {
     const first = withPrivatePage("o2b-leave-purge-");
     dropPrivateIdentity(first.e.storeRoot);
     const free = holdLockElsewhere(first.store);
     try {
-      expect(purgeLostBoardHtml(first.e.storeRoot)).toBe(false);
+      expect(purgeLostBoardHtml(first.e.storeRoot, null, VIEW_TARGET_HOST)).toBe(false);
       expect(existsSync(first.paths.page)).toBe(true);
     } finally {
       free();
     }
-    expect(purgeLostBoardHtml(first.e.storeRoot)).toBe(true);
+    expect(purgeLostBoardHtml(first.e.storeRoot, null, VIEW_TARGET_HOST)).toBe(true);
     expect(existsSync(first.paths.page)).toBe(false);
     expect(existsSync(first.paths.stamp)).toBe(false);
     expect(existsSync(first.paths.lock)).toBe(false);
@@ -303,12 +306,12 @@ describe("a lost private partition, with no store handle", () => {
     const second = withPrivatePage("o2b-leave-purge-noid-");
     dropPrivateIdentity(second.e.storeRoot);
     rmSync(join(second.e.storeRoot, "shared", "store.json"));
-    expect(purgeLostBoardHtml(second.e.storeRoot)).toBe(false);
+    expect(purgeLostBoardHtml(second.e.storeRoot, null, VIEW_TARGET_HOST)).toBe(false);
     expect(existsSync(second.paths.page)).toBe(true);
     // A private partition still held: nothing to purge.
     env?.cleanup();
     const third = withPrivatePage("o2b-leave-purge-held-");
-    expect(purgeLostBoardHtml(third.e.storeRoot)).toBe(false);
+    expect(purgeLostBoardHtml(third.e.storeRoot, null, VIEW_TARGET_HOST)).toBe(false);
     expect(existsSync(third.paths.page)).toBe(true);
   });
 
@@ -500,14 +503,14 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     });
     // The page goes whatever comes of the index (the answer is the page's).
     try {
-      expect(purgeLostBoardHtml(e.storeRoot, e.vault)).toBe(true);
+      expect(purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST)).toBe(true);
       expect(existsSync(paths.page)).toBe(false);
       expect(existsSync(indexPath)).toBe(true);
     } finally {
       release();
     }
     // No page is left, so the answer is false; the index goes now.
-    expect(purgeLostBoardHtml(e.storeRoot, e.vault)).toBe(false);
+    expect(purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST)).toBe(false);
     expect(existsSync(indexPath)).toBe(false);
   });
 
@@ -548,13 +551,13 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
       expect(existsSync(indexPath)).toBe(true);
       expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
       // The fail-soft purge answers for the page and leaves the index for its next pass.
-      expect(() => purgeLostBoardHtml(e.storeRoot, e.vault)).not.toThrow();
+      expect(() => purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST)).not.toThrow();
       expect(existsSync(indexPath)).toBe(true);
     } finally {
       rm.mockRestore();
     }
     // A later pass of the purge removes it, and the leave then goes through.
-    purgeLostBoardHtml(e.storeRoot, e.vault);
+    purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST);
     expect(existsSync(indexPath)).toBe(false);
     expect(
       leavePartition({
@@ -588,7 +591,12 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     expect(existsSync(indexPath)).toBe(false);
     expect(
       recordSessionTranscriptPath(
-        { storeId: hookStore.storeId, storeRoot: hookStore.root, vault: e.vault },
+        {
+          storeId: hookStore.storeId,
+          storeRoot: hookStore.root,
+          vault: e.vault,
+          view: VIEW_TARGET_HOST,
+        },
         "late",
         "/srv/claude/projects/p/late.jsonl",
         new Date("2026-11-15T11:00:00Z"),
@@ -614,7 +622,12 @@ describe("a leave against a hook's first write of the index (review round 2, fin
     let written: boolean;
     try {
       written = recordSessionTranscriptPath(
-        { storeId: hookStore.storeId, storeRoot: hookStore.root, vault: e.vault },
+        {
+          storeId: hookStore.storeId,
+          storeRoot: hookStore.root,
+          vault: e.vault,
+          view: VIEW_TARGET_HOST,
+        },
         "first",
         "/srv/claude/projects/p/first.jsonl",
         new Date("2026-11-15T10:00:00Z"),
@@ -667,7 +680,7 @@ describe("a leave against a hook's first write of the index (review round 2, fin
 /** Keep one entry in the index of `store`, as a hook would while the board is held. */
 function record(e: StoreEnv, store: { storeId: string; root: string }): boolean {
   return recordSessionTranscriptPath(
-    { storeId: store.storeId, storeRoot: store.root, vault: e.vault },
+    { storeId: store.storeId, storeRoot: store.root, vault: e.vault, view: VIEW_TARGET_HOST },
     "s",
     "/srv/claude/projects/p/s.jsonl",
     new Date("2026-11-15T10:00:00Z"),

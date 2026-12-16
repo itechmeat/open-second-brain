@@ -1,4 +1,3 @@
-{"rule":"C2","file":"src/core/view/target.ts","count":3}
 {"rule":"D1","file":"src/core/view/lane-view-pages.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/view/pulse-page.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/view/topic-edits.ts","target":"src/core/integrity/digest.ts"}

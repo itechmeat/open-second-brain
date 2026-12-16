@@ -41,6 +41,7 @@ import {
   type FixtureTurn,
 } from "./fixtures/intake.ts";
 import { boardRecords, card, treeState, writeBoard } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -57,6 +58,7 @@ const queue = (over: Partial<IntakeContext> = {}): IntakeContext => ({
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
+  boardHost: BOARD_HOST,
   ...over,
 });
 
@@ -256,7 +258,7 @@ describe("corroboration (8.2b, design D7.3)", () => {
       async () => ({
         src: { kind: "session", session: "s-b", turns: null, lineageRoot: "root-b" },
         items: requestOf(),
-        ctx: { channel: "mcp", agent: "agent-a", readable: () => true },
+        ctx: { channel: "mcp", agent: "agent-a", readable: () => true, boardHost: BOARD_HOST },
       }),
     ],
     ...(["discussion", "negation", "withdrawn"] as const).map(

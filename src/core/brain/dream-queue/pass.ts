@@ -9,6 +9,7 @@
  * warning, and the next pass tries again.
  */
 
+import type { BoardHost } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../dream-owner/fold.ts";
 import type { DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
@@ -28,6 +29,7 @@ export function openQueuePass(
   store: StoreHandle,
   owner: DreamOwner,
   opts: DreamOptions,
+  boardHost: BoardHost,
 ): DreamQueuePass {
   const front = opts.closedQuestions;
   const writer = opts.agentName?.trim() || "o2b";
@@ -35,6 +37,7 @@ export function openQueuePass(
     queue: dreamQueueForPass(store, owner, {
       vault,
       writer,
+      boardHost,
       ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
     }),
     produced: 0,

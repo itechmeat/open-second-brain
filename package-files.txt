@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9197509 bytes
-# Maximum unpacked size: 30761199 bytes
+# Maximum packed size: 8798115 bytes
+# Maximum unpacked size: 29889483 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1477,6 +1477,7 @@ src/core/fs/git-discovery.ts
 src/core/fs/ignore.ts
 src/core/fs/index.ts
 src/core/fs/module.json
+src/core/fs/path-inside.ts
 src/core/fs/regular-file.ts
 src/core/fs/repository-root.ts
 src/core/fs/unexaminable.ts
@@ -1505,6 +1506,7 @@ src/core/install/adapters/grok.ts
 src/core/install/adapters/kiro.ts
 src/core/install/adapters/opencode.ts
 src/core/install/adapters/pi.ts
+src/core/install/board-host.ts
 src/core/install/command-probe.ts
 src/core/install/env.ts
 src/core/install/friction.ts
@@ -1563,6 +1565,7 @@ src/core/partner/codegraph.ts
 src/core/path-safety.ts
 src/core/paths/agent-identity.ts
 src/core/paths/agent-scope.ts
+src/core/paths/board-host.ts
 src/core/paths/config-file.ts
 src/core/paths/config-values.ts
 src/core/paths/context.ts
@@ -1583,6 +1586,7 @@ src/core/paths/skill-benchmark-path.ts
 src/core/paths/time.ts
 src/core/paths/transport-reach.ts
 src/core/paths/vault-pointer.ts
+src/core/paths/view-target.ts
 src/core/paths/visibility.ts
 src/core/platform-dirs.ts
 src/core/process/run-program.ts

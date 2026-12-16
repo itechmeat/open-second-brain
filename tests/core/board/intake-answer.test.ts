@@ -38,6 +38,7 @@ import {
   type FixtureTurn,
 } from "./fixtures/intake.ts";
 import { boardRecords, treeState } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -51,8 +52,18 @@ function setup(prefix: string): StoreEnv {
   return env;
 }
 
-const queue: IntakeContext = { channel: "queue", agent: "dream-agent", readable: () => true };
-const mcp: IntakeContext = { channel: "mcp", agent: "agent-a", readable: () => true };
+const queue: IntakeContext = {
+  channel: "queue",
+  agent: "dream-agent",
+  readable: () => true,
+  boardHost: BOARD_HOST,
+};
+const mcp: IntakeContext = {
+  channel: "mcp",
+  agent: "agent-a",
+  readable: () => true,
+  boardHost: BOARD_HOST,
+};
 
 async function source(
   e: StoreEnv,

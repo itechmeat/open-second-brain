@@ -69,6 +69,7 @@ import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../brain/drea
 import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
 import { readLineageLedger } from "../brain/lineage/ledger.ts";
 import { resolveSessionLineage } from "../brain/lineage/resolve.ts";
+import { requireBoardHost, requireSessionHost, type SessionHost } from "../paths/index.ts";
 import { realPathKeyLookup, realPathResolver } from "../runtime/host-facts.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -147,7 +148,9 @@ export type BoardPointedLog =
 export async function readPointedLog(
   path: string,
   payload: Readonly<Record<string, unknown>>,
+  sessions: SessionHost,
 ): Promise<BoardPointedLog | null> {
+  const host = requireSessionHost(sessions, "readPointedLog");
   const changed = { changed: true as const };
   const size = Number(payload["size"]);
   try {
@@ -158,7 +161,7 @@ export async function readPointedLog(
   const prefix = hashRegularPrefix(path, size);
   if (prefix === null) return null;
   if ("short" in prefix || prefix.hash !== payload["hash"]) return changed;
-  const read = await readSessionTurns(path);
+  const read = await readSessionTurns(path, host);
   if (read === null) return null;
   if (!read.turns.some((t) => t.index === Number(payload["to"]))) {
     return { changed: true, unreached: true };
@@ -229,7 +232,8 @@ async function serveCandidates(
   const payload = item.body.payload;
   if (payload["device"] !== context.store.device) return null;
   if (privateWithheld() || !boardHeld(context.store)) return null;
-  const read = await readPointedLog(item.body.subject, payload);
+  const boardHost = requireBoardHost(context.boardHost, "board-candidates serve");
+  const read = await readPointedLog(item.body.subject, payload, boardHost.sessions);
   if (read !== null && "unreached" in read) markUnreached(item.id);
   if (read === null || "changed" in read) return null;
   return { ...payload, ...servedTurns(read.turns, Number(payload["from"]), Number(payload["to"])) };
@@ -589,6 +593,7 @@ export function boardCandidatesOperation(deps: {
         : null;
     },
     apply(item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext): string[] {
+      const boardHost = requireBoardHost(context.boardHost, "board-candidates apply");
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) {
         return [deps.rejected(CANDIDATES_REJECT.otherDevice)];
@@ -645,6 +650,7 @@ export function boardCandidatesOperation(deps: {
           agent: answer.agent,
           readable: () => false,
           store: context.store,
+          boardHost,
           ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
         },
       );

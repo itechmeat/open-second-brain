@@ -88,6 +88,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { isoSecond } from "../brain/time.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { LockDirectoryRefusedError } from "../fs-lock.ts";
+import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "../store/local-lock.ts";
 import { deviceStateDirFor } from "../store/store-paths.ts";
 
@@ -151,6 +152,8 @@ export interface SessionPathsHome {
   readonly vault: string | null;
   /** The machine config file; omitted, the default one. */
   readonly configPath?: string;
+  /** The view target resolution this machine supplies from its caller. */
+  readonly view: ViewTargetHost;
 }
 
 /** How long a write may take, and the board it asks again under the lock. */
@@ -198,6 +201,7 @@ function refused(home: SessionPathsHome, failClosed: boolean): boolean {
     home.storeRoot,
     home.vault,
     home.configPath,
+    home.view,
     { failClosed },
   );
 }
@@ -381,6 +385,7 @@ function underLock<T>(
  * vault, the store or the view folder; never a throw.
  */
 export function readSessionPaths(home: SessionPathsHome): SessionPaths {
+  requireViewTargetHost(home.view, "readSessionPaths");
   try {
     if (refused(home, true)) return EMPTY;
     const path = sessionPathsPath(home.storeId);
@@ -422,6 +427,7 @@ export function recordSessionTranscriptPath(
   now: Date = new Date(),
   options: SessionPathsWriteOptions,
 ): boolean {
+  requireViewTargetHost(home.view, "recordSessionTranscriptPath");
   const deadline = Date.now() + (options.budgetMs ?? SESSION_PATHS_HOOK_BUDGET_MS);
   const passed = (): boolean => Date.now() >= deadline;
   if (!isAbsolute(path)) return false;
@@ -498,6 +504,7 @@ export function clearSessionPaths(
   home: SessionPathsHome,
   options: SessionPathsClearOptions = {},
 ): boolean {
+  requireViewTargetHost(home.view, "clearSessionPaths");
   try {
     const file = sessionPathsPath(home.storeId);
     if (refused(home, false)) {
