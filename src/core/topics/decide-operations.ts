@@ -97,9 +97,7 @@ export {
 } from "../decision-model/topic-operation-vocabulary.ts";
 import {
   CLOSED_OPERATIONS,
-  isClosedOperation,
   useOfOperation,
-  THRESHOLD_NAME,
   type ClosedOperation,
   type ClosedUse,
 } from "../decision-model/topic-operation-vocabulary.ts";

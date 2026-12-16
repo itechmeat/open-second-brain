@@ -49,8 +49,7 @@ import {
   TOPIC_PERSONAL_SCOPE,
   TOPIC_PROJECT_SCOPE_PREFIX,
 } from "./constants.ts";
-import { subjectTokens, type TopicCandidate } from "./candidates.ts";
-import type { TopicCandidateKind } from "./candidates.ts";
+import { subjectTokens, type TopicCandidate, type TopicCandidateKind } from "./candidates.ts";
 import type {
   MergeProposal,
   PlanSettings,
@@ -123,11 +122,6 @@ export interface TopicReview {
   readonly quiet: ReadonlyArray<QuietPrompt>;
 }
 
-/**
- * Why the records no topic holds got no topic this pass: the counts a
- * person needs to tell a threshold not yet reached from records held
- * back, without reading the store.
- */
 /** A closed question the plan cannot decide without an answer. */
 export interface PlanAsks {
   /** Unassigned records and the topics their routing question offers, best first. */

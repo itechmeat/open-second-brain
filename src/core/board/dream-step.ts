@@ -73,11 +73,7 @@ import { readViewWriter } from "../topics/writer-state.ts";
 import { withDreamPassLock } from "../brain/dream-owner/owner.ts";
 import type {
   BoardDreamReads,
-  BoardSessionLogs,
-  BoardSessionRead,
-  DreamBoardOfferLog,
   DreamBoardOutcome,
-  DreamBoardPointedLog,
   DreamOptions,
   DreamPassStep,
   DreamRunSummary,
@@ -93,12 +89,7 @@ import {
   PROPOSAL_QUIET,
   STATE_DEFERRED,
 } from "./constants.ts";
-import {
-  offerSessionLogs,
-  withBoardApplyReads,
-  type BoardOfferLog,
-  type BoardPointedLog,
-} from "./board-candidates-operation.ts";
+import { offerSessionLogs, withBoardApplyReads } from "./board-candidates-operation.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
 // The board's dream work operations are registered for the pass that applies their answers.
 import "./dream-operations.ts";
@@ -106,7 +97,6 @@ import { expireInbox } from "./expire.ts";
 import { quietQuestionOpen } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { checkCaptureQuote } from "./intake.ts";
-import type { SourceTurn } from "./provenance.ts";
 import { boardCaptureOn, boardHeld, boardShardsUnread, configuredBoardStore } from "./read.ts";
 import { readScanLedger } from "./scan-ledger.ts";
 import { boardTitleLine, type SessionBoard } from "./session-block.ts";

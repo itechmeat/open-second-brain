@@ -11,7 +11,7 @@
  * informational there (it never changes precedence).
  */
 
-import type { DecisionModelUse, DecisionResponse } from "../decision-model/contract.ts";
+import type { DecisionResponse } from "../decision-model/contract.ts";
 import { TOPIC_USE_QUESTION_VERSION, type TopicUse } from "../decision-model/questions-topics.ts";
 
 /**

@@ -53,6 +53,11 @@ export interface QuietPrompt {
   readonly days: number;
 }
 
+/**
+ * Why the records no topic holds got no topic this pass: the counts a
+ * person needs to tell a threshold not yet reached from records held
+ * back, without reading the store.
+ */
 export interface TopicShortfall {
   /** Records no topic holds, none ever held and no route took. */
   readonly free: number;

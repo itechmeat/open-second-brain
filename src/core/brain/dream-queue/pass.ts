@@ -11,18 +11,12 @@
 
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../dream-owner/fold.ts";
-import type {
-  ClosedQuestionsRun,
-  DreamOptions,
-  DreamRunSummary,
-  DreamWarning,
-} from "../dream-types.ts";
+import type { DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
-import { applyAccepted, dreamQueueForPass, readDreamWork, type DreamQueue } from "./queue.ts";
+import { applyAccepted, dreamQueueForPass, readDreamWork } from "./queue.ts";
 import { produceRollupWork } from "./rollup-work.ts";
 
 export type { DreamQueuePass } from "../dream-types.ts";
-import type { DreamQueuePass } from "../dream-types.ts";
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);

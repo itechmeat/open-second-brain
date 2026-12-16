@@ -76,11 +76,7 @@ import { planTopics } from "./plan.ts";
 import type {
   CreatedTopic,
   MergeProposal,
-  QuietPrompt,
   RoutedRecord,
-  SplitProposal,
-  TopicJudgment,
-  TopicPlanningError,
   TopicPlanningReport,
   TopicShortfall,
 } from "../dream/topic-plan-types.ts";
@@ -99,7 +95,6 @@ import {
   emptyTopicVerdicts,
   legacyTopicGroupKey,
   topicGroupKey,
-  type TopicVerdictBody,
   type TopicVerdicts,
 } from "./verdicts.ts";
 import {
