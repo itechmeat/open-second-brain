@@ -215,6 +215,7 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/brain/portability",
   "core/topics",
   "core/commitments",
+  "core/board",
   "core/pulse",
   "core/surface",
   "core/upkeep",
