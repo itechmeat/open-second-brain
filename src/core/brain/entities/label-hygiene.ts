@@ -16,7 +16,7 @@
 
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { entityPagesPrivate } from "./page-privacy.ts";
-import { discoverConfig } from "../../config.ts";
+import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
@@ -47,12 +47,15 @@ export const ENTITY_LABEL_DENYLIST_ENV_KEY = "OPEN_SECOND_BRAIN_ENTITIES_LABEL_D
  * post-`normalizeEntityName`, so the returned set holds normalised forms.
  * Empty / absent yields an empty set - the default is no name-based rejection.
  */
-export function resolveEntityLabelDenylist(configPath?: string): ReadonlySet<string> {
-  const env = process.env[ENTITY_LABEL_DENYLIST_ENV_KEY];
+export function resolveEntityLabelDenylist(
+  source: PlatformDirsEnv,
+  configPath?: string,
+): ReadonlySet<string> {
+  const env = source.env[ENTITY_LABEL_DENYLIST_ENV_KEY];
   const raw =
     env !== undefined && env !== ""
       ? env
-      : discoverConfig(configPath).data[ENTITY_LABEL_DENYLIST_CONFIG_KEY];
+      : pluginConfigData(source, configPath)[ENTITY_LABEL_DENYLIST_CONFIG_KEY];
   const out = new Set<string>();
   if (!raw) return out;
   for (const part of raw.split(",")) {
@@ -136,9 +139,14 @@ function inboundReferenceIndex(index: EntityIndex): Map<string, string[]> {
  */
 export function findMalformedEntityLabels(
   vault: string,
-  opts: { readonly denylist?: ReadonlySet<string>; readonly configPath?: string } = {},
+  opts: {
+    readonly platformDirsEnv: PlatformDirsEnv;
+    readonly denylist?: ReadonlySet<string>;
+    readonly configPath?: string;
+  },
 ): MalformedEntityLabel[] {
-  const denylist = opts.denylist ?? resolveEntityLabelDenylist(opts.configPath);
+  const denylist =
+    opts.denylist ?? resolveEntityLabelDenylist(opts.platformDirsEnv, opts.configPath);
   const lexicon = resolveEntityLexicon(vault);
   const index = buildEntityIndex(vault);
   const inbound = inboundReferenceIndex(index);
@@ -175,6 +183,8 @@ export interface PruneEntityLabelsOptions {
   readonly includeAdvisory?: boolean;
   /** Injected clock for a deterministic snapshot run id. */
   readonly now?: Date;
+  /** Platform directories of the host, for the default denylist resolution. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly configPath?: string;
   readonly denylist?: ReadonlySet<string>;
   /** The destructive-snapshot gate (required; see `EntityDestructiveSnapshot`). */
@@ -270,8 +280,12 @@ export function pruneEntityLabels(
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // Unconfirmed runs only list candidates, so they stay ungated.
   if (opts.confirm === true) assertLaneWrite(vault);
-  const denylist = opts.denylist ?? resolveEntityLabelDenylist(opts.configPath);
-  const findings = findMalformedEntityLabels(vault, { denylist });
+  const denylist =
+    opts.denylist ?? resolveEntityLabelDenylist(opts.platformDirsEnv, opts.configPath);
+  const findings = findMalformedEntityLabels(vault, {
+    platformDirsEnv: opts.platformDirsEnv,
+    denylist,
+  });
   const candidates = opts.includeAdvisory === true ? findings : findings.filter((f) => !f.advisory);
   const advisorySkipped = findings.length - candidates.length;
 

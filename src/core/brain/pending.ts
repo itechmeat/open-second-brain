@@ -28,6 +28,7 @@
  * the engine.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { brainDirsForWrite } from "./paths.ts";
 import { writeSignal, type WriteSignalInput } from "./signal.ts";
 import type { BrainSignal } from "./types.ts";
@@ -92,8 +93,15 @@ export interface StageResult {
  * the pending directory as the target so the staged document is byte-for-byte
  * identical to what the inbox would have received.
  */
-export function stagePendingSignal(vault: string, input: WriteSignalInput): StageResult {
-  const res = writeSignal(vault, input, { targetDir: brainDirsForWrite(vault).pending });
+export function stagePendingSignal(
+  vault: string,
+  input: WriteSignalInput,
+  platformDirsEnv: PlatformDirsEnv,
+): StageResult {
+  const res = writeSignal(vault, input, {
+    targetDir: brainDirsForWrite(vault).pending,
+    platformDirsEnv,
+  });
   return { id: res.id, path: res.path };
 }
 

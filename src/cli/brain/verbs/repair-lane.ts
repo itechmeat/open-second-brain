@@ -45,6 +45,7 @@
  * refusals are reported verbatim and never written.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   REPAIR_CONFIRM_PHRASE,
   RepairConfirmationError,
@@ -192,7 +193,10 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const asJson = flags["json"] === true;
   const apply = flags["apply"] === true;
-  const laneOptions = { includeInferred: flags["include-inferred"] === true };
+  const laneOptions = {
+    includeInferred: flags["include-inferred"] === true,
+    platformDirsEnv: processDirsEnv(),
+  };
 
   const refuse = (message: string, payload: Record<string, unknown> = {}): number => {
     if (asJson) {

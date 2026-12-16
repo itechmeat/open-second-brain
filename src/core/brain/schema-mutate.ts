@@ -137,6 +137,7 @@ export interface SchemaMutationHost {
   readonly refuseDocumentDeny: (
     vault: string,
     lane: ReviewLane,
+    platformDirsEnv: PlatformDirsEnv,
     subject: WriteSubject | undefined,
     opts: { readonly target: string; readonly now?: Date },
   ) => void;
@@ -281,10 +282,16 @@ export async function applySchemaMutations(
   // and an allow change nothing: no row, no stage, the apply proceeds
   // exactly as before. With no permissions document this is a no-op. The
   // dry-run preview below stays a read and stays ungated.
-  opts.host.refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.subject, {
-    target: BRAIN_CONFIG_TARGET,
-    ...(opts.now !== undefined ? { now: opts.now } : {}),
-  });
+  opts.host.refuseDocumentDeny(
+    vault,
+    REVIEW_LANE.ingest,
+    opts.host.platformDirsEnv(),
+    opts.subject,
+    {
+      target: BRAIN_CONFIG_TARGET,
+      ...(opts.now !== undefined ? { now: opts.now } : {}),
+    },
+  );
   const now = opts.now ?? new Date();
   if (storeOnly) {
     return await applySchemaMutationsToStore(vault, mutations, {

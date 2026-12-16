@@ -10,6 +10,7 @@
  * Retiring a missing / already-retired / non-signal id is a typed error.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,17 +35,21 @@ let vault: string;
 const NOW = new Date("2026-07-18T12:00:00Z");
 
 function seedSignal(slug: string, topic = slug): string {
-  const res = writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "claude-dev-agent",
-    principle: `https://${slug}.dev`,
-    created_at: NOW.toISOString(),
-    date: "2026-07-18",
-    slug,
-    source_type: "extracted",
-    dedup_hash: `hash-${slug}`,
-  });
+  const res = writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "claude-dev-agent",
+      principle: `https://${slug}.dev`,
+      created_at: NOW.toISOString(),
+      date: "2026-07-18",
+      slug,
+      source_type: "extracted",
+      dedup_hash: `hash-${slug}`,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return res.id;
 }
 

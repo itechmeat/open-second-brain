@@ -7,6 +7,7 @@
  * without waiting (the start never waits on the worker, by construction);
  * a fresh install starts nothing; a switched machine skips the step.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -104,15 +105,19 @@ beforeEach(() => {
   delete process.env["OPEN_SECOND_BRAIN_STORE_DUAL_WRITE"];
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath });
-  writeSignal(vault, {
-    topic: "legacy",
-    signal: "positive",
-    agent: "@a",
-    principle: "A legacy signal to migrate",
-    created_at: "2026-11-17T09:00:00.000Z",
-    date: "2026-11-17",
-    slug: "legacy-signal",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "legacy",
+      signal: "positive",
+      agent: "@a",
+      principle: "A legacy signal to migrate",
+      created_at: "2026-11-17T09:00:00.000Z",
+      date: "2026-11-17",
+      slug: "legacy-signal",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   lockPath = autoMigrationLockPath(vault);
   upgradeLockPath = selfHealUpgradeLockPath(vault);
 });

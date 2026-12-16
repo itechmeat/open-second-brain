@@ -4,6 +4,7 @@
  * devices share one store directory; a device's shards held aside stand
  * for records that have not synced yet.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -91,17 +92,21 @@ function ownedBrain(): DreamReplayFixture {
     ["alpha-one", "deps"],
     ["alpha-two", "packaging"],
   ] as const) {
-    writePreference(f.vault, {
-      slug,
-      topic,
-      principle: ALPHA,
-      created_at: at(0, 0),
-      unconfirmed_until: at(14, 0),
-      status: "confirmed",
-      confirmed_at: at(0, 0),
-      evidenced_by: [],
-      scope: "coding",
-    });
+    writePreference(
+      f.vault,
+      {
+        slug,
+        topic,
+        principle: ALPHA,
+        created_at: at(0, 0),
+        unconfirmed_until: at(14, 0),
+        status: "confirmed",
+        confirmed_at: at(0, 0),
+        evidenced_by: [],
+        scope: "coding",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   f.cover(dateOf(0));
   claimDreamOwner(openStore({ root: f.storeRoot, device: "dev-a" }), "claude", human);
@@ -111,7 +116,7 @@ function ownedBrain(): DreamReplayFixture {
   } catch {
     // first look: unsettled
   }
-  dream(f.vault, { now: end(5) });
+  dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(5) });
   asDevice(f, "dev-b", () => switchDevice(f.storeRoot, "dev-b"));
   return f;
 }
@@ -153,7 +158,9 @@ describe("dream replay: an owner transfer", () => {
     transfer(f);
     const aside = join(f.parent, "unsynced");
     moveReplayShards(f.storeRoot, aside);
-    const summary = asDevice(f, "dev-b", () => dream(f.vault, { now: end(7) }));
+    const summary = asDevice(f, "dev-b", () =>
+      dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(7) }),
+    );
     expect(summary.windows?.outcome).toBe("waiting-for-sync");
     expect(summary.warnings.map((w) => w.code)).toContain("dream-replay-waiting-sync");
     expect(windowsBy(f, "dev-b")).toEqual([]);
@@ -161,7 +168,7 @@ describe("dream replay: an owner transfer", () => {
     expect(status.available && status.waitingForSync).toBeTruthy();
     moveReplayShards(aside, f.storeRoot);
     // Synced: it starts at the next window and spends no allowance twice.
-    asDevice(f, "dev-b", () => dream(f.vault, { now: end(7) }));
+    asDevice(f, "dev-b", () => dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(7) }));
     expect(windowsBy(f, "dev-b")).toEqual([dateOf(6), dateOf(7)]);
     const ledgers = foldReplayLedgers(f.replayRecords());
     const spent = f.replayRecords().filter((r) => r.kind === "dream-cross-topic-spent");
@@ -185,7 +192,7 @@ describe("dream replay: an owner transfer", () => {
       } catch {
         // first look: unsettled
       }
-      dream(f.vault, { now: end(7) });
+      dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(7) });
     });
     expect(windowsBy(f, "dev-b")).toEqual([dateOf(6), dateOf(7)]);
   });
@@ -204,7 +211,7 @@ describe("dream replay: an owner transfer", () => {
       } catch {
         // first look: unsettled
       }
-      dream(f.vault, { now: end(3) });
+      dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     });
     moveReplayShards(aside, f.storeRoot);
     expect(f.replayState().lastCovered).toBe(dateOf(5));

@@ -5,6 +5,7 @@
  * writer reads nothing but the writer records.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { join } from "node:path";
@@ -160,13 +161,13 @@ describe("automatic view render", () => {
     const b = openStore({ root, device: "dev-b" });
     claimViewWriter(b, { agent: "t" });
     const vault = makeLegacyDreamVault(parent);
-    const summary = dream(vault);
+    const summary = dream(vault, { platformDirsEnv: processDirsEnv() });
     expect(summary.view).toEqual({
       status: "not-writer",
       summary: "this machine writes no view page; the view writer is dev-b",
       writer: "dev-b",
     });
-    expect(dream(vault, { dryRun: true }).view).toBeUndefined();
+    expect(dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true }).view).toBeUndefined();
   });
 });
 

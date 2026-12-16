@@ -8,6 +8,7 @@
  * zero writes.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -73,7 +74,10 @@ describe("runRepairLane ordering and gating", () => {
       candidate({ target: "Notes/cont.md", strength: IDENTITY_STRENGTH.sessionContinuity }),
       candidate({ target: "Notes/exp.md", strength: IDENTITY_STRENGTH.explicitReference }),
     ];
-    const report = runRepairLane(vault, candidates, { includeInferred: true });
+    const report = runRepairLane(vault, candidates, {
+      platformDirsEnv: processDirsEnv(),
+      includeInferred: true,
+    });
     const order = report.decisions.map((d) => d.strength);
     expect(order).toEqual([
       IDENTITY_STRENGTH.explicitReference,
@@ -89,7 +93,7 @@ describe("runRepairLane ordering and gating", () => {
     const report = runRepairLane(
       vault,
       [candidate({ confidence: REPAIR_CONFIDENCE_THRESHOLD - 0.01 })],
-      {},
+      { platformDirsEnv: processDirsEnv() },
     );
     expect(report.decisions[0]!.action).toBe("skip-threshold");
     expect(report.written).toBe(0);
@@ -99,9 +103,12 @@ describe("runRepairLane ordering and gating", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const inferred = candidate({ strength: IDENTITY_STRENGTH.inferred });
-    const off = runRepairLane(vault, [inferred], {});
+    const off = runRepairLane(vault, [inferred], { platformDirsEnv: processDirsEnv() });
     expect(off.decisions[0]!.action).toBe("skip-inferred");
-    const on = runRepairLane(vault, [inferred], { includeInferred: true });
+    const on = runRepairLane(vault, [inferred], {
+      platformDirsEnv: processDirsEnv(),
+      includeInferred: true,
+    });
     expect(on.decisions[0]!.action).toBe("write");
   });
 
@@ -112,7 +119,11 @@ describe("runRepairLane ordering and gating", () => {
       writeNote(`Notes/t${i}.md`, `T${i}`, "body");
       many.push(candidate({ target: `Notes/t${i}.md` }));
     }
-    const report = runRepairLane(vault, many, { apply: true, confirm: REPAIR_CONFIRM_PHRASE });
+    const report = runRepairLane(vault, many, {
+      platformDirsEnv: processDirsEnv(),
+      apply: true,
+      confirm: REPAIR_CONFIRM_PHRASE,
+    });
     expect(report.written).toBe(REPAIR_WRITE_CAP);
     expect(report.decisions.some((d) => d.action === "skip-cap")).toBe(true);
   });
@@ -124,6 +135,7 @@ describe("runRepairLane path and endpoint safety", () => {
     writeNote("Notes/b.md", "B", "body");
 
     const targetEscape = runRepairLane(vault, [candidate({ target: "../evil.md" })], {
+      platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
     });
@@ -131,6 +143,7 @@ describe("runRepairLane path and endpoint safety", () => {
     expect(targetEscape.written).toBe(0);
 
     const sourceEscape = runRepairLane(vault, [candidate({ source: "../evil.md" })], {
+      platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
     });
@@ -146,12 +159,20 @@ describe("runRepairLane path and endpoint safety", () => {
     writeNote("Notes/.md", "Blank", "body");
     const cand = candidate({ target: "Notes/.md" });
 
-    const first = runRepairLane(vault, [cand], { apply: true, confirm: REPAIR_CONFIRM_PHRASE });
+    const first = runRepairLane(vault, [cand], {
+      platformDirsEnv: processDirsEnv(),
+      apply: true,
+      confirm: REPAIR_CONFIRM_PHRASE,
+    });
     expect(first.decisions[0]!.action).toBe("skip-null-endpoint-key");
     expect(first.written).toBe(0);
     expect(noteBody("Notes/a.md")).not.toContain("[[");
 
-    const second = runRepairLane(vault, [cand], { apply: true, confirm: REPAIR_CONFIRM_PHRASE });
+    const second = runRepairLane(vault, [cand], {
+      platformDirsEnv: processDirsEnv(),
+      apply: true,
+      confirm: REPAIR_CONFIRM_PHRASE,
+    });
     expect(second.decisions[0]!.action).toBe("skip-null-endpoint-key");
     expect(second.written).toBe(0);
   });
@@ -162,7 +183,7 @@ describe("runRepairLane dry-run vs apply", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const before = noteBody("Notes/a.md");
-    const report = runRepairLane(vault, [candidate({})], {});
+    const report = runRepairLane(vault, [candidate({})], { platformDirsEnv: processDirsEnv() });
     expect(report.mode).toBe("dry-run");
     expect(report.decisions[0]!.action).toBe("write");
     expect(noteBody("Notes/a.md")).toBe(before);
@@ -171,9 +192,13 @@ describe("runRepairLane dry-run vs apply", () => {
   test("apply requires the exact confirmation phrase", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
-    expect(() => runRepairLane(vault, [candidate({})], { apply: true, confirm: "wrong" })).toThrow(
-      RepairConfirmationError,
-    );
+    expect(() =>
+      runRepairLane(vault, [candidate({})], {
+        platformDirsEnv: processDirsEnv(),
+        apply: true,
+        confirm: "wrong",
+      }),
+    ).toThrow(RepairConfirmationError);
     // Nothing was written on the refused apply.
     expect(noteBody("Notes/a.md")).not.toContain("[[");
   });
@@ -182,6 +207,7 @@ describe("runRepairLane dry-run vs apply", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const first = runRepairLane(vault, [candidate({})], {
+      platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
     });
@@ -190,6 +216,7 @@ describe("runRepairLane dry-run vs apply", () => {
     expect(noteBody("Notes/a.md")).toContain("Notes/b.md");
 
     const second = runRepairLane(vault, [candidate({})], {
+      platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
     });
@@ -205,7 +232,7 @@ describe("runRepairLane areaMembership tier (t_23bd347d)", () => {
     const report = runRepairLane(
       vault,
       [candidate({ strength: IDENTITY_STRENGTH.areaMembership, confidence: 1 })],
-      {},
+      { platformDirsEnv: processDirsEnv() },
     );
     expect(report.decisions[0]!.action).toBe("write");
   });
@@ -242,7 +269,10 @@ describe("runRepairLane collected refusals", () => {
   test("every refusal action rides verbatim, never re-decided, never counted as writes", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
-    const report = runRepairLane(vault, [candidate({})], { collectedRefusals: allRefusals });
+    const report = runRepairLane(vault, [candidate({})], {
+      platformDirsEnv: processDirsEnv(),
+      collectedRefusals: allRefusals,
+    });
     // Refusals ride AHEAD of the lane's own decisions: the strongest refusal,
     // not the lane's same-strength write, opens the report.
     expect(report.decisions[0]).toEqual(ambiguous);
@@ -257,6 +287,7 @@ describe("runRepairLane collected refusals", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const report = runRepairLane(vault, [candidate({})], {
+      platformDirsEnv: processDirsEnv(),
       writeCap: 1,
       collectedRefusals: allRefusals,
     });
@@ -274,7 +305,10 @@ describe("runRepairLane collected refusals", () => {
       ...candidate({ source: "Notes/a.md", target: "Notes/x.md", reason: "ambiguous: Alpha" }),
       action: "skip-ambiguous",
     };
-    const report = runRepairLane(vault, [], { collectedRefusals: [second, first] });
+    const report = runRepairLane(vault, [], {
+      platformDirsEnv: processDirsEnv(),
+      collectedRefusals: [second, first],
+    });
     expect(report.decisions.map((d) => d.source)).toEqual(["Notes/a.md", "Notes/z.md"]);
     expect(report.written).toBe(0);
   });

@@ -7,6 +7,7 @@
  * surface.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { resolveLinkOutputFormat, resolveTriggerCooldownDays } from "../../core/config.ts";
 import { buildMorningBrief } from "../../core/brain/morning-brief.ts";
 import {
@@ -559,6 +560,7 @@ export async function toolBrainOperatorSummary(
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
       // so it is the slow half of an operator summary on a large vault.
       dreamSummary = dream(ctx.vault, {
+        platformDirsEnv: processDirsEnv(),
         dryRun: true,
         // A dry run is still a full synchronous pass over the Brain tree,
         // so it is bounded on the same terms as `brain_dream` itself -
@@ -658,6 +660,7 @@ export async function toolBrainToday(
   // when the caller may read them, before the totals.
   const readable = readableAtContextReachOrUndefined(ctx);
   const dashboard = buildTodayDashboard(ctx.vault, {
+    platformDirsEnv: processDirsEnv(),
     now: new Date(),
     // The board section at local reach only (task-board WP11, design L4).
     board: contextReach(ctx) === TRANSPORT_REACH.local,

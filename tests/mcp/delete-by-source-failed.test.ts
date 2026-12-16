@@ -7,6 +7,7 @@
  * tool answer, the same list the CLI verb prints and exits 1 on.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,6 +55,7 @@ function fixture(reach?: TransportReach): Fixture {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
   return {

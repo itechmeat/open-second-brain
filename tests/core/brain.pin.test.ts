@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,16 +34,20 @@ afterEach(() => {
 });
 
 function makePref(slug: string, pinned: boolean): string {
-  const r = writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule for ${slug}`,
-    created_at: "2026-05-14T10:42:00Z",
-    unconfirmed_until: "2026-05-28T10:42:00Z",
-    status: "unconfirmed",
-    evidenced_by: [`[[sig-2026-05-13-${slug}]]`],
-    pinned,
-  });
+  const r = writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule for ${slug}`,
+      created_at: "2026-05-14T10:42:00Z",
+      unconfirmed_until: "2026-05-28T10:42:00Z",
+      status: "unconfirmed",
+      evidenced_by: [`[[sig-2026-05-13-${slug}]]`],
+      pinned,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return r.path;
 }
 

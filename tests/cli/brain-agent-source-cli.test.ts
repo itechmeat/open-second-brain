@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,55 +32,75 @@ afterEach(() => {
 const env = () => ({ OPEN_SECOND_BRAIN_CONFIG: configPath });
 
 function seedQueryVault(): void {
-  const sig = writeSignal(vault, {
-    topic: "agent-query",
-    signal: "positive",
-    agent: "claude",
-    principle: "Keep agent provenance queryable.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "agent-query",
-  });
-  writePreference(vault, {
-    slug: "agent-query",
-    topic: "agent-query",
-    principle: "Keep agent provenance queryable.",
-    created_at: "2026-05-22T10:00:00Z",
-    unconfirmed_until: "2026-06-05T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [`[[${sig.id}]]`],
-    confirmed_at: null,
-  });
+  const sig = writeSignal(
+    vault,
+    {
+      topic: "agent-query",
+      signal: "positive",
+      agent: "claude",
+      principle: "Keep agent provenance queryable.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "agent-query",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writePreference(
+    vault,
+    {
+      slug: "agent-query",
+      topic: "agent-query",
+      principle: "Keep agent provenance queryable.",
+      created_at: "2026-05-22T10:00:00Z",
+      unconfirmed_until: "2026-06-05T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [`[[${sig.id}]]`],
+      confirmed_at: null,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function seedDiffVault(): void {
-  writeSignal(vault, {
-    topic: "shared-topic",
-    signal: "positive",
-    agent: "claude",
-    principle: "Both agents know this topic.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "shared-claude",
-  });
-  writeSignal(vault, {
-    topic: "shared-topic",
-    signal: "positive",
-    agent: "codex",
-    principle: "Codex also knows this topic.",
-    created_at: "2026-05-21T10:00:00Z",
-    date: "2026-05-21",
-    slug: "shared-codex",
-  });
-  writeSignal(vault, {
-    topic: "codex-only",
-    signal: "negative",
-    agent: "codex",
-    principle: "Do not hardcode agent pairs.",
-    created_at: "2026-05-22T10:00:00Z",
-    date: "2026-05-22",
-    slug: "codex-only",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "shared-topic",
+      signal: "positive",
+      agent: "claude",
+      principle: "Both agents know this topic.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "shared-claude",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    vault,
+    {
+      topic: "shared-topic",
+      signal: "positive",
+      agent: "codex",
+      principle: "Codex also knows this topic.",
+      created_at: "2026-05-21T10:00:00Z",
+      date: "2026-05-21",
+      slug: "shared-codex",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    vault,
+    {
+      topic: "codex-only",
+      signal: "negative",
+      agent: "codex",
+      principle: "Do not hardcode agent pairs.",
+      created_at: "2026-05-22T10:00:00Z",
+      date: "2026-05-22",
+      slug: "codex-only",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("o2b brain agent-query", () => {

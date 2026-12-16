@@ -14,6 +14,7 @@
  * the pass, for a stored preference and for stored signals alike.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,16 +40,20 @@ afterEach(() => {
 
 /** A native preference whose stored scope (and scope tag) is then hand-set. */
 function storedPreference(scope: string, scopeTag: string): string {
-  const { path } = writePreference(vault, {
-    slug: "example-rule",
-    topic: "example-rule",
-    principle: "Use concise summaries.",
-    created_at: "2026-10-01T10:00:00Z",
-    unconfirmed_until: "2026-10-15T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [],
-    scope: "alpha",
-  });
+  const { path } = writePreference(
+    vault,
+    {
+      slug: "example-rule",
+      topic: "example-rule",
+      principle: "Use concise summaries.",
+      created_at: "2026-10-01T10:00:00Z",
+      unconfirmed_until: "2026-10-15T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [],
+      scope: "alpha",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   writeFileSync(
     path,
     readFileSync(path, "utf8")
@@ -63,7 +68,11 @@ function storedPreference(scope: string, scopeTag: string): string {
 }
 
 function refresh(): void {
-  dream(vault, { now: new Date("2026-10-02T12:00:00Z"), agentName: "csv-agent" });
+  dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-10-02T12:00:00Z"),
+    agentName: "csv-agent",
+  });
 }
 
 test.each([
@@ -97,16 +106,20 @@ test("stored signals with a legacy scope promote into a preference", () => {
   // Three same-sign signals on one topic is the promotion threshold; each
   // is written with a valid scope and then hand-set to the legacy value.
   for (const slug of ["a", "b", "c"]) {
-    const { path } = writeSignal(vault, {
-      topic: "tabs-rule",
-      signal: "positive",
-      agent: "csv-agent",
-      principle: "Indent source with tabs, not spaces",
-      created_at: "2026-10-01T09:00:00Z",
-      date: "2026-10-01",
-      slug,
-      scope: "frontend",
-    });
+    const { path } = writeSignal(
+      vault,
+      {
+        topic: "tabs-rule",
+        signal: "positive",
+        agent: "csv-agent",
+        principle: "Indent source with tabs, not spaces",
+        created_at: "2026-10-01T09:00:00Z",
+        date: "2026-10-01",
+        slug,
+        scope: "frontend",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     writeFileSync(
       path,
       readFileSync(path, "utf8")

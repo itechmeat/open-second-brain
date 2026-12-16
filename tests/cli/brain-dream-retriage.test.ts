@@ -28,6 +28,7 @@
  *      into a NaN that reports a phantom fold-set change.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,24 +67,28 @@ beforeEach(() => {
   setThreshold(null);
   for (const slug of [LOUD, ...QUIET]) {
     const loud = slug === LOUD;
-    writePreference(vault, {
-      slug,
-      topic: slug,
-      principle: `principle for ${slug}`,
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-08T00:00:00Z",
-      confirmed_at: "2026-01-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      applied_count: loud ? 8 : 0,
-      violated_count: 0,
-      // Both kinds carry recent evidence dates so the stale-no-evidence
-      // auto-retire never fires; the quiet ones differ only in having no
-      // applied/violated counters and no apply-evidence in the log, which
-      // is exactly what the gate reads.
-      last_evidence_at: "2026-05-30T00:00:00Z",
-      confidence_value: loud ? 0.8 : 0,
-    });
+    writePreference(
+      vault,
+      {
+        slug,
+        topic: slug,
+        principle: `principle for ${slug}`,
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-08T00:00:00Z",
+        confirmed_at: "2026-01-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        applied_count: loud ? 8 : 0,
+        violated_count: 0,
+        // Both kinds carry recent evidence dates so the stale-no-evidence
+        // auto-retire never fires; the quiet ones differ only in having no
+        // applied/violated counters and no apply-evidence in the log, which
+        // is exactly what the gate reads.
+        last_evidence_at: "2026-05-30T00:00:00Z",
+        confidence_value: loud ? 0.8 : 0,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   for (const day of ["2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30"]) {
     appendLogEvent(vault, {

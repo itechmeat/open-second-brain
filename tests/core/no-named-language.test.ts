@@ -644,14 +644,8 @@ const ALLOWED: ReadonlyArray<{
   {
     path: "src/core/search/chunker.ts",
     rule: "letter",
-    count: 9,
-    why: "UNSPACED_RE and the sentence ends and closers of the ideographic punctuation block: scripts a tokenizer reads close to one token per character are counted per character and cut at their own sentence ends; changing either changes every chunk and its stamp",
-  },
-  {
-    path: "src/core/search/chunker.ts",
-    rule: "naming",
     count: 8,
-    why: "UNSPACED_RE and the sentence ends and closers of the ideographic punctuation block: scripts a tokenizer reads close to one token per character are counted per character and cut at their own sentence ends; changing either changes every chunk and its stamp",
+    why: "the sentence ends and closers of the ideographic punctuation block: text in scripts a tokenizer reads close to one token per character is cut at its own sentence ends; changing them changes every chunk and its stamp",
   },
   {
     path: "src/core/search/dense-script-tokenizer.ts",
@@ -664,6 +658,18 @@ const ALLOWED: ReadonlyArray<{
     rule: "letter",
     count: 12,
     why: "DENSE_SCRIPT_RE: code point ranges whose queries the dense-script expansion already covers, so the trigram prefilter skips them; it follows the tokenizer above",
+  },
+  {
+    path: "src/core/text/chunk-tokens.ts",
+    rule: "letter",
+    count: 1,
+    why: "UNSPACED_RE, the chunker's token counter: scripts a tokenizer reads close to one token per character are counted per character; changing it changes every chunk and its stamp",
+  },
+  {
+    path: "src/core/text/chunk-tokens.ts",
+    rule: "naming",
+    count: 8,
+    why: "UNSPACED_RE, the chunker's token counter: scripts a tokenizer reads close to one token per character are counted per character; changing it changes every chunk and its stamp",
   },
   {
     path: "tests/core/search/recall-benchmark-zh.test.ts",

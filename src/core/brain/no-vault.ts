@@ -12,6 +12,15 @@ import { isAbsolute, win32 } from "node:path";
 import { vaultRelative } from "../path-safety.ts";
 import { noVaultRoot } from "../platform-dirs.ts";
 
+/**
+ * True for the three spellings of "no vault": `null` is handled by callers
+ * that accept it, a blank string names no tree, and the stand-in root the
+ * lane modules are handed names no tree either.
+ */
+export function isNoVaultPath(vault: string): boolean {
+  return vault.trim() === "" || vault === noVaultRoot();
+}
+
 /** Raised when a legacy-tree branch is reached with no vault. */
 export class LegacyTreeWithoutVaultError extends Error {
   constructor(site: string) {
@@ -25,10 +34,9 @@ export class LegacyTreeWithoutVaultError extends Error {
 
 /** `vault` for a legacy-tree branch; with no vault, a {@link LegacyTreeWithoutVaultError}. */
 export function legacyVaultOf(vault: string | null, site: string): string {
-  // No vault has three spellings: `null`, a blank string (every join under
-  // it is relative to the working directory) and the stand-in root the
-  // lane modules are handed (`laneVaultRoot(null)`). None names a tree.
-  if (vault === null || vault.trim() === "" || vault === noVaultRoot()) {
+  // No vault has three spellings (see isNoVaultPath); a blank string would
+  // make every join under it relative to the working directory.
+  if (vault === null || isNoVaultPath(vault)) {
     throw new LegacyTreeWithoutVaultError(site);
   }
   return vault;

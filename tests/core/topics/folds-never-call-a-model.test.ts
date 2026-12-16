@@ -153,8 +153,10 @@ describe("folds never call a model", () => {
       readPinnedContext(vault);
       reviewTopics(fold, AUTO_NOW, 30);
       buildPages(store, read);
-      expect(dream(vault).topics?.report.status).toBe("waiting-for-claim");
-      const second = dream(vault);
+      expect(dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report.status).toBe(
+        "waiting-for-claim",
+      );
+      const second = dream(vault, { platformDirsEnv: processDirsEnv() });
       expect(["planned", "not-writer", "no-writer"]).toContain(
         second.topics?.report.status ?? "none",
       );

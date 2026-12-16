@@ -9,6 +9,7 @@
  */
 
 import { BAND_RANK, computeConfidence, rebandConfidence } from "./confidence.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -214,6 +215,7 @@ export function planRefresh(
   now: Date,
   plan: PlanState,
   windowEvidence: WindowEvidence,
+  platformDirsEnv: PlatformDirsEnv,
   /** Called before each preference (the pass's safeguard); planning writes nothing. */
   checkpoint: () => void = () => {},
 ): RefreshResult {
@@ -446,29 +448,33 @@ export function planRefresh(
         sinceIso: rec.pref.created_at,
       });
       if (
-        !wouldRewritePreference(vault, {
-          ...prospective,
-          // Same lenient scope tags the write loop renders with.
-          lenientScopeTags: true,
-          recentApplied: ev2.applied,
-          recentViolated: ev2.violated,
-          // v0.12.0 Brain Integrity Suite: feed the existing
-          // _revision and _content_hash into the pre-flight render
-          // so the byte comparison matches the writePreferenceTxn
-          // no-op semantic. Otherwise a refreshed pref written by a
-          // prior pass (with _revision: N stamped) would look like
-          // "needs rewrite" against a prospective render that omits
-          // those fields, flipping changed=false runs into spurious
-          // updates.
-          // parsePreference defaults absent _revision to 0; treat 0
-          // the same as "absent" for the pre-flight render so the
-          // bytes-compare matches existing legacy starter files that
-          // never had the field on disk.
-          ...(rec.pref.revision !== undefined && rec.pref.revision > 0
-            ? { revision: rec.pref.revision }
-            : {}),
-          ...(rec.pref.content_hash !== undefined ? { content_hash: rec.pref.content_hash } : {}),
-        })
+        !wouldRewritePreference(
+          vault,
+          {
+            ...prospective,
+            // Same lenient scope tags the write loop renders with.
+            lenientScopeTags: true,
+            recentApplied: ev2.applied,
+            recentViolated: ev2.violated,
+            // v0.12.0 Brain Integrity Suite: feed the existing
+            // _revision and _content_hash into the pre-flight render
+            // so the byte comparison matches the writePreferenceTxn
+            // no-op semantic. Otherwise a refreshed pref written by a
+            // prior pass (with _revision: N stamped) would look like
+            // "needs rewrite" against a prospective render that omits
+            // those fields, flipping changed=false runs into spurious
+            // updates.
+            // parsePreference defaults absent _revision to 0; treat 0
+            // the same as "absent" for the pre-flight render so the
+            // bytes-compare matches existing legacy starter files that
+            // never had the field on disk.
+            ...(rec.pref.revision !== undefined && rec.pref.revision > 0
+              ? { revision: rec.pref.revision }
+              : {}),
+            ...(rec.pref.content_hash !== undefined ? { content_hash: rec.pref.content_hash } : {}),
+          },
+          platformDirsEnv,
+        )
       ) {
         // Counters and body both unchanged — true no-op for this pref.
         continue;

@@ -23,6 +23,7 @@
  *     one-time mass reprocess is owed.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import * as fsNamespace from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, appendFileSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -114,6 +115,7 @@ describe("ingestSource watermark stamping", () => {
     const res = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.extractionDelta).toBeUndefined();
 
@@ -137,6 +139,7 @@ describe("ingestSource watermark stamping", () => {
       res = ingestSource(vault, INPUT, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       });
     } finally {
       positionedReadTarget = undefined;
@@ -159,6 +162,7 @@ describe("ingestSource watermark stamping", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
 
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
@@ -173,6 +177,7 @@ describe("ingestSource watermark stamping", () => {
       res = ingestSource(vault, INPUT, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       });
     } finally {
       positionedReadTarget = undefined;
@@ -190,16 +195,19 @@ describe("ingestSource watermark stamping", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
     const second = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "four\n", "utf8");
     const third = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(second.extractionDelta).toEqual({ kind: "appended", fromByte: 8, toByte: 14 });
@@ -213,11 +221,13 @@ describe("ingestSource watermark stamping", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(14);
 
@@ -227,6 +237,7 @@ describe("ingestSource watermark stamping", () => {
     const res = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(res.extractionDelta).toBeUndefined();
@@ -240,12 +251,14 @@ describe("ingestSource watermark stamping", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "half a line", "utf8");
 
     const res = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.extractionDelta).toEqual({ kind: "appended", fromByte: 8, toByte: 8 });
     // The stamp covers exactly the announced prefix (review M15): the
@@ -266,6 +279,7 @@ describe("ingestSource watermark stamping", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(5);
 
@@ -273,6 +287,7 @@ describe("ingestSource watermark stamping", () => {
     const second = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.extractionDelta).toEqual({ kind: "appended", fromByte: 5, toByte: 11 });
 
@@ -296,6 +311,7 @@ describe("ingestSource watermark stamping", () => {
     const third = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // The fragment rides the next delta instead of falling out of the
     // delta series for good.
@@ -316,6 +332,7 @@ describe("an appended tail longer than one read chunk", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // Distinct lines well past one 64 KiB read, ending in a fragment, so
     // the stamp's prefix digest is computed over a multi-chunk tail.
@@ -327,6 +344,7 @@ describe("an appended tail longer than one read chunk", () => {
     const res = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const prefix = `base\n${lines}`;
     expect(res.extractionDelta).toEqual({
@@ -348,6 +366,7 @@ describe("the watermark never moves the extraction contract", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // Byte-identical and contract-current: the planner plans nothing for it.
@@ -369,6 +388,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
 
@@ -397,6 +417,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(
       join(vault, SOURCE),
@@ -413,6 +434,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     const second = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // The pipeline itself names the over-cap append instead of answering
     // the same shape a rewrite gets (review L3): the whole appended range,
@@ -435,6 +457,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     // Bigger than the watermark, but the leading bytes no longer match the
     // recorded digest: the pipeline classifies this modified and reports no
@@ -447,6 +470,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     const second = ingestSource(vault, INPUT, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.extractionDelta).toBeUndefined();
   });
@@ -463,6 +487,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
       const first = ingestSource(vault, INPUT, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       });
 
       // The caller's reach predicate is asked about the summary page only
@@ -487,6 +512,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
           }
           return true;
         },
+        platformDirsEnv: processDirsEnv(),
       });
 
       expect(swapped).toBe(true);
@@ -507,6 +533,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
       const third = ingestSource(vault, INPUT, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       });
       expect(third.extractionDelta).toBeUndefined();
       expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(8);

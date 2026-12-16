@@ -9,6 +9,7 @@
  * before the parameter existed.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
@@ -118,6 +119,7 @@ function capture(
     writeApprovalEnabled: false,
     durabilityDenylist: [],
     ...(linkDerivedEntityIds !== undefined ? { linkDerivedEntityIds } : {}),
+    platformDirsEnv: processDirsEnv(),
   });
 }
 
@@ -223,6 +225,7 @@ describe("routeExtractedFacts link-derived attachment (F4/C2)", () => {
       writeApprovalEnabled: false,
       durabilityDenylist: [],
       linkDerivedEntityIds: ["ent-people-ada-lovelace"],
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result).toEqual({
       created: 0,

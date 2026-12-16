@@ -90,16 +90,12 @@ describe("the static census", () => {
     expect(writers.filter((file) => file !== "src/core/view/board-family.ts")).toEqual([]);
   });
 
-  test("board-names.ts is imported only by the vault guard, the intake, the family and the doctor's board check", () => {
+  test("board-names.ts is imported only by the family and the doctor's board check", () => {
     const importers = all.filter((file) =>
       importsOf(file).includes("src/core/view/board-names.ts"),
     );
     expect(importers).toEqual(
-      [
-        "src/core/brain/doctor/board-check.ts",
-        "src/core/view/board-family.ts",
-        "src/core/view/vault-guard.ts",
-      ].toSorted(),
+      ["src/core/brain/doctor/board-check.ts", "src/core/view/board-family.ts"].toSorted(),
     );
   });
 

@@ -15,6 +15,7 @@
  * aborts before any write, including the snapshot.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -134,6 +135,7 @@ describe("compactReceiptLedgers", () => {
   test("folds old records into one aggregate line per (kind, month), preserving the totals", () => {
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -189,6 +191,7 @@ describe("compactReceiptLedgers", () => {
     ].join("");
     writeShard(continuityLogDir(vault), "2026-08.jsonl", shard);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -224,6 +227,7 @@ describe("compactReceiptLedgers", () => {
     ].join("");
     writeShard(continuityLogDir(vault), "2026-08.jsonl", shard);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -253,6 +257,7 @@ describe("compactReceiptLedgers", () => {
       metricLine("storage_usage", "2026-07-06T00:00:00Z", { bytes: 6 }),
     ]);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -293,6 +298,7 @@ describe("compactReceiptLedgers", () => {
       `${malformed}\n`,
     ]);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -316,6 +322,7 @@ describe("compactReceiptLedgers", () => {
   test("a confirmed run takes one recovery point and appends the audit record exactly once", () => {
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -337,6 +344,7 @@ describe("compactReceiptLedgers", () => {
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     const before = digestVaultTree(vault);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -355,6 +363,7 @@ describe("compactReceiptLedgers", () => {
     const before = digestVaultTree(vault);
     expect(() =>
       compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -372,6 +381,7 @@ describe("compactReceiptLedgers", () => {
   test("a re-run over a compacted ledger folds nothing and writes nothing", () => {
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -382,6 +392,7 @@ describe("compactReceiptLedgers", () => {
     const after = digestVaultTree(vault);
     const audits = listContinuityRecords(vault, { kind: "receipt_compaction" }).length;
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -403,6 +414,7 @@ describe("compactReceiptLedgers", () => {
     // ledger shrink minus the recovery point's growth.
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -420,6 +432,7 @@ describe("compactReceiptLedgers", () => {
       continuityLine("recall_telemetry", "2026-07-10T12:00:00Z"),
     ]);
     const preview = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -446,6 +459,7 @@ describe("compactReceiptLedgers", () => {
     ]);
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -489,6 +503,7 @@ describe("compactReceiptLedgers", () => {
     );
     mkdirSync(continuityLogPath(vault, "2026-09"), { recursive: true });
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -531,6 +546,7 @@ describe("compactReceiptLedgers", () => {
     writeShard(continuityLogDir(vault), "2026-08.jsonl", lines);
     for (let run = 0; run < 2; run += 1) {
       const result = compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -561,6 +577,7 @@ describe("compactReceiptLedgers", () => {
       continuityLine("recall_telemetry", "2026-08-20T12:00:00Z", { note: "second" }),
     ]);
     const first = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -576,6 +593,7 @@ describe("compactReceiptLedgers", () => {
     });
     writeShard(continuityLogDir(vault), "2026-08.jsonl", compacted + reimported);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -615,6 +633,7 @@ describe("compactReceiptLedgers", () => {
       metricLine("storage_usage", "2026-08-05T00:00:00Z", { bytes: 11 }),
     ]);
     compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -628,6 +647,7 @@ describe("compactReceiptLedgers", () => {
       metricLine("storage_usage", "2026-08-03T00:00:00Z", { bytes: 12 }),
     ]);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -680,6 +700,7 @@ describe("compactReceiptLedgers", () => {
       expect(readFileSync(shardPath, "utf8")).not.toContain("2026-09-02");
       // And the fold engine reports the contention instead of rewriting.
       const result = compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -709,6 +730,7 @@ describe("compactReceiptLedgers", () => {
         continuityLine("recall_telemetry", "2026-07-20T12:00:00Z", { note: "local b" }),
       ]);
       const result = compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -731,6 +753,7 @@ describe("compactReceiptLedgers", () => {
       // A dry run refuses the same way, so a preview never promises a
       // peer's fold.
       const preview = compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -753,6 +776,7 @@ describe("compactReceiptLedgers", () => {
     // calls a no-op.
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -766,6 +790,7 @@ describe("compactReceiptLedgers", () => {
       continuityLine("recall_telemetry", "2026-07-20T12:00:00Z"),
     ]);
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -808,6 +833,7 @@ describe("compactReceiptLedgers", () => {
     ]);
     const before = readShard(continuityLogDir(vault), "2026-08.jsonl");
     const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,
@@ -835,6 +861,7 @@ describe("compactReceiptLedgers", () => {
       chmodSync(shardPath, 0o000);
       try {
         const result = compactReceiptLedgers(vault, {
+          platformDirsEnv: processDirsEnv(),
           resolveAgent: () => resolveAgentName(),
           refuseDocumentDeny,
           withDestructiveSnapshot,
@@ -858,6 +885,7 @@ describe("compactReceiptLedgers", () => {
   test("a shard ref that is not a valid shard name is refused before anything runs", () => {
     expect(() =>
       compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -878,6 +906,7 @@ describe("compactReceiptLedgers", () => {
     const before = readShard(continuityLogDir(vault), "2026-08.jsonl");
     expect(() =>
       compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,
@@ -907,15 +936,21 @@ describe("compactReceiptLedgers", () => {
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
     };
-    compactReceiptLedgers(vault, { ...input, dryRun: true });
+    compactReceiptLedgers(vault, { platformDirsEnv: processDirsEnv(), ...input, dryRun: true });
     expect(resolved).toBe(0);
-    compactReceiptLedgers(vault, { ...input, dryRun: false, expect: 2 });
+    compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
+      ...input,
+      dryRun: false,
+      expect: 2,
+    });
     expect(resolved).toBe(1);
   });
 
   test("an empty shard selection is a named caller error, never a silent full scan", () => {
     expect(() =>
       compactReceiptLedgers(vault, {
+        platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
         refuseDocumentDeny,
         withDestructiveSnapshot,

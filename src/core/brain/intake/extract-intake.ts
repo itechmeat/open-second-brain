@@ -114,6 +114,7 @@ import {
 import { readLaneFile, removeLanePage } from "../../store/lane-pages.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import { assertIntakePlanAtReach, type IntakeReachPlan } from "./intake-reach.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** One entity the agent extracted from a source. */
 export interface IntakeEntity {
@@ -180,6 +181,8 @@ export interface IntakeOptions {
    * throws.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
+  /** Platform directories of the host, for the entity denylist read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /** One created entity page this intake staged into review instead of publishing. */
@@ -417,6 +420,7 @@ function intakeReachPlan(
     relations: intake.relations ?? [],
     agent: opts.agent,
     now: opts.now,
+    platformDirsEnv: opts.platformDirsEnv,
     untrustedOrigin,
     stage: opts.disposition === "stage",
     bodyOnCreate: (name) =>
@@ -537,6 +541,7 @@ export function intakeExtraction(
         ...(laneAliases !== undefined ? { aliases: laneAliases } : {}),
         agent: opts.agent,
         now: opts.now,
+        platformDirsEnv: opts.platformDirsEnv,
         ...(entity.confidence !== undefined ? { confidence: entity.confidence } : {}),
         ...(bodyOnCreate !== undefined ? { bodyOnCreate } : {}),
         ...(untrustedOrigin ? { untrustedOrigin } : {}),

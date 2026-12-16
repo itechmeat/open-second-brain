@@ -206,6 +206,7 @@ describe("fact extraction at the live seam", () => {
       name: "techmeat",
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     await captureSessionLifecycleEvent(
       vault,

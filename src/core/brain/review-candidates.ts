@@ -13,6 +13,7 @@
  * `brain_dream` with `dry_run: true` directly.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelativeOf } from "./no-vault.ts";
 import { posix } from "node:path";
 
@@ -121,6 +122,8 @@ export interface ReviewCandidatesReport {
 }
 
 export interface BuildReviewCandidatesOptions {
+  /** Platform directories of the host, forwarded to the dream pass. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Wall clock for the underlying dream pass. */
   readonly now?: Date;
   /**
@@ -185,12 +188,13 @@ function listInboxSignalRefs(vault: string | null): Array<{ id: string; relPath:
 
 export async function buildReviewCandidates(
   vault: string | null,
-  opts: BuildReviewCandidatesOptions = {},
+  opts: BuildReviewCandidatesOptions,
 ): Promise<ReviewCandidatesReport> {
   const siblingsEnabled = opts.retireSiblingsEnabled ?? resolveNearDuplicateRetireSiblingsEnabled();
   let scannedPreferences: ReadonlyArray<PreferenceRecord> = [];
   const summary = dream(vault, {
     dryRun: true,
+    platformDirsEnv: opts.platformDirsEnv,
     retireSiblingsEnabled: siblingsEnabled,
     onScanPreferences: (preferences) => {
       scannedPreferences = preferences;

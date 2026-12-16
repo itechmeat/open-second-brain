@@ -20,6 +20,7 @@
  */
 
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { createHash, type Hash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 
@@ -181,6 +182,12 @@ export interface IngestSourceOptions {
    * written neutralized, and a misconfigured value throws.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
+  /**
+   * Platform directories of the host: they resolve the ingest lane's write
+   * disposition (the default config path and the plugin config) and are
+   * forwarded to the entity intake.
+   */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface IngestSourceResult {
@@ -327,6 +334,7 @@ export function ingestSource(
   input: IngestSourceInput,
   opts: IngestSourceOptions,
 ): IngestSourceResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "ingestSource");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   // Before anything is written: an id the checkpoint store cannot use is a
@@ -407,6 +415,7 @@ export function ingestSource(
   const decided = decideWriteDisposition(
     vault,
     REVIEW_LANE.ingest,
+    opts.platformDirsEnv,
     opts.subject ?? (opts.agent !== undefined ? { agent: opts.agent, via: "config" } : undefined),
     { target: summaryPath, ...(opts.now !== undefined ? { now: opts.now } : {}) },
   );
@@ -427,6 +436,7 @@ export function ingestSource(
     now: opts.now,
     provenance,
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(decided.verdict === "stage" ? { disposition: "stage" as const } : {}),
   });
@@ -450,6 +460,7 @@ export function ingestSource(
     now: opts.now,
     provenance,
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(disposition.verdict === "stage" ? { disposition: "stage" as const } : {}),
   });

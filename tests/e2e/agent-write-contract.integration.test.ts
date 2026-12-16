@@ -4,6 +4,7 @@
  * agent would drive it.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -130,21 +131,27 @@ test("backend registry renders a preference through the claude adapter", () => {
 
 test("shared namespace: signal and note mirror with attribution; primary always lands", () => {
   expect(
-    mirrorSignal(shared, vault, {
-      topic: "e2e-topic",
-      signal: "positive",
-      agent: "e2e-agent",
-      principle: "Mirrors carry origin.",
-      created_at: "2026-06-04T12:00:00Z",
-      date: "2026-06-04",
-      slug: "e2e-topic",
-    }).outcome,
+    mirrorSignal(
+      shared,
+      vault,
+      {
+        topic: "e2e-topic",
+        signal: "positive",
+        agent: "e2e-agent",
+        principle: "Mirrors carry origin.",
+        created_at: "2026-06-04T12:00:00Z",
+        date: "2026-06-04",
+        slug: "e2e-topic",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    ).outcome,
   ).toBe("ok");
   const inbox = readdirSync(join(shared, "Brain", "inbox")).filter((f) => f.endsWith(".md"));
   expect(inbox).toHaveLength(1);
   expect(parseSignal(join(shared, "Brain", "inbox", inbox[0]!)).agent).toBe("e2e-agent");
 
   const res = appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
     vault,
     text: "e2e milestone",
     agent: "e2e-agent",
@@ -159,6 +166,7 @@ test("shared namespace: signal and note mirror with attribution; primary always 
   rmSync(shared, { recursive: true, force: true });
   writeFileSync(shared, "not a directory");
   const degraded = appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
     vault,
     text: "after breakage",
     agent: "e2e-agent",

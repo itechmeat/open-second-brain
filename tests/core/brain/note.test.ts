@@ -6,6 +6,7 @@
  * and the new `o2b brain note` CLI verb delegate to.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,6 +35,7 @@ describe("appendBrainNote", () => {
   test("writes a one-line note to today's log under kind=note", () => {
     const now = new Date("2026-05-20T12:34:56Z");
     const res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault,
       text: "released v0.10.10",
       agent: "tester",
@@ -51,6 +53,7 @@ describe("appendBrainNote", () => {
 
   test("collapses multi-line text to one space-joined line", () => {
     const res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault,
       text: "line one\nline two\r\nline three",
       agent: "tester",
@@ -62,6 +65,7 @@ describe("appendBrainNote", () => {
 
   test("writes a sidecar JSONL line alongside the markdown", () => {
     const res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault,
       text: "release shipped",
       agent: "tester",
@@ -74,19 +78,32 @@ describe("appendBrainNote", () => {
   });
 
   test("rejects whitespace-only text", () => {
-    expect(() => appendBrainNote({ vault, text: "   ", agent: "tester", now: new Date() })).toThrow(
-      /text is required/,
-    );
+    expect(() =>
+      appendBrainNote({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        text: "   ",
+        agent: "tester",
+        now: new Date(),
+      }),
+    ).toThrow(/text is required/);
   });
 
   test("rejects text that becomes empty after sanitising", () => {
     expect(() =>
-      appendBrainNote({ vault, text: "\n\t  \n", agent: "tester", now: new Date() }),
+      appendBrainNote({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        text: "\n\t  \n",
+        agent: "tester",
+        now: new Date(),
+      }),
     ).toThrow(/text is required/);
   });
 
   test("explicit agent overrides the resolver default", () => {
     const res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault,
       text: "explicit agent path",
       agent: "explicit-name",

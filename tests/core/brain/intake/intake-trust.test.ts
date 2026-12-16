@@ -17,6 +17,7 @@
  * returns the untrusted-source verdict.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -179,6 +180,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
+      platformDirsEnv: processDirsEnv(),
     });
     const entity = getEntity(vault, { category: "concept", query: "Restaking" })!;
     expect(readFileSync(entity.path, "utf8")).toBe(GOLDEN_TRUSTED_ENTITY_PAGE);
@@ -193,6 +195,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.trust).toBe(INTAKE_TRUST.trusted);
   });
@@ -205,6 +208,7 @@ describe("intakeExtraction - the untrusted path", () => {
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(UNTRUSTED_SOURCE),
+      platformDirsEnv: processDirsEnv(),
     });
   }
 
@@ -244,6 +248,7 @@ describe("intakeExtraction - the untrusted path", () => {
       agent: "ingest-agent",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
+      platformDirsEnv: processDirsEnv(),
     });
     const entity = getEntity(vault, { category: "concept", query: "Restaking" })!;
     const [meta] = parseFrontmatter(entity.path);
@@ -257,6 +262,7 @@ describe("intakeExtraction - the untrusted path", () => {
       agent: "operator",
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
+      platformDirsEnv: processDirsEnv(),
     });
     untrustedIntake();
     const entity = getEntity(vault, { category: "concept", query: "Restaking" });
@@ -279,6 +285,7 @@ describe("ingestSource derives trust from the source identity", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     expect(readFileSync(join(vault, res.summaryPath), "utf8")).toBe(GOLDEN_TRUSTED_SUMMARY_PAGE);
@@ -293,6 +300,7 @@ describe("ingestSource derives trust from the source identity", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
@@ -314,6 +322,7 @@ describe("ingestSource derives trust from the source identity", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const scraped = ingestSource(
@@ -327,6 +336,7 @@ describe("ingestSource derives trust from the source identity", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const [localMeta] = parseFrontmatter(join(vault, local.summaryPath));
@@ -356,6 +366,7 @@ describe("intakeExtraction with a reach predicate", () => {
         asked.push(rel);
         return hide(rel);
       },
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.trust).toBe(INTAKE_TRUST.untrusted);
     expect(asked).toEqual([TRUSTED_SOURCE]);
@@ -374,6 +385,7 @@ describe("intakeExtraction with a reach predicate", () => {
         premises: [],
       },
       readable: hide,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.trust).toBe(INTAKE_TRUST.untrusted);
   });
@@ -386,6 +398,7 @@ describe("intakeExtraction with a reach predicate", () => {
       now: NOW,
       provenance: provenanceCiting(TRUSTED_SOURCE),
       readable: () => true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.trust).toBe(INTAKE_TRUST.trusted);
   });

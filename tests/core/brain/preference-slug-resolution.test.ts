@@ -8,6 +8,7 @@
  * all answer as an absent rule.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -31,16 +32,20 @@ afterEach(() => {
 
 /** A rule for `topic` under the slug an older release gave it (`release`). */
 function storeOldRule(vault: string | null, topic = TOPIC) {
-  return writePreference(vault, {
-    slug: "release",
-    topic,
-    principle: "Ship the release notes with every tag.",
-    created_at: "2026-11-01T00:00:00Z",
-    unconfirmed_until: "2026-11-02T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-11-02T00:00:00Z",
-    evidenced_by: ["[[sig-x]]"],
-  });
+  return writePreference(
+    vault,
+    {
+      slug: "release",
+      topic,
+      principle: "Ship the release notes with every tag.",
+      created_at: "2026-11-01T00:00:00Z",
+      unconfirmed_until: "2026-11-02T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-11-02T00:00:00Z",
+      evidenced_by: ["[[sig-x]]"],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** The vault a setup's writers and lookups take: none on a vaultless machine. */

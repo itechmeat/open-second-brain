@@ -99,7 +99,7 @@ describe("a page filed under the id of the file beside it", () => {
     lane = makeLaneEnv("store");
     const { vault } = lane;
     imported(lane, "y.yaml", "Brain/entities/y.yaml.md", { kind: "note" }, "Only a page.\n");
-    dream(vault, { now: new Date("2026-11-15T12:00:00Z") });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-11-15T12:00:00Z") });
     expect(readLanePage(vault, join(vault, "Brain", "entities", "y.yaml.md"))?.body).toBe(
       "Only a page.\n",
     );

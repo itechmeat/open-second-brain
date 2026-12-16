@@ -61,13 +61,15 @@ export function buildLaneTasks(
 
 export function prepareClosedQuestions(
   vault: string | null,
-  options: Omit<decide.PrepareClosedQuestionsOptions, "o2bCommand"> & {
+  options: Omit<decide.PrepareClosedQuestionsOptions, "o2bCommand" | "boardHost"> & {
     o2bCommand?: decide.PrepareClosedQuestionsOptions["o2bCommand"];
+    boardHost?: decide.PrepareClosedQuestionsOptions["boardHost"];
   },
 ): Promise<Awaited<ReturnType<typeof decide.prepareClosedQuestions>>> {
   return decide.prepareClosedQuestions(vault, {
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
+    boardHost: options.boardHost ?? BOARD_HOST,
   });
 }
 

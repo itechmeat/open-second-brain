@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,19 +30,23 @@ afterEach(() => {
 
 describe("buildRetentionReview", () => {
   test("recommends keep/prune without mutating artifacts", () => {
-    writePreference(vault, {
-      slug: "useful-rule",
-      topic: "useful-rule",
-      principle: "keep useful retired rules visible",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      confirmed_at: "2026-05-08T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-05-20T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "useful-rule",
+        topic: "useful-rule",
+        principle: "keep useful retired rules visible",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        confirmed_at: "2026-05-08T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-05-20T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const retired = moveToRetired(
       vault,
       preferencePath(vault, "useful-rule"),
@@ -54,15 +59,19 @@ describe("buildRetentionReview", () => {
       },
     );
 
-    writeSignal(vault, {
-      topic: "discarded-signal",
-      signal: "negative",
-      agent: "test",
-      principle: "old one-off signal",
-      created_at: "2026-04-01T00:00:00Z",
-      date: "2026-04-01",
-      slug: "discarded-signal",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "discarded-signal",
+        signal: "negative",
+        agent: "test",
+        principle: "old one-off signal",
+        created_at: "2026-04-01T00:00:00Z",
+        date: "2026-04-01",
+        slug: "discarded-signal",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const activeSignal = signalPath(vault, "2026-04-01", "discarded-signal");
     const processedSignal = processedSignalPath(vault, "2026-04-01", "discarded-signal");
     renameSync(activeSignal, processedSignal);

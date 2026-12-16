@@ -9,6 +9,7 @@
  * across its items instead of answering the first free id twice.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { assertUpsertsAtReach, upsertEntity } from "../../src/core/brain/entities/registry.ts";
@@ -25,7 +26,13 @@ afterEach(() => {
   for (const lane of lanes.splice(0)) lane.cleanup();
 });
 
-const input = (name: string) => ({ category: "people", name, agent: AGENT, now: NOW });
+const input = (name: string) => ({
+  platformDirsEnv: processDirsEnv(),
+  category: "people",
+  name,
+  agent: AGENT,
+  now: NOW,
+});
 
 describe("the create paths of a batch of entity upserts", () => {
   for (const [label, names] of [

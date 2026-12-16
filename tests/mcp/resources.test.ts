@@ -10,6 +10,7 @@
  *     unknown URIs / missing files / malformed slug-or-date arguments.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -177,20 +178,24 @@ describe("MCP resources — capabilities and discovery", () => {
 
 describe("MCP resources — read o2b://preferences/active", () => {
   test("returns the active.md body", async () => {
-    writePreference(vault, {
-      slug: "rule-a",
-      topic: "rule-a",
-      principle: "Be tidy",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 5,
-      violated_count: 0,
-      last_evidence_at: "2026-05-09T00:00:00Z",
-      confidence: "medium",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "rule-a",
+        topic: "rule-a",
+        principle: "Be tidy",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 5,
+        violated_count: 0,
+        last_evidence_at: "2026-05-09T00:00:00Z",
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     regenerateActive(vault, { now: new Date("2026-05-15T10:00:00Z") });
 
     const server = makeServer();
@@ -207,20 +212,24 @@ describe("MCP resources — read o2b://preferences/active", () => {
   test("regenerates active.md on demand when missing", async () => {
     // Fresh vault with prefs but no dream → active.md does not exist
     // yet. The first read should produce it.
-    writePreference(vault, {
-      slug: "rule-b",
-      topic: "rule-b",
-      principle: "Stay calm",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      violated_count: 0,
-      last_evidence_at: "2026-05-09T00:00:00Z",
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "rule-b",
+        topic: "rule-b",
+        principle: "Stay calm",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        violated_count: 0,
+        last_evidence_at: "2026-05-09T00:00:00Z",
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const server = makeServer();
     await initialize(server);
@@ -298,20 +307,24 @@ describe("MCP resources — read o2b://digest/latest", () => {
 
 describe("MCP resources — read o2b://preference/{id}", () => {
   test("returns the active pref body, accepting bare slug or prefixed id", async () => {
-    writePreference(vault, {
-      slug: "named-rule",
-      topic: "named-rule",
-      principle: "Body",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-09T00:00:00Z",
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "named-rule",
+        topic: "named-rule",
+        principle: "Body",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-09T00:00:00Z",
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const server = makeServer();
     await initialize(server);
     const slug = await read(server, "o2b://preference/named-rule");
@@ -376,16 +389,20 @@ Body.
 describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://topic/{slug}", () => {
   test("a rule-topic slug shaped like a topic id still answers through the old name", async () => {
     const slug = "01KA0000000000000000000000";
-    writeSignal(vault, {
-      topic: slug,
-      signal: "positive",
-      agent: "claude",
-      principle: "Keep ids short",
-      created_at: "2026-05-14T10:00:00Z",
-      date: "2026-05-14",
-      slug: "ulid-like",
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: slug,
+        signal: "positive",
+        agent: "claude",
+        principle: "Keep ids short",
+        created_at: "2026-05-14T10:00:00Z",
+        date: "2026-05-14",
+        slug: "ulid-like",
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const server = makeServer();
     await initialize(server);
     const r = await read(server, `o2b://topic/${slug}`);
@@ -393,25 +410,33 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
   });
 
   test("returns a markdown summary of signals + current preference", async () => {
-    writeSignal(vault, {
-      topic: "tidy",
-      signal: "negative",
-      agent: "claude",
-      principle: "Be tidy",
-      created_at: "2026-05-14T10:00:00Z",
-      date: "2026-05-14",
-      slug: "first",
-      scope: "writing",
-    });
-    writePreference(vault, {
-      slug: "tidy",
-      topic: "tidy",
-      principle: "Be tidy",
-      created_at: "2026-05-14T11:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-2026-05-14-first]]"],
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "tidy",
+        signal: "negative",
+        agent: "claude",
+        principle: "Be tidy",
+        created_at: "2026-05-14T10:00:00Z",
+        date: "2026-05-14",
+        slug: "first",
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "tidy",
+        topic: "tidy",
+        principle: "Be tidy",
+        created_at: "2026-05-14T11:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-2026-05-14-first]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const server = makeServer();
     await initialize(server);
     const r = await read(server, "o2b://rule-topic/tidy");
@@ -460,17 +485,21 @@ describe("MCP resources — read o2b://log/{date}", () => {
 
 describe("MCP resources — read o2b://status", () => {
   test("returns markdown with counts and activity sections", async () => {
-    writePreference(vault, {
-      slug: "alpha",
-      topic: "alpha",
-      principle: "Rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "alpha",
+        topic: "alpha",
+        principle: "Rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const server = makeServer();
     await initialize(server);
@@ -526,28 +555,36 @@ describe("MCP resources — read o2b://status", () => {
 
 describe("MCP resources — read o2b://backlinks/{id}", () => {
   test("renders count + grouped sources for a referenced pref", async () => {
-    writePreference(vault, {
-      slug: "target",
-      topic: "t",
-      principle: "Target rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1,
-    });
-    writePreference(vault, {
-      slug: "source",
-      topic: "s",
-      principle: "Source rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: ["[[pref-target]]"],
-      applied_count: 1,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "target",
+        topic: "t",
+        principle: "Target rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "source",
+        topic: "s",
+        principle: "Source rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: ["[[pref-target]]"],
+        applied_count: 1,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const server = makeServer();
     await initialize(server);

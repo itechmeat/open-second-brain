@@ -187,6 +187,7 @@ describe("buildLabelsReport", () => {
       pack: PACK,
       agent: "t",
       now,
+      platformDirsEnv: processDirsEnv(),
     });
     assignNoteLabel(vault, "notes/a.md", {
       dimension: "area",
@@ -194,6 +195,7 @@ describe("buildLabelsReport", () => {
       pack: PACK,
       agent: "t",
       now,
+      platformDirsEnv: processDirsEnv(),
     });
     const report = buildLabelsReport(vault);
     expect(report.suggestions).toBe(4);

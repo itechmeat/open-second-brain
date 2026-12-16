@@ -10,6 +10,7 @@
  * nothing.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -109,6 +110,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       const raw = readFileSync(join(vault, result.summaryPath), "utf8");
       // Every planted family escaped in the summary prose.
@@ -143,6 +145,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         });
         expect(staged.staged).toBe(true);
         const laneDir = join(vault, "Brain", "pending", "ingest");
@@ -166,6 +169,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         });
         expect(stagedBytes).toBe(readFileSync(join(publishVault, published.summaryPath), "utf8"));
         rmSync(cfg, { recursive: true, force: true });
@@ -189,6 +193,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       const rawBefore = readFileSync(join(vault, first.summaryPath), "utf8");
       // The second run arrives under the review lane: the page already
@@ -200,6 +205,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         });
         expect(second.created).toBe(false);
         expect(second.staged).toBeUndefined();
@@ -259,6 +265,7 @@ describe("ingestSource gate misconfiguration refuses before any write", () => {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
+          platformDirsEnv: processDirsEnv(),
         });
       }),
     ).toThrow(MarkdownNeutralizeModeError);
@@ -274,6 +281,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const body = pageBody(join(vault, result.summaryPath));
     expect(body).toContain("[[planted-note]]");
@@ -292,6 +300,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       const body = pageBody(join(vault, result.summaryPath));
       expect(body).toContain("[[planted-note]]");
@@ -308,6 +317,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       const body = pageBody(join(vault, result.summaryPath));
       // Neutralization keys off provenance, not content: a vault file the

@@ -18,6 +18,7 @@
  *     continuity record is written).
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -81,6 +82,7 @@ function seedContaminatedVault(): { signalId: string } {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 
@@ -96,43 +98,56 @@ function seedContaminatedVault(): { signalId: string } {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 
   // A signal that directly cites the contaminated source.
-  const sig = writeSignal(vault, {
-    topic: "bench",
-    signal: "positive",
-    agent: "tester",
-    principle: "Derived from the contaminated benchmark import.",
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug: "bench-derived",
-    source: [`[[${SOURCE}]]`],
-  });
+  const sig = writeSignal(
+    vault,
+    {
+      topic: "bench",
+      signal: "positive",
+      agent: "tester",
+      principle: "Derived from the contaminated benchmark import.",
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug: "bench-derived",
+      source: [`[[${SOURCE}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   // An unrelated signal citing the legit source.
-  writeSignal(vault, {
-    topic: "legit",
-    signal: "positive",
-    agent: "tester",
-    principle: "Derived from a legitimate note.",
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug: "legit-derived",
-    source: [`[[${OTHER_SOURCE}]]`],
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "legit",
+      signal: "positive",
+      agent: "tester",
+      principle: "Derived from a legitimate note.",
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug: "legit-derived",
+      source: [`[[${OTHER_SOURCE}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   // A preference folded from the contaminated signal (transitive).
-  writePreference(vault, {
-    slug: "bench-pref",
-    topic: "bench",
-    principle: "A preference folded from the contaminated signal.",
-    created_at: "2026-06-01T00:00:00Z",
-    unconfirmed_until: "2026-06-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [`[[${sig.id}]]`],
-  });
+  writePreference(
+    vault,
+    {
+      slug: "bench-pref",
+      topic: "bench",
+      principle: "A preference folded from the contaminated signal.",
+      created_at: "2026-06-01T00:00:00Z",
+      unconfirmed_until: "2026-06-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [`[[${sig.id}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   // A shared daily log that merely MENTIONS the source. Deleting the whole
   // log would destroy unrelated lines, so it must be reported, not removed.
@@ -175,7 +190,10 @@ describe("searchBySourceFile — exact source filter", () => {
 describe("deleteBySource — dry-run by default", () => {
   test("with no confirm, reports the blast radius and deletes nothing", () => {
     seedContaminatedVault();
-    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
 
     expect(plan.confirmed).toBe(false);
     expect(plan.deleted).toEqual([]);
@@ -204,7 +222,11 @@ describe("deleteBySource — dry-run by default", () => {
 describe("deleteBySource — confirmed cleanup", () => {
   test("confirm (no includeOriginals) removes derived + index, preserves originals", () => {
     seedContaminatedVault();
-    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+      now: NOW,
+    });
 
     expect(plan.confirmed).toBe(true);
     expect(plan.deleted.length).toBeGreaterThan(0);
@@ -234,6 +256,7 @@ describe("deleteBySource — confirmed cleanup", () => {
   test("confirm + includeOriginals also removes the original file", () => {
     seedContaminatedVault();
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
       now: NOW,
@@ -253,11 +276,13 @@ describe("deleteBySource — confirmed cleanup", () => {
   test("re-running a confirmed cleanup is a safe no-op (idempotent)", () => {
     seedContaminatedVault();
     deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
       now: NOW,
     });
     const second = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
       now: NOW,
@@ -274,11 +299,18 @@ describe("deleteBySource - D1 snapshot gate", () => {
     seedContaminatedVault();
 
     // Learn which derived files will be deleted before running.
-    const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
+    const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
     const derivedPaths = preview.derived.map((e) => e.path);
     expect(derivedPaths.length).toBeGreaterThan(0);
 
-    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+      now: NOW,
+    });
 
     // The plan carries the recovery point.
     expect(plan.snapshotRunId).not.toBeNull();
@@ -305,7 +337,10 @@ describe("deleteBySource - D1 snapshot gate", () => {
   test("dry-run takes NO snapshot", () => {
     seedContaminatedVault();
     const before = listSnapshots(vault).snapshots.length;
-    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
     expect(plan.snapshotRunId).toBeNull();
     expect(plan.snapshotPath).toBeNull();
     expect(listSnapshots(vault).snapshots.length).toBe(before);
@@ -315,6 +350,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
     // A pristine vault with no derived material for this source.
     const before = listSnapshots(vault).snapshots.length;
     const plan = deleteBySource(vault, "imports/does-not-exist.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
     });
@@ -328,10 +364,17 @@ describe("deleteBySource - D1 snapshot gate", () => {
 describe("deleteBySource — per-entry failure collection", () => {
   test("dry-run and clean confirmed runs report an empty failed array", () => {
     seedContaminatedVault();
-    const dry = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
+    const dry = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
     expect(dry.failed).toEqual([]);
 
-    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+      now: NOW,
+    });
     expect(plan.failed).toEqual([]);
     expect(plan.deleted.length).toBeGreaterThan(0);
   });
@@ -343,12 +386,16 @@ describe("deleteBySource — per-entry failure collection", () => {
     // Learn the derived entries first, then make one of them undeletable:
     // removing a file needs the write bit on its DIRECTORY, so a read-only
     // directory makes exactly that one removal fail.
-    const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
+    const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
     const blockedPath = preview.derived.find((e) => e.kind === "entity")!.path;
     const blockedDir = join(vault, dirname(blockedPath));
     chmodSync(blockedDir, 0o555);
     try {
       const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        platformDirsEnv: processDirsEnv(),
         confirm: true,
         now: NOW,
       });
@@ -393,6 +440,7 @@ describe("deleteBySource — per-entry failure collection", () => {
     chmodSync(originalsDir, 0o555);
     try {
       const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        platformDirsEnv: processDirsEnv(),
         confirm: true,
         includeOriginals: true,
         now: NOW,
@@ -407,7 +455,10 @@ describe("deleteBySource — per-entry failure collection", () => {
       expect(readManifest(vault).entries[SOURCE]).toBeDefined();
       // The derived pages are still gone - the entry keeps them from being
       // rebuilt, it does not bring them back.
-      const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { now: NOW });
+      const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+      });
       expect(preview.derived.every((e) => !existsSync(join(vault, e.path)))).toBe(true);
       // The audit says why the entry stayed.
       const audit = listContinuityRecords(vault, { kind: "source_invalidation" });
@@ -426,16 +477,20 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
     seedContaminatedVault();
 
     // A signal that derives from the OTHER (legit) source — foreign to SOURCE.
-    const foreign = writeSignal(vault, {
-      topic: "external",
-      signal: "positive",
-      agent: "tester",
-      principle: "Derived from a legitimate, unrelated source.",
-      created_at: "2026-06-01T00:00:00Z",
-      date: "2026-06-01",
-      slug: "external-derived",
-      source: [`[[${OTHER_SOURCE}]]`],
-    });
+    const foreign = writeSignal(
+      vault,
+      {
+        topic: "external",
+        signal: "positive",
+        agent: "tester",
+        principle: "Derived from a legitimate, unrelated source.",
+        created_at: "2026-06-01T00:00:00Z",
+        date: "2026-06-01",
+        slug: "external-derived",
+        source: [`[[${OTHER_SOURCE}]]`],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     // A shared preference whose evidence lives in the MANAGED `_evidenced_by`
     // key (points at the foreign signal), and whose body also mentions
@@ -448,7 +503,11 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
       "utf8",
     );
 
-    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+      now: NOW,
+    });
 
     const rel = "Brain/preferences/pref-shared-external.md";
     // It must be reported as a protected mention, not queued for deletion.

@@ -94,6 +94,7 @@ function commit(items: unknown[], now: Date, opts: { dedup?: Map<string, DedupIn
       durabilityDenylist: [],
       writeApprovalEnabled: false,
       ...(opts.dedup !== undefined ? { dedup: opts.dedup } : {}),
+      platformDirsEnv: processDirsEnv(),
     },
   );
 }

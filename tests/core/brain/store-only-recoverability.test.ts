@@ -6,6 +6,7 @@
  * caller renders as "this is reversible"): it names the store records as
  * not covered. An unswitched machine's verdict is unchanged.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +50,11 @@ test("a switched machine's recovery point does not claim the store records it la
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
-  const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
+  const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    platformDirsEnv: processDirsEnv(),
+    confirm: true,
+    now: NOW,
+  });
   expect(done.deleted).toEqual(["Brain/sources/leaked.md"]);
   expect(done.snapshotRunId).not.toBeNull();
   expect(done.recoverability.state).not.toBe("covered");
@@ -62,7 +67,11 @@ test("an unswitched machine's recovery point still covers the Brain tree", () =>
   bench = makeMigrationBench("o2b-recoverability-legacy-");
   const { vault } = bench;
   seed(vault);
-  const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, { confirm: true, now: NOW });
+  const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    platformDirsEnv: processDirsEnv(),
+    confirm: true,
+    now: NOW,
+  });
   expect(done.deleted).toEqual(["Brain/sources/leaked.md"]);
   expect(done.recoverability).toEqual({
     state: "covered",

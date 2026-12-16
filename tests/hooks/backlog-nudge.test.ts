@@ -13,6 +13,7 @@
  * stays byte-identical. Every path exits 0.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -120,6 +121,7 @@ async function seedBacklog(n: number): Promise<void> {
       agent: "tester",
       now: NOW,
       recall: true,
+      platformDirsEnv: processDirsEnv(),
     });
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
   }

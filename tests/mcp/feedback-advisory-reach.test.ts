@@ -11,6 +11,7 @@
  * count the withheld scope. The local control proves both are there.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,16 +44,20 @@ afterEach(() => {
 });
 
 function seedSignal(vault: string, slug: string, scope: string): string {
-  return writeSignal(vault, {
-    topic: slug,
-    signal: BRAIN_SIGNAL_SIGN.positive,
-    agent: "claude",
-    principle: `Signal ${slug}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    date: "2026-05-01",
-    slug,
-    scope,
-  }).path;
+  return writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: BRAIN_SIGNAL_SIGN.positive,
+      agent: "claude",
+      principle: `Signal ${slug}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      date: "2026-05-01",
+      slug,
+      scope,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
 }
 
 function reserveFile(abs: string): void {

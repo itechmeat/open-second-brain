@@ -20,6 +20,7 @@
  *      rather than being walked from a vault inside the planner.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -120,6 +121,7 @@ describe("the three note-producing lanes carry a manifest", () => {
       agent: "test",
       now: NOW,
       body: "Ada Lovelace worked on the analytical engine.",
+      platformDirsEnv: processDirsEnv(),
     });
     const report = diarize(vault, { query: "Ada Lovelace" }, { now: NOW, ownerScope: null });
     const manifest: LinkCandidateManifest = report.llmStep.link_candidates;

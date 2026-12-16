@@ -130,6 +130,7 @@ async function toolBrainReviewCandidates(
     return [`pref-${slug}`, `ret-${slug}`];
   };
   const report = await buildReviewCandidates(ctx.vault, {
+    platformDirsEnv: processDirsEnv(),
     ...(readable !== undefined ? { readable } : {}),
     // The stored-vector tier probes only the retires `would_retire` keeps,
     // so `retire_siblings_semantic` reflects no hidden retire.

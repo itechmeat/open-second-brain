@@ -134,7 +134,7 @@ function byText(scores: Record<string, ScriptedAnswer>) {
 }
 
 function offPlan() {
-  return planExtractSignals(vault, SESSION, { now: NOW });
+  return planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
 }
 
 describe("off", () => {
@@ -216,7 +216,11 @@ describe("shadow", () => {
       decisionModel: config("shadow"),
       provider,
     });
-    const full = planExtractSignals(vault, SESSION, { now: NOW, sourceTurnHint: true });
+    const full = planExtractSignals(vault, SESSION, {
+      now: NOW,
+      sourceTurnHint: true,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(JSON.stringify(plan)).toBe(JSON.stringify(full));
     expect(plan.turnsDropped).toBeUndefined();
     expect(plan.skipped).toBeUndefined();
@@ -410,7 +414,11 @@ describe("failure", () => {
           decisionModel: config(mode),
           provider: new FakeDecisionProvider({ fail: reason }),
         });
-        const full = planExtractSignals(vault, SESSION, { now: NOW, sourceTurnHint: true });
+        const full = planExtractSignals(vault, SESSION, {
+          now: NOW,
+          sourceTurnHint: true,
+          platformDirsEnv: processDirsEnv(),
+        });
         expect(plan.decisionModel).toEqual({ degraded: reason });
         expect(JSON.stringify(plan.llmStep)).toBe(JSON.stringify(full.llmStep));
         expect(plan.turnsMined).toEqual(full.turnsMined);
@@ -483,7 +491,10 @@ function seedTombstone(
   sessionId: string,
   outcome = { written: 0, staged: 0, deduped: 2, durabilityRejected: 1 },
 ): void {
-  const full = planExtractSignals(vault, sessionId, { now: NOW });
+  const full = planExtractSignals(vault, sessionId, {
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   recordSessionMiningOutcome(
     vault,
     { sessionId, minedContentHash: minedTurnsHash(full.turnsMined), outcome },
@@ -594,7 +605,10 @@ describe("mining tombstone", () => {
     // material. That is the census's distilled evidence, not a tombstone,
     // so the plan still runs (and a re-mine re-records over the same
     // hash).
-    const full = planExtractSignals(vault, SESSION, { now: NOW });
+    const full = planExtractSignals(vault, SESSION, {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     recordSessionMiningOutcome(
       vault,
       {

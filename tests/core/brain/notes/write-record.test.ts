@@ -7,6 +7,7 @@
  * failure costs the audit line and NOT the write, and says so by name.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -126,6 +127,7 @@ describe("storeBeforeImage", () => {
 describe("recordNoteWrite", () => {
   test("appends exactly one note-write event with the design's fields", () => {
     const receipt = recordNoteWrite(vault, {
+      platformDirsEnv: processDirsEnv(),
       op: NOTE_WRITE_OP.update,
       target: "Notes/A.md",
       before: { bytes: "old" },
@@ -153,6 +155,7 @@ describe("recordNoteWrite", () => {
 
   test("a null before is recorded as absent, not as the digest of nothing", () => {
     recordNoteWrite(vault, {
+      platformDirsEnv: processDirsEnv(),
       op: NOTE_WRITE_OP.create,
       target: "Notes/A.md",
       before: null,
@@ -168,6 +171,7 @@ describe("recordNoteWrite", () => {
 
   test("an absolute target inside the vault is recorded vault-relative", () => {
     recordNoteWrite(vault, {
+      platformDirsEnv: processDirsEnv(),
       op: NOTE_WRITE_OP.append,
       target: join(vault, "Notes", "A.md"),
       before: { bytes: "a" },
@@ -191,6 +195,7 @@ describe("recordNoteWrite", () => {
       chmodSync(logDir, 0o500);
       try {
         const receipt = recordNoteWrite(vault, {
+          platformDirsEnv: processDirsEnv(),
           op: NOTE_WRITE_OP.update,
           target: "Notes/A.md",
           before: { bytes: "old" },

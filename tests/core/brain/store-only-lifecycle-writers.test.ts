@@ -7,6 +7,7 @@
  * and its ledgers move with another package). Unswitched, the same calls keep the legacy
  * tree and dual-write the same records.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -93,8 +94,13 @@ const prefInput = (slug: string, extra: Record<string, unknown> = {}) => ({
 describe("signal lifecycle once switched", () => {
   test("an expiration on a signal and a preference is a record of the field", () => {
     env = switchedEnv();
-    const { id } = writeSignal(env.vault, signalInput("expire"));
-    writePreference(env.vault, prefInput("expire"), { authority: "agent" });
+    const { id } = writeSignal(env.vault, signalInput("expire"), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    writePreference(env.vault, prefInput("expire"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     const before = brainOutsideLog(env.vault);
     expect(setExpiration(env.vault, id, "2026-12-31").changed).toBe(true);
     expect(setExpiration(env.vault, id, "2026-12-31").changed).toBe(false);
@@ -113,6 +119,7 @@ describe("signal lifecycle once switched", () => {
     const { id } = writeSignal(
       env.vault,
       signalInput("session", { source_type: "session", valid_from: "2026-11-05T08:00:00Z" }),
+      { platformDirsEnv: processDirsEnv() },
     );
     const before = brainOutsideLog(env.vault);
     const dry = planAuthoredAtBackfill(env.vault);
@@ -130,8 +137,12 @@ describe("signal lifecycle once switched", () => {
     env = switchedEnv();
     const session = (slug: string) =>
       signalInput(slug, { source_type: "session", valid_from: "2026-11-05T08:00:00Z" });
-    const consumed = writeSignal(env.vault, session("eaten")).id;
-    const expired = writeSignal(env.vault, session("lapsed")).id;
+    const consumed = writeSignal(env.vault, session("eaten"), {
+      platformDirsEnv: processDirsEnv(),
+    }).id;
+    const expired = writeSignal(env.vault, session("lapsed"), {
+      platformDirsEnv: processDirsEnv(),
+    }).id;
     for (const [id, state] of [
       [consumed, "consumed"],
       [expired, "expired"],
@@ -155,8 +166,8 @@ describe("signal lifecycle once switched", () => {
 
   test("staged signals are listed from the fold, approved and rejected as records", () => {
     env = switchedEnv();
-    const a = stagePendingSignal(env.vault, signalInput("approve-me"));
-    const b = stagePendingSignal(env.vault, signalInput("reject-me"));
+    const a = stagePendingSignal(env.vault, signalInput("approve-me"), processDirsEnv());
+    const b = stagePendingSignal(env.vault, signalInput("reject-me"), processDirsEnv());
     const before = brainOutsideLog(env.vault);
     expect(listPending(env.vault).map((e) => e.id)).toEqual([a.id, b.id]);
     applyPending(env.vault, a.id);
@@ -175,10 +186,19 @@ describe("signal lifecycle once switched", () => {
 describe("preference page writers once switched", () => {
   test("a merge rewrites keep and retires drop as records", () => {
     env = switchedEnv();
-    writePreference(env.vault, prefInput("keep"), { authority: "agent" });
-    writePreference(env.vault, prefInput("drop"), { authority: "agent" });
+    writePreference(env.vault, prefInput("keep"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
+    writePreference(env.vault, prefInput("drop"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     const before = brainOutsideLog(env.vault);
-    mergePreferences(env.vault, "pref-keep", "pref-drop", { bypassEntityGuard: true });
+    mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      platformDirsEnv: processDirsEnv(),
+      bypassEntityGuard: true,
+    });
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(readPreferences({ vault: env.vault }, preferencePageProse).map((p) => p.id)).toEqual([
       "pref-keep",
@@ -188,17 +208,30 @@ describe("preference page writers once switched", () => {
 
   test("a merge retried after its retire step failed copies the evidence once", () => {
     env = switchedEnv();
-    writePreference(env.vault, prefInput("keep"), { authority: "agent" });
-    writePreference(env.vault, prefInput("drop"), { authority: "agent" });
+    writePreference(env.vault, prefInput("keep"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
+    writePreference(env.vault, prefInput("drop"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     for (const artifact of ["[[notes/a]]", "[[notes/b]]"]) {
-      appendApplyEvidence(env.vault, {
-        pref_id: "pref-drop",
-        artifact,
-        agent: "claude",
-        result: "applied",
-      });
+      appendApplyEvidence(
+        env.vault,
+        {
+          pref_id: "pref-drop",
+          artifact,
+          agent: "claude",
+          result: "applied",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     }
-    mergePreferences(env.vault, "pref-keep", "pref-drop", { bypassEntityGuard: true });
+    mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      platformDirsEnv: processDirsEnv(),
+      bypassEntityGuard: true,
+    });
     // The state a merge leaves when its retire step fails: the keep holds
     // the copied evidence and the drop is still active.
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
@@ -209,7 +242,10 @@ describe("preference page writers once switched", () => {
       body: { authority: "human", preference: "pref-drop", fields: { status: "confirmed" } },
     });
     expect(loadPreference(env.vault, "drop")).not.toBeNull();
-    mergePreferences(env.vault, "pref-keep", "pref-drop", { bypassEntityGuard: true });
+    mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      platformDirsEnv: processDirsEnv(),
+      bypassEntityGuard: true,
+    });
     const keep = readPreferences({ vault: env.vault }, preferencePageProse).find(
       (p) => p.id === "pref-keep",
     );
@@ -219,10 +255,17 @@ describe("preference page writers once switched", () => {
   test("merge pointers and lint consolidation read and write the fold", () => {
     env = switchedEnv();
     writePreference(env.vault, prefInput("a", { principle: "see [[pref-b]] first" }), {
+      platformDirsEnv: processDirsEnv(),
       authority: "agent",
     });
-    writePreference(env.vault, prefInput("b"), { authority: "agent" });
-    writePreference(env.vault, prefInput("c"), { authority: "agent" });
+    writePreference(env.vault, prefInput("b"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
+    writePreference(env.vault, prefInput("c"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     const before = brainOutsideLog(env.vault);
     expect(setMergedInto(env.vault, "pref-b", "pref-c").changed).toBe(true);
     expect(resolveCanonicalId(env.vault, "pref-b")).toBe("pref-c");
@@ -249,10 +292,19 @@ describe("preference page writers once switched", () => {
 
   test("the merge-chain check reads the store of the doctor's explicit config", () => {
     env = switchedEnv();
-    writePreference(env.vault, prefInput("b"), { authority: "agent" });
-    writePreference(env.vault, prefInput("c"), { authority: "agent" });
+    writePreference(env.vault, prefInput("b"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
+    writePreference(env.vault, prefInput("c"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     expect(setMergedInto(env.vault, "pref-b", "pref-c").changed).toBe(true);
-    writePreference(env.vault, prefInput("c-gone"), { authority: "agent" });
+    writePreference(env.vault, prefInput("c-gone"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     expect(setMergedInto(env.vault, "pref-c", "pref-c-gone").changed).toBe(true);
     // The canonical is forgotten: the pointer to it now dangles.
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
@@ -306,8 +358,8 @@ describe("preference page writers once switched", () => {
       ts: "t",
       agent: "a",
     };
-    expect(appendEditHistory(env.vault, "imported", [entry])).toBe(1);
-    expect(appendEditHistory(env.vault, "imported", [entry])).toBe(0);
+    expect(appendEditHistory(env.vault, "imported", [entry], processDirsEnv())).toBe(1);
+    expect(appendEditHistory(env.vault, "imported", [entry], processDirsEnv())).toBe(0);
     expect(readEditHistory(env.vault, "imported")).toEqual([entry]);
     expect(brainOutsideLog(env.vault)).toEqual(before);
     const [pref] = readPreferences({ vault: env.vault }, preferencePageProse);
@@ -322,8 +374,14 @@ describe("preference page writers once switched", () => {
 describe("lint consolidation once switched", () => {
   test("a merged link in a preference's prose is reported and repaired", () => {
     env = switchedEnv();
-    writePreference(env.vault, prefInput("b"), { authority: "agent" });
-    writePreference(env.vault, prefInput("c"), { authority: "agent" });
+    writePreference(env.vault, prefInput("b"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
+    writePreference(env.vault, prefInput("c"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     writePreferencePageText(
       env.vault,
       "prose",
@@ -358,6 +416,7 @@ describe("a wikilink retarget once switched", () => {
   test("a counting pass reports the store's pages the applying pass rewrites, and writes nothing", () => {
     env = switchedEnv();
     writePreference(env.vault, prefInput("linker", { principle: "see [[old-note]] first" }), {
+      platformDirsEnv: processDirsEnv(),
       authority: "agent",
     });
     const retarget = [{ from: "old-note", to: "new-note" }];
@@ -374,7 +433,10 @@ describe("a wikilink retarget once switched", () => {
 describe("an edit-history append once switched", () => {
   test("lands in one partition: private when any of its rows is", () => {
     env = switchedEnv();
-    writePreference(env.vault, prefInput("edited"), { authority: "agent" });
+    writePreference(env.vault, prefInput("edited"), {
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+    });
     const row = (field: string, after: string) => ({
       revision: 2,
       field,
@@ -383,10 +445,12 @@ describe("an edit-history append once switched", () => {
       ts: "t",
       agent: "a",
     });
-    appendEditHistory(env.vault, "edited", [
-      row("scope", "coding"),
-      row("principle", "see <private>the secret</private>"),
-    ]);
+    appendEditHistory(
+      env.vault,
+      "edited",
+      [row("scope", "coding"), row("principle", "see <private>the secret</private>")],
+      processDirsEnv(),
+    );
     expect(ledgerRows(env.storeRoot, "shared", "edit-history")).toEqual([]);
     expect(ledgerRows(env.storeRoot, "private", "edit-history")).toHaveLength(2);
   });
@@ -395,7 +459,7 @@ describe("an edit-history append once switched", () => {
 describe("unswitched machines keep the legacy tree", () => {
   test("an approve moves the page and dual-writes its signal-state record", () => {
     env = makeStoreEnv("o2b-wp1-lifecycle-legacy-");
-    const { id } = stagePendingSignal(env.vault, signalInput("legacy-approve"));
+    const { id } = stagePendingSignal(env.vault, signalInput("legacy-approve"), processDirsEnv());
     applyPending(env.vault, id);
     expect(existsSync(join(env.vault, "Brain", "inbox", `${id}.md`))).toBe(true);
     expect(records(env, SIGNAL_STATE_KIND).map((r) => r.body["state"])).toEqual(["approved"]);
@@ -404,6 +468,7 @@ describe("unswitched machines keep the legacy tree", () => {
   test("an expiration of a private preference and its log event stay out of shared", () => {
     env = makeStoreEnv("o2b-wp1-lifecycle-legacy-private-");
     writePreference(env.vault, prefInput("secret", { visibility: ["private"] }), {
+      platformDirsEnv: processDirsEnv(),
       authority: "agent",
     });
     const sharedBefore = partitionRecords(env.storeRoot, "shared").length;
@@ -416,7 +481,9 @@ describe("unswitched machines keep the legacy tree", () => {
 
   test("an expiration rewrites the page and dual-writes the field", () => {
     env = makeStoreEnv("o2b-wp1-lifecycle-legacy-");
-    const { id, path } = writeSignal(env.vault, signalInput("legacy-expire"));
+    const { id, path } = writeSignal(env.vault, signalInput("legacy-expire"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     setExpiration(env.vault, id, "2026-12-31");
     expect(readFileSync(path, "utf8")).toContain("expiration_date: 2026-12-31");
     expect(records(env, SIGNAL_STATE_KIND).map((r) => r.body["fields"])).toEqual([

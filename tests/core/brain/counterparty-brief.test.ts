@@ -10,6 +10,7 @@
  * word list - the triggers are the operator's own.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,6 +63,7 @@ function seedPerson(name: string, aliases: string[] = [], untrusted = false): st
     agent: AGENT,
     now: NOW,
     ...(untrusted ? { untrustedOrigin: true } : {}),
+    platformDirsEnv: processDirsEnv(),
   });
   return entity.id;
 }
@@ -305,6 +307,7 @@ describe("buildCounterpartyBrief abstentions", () => {
       name: "Ada Lovelace",
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     }).entity;
     expect(second.id).not.toBe(first);
     expect(buildCounterpartyBrief(vault, { text: PROMPT, triggers: TRIGGERS, now: NOW })).toEqual({

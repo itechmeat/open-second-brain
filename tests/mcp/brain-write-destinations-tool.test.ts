@@ -5,6 +5,7 @@
  * drops a withheld page from rows AND totals before counting.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -295,6 +296,7 @@ describe("brain_write_destinations at remote reach", () => {
       mkdirSync(dirname(abs), { recursive: true });
       atomicWriteFileSync(abs, bytes);
       recordNoteWrite(vault, {
+        platformDirsEnv: processDirsEnv(),
         op: "create",
         target,
         before: null,

@@ -408,6 +408,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "stage") {
       const bundle = stageDream(vaultFor(`dream ${action}`), {
         now: now ?? new Date(),
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         safeguard: guard(),
         ...stagedProgress,
@@ -432,6 +433,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const stageOpts = {
         host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
         now: now ?? new Date(),
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         safeguard: guard(),
         ...stagedProgress,
@@ -474,6 +476,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const runId = positional[1]!;
       const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
         now: now ?? new Date(),
+        platformDirsEnv: processDirsEnv(),
         ...configOpt,
         safeguard: guard(),
         ...(agent ? { agentName: agent } : {}),
@@ -573,6 +576,7 @@ async function brainDream(argv: string[]): Promise<number> {
         vault,
         {
           ...(now !== null ? { now } : {}),
+          platformDirsEnv: processDirsEnv(),
           dryRun: true,
           ...(agent ? { agentName: agent } : {}),
           // The guard must preview the run it is guarding, overrides and
@@ -629,6 +633,7 @@ async function brainDream(argv: string[]): Promise<number> {
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    boardHost: BOARD_HOST,
     o2bCommand,
     ...(config !== undefined ? { configPath: config } : {}),
     ...(now !== null ? { runAt: now } : {}),
@@ -677,6 +682,7 @@ async function brainDream(argv: string[]): Promise<number> {
         vault,
         {
           ...(now !== null ? { now } : {}),
+          platformDirsEnv: processDirsEnv(),
           dryRun,
           ...(closedQuestions !== undefined ? { closedQuestions } : {}),
           ...(boardReads !== undefined ? { boardReads } : {}),

@@ -17,6 +17,7 @@
  * control on the same kind of store.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -107,6 +108,7 @@ function seedPrivateEntity(e: LaneEnv, category: string, name: string): string {
     agent: AGENT,
     now: new Date(),
     body: `# ${name}\n\n${REGION}`,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(laneEntryInPrivate(e.vault, res.entity.path)).toBe(true);
   return res.entity.id;
@@ -119,6 +121,7 @@ function seedSharedEntity(e: LaneEnv, category: string, name: string): string {
     name,
     agent: "zqledger-seeder",
     now: new Date(),
+    platformDirsEnv: processDirsEnv(),
   });
   expect(laneEntryInPrivate(e.vault, res.entity.path)).toBe(false);
   return res.entity.id;
@@ -266,6 +269,7 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: AGENT,
           now: new Date(),
+          platformDirsEnv: processDirsEnv(),
         }),
       );
     } catch (err) {
@@ -284,6 +288,7 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: AGENT,
       now: new Date(),
+      platformDirsEnv: processDirsEnv(),
     });
     expect({
       created: res.created,

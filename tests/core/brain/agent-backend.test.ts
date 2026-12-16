@@ -5,6 +5,7 @@
  * claude-memory modules directly.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -108,12 +109,14 @@ test("importClaudeMemory through an explicit backend matches the default path", 
   writeFileSync(join(memoryDir, "no_shouting_in_docs.md"), MEMORY_FILE);
 
   const baseline = importClaudeMemory({
+    platformDirsEnv: processDirsEnv(),
     vault,
     memoryDir,
     mode: "dry-run",
     allowArbitraryMemoryPath: true,
   });
   const viaBackend = importClaudeMemory({
+    platformDirsEnv: processDirsEnv(),
     vault,
     memoryDir,
     mode: "dry-run",

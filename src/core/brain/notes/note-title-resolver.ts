@@ -26,6 +26,7 @@
  * bytes, so it passes no cap.
  */
 
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { sep } from "node:path";
 
 import { resolveNotePath } from "../note-path.ts";
@@ -62,7 +63,11 @@ export class NoteTitleResolutionError extends Error {
  * {@link NoteTitleResolutionError} on every refusal - a missing or
  * ambiguous target never falls back to a guess.
  */
-export function resolveNoteTarget(vault: string, rawTarget: string): string {
+export function resolveNoteTarget(
+  vault: string,
+  rawTarget: string,
+  platformDirsEnv: PlatformDirsEnv,
+): string {
   const raw = rawTarget ?? "";
   const body = extractTargetBody(raw);
   if (body.length === 0) {
@@ -77,7 +82,7 @@ export function resolveNoteTarget(vault: string, rawTarget: string): string {
   if (title.length === 0) {
     throw new NoteTitleResolutionError("empty_target", "note target must not be empty");
   }
-  return resolveByTitle(vault, title);
+  return resolveByTitle(vault, title, platformDirsEnv);
 }
 
 /**
@@ -116,8 +121,8 @@ function resolveByPath(vault: string, body: string): string {
   return relPath;
 }
 
-function resolveByTitle(vault: string, title: string): string {
-  const candidates = collectNoteBasenames(vault)
+function resolveByTitle(vault: string, title: string, platformDirsEnv: PlatformDirsEnv): string {
+  const candidates = collectNoteBasenames(vault, platformDirsEnv)
     .filter((entry) => entry.title === title)
     .map((entry) => entry.relPath)
     .toSorted((a, b) => a.localeCompare(b));
@@ -152,8 +157,11 @@ interface NoteBasenameEntry {
  * `scanInline` applies (see module doc for why this is a mirror, not
  * an import).
  */
-function collectNoteBasenames(vault: string): ReadonlyArray<NoteBasenameEntry> {
-  const roots = resolveNoteRoots(vault);
+function collectNoteBasenames(
+  vault: string,
+  platformDirsEnv: PlatformDirsEnv,
+): ReadonlyArray<NoteBasenameEntry> {
+  const roots = resolveNoteRoots(vault, platformDirsEnv);
   if (roots.length === 0) return [];
 
   const rules = buildNoteWalkRules(vault);

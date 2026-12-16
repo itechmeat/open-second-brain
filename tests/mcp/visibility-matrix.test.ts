@@ -170,22 +170,26 @@ function makePref(
   slug: string,
   overrides: Partial<Parameters<typeof writePreference>[1]> = {},
 ): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-    ...overrides,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+      ...overrides,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** Add frontmatter lines and a body to an artifact already on disk. */
@@ -215,16 +219,20 @@ async function seedReservedFixture(): Promise<void> {
   const reserved = `${RESERVED_MARKER}-r`;
   const reservedOnSharedTopic = `${RESERVED_MARKER}-r2`;
 
-  writeSignal(vault, {
-    topic: NEUTRAL_SIGNAL_SLUG,
-    signal: "positive",
-    agent: "agent-a",
-    principle: "principle for the neutral evidence signal",
-    created_at: "2026-05-01T00:00:00Z",
-    date: "2026-05-01",
-    slug: NEUTRAL_SIGNAL_SLUG,
-    source: [`[[${SHARED_ID}]]`],
-  });
+  writeSignal(
+    vault,
+    {
+      topic: NEUTRAL_SIGNAL_SLUG,
+      signal: "positive",
+      agent: "agent-a",
+      principle: "principle for the neutral evidence signal",
+      created_at: "2026-05-01T00:00:00Z",
+      date: "2026-05-01",
+      slug: NEUTRAL_SIGNAL_SLUG,
+      source: [`[[${SHARED_ID}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   makePref("shared");
   makePref("hub");

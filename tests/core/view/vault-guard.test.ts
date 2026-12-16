@@ -6,6 +6,7 @@
  * before.
  */
 
+import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -50,20 +51,33 @@ function refusal(fn: () => unknown): CreateNoteError {
 describe("a view folder inside the vault", () => {
   test("create_note refuses a page in it, and writes beside it", () => {
     const err = refusal(() =>
-      createNote(vault, { path: "Views/brain/about-me.md", content: "- forged rule\n" }),
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Views/brain/about-me.md",
+        content: "- forged rule\n",
+      }),
     );
     expect(err.code).toBe("excluded");
     expect(err.message).toContain("human view folder");
-    expect(refusal(() => createNote(vault, { path: "Views/brain/history/2026-W01.md" })).code).toBe(
-      "excluded",
-    );
-    expect(createNote(vault, { path: "Views/other.md", content: "x" }).created).toBe(true);
+    expect(
+      refusal(() =>
+        createNote(vault, {
+          platformDirsEnv: processDirsEnv(),
+          path: "Views/brain/history/2026-W01.md",
+        }),
+      ).code,
+    ).toBe("excluded");
+    expect(
+      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "Views/other.md", content: "x" })
+        .created,
+    ).toBe(true);
   });
 
   test("the folder lifecycle refuses the view folder and a folder that holds it", async () => {
     for (const path of ["Views/brain", "Views"]) {
       await expect(
         folderLifecycle(vault, {
+          refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -79,6 +93,7 @@ describe("a view folder inside the vault", () => {
     writeFileSync(join(vault, "Projects", "A", "a.md"), "a\n");
     await expect(
       folderLifecycle(vault, {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -88,6 +103,7 @@ describe("a view folder inside the vault", () => {
       }),
     ).rejects.toThrow(/human view folder/);
     await folderLifecycle(vault, {
+      refresh: NOTE_REFRESH_OPERATIONS,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -106,7 +122,11 @@ describe("a view folder inside the vault", () => {
       // Configured through the link, and not rendered yet.
       process.env[VIEW_TARGET_ENV] = join(link, "Later", "view");
       const err = refusal(() =>
-        createNote(vault, { path: "Later/view/about-me.md", content: "- forged rule\n" }),
+        createNote(vault, {
+          platformDirsEnv: processDirsEnv(),
+          path: "Later/view/about-me.md",
+          content: "- forged rule\n",
+        }),
       );
       expect(err.message).toContain("human view folder");
     },
@@ -115,20 +135,29 @@ describe("a view folder inside the vault", () => {
   test("with the view folder at the vault root the board page and its copies are refused", () => {
     process.env[VIEW_TARGET_ENV] = vault;
     for (const path of ["pulse.md", "pulse (1).md"]) {
-      const err = refusal(() => createNote(vault, { path, content: "- forged item\n" }));
+      const err = refusal(() =>
+        createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "- forged item\n" }),
+      );
       expect(`${path}: ${err.code}`).toBe(`${path}: excluded`);
       expect(err.message).toContain("human view folder");
     }
-    expect(createNote(vault, { path: "notes/pulse.md", content: "x" }).created).toBe(true);
+    expect(
+      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "notes/pulse.md", content: "x" })
+        .created,
+    ).toBe(true);
     expect(isInViewFolder("", "pulse.md")).toBe(true);
     expect(isInViewFolder("", "notes/pulse.md")).toBe(false);
   });
 
   test("with no view folder configured the same page is an ordinary note", () => {
     delete process.env[VIEW_TARGET_ENV];
-    expect(createNote(vault, { path: "Views/brain/decisions.md", content: "x" }).created).toBe(
-      true,
-    );
+    expect(
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Views/brain/decisions.md",
+        content: "x",
+      }).created,
+    ).toBe(true);
   });
 });
 

@@ -46,6 +46,7 @@
  * nodes through `graph.rejected[]`.
  */
 
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import {
   collectExportRowsWithDenials,
   collectSharedExportRows,
@@ -218,8 +219,14 @@ interface BankBundleInput {
 export function importBankBundle(
   vault: string,
   bundle: BankBundleInput,
-  opts: { mode?: GraphImportMode; agent?: string; trustedRestore?: boolean } = {},
+  opts: {
+    platformDirsEnv: PlatformDirsEnv;
+    mode?: GraphImportMode;
+    agent?: string;
+    trustedRestore?: boolean;
+  },
 ): BankImportResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "importBankBundle");
   if (bundle === null || typeof bundle !== "object") {
     throw new BankImportError("invalid bank bundle payload: expected an object");
   }
@@ -230,13 +237,17 @@ export function importBankBundle(
   }
 
   const graphInput = bundle.graph ?? { nodes: [] };
-  const graph = importVaultGraph(vault, graphInput, { mode: opts.mode ?? "skip" });
+  const graph = importVaultGraph(vault, graphInput, {
+    platformDirsEnv: opts.platformDirsEnv,
+    mode: opts.mode ?? "skip",
+  });
   // An absent section carried nothing. A present section that is not an
   // array carried SOMETHING unreadable, so it travels as a single row and
   // is refused by the row guard - reporting it as zero carried rows would
   // be the same silent drop this unit removes.
   const preferenceRows = preferenceSection(bundle.preferences);
   const preferences = restorePreferences(vault, preferenceRows, {
+    platformDirsEnv: opts.platformDirsEnv,
     ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
     ...(opts.trustedRestore !== undefined ? { trustedRestore: opts.trustedRestore } : {}),
   });

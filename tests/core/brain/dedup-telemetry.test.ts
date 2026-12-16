@@ -260,6 +260,7 @@ describe("scanInline dedup telemetry", () => {
   test("a re-scan that dedupes records the file that is being re-ingested", async () => {
     writeMd("Daily/2026-07-01.md", "@o2b feedback positive topic=telemetry principle=p\n");
     const first = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
@@ -272,6 +273,7 @@ describe("scanInline dedup telemetry", () => {
     // A second, identical marker in a DIFFERENT file re-ingests the same rule.
     writeMd("Daily/2026-07-02.md", "@o2b feedback positive topic=telemetry principle=p\n");
     const second = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-02T10:00:00Z"),
@@ -290,12 +292,14 @@ describe("scanInline dedup telemetry", () => {
   test("a dry run observes but never writes a record", async () => {
     writeMd("Daily/2026-07-01.md", "@o2b feedback positive topic=dry principle=p\n");
     await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),
     });
     writeMd("Daily/2026-07-02.md", "@o2b feedback positive topic=dry principle=p\n");
     const dry = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       dryRun: true,
@@ -308,6 +312,7 @@ describe("scanInline dedup telemetry", () => {
   test("the scan result shape is unchanged by the new record", async () => {
     writeMd("Daily/2026-07-01.md", "@o2b feedback positive topic=shape principle=p\n");
     const result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: new Date("2026-07-01T10:00:00Z"),

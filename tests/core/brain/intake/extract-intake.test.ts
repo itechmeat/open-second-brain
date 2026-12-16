@@ -11,6 +11,7 @@
  * the registry's own duplicate-refusing upsert.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,6 +62,7 @@ function citing(rel: string): Provenance {
 function opts(agent: string, rel = DEFAULT_SOURCE): IntakeOptions {
   return {
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    platformDirsEnv: processDirsEnv(),
     agent,
     now: NOW,
     provenance: citing(rel),
@@ -93,6 +95,7 @@ describe("intakeExtraction - happy path", () => {
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.entitiesCreated).toHaveLength(2);
     expect(res.entitiesUpdated).toHaveLength(0);
@@ -105,6 +108,7 @@ describe("intakeExtraction - happy path", () => {
     const res = intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.relationsApplied).toBe(1);
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
@@ -116,6 +120,7 @@ describe("intakeExtraction - happy path", () => {
     intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
     expect(restaking?.body).toContain("## Sources");
@@ -128,10 +133,12 @@ describe("intakeExtraction - idempotency", () => {
     intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const second = intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.entitiesCreated).toHaveLength(0);
     expect(second.entitiesUpdated).toHaveLength(2);
@@ -145,10 +152,12 @@ describe("intakeExtraction - idempotency", () => {
     intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent", "Articles/a.md"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     intakeExtraction(vault, SAMPLE, {
       ...opts("ingest-agent", "Articles/b.md"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      platformDirsEnv: processDirsEnv(),
     });
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
     // First source is preserved; the update did not overwrite the body.
@@ -163,6 +172,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       intakeExtraction(vault, bad, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
@@ -180,6 +190,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       intakeExtraction(vault, bad, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
@@ -194,6 +205,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       intakeExtraction(vault, bad, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
@@ -208,6 +220,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       intakeExtraction(vault, bad, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
@@ -219,6 +232,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       intakeExtraction(vault, bad, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);
@@ -236,6 +250,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
 function untrustedOpts(agent: string): IntakeOptions {
   return {
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    platformDirsEnv: processDirsEnv(),
     agent,
     now: NOW,
     provenance: { level: "stated", sources: ["[[https://example.test/w]]"], premises: [] },
@@ -275,6 +290,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
         {
           ...untrustedOpts("claude"),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          platformDirsEnv: processDirsEnv(),
         },
       );
       const id = res.entitiesCreated[0]!;
@@ -304,6 +320,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       {
         ...untrustedOpts("claude"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const id = res.entitiesCreated[0]!;
@@ -325,6 +342,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
         {
           ...untrustedOpts("claude"),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          platformDirsEnv: processDirsEnv(),
         },
       );
       const page = entityPage(res.entitiesCreated[0]!);
@@ -337,7 +355,11 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       const res = intakeExtraction(
         vault,
         { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
-        { ...opts("claude"), readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess },
+        {
+          ...opts("claude"),
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          platformDirsEnv: processDirsEnv(),
+        },
       );
       const page = entityPage(res.entitiesCreated[0]!);
       // Neutralization keys off provenance: a vault file the caller may
@@ -357,6 +379,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
           {
             ...untrustedOpts("claude"),
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            platformDirsEnv: processDirsEnv(),
           },
         ),
       ),

@@ -13,6 +13,7 @@
  * config error.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -106,6 +107,7 @@ function route(facts: ExtractedFact[], dedup: Map<string, DedupIndexEntry>, opts
     sessionRef: "session#turn-1",
     dedup,
     ...opts,
+    platformDirsEnv: processDirsEnv(),
   });
 }
 

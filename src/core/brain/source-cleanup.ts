@@ -44,6 +44,7 @@
  * than intended" guarantee the dry-run report exists to make good on.
  */
 
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -229,6 +230,8 @@ export interface SourceCleanupPlan {
 }
 
 export interface DeleteBySourceOptions {
+  /** Platform directories of the host, for the review-disposition read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Required true to actually delete; absent/false = dry run. */
   readonly confirm?: boolean;
   /** Also remove the original source file(s) outside `Brain/`. */
@@ -854,8 +857,9 @@ export function deleteBySource(
   vault: string,
   sourceFile: string,
   effects: SourceCleanupEffects,
-  opts: DeleteBySourceOptions = {},
+  opts: DeleteBySourceOptions,
 ): SourceCleanupPlan {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "deleteBySource");
   const identity = exactSourceIdentity(sourceFile);
   const canonical = identity.canonical;
   const confirm = opts.confirm === true;
@@ -874,7 +878,7 @@ export function deleteBySource(
   // no permissions document this is a no-op and the cleanup proceeds
   // exactly as before.
   if (confirm) {
-    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.subject, {
+    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.subject, {
       target: canonical,
       ...(opts.now !== undefined ? { now: opts.now } : {}),
     });

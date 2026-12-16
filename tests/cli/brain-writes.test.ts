@@ -6,6 +6,7 @@
  * place a wrong verb in the output would cost real bytes.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -273,6 +274,7 @@ describe("o2b brain writes revert", () => {
     if (before !== null) storeBeforeImage(vault, before);
     writeFileSync(abs, opts.bytes);
     recordNoteWrite(vault, {
+      platformDirsEnv: processDirsEnv(),
       op: before === null ? "create" : "update",
       target: opts.target,
       before: before === null ? null : { bytes: before },

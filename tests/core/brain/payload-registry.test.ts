@@ -132,6 +132,7 @@ describe("session import externalizes before the row is written", () => {
       recall: true,
       recallSessionId: "payload-session",
       format: "claude",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.recall_turns_imported).toBe(1);
 

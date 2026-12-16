@@ -8,6 +8,7 @@
  * the vault board"). Every test sets `board.vault_board: on`.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -326,6 +327,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
     noteLifecycle(
       e.vault,
       {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: "rename",

@@ -3,6 +3,7 @@
  * each writes and reads its lane as store records, refuses nothing for
  * want of a vault, and leaves the vault directory untouched.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 
@@ -141,7 +142,13 @@ test("brain_tension lists a tension the store holds, and brain_pledge lists none
 test("brain_entity, brain_trigger, brain_skill_proposals and brain_procedural_memory list what the store holds with no vault", async () => {
   const { server, env } = serverWithNoVault();
   const root = laneVaultRoot(null);
-  upsertEntity(root, { category: "people", name: "Ada", agent: "@t", now: NOW });
+  upsertEntity(root, {
+    category: "people",
+    name: "Ada",
+    agent: "@t",
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   const { created } = createTriggers(
     root,
     [

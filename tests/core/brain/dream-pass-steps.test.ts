@@ -17,6 +17,7 @@ import { applyDreamBundle } from "../../../src/core/brain/dream-stage.ts";
 import { DreamHostMissingError, type DreamHost } from "../../../src/core/brain/dream-types.ts";
 import { dreamPassHost } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import * as queuePass from "../../../src/core/brain/dream-queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
@@ -81,7 +82,11 @@ describe("the dream pass step list", () => {
       ],
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
     };
-    const summary = dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath }, host);
+    const summary = dream(
+      vault,
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T20:00:00Z"), configPath },
+      host,
+    );
     expect(order).toEqual(["first", "last"]);
     expect(summary.warnings.find((w) => w.code === "last-step")?.message).toBe("saw first");
   });
@@ -115,21 +120,30 @@ describe("the dream pass step list", () => {
       ],
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
     };
-    expect(() => dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath }, host)).toThrow(
-      "the step failed",
-    );
+    expect(() =>
+      dream(
+        vault,
+        { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T20:00:00Z"), configPath },
+        host,
+      ),
+    ).toThrow("the step failed");
     expect(order).toEqual(["first", "failing"]);
   });
 
   test("a live pass without its host record refuses before any write", () => {
-    expect(() => dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath })).toThrow(
-      DreamHostMissingError,
-    );
+    expect(() =>
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-05-14T20:00:00Z"),
+        configPath,
+      }),
+    ).toThrow(DreamHostMissingError);
   });
 
   test("a staged apply without its host record refuses before the owner check", () => {
     expect(() =>
       applyDreamBundle(vault, "no-such-run", {
+        platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
         configPath,
       }),
@@ -150,7 +164,11 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
     const apply = spyOn(queuePass, "applyAtPassStart");
     try {
       ownDream(d.e);
-      dream(d.e.vault, { now: onDay(31) }, { boardHost: BOARD_HOST, passSteps, healEnrichment });
+      dream(
+        d.e.vault,
+        { platformDirsEnv: processDirsEnv(), now: onDay(31) },
+        { boardHost: BOARD_HOST, passSteps, healEnrichment },
+      );
       return apply.mock.calls.length;
     } finally {
       apply.mockRestore();

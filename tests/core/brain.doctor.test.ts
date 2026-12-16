@@ -151,15 +151,19 @@ describe("status-vs-folder mismatch", () => {
 
 describe("broken wikilinks", () => {
   test("a preference whose evidenced_by points at a missing signal raises a broken-wikilink warning", () => {
-    writePreference(tmp, {
-      slug: "alpha",
-      topic: "alpha",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-never-existed]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "alpha",
+        topic: "alpha",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -178,24 +182,32 @@ describe("broken wikilinks", () => {
 
   test("a preference with an existing wikilink target produces no broken-wikilink warning", () => {
     // Create a signal first so the wikilink target resolves.
-    writeSignal(tmp, {
-      topic: "alpha",
-      signal: "negative",
-      agent: "claude",
-      principle: "rule",
-      created_at: "2026-05-13T10:00:00Z",
-      date: "2026-05-13",
-      slug: "alpha",
-    });
-    writePreference(tmp, {
-      slug: "alpha",
-      topic: "alpha",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-2026-05-13-alpha]]"],
-    });
+    writeSignal(
+      tmp,
+      {
+        topic: "alpha",
+        signal: "negative",
+        agent: "claude",
+        principle: "rule",
+        created_at: "2026-05-13T10:00:00Z",
+        date: "2026-05-13",
+        slug: "alpha",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      tmp,
+      {
+        slug: "alpha",
+        topic: "alpha",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-2026-05-13-alpha]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -212,15 +224,19 @@ describe("duplicate id", () => {
   test("two preference files sharing the same id raise a duplicate-id error", () => {
     // Write the canonical pref-alpha, then drop a second file with a
     // different filename basename but the same `id` in frontmatter.
-    writePreference(tmp, {
-      slug: "alpha",
-      topic: "alpha",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "alpha",
+        topic: "alpha",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const dirs = brainDirs(tmp);
     const dupPath = join(dirs.preferences, "pref-dup-name.md");
     writeFileSync(
@@ -496,30 +512,38 @@ describe("missing config", () => {
 
 describe("duplicate-preferences lint", () => {
   test("flags two confirmed prefs in the same (topic, scope) bucket with similar principles", () => {
-    writePreference(tmp, {
-      slug: "a",
-      topic: "tidy",
-      principle: "Be tidy and consistent in writing",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      scope: "writing",
-    });
-    writePreference(tmp, {
-      slug: "b",
-      topic: "tidy",
-      principle: "Be tidy and consistent when writing",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-      scope: "writing",
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "a",
+        topic: "tidy",
+        principle: "Be tidy and consistent in writing",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      tmp,
+      {
+        slug: "b",
+        topic: "tidy",
+        principle: "Be tidy and consistent when writing",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -535,28 +559,36 @@ describe("duplicate-preferences lint", () => {
   });
 
   test("does NOT flag prefs in different topics even with identical principles", () => {
-    writePreference(tmp, {
-      slug: "x",
-      topic: "alpha",
-      principle: "Identical principle text here",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-    });
-    writePreference(tmp, {
-      slug: "y",
-      topic: "beta",
-      principle: "Identical principle text here",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 3,
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "x",
+        topic: "alpha",
+        principle: "Identical principle text here",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      tmp,
+      {
+        slug: "y",
+        topic: "beta",
+        principle: "Identical principle text here",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 3,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -572,17 +604,21 @@ describe("duplicate-preferences lint", () => {
 describe("low-evidence-confirmed lint", () => {
   test("flags confirmed pref with applied_count ≤ low_max_applied past trial window", () => {
     // Default config: low_max_applied=2, unconfirmed_window_days=14.
-    writePreference(tmp, {
-      slug: "stagnant",
-      topic: "stagnant",
-      principle: "Got promoted but never applied",
-      created_at: "2026-04-01T00:00:00Z",
-      unconfirmed_until: "2026-04-15T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-04-05T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1, // ≤ low_max_applied (2)
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "stagnant",
+        topic: "stagnant",
+        principle: "Got promoted but never applied",
+        created_at: "2026-04-01T00:00:00Z",
+        unconfirmed_until: "2026-04-15T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-04-05T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1, // ≤ low_max_applied (2)
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const now = new Date("2026-05-15T00:00:00Z"); // 40 days past confirmed_at
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
@@ -599,17 +635,21 @@ describe("low-evidence-confirmed lint", () => {
   });
 
   test("does NOT flag prefs still within the trial window", () => {
-    writePreference(tmp, {
-      slug: "fresh",
-      topic: "fresh",
-      principle: "Just promoted",
-      created_at: "2026-05-10T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-10T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 1,
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "fresh",
+        topic: "fresh",
+        principle: "Just promoted",
+        created_at: "2026-05-10T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-10T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 1,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const now = new Date("2026-05-12T00:00:00Z"); // 2 days past confirmed
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
@@ -626,19 +666,23 @@ describe("low-evidence-confirmed lint", () => {
 
 describe("pinned-without-recent-evidence lint", () => {
   test("flags pinned pref with no evidence", () => {
-    writePreference(tmp, {
-      slug: "pinned-empty",
-      topic: "pinned-empty",
-      principle: "Pinned but never applied",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 0,
-      last_evidence_at: null,
-      pinned: true,
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "pinned-empty",
+        topic: "pinned-empty",
+        principle: "Pinned but never applied",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 0,
+        last_evidence_at: null,
+        pinned: true,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -654,19 +698,23 @@ describe("pinned-without-recent-evidence lint", () => {
 
   test("flags pinned pref with stale evidence past stale_evidence_days", () => {
     // Default config: stale_evidence_days=30.
-    writePreference(tmp, {
-      slug: "pinned-stale",
-      topic: "pinned-stale",
-      principle: "Pinned but stale",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-01-05T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 5,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      pinned: true,
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "pinned-stale",
+        topic: "pinned-stale",
+        principle: "Pinned but stale",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-01-05T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 5,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        pinned: true,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const now = new Date("2026-05-15T00:00:00Z"); // 125 days past last evidence
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
@@ -681,19 +729,23 @@ describe("pinned-without-recent-evidence lint", () => {
   });
 
   test("does NOT flag unpinned prefs", () => {
-    writePreference(tmp, {
-      slug: "unpinned-stale",
-      topic: "unpinned-stale",
-      principle: "Stale but not pinned",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-15T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-01-05T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 5,
-      last_evidence_at: "2026-01-10T00:00:00Z",
-      pinned: false,
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "unpinned-stale",
+        topic: "unpinned-stale",
+        principle: "Stale but not pinned",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-15T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-01-05T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 5,
+        last_evidence_at: "2026-01-10T00:00:00Z",
+        pinned: false,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const now = new Date("2026-05-15T00:00:00Z");
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
@@ -821,15 +873,19 @@ tags: [brain, brain/log]
 describe("broken backlinks", () => {
   test("flags a wikilink target that no longer exists as a file", () => {
     // pref-alive references sig-missing, but no such signal file exists.
-    writePreference(tmp, {
-      slug: "alive",
-      topic: "alive",
-      principle: "Live rule",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-missing]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "alive",
+        topic: "alive",
+        principle: "Live rule",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-missing]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
@@ -847,24 +903,32 @@ describe("broken backlinks", () => {
   });
 
   test("does not flag references whose targets exist", () => {
-    writeSignal(tmp, {
-      topic: "real",
-      signal: "negative",
-      agent: "claude",
-      principle: "test",
-      created_at: "2026-05-01T10:00:00Z",
-      date: "2026-05-01",
-      slug: "present",
-    });
-    writePreference(tmp, {
-      slug: "real",
-      topic: "real",
-      principle: "test",
-      created_at: "2026-05-01T11:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-2026-05-01-present]]"],
-    });
+    writeSignal(
+      tmp,
+      {
+        topic: "real",
+        signal: "negative",
+        agent: "claude",
+        principle: "test",
+        created_at: "2026-05-01T10:00:00Z",
+        date: "2026-05-01",
+        slug: "present",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      tmp,
+      {
+        slug: "real",
+        topic: "real",
+        principle: "test",
+        created_at: "2026-05-01T11:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-2026-05-01-present]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -881,15 +945,19 @@ describe("broken backlinks", () => {
     // wikilink that doesn't match the pref-/ret-/sig- prefix policy.
     // The body wikilink resolves to a non-Brain id and we must NOT
     // flag it — Daily and AI Wiki references are user prose.
-    writePreference(tmp, {
-      slug: "with-prose",
-      topic: "with-prose",
-      principle: "Refer to [[Some Wiki Page]] for details",
-      created_at: "2026-05-01T11:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "with-prose",
+        topic: "with-prose",
+        principle: "Refer to [[Some Wiki Page]] for details",
+        created_at: "2026-05-01T11:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -1139,15 +1207,19 @@ describe("corrupted principle frontmatter", () => {
   });
 
   test("clean principles raise no principle-corrupted warning", () => {
-    writePreference(tmp, {
-      slug: "clean",
-      topic: "clean",
-      principle: 'Quote "plain text" freely.',
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "clean",
+        topic: "clean",
+        principle: 'Quote "plain text" freely.',
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -1195,15 +1267,19 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
   });
 
   test("the planted-rows audit is silent on a clean vault", () => {
-    writePreference(tmp, {
-      slug: "clean-order",
-      topic: "clean-order",
-      principle: "Keep the registry order honest.",
-      created_at: "2026-09-01T08:00:00Z",
-      unconfirmed_until: "2026-09-15T08:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "clean-order",
+        topic: "clean-order",
+        principle: "Keep the registry order honest.",
+        created_at: "2026-09-01T08:00:00Z",
+        unconfirmed_until: "2026-09-15T08:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const res = runDoctor(tmp, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

@@ -23,6 +23,7 @@ import {
 } from "./canonical.ts";
 import { buildEntityIndex, type EntityIndex } from "./index-builder.ts";
 import { resolveEntityLabelDenylist } from "./label-hygiene.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { BRAIN_ENTITY_STATUS, type EntityRef } from "./types.ts";
 
 /** The registry's rules the decision below needs, owned by `registry.ts`. */
@@ -43,6 +44,7 @@ export interface UpsertIdentityInput {
   readonly name: string;
   readonly aliases?: ReadonlyArray<string>;
   readonly configPath?: string;
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly untrustedOrigin?: boolean;
 }
 
@@ -101,7 +103,7 @@ export function assertUpsertsAtReach(
     try {
       category = validateEntityCategory(input.category);
       name = assertValidEntityLabel(input.name, {
-        denylist: resolveEntityLabelDenylist(input.configPath),
+        denylist: resolveEntityLabelDenylist(input.platformDirsEnv, input.configPath),
       });
     } catch {
       continue;

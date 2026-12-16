@@ -13,6 +13,7 @@
  * brain_receipts tool cannot drift apart.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   compactReceiptLedgers,
   type ReceiptCompactResult,
@@ -191,7 +192,9 @@ export async function cmdBrainReceipts(argv: string[]): Promise<number> {
       subject: { agent: resolveBrainAgent(flags, config), via: "config" },
       configPath: config,
       resolveAgent: () => resolveAgentName(config),
-      refuseDocumentDeny,
+      platformDirsEnv: processDirsEnv(),
+      refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
+        refuseDocumentDeny(vault, lane, platformDirsEnv, subject),
       withDestructiveSnapshot,
     });
   } catch (exc) {

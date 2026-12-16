@@ -33,6 +33,7 @@
  */
 
 import type { RecordOrigin } from "./record-origin.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 
 import { appendBrainNote } from "./note.ts";
@@ -101,6 +102,8 @@ export interface SessionCheckpointInput {
    * answer never enters the receipt the idempotency remembers.
    */
   readonly boardStep?: (nextSteps: ReadonlyArray<string>) => Readonly<Record<string, unknown>>;
+  /** Platform directories of the host, forwarded to the signal writer. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /** One item that needs review — never silently dropped. */
@@ -208,7 +211,7 @@ function hasSummaryContent(input: SessionCheckpointInput): boolean {
 export function saveSessionCheckpoint(
   vault: string,
   input: SessionCheckpointInput,
-  writeOptions: WriteSignalOptions = {},
+  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv"> = {},
 ): SessionCheckpointResult {
   const sessionId = input.sessionId.trim();
   if (sessionId.length === 0) {
@@ -274,7 +277,7 @@ export function saveSessionCheckpoint(
           idempotency_key: signalKey(sessionId, index),
           ...(input.origin !== undefined ? { origin: input.origin } : {}),
         },
-        writeOptions,
+        { ...writeOptions, platformDirsEnv: input.platformDirsEnv },
       );
       signalResults.push(
         Object.freeze({
@@ -326,6 +329,7 @@ export function saveSessionCheckpoint(
   if (input.diary?.trim()) {
     try {
       appendBrainNote({
+        platformDirsEnv: input.platformDirsEnv,
         vault,
         text: input.diary,
         agent: input.agent,

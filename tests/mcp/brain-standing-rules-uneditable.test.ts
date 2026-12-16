@@ -21,6 +21,7 @@
  * refuses, which is how an agent learns to keep trying.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -158,7 +159,7 @@ describe("Brain/standing-rules.md is uneditable through every caller-named write
   test("the note-target resolver refuses the path with the excluded code", () => {
     let thrown: unknown;
     try {
-      resolveNoteTarget(vault, RULES_REL);
+      resolveNoteTarget(vault, RULES_REL, processDirsEnv());
     } catch (err) {
       thrown = err;
     }
@@ -232,7 +233,7 @@ describe("a vault folder symlinked into Brain/ does not carry a note write there
   test("the note-target resolver names where the path lands", () => {
     let thrown: unknown;
     try {
-      resolveNoteTarget(vault, VIA_LINK);
+      resolveNoteTarget(vault, VIA_LINK, processDirsEnv());
     } catch (err) {
       thrown = err;
     }

@@ -5,6 +5,7 @@
  * parsed the preference file (every approval read as stale), and the
  * doctor's budget watermark looked for `Brain/active.md` (never ran).
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,17 +31,21 @@ afterEach(() => {
 const PRINCIPLE = "Feed the otters before the herons.";
 
 function seed(e: StoreEnv): void {
-  writePreference(e.vault, {
-    slug: "otters-first",
-    topic: "otters-first",
-    principle: PRINCIPLE,
-    created_at: "2026-11-01T00:00:00Z",
-    unconfirmed_until: "2026-11-02T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-11-02T00:00:00Z",
-    evidenced_by: ["[[sig-x]]"],
-    confidence_value: 0.9,
-  });
+  writePreference(
+    e.vault,
+    {
+      slug: "otters-first",
+      topic: "otters-first",
+      principle: PRINCIPLE,
+      created_at: "2026-11-01T00:00:00Z",
+      unconfirmed_until: "2026-11-02T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-11-02T00:00:00Z",
+      evidenced_by: ["[[sig-x]]"],
+      confidence_value: 0.9,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 test("promotion reads the store's preferences and judges approvals against them", () => {

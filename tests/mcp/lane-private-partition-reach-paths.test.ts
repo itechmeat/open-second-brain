@@ -15,6 +15,7 @@
  * remote caller sees.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -91,6 +92,7 @@ describe("path 1: readers with no reach check of their own", () => {
       agent: AGENT,
       now: NOW,
       body: `zqentitybody hidden notes\n\n${REGION}\n`,
+      platformDirsEnv: processDirsEnv(),
     });
     const shared = upsertEntity(e.vault, {
       category: "people",
@@ -98,6 +100,7 @@ describe("path 1: readers with no reach check of their own", () => {
       agent: AGENT,
       now: NOW,
       body: "zqentitysharedbody shared notes\n",
+      platformDirsEnv: processDirsEnv(),
     });
     const hiddenRel = relative(e.vault, hidden.entity.path);
     expect(heldPrivate(e, hiddenRel)).toBe(true);

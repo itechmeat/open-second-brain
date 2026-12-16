@@ -24,6 +24,7 @@
  * every nested array are frozen.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { COLUMN_DONE, COLUMN_INBOX } from "../board/constants.ts";
 import { buildBoard } from "../board/projection.ts";
 import { boardHeld, configuredBoardStore } from "../board/read.ts";
@@ -41,6 +42,8 @@ import type { TemporalEvent, TimelineIndex } from "./temporal/types.ts";
 
 /** Options accepted by {@link buildTodayDashboard}. */
 export interface TodayDashboardOptions {
+  /** Platform directories of the host, for the note roots read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Wall clock; every date/age computation derives from this. */
   readonly now: Date;
   /** Days of log history the recent-activity section windows over. Default 7. */
@@ -548,7 +551,11 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
   const openLoops = computeSection(
     "openLoops",
     errors,
-    () => scanOpenLoops(vault, opts.readable === undefined ? {} : { readable: opts.readable }),
+    () =>
+      scanOpenLoops(vault, {
+        platformDirsEnv: opts.platformDirsEnv,
+        ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+      }),
     EMPTY_OPEN_LOOP_SCAN,
   );
   const recentActivity = computeSection(

@@ -8,6 +8,7 @@
  * never as a refusal that would prove the id exists.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,16 +56,20 @@ afterEach(() => {
 });
 
 function confirmed(slug: string, principle: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** Insert frontmatter lines into a preference page already on disk. */

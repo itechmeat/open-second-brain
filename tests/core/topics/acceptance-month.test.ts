@@ -19,6 +19,7 @@
  * planner with the default bar and the content repair `topics-by-project`.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -78,6 +79,7 @@ function note(daysAgo: number, project: string, text: string, topic?: string): s
   const origin = { project, session: `session-${sessions}` };
   const plan = topic === undefined ? null : planNoteTopic(topic, project, env.configPath);
   const res = appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
     vault: null,
     text,
     agent: "agent-a",

@@ -12,6 +12,7 @@
  * receipt named. Two surfaces, one record.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -215,6 +216,7 @@ describe("brain_writes action plan_revert", () => {
     if (before !== null) storeBeforeImage(vault, before);
     atomicWriteFileSync(abs, opts.bytes);
     recordNoteWrite(vault, {
+      platformDirsEnv: processDirsEnv(),
       op: before === null ? "create" : "update",
       target: opts.target,
       before: before === null ? null : { bytes: before },
@@ -359,6 +361,7 @@ describe("brain_writes at remote reach", () => {
       mkdirSync(dirname(abs), { recursive: true });
       atomicWriteFileSync(abs, bytes);
       recordNoteWrite(vault, {
+        platformDirsEnv: processDirsEnv(),
         op: "create",
         target,
         before: null,

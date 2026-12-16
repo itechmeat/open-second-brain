@@ -14,6 +14,7 @@
  * retirement actually lands.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -144,6 +145,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
       now: NOW,
@@ -187,6 +189,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       dryRun: true,
       agent: "tester",
@@ -214,6 +217,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const plan = buildHygienePlan(report, { ids: [finding.id] });
 
     const result = await applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
       now: NOW,
@@ -260,6 +264,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const { canonical, retired, finding } = seedDeniedPair();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
       now: NOW,
@@ -298,6 +303,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const finding = scanRetireFinding();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
       now: NOW,

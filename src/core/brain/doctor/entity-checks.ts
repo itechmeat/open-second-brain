@@ -242,7 +242,7 @@ function describeClaimants(index: EntityIndex, conflict: EntityConflict): string
  */
 export const entityRegistryCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { issues }) {
+  run({ vault, platformDirsEnv }, { issues }) {
     const index = buildEntityIndex(vault);
     if (index.entities.length === 0 && index.conflicts.length === 0) return;
 
@@ -289,7 +289,7 @@ export const entityRegistryCheck: DoctorCheck = {
     // gate (structurally junk after decoration stripping, or operator-
     // denylisted) as prune candidates. Warning severity - the operator runs
     // `o2b brain entity prune` (dry-run default) to review and remove them.
-    for (const malformed of findMalformedEntityLabels(vault)) {
+    for (const malformed of findMalformedEntityLabels(vault, { platformDirsEnv })) {
       issues.push({
         severity: "warning",
         code: "entity-label-malformed",
@@ -350,7 +350,7 @@ export const entityRegistryCheck: DoctorCheck = {
     // synchronous and embeds nothing, so it uses the deterministic lexical
     // (jaccard-over-names) layer; the embedding layer lives on the CLI/MCP
     // reader. Candidates are NOMINATIONS — never an auto-merge.
-    const dedupCfg = resolveEntitySemanticDedupConfig();
+    const dedupCfg = resolveEntitySemanticDedupConfig(platformDirsEnv);
     if (dedupCfg.enabled) {
       for (const c of entityLexicalAliasCandidates(vault, {
         threshold: dedupCfg.lexicalThreshold,

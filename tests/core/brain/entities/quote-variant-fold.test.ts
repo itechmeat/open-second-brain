@@ -27,6 +27,7 @@
  * refusal must name the registered command that resolves the duplicate.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -259,6 +260,7 @@ describe("the collision the fold creates names its exit", () => {
       aliases: ["Taylor's Version"],
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     let message = "";
     try {
@@ -268,6 +270,7 @@ describe("the collision the fold creates names its exit", () => {
         aliases: ["Taylor’s Version"],
         agent: AGENT,
         now: LATER,
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (exc) {
       message = (exc as Error).message;
@@ -282,6 +285,7 @@ describe("the collision the fold creates names its exit", () => {
       name: "Taylor's Version",
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     let message = "";
     try {
@@ -291,6 +295,7 @@ describe("the collision the fold creates names its exit", () => {
         aliases: ["Taylor’s Version"],
         agent: AGENT,
         now: LATER,
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (exc) {
       message = (exc as Error).message;
@@ -306,6 +311,7 @@ describe("the collision the fold creates names its exit", () => {
       aliases: [OUTSIDE_LATIN_NAME],
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     let message = "";
     try {
@@ -315,6 +321,7 @@ describe("the collision the fold creates names its exit", () => {
         aliases: [OUTSIDE_LATIN_NAME],
         agent: AGENT,
         now: LATER,
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (exc) {
       message = (exc as Error).message;

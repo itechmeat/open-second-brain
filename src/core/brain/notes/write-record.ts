@@ -41,7 +41,8 @@ import { existsSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { resolveAgentName } from "../../config.ts";
+import { resolveAgentNameWith } from "../../paths/index.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { appendLogEvent } from "../log.ts";
@@ -181,6 +182,8 @@ export interface NoteWriteBytes {
 
 /** What {@link recordNoteWrite} needs to describe one write. */
 export interface RecordNoteWriteInput {
+  /** Platform directories of the host, for the agent identity read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly op: NoteWriteOp;
   /** Vault-relative POSIX path, or an absolute path inside the vault. */
   readonly target: string;
@@ -242,7 +245,7 @@ export type NoteWriteReceipt =
 export function recordNoteWrite(vault: string, input: RecordNoteWriteInput): NoteWriteReceipt {
   try {
     const timestamp = input.timestamp ?? isoSecond();
-    const agent = input.agent ?? resolveAgentName(input.configPath);
+    const agent = input.agent ?? resolveAgentNameWith(input.platformDirsEnv, input.configPath);
     // The seams hand this a vault-relative POSIX path they already
     // judged; an absolute one is admitted too, and both go back through
     // containment rather than being trusted, so a target outside the

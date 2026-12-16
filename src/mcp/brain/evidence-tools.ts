@@ -6,6 +6,7 @@
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import "../../core/board/dream-operations.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
@@ -101,6 +102,7 @@ export async function toolBrainApplyEvidence(
   const readable = readableAtContextReachOrUndefined(ctx);
   try {
     const res = appendApplyEvidence(vault, input, {
+      platformDirsEnv: processDirsEnv(),
       role: BRAIN_ROLES.applier,
       ...(readable !== undefined ? { readable } : {}),
     });
@@ -225,6 +227,7 @@ export async function toolBrainNote(
   let res;
   try {
     res = appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
       vault: vault,
       text: rawText,
       ...(agentArg ? { agent: agentArg } : {}),

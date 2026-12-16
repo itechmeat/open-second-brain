@@ -7,6 +7,7 @@
  * the public NOTES_TOOLS surface.
  */
 
+import { claimNoteWriteRefresh } from "../../core/search/post-write-refresh.ts";
 import {
   createNote,
   CreateNoteError,
@@ -42,10 +43,7 @@ import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
 import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
 import { resolveSearchConfig } from "../../core/search/index.ts";
 import type { ResolvedSearchConfig } from "../../core/search/types.ts";
-import {
-  claimNoteWriteRefresh,
-  type PostWriteRefreshClaim,
-} from "../../core/brain/notes/index-refresh.ts";
+import { type PostWriteRefreshClaim } from "../../core/brain/notes/index-refresh.ts";
 import {
   WRITE_PATH_ADVISORY_KEY,
   type WritePathAdvisoryField,
@@ -105,6 +103,7 @@ export async function toolBrainCreateNote(
 
   try {
     const res = createNote(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
       path,
       ...(frontmatter !== undefined ? { frontmatter } : {}),
       ...(content !== null && content !== undefined ? { content } : {}),
@@ -415,6 +414,7 @@ export function runSingleWrite<K extends SingleNoteOperation["kind"]>(
     // append answers for the token's agent, in the owner gate and the
     // deny-only document consult alike.
     batch = applyWriteBatch(ctx.vault, [op], {
+      platformDirsEnv: processDirsEnv(),
       readable: readableAtContextReach(ctx),
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
       ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),

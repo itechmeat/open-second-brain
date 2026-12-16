@@ -43,15 +43,19 @@ afterEach(() => {
 });
 
 function sig(slug: string, sign: BrainSignalSign, principle: string): string {
-  return writeSignal(vault, {
-    topic: "indentation",
-    signal: sign,
-    agent: "tester",
-    principle,
-    created_at: "2026-05-01T00:00:00Z",
-    date: "2026-05-01",
-    slug,
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: "indentation",
+      signal: sign,
+      agent: "tester",
+      principle,
+      created_at: "2026-05-01T00:00:00Z",
+      date: "2026-05-01",
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 function confirmedPref(
@@ -72,7 +76,7 @@ function confirmedPref(
       status: BRAIN_PREFERENCE_STATUS.confirmed,
       evidenced_by,
     },
-    { overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true },
   );
 }
 

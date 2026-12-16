@@ -354,6 +354,7 @@ describe("detectDocumentDedup", () => {
     // directly similar to the canonical (B) and leave the transitive
     // member (A) on disk.
     return applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
       now: new Date(0),

@@ -507,7 +507,7 @@ function runRemediate(
     },
     { stepCap },
   );
-  const outcome = applyRemediation(vault, plan, { dryRun });
+  const outcome = applyRemediation(vault, plan, { dryRun, platformDirsEnv: processDirsEnv() });
 
   if (json) {
     process.stdout.write(JSON.stringify({ plan: plan.steps, outcome }, null, 2) + "\n");

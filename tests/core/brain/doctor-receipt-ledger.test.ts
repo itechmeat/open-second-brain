@@ -119,6 +119,7 @@ describe("receiptLedgerCheck", () => {
     }
     writeFileSync(join(continuityLogDir(vault), "2026-08.jsonl"), lines.join(""), "utf8");
     compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
       refuseDocumentDeny,
       withDestructiveSnapshot,

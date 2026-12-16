@@ -25,6 +25,7 @@
  * next move.
  */
 
+import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
 import {
   noteLifecycle,
   NoteLifecycleError,
@@ -38,12 +39,11 @@ import {
   isFolderLifecycleAction,
   type FolderLifecycleResult,
 } from "../../core/brain/notes/folder-lifecycle.ts";
+import { scaffoldStub, ScaffoldStubError } from "../../core/brain/notes/scaffold-stub.ts";
 import {
   DANGLING_SCAN_DEFAULT_LIMIT,
   listDanglingTargets,
-  scaffoldStub,
-  ScaffoldStubError,
-} from "../../core/brain/notes/scaffold-stub.ts";
+} from "../../core/search/dangling-targets.ts";
 import { CountGuardError } from "../../core/brain/count-guard.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
@@ -216,6 +216,7 @@ async function toolBrainNoteLifecycle(
         );
       }
       const res = await folderLifecycle(ctx.vault, {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,
@@ -236,6 +237,7 @@ async function toolBrainNoteLifecycle(
     const res = await noteLifecycle(
       ctx.vault,
       {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,
@@ -450,6 +452,7 @@ async function toolBrainScaffoldStub(
   try {
     const res = scaffoldStub(ctx.vault, {
       ...(readable !== undefined ? { readable } : {}),
+      platformDirsEnv: processDirsEnv(),
       target,
       ...(path !== undefined ? { path } : {}),
       sources: coerceStringArray(args, "sources"),

@@ -7,6 +7,7 @@
  * `tests/core/brain/note-title-resolver.test.ts`.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,22 +62,22 @@ describe("normalisePrefix", () => {
 describe("resolveNoteRoots", () => {
   test("explicit paths override notes.read_paths", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n");
-    expect(resolveNoteRoots(vault, ["Journal"])).toEqual(["Journal"]);
+    expect(resolveNoteRoots(vault, processDirsEnv(), ["Journal"])).toEqual(["Journal"]);
   });
 
   test("falls back to notes.read_paths when no explicit paths", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n    - Journal\n");
-    expect(resolveNoteRoots(vault)).toEqual(["Daily", "Journal"]);
+    expect(resolveNoteRoots(vault, processDirsEnv())).toEqual(["Daily", "Journal"]);
   });
 
   test("blank explicit entries are dropped so config still wins", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n");
-    expect(resolveNoteRoots(vault, ["  "])).toEqual(["Daily"]);
+    expect(resolveNoteRoots(vault, processDirsEnv(), ["  "])).toEqual(["Daily"]);
   });
 
   test("no configured read paths yields an empty root list", () => {
     writeConfig("");
-    expect(resolveNoteRoots(vault)).toEqual([]);
+    expect(resolveNoteRoots(vault, processDirsEnv())).toEqual([]);
   });
 });
 

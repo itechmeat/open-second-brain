@@ -4,6 +4,7 @@
  * with identical content, a file that grows during conversion, a
  * verification gap and a backup failure.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   appendFileSync,
@@ -305,15 +306,19 @@ describe("runMigration", () => {
     const inbox = join(bench.vault, "Brain", "inbox");
     const inboxBefore = readdirSync(inbox).toSorted();
     expect(() =>
-      writeSignal(bench.vault, {
-        topic: "after-crash",
-        signal: "positive",
-        agent: "@late",
-        principle: "Written after the crash",
-        created_at: "2026-11-06T10:00:00Z",
-        date: "2026-11-06",
-        slug: "after-crash",
-      }),
+      writeSignal(
+        bench.vault,
+        {
+          topic: "after-crash",
+          signal: "positive",
+          agent: "@late",
+          principle: "Written after the crash",
+          created_at: "2026-11-06T10:00:00Z",
+          date: "2026-11-06",
+          slug: "after-crash",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(MigrationInProgressError);
     expect(readdirSync(inbox).toSorted()).toEqual(inboxBefore);
     // A fresh run is refused: only --resume continues the interrupted one.
@@ -372,15 +377,19 @@ describe("runMigration", () => {
       hooks: {
         afterBackup: () => {
           try {
-            writeSignal(bench.vault, {
-              topic: "late",
-              signal: "positive",
-              agent: "@late",
-              principle: "Written while migrating",
-              created_at: "2026-11-06T10:00:00Z",
-              date: "2026-11-06",
-              slug: "late",
-            });
+            writeSignal(
+              bench.vault,
+              {
+                topic: "late",
+                signal: "positive",
+                agent: "@late",
+                principle: "Written while migrating",
+                created_at: "2026-11-06T10:00:00Z",
+                date: "2026-11-06",
+                slug: "late",
+              },
+              { platformDirsEnv: processDirsEnv() },
+            );
           } catch (error) {
             refused = error;
           }
@@ -518,15 +527,19 @@ describe("runMigration", () => {
       } as const;
       appendLogEvent(bench.vault, event);
       appendLogEvent(bench.vault, event);
-      writeSignal(bench.vault, {
-        topic: "dw",
-        signal: "positive",
-        agent: "@dw",
-        principle: "Dual written",
-        created_at: "2026-11-03T10:00:00Z",
-        date: "2026-11-03",
-        slug: "dw-sig",
-      });
+      writeSignal(
+        bench.vault,
+        {
+          topic: "dw",
+          signal: "positive",
+          agent: "@dw",
+          principle: "Dual written",
+          created_at: "2026-11-03T10:00:00Z",
+          date: "2026-11-03",
+          slug: "dw-sig",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];
       else process.env[STORE_DUAL_WRITE_ENV] = prior;

@@ -52,16 +52,20 @@ function seedPreference(
   slug: string,
   fields: Partial<Parameters<typeof writePreference>[1]>,
 ): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-05-14T10:00:00Z",
-    unconfirmed_until: "2026-05-28T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [],
-    ...fields,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-05-14T10:00:00Z",
+      unconfirmed_until: "2026-05-28T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [],
+      ...fields,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function findAll(issues: ReadonlyArray<DoctorIssue>, code: string): ReadonlyArray<DoctorIssue> {

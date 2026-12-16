@@ -66,13 +66,13 @@ import {
   type ChainLookup,
 } from "./lifecycle/tombstone-read.ts";
 import { filterExpired } from "./expiration.ts";
-import { chainVerdict } from "../search/correction-coupling.ts";
+import { chainVerdict } from "./truth/correction-coupling.ts";
 import { BRAIN_TOMBSTONE_STATUS } from "./types.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "./path-constants.ts";
 import { brainActivePath, brainDirs, brainDirsOf } from "./paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { isoSecond } from "./time.ts";
-import { sortByProvenanceTrust } from "./provenance/trust-order.ts";
+import { sortByProvenanceTrust } from "./truth/trust-order.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference, type BrainRetired } from "./types.ts";
 
 const RECENTLY_RETIRED_COUNT = 3;

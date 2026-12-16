@@ -6,6 +6,7 @@
  * pass.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,20 +28,20 @@ afterEach(() => {
 
 describe("DreamRunSummary uncertain + quarantined atoms", () => {
   test("no-op run returns both arrays empty", () => {
-    const res = dream(vault);
+    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
     expect(res.changed).toBe(false);
     expect(res.uncertain).toEqual([]);
     expect(res.quarantined).toEqual([]);
   });
 
   test("dry-run no-op also has empty atoms", () => {
-    const res = dream(vault, { dryRun: true });
+    const res = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
     expect(res.uncertain).toEqual([]);
     expect(res.quarantined).toEqual([]);
   });
 
   test("frozen result and nested arrays cannot mutate", () => {
-    const res = dream(vault);
+    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
     expect(Object.isFrozen(res)).toBe(true);
     expect(Object.isFrozen(res.uncertain)).toBe(true);
     expect(Object.isFrozen(res.quarantined)).toBe(true);

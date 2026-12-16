@@ -9,6 +9,7 @@
  * merge raises to `private`), so a machine holding only `shared` stops
  * showing it (design D14 item 18).
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -77,7 +78,14 @@ function shapes(records: ReadonlyArray<StoreRecord>): string[] {
 }
 
 function person(vault: string, name: string, body: string): string {
-  return upsertEntity(vault, { category: "people", name, body, agent: "t", now: NOW }).entity.id;
+  return upsertEntity(vault, {
+    category: "people",
+    name,
+    body,
+    agent: "t",
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  }).entity.id;
 }
 
 function merge(vault: string, keep: string, drop: string): void {
@@ -186,7 +194,12 @@ describe("a label prune once switched", () => {
     );
     preUpgradeSharedSurvivor(vault);
     const added = recordsAddedBy(env.storeRoot, () => {
-      const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
+      const result = pruneEntityLabels(vault, {
+        withDestructiveSnapshot,
+        confirm: true,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      });
       expect(result.edgesStripped).toBe(1);
     });
     // The shared survivor, rewritten privately, leaves shared by its tombstone.
@@ -200,7 +213,12 @@ describe("a label prune once switched", () => {
     entityPage(vault, "ent-people-junk", "***", "Seen at <private>the clinic</private>.\n");
     preUpgradeSharedSurvivor(vault);
     const added = recordsAddedBy(env.storeRoot, () => {
-      const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
+      const result = pruneEntityLabels(vault, {
+        withDestructiveSnapshot,
+        confirm: true,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      });
       expect(result.edgesStripped).toBe(1);
     });
     expect(shapes(added.shared)).toEqual(sharedTombstones("ent-people-ada"));
@@ -221,7 +239,12 @@ describe("a label prune once switched", () => {
       "lane-entry people/ent-people-ada",
     );
     const added = recordsAddedBy(env.storeRoot, () => {
-      const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
+      const result = pruneEntityLabels(vault, {
+        withDestructiveSnapshot,
+        confirm: true,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      });
       expect(result.edgesStripped).toBe(1);
     });
     expect(shapes(added.shared)).toEqual([]);

@@ -48,21 +48,25 @@ beforeEach(() => {
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
   mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
   writeFileSync(brainActivePath(vault), "# Active\n\nshared head\n", "utf8");
-  writePreference(vault, {
-    slug: "keep-going",
-    topic: "keep-going",
-    principle: "Keep the highest-confidence rule.",
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: ["[[sig-2026-05-01-keep-going]]"],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.9,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "keep-going",
+      topic: "keep-going",
+      principle: "Keep the highest-confidence rule.",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: ["[[sig-2026-05-01-keep-going]]"],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.9,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 });
 
 afterEach(() => {

@@ -7,6 +7,7 @@
  * holds, a cascade plan names the page that derives from the note, and a
  * note-write revert restores the earlier bytes behind its recovery point.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -163,16 +164,20 @@ function teamPack(parent: string): string {
   mkdirSync(brainDirs(src).log, { recursive: true });
   mkdirSync(join(src, "Notes"), { recursive: true });
   writeFileSync(join(src, "Notes", "team-note.md"), "---\ntitle: Team note\n---\nA note.\n");
-  writePreference(src, {
-    slug: "team-rule",
-    topic: "team",
-    principle: "Principle for team-rule",
-    created_at: "2026-11-01T00:00:00Z",
-    unconfirmed_until: "2026-11-08T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-11-02T00:00:00Z",
-    evidenced_by: [],
-  });
+  writePreference(
+    src,
+    {
+      slug: "team-rule",
+      topic: "team",
+      principle: "Principle for team-rule",
+      created_at: "2026-11-01T00:00:00Z",
+      unconfirmed_until: "2026-11-08T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-11-02T00:00:00Z",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
   const packDir = join(parent, "pack");
   const sealed = sealKnowledgePack({
@@ -232,6 +237,7 @@ function seedNoteWrite(
   if (before !== null) storeBeforeImage(vault, before);
   writeFileSync(abs, opts.bytes);
   recordNoteWrite(vault, {
+    platformDirsEnv: processDirsEnv(),
     op: before === null ? "create" : "update",
     target: REVERT_TARGET,
     before: before === null ? null : { bytes: before },

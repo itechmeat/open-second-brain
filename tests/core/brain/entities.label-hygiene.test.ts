@@ -96,13 +96,13 @@ function writeEntityNode(
 
 describe("resolveEntityLabelDenylist", () => {
   test("is empty by default", () => {
-    expect(resolveEntityLabelDenylist().size).toBe(0);
+    expect(resolveEntityLabelDenylist(processDirsEnv()).size).toBe(0);
   });
 
   test("reads the env twin as a comma-separated post-normalized set", () => {
     process.env[ENTITY_LABEL_DENYLIST_ENV_KEY] = "Blocked Name, Other";
     try {
-      const set = resolveEntityLabelDenylist();
+      const set = resolveEntityLabelDenylist(processDirsEnv());
       expect(set.has("blocked name")).toBe(true);
       expect(set.has("other")).toBe(true);
       expect(set.has("Blocked Name")).toBe(false); // normalised, not raw
@@ -116,7 +116,7 @@ describe("findMalformedEntityLabels", () => {
   test("returns only nodes whose labels fail the gate", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
     writeEntityNode("people", "ent-people-junk", "***");
-    const malformed = findMalformedEntityLabels(vault);
+    const malformed = findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() });
     expect(malformed.map((m) => m.id)).toEqual(["ent-people-junk"]);
     expect(malformed[0]!.reason).toBe("empty");
     // A structural verdict is never advisory: it has always been prune-
@@ -127,7 +127,10 @@ describe("findMalformedEntityLabels", () => {
   test("flags a denylisted label", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
     const denylist = new Set(["ada"]);
-    const malformed = findMalformedEntityLabels(vault, { denylist });
+    const malformed = findMalformedEntityLabels(vault, {
+      denylist,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(malformed.map((m) => m.id)).toEqual(["ent-people-ada"]);
     expect(malformed[0]!.reason).toBe("denylisted");
   });
@@ -137,7 +140,7 @@ describe("findMalformedEntityLabels", () => {
     writeEntityNode("people", "ent-people-ada", "Ada", {
       related: ["[[ent-people-junk]]"],
     });
-    const malformed = findMalformedEntityLabels(vault);
+    const malformed = findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() });
     expect(malformed[0]!.inboundReferences).toEqual(["ent-people-ada"]);
   });
 });
@@ -164,7 +167,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     writeEntityNode("people", "ent-people-junk", "The Of And");
     writeEntityNode("people", "ent-people-ada", "Ada");
     seedLexicon("the of and the Of and.");
-    const malformed = findMalformedEntityLabels(vault);
+    const malformed = findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() });
     expect(malformed.map((m) => m.id)).toEqual(["ent-people-junk"]);
     expect(malformed[0]!.reason).toBe("function-word-run");
     expect(malformed[0]!.advisory).toBe(true);
@@ -175,7 +178,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     // as today; only the SINGLE-token shout is the advisory class.
     writeEntityNode("projects", "ent-projects-junk", "MEETING NOTES");
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
-    const malformed = findMalformedEntityLabels(vault);
+    const malformed = findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() });
     expect(malformed.map((m) => m.id)).toEqual(["ent-projects-junk"]);
     expect(malformed[0]!.reason).toBe("shouted-heading");
     expect(malformed[0]!.advisory).toBe(false);
@@ -184,7 +187,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
   test("marks a SINGLE-token shout advisory - a brand or acronym (NASA)", () => {
     writeEntityNode("projects", "ent-projects-nasa", "NASA");
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
-    const malformed = findMalformedEntityLabels(vault);
+    const malformed = findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() });
     expect(malformed.map((m) => m.id)).toEqual(["ent-projects-nasa"]);
     expect(malformed[0]!.reason).toBe("shouted-heading");
     expect(malformed[0]!.advisory).toBe(true);
@@ -196,11 +199,16 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     // the prune candidate set unless the operator opts in.
     writeEntityNode("people", "ent-people-title", "The Notes");
     seedLexicon("the runner kept notes about the setup. The runner ran.");
-    const malformed = findMalformedEntityLabels(vault);
+    const malformed = findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() });
     expect(malformed.map((m) => m.id)).toEqual(["ent-people-title"]);
     expect(malformed[0]!.reason).toBe("function-word-run");
 
-    const dry = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: false, now: NOW });
+    const dry = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: false,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(dry.confirmed).toBe(false);
     expect(dry.candidates).toEqual([]);
     expect(dry.advisorySkipped).toBe(1);
@@ -213,6 +221,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
       confirm: false,
       includeAdvisory: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(optedIn.candidates.map((c) => c.id)).toEqual(["ent-people-title"]);
     expect(optedIn.advisorySkipped).toBe(0);
@@ -220,7 +229,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
 
   test("without a lexicon artifact the pass is unchanged (fail-open)", () => {
     writeEntityNode("people", "ent-people-junk", "The Of And");
-    expect(findMalformedEntityLabels(vault)).toEqual([]);
+    expect(findMalformedEntityLabels(vault, { platformDirsEnv: processDirsEnv() })).toEqual([]);
   });
 
   test("prune --confirm keeps NASA-style and Meeting-style entities; --include-advisory removes them", () => {
@@ -240,6 +249,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
       withDestructiveSnapshot,
       confirm: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(structural.confirmed).toBe(true);
     expect(structural.removed).toEqual([junk]);
@@ -268,6 +278,7 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
       confirm: true,
       includeAdvisory: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(all.confirmed).toBe(true);
     expect([...all.removed].sort()).toEqual([nasa, notes].sort());
@@ -297,7 +308,12 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     });
     seedLexicon("Atlas kept the weekly meeting notes about the setup.");
 
-    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
+    const result = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: true,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(result.confirmed).toBe(true);
     expect(result.candidates[0]!.reason).toBe("shouted-heading");
     expect(result.candidates[0]!.advisory).toBe(false);
@@ -311,7 +327,12 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
 describe("pruneEntityLabels", () => {
   test("dry-run lists candidates and mutates nothing (no snapshot)", () => {
     const junkPath = writeEntityNode("people", "ent-people-junk", "***");
-    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: false, now: NOW });
+    const result = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: false,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(result.confirmed).toBe(false);
     expect(result.candidates.map((c) => c.id)).toEqual(["ent-people-junk"]);
     expect(result.removed).toEqual([]);
@@ -326,7 +347,12 @@ describe("pruneEntityLabels", () => {
       related: ["[[ent-people-junk]]"],
     });
 
-    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
+    const result = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: true,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(result.confirmed).toBe(true);
     expect(result.removed).toEqual([junkPath]);
     expect(result.edgesStripped).toBe(1);
@@ -354,7 +380,12 @@ describe("pruneEntityLabels", () => {
 
   test("confirm with no candidates is a no-op that takes no snapshot", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
-    const result = pruneEntityLabels(vault, { withDestructiveSnapshot, confirm: true, now: NOW });
+    const result = pruneEntityLabels(vault, {
+      withDestructiveSnapshot,
+      confirm: true,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(result.confirmed).toBe(false);
     expect(result.removed).toEqual([]);
     expect(listSnapshots(vault).snapshots).toHaveLength(0);

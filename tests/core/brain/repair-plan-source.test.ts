@@ -67,15 +67,19 @@ function writeDanglingWorkrun(runId: string): string {
 }
 
 function seedDeadEvidence(slug: string, target: string): void {
-  writePreference(tmp, {
-    slug,
-    topic: slug,
-    principle: `rule ${slug}`,
-    created_at: "2026-05-14T10:00:00Z",
-    unconfirmed_until: "2026-05-28T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [`[[${target}]]`],
-  });
+  writePreference(
+    tmp,
+    {
+      slug,
+      topic: slug,
+      principle: `rule ${slug}`,
+      created_at: "2026-05-14T10:00:00Z",
+      unconfirmed_until: "2026-05-28T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [`[[${target}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function doctorIssues(): ReadonlyArray<DoctorIssue> {
@@ -218,16 +222,20 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
 
 describe("plans for the existing fixable classes are unchanged", () => {
   test("a structural link is still needs-review and an evidence link still prunable", () => {
-    writePreference(tmp, {
-      slug: "gamma",
-      topic: "gamma",
-      principle: "rule gamma",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-gone]]"],
-      supersedes: "[[pref-gone]]",
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "gamma",
+        topic: "gamma",
+        principle: "rule gamma",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-gone]]"],
+        supersedes: "[[pref-gone]]",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const fixes = planRepair(tmp, {
       platformDirsEnv: processDirsEnv(),
@@ -250,15 +258,19 @@ describe("plans for the existing fixable classes are unchanged", () => {
   });
 
   test("a link outside the Brain id space is still left alone", () => {
-    writePreference(tmp, {
-      slug: "delta",
-      topic: "delta",
-      principle: "rule delta",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[src/some/code.ts]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "delta",
+        topic: "delta",
+        principle: "rule delta",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[src/some/code.ts]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(
       planRepair(tmp, {
         platformDirsEnv: processDirsEnv(),

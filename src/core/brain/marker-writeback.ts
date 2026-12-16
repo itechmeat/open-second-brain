@@ -38,6 +38,7 @@
  * skips, so a second run over the same files applies nothing.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { readFileSync } from "node:fs";
 
 import { sanitiseTextField } from "../redactor.ts";
@@ -195,6 +196,8 @@ export interface MarkerWritebackReport {
 }
 
 export interface MarkerWritebackOptions {
+  /** Platform directories of the host, for the note title resolution. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Vault-relative note paths to scan for `set` markers. */
   readonly files: ReadonlyArray<string>;
   /** When `true`, write the mutations; when `false`, produce a dry-run report. */
@@ -267,7 +270,7 @@ export async function applyMarkerWritebacks(
       // ---- 1. Resolve the target, fail-closed. -------------------------
       let resolvedPath: string;
       try {
-        resolvedPath = resolveNoteTarget(vault, rawTarget);
+        resolvedPath = resolveNoteTarget(vault, rawTarget, opts.platformDirsEnv);
       } catch (err) {
         if (err instanceof NoteTitleResolutionError) {
           entries.push(

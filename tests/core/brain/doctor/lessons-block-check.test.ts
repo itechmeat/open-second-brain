@@ -77,21 +77,25 @@ afterEach(() => {
 
 /** Seed one confirmed, high-confidence preference with two applied events. */
 function seedLesson(slug: string, principle: string = PRINCIPLE): string {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle,
-    scope: "backend",
-    created_at: "2026-05-01T00:00:00Z",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: ["[[sig-1]]"],
-    applied_count: 2,
-    violated_count: 0,
-    last_evidence_at: "2026-05-10T00:00:00Z",
-    confidence: "high",
-  } as Parameters<typeof writePreference>[1]);
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle,
+      scope: "backend",
+      created_at: "2026-05-01T00:00:00Z",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: ["[[sig-1]]"],
+      applied_count: 2,
+      violated_count: 0,
+      last_evidence_at: "2026-05-10T00:00:00Z",
+      confidence: "high",
+    } as Parameters<typeof writePreference>[1],
+    { platformDirsEnv: processDirsEnv() },
+  );
   const artifacts = ["[[a.ts]]", "[[b.ts]]"]; // distinct outcomes: corroboration 2
   for (const [i, stamp] of ["2026-05-09T00:00:00Z", "2026-05-10T00:00:00Z"].entries()) {
     appendLogEvent(

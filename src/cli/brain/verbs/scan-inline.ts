@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { scanInline } from "../../../core/brain/inline-scan.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
@@ -21,6 +22,7 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
   let result;
   try {
     result = await scanInline(vault, {
+      platformDirsEnv: processDirsEnv(),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent,
       dryRun: Boolean(flags["dry-run"]),

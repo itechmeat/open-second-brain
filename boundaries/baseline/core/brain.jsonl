@@ -1,13 +1,11 @@
 {"rule":"C2","file":"src/core/brain/checkpoint-store.ts","count":1}
 {"rule":"C2","file":"src/core/brain/dedup-index-cache.ts","count":1}
-{"rule":"C2","file":"src/core/brain/extract-signals-prefilter.ts","count":2}
 {"rule":"C2","file":"src/core/brain/project-identity.ts","count":1}
 {"rule":"C2","file":"src/core/brain/protect.ts","count":1}
 {"rule":"C2","file":"src/core/brain/report-snapshot.ts","count":1}
 {"rule":"C2","file":"src/core/brain/runtime-notices.ts","count":1}
 {"rule":"C2","file":"src/core/brain/snapshot.ts","count":5}
 {"rule":"C2","file":"src/core/brain/sync-lockfile.ts","count":1}
-{"rule":"C2","file":"src/core/brain/write-disposition.ts","count":1}
 {"rule":"C3","file":"src/core/brain/snapshot.ts","external":"node:child_process"}
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/brain/anticipatory-cache.ts","target":"src/core/integrity/stamp.ts"}

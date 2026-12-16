@@ -12,6 +12,7 @@
  * that could not remove an entry names it in both outputs and exits 1.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { deleteBySource } from "../../../core/brain/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse } from "../helpers.ts";
@@ -61,6 +62,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
         confirm: false,
         includeOriginals,
         now,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     assertExpectedCount({
@@ -79,7 +81,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
           vault,
           sourceFile,
           { snapshotGate: withDestructiveSnapshot, storeUnreachable },
-          { confirm: true, includeOriginals, now },
+          { confirm: true, includeOriginals, now, platformDirsEnv: processDirsEnv() },
         )
       : preview;
 

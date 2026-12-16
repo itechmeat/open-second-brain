@@ -38,10 +38,11 @@ import { join, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../paths.ts";
 import { loadNotesConfigSafe } from "../policy.ts";
-import { loadVaultMap, resolveTokens } from "../portability/role-tokens.ts";
+import { loadVaultMap, resolveTokens } from "../gates/role-tokens.ts";
 import { matchScope, mayDescend, resolveVaultScope } from "../../vault-scope/index.ts";
 import { pathCovers, type VaultScopeRules } from "../../vault-scope/defaults.ts";
 import type { TensionNoteWalk } from "../tensions.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** One markdown file discovered by {@link walkMarkdownFiles}. */
 export interface NoteWalkFile {
@@ -86,9 +87,13 @@ export function normalisePrefix(rel: string): string {
  * Empty results after normalisation are dropped, so an empty return
  * means "no folders to walk" and the caller should not walk the vault.
  */
-export function resolveNoteRoots(vault: string, explicitPaths?: ReadonlyArray<string>): string[] {
+export function resolveNoteRoots(
+  vault: string,
+  platformDirsEnv: PlatformDirsEnv,
+  explicitPaths?: ReadonlyArray<string>,
+): string[] {
   const explicit = (explicitPaths ?? []).filter((p) => p.trim().length > 0);
-  const vaultMap = loadVaultMap(vault);
+  const vaultMap = loadVaultMap(vault, platformDirsEnv);
   const base = explicit.length > 0 ? explicit : [...loadNotesConfigSafe(vault).read_paths];
   return base
     .map((p) => resolveTokens(vaultMap, p))
@@ -201,7 +206,8 @@ export function* walkMarkdownFiles(
  * {@link buildNoteWalkRules}, built when the walk is asked for.
  */
 export const TENSION_NOTE_WALK: TensionNoteWalk = Object.freeze({
-  roots: (vault: string, paths?: ReadonlyArray<string>) => resolveNoteRoots(vault, paths),
+  roots: (vault: string, platformDirsEnv: PlatformDirsEnv, paths?: ReadonlyArray<string>) =>
+    resolveNoteRoots(vault, platformDirsEnv, paths),
   files: (
     vault: string,
     roots: ReadonlyArray<string>,

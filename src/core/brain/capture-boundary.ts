@@ -21,7 +21,7 @@
  * so the boundary then captures nothing until they read again.
  */
 
-import { defaultConfigPath, discoverConfig } from "../config.ts";
+import { pluginConfigData, requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import {
   BRAIN_SESSIONS_DEFAULTS,
   BrainSettingsUnreadableError,
@@ -95,14 +95,20 @@ export function compileCaptureBoundary(policy: ResolvedBrainSessionsConfig): Cap
 }
 
 export interface BuildCaptureBoundaryOptions {
+  /** Platform directories of the host, for the machine-local config read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Device-local config override for tests; defaults to the standard chain. */
   readonly localConfigPath?: string;
 }
 
 /** Comma-separated machine-local additions from the device config. */
-function localAdditions(localConfigPath: string | undefined, key: string): string[] {
+function localAdditions(
+  source: PlatformDirsEnv,
+  localConfigPath: string | undefined,
+  key: string,
+): string[] {
   try {
-    const data = discoverConfig(localConfigPath ?? defaultConfigPath()).data;
+    const data = pluginConfigData(source, localConfigPath);
     const raw = data[key];
     if (!raw) return [];
     return raw
@@ -139,8 +145,11 @@ function closedBoundary(reason: string): CaptureBoundary {
  */
 export function buildCaptureBoundary(
   vault: string,
-  opts: BuildCaptureBoundaryOptions = {},
+  opts: BuildCaptureBoundaryOptions,
 ): CaptureBoundary {
+  // Outside the config read's catch: an omitted input is a wiring fault to
+  // refuse, never an unreadable local config that drops the exclusions.
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "buildCaptureBoundary");
   let vaultPolicy: ResolvedBrainSessionsConfig;
   try {
     vaultPolicy = resolveSessions(loadBrainConfigDetailed(vault).config);
@@ -151,15 +160,19 @@ export function buildCaptureBoundary(
   const merged: ResolvedBrainSessionsConfig = Object.freeze({
     ignore_patterns: Object.freeze([
       ...vaultPolicy.ignore_patterns,
-      ...localAdditions(opts.localConfigPath, "sessions_ignore_patterns"),
+      ...localAdditions(opts.platformDirsEnv, opts.localConfigPath, "sessions_ignore_patterns"),
     ]),
     stateless_patterns: Object.freeze([
       ...vaultPolicy.stateless_patterns,
-      ...localAdditions(opts.localConfigPath, "sessions_stateless_patterns"),
+      ...localAdditions(opts.platformDirsEnv, opts.localConfigPath, "sessions_stateless_patterns"),
     ]),
     ignore_message_patterns: Object.freeze([
       ...vaultPolicy.ignore_message_patterns,
-      ...localAdditions(opts.localConfigPath, "sessions_ignore_message_patterns"),
+      ...localAdditions(
+        opts.platformDirsEnv,
+        opts.localConfigPath,
+        "sessions_ignore_message_patterns",
+      ),
     ]),
   });
   return compileCaptureBoundary(merged);

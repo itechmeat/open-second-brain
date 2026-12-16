@@ -24,6 +24,7 @@
  * quarantine the operator's own note and quarantine is one-way.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -201,6 +202,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
       agent: "ingest-agent",
       now: NOW,
       provenance: { level: "stated", sources: [`[[${source}]]`], premises: [] },
+      platformDirsEnv: processDirsEnv(),
     });
   }
 
@@ -226,6 +228,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
       agent: "ingest-agent",
       now: NOW,
       provenance: { level: "stated", sources: [`[[${SOURCE}]]`], premises: [] },
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.trust).toBe(INTAKE_TRUST.trusted);
   });
@@ -247,6 +250,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
         sources: [`[[${SOURCE}]]`, "[[Articles/huge.md]]"],
         premises: [],
       },
+      platformDirsEnv: processDirsEnv(),
     });
     const entity = getEntity(vault, { category: "concept", query: "Restaking" });
     expect(entity).not.toBeNull();
@@ -261,6 +265,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
         agent: "ingest-agent",
         now: NOW,
         provenance: { level: "stated", sources: [], premises: [] },
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
     expect(listEntities(vault)).toHaveLength(0);

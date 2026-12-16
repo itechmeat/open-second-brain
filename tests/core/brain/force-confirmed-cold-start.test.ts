@@ -29,6 +29,7 @@
  *     assert a rule was exercised against work that never happened.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -176,27 +177,35 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
    * both rankers, so the ordering is the whole assertion.
    */
   function seedPair(): void {
-    writePreference(vault, {
-      slug: "zero-valued",
-      topic: "zero-valued",
-      principle: "the rule a force-confirm writes today",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-01T00:00:00Z",
-      confirmed_at: "2026-01-01T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confidence_value: 0,
-    });
-    writePreference(vault, {
-      slug: "value-absent",
-      topic: "value-absent",
-      principle: "the rule a force-confirm used to write",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-01T00:00:00Z",
-      confirmed_at: "2026-01-01T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-    });
+    writePreference(
+      vault,
+      {
+        slug: "zero-valued",
+        topic: "zero-valued",
+        principle: "the rule a force-confirm writes today",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-01T00:00:00Z",
+        confirmed_at: "2026-01-01T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confidence_value: 0,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      vault,
+      {
+        slug: "value-absent",
+        topic: "value-absent",
+        principle: "the rule a force-confirm used to write",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-01T00:00:00Z",
+        confirmed_at: "2026-01-01T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(
       parsePreference(join(vault, "Brain", "preferences", "pref-value-absent.md")).confidence_value,
     ).toBeNull();
@@ -225,17 +234,21 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
 describe("the detector names the exit", () => {
   /** A confirmed rule past its trial window with no real use. */
   function seedColdRule(): void {
-    writePreference(vault, {
-      slug: "never-used",
-      topic: "never-used",
-      principle: "a rule confirmed long ago and never applied",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-01T00:00:00Z",
-      confirmed_at: "2026-01-01T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: [],
-      confidence_value: 0,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "never-used",
+        topic: "never-used",
+        principle: "a rule confirmed long ago and never applied",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-01T00:00:00Z",
+        confirmed_at: "2026-01-01T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: [],
+        confidence_value: 0,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   test("the code resolves to the command that records real evidence", () => {

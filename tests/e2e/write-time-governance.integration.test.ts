@@ -102,6 +102,7 @@ test("the suite composes end to end on one vault", async () => {
     pack,
     agent: "e2e",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 
   const dbPath = join(vault, ".open-second-brain", "brain.sqlite");

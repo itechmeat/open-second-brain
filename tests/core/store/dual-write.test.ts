@@ -6,6 +6,7 @@
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   chmodSync,
@@ -126,32 +127,40 @@ function storeRecords(partition: "shared" | "private" = "shared"): StoreRecord[]
 }
 
 function seedPreference(slug: string, extra: Record<string, unknown> = {}): string {
-  return writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-30T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-    confidence: "high",
-    ...extra,
-  }).path;
+  return writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-30T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+      confidence: "high",
+      ...extra,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
 }
 
 function writeSampleSignal(): { path: string; id: string } {
-  return writeSignal(vault, {
-    topic: "dual-write",
-    signal: "positive",
-    agent: "claude",
-    principle: "Write both trees while the trial runs",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "dual-write",
-    scope: "coding",
-    raw: "the user said so",
-  });
+  return writeSignal(
+    vault,
+    {
+      topic: "dual-write",
+      signal: "positive",
+      agent: "claude",
+      principle: "Write both trees while the trial runs",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "dual-write",
+      scope: "coding",
+      raw: "the user said so",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function writeSampleLogEvent(): void {
@@ -219,12 +228,16 @@ describe("flag on: each legacy write lands in both places with matching content"
     }
     expect(fold.rejected).toEqual([]);
 
-    appendApplyEvidence(vault, {
-      pref_id: "pref-alpha",
-      artifact: "[[some-note]]",
-      result: "applied",
-      agent: "claude",
-    });
+    appendApplyEvidence(
+      vault,
+      {
+        pref_id: "pref-alpha",
+        artifact: "[[some-note]]",
+        result: "applied",
+        agent: "claude",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     fold = foldPreferences(storeRecords());
     expect(fold.preferences.get("pref-alpha")!.counters.applied_count).toBe(1);
     // The evidence is also a log event, exactly as in the legacy log.
@@ -266,7 +279,7 @@ describe("flag on: each legacy write lands in both places with matching content"
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { authority: "model" },
+      { platformDirsEnv: processDirsEnv(), authority: "model" },
     );
     const byId = new Map(
       storeRecords()
@@ -310,12 +323,16 @@ describe("flag on: each legacy write lands in both places with matching content"
 
   test("evidence on a private preference keeps its log event and ledger rows out of shared", () => {
     seedPreference("hush", { visibility: ["private"] });
-    appendApplyEvidence(vault, {
-      pref_id: "pref-hush",
-      artifact: "[[some-note]]",
-      result: "applied",
-      agent: "claude",
-    });
+    appendApplyEvidence(
+      vault,
+      {
+        pref_id: "pref-hush",
+        artifact: "[[some-note]]",
+        result: "applied",
+        agent: "claude",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const shared = storeRecords("shared").map((r) => JSON.stringify(r));
     expect(shared.filter((line) => line.includes("hush"))).toEqual([]);
     const kinds = storeRecords("private").map((r) => r.kind);

@@ -8,6 +8,7 @@
  * is never routed through this resolver.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,30 +67,30 @@ describe("resolveTokens", () => {
 
 describe("loadVaultMap", () => {
   test("returns built-in defaults when no map file exists", () => {
-    const map = loadVaultMap(vault);
+    const map = loadVaultMap(vault, processDirsEnv());
     expect(map["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("merges overrides over defaults", () => {
     writeMap("inbox: Zettelkasten/Inbox\nprojects: Work/Projects\n");
-    const map = loadVaultMap(vault);
+    const map = loadVaultMap(vault, processDirsEnv());
     expect(map["inbox"]).toBe("Zettelkasten/Inbox");
     expect(map["projects"]).toBe("Work/Projects");
     expect(map["areas"]).toBe(DEFAULT_ROLE_TOKENS["areas"]!);
   });
   test("rejects a traversal value and falls back to the default", () => {
     writeMap("inbox: ../../etc\n");
-    expect(loadVaultMap(vault)["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
+    expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("rejects an absolute value and falls back to the default", () => {
     writeMap("inbox: /etc/passwd\n");
-    expect(loadVaultMap(vault)["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
+    expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("allows a folder name containing spaces", () => {
     writeMap("daily-notes: Daily Notes\n");
-    expect(loadVaultMap(vault)["daily-notes"]).toBe("Daily Notes");
+    expect(loadVaultMap(vault, processDirsEnv())["daily-notes"]).toBe("Daily Notes");
   });
   test("is deterministic", () => {
     writeMap("inbox: A\n");
-    expect(loadVaultMap(vault)).toEqual(loadVaultMap(vault));
+    expect(loadVaultMap(vault, processDirsEnv())).toEqual(loadVaultMap(vault, processDirsEnv()));
   });
 });

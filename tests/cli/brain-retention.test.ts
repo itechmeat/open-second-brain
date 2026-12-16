@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,15 +24,19 @@ beforeEach(() => {
   bootstrapBrain(vault, {});
   configPath = join(root, "config.yaml");
   writeFileSync(configPath, `vault: ${vault}\nagent_name: test\n`);
-  writeSignal(vault, {
-    topic: "discarded-signal",
-    signal: "negative",
-    agent: "test",
-    principle: "old one-off signal",
-    created_at: "2026-04-01T00:00:00Z",
-    date: "2026-04-01",
-    slug: "discarded-signal",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "discarded-signal",
+      signal: "negative",
+      agent: "test",
+      principle: "old one-off signal",
+      created_at: "2026-04-01T00:00:00Z",
+      date: "2026-04-01",
+      slug: "discarded-signal",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   renameSync(
     signalPath(vault, "2026-04-01", "discarded-signal"),
     processedSignalPath(vault, "2026-04-01", "discarded-signal"),

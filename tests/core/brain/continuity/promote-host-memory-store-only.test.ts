@@ -8,6 +8,7 @@
  * preference exists, so a second run over unchanged content is
  * SKIP_UNCHANGED.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -63,7 +64,12 @@ describe("promoteHostMemory on a switched machine", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,
@@ -90,7 +96,12 @@ describe("promoteHostMemory on a switched machine", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,
@@ -109,7 +120,12 @@ describe("promoteHostMemory on a switched machine", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,
@@ -123,7 +139,12 @@ describe("promoteHostMemory on a switched machine", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,

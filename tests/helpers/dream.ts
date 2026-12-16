@@ -3,6 +3,7 @@ import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operatio
 import * as real from "../../src/core/brain/dream.ts";
 import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/brain/dream-types.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
@@ -10,7 +11,7 @@ export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core
 
 export function dream(
   vault: string | null,
-  opts: DreamOptions = {},
+  opts: DreamOptions = { platformDirsEnv: processDirsEnv() },
   host?: DreamHost,
 ): DreamRunSummary {
   return real.dream(
