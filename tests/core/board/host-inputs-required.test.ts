@@ -41,7 +41,7 @@ function throwsNamed(fn: () => unknown, name: string): void {
 }
 
 describe("board host inputs are required", () => {
-  test("runBoardAction without its host record throws before reading or writing", () => {
+  test("runBoardAction without its host record throws by name", () => {
     env = makeStoreEnv("o2b-board-host-action-");
     const e = env;
     throwsNamed(
@@ -60,7 +60,7 @@ describe("board host inputs are required", () => {
     );
   });
 
-  test("captureItems without its host record throws before reading or writing", () => {
+  test("captureItems without its host record throws by name", () => {
     env = makeStoreEnv("o2b-board-host-capture-");
     const e = env;
     throwsNamed(

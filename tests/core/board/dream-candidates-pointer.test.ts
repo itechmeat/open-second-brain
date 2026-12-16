@@ -222,8 +222,8 @@ describe("the serve reads the log when the item is handed (part B step 3)", () =
     expect(first!.body.occurrence).toBe("0-3");
     const original = provenance.readSessionTurns;
     // The same bytes read into two turns, as a later adapter version might read them.
-    const spy = spyOn(provenance, "readSessionTurns").mockImplementation(async (at) => {
-      const read = await original(at, BOARD_HOST.sessions);
+    const spy = spyOn(provenance, "readSessionTurns").mockImplementation(async (at, sessions) => {
+      const read = await original(at, sessions);
       return read === null ? null : { ...read, turns: read.turns.filter((t) => t.index < 2) };
     });
     try {

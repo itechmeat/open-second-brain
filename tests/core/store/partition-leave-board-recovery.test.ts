@@ -38,7 +38,6 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 const LOCK_WAIT = "OPEN_SECOND_BRAIN_LOCK_WAIT_MS";
 const savedWait = process.env[LOCK_WAIT];

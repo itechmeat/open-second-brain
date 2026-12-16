@@ -47,7 +47,6 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 /** The real lock, for spies that forward to it. */
 const realAcquireDirLock = localLock.acquireDirLock;
