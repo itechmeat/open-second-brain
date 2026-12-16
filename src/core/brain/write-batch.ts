@@ -172,7 +172,8 @@ export interface AppendNoteOperation {
 export interface ApplyEvidenceOperation {
   readonly kind: "apply_evidence";
   readonly input: AppendApplyEvidenceInput;
-  readonly options?: AppendApplyEvidenceOptions;
+  /** The batch supplies the host's platform directories to every operation. */
+  readonly options?: Omit<AppendApplyEvidenceOptions, "platformDirsEnv">;
 }
 
 /**

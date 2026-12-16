@@ -162,7 +162,10 @@ export function appendBrainNote(input: AppendBrainNoteInput): AppendBrainNoteRes
   // Every store record written from here on (the note event, a mirror
   // copy, anything a writer below appends) carries this call's verdict
   // (`store/operation-scope.ts`).
-  const privacy = brainNotePrivacy(input.vault, input, input.storePrivate);
+  // The host's platform directories are a local setting of this call, not
+  // note content: they stay out of the judged input.
+  const { platformDirsEnv: _host, ...judged } = input;
+  const privacy = brainNotePrivacy(input.vault, judged, input.storePrivate);
   return withOperationPrivacy(privacy, () => appendJudgedNote(input, sanitised, privacy));
 }
 

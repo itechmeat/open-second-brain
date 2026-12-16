@@ -143,7 +143,7 @@ function mapOperation(
           ...(outcome !== undefined ? { outcome: outcome as BrainApplyOutcome } : {}),
           ...(note !== undefined ? { note } : {}),
         },
-        options: { role: BRAIN_ROLES.applier, platformDirsEnv: processDirsEnv() },
+        options: { role: BRAIN_ROLES.applier },
       };
     }
     case "append_log_line":

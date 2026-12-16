@@ -45,6 +45,10 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";
 
+/** A host variable whose value names a private page and carries a region. */
+const HOST_PROBE_ENV = "O2B_TEST_HOST_PROBE";
+const HOST_PROBE_VALUE = "[[Notes/secret]] <private>x</private>";
+
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
   STORE_ROOT_ENV,
@@ -54,6 +58,7 @@ const ENV_KEYS = [
   "LOCALAPPDATA",
   "OPEN_SECOND_BRAIN_CONFIG",
   "VAULT_AGENT_NAME",
+  HOST_PROBE_ENV,
 ] as const;
 
 let parent: string;
@@ -793,4 +798,33 @@ describe("the operation verdict covers every caller-supplied field", () => {
       }
     }
   }
+});
+
+describe("the host environment is a local setting, never judged as content", () => {
+  test("a note written with a host variable naming a private page lands in shared", () => {
+    process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
+    const added = recordsOf(() =>
+      appendBrainNote({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        text: TEXT.open,
+        agent: identity("open"),
+      }),
+    );
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
+  });
+
+  test("a batch log line written with that host variable lands in shared", () => {
+    process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
+    const added = recordsOf(() =>
+      applyWriteBatch(
+        vault,
+        [{ kind: "append_log_line", input: { text: TEXT.open, agent: identity("open") } }],
+        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
+      ),
+    );
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
+  });
 });
