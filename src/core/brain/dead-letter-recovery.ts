@@ -66,7 +66,7 @@ import {
   EXTRACTED_SIGNALS_SURFACE,
   assertResponseShape,
 } from "./response-shape.ts";
-import { listSessionRawTurns } from "./session-recall.ts";
+import { listSessionRawTurns } from "./continuity/session-turns.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 

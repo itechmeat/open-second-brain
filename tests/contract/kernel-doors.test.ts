@@ -113,10 +113,12 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
     values: [
       "fencedLineMask",
       "nearestName",
+      "normalizeCitationName",
       "normalizeForDedup",
       "ISO_DATE_ONLY_RE",
       "isValidIsoInstant",
       "parseIsoUtc",
+      "parseCitations",
       "SCOPE_MAX_LEN",
       "SCOPED_RULE_KEY_MAX_CHARS",
       "scopedRuleKey",
@@ -148,7 +150,13 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "chunkTokenStarts",
       "countChunkTokens",
     ],
-    types: ["FrontmatterMap", "FrontmatterValue"],
+    types: [
+      "CitationMarker",
+      "CitationParseResult",
+      "FrontmatterMap",
+      "FrontmatterValue",
+      "MalformedCitation",
+    ],
   },
   "core/integrity": {
     values: [
@@ -357,6 +365,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "ResolveNotePathOptions",
       "ScopedRuleAxis",
       "SessionAdapterId",
+      "SessionToolCall",
+      "SessionTurn",
       "BaseKind",
       "PlatformDirsEnv",
       "ConfigFileDiscovery",

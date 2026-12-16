@@ -37,7 +37,16 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { append, records, repairsOn, tempRoot, newStore, cloneStore, syncInto } from "./helpers.ts";
+import {
+  append,
+  records,
+  repairLauncher,
+  repairsOn,
+  tempRoot,
+  newStore,
+  cloneStore,
+  syncInto,
+} from "./helpers.ts";
 
 let ts: TestStore;
 let store: StoreHandle;
@@ -291,9 +300,9 @@ describe("the device-local file", () => {
   test("a requirement synced in within the recheck window is taken in at the next start", () => {
     // A pass just ran: the fingerprint is fresh.
     runRepairWorker({ rules: [], render: () => {} });
-    expect(repairsAtStart({ rules: [], startWorker: () => {} })).not.toBe("failed");
+    expect(repairsAtStart({ rules: [], launcher: repairLauncher() })).not.toBe("failed");
     append(store, [requirementRecord(productRequirement("r-one", ["k-late"], "99.0.0"))]);
-    repairsAtStart({ rules: [], startWorker: () => {} });
+    repairsAtStart({ rules: [], launcher: repairLauncher() });
     expect(() => assertKindsAllowed(store.deviceStateDir, ["k-late"])).toThrow(
       StoreRequirementError,
     );
@@ -303,7 +312,7 @@ describe("the device-local file", () => {
     append(store, [requirementRecord(productRequirement("r-one", ["k-off"], "99.0.0"))]);
     process.env[REPAIRS_OFF_ENV] = "all";
     let spawned = false;
-    expect(repairsAtStart({ startWorker: () => (spawned = true) })).toBe("all-off");
+    expect(repairsAtStart({ launcher: repairLauncher(() => (spawned = true)) })).toBe("all-off");
     expect(spawned).toBe(false);
     expect(() => assertKindsAllowed(store.deviceStateDir, ["k-off"])).toThrow(
       StoreRequirementError,

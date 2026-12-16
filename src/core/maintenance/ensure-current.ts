@@ -937,7 +937,10 @@ async function ensureVaultCurrentJudged(
   //    never while a migration owns this start (the worker would find the
   //    gate closed). Skipped when the kill switch says all.
   if (background && !migrationOwnsUpgrade(migrationSpawn)) {
-    repairsAtStart(opts.configPath !== undefined ? { configPath: opts.configPath } : {});
+    repairsAtStart({
+      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      launcher: hostDetachedLauncher(),
+    });
   }
 
   return {

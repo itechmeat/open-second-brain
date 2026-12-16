@@ -15,9 +15,9 @@
  *     device-local fingerprint (`fingerprint.ts`); equal (or changed
  *     shards within an hour of the last pass): returns `idle`;
  *  4. runs the instant rules (device-local) in place;
- *  5. starts the detached worker (`o2b brain repair run --worker`) when a
- *     store rule is on and no worker holds the lock; with every store rule
- *     off it writes the fingerprint and stops.
+ *  5. starts the detached worker (`o2b brain repair run --worker`) through
+ *     its host launcher when a store rule is on and no worker holds the
+ *     lock; with every store rule off it writes the fingerprint and stops.
  *
  * {@link runRepairWorker} (the worker, one per store per machine, under a
  * process lock in device-local state):
@@ -38,8 +38,11 @@ import { join } from "node:path";
 import { readDeviceId } from "../config.ts";
 import { compareVersions } from "../install/semver.ts";
 import { migrationGateRefuses } from "../migration-gate.ts";
-import { spawnSelfDetached, o2bCommand } from "../maintenance/o2b-command.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
+import {
+  requireDetachedLauncher,
+  type DetachedCommandLauncher,
+} from "../store-migration/detached-launcher.ts";
 import type { StorePartition } from "../store/constants.ts";
 import { acquireProcessLock, processLockHeld } from "../store/process-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
@@ -87,8 +90,8 @@ export type StartDecision =
 export interface StartOptions {
   readonly configPath?: string;
   readonly now?: () => number;
-  /** Starts the worker (default: a detached `o2b brain repair run --worker`). */
-  readonly startWorker?: (argv: ReadonlyArray<string>, log: string) => void;
+  /** The host operation that builds and starts the detached worker. */
+  readonly launcher: DetachedCommandLauncher;
   readonly rules?: ReadonlyArray<RepairRule>;
 }
 
@@ -113,8 +116,13 @@ function storeRules(rules: ReadonlyArray<RepairRule>, off: RepairsOff): RepairRu
   return rules.filter((r) => r.scope !== "device-local" && !ruleOff(off, r.id));
 }
 
-/** The check of a session start or a server start. Never throws. */
-export function repairsAtStart(options: StartOptions = {}): StartDecision {
+/**
+ * The check of a session start or a server start. Never throws once its
+ * host launch is supplied; a missing launcher refuses by name before any
+ * read or effect.
+ */
+export function repairsAtStart(options: StartOptions): StartDecision {
+  const launcher = requireDetachedLauncher(options.launcher, "content repairs start");
   try {
     const envOff = envRepairsOff().all;
     const now = options.now ?? Date.now;
@@ -162,7 +170,7 @@ export function repairsAtStart(options: StartOptions = {}): StartDecision {
     }
     if (processLockHeld(lockTarget(store))) return "worker-running";
     const argv = [
-      ...o2bCommand(),
+      ...launcher.command(),
       "brain",
       "repair",
       "run",
@@ -170,8 +178,7 @@ export function repairsAtStart(options: StartOptions = {}): StartDecision {
       ...(options.configPath !== undefined ? ["--config", options.configPath] : []),
     ];
     const log = join(repairsDir(store.deviceStateDir), WORKER_LOG);
-    if (options.startWorker !== undefined) options.startWorker(argv, log);
-    else spawnSelfDetached(argv, { stderrLog: log });
+    launcher.spawn(argv, { stderrLog: log });
     return "spawned";
   } catch {
     return "failed";

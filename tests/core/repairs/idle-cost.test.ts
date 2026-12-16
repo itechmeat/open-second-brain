@@ -13,7 +13,7 @@ import { repairsAtStart, runRepairWorker } from "../../../src/core/repairs/start
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { repairsOn } from "./helpers.ts";
+import { repairLauncher, repairsOn } from "./helpers.ts";
 
 let ts: TestStore;
 let restore: () => void;
@@ -83,7 +83,7 @@ test("the idle start check of a ten-thousand-record store costs a few millisecon
   const samples: number[] = [];
   for (let i = 0; i < 25; i++) {
     const s = performance.now();
-    const decision = repairsAtStart({ startWorker: () => {} });
+    const decision = repairsAtStart({ launcher: repairLauncher() });
     samples.push(performance.now() - s);
     expect(decision).toBe("idle");
   }

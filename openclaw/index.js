@@ -1210,6 +1210,9 @@ var init_view_target = __esm(() => {
 // src/core/paths/board-host.ts
 var init_board_host = () => {};
 
+// src/core/text/citation-markers.ts
+var init_citation_markers = () => {};
+
 // src/core/text/fenced-lines.ts
 var init_fenced_lines = () => {};
 
@@ -1258,6 +1261,7 @@ var init_chunk_tokens = () => {};
 
 // src/core/text/index.ts
 var init_text = __esm(() => {
+  init_citation_markers();
   init_fenced_lines();
   init_nearest_name();
   init_iso_time();

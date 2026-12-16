@@ -108,6 +108,9 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
     "and the count never depends on any record's content.",
   "src/core/brain/gate-telemetry.ts": "reads `gate_telemetry` for recall-gate summaries.",
   "src/core/brain/generation-reports.ts": "reads `generation_report` for list, summary and show.",
+  "src/core/brain/hygiene/session-recall-search.ts":
+    "reads the WHOLE store for `session_turn` / `session_summary_node` to run " +
+    "the session recall keyword search outside the host-owned recall module.",
   "src/core/brain/idea-lineage.ts":
     "reads the WHOLE store to build id / turn-id / session-turn indexes.",
   "src/core/brain/link-graph/session-refs.ts":
@@ -188,7 +191,9 @@ const READ_MODEL_READER_COUNT = 5;
 // 30 -> 31: the session turn index moves out of session recall into
 // `continuity/session-turns.ts` so session mining reads it without session
 // recall; session recall keeps its own direct reads.
-const DIRECT_STORE_READER_COUNT = 31;
+// 31 -> 32: the session recall keyword search moves out of session recall into
+// `hygiene/session-recall-search.ts`, which reads the same continuity rows.
+const DIRECT_STORE_READER_COUNT = 32;
 
 /** A file the classifier must see, and that `grep` alone does not. */
 
