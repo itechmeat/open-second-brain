@@ -1,8 +1,9 @@
 /**
  * The dream pass takes its board, topic and view steps as a host-supplied
- * list: the steps run in the list's order, a step that throws leaves the
- * summary it received and every later step still runs, and a live pass
- * refuses before writing when the host record is absent.
+ * list: the steps run in the list's order, a step that throws ends the
+ * pass with its error and no later step runs (as the nested steps did
+ * before the hand-over), and a live pass refuses before writing when the
+ * host record is absent.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -37,7 +38,7 @@ describe("the dream pass step list", () => {
     expect(dreamPassHost().passSteps.map((step) => step.name)).toEqual(["topics", "board", "view"]);
   });
 
-  test("runs the supplied steps in order and survives a failing step", () => {
+  test("runs the supplied steps in order, each on the summary of the one before", () => {
     const order: string[] = [];
     const host: DreamHost = {
       passSteps: [
@@ -49,13 +50,6 @@ describe("the dream pass step list", () => {
               ...summary,
               warnings: [...summary.warnings, { code: "first-step", message: "ran first" }],
             };
-          },
-        },
-        {
-          name: "failing",
-          run: () => {
-            order.push("failing");
-            throw new Error("the step failed");
           },
         },
         {
@@ -80,9 +74,42 @@ describe("the dream pass step list", () => {
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
     };
     const summary = dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath }, host);
-    expect(order).toEqual(["first", "failing", "last"]);
-    expect(summary.warnings.some((w) => w.code === "first-step")).toBe(true);
+    expect(order).toEqual(["first", "last"]);
     expect(summary.warnings.find((w) => w.code === "last-step")?.message).toBe("saw first");
+  });
+
+  test("a failing step ends the pass with its error and no later step runs", () => {
+    const order: string[] = [];
+    const host: DreamHost = {
+      passSteps: [
+        {
+          name: "first",
+          run: ({ summary }) => {
+            order.push("first");
+            return summary;
+          },
+        },
+        {
+          name: "failing",
+          run: () => {
+            order.push("failing");
+            throw new Error("the step failed");
+          },
+        },
+        {
+          name: "last",
+          run: ({ summary }) => {
+            order.push("last");
+            return summary;
+          },
+        },
+      ],
+      healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
+    };
+    expect(() => dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath }, host)).toThrow(
+      "the step failed",
+    );
+    expect(order).toEqual(["first", "failing"]);
   });
 
   test("a live pass without its host record refuses before any write", () => {

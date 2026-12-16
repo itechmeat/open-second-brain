@@ -340,9 +340,11 @@ function dreamPass(
       ),
     );
     const steps = host?.passSteps ?? [];
+    // Each step keeps its own fail-open handling; anything it lets through
+    // ends the pass here, as the nested steps did before the hand-over.
     for (const step of steps) {
-      try {
-        summary = step.run({
+      summary = afterStep(
+        step.run({
           summary,
           opts,
           vault,
@@ -350,12 +352,8 @@ function dreamPass(
           owned: owner !== null,
           queue,
           stages,
-        });
-      } catch {
-        // A hand-over step is fail-open: the summary stays as it was and
-        // the steps after it still run.
-      }
-      summary = afterStep(summary);
+        }),
+      );
     }
     // The stream ends after the tail steps, not after the consolidation:
     // on a large store they are where most of the time goes, and a stream
@@ -500,11 +498,16 @@ function dreamRun(
   // Answers accepted since the last pass are applied first, on the
   // owner's device only (dream-queue/pass.ts; never on a dry run).
   // A board-candidates apply takes its log's turns from the reads made before the pass.
+  // The apply runs exactly once; a step's `beforePass` wraps it.
   if (queue !== null && !dryRun) {
-    const applyAccepted = () => applyAtPassStart(queue);
+    let applyAccepted: () => void = () => applyAtPassStart(queue);
     for (const step of host?.passSteps ?? []) {
-      step.beforePass?.({ opts, applyAccepted });
+      const before = step.beforePass;
+      if (before === undefined) continue;
+      const inner = applyAccepted;
+      applyAccepted = () => before({ opts, applyAccepted: inner });
     }
+    applyAccepted();
   }
   const runId = formatRunId(now);
   const base = {

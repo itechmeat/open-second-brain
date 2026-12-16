@@ -12,7 +12,6 @@
 
 import type { TopicPlanningReport } from "../dream/topic-plan-types.ts";
 import type { DreamQueue } from "./dream-queue/queue.ts";
-import type { RollupLadderPlan } from "./rollup-ladder.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
 import type { DreamQuarantinedEntry } from "./dream-plan.ts";
@@ -429,7 +428,11 @@ export interface DreamPassStages {
 /** One step of the dream pass's hand-over: the board, topic and view steps arrive as a list. */
 export interface DreamPassStep {
   readonly name: string;
-  /** Runs at the top of a live pass, before the queue applies accepted answers. */
+  /**
+   * Wraps the queue's apply of accepted answers at the top of a live pass;
+   * it calls `applyAccepted` exactly once. The pass applies them once
+   * whether or not any step wraps the apply.
+   */
   readonly beforePass?: (context: {
     readonly opts: DreamOptions;
     readonly applyAccepted: () => void;
