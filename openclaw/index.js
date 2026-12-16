@@ -1100,8 +1100,12 @@ function pluginConfigData(source, configPath) {
   return discoverConfigAt(configPath ?? resolveDefaultConfigPath(source)).data;
 }
 function resolveAgentNameWith(source, configPath) {
-  return agentNameFrom(pluginConfigData(source, configPath), source.env["VAULT_AGENT_NAME"]);
+  const envAgentName = source.env[AGENT_NAME_ENV];
+  if (envAgentName)
+    return envAgentName;
+  return agentNameFrom(pluginConfigData(source, configPath), undefined);
 }
+var AGENT_NAME_ENV = "VAULT_AGENT_NAME";
 var init_host_config = __esm(() => {
   init_config_file();
   init_config_values();
