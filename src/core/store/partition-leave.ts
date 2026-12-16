@@ -240,17 +240,17 @@ function assertDepartureOperations(options: {
   if (typeof options.digestCacheRoot !== "function") {
     throw new PartitionDepartureMissingError("digestCacheRoot");
   }
-  if (
-    typeof options.board?.viewTargets?.configuredViewTargetDir !== "function" ||
-    typeof options.board.viewTargets.resolveViewTargetDir !== "function"
-  ) {
-    throw new PartitionDepartureMissingError("board.viewTargets");
-  }
   if (typeof options.board?.clearSessionPaths !== "function") {
     throw new PartitionDepartureMissingError("board.clearSessionPaths");
   }
   if (typeof options.board.clearQuietNoticeDay !== "function") {
     throw new PartitionDepartureMissingError("board.clearQuietNoticeDay");
+  }
+  if (
+    typeof options.board.viewTargets?.configuredViewTargetDir !== "function" ||
+    typeof options.board.viewTargets.resolveViewTargetDir !== "function"
+  ) {
+    throw new PartitionDepartureMissingError("board.viewTargets");
   }
 }
 
