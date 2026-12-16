@@ -21,7 +21,6 @@ import {
   sharedPaths,
   type McpLaunch,
 } from "../core/serving/index.ts";
-import { storeMigrationHost } from "./store-migration-host.ts";
 import type { McpAssembly, TransportRuntime } from "../core/serving/index.ts";
 import { mkdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -211,10 +210,13 @@ export async function runSharedProcess(
           onFirstToolsList: async (launch) => {
             if (launch.vault === null) return;
             const vault = launch.vault;
-            await import("../core/maintenance/ensure-current.ts")
-              .then((maintenance) =>
+            await Promise.all([
+              import("../core/maintenance/ensure-current.ts"),
+              import("./store-migration-host.ts"),
+            ])
+              .then(([maintenance, host]) =>
                 maintenance.ensureVaultCurrent(vault, {
-                  storeMigrationHost: storeMigrationHost(),
+                  storeMigrationHost: host.storeMigrationHost(),
                   platformDirsEnv: processDirsEnv(),
                   protectToOwner: restrictToOwner,
                   background: true,
