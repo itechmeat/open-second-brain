@@ -54,6 +54,7 @@ import {
   planExtractSignals,
 } from "../../../src/core/brain/extract-signals.ts";
 import { listDeadLetters } from "../../../src/core/brain/dead-letter.ts";
+import { DURABILITY_DENYLIST_CONFIG_KEY } from "../../../src/core/brain/gates/durability.ts";
 import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
 import {
   EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
@@ -317,6 +318,27 @@ test("the durability denylist rejects an item by name rather than dropping it", 
   expect(res.written.length).toBe(1);
   expect(res.rejected.map((r) => r.topic)).toEqual(["noise"]);
   expect(res.rejected[0]!.reason.length).toBeGreaterThan(0);
+});
+
+test("the durability denylist is read from the default config, not the explicit config path", () => {
+  // The explicit config denies the item; the default config of the isolated
+  // host names no denylist, so the item is written as before the cut.
+  const explicitConfig = join(vault, "explicit-config.yaml");
+  writeFileSync(explicitConfig, `${DURABILITY_DENYLIST_CONFIG_KEY}: scratch\n`);
+  const res = commitExtractedSignals(
+    vault,
+    SESSION,
+    { items: [item({ topic: "noise", principle: "temporary scratch note" })] },
+    {
+      configPath: explicitConfig,
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+  );
+  expect(res.rejected).toEqual([]);
+  expect(res.written.length).toBe(1);
 });
 
 test("write approval on stages every item into pending and writes no inbox file", () => {

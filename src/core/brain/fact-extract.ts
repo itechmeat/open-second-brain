@@ -227,10 +227,7 @@ export interface FactRouteHost {
     text: string,
     opts: { readonly denylist: ReadonlyArray<RegExp> },
   ) => { readonly durable: boolean; readonly reason: string | null };
-  readonly resolveDurabilityDenylist: (
-    platformDirsEnv: PlatformDirsEnv,
-    configPath?: string,
-  ) => ReadonlyArray<RegExp>;
+  readonly resolveDurabilityDenylist: (platformDirsEnv: PlatformDirsEnv) => ReadonlyArray<RegExp>;
   readonly writeSignal: (
     vault: string,
     input: RoutedFactSignal,
@@ -572,10 +569,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   let durabilityDenylist: ReadonlyArray<RegExp> = input.durabilityDenylist ?? [];
   if (input.durabilityDenylist === undefined && !input.dryRun) {
     try {
-      durabilityDenylist = input.host.resolveDurabilityDenylist(
-        input.platformDirsEnv,
-        input.configPath,
-      );
+      durabilityDenylist = input.host.resolveDurabilityDenylist(input.platformDirsEnv);
     } catch {
       durabilityDenylist = [];
     }

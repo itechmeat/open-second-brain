@@ -1288,7 +1288,7 @@ function requireStringArray(meta: Record<string, unknown>, field: string): Reado
  */
 export const FACT_ROUTE_HOST = Object.freeze({
   classifyDurability,
-  resolveDurabilityDenylist: (platformDirsEnv: PlatformDirsEnv, configPath?: string) =>
-    resolveDurabilityDenylist(platformDirsEnv, configPath),
+  resolveDurabilityDenylist: (platformDirsEnv: PlatformDirsEnv) =>
+    resolveDurabilityDenylist(platformDirsEnv),
   writeSignal,
 });

@@ -752,8 +752,9 @@ export function commitExtractedSignals(
 
   const items = (payload as { items: ReadonlyArray<ExtractedSignalItem> }).items;
   const dedup = opts.dedup ?? buildDedupIndex(vault);
-  const denylist =
-    opts.durabilityDenylist ?? resolveDurabilityDenylist(opts.platformDirsEnv, opts.configPath);
+  // The denylist is read from the default config, as the host read did; the
+  // explicit config path decides the write approval only.
+  const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist(opts.platformDirsEnv);
   const writeApprovalEnabled =
     opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled(opts.configPath, opts.env);
   const targetDir = writeApprovalEnabled ? brainDirsForWrite(vault).pending : undefined;
