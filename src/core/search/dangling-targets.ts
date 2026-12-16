@@ -3,6 +3,19 @@
  * one target's stub. The scan reads the search store, so it lives with
  * the search module and the note tools import it from here; the pure
  * materialiser stays in `brain/notes/scaffold-stub.ts`.
+ *
+ * ## Why the scan refuses instead of returning nothing
+ *
+ * `resolveLinkTargets` runs as a global post-pass but `replaceDocAliases`
+ * runs only for the documents a run actually read, so a dangling count
+ * taken after an incremental pass differs from one taken after a forced
+ * full pass. An empty list from a partially-resolved index reads as "this
+ * vault has no broken links", which is a clean bill of health for a vault
+ * nobody finished measuring. `link-ratchet.ts:211-233` already models the
+ * refusal - `unmeasurable("partial-resolution")`, verified from the
+ * index's own state keys rather than documented - and this follows it.
+ * An unmeasurable index is a distinct outcome from a clean one, and there
+ * is no fallback that reports zero.
  */
 
 import { dirname } from "node:path";
