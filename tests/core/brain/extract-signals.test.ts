@@ -343,7 +343,8 @@ test("the durability denylist is read from the default config, not the explicit 
 
 test("the same denylist file rejects the item once it is the default config", () => {
   // The control of the test above: the file and the item do deny when the
-  // host's default config resolves to that file.
+  // host's default config resolves to that file, while the explicit config
+  // path names a config without a denylist.
   const defaultConfig = join(vault, "default-config.yaml");
   writeFileSync(defaultConfig, `${DURABILITY_DENYLIST_CONFIG_KEY}: scratch\n`);
   const host = processDirsEnv();
@@ -352,7 +353,7 @@ test("the same denylist file rejects the item once it is the default config", ()
     SESSION,
     { items: [item({ topic: "noise", principle: "temporary scratch note" })] },
     {
-      configPath: defaultConfig,
+      configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
       now: NOW,
