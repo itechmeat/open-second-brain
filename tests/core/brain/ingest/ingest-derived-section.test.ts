@@ -7,6 +7,7 @@
  * `visibility` on a summary page survives a re-ingest.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -121,6 +122,7 @@ function reingestWith(pageValue: string | undefined, sourceValue: string): strin
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     agent: "claude",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   const abs = join(vault, res.summaryPath);
   if (pageValue !== undefined) {
@@ -134,6 +136,7 @@ function reingestWith(pageValue: string | undefined, sourceValue: string): strin
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     agent: "claude",
     now: LATER,
+    platformDirsEnv: processDirsEnv(),
   });
   return frontmatterLines(readFileSync(abs, "utf8"));
 }
@@ -145,6 +148,7 @@ describe("an HTML source in the vault", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.parts).toEqual({ extracted: true, count: 2 });
     expect(res.table).toBeUndefined();
@@ -167,6 +171,7 @@ describe("an HTML source in the vault", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.parts).toEqual({ extracted: false, reason: "not-utf8" });
     const text = page(vault, res.summaryPath);
@@ -181,6 +186,7 @@ describe("an HTML source in the vault", () => {
       agent: "claude",
       now: NOW,
       readable: () => false,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.parts).toEqual({ extracted: false, reason: "source-not-local" });
     const text = page(vault, res.summaryPath);
@@ -197,6 +203,7 @@ describe("a CSV source in the vault", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.table).toEqual({
       rendered: true,
@@ -234,11 +241,13 @@ describe("a CSV source in the vault", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const first = ingestSource(vault, input("Clips/parts.csv"), {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const before = page(vault, first.summaryPath);
     const abs = join(vault, first.summaryPath);
@@ -248,6 +257,7 @@ describe("a CSV source in the vault", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(page(vault, first.summaryPath)).toBe(before);
     // Inert means not rewritten at all: the mtime is the one set above.
@@ -258,6 +268,7 @@ describe("a CSV source in the vault", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(changed.table).toMatchObject({ rendered: true, rows: 3 });
     expect(page(vault, first.summaryPath)).toContain("washer | 9");
@@ -280,6 +291,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.table).toEqual(NOT_LOCAL);
     assertNoDerivation(page(vault, res.summaryPath));
@@ -290,6 +302,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.table).toEqual(NOT_LOCAL);
     assertNoDerivation(page(vault, res.summaryPath));
@@ -304,6 +317,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       expect(res.table).toEqual(NOT_LOCAL);
       assertNoDerivation(page(vault, res.summaryPath));
@@ -317,6 +331,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
       agent: "claude",
       now: NOW,
       readable: (rel) => rel !== "Clips/parts.csv",
+      platformDirsEnv: processDirsEnv(),
     });
     const other = makeVault();
     const absent = ingestSource(other, input("Clips/parts.csv"), {
@@ -324,6 +339,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
       agent: "claude",
       now: NOW,
       readable: (rel) => rel !== "Clips/parts.csv",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(hidden).toEqual(absent);
     expect(hidden.table).toEqual(NOT_LOCAL);
@@ -339,6 +355,7 @@ describe("a text source", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect("parts" in res).toBe(false);
     expect("table" in res).toBe(false);
@@ -381,6 +398,7 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const abs = join(vault, res.summaryPath);
     const text = readFileSync(abs, "utf8");
@@ -390,6 +408,7 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     const after = readFileSync(abs, "utf8");
     expect(frontmatterLines(after)).toContain("visibility: private");
@@ -402,6 +421,7 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.table).toMatchObject({ rendered: true, rows: 2 });
     expect(frontmatterLines(page(vault, res.summaryPath))).toContain("visibility: [private]");
@@ -417,6 +437,7 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.table).toMatchObject({ rendered: true, rows: 2 });
     const text = page(vault, res.summaryPath);
@@ -433,6 +454,7 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const abs = join(vault, res.summaryPath);
     expect(frontmatterLines(readFileSync(abs, "utf8"))).toContain("visibility: [team-a]");
@@ -442,6 +464,7 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     const after = frontmatterLines(readFileSync(abs, "utf8"));
     expect(after).toContain("visibility: [private]");
@@ -470,11 +493,13 @@ describe("visibility on a summary page", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     ingestSource(vault, input("Notes/a.md"), {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(page(vault, res.summaryPath)).not.toContain("visibility");
   });

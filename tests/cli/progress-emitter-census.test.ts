@@ -87,6 +87,7 @@
  * enclosing-function scan that follows.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -422,16 +423,20 @@ beforeAll(async () => {
     );
   }
   for (const [i, date] of ["2026-05-20", "2026-05-21", "2026-05-22"].entries()) {
-    writeSignal(dreamVault, {
-      topic: "census-progress",
-      signal: "positive",
-      agent: "claude",
-      principle: "Prefer the census-progress approach",
-      created_at: `${date}T10:00:00Z`,
-      date,
-      slug: `census-progress-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      dreamVault,
+      {
+        topic: "census-progress",
+        signal: "positive",
+        agent: "claude",
+        principle: "Prefer the census-progress approach",
+        created_at: `${date}T10:00:00Z`,
+        date,
+        slug: `census-progress-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   archProject = join(tmp, "demo-app");
@@ -501,16 +506,20 @@ beforeAll(async () => {
   maintenanceConfig = join(tmp, "maintenance-config.yaml");
   atomicWriteFileSync(maintenanceConfig, `vault: ${maintenanceVault}\n`);
   bootstrapBrain(maintenanceVault, { configPath: maintenanceConfig });
-  writeSignal(maintenanceVault, {
-    topic: "census-relink",
-    signal: "positive",
-    agent: "claude",
-    principle: "Prefer the census-relink approach",
-    created_at: new Date().toISOString(),
-    date: new Date().toISOString().slice(0, 10),
-    slug: "census-relink",
-    scope: "writing",
-  });
+  writeSignal(
+    maintenanceVault,
+    {
+      topic: "census-relink",
+      signal: "positive",
+      agent: "claude",
+      principle: "Prefer the census-relink approach",
+      created_at: new Date().toISOString(),
+      date: new Date().toISOString().slice(0, 10),
+      slug: "census-relink",
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 });
 
 afterAll(() => {

@@ -28,6 +28,8 @@ import { posix, win32 } from "node:path";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { isPathInsideResolved } from "../fs/index.ts";
 import { VIEW_TARGET_ENV } from "./config-values.ts";
+import { discoverConfigAt, resolveDefaultConfigPath } from "./config-file.ts";
+import type { PlatformDirsEnv } from "./platform-dirs.ts";
 
 /**
  * Machine-config key that names the human view folder. No key: the
@@ -190,4 +192,26 @@ export function resolveViewTargetFrom(
     );
   }
   return target;
+}
+
+/**
+ * The view folder resolved from an explicit environment record and config
+ * path, without the store check: what the view-folder guard reads. Throws
+ * {@link ConfigReadError} when the config file exists but cannot be read.
+ */
+export function configuredViewTargetDirWith(
+  source: PlatformDirsEnv,
+  configPath?: string,
+): string | null {
+  const path = configPath ?? resolveDefaultConfigPath(source);
+  const config = discoverConfigAt(path).data;
+  return (
+    configuredViewTarget({
+      platform: source.platform,
+      home: source.home,
+      env: source.env,
+      config,
+      configPath: path,
+    })?.dir ?? null
+  );
 }

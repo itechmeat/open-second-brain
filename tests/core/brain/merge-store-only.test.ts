@@ -6,6 +6,7 @@
  * no byte is written under the vault. The unswitched
  * cases live in `merge.test.ts`.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
@@ -54,19 +55,27 @@ function pref(slug: string, signal: string): WritePreferenceInput {
 
 /** Keep and drop, their counters folded from 2 and 3 apply-evidence events. */
 function seedPair(): void {
-  writePreference(env.vault, pref("keep", "[[sig-2026-05-01-keep]]"));
-  writePreference(env.vault, pref("drop", "[[sig-2026-05-01-drop]]"));
+  writePreference(env.vault, pref("keep", "[[sig-2026-05-01-keep]]"), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  writePreference(env.vault, pref("drop", "[[sig-2026-05-01-drop]]"), {
+    platformDirsEnv: processDirsEnv(),
+  });
   for (const [id, times] of [
     ["pref-keep", 2],
     ["pref-drop", 3],
   ] as const) {
     for (let i = 0; i < times; i++) {
-      appendApplyEvidence(env.vault, {
-        pref_id: id,
-        artifact: `[[${id}-${i}]]`,
-        result: "applied",
-        agent: "t",
-      });
+      appendApplyEvidence(
+        env.vault,
+        {
+          pref_id: id,
+          artifact: `[[${id}-${i}]]`,
+          result: "applied",
+          agent: "t",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     }
   }
 }
@@ -77,7 +86,10 @@ describe("mergePreferences on a switched machine", () => {
     const before = digestVaultTree(env.vault);
     const auditBefore = ledgerRows(env.storeRoot, "private", "preference-audit").length;
 
-    const plan = mergePreferences(env.vault, "pref-keep", "pref-drop", { now: NOW });
+    const plan = mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
     // Both sides were read from the fold.
     expect(plan.applied_sum).toBe(5);
     // No page is written once switched: the plan names the retired record.
@@ -100,7 +112,10 @@ describe("mergePreferences on a switched machine", () => {
   // merge carries the drop's evidence onto the keep.
   test("the keep carries the drop's counters after the merge, as on the legacy layout", () => {
     seedPair();
-    mergePreferences(env.vault, "pref-keep", "pref-drop", { now: NOW });
+    mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+    });
     expect(loadPreference(env.vault, "keep")?.applied_count).toBe(5);
   });
 });

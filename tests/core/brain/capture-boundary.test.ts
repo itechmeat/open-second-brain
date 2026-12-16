@@ -137,7 +137,10 @@ describe("compileCaptureBoundary", () => {
 describe("buildCaptureBoundary (vault + machine-local union)", () => {
   test("reads the vault sessions policy", () => {
     appendBrainConfig(["sessions:", "  ignore_patterns:", '    - "cron-*"'].join("\n"));
-    const b = buildCaptureBoundary(vault, { localConfigPath: configPath });
+    const b = buildCaptureBoundary(vault, {
+      localConfigPath: configPath,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(b.sessionDecision("cron-x")).toBe("ignore");
   });
 
@@ -147,7 +150,10 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
       configPath,
       `vault: ${vault}\nsessions_ignore_patterns: "local-*, scratch-?"\n`,
     );
-    const b = buildCaptureBoundary(vault, { localConfigPath: configPath });
+    const b = buildCaptureBoundary(vault, {
+      localConfigPath: configPath,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(b.sessionDecision("cron-x")).toBe("ignore"); // vault policy intact
     expect(b.sessionDecision("local-y")).toBe("ignore"); // local addition
     expect(b.sessionDecision("scratch-1")).toBe("ignore");
@@ -155,7 +161,10 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
 
   test("a broken vault config fails soft to capture-everything", () => {
     atomicWriteFileSync(brainConfigPath(vault), "schema_version: [broken\n");
-    const b = buildCaptureBoundary(vault, { localConfigPath: configPath });
+    const b = buildCaptureBoundary(vault, {
+      localConfigPath: configPath,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(b.sessionDecision("anything")).toBe("capture");
   });
 });

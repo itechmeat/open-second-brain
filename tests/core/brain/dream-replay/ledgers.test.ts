@@ -2,6 +2,7 @@
  * The ledgers the pass keeps between windows, in the brain store (dream
  * replay task 4.1; spec "Coverage belongs to the brain").
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -38,17 +39,21 @@ function end(day: number): Date {
 }
 
 function cluster(vault: string, slug: string, topic: string, principle: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle,
-    created_at: at(0, 0),
-    unconfirmed_until: at(14, 0),
-    status: "confirmed",
-    confirmed_at: at(0, 0),
-    evidenced_by: [],
-    scope: "coding",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle,
+      created_at: at(0, 0),
+      unconfirmed_until: at(14, 0),
+      status: "confirmed",
+      confirmed_at: at(0, 0),
+      evidenced_by: [],
+      scope: "coding",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function baseline(value: number, window: string) {
@@ -115,7 +120,7 @@ describe("dream replay: ledgers in the store", () => {
       rollupPath,
       JSON.stringify({ version: 1, baselines: { fact: 7 }, produced: { fact: 2 } }),
     );
-    const first = dream(fx.vault, { now: end(1) });
+    const first = dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     expect(first.new_unconfirmed).toEqual([]);
     const imported = fx.replayRecords().filter((r) => r.body["window"] === LEDGER_IMPORT_WINDOW);
     expect(imported.map((r) => r.kind).toSorted()).toEqual([
@@ -123,7 +128,7 @@ describe("dream replay: ledgers in the store", () => {
       DREAM_ROLLUP_BASELINE_KIND,
     ]);
     // The next day spends the allowance; the store records it, the file is left alone.
-    dream(fx.vault, { now: end(2) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     const spent = foldReplayLedgers(fx.replayRecords()).crossTopic.get("");
     expect([...spent!].toSorted()).toEqual([dateOf(1), dateOf(2)]);
     expect(
@@ -141,7 +146,7 @@ describe("dream replay: ledgers in the store", () => {
     );
     cluster(fx.vault, "alpha-one", "deps", ALPHA);
     cluster(fx.vault, "alpha-two", "packaging", ALPHA);
-    dream(fx.vault, { now: end(1) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
     expect(existsSync(crossTopicLedgerPath(fx.vault))).toBe(false);
     expect(existsSync(rollupLedgerPath(fx.vault))).toBe(false);
     expect(foldReplayLedgers(fx.replayRecords()).crossTopic.get("")?.has(dateOf(1))).toBe(true);

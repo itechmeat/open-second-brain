@@ -21,6 +21,7 @@
  * remedy rather than silently forked into two active records.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,6 +67,7 @@ function untrustedUpsert(name: string, aliases?: readonly string[]): string {
     agent: "scraper",
     now: NOW,
     untrustedOrigin: true,
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
 }
 
@@ -76,6 +78,7 @@ function trustedUpsert(name: string, aliases?: readonly string[]) {
     ...(aliases !== undefined ? { aliases } : {}),
     agent: "operator",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 }
 

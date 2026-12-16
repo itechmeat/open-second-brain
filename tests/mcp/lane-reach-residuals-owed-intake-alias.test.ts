@@ -14,6 +14,7 @@
  * both partitions before and after.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
@@ -64,6 +65,7 @@ function seeded(alias: string): LaneEnv {
     agent: AGENT,
     now: NOW,
     body: `held ${REGION}\n`,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);
   return e;
@@ -77,6 +79,7 @@ const opts: IntakeOptions = {
   // A source outside the vault: the untrusted lane, where the gate neutralizes.
   provenance: { level: "stated", sources: ["https://example.org/zqsource"], premises: [] },
   disposition: "stage",
+  platformDirsEnv: processDirsEnv(),
 };
 
 function attempt(e: LaneEnv, remote: boolean): unknown {
@@ -85,6 +88,7 @@ function attempt(e: LaneEnv, remote: boolean): unknown {
       return intakeExtraction(e.vault, intake, {
         ...opts,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (err) {
       return err;

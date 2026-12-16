@@ -18,6 +18,7 @@
  * re-records the entry without the marker.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -128,6 +129,7 @@ describe("retireDocumentCopies", () => {
     const before = readFileSync(join(vault, citing), "utf8");
 
     const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
     });
@@ -166,7 +168,11 @@ describe("retireDocumentCopies", () => {
     const before = readManifest(vault).entries["imports/b.md"];
     const fingerprintBefore = readManifest(vault).entries["imports/a.md"]?.fingerprint;
 
-    retireDocumentCopies(vault, [{ path: retired, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
 
     const manifest = readManifest(vault);
     // The entry STAYS, marked retired into the canonical page - the
@@ -182,7 +188,11 @@ describe("retireDocumentCopies", () => {
 
   test("the retired marker is the resurrect guard: a batch plan never queues the retired source", () => {
     const { canonical, retired } = seedPair();
-    retireDocumentCopies(vault, [{ path: retired, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
 
     // The unchanged source classifies `retired`, never `new`.
     const classification = classifyPaths(vault, ["imports/b.md"], readManifest(vault));
@@ -213,7 +223,11 @@ describe("retireDocumentCopies", () => {
 
   test("a deliberate re-ingest re-admits the retired source", () => {
     const { canonical, retired } = seedPair();
-    retireDocumentCopies(vault, [{ path: retired, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
 
     // A deliberate full re-ingest re-records the entry without the marker
     // (updateManifest is the post-ingest write), and the source classifies
@@ -228,7 +242,11 @@ describe("retireDocumentCopies", () => {
     const { canonical, retired } = seedPair();
     const recordsBefore = listContinuityRecords(vault, { kind: "source_invalidation" }).length;
 
-    retireDocumentCopies(vault, [{ path: retired, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
 
     const records = listContinuityRecords(vault, { kind: "source_invalidation" });
     expect(records.length).toBe(recordsBefore + 1);
@@ -243,7 +261,11 @@ describe("retireDocumentCopies", () => {
 
   test("the retained source archive is still on disk after the run", () => {
     const { canonical, retired } = seedPair();
-    retireDocumentCopies(vault, [{ path: retired, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
     expect(existsSync(join(vault, "Brain", ".archives", `${ARCHIVE_HASH}.txt`))).toBe(true);
   });
 
@@ -257,6 +279,7 @@ describe("retireDocumentCopies", () => {
     const pageBytes = statSync(join(vault, retired)).size;
 
     const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
     });
@@ -277,7 +300,7 @@ describe("retireDocumentCopies", () => {
         { path: missing, canonical },
         { path: retired, canonical },
       ],
-      { agent: "tester", now: NOW },
+      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
     );
 
     expect(result.retired.map((r) => r.path)).toEqual([retired]);
@@ -302,6 +325,7 @@ describe("retireDocumentCopies", () => {
     writeFileSync(join(vault, namesake), "# Src b\n\nThe page the link really means.\n", "utf8");
 
     const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
     });
@@ -333,6 +357,7 @@ describe("retireDocumentCopies", () => {
     chmodSync(linksDir, 0o555);
     try {
       const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+        platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
       });
@@ -355,7 +380,7 @@ describe("retireDocumentCopies", () => {
     const result = retireDocumentCopies(
       vault,
       [{ path: retired, canonical: "Brain/sources/src-missing.md" }],
-      { agent: "tester", now: NOW },
+      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
     );
     expect(result.retired).toEqual([]);
     expect(result.failed).toHaveLength(1);
@@ -373,7 +398,7 @@ describe("retireDocumentCopies", () => {
     const result = retireDocumentCopies(
       vault,
       [{ path: "Brain/sources/src-nota-000000000000.md", canonical }],
-      { agent: "tester", now: NOW },
+      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
     );
     expect(result.retired).toEqual([]);
     expect(result.failed).toHaveLength(1);
@@ -383,12 +408,20 @@ describe("retireDocumentCopies", () => {
   test("retiring the canonical page itself is a caller bug and refuses loudly", () => {
     const { canonical } = seedPair();
     expect(() =>
-      retireDocumentCopies(vault, [{ path: canonical, canonical }], { agent: "t", now: NOW }),
+      retireDocumentCopies(vault, [{ path: canonical, canonical }], {
+        platformDirsEnv: processDirsEnv(),
+        agent: "t",
+        now: NOW,
+      }),
     ).toThrow(/canonical/);
   });
 
   test("no copies means no snapshot and nothing at risk", () => {
-    const result = retireDocumentCopies(vault, [], { agent: "tester", now: NOW });
+    const result = retireDocumentCopies(vault, [], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
     expect(result.retired).toEqual([]);
     expect(result.failed).toEqual([]);
     expect(result.snapshotRunId).toBeNull();
@@ -405,6 +438,7 @@ describe("retireDocumentCopies", () => {
     chmodSync(continuityDir, 0o555);
     try {
       const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+        platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
       });
@@ -426,6 +460,7 @@ describe("retireDocumentCopies", () => {
   test("the per-copy reason words the manifest outcome from what actually happened", () => {
     const { canonical, retired } = seedPair();
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
     });
@@ -454,7 +489,7 @@ describe("retireDocumentCopies", () => {
         { path: second, canonical },
         { path: "Brain/sources/src-b.md", canonical },
       ],
-      { agent: "tester", now: NOW },
+      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
     );
     expect(result.failed).toEqual([]);
     const reasons = listContinuityRecords(vault, { kind: "source_invalidation" }).map((r) =>
@@ -471,7 +506,11 @@ describe("retireDocumentCopies", () => {
   test("no manifest on disk is named, not claimed as a marker", () => {
     const { canonical, retired } = seedPair();
     rmSync(join(vault, ".open-second-brain", "ingest-manifest.json"));
-    retireDocumentCopies(vault, [{ path: retired, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
     const reason = String(
       (
         listContinuityRecords(vault, { kind: "source_invalidation" }).at(-1)!.payload as Record<
@@ -492,7 +531,11 @@ describe("retireDocumentCopies", () => {
       sourcePath: "",
       createdAt: "2026-02-03T00:00:00Z",
     });
-    retireDocumentCopies(vault, [{ path: keyless, canonical }], { agent: "tester", now: NOW });
+    retireDocumentCopies(vault, [{ path: keyless, canonical }], {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+    });
     const reason = String(
       (
         listContinuityRecords(vault, { kind: "source_invalidation" }).at(-1)!.payload as Record<
@@ -532,6 +575,7 @@ describe("retireDocumentCopies", () => {
 
     try {
       const result = retireDocumentCopies(vault, [{ path: escaped, canonical }], {
+        platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
       });

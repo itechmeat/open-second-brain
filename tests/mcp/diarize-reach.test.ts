@@ -9,6 +9,7 @@
  * entity. The local control proves the withheld pages are there to read.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -77,6 +78,7 @@ function fixture(withPrivate: boolean): Fixture {
     agent: "test",
     now: NOW,
     body: "Ada Lovelace designed an early programming method.",
+    platformDirsEnv: processDirsEnv(),
   });
   writeSourcePage(f.vault, "src-lecture", "Ada Lovelace attended a lecture.", false);
   if (withPrivate) {
@@ -87,6 +89,7 @@ function fixture(withPrivate: boolean): Fixture {
       agent: "test",
       now: NOW,
       body: "Grace Hopper kept a withheld notebook.",
+      platformDirsEnv: processDirsEnv(),
     });
     reserve(entity.path);
   }

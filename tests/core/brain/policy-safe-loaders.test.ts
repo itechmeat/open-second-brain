@@ -17,6 +17,7 @@
  * ones in force.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -385,12 +386,12 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
   }
 
   test("resolveNoteRoots: absent config still means `no folders to walk`", () => {
-    expect(resolveNoteRoots(vault)).toEqual([]);
+    expect(resolveNoteRoots(vault, processDirsEnv())).toEqual([]);
   });
 
   test("resolveNoteRoots: an unreadable config raises rather than walking nothing", () => {
     breakConfig();
-    expect(() => resolveNoteRoots(vault)).toThrow(BrainConfigError);
+    expect(() => resolveNoteRoots(vault, processDirsEnv())).toThrow(BrainConfigError);
   });
 
   test("renderActive: an uninitialised vault still renders its digest", () => {

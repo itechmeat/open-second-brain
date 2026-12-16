@@ -73,21 +73,25 @@ async function fixture(reserved = true): Promise<Fixture> {
   const configPath = join(base, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  writePreference(vault, {
-    slug: "withheld",
-    topic: "withheld",
-    principle: `Always mention ${MARKER} first.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "withheld",
+      topic: "withheld",
+      principle: `Always mention ${MARKER} first.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   if (reserved) {
     const abs = join(vault, PRIVATE_PATH);
     const text = readFileSync(abs, "utf8");

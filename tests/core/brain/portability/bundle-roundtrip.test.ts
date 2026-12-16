@@ -25,6 +25,7 @@
  *   - the CLI rendering of the result (`tests/cli/bank-bundle-cli.test.ts`).
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -99,13 +100,17 @@ function richPreference(overrides: Partial<WritePreferenceInput> = {}): WritePre
 
 describe("bank bundle preference round-trip", () => {
   test("every exported preference field round-trips, or the result names it", () => {
-    writePreference(src, richPreference());
+    writePreference(src, richPreference(), { platformDirsEnv: processDirsEnv() });
     const bundle = exportBankBundle(src);
     // `trustedRestore` on purpose: this test's subject is EXPORT/IMPORT
     // field fidelity, so the untrusted default's status demotion
     // (t_sec_bank_demote, owned by legacy-bundle-restore.test.ts) would
     // drown the measurement in states the restore did choose to change.
-    const result = importBankBundle(dest, bundle, { mode: "skip", trustedRestore: true });
+    const result = importBankBundle(dest, bundle, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+      trustedRestore: true,
+    });
 
     const before = bundle.preferences[0]!;
     const after = exportBankBundle(dest).preferences.find((r) => r.id === before.id);
@@ -133,9 +138,12 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("every bundle section is accounted for in the import result", () => {
-    writePreference(src, richPreference());
+    writePreference(src, richPreference(), { platformDirsEnv: processDirsEnv() });
     const bundle = exportBankBundle(src);
-    const result = importBankBundle(dest, bundle, { mode: "skip" });
+    const result = importBankBundle(dest, bundle, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+    });
 
     // Declared once, keyed by section: a new section on BankBundle has
     // to be added here, which is the moment someone decides whether it
@@ -169,10 +177,12 @@ describe("bank bundle preference round-trip", () => {
         confidence: BRAIN_CONFIDENCE.low,
         confidence_value: 0.125,
       }),
+      { platformDirsEnv: processDirsEnv() },
     );
     // `trustedRestore`: this test's subject is field fidelity, and the
     // untrusted default restarts every row's trial window (M4).
     const result = importBankBundle(dest, exportBankBundle(src), {
+      platformDirsEnv: processDirsEnv(),
       mode: "skip",
       trustedRestore: true,
     });
@@ -187,8 +197,11 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("the restore is recorded in the audit trail as a restore", () => {
-    writePreference(src, richPreference());
-    const result = importBankBundle(dest, exportBankBundle(src), { mode: "skip" });
+    writePreference(src, richPreference(), { platformDirsEnv: processDirsEnv() });
+    const result = importBankBundle(dest, exportBankBundle(src), {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+    });
     expect(result.preferences.restored).toContain("pref-alpha-rule");
 
     const audit = readPrefAudit(dest, "pref-alpha-rule");
@@ -200,7 +213,7 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("a bundle that is behind the target vault is refused, not applied", () => {
-    writePreference(src, richPreference({ revision: 3 }));
+    writePreference(src, richPreference({ revision: 3 }), { platformDirsEnv: processDirsEnv() });
     const bundle = exportBankBundle(src);
     // The target already carries a newer edit of the same rule.
     writePreference(
@@ -209,10 +222,13 @@ describe("bank bundle preference round-trip", () => {
         revision: 7,
         principle: "the newer principle the target vault already holds",
       }),
-      { overwrite: true },
+      { platformDirsEnv: processDirsEnv(), overwrite: true },
     );
 
-    const result = importBankBundle(dest, bundle, { mode: "skip" });
+    const result = importBankBundle(dest, bundle, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+    });
     expect(result.preferences.restored).toEqual([]);
     expect(result.preferences.failed.length).toBe(1);
     expect(result.preferences.failed[0]!.id).toBe("pref-alpha-rule");
@@ -223,15 +239,18 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("a divergent record at the same revision is refused, not silently overwritten", () => {
-    writePreference(src, richPreference({ revision: 5 }));
+    writePreference(src, richPreference({ revision: 5 }), { platformDirsEnv: processDirsEnv() });
     const bundle = exportBankBundle(src);
     writePreference(
       dest,
       richPreference({ revision: 5, principle: "a different rule that shares a revision number" }),
-      { overwrite: true },
+      { platformDirsEnv: processDirsEnv(), overwrite: true },
     );
 
-    const result = importBankBundle(dest, bundle, { mode: "skip" });
+    const result = importBankBundle(dest, bundle, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+    });
     expect(result.preferences.failed[0]!.reason).toBe(PREFERENCE_RESTORE_FAILURE.revisionConflict);
     expect(readFileSync(preferencePath(dest, "alpha-rule"), "utf8")).toContain(
       "a different rule that shares a revision number",
@@ -242,11 +261,18 @@ describe("bank bundle preference round-trip", () => {
     writePreference(
       src,
       richPreference({ revision: 9, principle: "the newer rule from the bank" }),
+      { platformDirsEnv: processDirsEnv() },
     );
     const bundle = exportBankBundle(src);
-    writePreference(dest, richPreference({ revision: 2 }), { overwrite: true });
+    writePreference(dest, richPreference({ revision: 2 }), {
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+    });
 
-    const result = importBankBundle(dest, bundle, { mode: "skip" });
+    const result = importBankBundle(dest, bundle, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+    });
     expect(result.preferences.failed).toEqual([]);
     expect(result.preferences.restored).toContain("pref-alpha-rule");
     const restored = exportBankBundle(dest).preferences[0]!;
@@ -255,9 +281,12 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("the outcome follows the revision, not the order rows appear in", () => {
-    writePreference(src, richPreference({ revision: 4, principle: "the older rule of the pair" }));
+    writePreference(src, richPreference({ revision: 4, principle: "the older rule of the pair" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const older = exportBankBundle(src).preferences[0]!;
     writePreference(src, richPreference({ revision: 6, principle: "the newer rule of the pair" }), {
+      platformDirsEnv: processDirsEnv(),
       overwrite: true,
     });
     const newer = exportBankBundle(src).preferences[0]!;
@@ -266,11 +295,15 @@ describe("bank bundle preference round-trip", () => {
       const target = mkdtempSync(join(tmpdir(), "o2b-bundle-rt-order-"));
       try {
         mkdirSync(brainDirs(target).preferences, { recursive: true });
-        importBankBundle(target, {
-          schema: BANK_BUNDLE_SCHEMA_VERSION,
-          graph: { nodes: [] },
-          preferences: rows,
-        });
+        importBankBundle(
+          target,
+          {
+            schema: BANK_BUNDLE_SCHEMA_VERSION,
+            graph: { nodes: [] },
+            preferences: rows,
+          },
+          { platformDirsEnv: processDirsEnv() },
+        );
         return exportBankBundle(target).preferences[0]!.principle;
       } finally {
         rmSync(target, { recursive: true, force: true });
@@ -282,7 +315,7 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("a version-1 bundle written before the restore existed still imports", () => {
-    writePreference(src, richPreference());
+    writePreference(src, richPreference(), { platformDirsEnv: processDirsEnv() });
     writeFileSync(join(src, "Notes.md"), "---\ntitle: Notes\n---\nbody\n");
     const bundle = exportBankBundle(src);
     // The shape a pre-restore export produced: no trial window, no revision.
@@ -301,7 +334,11 @@ describe("bank bundle preference round-trip", () => {
     // full rule, including the `unconfirmed` row that is still refused and
     // the untrusted default that demotes past-trial rows (t_sec_bank_demote,
     // opted out here so the legacy-window derivation stays the subject).
-    const result = importBankBundle(dest, legacy, { mode: "skip", trustedRestore: true });
+    const result = importBankBundle(dest, legacy, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+      trustedRestore: true,
+    });
     expect(result.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
     expect(result.graph.created).toContain("Notes.md");
     expect(result.preferences.restored).toEqual(["pref-alpha-rule"]);
@@ -317,13 +354,16 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("a malformed row fails per-entry and never counts as carried-and-restored", () => {
-    writePreference(src, richPreference());
+    writePreference(src, richPreference(), { platformDirsEnv: processDirsEnv() });
     const bundle = exportBankBundle(src);
     const mixed = {
       ...bundle,
       preferences: [{ id: 42 }, ...bundle.preferences, { id: "pref-x", topic: "t" }],
     };
-    const result = importBankBundle(dest, mixed, { mode: "skip" });
+    const result = importBankBundle(dest, mixed, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "skip",
+    });
     expect(result.preferences.carried).toBe(3);
     expect(result.preferences.restored.length).toBe(1);
     expect(result.preferences.failed.length).toBe(2);
@@ -336,21 +376,29 @@ describe("bank bundle preference round-trip", () => {
   });
 
   test("a preferences section that is not an array is refused, not read as empty", () => {
-    const result = importBankBundle(dest, {
-      schema: BANK_BUNDLE_SCHEMA_VERSION,
-      graph: { nodes: [] },
-      preferences: "not-an-array",
-    });
+    const result = importBankBundle(
+      dest,
+      {
+        schema: BANK_BUNDLE_SCHEMA_VERSION,
+        graph: { nodes: [] },
+        preferences: "not-an-array",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(result.preferences.carried).toBe(1);
     expect(result.preferences.restored).toEqual([]);
     expect(result.preferences.failed[0]!.reason).toBe(PREFERENCE_RESTORE_FAILURE.malformedRow);
   });
 
   test("a bundle with no preferences section reports an empty restore, not a failure", () => {
-    const result = importBankBundle(dest, {
-      schema: BANK_BUNDLE_SCHEMA_VERSION,
-      graph: { nodes: [] },
-    });
+    const result = importBankBundle(
+      dest,
+      {
+        schema: BANK_BUNDLE_SCHEMA_VERSION,
+        graph: { nodes: [] },
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(result.preferences.carried).toBe(0);
     expect(result.preferences.restored).toEqual([]);
     expect(result.preferences.failed).toEqual([]);

@@ -11,6 +11,7 @@
  * or `..` segments.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,6 +119,7 @@ describe("the predicate is asked about the resolved identity", () => {
             now: NOW,
             provenance: { level: "stated", sources, premises: [] },
             readable: byString,
+            platformDirsEnv: processDirsEnv(),
           },
         );
         expect(res.trust).toBe(INTAKE_TRUST.untrusted);

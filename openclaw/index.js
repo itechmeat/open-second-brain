@@ -254,51 +254,6 @@ var init_fs_atomic = __esm(() => {
   };
 });
 
-// src/core/egress/literals.ts
-function sortedDistinctLiterals(values) {
-  return [...new Set(values)].filter((value) => value.length >= MIN_REDACTED_LITERAL_LENGTH).sort((a, b) => b.length - a.length);
-}
-var MIN_REDACTED_LITERAL_LENGTH = 8;
-
-// src/core/secret-ref.ts
-function storeSecretName(name) {
-  return name.trim().toLowerCase();
-}
-function parseSecretReference(value) {
-  if (typeof value !== "string")
-    return null;
-  const match = SECRET_REFERENCE_RE.exec(value.trim());
-  if (!match)
-    return null;
-  return Object.freeze({ raw: value.trim(), name: match[1] });
-}
-function isSecretReferenceValue(value) {
-  return typeof value === "string" && value.trimStart().startsWith(REFERENCE_PREFIX);
-}
-function resolveSecretReference(value, provider = process.env) {
-  const ref = parseSecretReference(value);
-  if (!ref) {
-    throw new SecretReferenceError(`invalid secret reference: ${value}`, value);
-  }
-  const resolved = provider[ref.name];
-  if (!resolved) {
-    throw new SecretReferenceError(`missing secret provider value: ${ref.name}`, ref.name);
-  }
-  return resolved;
-}
-var SecretReferenceError, SECRET_REFERENCE_RE, REFERENCE_PREFIX = "$secret:";
-var init_secret_ref = __esm(() => {
-  SecretReferenceError = class SecretReferenceError extends Error {
-    nameValue;
-    constructor(message, nameValue) {
-      super(message);
-      this.name = "SecretReferenceError";
-      this.nameValue = nameValue;
-    }
-  };
-  SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
-});
-
 // src/core/paths/agent-identity.ts
 function normalizeAgentArgument(value) {
   if (value === null || value === undefined)
@@ -1240,6 +1195,7 @@ var init_view_target = __esm(() => {
   init_fs();
   init_fs();
   init_config_values();
+  init_config_file();
   VIEW_TARGET_OFF_VALUES = Object.freeze(["none", "off"]);
   ViewTargetError = class ViewTargetError extends Error {
     target;
@@ -1300,6 +1256,9 @@ var init_tag_value = __esm(() => {
   init_tags();
 });
 
+// src/core/text/chunk-tokens.ts
+var init_chunk_tokens = () => {};
+
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_citation_markers();
@@ -1313,12 +1272,29 @@ var init_text = __esm(() => {
   init_session_scope();
   init_tags();
   init_tag_value();
+  init_chunk_tokens();
 });
 
 // src/core/paths/host-memory-facts.ts
 var init_host_memory_facts = __esm(() => {
   init_text();
   init_frontmatter_block();
+});
+
+// src/core/paths/host-config.ts
+function pluginConfigData(source, configPath) {
+  return discoverConfigAt(configPath ?? resolveDefaultConfigPath(source)).data;
+}
+function resolveAgentNameWith(source, configPath) {
+  const envAgentName = source.env[AGENT_NAME_ENV];
+  if (envAgentName)
+    return envAgentName;
+  return agentNameFrom(pluginConfigData(source, configPath), undefined);
+}
+var AGENT_NAME_ENV = "VAULT_AGENT_NAME";
+var init_host_config = __esm(() => {
+  init_config_file();
+  init_config_values();
 });
 
 // src/core/paths/index.ts
@@ -1345,6 +1321,79 @@ var init_paths = __esm(() => {
   init_board_host();
   init_visibility();
   init_host_memory_facts();
+  init_host_config();
+});
+
+// src/core/platform-dirs.ts
+import { homedir } from "node:os";
+function processDirsEnv() {
+  return { platform: process.platform, home: homedir(), env: process.env };
+}
+function isWindows2(source = process) {
+  return isWindows(source);
+}
+function dataBaseDir2(source = processDirsEnv()) {
+  return dataBaseDir(source);
+}
+function stateBaseDir2(source = processDirsEnv()) {
+  return stateBaseDir(source);
+}
+function stateRootDir2(source = processDirsEnv()) {
+  return stateRootDir(source);
+}
+function userBinDir2(source = processDirsEnv()) {
+  return userBinDir(source);
+}
+function noVaultRoot() {
+  return noVaultRootFrom(processDirsEnv());
+}
+var init_platform_dirs2 = __esm(() => {
+  init_paths();
+});
+
+// src/core/egress/literals.ts
+function sortedDistinctLiterals(values) {
+  return [...new Set(values)].filter((value) => value.length >= MIN_REDACTED_LITERAL_LENGTH).sort((a, b) => b.length - a.length);
+}
+var MIN_REDACTED_LITERAL_LENGTH = 8;
+
+// src/core/secret-ref.ts
+function storeSecretName(name) {
+  return name.trim().toLowerCase();
+}
+function parseSecretReference(value) {
+  if (typeof value !== "string")
+    return null;
+  const match = SECRET_REFERENCE_RE.exec(value.trim());
+  if (!match)
+    return null;
+  return Object.freeze({ raw: value.trim(), name: match[1] });
+}
+function isSecretReferenceValue(value) {
+  return typeof value === "string" && value.trimStart().startsWith(REFERENCE_PREFIX);
+}
+function resolveSecretReference(value, provider = process.env) {
+  const ref = parseSecretReference(value);
+  if (!ref) {
+    throw new SecretReferenceError(`invalid secret reference: ${value}`, value);
+  }
+  const resolved = provider[ref.name];
+  if (!resolved) {
+    throw new SecretReferenceError(`missing secret provider value: ${ref.name}`, ref.name);
+  }
+  return resolved;
+}
+var SecretReferenceError, SECRET_REFERENCE_RE, REFERENCE_PREFIX = "$secret:";
+var init_secret_ref = __esm(() => {
+  SecretReferenceError = class SecretReferenceError extends Error {
+    nameValue;
+    constructor(message, nameValue) {
+      super(message);
+      this.name = "SecretReferenceError";
+      this.nameValue = nameValue;
+    }
+  };
+  SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
 });
 
 // src/core/brain/secrets/owner-protection.ts
@@ -3606,7 +3655,7 @@ var init_constants = __esm(() => {
 // src/core/config.ts
 import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync6 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
-import { homedir } from "node:os";
+import { homedir as homedir2 } from "node:os";
 import { dirname as dirname5, isAbsolute, join as join7, resolve as resolve4 } from "node:path";
 function installNamedSecretResolver(resolver) {
   namedSecretResolver = resolver;
@@ -3622,7 +3671,7 @@ function resolveThroughNamedSecretResolver(vault, reference, protectToOwner) {
 function defaultConfigPath() {
   return resolveDefaultConfigPath({
     platform: process.platform,
-    home: homedir(),
+    home: homedir2(),
     env: process.env
   });
 }
@@ -3633,7 +3682,7 @@ function resolveViewTarget(storeRoot, configPath, vault = null) {
   const path = configPath ?? defaultConfigPath();
   return resolveViewTargetFrom({
     platform: process.platform,
-    home: homedir(),
+    home: homedir2(),
     env: process.env,
     config: discoverConfig(path).data,
     configPath: path
@@ -3643,7 +3692,7 @@ function configuredViewTargetDir(configPath) {
   const path = configPath ?? defaultConfigPath();
   return configuredViewTarget({
     platform: process.platform,
-    home: homedir(),
+    home: homedir2(),
     env: process.env,
     config: discoverConfig(path).data,
     configPath: path
@@ -3704,26 +3753,23 @@ function ensureConfigDirectory(path) {
 function resolveVault(configPath, opts = {}) {
   const env = process.env["VAULT_DIR"];
   if (env)
-    return expandTilde(env, process.platform, homedir());
+    return expandTilde(env, process.platform, homedir2());
   const pointerVault = resolvePointerVault(opts.cwd ?? callerCwd());
   if (pointerVault !== null)
-    return expandTilde(pointerVault, process.platform, homedir());
+    return expandTilde(pointerVault, process.platform, homedir2());
   return machineConfiguredVault(opts.discovery ?? discoverConfig(configPath));
 }
 function machineConfiguredVault(discovery) {
   const profileVault = resolveActiveProfileVault(discovery.path);
   if (profileVault)
-    return expandTilde(profileVault, process.platform, homedir());
+    return expandTilde(profileVault, process.platform, homedir2());
   const cfg = discovery.data["vault"];
   if (cfg)
-    return expandTilde(cfg, process.platform, homedir());
+    return expandTilde(cfg, process.platform, homedir2());
   return null;
 }
 function resolveAgentName(configPath) {
-  const env = process.env["VAULT_AGENT_NAME"];
-  if (env)
-    return env;
-  return agentNameFrom(discoverConfig(configPath).data, undefined);
+  return resolveAgentNameWith(processDirsEnv(), configPath);
 }
 function isUsableLocalDeviceId2(value, platform = process.platform) {
   return isUsableLocalDeviceId(value, platform);
@@ -3855,6 +3901,7 @@ var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLA
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
+  init_platform_dirs2();
   init_secret_ref();
   init_paths();
   init_paths();
@@ -4845,33 +4892,6 @@ var init_path_safety = __esm(() => {
 var init_vault_unexaminable = __esm(() => {
   init_fs();
   init_fs();
-});
-
-// src/core/platform-dirs.ts
-import { homedir as homedir2 } from "node:os";
-function processDirsEnv() {
-  return { platform: process.platform, home: homedir2(), env: process.env };
-}
-function isWindows2(source = process) {
-  return isWindows(source);
-}
-function dataBaseDir2(source = processDirsEnv()) {
-  return dataBaseDir(source);
-}
-function stateBaseDir2(source = processDirsEnv()) {
-  return stateBaseDir(source);
-}
-function stateRootDir2(source = processDirsEnv()) {
-  return stateRootDir(source);
-}
-function userBinDir2(source = processDirsEnv()) {
-  return userBinDir(source);
-}
-function noVaultRoot() {
-  return noVaultRootFrom(processDirsEnv());
-}
-var init_platform_dirs2 = __esm(() => {
-  init_paths();
 });
 
 // src/core/fs-stamp.ts

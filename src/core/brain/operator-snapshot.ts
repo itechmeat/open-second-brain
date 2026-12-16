@@ -383,7 +383,10 @@ async function buildOperatorSnapshotBody(
   // --- Review candidates (dry-run dream) ---
   let reviewQueue = 0;
   try {
-    const review = await buildReviewCandidates(vault, { now });
+    const review = await buildReviewCandidates(vault, {
+      now,
+      platformDirsEnv: opts.platformDirsEnv,
+    });
     reviewQueue =
       review.would_create.length + review.would_promote.length + review.would_retire.length;
     if (reviewQueue > 0) {

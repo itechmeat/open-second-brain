@@ -5,6 +5,7 @@
  * "no store, no rules"; a machine that never switched still reads "no
  * store" plainly.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -107,15 +108,19 @@ describe("protection readers on a switched machine whose store cannot be opened"
 
   test("forgetting a signal refuses instead of answering that there is none", () => {
     env = switched("o2b-protect-forget-");
-    const { id } = writeSignal(env.vault, {
-      topic: "forget-me",
-      signal: "positive",
-      agent: "claude",
-      principle: "Principle of forget-me",
-      created_at: "2026-11-06T10:00:00Z",
-      date: "2026-11-06",
-      slug: "forget-me",
-    });
+    const { id } = writeSignal(
+      env.vault,
+      {
+        topic: "forget-me",
+        signal: "positive",
+        agent: "claude",
+        principle: "Principle of forget-me",
+        created_at: "2026-11-06T10:00:00Z",
+        date: "2026-11-06",
+        slug: "forget-me",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     noStore(env);
     expect(() => removeStoreSignal(env!.vault, id)).toThrow(StoreWriteError);
   });

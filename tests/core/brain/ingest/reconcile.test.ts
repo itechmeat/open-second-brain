@@ -8,6 +8,7 @@
  * is idempotent. A fully completed plan reports an empty gap explicitly.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { existsSync } from "node:fs";
@@ -63,6 +64,7 @@ function ingest(rel: string, planId: string): void {
       agent: "claude",
       now: NOW,
       planId,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 }

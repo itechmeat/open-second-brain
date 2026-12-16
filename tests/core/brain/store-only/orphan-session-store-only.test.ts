@@ -7,6 +7,7 @@
  * them from the signal fold and the repair detaches the reference with a
  * `signal-state` field change, never a file under `Brain/`.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -38,18 +39,22 @@ afterEach(() => {
 });
 
 function observe(vault: string, slug: string, sessionRef: string): string {
-  return writeSignal(vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "tester",
-    principle: `observation ${slug} keeps its provenance`,
-    created_at: "2026-06-01T00:00:00Z",
-    date: "2026-06-01",
-    slug,
-    source_type: "session",
-    session_ref: sessionRef,
-    raw: "the observation body survives any repair",
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "tester",
+      principle: `observation ${slug} keeps its provenance`,
+      created_at: "2026-06-01T00:00:00Z",
+      date: "2026-06-01",
+      slug,
+      source_type: "session",
+      session_ref: sessionRef,
+      raw: "the observation body survives any repair",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 function orphanIssues(vault: string): DoctorIssue[] {

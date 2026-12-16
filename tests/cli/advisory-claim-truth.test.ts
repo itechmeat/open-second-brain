@@ -64,16 +64,20 @@ const QUERY_EXIT = "next: o2b search query <text>";
 const INDEX_EXIT = "next: o2b search index";
 
 function seedSignal(): void {
-  writeSignal(vault, {
-    topic: "already-recorded",
-    signal: "positive",
-    agent: "claude",
-    principle: "Something is already recorded here.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "already-recorded-1",
-    scope: "writing",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "already-recorded",
+      signal: "positive",
+      agent: "claude",
+      principle: "Something is already recorded here.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "already-recorded-1",
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("brain-empty claims the Brain is empty", () => {

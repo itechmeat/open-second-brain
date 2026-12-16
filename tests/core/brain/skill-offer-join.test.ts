@@ -12,6 +12,7 @@
  * real importer wrote from a real session fixture.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -114,6 +115,7 @@ test("an invocation citing an offer joins back to it across a real import", asyn
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
+    platformDirsEnv: processDirsEnv(),
   });
   expect(res.skill_invocations).toBe(1);
 
@@ -140,6 +142,7 @@ test("an invocation citing no offer is reported unattributed, never guessed into
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
+    platformDirsEnv: processDirsEnv(),
   });
 
   const report = joinSkillInvocationsToOffers(vault);
@@ -160,6 +163,7 @@ test("two invocations of the same offer group under one offer id", async () => {
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
+    platformDirsEnv: processDirsEnv(),
   });
 
   const report = joinSkillInvocationsToOffers(vault);
@@ -177,6 +181,7 @@ test("a malformed offer id on the call is not an offer, and is not stamped", asy
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
+    platformDirsEnv: processDirsEnv(),
   });
 
   const records = loadNormalizedContinuityRecords(vault, { kind: "skill_invoked" });
@@ -197,6 +202,7 @@ test("per-skill usage reports how much of it came from a recorded offer", async 
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
+    platformDirsEnv: processDirsEnv(),
   });
 
   const usage = deriveSkillUsage(vault, { nowMs: Date.parse("2026-06-02T00:00:00Z") });

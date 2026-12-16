@@ -11,6 +11,7 @@
  * changes no promotion outcome for signals still inside the window.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,33 +68,41 @@ function sig(
   createdAt: string,
   extra: { slug?: string; expiration_date?: string } = {},
 ): string {
-  return writeSignal(vault, {
-    topic,
-    signal: sign,
-    agent: "claude",
-    principle: `Principle for ${topic}`,
-    created_at: createdAt,
-    date: createdAt.slice(0, 10),
-    slug: extra.slug ?? topic,
-    ...(extra.expiration_date ? { expiration_date: extra.expiration_date } : {}),
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic,
+      signal: sign,
+      agent: "claude",
+      principle: `Principle for ${topic}`,
+      created_at: createdAt,
+      date: createdAt.slice(0, 10),
+      slug: extra.slug ?? topic,
+      ...(extra.expiration_date ? { expiration_date: extra.expiration_date } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 function confirmedPref(vault: string, slug: string, evidencedBy: ReadonlyArray<string>): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule of record for ${slug}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-15T00:00:00Z",
-    confirmed_at: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: evidencedBy.map((id) => `[[${id}]]`),
-    applied_count: 2,
-    violated_count: 0,
-    last_evidence_at: "2026-06-25T00:00:00Z",
-    confidence: "medium",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule of record for ${slug}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-15T00:00:00Z",
+      confirmed_at: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: evidencedBy.map((id) => `[[${id}]]`),
+      applied_count: 2,
+      violated_count: 0,
+      last_evidence_at: "2026-06-25T00:00:00Z",
+      confidence: "medium",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function names(dir: string): string[] {
@@ -161,7 +170,7 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const ids = seed(vault);
     const dirs = brainDirs(vault);
 
-    const summary = dream(vault, { now: NOW_1 });
+    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
 
     const archivedExpected = [
       ids.fallbackOld1,
@@ -194,16 +203,16 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const ids = seed(vault);
     const dirs = brainDirs(vault);
     const before = readFileSync(join(dirs.inbox, `${ids.outsideSingleton}.md`), "utf8");
-    dream(vault, { now: NOW_1 });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
     expect(readFileSync(join(dirs.archived, `${ids.outsideSingleton}.md`), "utf8")).toBe(before);
   });
 
   test("a second pass archives nothing and changes nothing", () => {
     const vault = newVault("v");
     seed(vault);
-    dream(vault, { now: NOW_1 });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
     const archivedBefore = contents(brainDirs(vault).archived);
-    const second = dream(vault, { now: NOW_1 });
+    const second = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
     expect(second.changed).toBe(false);
     expect(second.archived_signals ?? []).toEqual([]);
     expect(contents(brainDirs(vault).archived)).toEqual(archivedBefore);
@@ -214,7 +223,7 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const ids = seed(vault);
     const dirs = brainDirs(vault);
     const inboxBefore = names(dirs.inbox);
-    const preview = dream(vault, { now: NOW_1, dryRun: true });
+    const preview = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1, dryRun: true });
     expect([...(preview.archived_signals ?? [])].toSorted()).toContain(ids.outsideSingleton);
     expect(preview.archived_signals?.length).toBe(8);
     expect(names(dirs.inbox)).toEqual(inboxBefore);
@@ -224,7 +233,7 @@ describe("dream archives inbox signals that can no longer become candidates", ()
   test("a pass whose only work is archiving still runs and logs", () => {
     const vault = newVault("v");
     const id = sig(vault, "lonely", "positive", "2026-05-01T10:00:00Z");
-    const summary = dream(vault, { now: NOW_1 });
+    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
     expect(summary.changed).toBe(true);
     expect(summary.archived_signals).toEqual([id]);
   });
@@ -234,7 +243,7 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const id = sig(vault, "clash", "positive", "2026-05-01T10:00:00Z");
     const dirs = brainDirs(vault);
     atomicWriteFileSync(join(dirs.archived, `${id}.md`), "operator copy\n");
-    const summary = dream(vault, { now: NOW_1 });
+    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(readFileSync(join(dirs.archived, `${id}.md`), "utf8")).toBe("operator copy\n");
     expect(names(dirs.inbox)).toEqual([`${id}.md`]);
@@ -243,7 +252,7 @@ describe("dream archives inbox signals that can no longer become candidates", ()
   test("archive_stale_signals: false keeps the historical behaviour", () => {
     const vault = newVault("v", { archive: false });
     seed(vault);
-    const summary = dream(vault, { now: NOW_1 });
+    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(names(brainDirs(vault).archived)).toEqual([]);
   });
@@ -256,7 +265,7 @@ describe("archiving changes no promotion outcome", () => {
 
     for (const vault of [archiving, keeping]) {
       seed(vault);
-      dream(vault, { now: NOW_1 });
+      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
       // Between the passes: a restatement of an archived singleton's topic,
       // two signals agreeing with the sign-evidenced rule, and a fresh
       // cluster that promotes.
@@ -273,7 +282,7 @@ describe("archiving changes no promotion outcome", () => {
       });
       sig(vault, "fresh-topic", "positive", "2026-07-01T10:00:00Z", { slug: "fresh-topic-a" });
       sig(vault, "fresh-topic", "positive", "2026-07-02T10:00:00Z", { slug: "fresh-topic-b" });
-      dream(vault, { now: NOW_2 });
+      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_2 });
     }
 
     const a = brainDirs(archiving);

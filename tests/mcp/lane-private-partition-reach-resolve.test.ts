@@ -7,6 +7,7 @@
  * (change `lane-private-partition-reach`, the review round).
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -168,6 +169,7 @@ describe("private-partition lane entries are withheld below local reach: one res
       agent: AGENT,
       now: NOW,
       body: `notes\n\n${REGION}\n`,
+      platformDirsEnv: processDirsEnv(),
     }).entity;
     const open = upsertEntity(e.vault, {
       category: "people",
@@ -175,6 +177,7 @@ describe("private-partition lane entries are withheld below local reach: one res
       agent: AGENT,
       now: NOW,
       body: "notes\n",
+      platformDirsEnv: processDirsEnv(),
     }).entity;
     expect({
       hidden: claimSourceIsPrivate(e.vault, hidden.id),

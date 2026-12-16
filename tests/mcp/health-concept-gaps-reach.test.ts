@@ -13,6 +13,7 @@
  * principles are there to count.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,21 +50,25 @@ afterEach(() => {
 
 function withheldPreference(vault: string, index: number): void {
   const slug = `zzgap-${index}`;
-  writePreference(vault, {
-    slug,
-    topic: `misc-${index}`,
-    principle: `Route builds via Zzquartz Harbor ${index}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: `misc-${index}`,
+      principle: `Route builds via Zzquartz Harbor ${index}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
   const text = readFileSync(path, "utf8");
   const close = text.indexOf("\n---\n", "---\n".length);
@@ -77,15 +82,19 @@ const SIGNAL_MARKER = "zzbasalt quay";
 function withheldSignal(vault: string, index: number): void {
   const date = "2026-05-01";
   const slug = `zzgap-signal-${index}`;
-  writeSignal(vault, {
-    topic: `misc-signal-${index}`,
-    signal: "positive",
-    agent: "test",
-    principle: `Ship releases via Zzbasalt Quay ${index}.`,
-    created_at: `${date}T00:00:00Z`,
-    date,
-    slug,
-  });
+  writeSignal(
+    vault,
+    {
+      topic: `misc-signal-${index}`,
+      signal: "positive",
+      agent: "test",
+      principle: `Ship releases via Zzbasalt Quay ${index}.`,
+      created_at: `${date}T00:00:00Z`,
+      date,
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const path = signalPath(vault, date, slug);
   const text = readFileSync(path, "utf8");
   const close = text.indexOf("\n---\n", "---\n".length);

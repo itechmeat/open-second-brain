@@ -15,6 +15,7 @@
  *      does; Ctrl-C keeps its default meaning and kills the process.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,16 +45,20 @@ beforeEach(() => {
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath });
   for (const [i, date] of ["2026-05-20", "2026-05-21", "2026-05-22"].entries()) {
-    writeSignal(vault, {
-      topic: "cli-progress",
-      signal: "positive",
-      agent: "claude",
-      principle: "Prefer the cli-progress approach",
-      created_at: `${date}T10:00:00Z`,
-      date,
-      slug: `cli-progress-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "cli-progress",
+        signal: "positive",
+        agent: "claude",
+        principle: "Prefer the cli-progress approach",
+        created_at: `${date}T10:00:00Z`,
+        date,
+        slug: `cli-progress-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 });
 

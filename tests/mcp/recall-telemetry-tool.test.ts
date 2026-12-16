@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -156,21 +157,25 @@ describe("brain_recall_telemetry tool", () => {
   });
 
   test("context-pack and pre-compress tools can opt in to receipts and telemetry", async () => {
-    writePreference(vault, {
-      slug: "alpha",
-      topic: "alpha",
-      principle: "Prefer crisp answers",
-      created_at: "2026-05-20T00:00:00.000Z",
-      unconfirmed_until: "2026-05-21T00:00:00.000Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: ["[[sig-2026-05-20-alpha]]"],
-      confirmed_at: "2026-05-20T01:00:00.000Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-20T01:00:00.000Z",
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.9,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "alpha",
+        topic: "alpha",
+        principle: "Prefer crisp answers",
+        created_at: "2026-05-20T00:00:00.000Z",
+        unconfirmed_until: "2026-05-21T00:00:00.000Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: ["[[sig-2026-05-20-alpha]]"],
+        confirmed_at: "2026-05-20T01:00:00.000Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-20T01:00:00.000Z",
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.9,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const server = new MCPServer({ vault, configPath });
     await initialize(server);
 
@@ -532,16 +537,20 @@ describe("brain_recall_telemetry reach boundary on list, summary and gate ops", 
     // never surfaced a path. The preference's page is reserved against
     // remote reads, so the record that names it only by id must drop
     // whole below local reach.
-    writePreference(vault, {
-      slug: "withheld",
-      topic: "withheld",
-      principle: "A rule nobody else may read",
-      created_at: "2026-05-20T19:00:00.000Z",
-      unconfirmed_until: "2026-05-21T00:00:00.000Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: ["[[sig-2026-05-20-withheld]]"],
-      confirmed_at: "2026-05-20T19:00:00.000Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "withheld",
+        topic: "withheld",
+        principle: "A rule nobody else may read",
+        created_at: "2026-05-20T19:00:00.000Z",
+        unconfirmed_until: "2026-05-21T00:00:00.000Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: ["[[sig-2026-05-20-withheld]]"],
+        confirmed_at: "2026-05-20T19:00:00.000Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const prefPath = join(vault, "Brain", "preferences", "pref-withheld.md");
     const page = readFileSync(prefPath, "utf8");
     const frontmatterEnd = page.indexOf("\n---", 1);
@@ -614,17 +623,21 @@ describe("brain_recall_telemetry under integrity.owner_scope_delivery: fail", ()
   }
 
   function seedForeignPref(): void {
-    writePreference(vault, {
-      slug: "foreign-rule",
-      topic: "foreign-rule",
-      principle: "A rule owned by another scope.",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      owner: OWNER_A,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "foreign-rule",
+        topic: "foreign-rule",
+        principle: "A rule owned by another scope.",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        owner: OWNER_A,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   function emitForeignRecord(): void {

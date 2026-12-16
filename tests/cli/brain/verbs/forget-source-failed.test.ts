@@ -9,6 +9,7 @@
  * paths in text mode, and exits 1 when any failure was collected.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -50,6 +51,7 @@ beforeEach(() => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     },
   );
 });

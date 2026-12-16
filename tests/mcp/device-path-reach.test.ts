@@ -180,16 +180,20 @@ describe("second_brain_status", () => {
 describe("brain_dream", () => {
   function seedPromotion(vault: string): void {
     for (const [i, date] of ["2026-11-03", "2026-11-04", "2026-11-05"].entries()) {
-      writeSignal(vault, {
-        topic: "device-path-reach",
-        signal: "positive",
-        agent: "claude",
-        principle: "Name no host path to a remote caller.",
-        created_at: `${date}T10:00:00Z`,
-        date,
-        slug: `device-path-${i}`,
-        scope: "coding",
-      });
+      writeSignal(
+        vault,
+        {
+          topic: "device-path-reach",
+          signal: "positive",
+          agent: "claude",
+          principle: "Name no host path to a remote caller.",
+          created_at: `${date}T10:00:00Z`,
+          date,
+          slug: `device-path-${i}`,
+          scope: "coding",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     }
   }
 

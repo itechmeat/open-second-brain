@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "bun:test";
@@ -19,20 +20,24 @@ import { switchDevice } from "./store-only/fixtures.ts";
 const NOW = new Date("2026-06-01T12:00:00Z");
 
 function seedPreference(vault: string, slug: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-15T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-15T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   appendApplyEvidence(
     vault,
     { pref_id: slug, artifact: "Daily/one.md", result: "applied", agent: "claude" },
-    { now: new Date("2026-05-03T09:00:00Z") },
+    { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-03T09:00:00Z") },
   );
   appendLogEvent(vault, {
     timestamp: "2026-05-04T09:00:00Z",
@@ -96,16 +101,20 @@ describe("dream window evidence", () => {
     const env = makeStoreEnv("o2b-window-evidence-long-cutoff-");
     try {
       switchDevice(env.storeRoot);
-      writePreference(env.vault, {
-        slug: "long-history-rule",
-        topic: "long-history-rule",
-        principle: "Rule long-history-rule",
-        created_at: "2025-01-01T00:00:00Z",
-        unconfirmed_until: "2025-01-15T00:00:00Z",
-        status: "confirmed",
-        confirmed_at: "2025-01-02T00:00:00Z",
-        evidenced_by: [],
-      });
+      writePreference(
+        env.vault,
+        {
+          slug: "long-history-rule",
+          topic: "long-history-rule",
+          principle: "Rule long-history-rule",
+          created_at: "2025-01-01T00:00:00Z",
+          unconfirmed_until: "2025-01-15T00:00:00Z",
+          status: "confirmed",
+          confirmed_at: "2025-01-02T00:00:00Z",
+          evidenced_by: [],
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
       for (let i = 0; i < 200; i++) {
         appendLogEvent(env.vault, {
           timestamp: new Date(Date.UTC(2025, 0, 1 + i)).toISOString(),
@@ -170,7 +179,7 @@ describe("dream window evidence", () => {
           result: "outdated",
           agent: "claude",
         },
-        { now: new Date("2026-05-05T09:00:00Z") },
+        { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T09:00:00Z") },
       );
       appendApplyEvidence(
         cliEnv.vault,
@@ -180,9 +189,9 @@ describe("dream window evidence", () => {
           result: "outdated",
           agent: "claude",
         },
-        { now: new Date("2026-05-05T09:00:00Z") },
+        { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T09:00:00Z") },
       );
-      const summary = dream(passEnv.vault, { now: NOW });
+      const summary = dream(passEnv.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
       expect(summary.retired.map((item) => item.id)).toContain("ret-same-rule");
       moveToRetired(
         cliEnv.vault,

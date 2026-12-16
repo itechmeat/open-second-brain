@@ -27,6 +27,7 @@
  *      ignored.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,26 +85,30 @@ function makeVault(name: string, threshold: number | string | null): string {
   atomicWriteFileSync(brainConfigPath(vault), configBody(null));
   for (const slug of [LOUD, ...QUIET]) {
     const loud = slug === LOUD;
-    writePreference(vault, {
-      slug,
-      topic: slug,
-      principle: `principle for ${slug}`,
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-08T00:00:00Z",
-      // Recent confirmation keeps the stale-no-evidence auto-retire off
-      // every fact, the quiet ones included: the refresh pass recomputes
-      // `last_evidence_at` from the log, so a fact with no log events
-      // falls back to `confirmed_at` for that check. The quiet facts
-      // therefore differ from the loud one in exactly what the gate
-      // reads - no counters, no apply-evidence, no observed use.
-      confirmed_at: "2026-05-30T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      applied_count: loud ? 8 : 0,
-      violated_count: 0,
-      last_evidence_at: loud ? "2026-05-30T00:00:00Z" : null,
-      confidence_value: loud ? 0.8 : 0,
-    });
+    writePreference(
+      vault,
+      {
+        slug,
+        topic: slug,
+        principle: `principle for ${slug}`,
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-08T00:00:00Z",
+        // Recent confirmation keeps the stale-no-evidence auto-retire off
+        // every fact, the quiet ones included: the refresh pass recomputes
+        // `last_evidence_at` from the log, so a fact with no log events
+        // falls back to `confirmed_at` for that check. The quiet facts
+        // therefore differ from the loud one in exactly what the gate
+        // reads - no counters, no apply-evidence, no observed use.
+        confirmed_at: "2026-05-30T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        applied_count: loud ? 8 : 0,
+        violated_count: 0,
+        last_evidence_at: loud ? "2026-05-30T00:00:00Z" : null,
+        confidence_value: loud ? 0.8 : 0,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   for (const day of ["2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30"]) {
     appendLogEvent(vault, {
@@ -173,7 +178,7 @@ function withoutVaultRoot(summary: unknown, vault: string): string {
 
 test("with no threshold the gate reports itself absent and admits every fact", () => {
   const vault = makeVault("open", null);
-  const summary = dream(vault, { now: NOW, dryRun: true });
+  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
   expect(summary.salience_gate.threshold).toBeNull();
   expect(summary.salience_gate.considered).toBe(4);
   expect(summary.salience_gate.admitted).toBe(4);
@@ -187,8 +192,8 @@ test("the open gate scores nothing: observed-use records cannot change the run",
   const probe = makeVault("probe", null);
   seedReuse(probe);
 
-  const a = dream(control, { now: NOW });
-  const b = dream(probe, { now: NOW });
+  const a = dream(control, { platformDirsEnv: processDirsEnv(), now: NOW });
+  const b = dream(probe, { platformDirsEnv: processDirsEnv(), now: NOW });
   expect(withoutVaultRoot(b, probe)).toBe(withoutVaultRoot(a, control));
   expect(brainDigest(probe)).toBe(brainDigest(control));
 });
@@ -198,8 +203,8 @@ test("the same probe does change the partition once a threshold is set", () => {
   const probe = makeVault("gated-probe", THRESHOLD);
   seedReuse(probe);
 
-  const a = dream(control, { now: NOW, dryRun: true });
-  const b = dream(probe, { now: NOW, dryRun: true });
+  const a = dream(control, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
+  const b = dream(probe, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
   expect(a.salience_gate.admitted).toBe(1);
   expect(b.salience_gate.admitted).toBe(4);
   expect(b.salience_gate.excluded).toEqual([]);
@@ -207,7 +212,7 @@ test("the same probe does change the partition once a threshold is set", () => {
 
 test("a configured threshold keeps low-salience facts out of the fold set", () => {
   const vault = makeVault("gated", THRESHOLD);
-  const summary = dream(vault, { now: NOW, dryRun: true });
+  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
   expect(summary.salience_gate.threshold).toBe(THRESHOLD);
   expect(summary.salience_gate.considered).toBe(4);
   expect(summary.salience_gate.admitted).toBe(1);
@@ -218,7 +223,7 @@ test("a configured threshold keeps low-salience facts out of the fold set", () =
 
 test("every excluded fact is named with its score and its three raw signals", () => {
   const vault = makeVault("named", THRESHOLD);
-  const summary = dream(vault, { now: NOW, dryRun: true });
+  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
   expect(summary.salience_gate.excluded.map((e) => e.pref_id)).toEqual(
     QUIET.map((slug) => `pref-${slug}`),
   );
@@ -235,8 +240,8 @@ test("a no-op run still explains what the gate considered", () => {
   const vault = makeVault("noop", THRESHOLD);
   // The first pass settles whatever the fixture changes; the second
   // changes nothing and takes the no-op path.
-  dream(vault, { now: NOW });
-  const summary = dream(vault, { now: NOW });
+  dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
   expect(summary.changed).toBe(false);
   expect(summary.salience_gate.threshold).toBe(THRESHOLD);
   expect(summary.salience_gate.considered).toBe(4);
@@ -246,6 +251,8 @@ test("a no-op run still explains what the gate considered", () => {
 test("a malformed threshold is refused by name rather than ignored", () => {
   for (const bad of ["2", "-0.5", "yes"]) {
     const vault = makeVault(`bad-${bad}`, bad);
-    expect(() => dream(vault, { now: NOW, dryRun: true })).toThrow(/dream\.salience_threshold/);
+    expect(() =>
+      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true }),
+    ).toThrow(/dream\.salience_threshold/);
   }
 });

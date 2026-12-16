@@ -126,24 +126,33 @@ test("the 1.0.0 composition holds end to end", async () => {
 
   // Staged dream lifecycle over a real signal cluster.
   for (const i of [1, 2, 3]) {
-    writeSignal(vault, {
-      topic: "e2e-topic",
-      signal: "positive",
-      agent: "claude",
-      principle: "Rule for e2e-topic.",
-      created_at: "2026-06-01T10:00:00Z",
-      date: "2026-06-01",
-      slug: `e2e-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "e2e-topic",
+        signal: "positive",
+        agent: "claude",
+        principle: "Rule for e2e-topic.",
+        created_at: "2026-06-01T10:00:00Z",
+        date: "2026-06-01",
+        slug: `e2e-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
-  const bundle = stageDream(vault, { now: new Date("2026-06-05T12:00:00Z") });
+  const bundle = stageDream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-06-05T12:00:00Z"),
+  });
   expect(bundle.plan.new_unconfirmed).toEqual(["pref-e2e-topic"]);
   const verdict = validateDreamBundle(vault, bundle.runId, {
+    platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T13:00:00Z"),
   });
   expect(verdict.valid).toBe(true);
   const outcome = applyDreamBundle(vault, bundle.runId, {
+    platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T13:00:00Z"),
   });
   expect(outcome.applied).toBe(true);

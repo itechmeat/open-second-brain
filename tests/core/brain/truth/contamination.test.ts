@@ -6,6 +6,7 @@
  * checked against the notes they cite).
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
@@ -162,7 +163,13 @@ describe("deepSynthesis wiring", () => {
 
   test("a matched note citing sources that never mention its entities is flagged", async () => {
     const now = new Date("2026-06-01T10:00:00Z");
-    upsertEntity(vault, { category: "people", name: "Bob Hale", agent: "tester", now });
+    upsertEntity(vault, {
+      category: "people",
+      name: "Bob Hale",
+      agent: "tester",
+      now,
+      platformDirsEnv: processDirsEnv(),
+    });
     writeMd(
       vault,
       "Brain/notes/conclusion.md",

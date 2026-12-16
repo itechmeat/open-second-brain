@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,7 +54,7 @@ function basePref(
 
 describe("Brain artifact schema metadata", () => {
   test("preference writer omits schema_type unless supplied", () => {
-    const res = writePreference(vault, basePref("legacy"));
+    const res = writePreference(vault, basePref("legacy"), { platformDirsEnv: processDirsEnv() });
     const text = readFileSync(res.path, "utf8");
 
     expect(text).not.toContain("schema_type:");
@@ -67,6 +68,7 @@ describe("Brain artifact schema metadata", () => {
       basePref("custom", {
         schema_type: "Research",
       } as Partial<WritePreferenceInput>),
+      { platformDirsEnv: processDirsEnv() },
     );
 
     expect(readFileSync(res.path, "utf8")).toContain("schema_type: research");
@@ -112,6 +114,7 @@ describe("Brain artifact schema metadata", () => {
       basePref("retire-me", {
         schema_type: "research",
       } as Partial<WritePreferenceInput>),
+      { platformDirsEnv: processDirsEnv() },
     );
 
     const retired = moveToRetired(vault, res.path, BRAIN_RETIRED_REASON.userRejected, {
@@ -125,16 +128,20 @@ describe("Brain artifact schema metadata", () => {
 
   test("signal writer and parser round-trip schema_type", () => {
     const vocab = resolveSchemaVocabulary({ signal_types: ["observation"] });
-    const res = writeSignal(vault, {
-      topic: "research",
-      signal: BRAIN_SIGNAL_SIGN.positive,
-      agent: "tester",
-      principle: "capture observations",
-      created_at: "2026-05-30T12:00:00Z",
-      date: "2026-05-30",
-      slug: "observation",
-      schema_type: "Observation",
-    });
+    const res = writeSignal(
+      vault,
+      {
+        topic: "research",
+        signal: BRAIN_SIGNAL_SIGN.positive,
+        agent: "tester",
+        principle: "capture observations",
+        created_at: "2026-05-30T12:00:00Z",
+        date: "2026-05-30",
+        slug: "observation",
+        schema_type: "Observation",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     expect(readFileSync(res.path, "utf8")).toContain("schema_type: observation");
     expect(parseSignal(res.path, { schemaVocabulary: vocab }).schema_type).toBe("observation");

@@ -265,6 +265,7 @@ export async function toolBrainDream(
     const stageOpts = {
       host: dreamPassHost(BOARD_HOST),
       now,
+      platformDirsEnv: processDirsEnv(),
       safeguard: toolSafeguard(ctx, OPERATION.dream),
       ...configOpt,
       readable,
@@ -383,6 +384,7 @@ export async function toolBrainDream(
     const preview = dream(
       vault,
       {
+        platformDirsEnv: processDirsEnv(),
         dryRun: true,
         safeguard,
         readable,
@@ -419,6 +421,7 @@ export async function toolBrainDream(
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
+    boardHost: BOARD_HOST,
     o2bCommand,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     ...(nowDate ? { runAt: nowDate } : {}),
@@ -462,6 +465,7 @@ export async function toolBrainDream(
       summary = dream(
         vault,
         {
+          platformDirsEnv: processDirsEnv(),
           dryRun,
           safeguard,
           readable,

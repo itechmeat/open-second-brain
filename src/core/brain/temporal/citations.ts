@@ -23,6 +23,7 @@
  * reported explicitly and skipped; they never abort the surrounding scan.
  */
 
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
@@ -39,6 +40,8 @@ export type { CitationMarker, CitationParseResult, MalformedCitation } from "../
 const MAX_FILE_SIZE_BYTES = 1_048_576;
 
 export interface ScanCitationsOptions {
+  /** Platform directories of the host, for the note roots read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Agent identity stamped on every promoted event. */
   readonly agent: string;
   /** When true, report promotions without writing any events. */
@@ -144,7 +147,7 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
   let promoted = 0;
   let deduped = 0;
 
-  const roots = resolveNoteRoots(vault, opts.paths);
+  const roots = resolveNoteRoots(vault, opts.platformDirsEnv, opts.paths);
   if (roots.length === 0) {
     return freezeResult({
       scanned,

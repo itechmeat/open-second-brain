@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -143,9 +144,11 @@ describe("computeAgentSummary on both machines", () => {
         ...extra,
       });
       writePreference(env.vault, pref("kept", { confirmed_at: "2026-05-15T00:00:00Z" }), {
+        platformDirsEnv: processDirsEnv(),
         authority: "agent",
       });
       writePreference(env.vault, pref("gone", { confirmed_at: "2026-04-01T00:00:00Z" }), {
+        platformDirsEnv: processDirsEnv(),
         authority: "agent",
       });
       moveToRetired(env.vault, preferencePath(env.vault, "gone"), "stale-no-evidence", {

@@ -167,23 +167,27 @@ function makePref(
   owner?: string,
   overrides: Partial<Parameters<typeof writePreference>[1]> = {},
 ): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-    ...(owner !== undefined ? { owner } : {}),
-    ...overrides,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+      ...(owner !== undefined ? { owner } : {}),
+      ...overrides,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /**
@@ -475,15 +479,19 @@ test("brain_agent_query excludes another owner's preference contributions", asyn
   // A preference contribution only surfaces once its evidence signals
   // exist, because the contribution's agents are read from them.
   for (const slug of ["shared", "owned-by-a"]) {
-    writeSignal(vault, {
-      topic: slug,
-      signal: "positive",
-      agent: "agent-x",
-      principle: `principle for ${slug}`,
-      created_at: "2026-05-01T00:00:00Z",
-      date: "2026-05-01",
-      slug,
-    });
+    writeSignal(
+      vault,
+      {
+        topic: slug,
+        signal: "positive",
+        agent: "agent-x",
+        principle: `principle for ${slug}`,
+        created_at: "2026-05-01T00:00:00Z",
+        date: "2026-05-01",
+        slug,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   const unscoped = JSON.parse(await call("brain_agent_query", { kind: "preference" }));
@@ -507,15 +515,19 @@ test("brain_agent_query excludes another owner's preference contributions", asyn
  * the preference contribution itself.
  */
 test("brain_agent_query's roster names only what the caller may see", async () => {
-  writeSignal(vault, {
-    topic: "neutral-topic",
-    signal: "positive",
-    agent: "agent-y",
-    principle: "principle for the neutral signal",
-    created_at: "2026-05-01T00:00:00Z",
-    date: "2026-05-01",
-    slug: "secret-pref",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "neutral-topic",
+      signal: "positive",
+      agent: "agent-y",
+      principle: "principle for the neutral signal",
+      created_at: "2026-05-01T00:00:00Z",
+      date: "2026-05-01",
+      slug: "secret-pref",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   makePref("secret-pref", OWNER_A);
 
   const rosterFor = (result: {
@@ -609,16 +621,20 @@ async function seedTwoOwnerFixture(): Promise<void> {
   // no such field), so a marker inside one would be a marker inside a
   // SHARED artifact and every `not.toContain` below would be asserting
   // against something the caller is entitled to read.
-  writeSignal(vault, {
-    topic: NEUTRAL_SIGNAL_SLUG,
-    signal: "positive",
-    agent: OWNER_A,
-    principle: "principle for the neutral evidence signal",
-    created_at: "2026-05-01T00:00:00Z",
-    date: "2026-05-01",
-    slug: NEUTRAL_SIGNAL_SLUG,
-    source: [`[[${SHARED_ID}]]`],
-  });
+  writeSignal(
+    vault,
+    {
+      topic: NEUTRAL_SIGNAL_SLUG,
+      signal: "positive",
+      agent: OWNER_A,
+      principle: "principle for the neutral evidence signal",
+      created_at: "2026-05-01T00:00:00Z",
+      date: "2026-05-01",
+      slug: NEUTRAL_SIGNAL_SLUG,
+      source: [`[[${SHARED_ID}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   // `applied_count: 0` is what the hygiene scan's usefulness detector
   // measures, and the finding it emits names the preference by id.

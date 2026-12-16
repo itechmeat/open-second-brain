@@ -109,6 +109,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       config,
       restrictToOwner,
       processDirsEnv(),
+      process.env,
     );
     if (rawPayload === null) {
       const plan = await planExtractSignalsPrefiltered(vault, sessionRef, {
@@ -237,6 +238,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       agent: resolveBrainAgent(flags, config),
       configPath: config ?? defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
       now,
       // Loaded with parallel I/O here, where the caller can await it; the
       // commit's own fallback is the synchronous walk.

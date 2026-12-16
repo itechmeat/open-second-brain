@@ -6,6 +6,7 @@
  * visible. The answers equal those an unswitched machine gives for the
  * same preferences written as pages.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -48,7 +49,10 @@ function answers(mode: MemoryMode) {
     mode,
     (env) => {
       for (const slug of ["open", "secret", "owned"]) {
-        writePreference(env.vault, pref(slug), { authority: "agent" });
+        writePreference(env.vault, pref(slug), {
+          platformDirsEnv: processDirsEnv(),
+          authority: "agent",
+        });
       }
       withKeys(env.vault, "secret", { visibility: "private" });
       withKeys(env.vault, "owned", { owner: "alice" });
@@ -99,7 +103,7 @@ describe("store record visibility with no vault", () => {
       const written = writePreference(
         null,
         { ...pref("hush"), principle: "keep <private>this</private> to me" },
-        { authority: "agent" },
+        { platformDirsEnv: processDirsEnv(), authority: "agent" },
       );
       moveToRetired(null, written.path, "stale-no-evidence", {
         now: new Date("2026-11-07T12:00:00Z"),

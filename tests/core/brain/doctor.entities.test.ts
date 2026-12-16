@@ -50,12 +50,19 @@ function person(name: string, opts: { aliases?: string[]; untrusted?: boolean } 
     agent: "a",
     now: NOW,
     ...(opts.untrusted === true ? { untrustedOrigin: true } : {}),
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
 }
 
 describe("doctor entity lints", () => {
   test("clean registry produces no entity issues", () => {
-    upsertEntity(vault, { category: "people", name: "Ada", agent: "a", now: NOW });
+    upsertEntity(vault, {
+      category: "people",
+      name: "Ada",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const out = runDoctor(vault, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -69,7 +76,13 @@ describe("doctor entity lints", () => {
   });
 
   test("duplicate identity claims surface as duplicate-entity warnings", () => {
-    upsertEntity(vault, { category: "people", name: "Ada", agent: "a", now: NOW });
+    upsertEntity(vault, {
+      category: "people",
+      name: "Ada",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     entityFile("ent-people-ada-dup.md", [
       "---",
       "kind: brain-entity",
@@ -98,8 +111,20 @@ describe("doctor entity lints", () => {
   });
 
   test("alias-merge candidate lint is off by default (byte-identical report)", () => {
-    upsertEntity(vault, { category: "org", name: "Google LLC", agent: "a", now: NOW });
-    upsertEntity(vault, { category: "org", name: "Google Inc", agent: "a", now: NOW });
+    upsertEntity(vault, {
+      category: "org",
+      name: "Google LLC",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
+    upsertEntity(vault, {
+      category: "org",
+      name: "Google Inc",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const out = runDoctor(vault, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -114,8 +139,20 @@ describe("doctor entity lints", () => {
   });
 
   test("enabled: lexical variants surface as an entity-alias-candidate warning", () => {
-    upsertEntity(vault, { category: "org", name: "Google LLC", agent: "a", now: NOW });
-    upsertEntity(vault, { category: "org", name: "Google Inc", agent: "a", now: NOW });
+    upsertEntity(vault, {
+      category: "org",
+      name: "Google LLC",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
+    upsertEntity(vault, {
+      category: "org",
+      name: "Google Inc",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const prevEnabled = process.env["OPEN_SECOND_BRAIN_ENTITY_SEMANTIC_DEDUP_ENABLED"];
     const prevThreshold = process.env["OPEN_SECOND_BRAIN_ENTITY_SEMANTIC_DEDUP_LEXICAL_THRESHOLD"];
     process.env["OPEN_SECOND_BRAIN_ENTITY_SEMANTIC_DEDUP_ENABLED"] = "1";
@@ -143,8 +180,20 @@ describe("doctor entity lints", () => {
   });
 
   test("a relation pointing at a missing entity surfaces as broken-entity-relation", () => {
-    upsertEntity(vault, { category: "people", name: "Ada", agent: "a", now: NOW });
-    upsertEntity(vault, { category: "projects", name: "Open Second Brain", agent: "a", now: NOW });
+    upsertEntity(vault, {
+      category: "people",
+      name: "Ada",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
+    upsertEntity(vault, {
+      category: "projects",
+      name: "Open Second Brain",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     relateEntities(vault, {
       from: { category: "people", query: "Ada" },
       relation: "related",
@@ -249,7 +298,13 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
   });
 
   test("non-person records never collide on person variants", () => {
-    upsertEntity(vault, { category: "org", name: "Ada Lovelace Ltd", agent: "a", now: NOW });
+    upsertEntity(vault, {
+      category: "org",
+      name: "Ada Lovelace Ltd",
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     person("Ada Lovelace");
     writeNicknames({ "ada lovelace ltd": ["Ada Lovelace"] });
 

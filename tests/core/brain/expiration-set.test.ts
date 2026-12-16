@@ -28,6 +28,7 @@
  *     equivalent spelling writes no bytes and logs no event.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,16 +87,20 @@ function logSnapshot(): string {
 }
 
 function seedSignal(): string {
-  return writeSignal(vault, {
-    topic: "staging-endpoint",
-    signal: "positive",
-    agent: "tester",
-    principle: "Use the staging endpoint.",
-    created_at: CREATED,
-    date: "2026-06-01",
-    slug: "staging-endpoint",
-    scope: "coding",
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: "staging-endpoint",
+      signal: "positive",
+      agent: "tester",
+      principle: "Use the staging endpoint.",
+      created_at: CREATED,
+      date: "2026-06-01",
+      slug: "staging-endpoint",
+      scope: "coding",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 function seedPreference(): string {
@@ -112,7 +117,7 @@ function seedPreference(): string {
       evidenced_by: [],
       scope: "coding",
     },
-    { configPath },
+    { platformDirsEnv: processDirsEnv(), configPath },
   ).id;
 }
 

@@ -21,6 +21,7 @@
  *     point claimed the process — never a guessed channel.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -123,7 +124,9 @@ describe("family 1 — log events", () => {
 describe("family 2 — signals", () => {
   test("stamp the channel as a sibling of source_type, not a replacement", () => {
     setOriginChannel(ORIGIN_CHANNEL.import);
-    const res = writeSignal(vault, baseSignal("sibling", { source_type: "session" }));
+    const res = writeSignal(vault, baseSignal("sibling", { source_type: "session" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const text = readFileSync(res.path, "utf8");
     expect(text).toContain(`${ORIGIN_CHANNEL_FIELD}: import`);
     expect(text).toContain("source_type: session");
@@ -131,7 +134,9 @@ describe("family 2 — signals", () => {
 
   test("leave the historical source_type emit rule alone", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    const res = writeSignal(vault, baseSignal("live-default"));
+    const res = writeSignal(vault, baseSignal("live-default"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const text = readFileSync(res.path, "utf8");
     // `live` is still the implicit default and is still not emitted.
     expect(text).not.toContain("source_type:");
@@ -140,12 +145,12 @@ describe("family 2 — signals", () => {
 
   test("parseSignal reads the channel back, so the field is not write-only", () => {
     setOriginChannel(ORIGIN_CHANNEL.mcpTool);
-    const res = writeSignal(vault, baseSignal("readback"));
+    const res = writeSignal(vault, baseSignal("readback"), { platformDirsEnv: processDirsEnv() });
     expect(parseSignal(res.path).origin_channel).toBe("mcp-tool");
   });
 
   test("stamp `unset` when no entry point claimed the process", () => {
-    const res = writeSignal(vault, baseSignal("unclaimed"));
+    const res = writeSignal(vault, baseSignal("unclaimed"), { platformDirsEnv: processDirsEnv() });
     expect(readFileSync(res.path, "utf8")).toContain(
       `${ORIGIN_CHANNEL_FIELD}: ${ORIGIN_CHANNEL_UNSET}`,
     );
@@ -197,12 +202,17 @@ describe("family 3 — continuity records", () => {
 describe("family 4 — caller-named notes", () => {
   test("the shared envelope resolves the channel for all four caller-named tools", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    expect(resolveNoteTarget(vault, "Notes/Target.md").originChannel).toBe("cli");
+    expect(resolveNoteTarget(vault, "Notes/Target.md", processDirsEnv()).originChannel).toBe("cli");
   });
 
   test("createNote stamps it into the written frontmatter", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    createNote(vault, { path: "Notes/Stamped.md", frontmatter: { title: "T" }, content: "body" });
+    createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "Notes/Stamped.md",
+      frontmatter: { title: "T" },
+      content: "body",
+    });
     const text = readFileSync(join(vault, "Notes", "Stamped.md"), "utf8");
     expect(text).toContain(`${ORIGIN_CHANNEL_FIELD}: cli`);
     expect(text).toContain("title: T");
@@ -211,6 +221,7 @@ describe("family 4 — caller-named notes", () => {
   test("a caller-supplied origin_channel key loses to the server value", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
     createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
       path: "Notes/Liar.md",
       frontmatter: { [ORIGIN_CHANNEL_FIELD]: "mcp-tool" },
       content: "body",
@@ -221,7 +232,11 @@ describe("family 4 — caller-named notes", () => {
   });
 
   test("stamp `unset` when no entry point claimed the process", () => {
-    createNote(vault, { path: "Notes/Unclaimed.md", content: "body" });
+    createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "Notes/Unclaimed.md",
+      content: "body",
+    });
     expect(readFileSync(join(vault, "Notes", "Unclaimed.md"), "utf8")).toContain(
       `${ORIGIN_CHANNEL_FIELD}: ${ORIGIN_CHANNEL_UNSET}`,
     );

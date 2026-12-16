@@ -34,7 +34,11 @@ import * as provenance from "../../../src/core/board/provenance.ts";
 import * as regularFile from "../../../src/core/board/regular-file.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { readDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
-import { agentOperations, runAgentExecutor } from "../../helpers/dream-assembly.ts";
+import {
+  agentOperations,
+  prepareClosedQuestions,
+  runAgentExecutor,
+} from "../../helpers/dream-assembly.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
   boardPass,
@@ -72,10 +76,14 @@ const REQUEST = "Please remind me to renew the passport before the trip";
  * A machine that holds the private partition, owns the dream and has
  * `board.capture` on, `dream_agent_private` set to `allowed` in its config;
  * a session log whose turn 2 holds {@link REQUEST}, offered by the board's
- * dream step, and a `board-same` and a `board-route` item about two open
- * cards and a topic. The log's path.
+ * dream step, and, with `questions`, a `board-same` and a `board-route`
+ * item about two open cards and a topic. The log's path.
  */
-async function produced(prefix: string, allowed: boolean): Promise<{ e: OpsEnv; path: string }> {
+async function produced(
+  prefix: string,
+  allowed: boolean,
+  questions = true,
+): Promise<{ e: OpsEnv; path: string }> {
   const e = (env = opsEnv(prefix));
   setBrainSetting(
     {
@@ -93,6 +101,7 @@ async function produced(prefix: string, allowed: boolean): Promise<{ e: OpsEnv; 
   turns[2] = { role: "user", text: REQUEST };
   const path = writeLog(e, "s-1", turns);
   await boardPass(e);
+  if (!questions) return { e, path };
   const a = card(e.d.e.vault, "Fix the garden gate latch");
   const b = card(e.d.e.vault, "Fix the garden gate hinge");
   const t = topic("Garden gate repairs", "personal");
@@ -194,6 +203,22 @@ describe("the launched agent executor's offer (dream_agent_private as the config
       else expect(reads.questionServes()).toEqual([op]);
     });
   }
+});
+
+describe("the dream's front door hands the launched agent the board's host", () => {
+  test("board-candidates the only ready work: prepareClosedQuestions serves the item, reading the log, and stops only for want of a command", async () => {
+    const { e, path } = await produced("o2b-board-private-front-door-", true, false);
+    expect(statesOf(e)).toEqual([[CANDIDATES, "waiting", true, false]]);
+    const reads = watchReads(path);
+    const run = await prepareClosedQuestions(e.d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: e.d.e.configPath,
+      env: {},
+    });
+    expect(run?.agent).toEqual({ status: "skipped", reason: "no-command", answered: 0 });
+    expect(reads.logReads()).toBeGreaterThan(0);
+  });
 });
 
 describe("the MCP dream executor's take (a run record's private_allowed)", () => {

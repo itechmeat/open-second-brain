@@ -4,6 +4,7 @@
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -256,7 +257,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
           status: "unconfirmed",
           evidenced_by: [],
         },
-        { authority: "agent" },
+        { platformDirsEnv: processDirsEnv(), authority: "agent" },
       );
     }
     const { record } = withOperationPrivacy(true, () =>
@@ -581,12 +582,25 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       aliases: ["A.L."],
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(ada.created).toBe(true);
     expect(
-      upsertEntity(vault, { category: "people", name: "Ada", agent: "@t", now: NOW }).created,
+      upsertEntity(vault, {
+        category: "people",
+        name: "Ada",
+        agent: "@t",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      }).created,
     ).toBe(false);
-    upsertEntity(vault, { category: "projects", name: "Engine", agent: "@t", now: NOW });
+    upsertEntity(vault, {
+      category: "projects",
+      name: "Engine",
+      agent: "@t",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const related = relateEntities(vault, {
       from: { category: "people", query: "Ada" },
       relation: "related",
@@ -641,7 +655,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     lane = makeLaneEnv(mode);
     const before = lane.vaultHash();
     const { vault } = lane;
-    const bundle = stageDream(vault, { now: NOW });
+    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
     expect(listDreamBundles(vault).map((b) => [b.runId, b.status])).toEqual([
       [bundle.runId, "staged"],
     ]);
@@ -716,9 +730,12 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       join(vault, "Brain", "sources", "src-a.md"),
       "---\nkind: brain-source\nsource_path: notes/a.md\n---\nSummary.\n",
     );
-    const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS);
+    const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(plan.derived.map((e) => e.path)).toEqual(["Brain/sources/src-a.md"]);
     const done = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
     });
@@ -730,24 +747,35 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
   test("source cleanup: a signal derived from one source is planned and forgotten", () => {
     lane = makeLaneEnv(mode);
     const { vault } = lane;
-    writeSignal(vault, {
-      topic: "tabs",
-      signal: "positive",
-      agent: "@t",
-      principle: "Use tabs",
-      created_at: "2026-11-06T10:00:00Z",
-      date: "2026-11-06",
-      slug: "tabs",
-      source: ["[[notes/a.md]]"],
+    writeSignal(
+      vault,
+      {
+        topic: "tabs",
+        signal: "positive",
+        agent: "@t",
+        principle: "Use tabs",
+        created_at: "2026-11-06T10:00:00Z",
+        date: "2026-11-06",
+        slug: "tabs",
+        source: ["[[notes/a.md]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
     });
-    const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS);
     expect(plan.derived.map((e) => e.kind)).toEqual(["signal"]);
     const done = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
     });
     expect(done.deleted).toHaveLength(1);
-    expect(deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS).derived).toEqual([]);
+    expect(
+      deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+        platformDirsEnv: processDirsEnv(),
+      }).derived,
+    ).toEqual([]);
     if (mode === "legacy") return;
     // Forgotten, not retired: no reader shows the signal or its text.
     expect(storeSignalRecords(vault, "all").records).toEqual([]);
@@ -788,15 +816,19 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       join(vault, "Brain", "research", "otters.md"),
       "# Otters\n\nNobody links here.\n",
     );
-    writeSignal(vault, {
-      topic: "otter-care",
-      signal: "positive",
-      agent: "@t",
-      principle: "Feed otters",
-      created_at: "2026-11-06T10:00:00Z",
-      date: "2026-11-06",
-      slug: "otter-care",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "otter-care",
+        signal: "positive",
+        agent: "@t",
+        principle: "Feed otters",
+        created_at: "2026-11-06T10:00:00Z",
+        date: "2026-11-06",
+        slug: "otter-care",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const ideas = discoverIdeas(vault, {
       now: new Date(Date.now() + 86_400_000),
       cap: 10,

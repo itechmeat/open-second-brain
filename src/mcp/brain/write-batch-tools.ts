@@ -15,6 +15,7 @@
  * brain_append_note tools.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
@@ -260,6 +261,7 @@ async function toolBrainWriteBatch(
   // covering the owner gate and the deny-only document consult on the
   // update and append ops.
   const baseOpts = {
+    platformDirsEnv: processDirsEnv(),
     readable: readableAtContextReach(ctx),
     origin: contextRecordOrigin(ctx),
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),

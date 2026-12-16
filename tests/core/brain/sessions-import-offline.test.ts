@@ -9,6 +9,7 @@
  * provider-credential variable.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -81,6 +82,7 @@ test("importSession completes and never reads provider credentials", async () =>
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);

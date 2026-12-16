@@ -8,6 +8,7 @@
  * idempotency key still dedupes against the staged original.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -179,6 +180,7 @@ describe("brain_feedback staged receipt", () => {
     // idempotency receipts never expire.
     appendFileSync(join(vault, String(first["signal_path"])), "\n\nSee [[runbook]].\n");
     deleteBySource(vault, "runbook", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
     });

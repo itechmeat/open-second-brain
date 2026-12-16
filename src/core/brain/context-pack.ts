@@ -83,7 +83,8 @@ import {
   type ContextLanesReport,
 } from "./context-lanes.ts";
 import { buildAttentionContextBlock } from "./attention-flows.ts";
-import { buildPackStamp, type ContextPackStamp } from "./pack-stamp.ts";
+import { buildPackStamp } from "../search/pack-stamp.ts";
+import type { ContextPackStamp } from "./pack-stamp.ts";
 import { scoreSessionFocusTarget, sessionFocusIsActive } from "../search/session-focus.ts";
 import type { SearchSessionFocus } from "../search/types.ts";
 import { anchorEntityForms } from "./atomic-facts.ts";

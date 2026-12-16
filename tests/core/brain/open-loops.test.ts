@@ -5,6 +5,7 @@
  * `tests/core/brain.inline-scan.test.ts`.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,7 +55,7 @@ function derivedId(text: string): string {
 describe("scanOpenLoops - discovery forms", () => {
   test("discovers an open loop in inline form", () => {
     writeMd("Daily/2026-07-17.md", "@o2b loop review the security posture\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]).toEqual({
       id: derivedId("review the security posture"),
@@ -71,7 +72,7 @@ describe("scanOpenLoops - discovery forms", () => {
       "Daily/block.md",
       ["```o2b", "kind: loop", "text: ship the release", "```", ""].join("\n"),
     );
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("ship the release");
     expect(scan.openLoops[0]?.id).toBe(derivedId("ship the release"));
@@ -81,14 +82,14 @@ describe("scanOpenLoops - discovery forms", () => {
 describe("scanOpenLoops - id derivation", () => {
   test("explicit id= wins over the derived hash", () => {
     writeMd("Daily/a.md", "@o2b loop follow up on the vendor id=vendor-42\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops[0]?.id).toBe("vendor-42");
   });
 
   test("derived id is the first 8 hex chars of sha256(normalized text)", () => {
     // Pinned known value - guards the id derivation against drift.
     writeMd("Daily/a.md", "@o2b loop review    the   security posture\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops[0]?.id).toBe("8496c464");
     expect(scan.openLoops[0]?.id).toBe(derivedId("review the security posture"));
   });
@@ -100,7 +101,7 @@ describe("scanOpenLoops - open-set computation", () => {
       "Daily/a.md",
       ["@o2b loop follow up on the vendor id=vendor", "@o2b loop close id=vendor", ""].join("\n"),
     );
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts.openCount).toBe(0);
     expect(scan.counts.closedCount).toBe(1);
@@ -111,14 +112,14 @@ describe("scanOpenLoops - open-set computation", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n    - Journal\n");
     writeMd("Daily/a.md", "@o2b loop follow up on the vendor id=vendor\n");
     writeMd("Journal/b.md", "@o2b loop close id=vendor\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts.closedCount).toBe(1);
   });
 
   test("a close token with no matching open marker is reported as an orphan", () => {
     writeMd("Daily/a.md", "@o2b loop close id=ghost\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts.closedCount).toBe(0);
     expect(scan.orphanCloses).toEqual([{ id: "ghost", path: "Daily/a.md", line: 1 }]);
@@ -131,7 +132,7 @@ describe("scanOpenLoops - open-set computation", () => {
         "\n",
       ),
     );
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.line).toBe(1);
     expect(scan.openLoops[0]?.text).toBe("chase the invoice");
@@ -153,7 +154,7 @@ describe("scanOpenLoops - inertness and scope", () => {
       ].join("\n"),
     );
     const before = readFileSync(notePath, "utf8");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("keep this open");
     // Read-only: the source file is never rewritten or annotated.
@@ -171,7 +172,7 @@ describe("scanOpenLoops - inertness and scope", () => {
         "",
       ].join("\n"),
     );
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("real live loop");
   });
@@ -183,7 +184,7 @@ describe("scanOpenLoops - inertness and scope", () => {
     );
     writeMd("Daily/live.md", "@o2b loop live one\n");
     writeMd("Daily/Archive/old.md", "@o2b loop archived one\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("live one");
   });
@@ -195,7 +196,7 @@ describe("scanOpenLoops - inertness and scope", () => {
       "utf8",
     );
     writeMd("Daily/keep.md", "@o2b loop visible one\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("visible one");
   });
@@ -206,8 +207,8 @@ describe("scanOpenLoops - determinism", () => {
     writeMd("Daily/a.md", "@o2b loop alpha loop id=one\n");
     writeMd("Daily/b.md", "@o2b loop beta loop id=two\n");
     writeMd("Daily/c.md", "@o2b loop gamma loop id=three\n");
-    const first = scanOpenLoops(vault);
-    const second = scanOpenLoops(vault);
+    const first = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
+    const second = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(second).toEqual(first);
     // Deterministic order: sorted by vault-relative path.
     expect(first.openLoops.map((l) => l.path)).toEqual(["Daily/a.md", "Daily/b.md", "Daily/c.md"]);
@@ -215,7 +216,7 @@ describe("scanOpenLoops - determinism", () => {
 
   test("the returned envelope is frozen", () => {
     writeMd("Daily/a.md", "@o2b loop frozen check\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(Object.isFrozen(scan)).toBe(true);
     expect(Object.isFrozen(scan.openLoops)).toBe(true);
     expect(Object.isFrozen(scan.counts)).toBe(true);
@@ -226,7 +227,7 @@ describe("scanOpenLoops - empty configuration", () => {
   test("no configured read paths yields a well-formed empty scan", () => {
     writeConfig("");
     writeMd("Daily/a.md", "@o2b loop orphaned by config\n");
-    const scan = scanOpenLoops(vault);
+    const scan = scanOpenLoops(vault, { platformDirsEnv: processDirsEnv() });
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts).toEqual({ openCount: 0, closedCount: 0, scannedFiles: 0 });
   });

@@ -25,6 +25,7 @@
  */
 
 import { resolvePreferenceSlug, writePreference } from "./preference.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import {
   DeriveFactError,
   deriveFact,
@@ -52,6 +53,8 @@ export const ROUTED_MARKER_KINDS: ReadonlySet<MarkerKind> = new Set<MarkerKind>(
 
 /** Where the marker was found, and the clock to stamp the artifact with. */
 export interface CaptureRouteContext {
+  /** Platform directories of the host, for a fact marker's preference write. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Wikilink to the source note, e.g. `[[Daily/2026-07-27]]`. */
   readonly sourceRef: string;
   readonly now: Date;
@@ -162,6 +165,7 @@ function routeFactMarker(
 ): CaptureRouteResult {
   const result = deriveFact(vault, factInput(vault, marker), {
     now: ctx.now,
+    platformDirsEnv: ctx.platformDirsEnv,
     host: { memoryPageExists, writePreference },
   });
   return { id: result.id, outcome: "created" };

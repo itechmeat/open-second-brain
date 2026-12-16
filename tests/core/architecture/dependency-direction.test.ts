@@ -3352,7 +3352,7 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
   {
     path: "src/core/brain/store-record-visibility.ts",
     original: STORAGE_OWNER,
-    corrected: "core/brain/notes",
+    corrected: "core/rules",
   },
 ];
 

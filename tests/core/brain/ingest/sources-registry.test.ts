@@ -6,6 +6,7 @@
  * treated as not-found, never deleted.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,6 +56,7 @@ function seedSource(sourcePath: string): string {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: new Date("2026-01-01T00:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
     },
   );
   return res.summaryPath;

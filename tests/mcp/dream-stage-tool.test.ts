@@ -6,6 +6,7 @@
  * through tools/call.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,16 +86,20 @@ async function call(
 
 function seedCluster(topic: string): void {
   for (const i of [1, 2, 3]) {
-    writeSignal(vault, {
-      topic,
-      signal: "positive",
-      agent: "claude",
-      principle: `Rule for ${topic}.`,
-      created_at: "2026-06-01T10:00:00Z",
-      date: "2026-06-01",
-      slug: `${topic}-${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic,
+        signal: "positive",
+        agent: "claude",
+        principle: `Rule for ${topic}.`,
+        created_at: "2026-06-01T10:00:00Z",
+        date: "2026-06-01",
+        slug: `${topic}-${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 }
 

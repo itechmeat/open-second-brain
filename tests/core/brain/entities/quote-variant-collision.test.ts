@@ -32,6 +32,7 @@
  * down.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,7 +107,11 @@ function registeredExit(): string {
 function runEntityDoctor(): DoctorIssue[] {
   const issues: DoctorIssue[] = [];
   entityRegistryCheck.run(
-    { vault, configPath: join(configHome, "config.yaml") } as never,
+    {
+      vault,
+      configPath: join(configHome, "config.yaml"),
+      platformDirsEnv: processDirsEnv(),
+    } as never,
     { issues, uncertain: [] } as never,
   );
   return issues;
@@ -136,6 +141,7 @@ describe("the write seam refuses a contested identity key", () => {
         agent: AGENT,
         now: NOW,
         body: "# rewritten by the caller",
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (exc) {
       message = (exc as Error).message;
@@ -149,7 +155,13 @@ describe("the write seam refuses a contested identity key", () => {
   test("the refusal names the quote-variant cause, not just the duplicate", () => {
     let message = "";
     try {
-      upsertEntity(vault, { category: CATEGORY, name: ASCII_LABEL, agent: AGENT, now: NOW });
+      upsertEntity(vault, {
+        category: CATEGORY,
+        name: ASCII_LABEL,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      });
     } catch (exc) {
       message = (exc as Error).message;
     }
@@ -173,8 +185,20 @@ describe("the category-less read names the real reason", () => {
   });
 
   test("a genuine cross-category ambiguity keeps the message it always had", () => {
-    upsertEntity(vault, { category: "people", name: "Ada", agent: AGENT, now: NOW });
-    upsertEntity(vault, { category: "projects", name: "Ada", agent: AGENT, now: NOW });
+    upsertEntity(vault, {
+      category: "people",
+      name: "Ada",
+      agent: AGENT,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
+    upsertEntity(vault, {
+      category: "projects",
+      name: "Ada",
+      agent: AGENT,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     let message = "";
     try {
       getEntity(vault, { query: "Ada" });
@@ -201,6 +225,7 @@ describe("the registered exit stays reachable", () => {
       name: ASCII_LABEL,
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(after.created).toBe(false);
     expect(after.entity.id).toBe(ASCII_ID);

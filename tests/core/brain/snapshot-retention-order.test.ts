@@ -11,6 +11,7 @@
  *     manifest sidecar records is the order that matters.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -238,6 +239,7 @@ describe("import snapshots obey retention", () => {
     );
 
     const res = importClaudeMemory({
+      platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir,
       mode: "apply",
@@ -268,7 +270,12 @@ describe("promote snapshots obey retention", () => {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (
+        vault: string,
+        path: string,
+        explicit: string | undefined,
+        configPath: string | undefined,
+      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,

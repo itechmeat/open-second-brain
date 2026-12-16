@@ -28,7 +28,7 @@
  * is the one I/O-aware helper and is kept separate from the classifier.
  */
 
-import { discoverConfig } from "../../config.ts";
+import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Named structural signal (or the operator denylist) that fired. */
 export type DurabilitySignal =
@@ -328,11 +328,14 @@ export function compileDurabilityDenylist(raw: string | undefined): RegExp[] {
  * Resolve the operator denylist (env wins over config file), mirroring the
  * A1 label-denylist resolver. I/O-aware; the pure classifier never calls it.
  */
-export function resolveDurabilityDenylist(configPath?: string): RegExp[] {
-  const env = process.env[DURABILITY_DENYLIST_ENV_KEY];
+export function resolveDurabilityDenylist(
+  platformDirsEnv: PlatformDirsEnv,
+  configPath?: string,
+): RegExp[] {
+  const env = platformDirsEnv.env[DURABILITY_DENYLIST_ENV_KEY];
   const raw =
     env !== undefined && env !== ""
       ? env
-      : discoverConfig(configPath).data[DURABILITY_DENYLIST_CONFIG_KEY];
+      : pluginConfigData(platformDirsEnv, configPath)[DURABILITY_DENYLIST_CONFIG_KEY];
   return compileDurabilityDenylist(raw);
 }

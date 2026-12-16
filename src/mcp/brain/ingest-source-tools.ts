@@ -8,6 +8,7 @@
  */
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/brain/ingest/checkpoint.ts";
@@ -253,6 +254,7 @@ export async function toolBrainIngestSource(
           ...(planId !== undefined ? { planId } : {}),
           ...(preExtract ? { preExtract: true } : {}),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          platformDirsEnv: processDirsEnv(),
         },
       );
     } catch (err) {
@@ -585,6 +587,7 @@ export async function toolBrainDeleteBySource(
   // An original the caller may not read at its reach is planned and
   // deleted exactly as an absent one: never confirmed, never removed.
   const baseOpts = {
+    platformDirsEnv: processDirsEnv(),
     includeOriginals,
     now,
     include: readableAtContextReach(ctx),

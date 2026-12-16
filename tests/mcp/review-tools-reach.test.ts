@@ -74,15 +74,19 @@ function reserve(path: string): void {
 /** An old processed signal, which the retention review recommends pruning. */
 function processedSignal(vault: string, slug: string, reserved: boolean): void {
   const date = "2026-04-01";
-  writeSignal(vault, {
-    topic: slug,
-    signal: "negative",
-    agent: "test",
-    principle: `old one-off signal ${slug}`,
-    created_at: `${date}T00:00:00Z`,
-    date,
-    slug,
-  });
+  writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "negative",
+      agent: "test",
+      principle: `old one-off signal ${slug}`,
+      created_at: `${date}T00:00:00Z`,
+      date,
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const path = processedSignalPath(vault, date, slug);
   renameSync(signalPath(vault, date, slug), path);
   if (reserved) reserve(path);
@@ -91,35 +95,43 @@ function processedSignal(vault: string, slug: string, reserved: boolean): void {
 /** An inbox signal written today, so the dream preview and the intent review fold it. */
 function inboxSignal(vault: string, topic: string, slug: string, reserved: boolean): void {
   const date = new Date().toISOString().slice(0, 10);
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "test",
-    principle: `Prefer ${topic}.`,
-    created_at: `${date}T00:00:00Z`,
-    date,
-    slug,
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "test",
+      principle: `Prefer ${topic}.`,
+      created_at: `${date}T00:00:00Z`,
+      date,
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   if (reserved) reserve(signalPath(vault, date, slug));
 }
 
 /** A confirmed preference whose last evidence is months old and never logged since. */
 function stalePreference(vault: string, slug: string, reserved: boolean): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule ${slug}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule ${slug}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   if (reserved) reserve(join(vault, "Brain", "preferences", `pref-${slug}.md`));
 }
 
@@ -197,31 +209,39 @@ const SIBLING_RULE = "always run the formatter before every commit in this repos
 const SIBLING_PARAPHRASE = "always run the formatter before each commit in this repository";
 
 function rule(vault: string, slug: string, principle: string, reserved: boolean): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: new Date().toISOString().slice(0, 10) + "T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: new Date().toISOString().slice(0, 10) + "T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   if (reserved) reserve(join(vault, "Brain", "preferences", `pref-${slug}.md`));
 }
 
 function evidence(vault: string, slug: string, result: "applied" | "outdated"): void {
-  appendApplyEvidence(vault, {
-    pref_id: `pref-${slug}`,
-    artifact: "[[AA-artifact]]",
-    result,
-    agent: "test",
-  });
+  appendApplyEvidence(
+    vault,
+    {
+      pref_id: `pref-${slug}`,
+      artifact: "[[AA-artifact]]",
+      result,
+      agent: "test",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function siblingsOf(answerText: string): unknown {

@@ -3,13 +3,18 @@
  * in a process of its own: what the write of another session looks like
  * to a read pass of the process that started this one.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
 
 const vault = process.argv[2]!;
 const slug = process.argv[3] ?? "one";
-appendApplyEvidence(vault, {
-  pref_id: `pref-${slug}`,
-  artifact: "[[notes/b]]",
-  agent: "claude",
-  result: "applied",
-});
+appendApplyEvidence(
+  vault,
+  {
+    pref_id: `pref-${slug}`,
+    artifact: "[[notes/b]]",
+    agent: "claude",
+    result: "applied",
+  },
+  { platformDirsEnv: processDirsEnv() },
+);

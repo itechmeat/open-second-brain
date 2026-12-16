@@ -12,6 +12,7 @@
  * local reach; a server at the local reach is the control.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -443,6 +444,7 @@ describe("private-partition lane entries are withheld below local reach", () => 
           agent: AGENT,
           now: NOW,
           body,
+          platformDirsEnv: processDirsEnv(),
         }),
       );
     const before = e.laneRecords().length;

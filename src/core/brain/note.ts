@@ -10,7 +10,12 @@ import { originFields, type RecordOrigin } from "./record-origin.ts";
 import { resolve } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName } from "../config.ts";
+import {
+  requirePlatformDirsEnv,
+  resolveAgentNameWith,
+  resolveSharedNamespaceWith,
+} from "../paths/index.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { sanitiseTextField } from "../redactor.ts";
 
@@ -23,12 +28,7 @@ import {
 } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { appendLogEvent, logEventPrivacyContent, type AppendLogEventResult } from "./log.ts";
-import {
-  mirrorNote,
-  mirrorReportFields,
-  resolveSharedNamespace,
-  type MirrorOutcome,
-} from "./shared-namespace.ts";
+import { mirrorNote, mirrorReportFields, type MirrorOutcome } from "./shared-namespace.ts";
 import { isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
 import type { WriteSubject } from "./write-disposition.ts";
@@ -36,6 +36,8 @@ import type { WriteSubject } from "./write-disposition.ts";
 const NOTE_TEXT_MAX_LEN = 4096;
 
 export interface AppendBrainNoteInput {
+  /** Platform directories of the host, for the agent and shared-namespace reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The vault; `null` on a store-only machine with none (design D14). */
   readonly vault: string | null;
   readonly text: string;
@@ -134,7 +136,7 @@ function noteSubjectAgent(input: Pick<AppendBrainNoteInput, "subject">): string 
  */
 export function brainNotePrivacy(
   vault: string | null,
-  input: Omit<AppendBrainNoteInput, "vault">,
+  input: Omit<AppendBrainNoteInput, "vault" | "platformDirsEnv">,
   inherit?: PrivacyVerdict,
 ): OperationPrivacy {
   const tokenAgent = noteSubjectAgent(input);
@@ -157,6 +159,7 @@ export function brainNotePrivacy(
  * — wrappers translate the error to their protocol's idiom.
  */
 export function appendBrainNote(input: AppendBrainNoteInput): AppendBrainNoteResult {
+  requirePlatformDirsEnv(input?.platformDirsEnv, "appendBrainNote");
   const sanitised = sanitiseNoteText(input.text);
   if (!sanitised) {
     throw new Error("brain_note: text is required");
@@ -164,7 +167,10 @@ export function appendBrainNote(input: AppendBrainNoteInput): AppendBrainNoteRes
   // Every store record written from here on (the note event, a mirror
   // copy, anything a writer below appends) carries this call's verdict
   // (`store/operation-scope.ts`).
-  const privacy = brainNotePrivacy(input.vault, input, input.storePrivate);
+  // The host's platform directories are a local setting of this call, not
+  // note content: they stay out of the judged input.
+  const { platformDirsEnv: _host, ...judged } = input;
+  const privacy = brainNotePrivacy(input.vault, judged, input.storePrivate);
   return withOperationPrivacy(privacy, () => appendJudgedNote(input, sanitised, privacy));
 }
 
@@ -186,7 +192,7 @@ function appendJudgedNote(
   const agent =
     noteSubjectAgent(input) ??
     normalizeAgentArgument(input.agent ?? null) ??
-    resolveAgentName(input.configPath);
+    resolveAgentNameWith(input.platformDirsEnv, input.configPath);
   const timestamp = isoSecond(input.now ?? new Date());
   const entry = {
     timestamp,
@@ -208,7 +214,7 @@ function appendJudgedNote(
   const shared =
     vault === null || res.stored === "store"
       ? null
-      : resolveSharedNamespace(input.configPath ?? null);
+      : resolveSharedNamespaceWith(input.platformDirsEnv, input.configPath ?? null);
   const mirror =
     shared === null || vault === null
       ? undefined

@@ -12,6 +12,7 @@
  * serializer.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -122,70 +123,86 @@ beforeEach(() => {
   bootstrapBrain(vault, { configPath });
 
   // One legacy preference (no stamps) and one agent-stamped one.
-  writePreference(vault, {
-    slug: "legacy",
-    topic: "legacy",
-    principle: PREF_PRINCIPLE,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
-  writePreference(vault, {
-    slug: "agented",
-    topic: "agented",
-    principle: PREF_PRINCIPLE,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    // Evidence naming the signal below gives the agent-query walk a
-    // preference contribution, so every non-log kind is in the fixture.
-    evidenced_by: ["[[sig-2026-05-03-agented-signal]]"],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "legacy",
+      topic: "legacy",
+      principle: PREF_PRINCIPLE,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writePreference(
+    vault,
+    {
+      slug: "agented",
+      topic: "agented",
+      principle: PREF_PRINCIPLE,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      // Evidence naming the signal below gives the agent-query walk a
+      // preference contribution, so every non-log kind is in the fixture.
+      evidenced_by: ["[[sig-2026-05-03-agented-signal]]"],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   stamp("Brain/preferences/pref-agented.md", "origin_channel: mcp-tool\n");
 
   // One signal with a raw body, for the topic payload.
-  writeSignal(vault, {
-    topic: "agented",
-    signal: "positive",
-    agent: "agent-a",
-    principle: SIGNAL_PRINCIPLE,
-    created_at: "2026-05-03T00:00:00Z",
-    date: "2026-05-03",
-    slug: "agented-signal",
-    raw: RAW_BODY,
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "agented",
+      signal: "positive",
+      agent: "agent-a",
+      principle: SIGNAL_PRINCIPLE,
+      created_at: "2026-05-03T00:00:00Z",
+      date: "2026-05-03",
+      slug: "agented-signal",
+      raw: RAW_BODY,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 
   // One more unstamped preference whose body mentions the agented id
   // unlinked, so brain_unlinked_mentions has a source row whose context
   // line is this page's own prose.
-  writePreference(vault, {
-    slug: "mentioning",
-    topic: "mentioning",
-    principle: "Cross-reference pref-agented in plain prose for the mention scanner.",
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "mentioning",
+      topic: "mentioning",
+      principle: "Cross-reference pref-agented in plain prose for the mention scanner.",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   // The scanner walks page BODIES (frontmatter stripped), so the
   // mention rides the body, not the frontmatter principle.
   appendFileSync(
@@ -273,21 +290,25 @@ describe("brain_query preference payload at remote reach", () => {
   });
 
   test("a withheld preference answers exactly as an absent one", async () => {
-    writePreference(vault, {
-      slug: "reserved",
-      topic: "reserved",
-      principle: PREF_PRINCIPLE,
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: BRAIN_CONFIDENCE.low,
-      confidence_value: null,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "reserved",
+        topic: "reserved",
+        principle: PREF_PRINCIPLE,
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: BRAIN_CONFIDENCE.low,
+        confidence_value: null,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     stamp("Brain/preferences/pref-reserved.md", `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n`);
     const withheld = await callError("brain_query", TRANSPORT_REACH.remote, {
       preference: "pref-reserved",

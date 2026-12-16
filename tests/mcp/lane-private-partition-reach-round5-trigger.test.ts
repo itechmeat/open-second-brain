@@ -9,6 +9,7 @@
  * `private`) and for what an answer below local reach may name.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { createTriggersAtReach } from "../../src/core/brain/triggers/create-at-reach.ts";
@@ -44,16 +45,20 @@ afterEach(() => {
 });
 
 function pref(e: LaneEnv, slug: string, principle: string): void {
-  writePreference(e.vault, {
-    slug,
-    topic: slug,
-    principle,
-    created_at: "2026-08-01T00:00:00Z",
-    unconfirmed_until: "2026-08-08T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-08-01T00:00:00Z",
-    evidenced_by: [],
-  });
+  writePreference(
+    e.vault,
+    {
+      slug,
+      topic: slug,
+      principle,
+      created_at: "2026-08-01T00:00:00Z",
+      unconfirmed_until: "2026-08-08T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-08-01T00:00:00Z",
+      evidenced_by: [],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function batch(artifacts: ReadonlyArray<string>, key: string, snippet: string): InsightCandidate {

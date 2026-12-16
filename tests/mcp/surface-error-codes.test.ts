@@ -10,6 +10,7 @@
  * the seam keeps a thrower-supplied code untouched.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -175,22 +176,26 @@ describe("workspace refusals", () => {
 
   test("an absent id and an id the caller may not see answer the same code and message", async () => {
     mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
-    writePreference(vault, {
-      slug: "owned-by-a",
-      topic: "owned-by-a",
-      principle: "principle for owned-by-a",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: ["[[sig-2026-05-01-owned-by-a]]"],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.8,
-      owner: OWNER_A,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "owned-by-a",
+        topic: "owned-by-a",
+        principle: "principle for owned-by-a",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: ["[[sig-2026-05-01-owned-by-a]]"],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.8,
+        owner: OWNER_A,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const { created } = createTriggers(vault, [candidate("pref-owned-by-a")], { now: TRIGGER_NOW });
     const hiddenId = created[0]!.id;
     writeFileSync(

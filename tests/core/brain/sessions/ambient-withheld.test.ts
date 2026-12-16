@@ -10,6 +10,7 @@
  * the operator sees the lane was closed rather than quiet.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -85,6 +86,7 @@ describe("importSession - the ambient withheld count", () => {
       env: process.env,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.facts_extracted).toBe(0);
@@ -105,6 +107,7 @@ describe("importSession - the ambient withheld count", () => {
       env: process.env,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // One capture per USER turn: 1 fact + 2 facts, each withheld whole.
@@ -124,6 +127,7 @@ describe("importSession - the ambient withheld count", () => {
       agent: "claude",
       now: NOW,
       dryRun: true,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.facts_ambient_withheld).toBe(1);
@@ -140,6 +144,7 @@ describe("importSession - the ambient withheld count", () => {
       env: process.env,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.facts_extracted).toBe(1);

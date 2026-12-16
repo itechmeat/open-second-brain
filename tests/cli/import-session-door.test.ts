@@ -5,6 +5,7 @@
  * command: it holds while the handler imports the module's inner files
  * and after the handler moves to the door.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";
@@ -84,6 +85,7 @@ test("a dry run through the command reports the door's counters and writes nothi
     agent: AGENT,
     dryRun: true,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(reported.files.length).toBe(1);
   expect(direct.files.length).toBe(1);

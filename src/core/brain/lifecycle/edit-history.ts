@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { jsonlLedgerGrammar, readShardedLines } from "../ledger-shards.ts";
 import { preferenceHistoryPath, preferenceHistoryStem } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { processDirsEnv } from "../../platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
@@ -122,12 +122,13 @@ export function appendEditHistory(
   vault: string | null,
   slug: string,
   entries: ReadonlyArray<EditHistoryEntry>,
+  platformDirsEnv: PlatformDirsEnv,
 ): number {
   // No vault means store-only too (design D14).
   if (vault === null || isStoreOnly({ vault })) {
     if (entries.length === 0) return 0;
     return withLocalLock(
-      join(storesStateDir(processDirsEnv()), STORE_EDIT_HISTORY_LOCK_DIR, `pref-${slug}`),
+      join(storesStateDir(platformDirsEnv), STORE_EDIT_HISTORY_LOCK_DIR, `pref-${slug}`),
       () => {
         const appended = newEntries(readEditHistory(vault, slug), entries);
         if (appended.length > 0) storeWrite(() => historyRows(vault, slug, appended), { vault });

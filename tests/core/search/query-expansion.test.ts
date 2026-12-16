@@ -8,6 +8,7 @@
  * Opt-in via `search(config, {expand: true})`.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,12 +58,19 @@ describe("expandQuery", () => {
   });
 
   test("adds one entity-context vec line when a registry entity matches", () => {
-    upsertEntity(vault, { name: "Canary Deploy", category: "concept", agent: "tester", now: NOW });
+    upsertEntity(vault, {
+      name: "Canary Deploy",
+      category: "concept",
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     upsertEntity(vault, {
       name: "Unrelated Thing",
       category: "concept",
       agent: "tester",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const doc = expandQuery(vault, "canary rollout");
     expect(doc.vec).toHaveLength(2);

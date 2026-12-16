@@ -6,6 +6,7 @@
  * the agent supplies the extraction and the summary prose.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -117,6 +118,7 @@ describe("ingestSource", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.created).toBe(true);
     expect(res.entitiesCreated).toHaveLength(2);
@@ -133,13 +135,20 @@ describe("ingestSource", () => {
   test("lists pre-existing entities as connections, new ones only as entities", () => {
     // Seed Validators so it pre-exists; the ingest should report it as a
     // connection to existing material, while Restaking is freshly created.
-    upsertEntity(vault, { category: "concept", name: "Validators", agent: "claude", now: NOW });
+    upsertEntity(vault, {
+      category: "concept",
+      name: "Validators",
+      agent: "claude",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     seedSourceFile();
 
     const res = ingestSource(vault, INPUT, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.entitiesCreated).toHaveLength(1); // Restaking
     expect(res.connections).toHaveLength(1); // Validators
@@ -155,11 +164,13 @@ describe("ingestSource", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const second = ingestSource(vault, INPUT, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.created).toBe(false);
     expect(second.summaryPath).toBe(first.summaryPath);
@@ -176,6 +187,7 @@ describe("ingestSource", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.summaryPath).toBeTruthy();
     const restaking = getEntity(vault, { category: "concept", query: "Restaking" });
@@ -195,6 +207,7 @@ describe("ingestSource", () => {
       agent: "claude",
       now: NOW,
       planId,
+      platformDirsEnv: processDirsEnv(),
     });
     const cp = readCheckpoint(vault, planId);
     expect(cp?.completed).toEqual(["Articles/restaking-primer.md"]);
@@ -211,6 +224,7 @@ describe("ingestSource", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(readCheckpoint(vault, planId)).toBeNull();
   });
@@ -227,6 +241,7 @@ describe("ingestSource", () => {
         agent: "claude",
         now: NOW,
         planId: "docs-migration",
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/plan id/);
     // Refused at the boundary: the summary page was not written either.
@@ -257,6 +272,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.preExtract?.extracted).toBe(true);
     if (res.preExtract?.extracted) {
@@ -287,6 +303,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const res = ingestSource(vault, CODE_INPUT, {
@@ -294,6 +311,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.preExtract?.extracted).toBe(true);
     if (res.preExtract?.extracted) {
@@ -324,6 +342,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
           agent: "claude",
           now: NOW,
           preExtract: true,
+          platformDirsEnv: processDirsEnv(),
         }),
       ).toThrow(error);
       // The named manifest error must stop the ingest at the pre-extract read,
@@ -341,6 +360,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.preExtract?.extracted).toBe(false);
     if (res.preExtract !== undefined && res.preExtract.extracted === false) {
@@ -355,6 +375,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.preExtract?.extracted).toBe(false);
     if (res.preExtract !== undefined && res.preExtract.extracted === false) {
@@ -370,6 +391,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       now: NOW,
       preExtract: true,
       readable: (rel) => rel !== CODE_INPUT.sourcePath,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(refused.preExtract).toEqual({
       extracted: false,
@@ -381,6 +403,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       now: NOW,
       preExtract: true,
       readable: () => true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(allowed.preExtract?.extracted).toBe(true);
   });
@@ -396,6 +419,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.preExtract).toEqual({
       extracted: false,
@@ -420,6 +444,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
           agent: "claude",
           now: NOW,
           preExtract: true,
+          platformDirsEnv: processDirsEnv(),
         });
         expect(res.preExtract).toEqual({
           extracted: false,
@@ -441,11 +466,13 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const off = ingestSource(vault, CODE_INPUT, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const offBytes = readSummary(off.summaryPath);
     expect(off.preExtract).toBeUndefined();
@@ -455,6 +482,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(readSummary(on.summaryPath)).toBe(offBytes);
     expect(on.preExtract?.extracted).toBe(true);
@@ -468,6 +496,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       agent: "claude",
       now: NOW,
       preExtract: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.preExtract?.extracted).toBe(false);
   });
@@ -494,6 +523,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
           agent: "claude",
           now: NOW,
           preExtract: true,
+          platformDirsEnv: processDirsEnv(),
         },
       );
       expect(res.preExtract?.extracted).toBe(false);
@@ -591,6 +621,7 @@ describe("ingestSource — extraction contract (t_586d5d8b)", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.created).toBe(true);
     expect(readSummary(res.summaryPath)).toContain("kind: brain-source");
@@ -635,6 +666,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.staged).toBe(true);
     expect(res.pendingId).toBeDefined();
@@ -664,6 +696,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const stagedBytes = readFileSync(
       join(vault, "Brain/pending/ingest", `${res.pendingId}.md`),
@@ -680,6 +713,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // A staged ingest queues the summary AND its created entity pages, so
     // "already published" means the operator applied every staged entry.
@@ -691,6 +725,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.staged).toBeUndefined();
     expect(existsSync(join(vault, second.summaryPath))).toBe(true);
@@ -704,9 +739,13 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(existsSync(join(vault, "Brain/pending/ingest", `${res.pendingId}.md`))).toBe(true);
-    const plan = deleteBySource(vault, INPUT.sourcePath, SOURCE_CLEANUP_EFFECTS, { confirm: true });
+    const plan = deleteBySource(vault, INPUT.sourcePath, SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+    });
     // The staged page is derived solely from this source (its bytes carry
     // the same `source_path` the published page would), so the cleanup's
     // trace finds it under Brain/pending/ingest/ and removes it.
@@ -741,7 +780,13 @@ describe("ingestSource under the ingest review gate", () => {
 
   function seedPublishedAnchor(): void {
     seedSourceFile();
-    upsertEntity(vault, { category: "concept", name: "Anchor", agent: "claude", now: NOW });
+    upsertEntity(vault, {
+      category: "concept",
+      name: "Anchor",
+      agent: "claude",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
   }
 
   test("a staged ingest defers a relation into a published page - no dangling link", () => {
@@ -750,6 +795,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.staged).toBe(true);
     // The published Anchor page names no entity that exists only in the queue.
@@ -768,11 +814,13 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const second = ingestSource(vault, ANCHORED_INPUT, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     // No duplicate entries: still one summary entry and one entity entry.
     expect(listPendingLane(vault, REVIEW_LANE.ingest).entries).toHaveLength(1);
@@ -791,6 +839,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const freshId = first.entitiesCreated[0]!;
     applyPendingLane(vault, first.pendingId!);
@@ -803,6 +852,7 @@ describe("ingestSource under the ingest review gate", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.deferredRelations).toBeUndefined();
     expect(second.staged).toBeUndefined();
@@ -827,6 +877,7 @@ describe("ingestSource under a denying permissions document", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(WriteRefusedError);
     // Nothing was written: not the summary page, not the queue, not the
@@ -857,6 +908,7 @@ describe("ingestSource under a denying permissions document", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.staged).toBe(true);
     const rows = queryDecisionLedger(vault, { verdict: "ask" });

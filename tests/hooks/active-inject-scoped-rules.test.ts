@@ -9,6 +9,7 @@
  * file injects byte-for-byte what the same vault without it injects.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
@@ -223,7 +224,7 @@ describe("active-inject scoped rules - budget", () => {
     const expected = readScopedRules(
       vault,
       { project: "proj-x", harness: null, host: null },
-      { maxChars: 200 },
+      { platformDirsEnv: processDirsEnv(), maxChars: 200 },
     );
     expect(expected.text).toContain(MARKER);
     expect(expected.files[0]?.truncated).toBe(true);
@@ -321,7 +322,10 @@ describe("active-inject scoped rules - gaps closed by the test audit", () => {
     const clamped = readScopedRules(
       vault,
       { project: "proj-x", harness: null, host: null },
-      { maxChars: 1000 - SCOPED_RULES_HEADER.length - SCOPED_RULES_NOTICE_RESERVE },
+      {
+        platformDirsEnv: processDirsEnv(),
+        maxChars: 1000 - SCOPED_RULES_HEADER.length - SCOPED_RULES_NOTICE_RESERVE,
+      },
     );
     expect(clamped.text).toContain(MARKER);
     expect(clamped.text.length).toBeLessThanOrEqual(1000);
@@ -439,7 +443,11 @@ describe("active-inject scoped rules - gaps closed by the test audit", () => {
     rmSync(join(vault, "Brain", "active.md"));
     writeScoped("project", "proj-x", MARKER);
     const context = injected(await runHook({ hook_event_name: "SessionStart", cwd: projectX }));
-    const expected = readScopedRules(vault, { project: "proj-x", harness: null, host: null });
+    const expected = readScopedRules(
+      vault,
+      { project: "proj-x", harness: null, host: null },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(context).toContain(expected.text);
     const receipts = injectionReceipts();
     expect(receipts.length).toBe(1);

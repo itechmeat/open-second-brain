@@ -64,22 +64,26 @@ async function bootstrap(): Promise<void> {
 }
 
 function seedOnePref(): void {
-  writePreference(vault, {
-    slug: "explorer-seed",
-    topic: "explorer-seed",
-    principle: "Explorer seed principle",
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: ["[[sig-2026-05-01-explorer-seed]]"],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 2,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: "high",
-    confidence_value: 0.8,
-    pinned: false,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "explorer-seed",
+      topic: "explorer-seed",
+      principle: "Explorer seed principle",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: ["[[sig-2026-05-01-explorer-seed]]"],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 2,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: "high",
+      confidence_value: 0.8,
+      pinned: false,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** Pick a random high port to dodge collisions on shared build hosts. */
@@ -206,22 +210,26 @@ describe("o2b brain explorer --export", () => {
     // this one wrote the preference graph - principles verbatim - to an
     // operator-named path with no scan at all.
     await bootstrap();
-    writePreference(vault, {
-      slug: "secret-leak",
-      topic: "secret-leak",
-      principle: `Always deploy with OPENAI_API_KEY=${FAKE_VENDOR_TOKEN} set`,
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-2026-05-01-secret-leak]]"],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: "high",
-      confidence_value: 0.8,
-      pinned: false,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "secret-leak",
+        topic: "secret-leak",
+        principle: `Always deploy with OPENAI_API_KEY=${FAKE_VENDOR_TOKEN} set`,
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-2026-05-01-secret-leak]]"],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: "high",
+        confidence_value: 0.8,
+        pinned: false,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const out = join(tmp, "brain.html");
     const r = await runCli(["brain", "explorer", "--vault", vault, "--export", out], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
@@ -298,22 +306,26 @@ describe("o2b brain explorer --export privacy denials", () => {
   }
 
   function seedReservedPref(): void {
-    writePreference(vault, {
-      slug: "reserved",
-      topic: "reserved",
-      principle: "Reserved principle",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-2026-05-01-reserved]]"],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: "high",
-      confidence_value: 0.8,
-      pinned: false,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "reserved",
+        topic: "reserved",
+        principle: "Reserved principle",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-2026-05-01-reserved]]"],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: "high",
+        confidence_value: 0.8,
+        pinned: false,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     stampMarker("Brain/preferences/pref-reserved.md", "access: private");
   }
 
@@ -345,22 +357,26 @@ describe("o2b brain explorer --export privacy denials", () => {
   test("a reserved retired entry is absent too", async () => {
     await bootstrap();
     seedOnePref();
-    writePreference(vault, {
-      slug: "old-reserved",
-      topic: "old-reserved",
-      principle: "Old reserved principle",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-2026-05-01-old-reserved]]"],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: "high",
-      confidence_value: 0.8,
-      pinned: false,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "old-reserved",
+        topic: "old-reserved",
+        principle: "Old reserved principle",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-2026-05-01-old-reserved]]"],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: "high",
+        confidence_value: 0.8,
+        pinned: false,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const deadPath = join(vault, "Brain", "preferences", "pref-old-reserved.md");
     moveToRetired(vault, deadPath, BRAIN_RETIRED_REASON.staleNoEvidence, {
       now: new Date("2026-05-10T00:00:00Z"),

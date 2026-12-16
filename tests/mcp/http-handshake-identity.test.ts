@@ -11,6 +11,7 @@
  * and their instructions stay byte-identical to each other.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -190,16 +191,20 @@ describe("a token minted for a placeholder name", () => {
     // own `agent` argument; a token minted for it, before the mint refused
     // such names, still writes under it.
     const tokenMaterial = plantAgentToken(vault, "mcp_token_codex", "codex");
-    writePreference(vault, {
-      slug: "handshake-name",
-      topic: "handshake name",
-      principle: "name the writer",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "handshake-name",
+        topic: "handshake name",
+        principle: "name the writer",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     await start(TOOL_SCOPE.full);
     const told = namedAgent(await httpInstructions(tokenMaterial));
     const call = (id: number, name: string, args: Record<string, unknown>) =>

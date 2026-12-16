@@ -1,18 +1,16 @@
 /**
- * Raw turn readers over the continuity store and lineage links.
+ * The per-session raw-turn view over the continuity store and its lineage.
  *
- * The indexes here read one pass of the continuity store for any number
- * of imported sessions, so the mining census and the mining ledger pay the
- * store read once instead of once per session. A session's lineage scope
- * is the same one session recall applies, so the readers and recall
- * cannot drift in how they scope a session.
+ * The turn index is a read fact of the continuity ledger, an earlier owner
+ * than session recall, the mining ledger and the session mining census, so
+ * all three read the same scope and ordering without importing one another.
  */
 
-import { readLineageLedger } from "../lineage/ledger.ts";
 import { listContinuityRecords } from "./store.ts";
 import { sessionIdOf, type ContinuityRecord } from "./types.ts";
+import { readLineageLedger } from "../lineage/ledger.ts";
 
-/** One raw turn of an imported session, as recall exposes it. */
+/** One raw turn of an imported session, as recall and mining read it. */
 export interface ExpandedRawTurn {
   readonly id: string;
   readonly turn_id: string;
@@ -27,9 +25,35 @@ export interface SessionTurnIndex {
   turnsFor(sessionId: string): ReadonlyArray<ExpandedRawTurn>;
 }
 
-interface LineageLink {
+export interface LineageLink {
   readonly rootId: string;
   readonly parentId: string | null;
+}
+
+/**
+ * Code-unit string order: the same order on every host, where
+ * `localeCompare` varies with the host locale and would make record and
+ * facet order - and with it what survives a budget cut - depend on where
+ * the process runs.
+ */
+export function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+export function compareRecords(left: ContinuityRecord, right: ContinuityRecord): number {
+  const leftTimestamp = String(left.payload["timestamp"] ?? left.createdAt);
+  const rightTimestamp = String(right.payload["timestamp"] ?? right.createdAt);
+  return compareCodeUnits(leftTimestamp, rightTimestamp) || compareCodeUnits(left.id, right.id);
+}
+
+export function expandedRawTurn(record: ContinuityRecord): ExpandedRawTurn {
+  return Object.freeze({
+    id: record.id,
+    turn_id: String(record.payload["turn_id"] ?? ""),
+    role: String(record.payload["role"] ?? ""),
+    timestamp: String(record.payload["timestamp"] ?? ""),
+    text: String(record.payload["text"] ?? ""),
+  });
 }
 
 /**
@@ -70,8 +94,8 @@ export function lineageLinks(
 /**
  * Transitive root of one session id: follow recorded roots and parents
  * until a fixpoint, so a chain whose segments each recorded only their
- * direct predecessor (A -> B -> C with per-segment links) still resolves
- * every segment to the SAME root. Cycle-guarded.
+ * direct predecessor (A -> B -> C with per-segment links) still
+ * resolves every segment to the SAME root. Cycle-guarded.
  */
 export function transitiveRootOf(
   sessionId: string,
@@ -154,32 +178,4 @@ export function buildSessionTurnIndex(vault: string): SessionTurnIndex {
       return Object.freeze(scoped.sort(compareRecords).map(expandedRawTurn));
     },
   };
-}
-
-/** One raw turn record in its public shape. */
-export function expandedRawTurn(record: ContinuityRecord): ExpandedRawTurn {
-  return Object.freeze({
-    id: record.id,
-    turn_id: String(record.payload["turn_id"] ?? ""),
-    role: String(record.payload["role"] ?? ""),
-    timestamp: String(record.payload["timestamp"] ?? ""),
-    text: String(record.payload["text"] ?? ""),
-  });
-}
-
-/**
- * Code-unit string order: the same order on every host, where
- * `localeCompare` varies with the host locale and would make record and
- * facet order - and with it what survives a budget cut - depend on where
- * the process runs.
- */
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-/** Chronological record order used by recall and its readers. */
-export function compareRecords(left: ContinuityRecord, right: ContinuityRecord): number {
-  const leftTimestamp = String(left.payload["timestamp"] ?? left.createdAt);
-  const rightTimestamp = String(right.payload["timestamp"] ?? right.createdAt);
-  return compareCodeUnits(leftTimestamp, rightTimestamp) || compareCodeUnits(left.id, right.id);
 }

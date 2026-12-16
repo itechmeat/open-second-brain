@@ -5,6 +5,7 @@
  * event that names nothing unless it says otherwise, and asserts the
  * remote answer and the local one.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { appendFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -187,21 +188,25 @@ const PREF_ID = `pref-${PREF_SLUG}`;
 
 /** A shared confirmed preference, as the reach fixture writes one. */
 function confirmedPreference(slug = PREF_SLUG): void {
-  writePreference(env.vault, {
-    slug,
-    topic: slug,
-    principle: `Rule ${slug}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    env.vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule ${slug}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function applied(at: string, artifact: string, slug = PREF_SLUG): void {
@@ -695,6 +700,7 @@ function writeNote(note: string, bytes: string, at: string, agent = "claude"): s
   if (before !== null) storeBeforeImage(env.vault, before);
   writeFileSync(abs, bytes);
   const receipt = recordNoteWrite(env.vault, {
+    platformDirsEnv: processDirsEnv(),
     op: before === null ? "create" : "update",
     target: note,
     before: before === null ? null : { bytes: before },

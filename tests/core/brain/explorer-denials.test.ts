@@ -8,6 +8,7 @@
  * for an unmarked vault.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,16 +63,16 @@ function stampMarker(relPath: string, line: string): void {
 
 describe("collectExplorerDenials", () => {
   test("an unmarked vault denies nothing", () => {
-    writePreference(vault, basePref("plain"));
+    writePreference(vault, basePref("plain"), { platformDirsEnv: processDirsEnv() });
     expect(collectExplorerDenials(vault)).toEqual([]);
   });
 
   test("reserved preference and retired nodes are one sorted list, each with its key", () => {
-    writePreference(vault, basePref("open"));
-    writePreference(vault, basePref("reserved"));
+    writePreference(vault, basePref("open"), { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, basePref("reserved"), { platformDirsEnv: processDirsEnv() });
     stampMarker("Brain/preferences/pref-reserved.md", "access: private");
 
-    writePreference(vault, basePref("old"));
+    writePreference(vault, basePref("old"), { platformDirsEnv: processDirsEnv() });
     const deadPath = join(vault, "Brain", "preferences", "pref-old.md");
     moveToRetired(vault, deadPath, BRAIN_RETIRED_REASON.staleNoEvidence, {
       now: new Date("2026-05-10T00:00:00Z"),
@@ -87,13 +88,15 @@ describe("collectExplorerDenials", () => {
   });
 
   test("the formal reserved token denies under its own key", () => {
-    writePreference(vault, basePref("formal", { visibility: ["private"] }));
+    writePreference(vault, basePref("formal", { visibility: ["private"] }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const denied = collectExplorerDenials(vault);
     expect(denied).toEqual([{ id: "pref-formal", reason: "visibility", denied_by: "visibility" }]);
   });
 
   test("an unparsable file denies nothing - the export refuses on it first", () => {
-    writePreference(vault, basePref("good"));
+    writePreference(vault, basePref("good"), { platformDirsEnv: processDirsEnv() });
     writeFileSync(join(vault, "Brain", "preferences", "pref-broken.md"), "no frontmatter here\n");
     expect(collectExplorerDenials(vault)).toEqual([]);
   });

@@ -40,6 +40,7 @@
  *      the run reported success.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -268,6 +269,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(first.signals_created).toBe(2);
 
@@ -286,6 +288,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.resume_discarded).toBeNull();
@@ -306,6 +309,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(resumed.turns_scanned).toBe(TURNS);
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
@@ -320,6 +324,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
     expect(readSessionCheckpoint(vault, importId)).toBeNull();
@@ -333,6 +338,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(0);
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
@@ -360,6 +366,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("head_changed");
@@ -387,6 +394,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("file_shrank");
@@ -414,6 +422,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe(SESSION_RESUME_DISCARD.payloadInvalid);
@@ -447,6 +456,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBeNull();
@@ -511,6 +521,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(result.resume_discarded).toBeNull();
@@ -537,6 +548,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(result.resume_discarded).toBeNull();
@@ -571,6 +583,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("head_changed");
@@ -588,6 +601,7 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.resume_discarded).toBeNull();
@@ -621,6 +635,7 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.recall_turns_imported).toBe(0);

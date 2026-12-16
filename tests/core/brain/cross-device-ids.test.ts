@@ -4,6 +4,7 @@
  * input before their shards meet, and once the shards meet the fold holds
  * both, with no capture lost.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -96,12 +97,12 @@ test("two switched devices minting from one input both keep their records", () =
   cpSync(env.storeRoot, rootB, { recursive: true });
 
   process.env["O2B_DEVICE_ID"] = "dev-a";
-  const a = writeSignal(env.vault, SIGNAL);
+  const a = writeSignal(env.vault, SIGNAL, { platformDirsEnv: processDirsEnv() });
   const sa = createWriteSession(env.vault, AT, session);
 
   process.env["O2B_DEVICE_ID"] = "dev-b";
   process.env[STORE_ROOT_ENV] = rootB;
-  const b = writeSignal(env.vault, SIGNAL);
+  const b = writeSignal(env.vault, SIGNAL, { platformDirsEnv: processDirsEnv() });
   const sb = createWriteSession(env.vault, AT, session);
 
   expect(a.id).not.toBe(b.id);

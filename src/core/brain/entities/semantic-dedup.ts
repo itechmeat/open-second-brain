@@ -19,7 +19,7 @@
  * preserving O2B's deterministic, audit-friendly core.
  */
 
-import { discoverConfig } from "../../config.ts";
+import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
 import { envOrConfig, parseBool, parseFloat01 } from "../../validate.ts";
 import { jaccard, tokenise } from "../similarity.ts";
 import { buildEntityIndex } from "./index-builder.ts";
@@ -29,7 +29,6 @@ import { providerProducesVectors } from "../../egress/provider-vectors.ts";
 import type { BrainEntity } from "./types.ts";
 import { parseLanePage, vaultOfBrainPath } from "../../store/lane-pages.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /**
  * Cosine threshold for the embedding layer. Default deliberately high so
@@ -123,9 +122,12 @@ export interface EntitySemanticDedupConfig {
  * config file). Off by default: with no config the pass never runs, so
  * registry / doctor / search behavior is byte-identical to the baseline.
  */
-export function resolveEntitySemanticDedupConfig(configPath?: string): EntitySemanticDedupConfig {
-  const env = process.env;
-  const config = discoverConfig(configPath).data;
+export function resolveEntitySemanticDedupConfig(
+  platformDirsEnv: PlatformDirsEnv,
+  configPath?: string,
+): EntitySemanticDedupConfig {
+  const env = platformDirsEnv.env;
+  const config = pluginConfigData(platformDirsEnv, configPath);
   const enabled = parseBool(
     envOrConfig(
       env,

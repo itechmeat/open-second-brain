@@ -9,6 +9,7 @@
  * stays silent instead of printing empty prose.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,32 +47,40 @@ function pref(
   scope: string,
   status: BrainPreferenceStatus = BRAIN_PREFERENCE_STATUS.confirmed,
 ): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle for ${slug}`,
-    created_at: NOW.toISOString(),
-    unconfirmed_until: NOW.toISOString(),
-    ...(status === BRAIN_PREFERENCE_STATUS.confirmed
-      ? { confirmed_at: NOW.toISOString() }
-      : { confirmed_at: null }),
-    status,
-    evidenced_by: ["[[sig-2026-07-27-seed]]"],
-    scope,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle for ${slug}`,
+      created_at: NOW.toISOString(),
+      unconfirmed_until: NOW.toISOString(),
+      ...(status === BRAIN_PREFERENCE_STATUS.confirmed
+        ? { confirmed_at: NOW.toISOString() }
+        : { confirmed_at: null }),
+      status,
+      evidenced_by: ["[[sig-2026-07-27-seed]]"],
+      scope,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function signal(slug: string, scope?: string): void {
-  writeSignal(vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "test-agent",
-    principle: `principle for ${slug}`,
-    created_at: NOW.toISOString(),
-    date: "2026-07-27",
-    slug,
-    ...(scope !== undefined ? { scope } : {}),
-  });
+  writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "test-agent",
+      principle: `principle for ${slug}`,
+      created_at: NOW.toISOString(),
+      date: "2026-07-27",
+      slug,
+      ...(scope !== undefined ? { scope } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 beforeEach(() => {

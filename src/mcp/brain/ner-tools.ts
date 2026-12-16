@@ -15,6 +15,7 @@
  */
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { intakeExtraction, IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
@@ -42,6 +43,7 @@ async function toolBrainIntakeEntities(
   // server fault - surface it as INVALID_PARAMS, never a fabricated result.
   return wrapToolErrors(TOOL, [IntakeValidationError], async () => {
     const result = intakeExtraction(vaultForNoteAction(ctx, TOOL), parsed.intake, {
+      platformDirsEnv: processDirsEnv(),
       agent,
       now: new Date(),
       provenance: parsed.provenance,

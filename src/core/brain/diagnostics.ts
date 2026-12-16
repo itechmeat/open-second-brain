@@ -45,6 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
@@ -84,7 +85,6 @@ import { REPAIR_CODE } from "./policy/signals/codes.ts";
 import type { RepairConsent } from "./policy/signals/consent.ts";
 import { resolveSignal } from "./policy/signals/registry.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Repair plan shapes ---------------------------------------------------
 
@@ -163,7 +163,7 @@ interface Fixer {
   readonly coversDoctorCode: string;
   plan(vault: string, findings: ReadonlyArray<DoctorIssue>): RepairItem[];
   /** Apply one applicable item. Returns null on an idempotent no-op. */
-  apply(vault: string, item: RepairItem): AppliedFix | null;
+  apply(vault: string, item: RepairItem, platformDirsEnv: PlatformDirsEnv): AppliedFix | null;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
    * item's file, as raw before/after bytes for the shared unified-diff
@@ -353,12 +353,14 @@ const orphanedReferenceFixer: Fixer = {
       after: formatFrontmatter(derived.next, derived.nextBody),
     };
   },
-  apply(vault: string, item: RepairItem): AppliedFix | null {
+  apply(vault: string, item: RepairItem, platformDirsEnv: PlatformDirsEnv): AppliedFix | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
     // Once switched the page is a store record: its file under `Brain/`
     // is absent (or a frozen legacy copy), so the prune is a store write.
-    if (memoryFromStore(vault)) return applyStoreEvidencePrune(vault, item, rel, dead);
+    if (memoryFromStore(vault)) {
+      return applyStoreEvidencePrune(vault, item, rel, dead, platformDirsEnv);
+    }
     const path = join(vault, rel);
     if (!existsSync(path)) return null;
 
@@ -396,6 +398,7 @@ function applyStoreEvidencePrune(
   item: RepairItem,
   rel: string,
   dead: string,
+  platformDirsEnv: PlatformDirsEnv,
 ): AppliedFix | null {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");
@@ -403,7 +406,7 @@ function applyStoreEvidencePrune(
   const path = join(vault, rel);
   let handle: ReturnType<typeof acquireLockSync>;
   try {
-    handle = acquireLockSync(preferenceLockTarget(path, slug, true));
+    handle = acquireLockSync(preferenceLockTarget(path, slug, true, platformDirsEnv));
   } catch {
     return null; // contended: leave for a later run
   }
@@ -857,7 +860,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     requireMechanicalRepair(item.code);
     const fixer = FIXER_BY_CODE.get(item.code);
     if (fixer === undefined) throw new UnclassifiedRepairCodeError(item.code);
-    const result = fixer.apply(vault, item);
+    const result = fixer.apply(vault, item, opts.platformDirsEnv);
     if (!result) continue; // idempotent no-op: nothing changed, no event
     const res = appendLogEvent(vault, {
       timestamp,

@@ -9,6 +9,7 @@
  * one.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,35 +42,45 @@ afterEach(() => {
 });
 
 function edgeSignal(): string {
-  return writeSignal(vault, {
-    topic: "edge-topic",
-    signal: "positive",
-    agent: "claude",
-    principle: "Rule for edge-topic.",
-    created_at: "2026-05-23T12:00:00Z",
-    date: "2026-05-23",
-    slug: "edge-topic",
-  }).id;
+  return writeSignal(
+    vault,
+    {
+      topic: "edge-topic",
+      signal: "positive",
+      agent: "claude",
+      principle: "Rule for edge-topic.",
+      created_at: "2026-05-23T12:00:00Z",
+      date: "2026-05-23",
+      slug: "edge-topic",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).id;
 }
 
 describe("staged bundle and the archive step", () => {
   test("a signal that crossed the window edge after staging is not drift", () => {
     const id = edgeSignal();
-    const bundle = stageDream(vault, { now: STAGED_AT });
+    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
     expect(bundle.plan.archived_signals).toBeUndefined();
 
-    const validation = validateDreamBundle(vault, bundle.runId, { now: APPLIED_AT });
+    const validation = validateDreamBundle(vault, bundle.runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: APPLIED_AT,
+    });
     expect(validation.drift).toEqual([]);
     expect(validation.valid).toBe(true);
 
-    const outcome = applyDreamBundle(vault, bundle.runId, { now: APPLIED_AT });
+    const outcome = applyDreamBundle(vault, bundle.runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: APPLIED_AT,
+    });
     expect(outcome.applied).toBe(true);
     expect(existsSync(join(brainDirs(vault).archived, `${id}.md`))).toBe(true);
   });
 
   test("a key only the staged plan carries is reported as drift", () => {
     edgeSignal();
-    const bundle = stageDream(vault, { now: STAGED_AT });
+    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
     const manifestPath = join(bundle.dir, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
     const plan = manifest["plan"] as Record<string, unknown>;
@@ -78,7 +89,10 @@ describe("staged bundle and the archive step", () => {
       JSON.stringify({ ...manifest, plan: { ...plan, stale_key: ["x"] } }, null, 2) + "\n",
     );
 
-    const validation = validateDreamBundle(vault, bundle.runId, { now: STAGED_AT });
+    const validation = validateDreamBundle(vault, bundle.runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+    });
     expect(validation.valid).toBe(false);
     expect(validation.drift.some((d) => d.startsWith("stale_key:"))).toBe(true);
   });

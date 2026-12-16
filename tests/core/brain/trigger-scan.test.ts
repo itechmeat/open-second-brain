@@ -193,7 +193,7 @@ function confirmedBurstMember(index: number): void {
       violated_count: 0,
       last_evidence_at: "2026-05-02T00:00:00Z",
     },
-    { overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true },
   );
 }
 

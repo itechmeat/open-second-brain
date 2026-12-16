@@ -43,6 +43,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "./dedup-telemetry.ts";
@@ -64,6 +65,8 @@ import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
 export interface ScanInlineOptions {
+  /** Platform directories of the host, forwarded to the signal writer. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Agent identity stamped on every signal created by this run. */
   readonly agent: string;
   /** When true, do not write signals or rewrite source files. */
@@ -153,7 +156,7 @@ export async function scanInline(
   // the agent never walks the vault without an operator opt-in.
   // v0.22.0: read-path `{{role}}` tokens are resolved inside
   // resolveNoteRoots via the optional vault-map.
-  const roots = resolveNoteRoots(vault, opts.paths);
+  const roots = resolveNoteRoots(vault, opts.platformDirsEnv, opts.paths);
   if (roots.length === 0) {
     return Object.freeze({
       scanned: 0,
@@ -254,20 +257,24 @@ export async function scanInline(
         ? [...marker.source, `[[${vaultRelSource}]]`]
         : [`[[${vaultRelSource}]]`];
       try {
-        const res = writeSignal(vault, {
-          topic: marker.topic,
-          signal: marker.signal,
-          agent: marker.agent ?? opts.agent,
-          principle: marker.principle,
-          created_at: isoSecond(now),
-          date: isoDate(now),
-          slug: marker.topic,
-          ...(marker.scope ? { scope: marker.scope } : {}),
-          source: sourceList,
-          source_type: BRAIN_SIGNAL_SOURCE_TYPE.inline,
-          dedup_hash: hash,
-          ...(marker.note ? { raw: marker.note } : {}),
-        });
+        const res = writeSignal(
+          vault,
+          {
+            topic: marker.topic,
+            signal: marker.signal,
+            agent: marker.agent ?? opts.agent,
+            principle: marker.principle,
+            created_at: isoSecond(now),
+            date: isoDate(now),
+            slug: marker.topic,
+            ...(marker.scope ? { scope: marker.scope } : {}),
+            source: sourceList,
+            source_type: BRAIN_SIGNAL_SOURCE_TYPE.inline,
+            dedup_hash: hash,
+            ...(marker.note ? { raw: marker.note } : {}),
+          },
+          { platformDirsEnv: opts.platformDirsEnv },
+        );
         dedupIndex.set(hash, { id: res.id, path: res.path });
         rewriteOps.push({ marker, signalId: res.id });
         created++;
@@ -294,6 +301,7 @@ export async function scanInline(
     const routeCtx = {
       sourceRef: `[[${vaultRelSource}]]`,
       now,
+      platformDirsEnv: opts.platformDirsEnv,
       skillProposals: opts.skillProposals,
     };
     for (const marker of routedMarkers) {

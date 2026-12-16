@@ -40,6 +40,7 @@ import {
 } from "./canonical.ts";
 import { resolveEntityLexicon } from "./lexicon.ts";
 import { resolveEntityLabelDenylist } from "./label-hygiene.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import {
   PERSON_NICKNAMES_ARTIFACT_REL,
   PersonNicknameConfigError,
@@ -119,6 +120,8 @@ export interface UpsertEntityInput {
   readonly bodyOnCreate?: string;
   /** Config path for denylist resolution; env still wins when set. */
   readonly configPath?: string;
+  /** Platform directories of the host, for the default denylist resolution. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * This write is being made under untrusted provenance (see
    * `intake/source-trust.ts`), which selects the LANE it resolves and writes
@@ -801,7 +804,7 @@ export function upsertEntity(vault: string, input: UpsertEntityInput): UpsertEnt
   // typed error at this creation boundary. The stored display name is the
   // sanitised form; for a clean label sanitisation is a no-op, so the
   // identity key stays byte-identical to before (backward compatibility).
-  const denylist = resolveEntityLabelDenylist(input.configPath);
+  const denylist = resolveEntityLabelDenylist(input.platformDirsEnv, input.configPath);
   // recall-quality A2: the store-learned lexicon is resolved beside the
   // denylist. A null handle (no artifact yet, or one that failed its
   // freshness re-validation) degrades every verdict below to the

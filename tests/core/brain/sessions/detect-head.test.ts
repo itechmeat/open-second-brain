@@ -231,6 +231,7 @@ describe("the head reaches the consumer", () => {
       env: process.env,
       agent: "tester",
       now: new Date(),
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.format).toBe("claude");
     expect(result.turns_scanned).toBe(1);

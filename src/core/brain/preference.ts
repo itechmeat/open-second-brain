@@ -115,7 +115,12 @@ import { topicKey } from "./entities/topic-key.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../graph/agent-scope.ts";
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName, UNCONFIGURED_AGENT_NAME } from "../config.ts";
+import {
+  requirePlatformDirsEnv,
+  resolveAgentNameWith,
+  UNCONFIGURED_AGENT_NAME,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 import { DEGRADATION_CODE } from "../integrity/degradation.ts";
 import { GATE_MODE } from "../integrity/stamp.ts";
 import { loadIntegrityConfigForWrite, loadIntegrityConfigSafe } from "./policy.ts";
@@ -373,6 +378,8 @@ export interface WritePreferenceOptions {
    * the stamped owner is the identity that surface answers under.
    */
   readonly configPath?: string;
+  /** Platform directories of the host, for the agent-identity read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * The credential-minted subject of the caller (write-side-trust, Task
    * 7), when the transport resolved one. When present it WINS over the
@@ -476,8 +483,9 @@ export interface MoveToRetiredResult {
 export function writePreference(
   vault: string | null,
   input: WritePreferenceInput,
-  options: WritePreferenceOptions = {},
+  options: WritePreferenceOptions,
 ): WritePreferenceResult {
+  requirePlatformDirsEnv(options?.platformDirsEnv, "writePreference");
   // Vault-identity guard (context-integrity-gates, Unit J). This writer
   // reaches the tree through `preferencePath`, not `brainDirs`, so
   // `brainDirsForWrite` cannot cover it - the assertion has to sit at
@@ -548,7 +556,14 @@ function writeJudgedPreference(
   // idempotency hash so a write that changes the owner cannot dedupe
   // against one that did not - the hash already folds `owner` in for
   // exactly that reason.
-  const owned = withResolvedOwner(vault, path, input, options.configPath, options.subject);
+  const owned = withResolvedOwner(
+    vault,
+    path,
+    input,
+    options.configPath,
+    options.platformDirsEnv,
+    options.subject,
+  );
 
   // Idempotency consult (C1): a repeat with the same key + same payload
   // dedupes; the same key + a different payload throws before any write.
@@ -827,9 +842,10 @@ function withResolvedOwner(
   path: string,
   input: WritePreferenceInput,
   configPath: string | undefined,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): WritePreferenceInput {
-  const owner = resolvedOwnerFor(vault, path, input.owner, configPath, subject);
+  const owner = resolvedOwnerFor(vault, path, input.owner, configPath, platformDirsEnv, subject);
   return owner === undefined ? input : { ...input, owner };
 }
 
@@ -854,10 +870,11 @@ export function resolvedOwnerFor(
   path: string,
   explicit: string | undefined,
   configPath: string | undefined,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): string | undefined {
   const given = explicit?.trim();
-  if (given) return gateNamedOwner(vault, path, given, configPath, subject);
+  if (given) return gateNamedOwner(vault, path, given, configPath, platformDirsEnv, subject);
   let mode: string;
   try {
     mode = loadIntegrityConfigForWrite(vault).owner_scope_delivery;
@@ -881,7 +898,7 @@ export function resolvedOwnerFor(
       return typeof owner === "string" && owner.trim() !== "" ? owner.trim() : undefined;
     }
   } else if (existsSync(path)) return carriedOwner(path).owner;
-  const agent = subject?.agent ?? resolveAgentName(configPath);
+  const agent = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
   const stamp = ownerStampFor(agent);
   if (stamp === null) {
     throw new Error(
@@ -933,12 +950,13 @@ function gateNamedOwner(
   path: string,
   given: string,
   configPath: string | undefined,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): string {
   // The credential-minted subject wins over the config resolution
   // (write-side-trust, Task 7): a token's owner gate answers for the
   // token's agent, never for whoever the process config names.
-  const resolved = subject?.agent ?? resolveAgentName(configPath);
+  const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
   const gateMode = loadIntegrityConfigSafe(vault).owner_scope_writes;
   // The permissions document: the operator's shared setting, or the legacy
   // file on an unswitched machine (document-source.ts).
@@ -1103,7 +1121,11 @@ function recordPreferenceKey(
  * body. Caller-side cost is negligible compared with the writePref
  * + log overhead avoided when the body is up to date.
  */
-export function wouldRewritePreference(vault: string | null, input: WritePreferenceInput): boolean {
+export function wouldRewritePreference(
+  vault: string | null,
+  input: WritePreferenceInput,
+  platformDirsEnv: PlatformDirsEnv,
+): boolean {
   const slug = validateSlug(input.slug);
   const path = preferencePathOf(vault, slug);
   if (vault === null || preferencesStoreOnly(vault)) {
@@ -1112,7 +1134,7 @@ export function wouldRewritePreference(vault: string | null, input: WritePrefere
     try {
       const found = storePreferenceEntry(slug);
       if (found === undefined || isRetiredEntry(found)) return true;
-      const owned = withResolvedOwner(vault, path, input, undefined);
+      const owned = withResolvedOwner(vault, path, input, undefined, platformDirsEnv);
       const frontmatter = preferenceFrontmatter(owned, `pref-${slug}`);
       const written = withGuidance(
         storeFieldsOf(frontmatter),
@@ -1134,7 +1156,7 @@ export function wouldRewritePreference(vault: string | null, input: WritePrefere
     // forward, and a render that omitted it would never match the bytes
     // on disk. No config path is needed - the file exists, so the
     // resolution can only carry forward, never stamp.
-    const owned = withResolvedOwner(vault, path, input, undefined);
+    const owned = withResolvedOwner(vault, path, input, undefined, platformDirsEnv);
     const rendered = preferenceFrontmatter(owned, id);
     const body = renderPreferenceBody(owned);
     // The same tier merge the overwrite write performs, or this

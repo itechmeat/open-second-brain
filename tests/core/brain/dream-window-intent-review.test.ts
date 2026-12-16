@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,15 +22,19 @@ describe("dream window intent review", () => {
     bases.push(base);
     const fixture = buildReachLogFixture(base, false);
     const day = new Date().toISOString().slice(0, 10);
-    writeSignal(fixture.vault, {
-      topic: "readable-topic",
-      signal: "positive",
-      agent: "test",
-      principle: "Prefer readable topic.",
-      created_at: `${day}T00:00:00Z`,
-      date: day,
-      slug: "readable-topic",
-    });
+    writeSignal(
+      fixture.vault,
+      {
+        topic: "readable-topic",
+        signal: "positive",
+        agent: "test",
+        principle: "Prefer readable topic.",
+        created_at: `${day}T00:00:00Z`,
+        date: day,
+        slug: "readable-topic",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const window = createWindowContext(new Date(), scanBrain(fixture.vault));
     const report = buildIntentReview(fixture.vault, {

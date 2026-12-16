@@ -47,7 +47,11 @@ import { existsSync, mkdirSync } from "node:fs";
 import { loadPermissionsDocumentFor } from "../permissions/document-source.ts";
 import { dirname, join, posix, sep, win32 } from "node:path";
 
-import { resolveAgentName } from "../../config.ts";
+import {
+  requirePlatformDirsEnv,
+  resolveAgentNameWith,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { normalizeAgentScope } from "../../graph/agent-scope.ts";
@@ -70,7 +74,7 @@ import {
   type VaultScope,
 } from "../../vault-scope/index.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
-import { viewFolderRefusal } from "../../view/vault-guard.ts";
+import { viewFolderRefusalWith } from "../gates/view-guard.ts";
 import { requireNextStep } from "../next-step.ts";
 import { BrainConfigError, loadIntegrityConfigSafe } from "../policy.ts";
 import { appendDecisionLedger } from "../permissions/ledger.ts";
@@ -154,6 +158,8 @@ export const CREATE_NOTE_IF_EXISTS = Object.freeze(["refuse", "skip"] as const);
 export type CreateNoteIfExists = (typeof CREATE_NOTE_IF_EXISTS)[number];
 
 export interface CreateNoteInput {
+  /** Platform directories of the host, for the agent, config and view reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Vault-relative target path; must end in `.md`. */
   readonly path: string;
   /** Optional frontmatter map written above the body. */
@@ -417,7 +423,11 @@ function withConfigFault<T>(read: () => T): T {
  * normalises the string, because every guard after it reads segments and
  * they must all be reading the same segments the caller meant.
  */
-export function resolveNoteTarget(vault: string, path: string): ResolvedNoteTarget {
+export function resolveNoteTarget(
+  vault: string,
+  path: string,
+  platformDirsEnv: PlatformDirsEnv,
+): ResolvedNoteTarget {
   if (!path.toLowerCase().endsWith(".md")) {
     throw new CreateNoteError("invalid_path", `note path must end in .md: ${path}`);
   }
@@ -487,7 +497,7 @@ export function resolveNoteTarget(vault: string, path: string): ResolvedNoteTarg
   // writer's: a page edited there is read back with human authority
   // (`core/view/vault-guard.ts`), so a note tool must not write it.
   for (const rel of new Set([relPath, landsAt])) {
-    const viewRefusal = viewFolderRefusal(vault, rel, "the note tools");
+    const viewRefusal = viewFolderRefusalWith(vault, rel, "the note tools", platformDirsEnv);
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);
   }
 
@@ -656,6 +666,7 @@ export function noteOwnerGateVerdict(
   vault: string,
   frontmatter: FrontmatterMap | undefined,
   configPath: string | undefined,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): NoteOwnerGateOutcome {
   const claim = frontmatter?.[NOTE_OWNER_FRONTMATTER_KEY];
@@ -666,7 +677,7 @@ export function noteOwnerGateVerdict(
   // The credential-minted subject wins over the config resolution
   // (write-side-trust, Task 7): a token's owner gate answers for the
   // token's agent, never for whoever the process config names.
-  const resolved = subject?.agent ?? resolveAgentName(configPath);
+  const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
   const gateMode = loadIntegrityConfigSafe(vault).owner_scope_writes;
   const { document } = loadPermissionsDocumentFor(vault, configPath);
   const verdict = refuseCrossOwnerWrite({
@@ -703,9 +714,10 @@ export function gateNoteOwnerFrontmatter(
   relPath: string,
   frontmatter: FrontmatterMap | undefined,
   configPath: string | undefined,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): NoteOwnerGateResult {
-  const outcome = noteOwnerGateVerdict(vault, frontmatter, configPath, subject);
+  const outcome = noteOwnerGateVerdict(vault, frontmatter, configPath, platformDirsEnv, subject);
   if (outcome.refused) return { refused: true, reason: outcome.reason };
   if (outcome.watch) {
     logWatchedNoteOwnerWrite(
@@ -760,6 +772,8 @@ export function logWatchedNoteOwnerWrite(
  * refusal.
  */
 export function createNote(vault: string, input: CreateNoteInput): CreateNoteResult {
+  // Before the vault guard, which may settle device-local state.
+  requirePlatformDirsEnv(input?.platformDirsEnv, "createNote");
   // One operation: every store record written below (the owner-write
   // decision row, the review gate's row, the note-write event) carries the
   // create's verdict (`store/operation-scope.ts`).
@@ -775,7 +789,11 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note writes");
-  const { relPath, abs, originChannel } = resolveNoteTarget(vault, input.path);
+  const { relPath, abs, originChannel } = resolveNoteTarget(
+    vault,
+    input.path,
+    input.platformDirsEnv,
+  );
   const callerFrontmatter = input.frontmatter ?? {};
   // The owner-write gate runs BEFORE the body resolves, before validation,
   // and before any existence or staging decision: a refused claim must
@@ -789,6 +807,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
     relPath,
     callerFrontmatter,
     input.configPath,
+    input.platformDirsEnv,
     input.subject,
   );
   if (ownerGate.refused) {
@@ -855,10 +874,14 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
   const decided = decideWriteDisposition(
     vault,
     REVIEW_LANE.notes,
+    input.platformDirsEnv,
     // The credential-minted subject wins over the config resolution
     // (write-side-trust, Task 7); resolveAgentName stays the stdio and
     // CLI fallback.
-    input.subject ?? { agent: resolveAgentName(input.configPath), via: "config" },
+    input.subject ?? {
+      agent: resolveAgentNameWith(input.platformDirsEnv, input.configPath),
+      via: "config",
+    },
     // The no-subject fallback (unused while a subject always arrives, and
     // honest if that ever changes) resolves through this caller's config.
     { target: relPath, configPath: input.configPath },
@@ -916,6 +939,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
       target: relPath,
       before: null,
       after: { bytes: formatFrontmatter(frontmatter, body) },
+      platformDirsEnv: input.platformDirsEnv,
       ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
       ...(input.storePrivate !== undefined ? { storePrivate: input.storePrivate } : {}),
     }),

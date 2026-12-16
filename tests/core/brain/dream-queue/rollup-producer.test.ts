@@ -3,6 +3,7 @@
  * ladder's model step is queued", "The queue needs the brain store",
  * "Accepted is not finished" scenario "A dry run").
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,20 +53,24 @@ const saved: Record<string, string | undefined> = {};
 const NOW = new Date("2026-11-20T12:00:00Z");
 
 function seed(slug: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule ${slug}`,
-    created_at: "2026-10-01T00:00:00Z",
-    unconfirmed_until: "2026-10-15T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    confirmed_at: "2026-10-05T00:00:00Z",
-    applied_count: 3,
-    violated_count: 0,
-    last_evidence_at: "2026-11-10T00:00:00Z",
-    confidence: "medium",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule ${slug}`,
+      created_at: "2026-10-01T00:00:00Z",
+      unconfirmed_until: "2026-10-15T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      confirmed_at: "2026-10-05T00:00:00Z",
+      applied_count: 3,
+      violated_count: 0,
+      last_evidence_at: "2026-11-10T00:00:00Z",
+      confidence: "medium",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function store(): StoreHandle {
@@ -163,7 +168,12 @@ describe("the salience gate", () => {
 describe("a live pass", () => {
   test("a fired fact rung produces one item whose evidence is the admitted ids", () => {
     for (const s of ["a", "b", "c"]) seed(s);
-    const summary = dream(vault, { now: NOW, agentName: "claude", configPath });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "claude",
+      configPath,
+    });
     expect(summary.rollups.map((r) => r.tier)).toEqual(["fact"]);
     const queued = items();
     expect(queued).toHaveLength(1);
@@ -174,14 +184,22 @@ describe("a live pass", () => {
     expect(summary.model_work).toEqual({ produced: 1, waiting: 1, applied: 0, abstained: 0 });
 
     // A second pass over the same state adds none.
-    const again = dream(vault, { now: new Date(NOW.getTime() + 60_000), configPath });
+    const again = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(NOW.getTime() + 60_000),
+      configPath,
+    });
     expect(again.rollups).toEqual([]);
     expect(items()).toHaveLength(1);
     expect(again.model_work).toEqual({ produced: 0, waiting: 1, applied: 0, abstained: 0 });
 
     // The next firing's item holds only the new ids.
     for (const s of ["d", "e", "f"]) seed(s);
-    dream(vault, { now: new Date(NOW.getTime() + 120_000), configPath });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(NOW.getTime() + 120_000),
+      configPath,
+    });
     const both = items();
     expect(both).toHaveLength(2);
     expect(both[1]!.body.evidence).toEqual(["pref-d", "pref-e", "pref-f"]);
@@ -192,11 +210,20 @@ describe("a live pass", () => {
     const produce = spyOn(queueModule, "produceWork");
     const apply = spyOn(queueModule, "applyAccepted");
     try {
-      const preview = dream(vault, { now: NOW, dryRun: true, configPath });
+      const preview = dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        dryRun: true,
+        configPath,
+      });
       expect(preview.rollups).toHaveLength(1);
       expect(preview.model_work).toBeUndefined();
-      const bundle = stageDream(vault, { now: NOW, configPath });
-      validateDreamBundle(vault, bundle.runId, { now: NOW, configPath });
+      const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath });
+      validateDreamBundle(vault, bundle.runId, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath,
+      });
       expect(produce).not.toHaveBeenCalled();
       expect(apply).not.toHaveBeenCalled();
     } finally {
@@ -219,12 +246,18 @@ describe("a live pass", () => {
       return original(...args);
     });
     try {
-      const first = dream(vault, { now: NOW, agentName: "claude", configPath });
+      const first = dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        agentName: "claude",
+        configPath,
+      });
       expect(first.warnings.some((warning) => warning.code === "dream-queue-produce-failed")).toBe(
         true,
       );
       expect(items()).toHaveLength(0);
       const second = dream(vault, {
+        platformDirsEnv: processDirsEnv(),
         now: new Date(NOW.getTime() + 60_000),
         agentName: "claude",
         configPath,
@@ -479,7 +512,11 @@ describe("a brain that is not on the store", () => {
     const produce = spyOn(queueModule, "produceWork");
     const apply = spyOn(queueModule, "applyAccepted");
     try {
-      const summary = dream(legacy, { now: NOW, configPath: legacyConfig });
+      const summary = dream(legacy, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: legacyConfig,
+      });
       expect(summary.rollups.map((r) => r.tier)).toEqual(["fact"]);
       expect(summary.model_work).toBeUndefined();
       expect(produce).not.toHaveBeenCalled();

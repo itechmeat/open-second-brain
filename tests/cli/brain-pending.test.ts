@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,17 +33,21 @@ afterEach(() => {
 const env = () => ({ OPEN_SECOND_BRAIN_CONFIG: configPath });
 
 function stage(slug: string): string {
-  const res = stagePendingSignal(vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "test-agent",
-    principle: `https://${slug}.dev`,
-    created_at: "2026-07-18T12:00:00Z",
-    date: "2026-07-18",
-    slug,
-    source_type: "extracted",
-    dedup_hash: `hash-${slug}`,
-  });
+  const res = stagePendingSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "test-agent",
+      principle: `https://${slug}.dev`,
+      created_at: "2026-07-18T12:00:00Z",
+      date: "2026-07-18",
+      slug,
+      source_type: "extracted",
+      dedup_hash: `hash-${slug}`,
+    },
+    processDirsEnv(),
+  );
   return res.id;
 }
 

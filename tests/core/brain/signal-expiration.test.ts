@@ -7,6 +7,7 @@
  * expired-by-date signal is FILTERED on read, never deleted or moved.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,25 +42,33 @@ function baseSignal(slug: string, overrides: Partial<WriteSignalInput> = {}): Wr
 
 describe("writeSignal — expiration_date frontmatter", () => {
   test("stamps expiration_date into the frontmatter when supplied", () => {
-    const res = writeSignal(vault, baseSignal("with-expiry", { expiration_date: "2026-07-15" }));
+    const res = writeSignal(vault, baseSignal("with-expiry", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const text = readFileSync(res.path, "utf8");
     expect(text).toContain("expiration_date: 2026-07-15");
   });
 
   test("does NOT emit expiration_date when the caller omits it (byte-identical)", () => {
-    const res = writeSignal(vault, baseSignal("no-expiry"));
+    const res = writeSignal(vault, baseSignal("no-expiry"), { platformDirsEnv: processDirsEnv() });
     const text = readFileSync(res.path, "utf8");
     expect(text).not.toContain("expiration_date");
   });
 
   test("parseSignal reads the expiration_date back", () => {
-    const res = writeSignal(vault, baseSignal("roundtrip", { expiration_date: "2026-07-15" }));
+    const res = writeSignal(vault, baseSignal("roundtrip", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const parsed = parseSignal(res.path);
     expect(parsed.expiration_date).toBe("2026-07-15");
   });
 
   test("rejects an unparseable expiration_date on write", () => {
-    expect(() => writeSignal(vault, baseSignal("bad", { expiration_date: "whenever" }))).toThrow();
+    expect(() =>
+      writeSignal(vault, baseSignal("bad", { expiration_date: "whenever" }), {
+        platformDirsEnv: processDirsEnv(),
+      }),
+    ).toThrow();
   });
 });
 
@@ -67,9 +76,13 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
   const now = new Date("2026-08-01T00:00:00Z");
 
   function seed(): void {
-    writeSignal(vault, baseSignal("live-sig", { expiration_date: "2026-12-31" }));
-    writeSignal(vault, baseSignal("expired-sig", { expiration_date: "2026-07-15" }));
-    writeSignal(vault, baseSignal("no-expiry-sig"));
+    writeSignal(vault, baseSignal("live-sig", { expiration_date: "2026-12-31" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    writeSignal(vault, baseSignal("expired-sig", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
+    writeSignal(vault, baseSignal("no-expiry-sig"), { platformDirsEnv: processDirsEnv() });
   }
 
   test("default query drops signals past their expiration_date", () => {
@@ -87,7 +100,9 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
   });
 
   test("an expired signal is FILTERED, not deleted from the inbox", () => {
-    const res = writeSignal(vault, baseSignal("expired-sig", { expiration_date: "2026-07-15" }));
+    const res = writeSignal(vault, baseSignal("expired-sig", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     queryByRuleTopic(vault, "deploy", { now });
     expect(existsSync(res.path)).toBe(true);
   });
@@ -102,6 +117,7 @@ describe("queryByRuleTopic — default drops expired signals, showExpired re-inc
         source_type: "extracted",
         expiration_date: "2026-07-15T09:30:00Z",
       }),
+      { platformDirsEnv: processDirsEnv() },
     );
     const parsed = parseSignal(res.path);
     expect(parsed.source_type).toBe("extracted");

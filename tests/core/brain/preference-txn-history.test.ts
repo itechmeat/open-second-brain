@@ -7,6 +7,7 @@
  * nothing; callers that omit the option create no sidecar (back-compat).
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +47,7 @@ const history = {
 
 describe("writePreferenceTxn edit-history", () => {
   test("first write seeds the trail from current state", () => {
-    writePreferenceTxn(vault, baseInput(), [], {}, history);
+    writePreferenceTxn(vault, baseInput(), [], { platformDirsEnv: processDirsEnv() }, history);
     const entries = readEditHistory(vault, "test-rule");
     const fields = entries.map((e) => e.field).toSorted();
     expect(fields).toEqual(["principle", "status"]);
@@ -58,12 +59,12 @@ describe("writePreferenceTxn edit-history", () => {
   });
 
   test("a content change records the changed field at the new revision", () => {
-    writePreferenceTxn(vault, baseInput(), [], {}, history);
+    writePreferenceTxn(vault, baseInput(), [], { platformDirsEnv: processDirsEnv() }, history);
     writePreferenceTxn(
       vault,
       baseInput({ principle: "always write tests first in code" }),
       [],
-      { overwrite: true },
+      { platformDirsEnv: processDirsEnv(), overwrite: true },
       history,
     );
     const entries = readEditHistory(vault, "test-rule");
@@ -75,14 +76,20 @@ describe("writePreferenceTxn edit-history", () => {
   });
 
   test("a no-op rewrite appends nothing new", () => {
-    writePreferenceTxn(vault, baseInput(), [], {}, history);
+    writePreferenceTxn(vault, baseInput(), [], { platformDirsEnv: processDirsEnv() }, history);
     const before = readEditHistory(vault, "test-rule").length;
-    writePreferenceTxn(vault, baseInput(), [], { overwrite: true }, history);
+    writePreferenceTxn(
+      vault,
+      baseInput(),
+      [],
+      { platformDirsEnv: processDirsEnv(), overwrite: true },
+      history,
+    );
     expect(readEditHistory(vault, "test-rule").length).toBe(before);
   });
 
   test("omitting the history option creates no sidecar", () => {
-    writePreferenceTxn(vault, baseInput(), [], {});
+    writePreferenceTxn(vault, baseInput(), [], { platformDirsEnv: processDirsEnv() });
     expect(existsSync(preferenceHistoryPath(vault, "test-rule"))).toBe(false);
   });
 });

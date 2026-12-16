@@ -10,6 +10,7 @@
  * so a mark found in an answer names the lane and the entry it came from.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { join } from "node:path";
 
 import { openDecision } from "../../src/core/brain/decisions/open-store.ts";
@@ -100,6 +101,7 @@ export const WRITERS: ReadonlyArray<WriterRow> = [
         agent: AGENT,
         now: NOW,
         body: `zqwent${k}body notes${region(hidden)}\n`,
+        platformDirsEnv: processDirsEnv(),
       });
       const marks = [
         { field: "title", mark: `Zqwent${k}name` },

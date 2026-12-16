@@ -9,6 +9,7 @@
  * reach is the control.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
@@ -117,6 +118,7 @@ describe("private-partition lane entries are withheld below local reach: the rea
         agent: AGENT,
         now: NOW,
         body: `${name.toLowerCase()} notes\n`,
+        platformDirsEnv: processDirsEnv(),
       });
     entity("Zqentraised Person");
     entity("Zqentkept Person");

@@ -22,6 +22,7 @@
  */
 
 import { statSync } from "node:fs";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   resolveAgentName,
   resolveSessionCaptureRoles,
@@ -165,6 +166,7 @@ export async function cmdBrainImportSession(argv: string[]): Promise<number> {
     agent,
     configPath: config ?? defaultConfigPath(),
     env: process.env,
+    platformDirsEnv: processDirsEnv(),
     ...(format ? { format } : {}),
     ...(since ? { since } : {}),
     dryRun,
@@ -368,6 +370,7 @@ async function sweep(req: SweepRequest): Promise<number> {
     let mining: SessionMiningCensus | { readonly error: string };
     try {
       mining = buildMiningCensus(req.vault, {
+        platformDirsEnv: processDirsEnv(),
         safeguard: createSafeguard({
           operation: OPERATION.sessions,
           timeoutMs: resolveSafeguardTimeoutMs(
@@ -473,6 +476,7 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
   try {
     turnIndex = buildSessionTurnIndex(req.vault);
     census = buildMiningCensus(req.vault, {
+      platformDirsEnv: processDirsEnv(),
       safeguard: createSafeguard({
         operation: OPERATION.sessions,
         timeoutMs: resolveSafeguardTimeoutMs(
@@ -487,7 +491,7 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
     return fail(`session mining census failed: ${(exc as Error).message ?? exc}`);
   }
 
-  const boundary = buildCaptureBoundary(req.vault);
+  const boundary = buildCaptureBoundary(req.vault, { platformDirsEnv: processDirsEnv() });
   const candidates: BacklogCandidate[] = [];
   const miningSteps: Array<{
     readonly sessionId: string;

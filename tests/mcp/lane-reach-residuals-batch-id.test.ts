@@ -15,6 +15,7 @@
  * control of each case.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -74,7 +75,13 @@ function rawRecords(e: LaneEnv): string {
 
 /** A shared entity of `name` in `concept`, holding its slug's base id. */
 function held(e: LaneEnv, name: string): string {
-  const res = upsertEntity(e.vault, { category: "concept", name, agent: AGENT, now: NOW });
+  const res = upsertEntity(e.vault, {
+    category: "concept",
+    name,
+    agent: AGENT,
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+  });
   expect(laneEntryInPrivate(e.vault, res.entity.path)).toBe(false);
   return res.entity.id;
 }
@@ -84,7 +91,13 @@ function predicted(e: LaneEnv, names: ReadonlyArray<string>): string[] {
   return withPrivateWithheld(true, () =>
     assertUpsertsAtReach(
       e.vault,
-      names.map((name) => ({ category: "concept", name, agent: AGENT, now: NOW })),
+      names.map((name) => ({
+        platformDirsEnv: processDirsEnv(),
+        category: "concept",
+        name,
+        agent: AGENT,
+        now: NOW,
+      })),
     ),
   ).map((path) => basename(path, ".md"));
 }
@@ -93,7 +106,13 @@ function predicted(e: LaneEnv, names: ReadonlyArray<string>): string[] {
 function written(e: LaneEnv, names: ReadonlyArray<string>): string[] {
   return names.map(
     (name) =>
-      upsertEntity(e.vault, { category: "concept", name, agent: AGENT, now: NOW }).entity.id,
+      upsertEntity(e.vault, {
+        category: "concept",
+        name,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      }).entity.id,
   );
 }
 

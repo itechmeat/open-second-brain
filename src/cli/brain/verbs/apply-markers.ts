@@ -15,6 +15,7 @@
  * consumption over that list. Clock resolved at the CLI boundary.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   applyMarkerWritebacks,
   MarkerWritebackGuardrailError,
@@ -85,7 +86,7 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     // / walk failure exits through the same operational-error path as an
     // engine failure, instead of escaping the verb's clean handling.
     const explicitPaths = (flags["path"] as string[] | undefined) ?? [];
-    const roots = resolveNoteRoots(vault, explicitPaths);
+    const roots = resolveNoteRoots(vault, processDirsEnv(), explicitPaths);
     const rules = buildNoteWalkRules(vault);
     const files: string[] = [];
     for (const file of walkMarkdownFiles(vault, roots, rules, {
@@ -93,7 +94,13 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     })) {
       files.push(file.relPath);
     }
-    report = await applyMarkerWritebacks(vault, { files, apply, agent, now: new Date() });
+    report = await applyMarkerWritebacks(vault, {
+      files,
+      apply,
+      agent,
+      now: new Date(),
+      platformDirsEnv: processDirsEnv(),
+    });
   } catch (err) {
     // Operational/runtime failure. Under --json emit the repo's { ok: false }
     // failure envelope (matching sibling verbs such as attr / tiers) while

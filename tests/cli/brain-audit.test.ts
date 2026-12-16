@@ -8,6 +8,7 @@
  * its own unit coverage.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,16 +46,20 @@ async function bootstrap(): Promise<void> {
 }
 
 function makePref(slug: string): void {
-  writePreference(vault, {
-    slug,
-    topic: "commits",
-    principle: `Principle for ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: "commits",
+      principle: `Principle for ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("o2b brain audit", () => {

@@ -26,6 +26,7 @@
  *     step's key order is unchanged.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -231,6 +232,7 @@ beforeEach(() => {
     agent: "test",
     now: NOW,
     body: "Ada Lovelace designed an early programming method.",
+    platformDirsEnv: processDirsEnv(),
   });
 });
 

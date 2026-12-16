@@ -346,7 +346,7 @@ import {
   DANGLING_SCAN,
   DANGLING_SCANS,
   isDanglingScan,
-} from "../../../src/core/brain/notes/scaffold-stub.ts";
+} from "../../../src/core/search/dangling-targets.ts";
 import {
   isStubScaffoldAction,
   STUB_SCAFFOLD_ACTION,

@@ -5,6 +5,7 @@
  */
 
 import { resolveAgentName } from "../../../core/config.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   archiveEntity,
   getEntity,
@@ -114,6 +115,7 @@ function entitySet(argv: string[]): number {
   const confidence = normalizeFlagString(flags["confidence"]);
   try {
     const out = upsertEntity(vault, {
+      platformDirsEnv: processDirsEnv(),
       category: positional[0]!,
       name: positional[1]!,
       aliases: (flags["alias"] as string[] | undefined) ?? [],
@@ -240,6 +242,7 @@ function entityPrune(argv: string[]): number {
   const includeAdvisory = flags["include-advisory"] === true;
   try {
     const result = pruneEntityLabels(vault, {
+      platformDirsEnv: processDirsEnv(),
       confirm,
       includeAdvisory,
       now: new Date(),

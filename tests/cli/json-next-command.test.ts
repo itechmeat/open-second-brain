@@ -19,6 +19,7 @@
  * one looks like success.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,16 +94,20 @@ describe("each JSON payload carries the exit its human twin prints", () => {
     ]);
     expect(empty[NEXT_COMMAND_KEY]).toBe(commandFor("brain-empty"));
 
-    writeSignal(vault, {
-      topic: "recorded",
-      signal: "positive",
-      agent: "claude",
-      principle: "Recorded.",
-      created_at: "2026-05-20T10:00:00Z",
-      date: "2026-05-20",
-      slug: "recorded-1",
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "recorded",
+        signal: "positive",
+        agent: "claude",
+        principle: "Recorded.",
+        created_at: "2026-05-20T10:00:00Z",
+        date: "2026-05-20",
+        slug: "recorded-1",
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const full = await payload([
       "brain",
       "init",

@@ -9,6 +9,7 @@
  * reads the copy its removal kept in the device-local legacy archive once
  * and stores it.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -66,7 +67,7 @@ test("the migration carries the vault map into the operator's setting", () => {
 
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
-  const map = loadVaultMap(vault);
+  const map = loadVaultMap(vault, processDirsEnv());
   expect(map["inbox"]).toBe("00 Inbox");
   expect(map["projects"]).toBe("10 Projects");
   expect(map["areas"]).toBe("areas");
@@ -85,13 +86,13 @@ test("a machine that switched before reads the archived vault map once and store
   expect(marker).not.toBeNull();
   expect(readFileSync(join(marker!.archive, "Brain", "_vault-map.yaml"), "utf8")).toBe(MAP);
 
-  expect(loadVaultMap(vault)["inbox"]).toBe("00 Inbox");
+  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("00 Inbox");
   const stored = settingRecords(bench);
   expect(stored).toHaveLength(1);
   expect(stored[0]!.body["value"]).toBe(MAP);
   // Read once: the setting answers from now on, even with the archive gone.
   rmSync(marker!.archive, { recursive: true, force: true });
-  expect(loadVaultMap(vault)["projects"]).toBe("10 Projects");
+  expect(loadVaultMap(vault, processDirsEnv())["projects"]).toBe("10 Projects");
   expect(settingRecords(bench)).toHaveLength(1);
 });
 
@@ -101,7 +102,7 @@ test("an operator's unset of the carried-over vault map is not undone by the arc
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
-  expect(loadVaultMap(vault)["inbox"]).toBe("00 Inbox");
+  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("00 Inbox");
   expect(settingRecords(bench)).toHaveLength(1);
 
   // The operator unsets it to go back to the built-in folder names. The
@@ -111,8 +112,8 @@ test("an operator's unset of the carried-over vault map is not undone by the arc
     { forgetDreamOwnerCheck: () => {}, vault, authority: "human", agent: "operator" },
     VAULT_MAP_SETTING,
   );
-  expect(loadVaultMap(vault)["inbox"]).toBe("inbox");
-  expect(loadVaultMap(vault)["projects"]).toBe("projects");
+  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv())["projects"]).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(1);
 });
 
@@ -143,14 +144,14 @@ test("the archived vault map is not carried over while a settings shard cannot b
     authority: "human",
     key: VAULT_MAP_SETTING,
   });
-  expect(loadVaultMap(vault)["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
   expect(settingRecords(bench)).toHaveLength(1);
 
   // The peer's shard goes missing: the operator's unset is unseen, so the
   // archive is no proof that no record exists. Nothing is written.
   rmSync(shard);
-  expect(loadVaultMap(vault)["inbox"]).toBe("inbox");
-  expect(loadVaultMap(vault)["projects"]).toBe("projects");
+  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv())["projects"]).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(0);
 });
 
@@ -172,7 +173,7 @@ test("the archived vault map is not carried over while a settings record waits f
     body: { authority: "human", key: VAULT_MAP_SETTING, note: "x".repeat(STORE_LINE_CAP_BYTES) },
   });
   rmSync(blobPath(join(storeRoot, "shared"), record.sum), { force: true });
-  expect(loadVaultMap(vault)["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
   expect(settingRecords(bench)).toHaveLength(0);
 });
 
@@ -209,7 +210,7 @@ test("a carry-over refused because the operator set the map meanwhile answers th
   }));
   let inbox: string | undefined;
   try {
-    inbox = loadVaultMap(vault)["inbox"];
+    inbox = loadVaultMap(vault, processDirsEnv())["inbox"];
   } finally {
     mock.module("../../../src/core/brain/policy/settings-write.ts", () => realSettingsWrite);
   }

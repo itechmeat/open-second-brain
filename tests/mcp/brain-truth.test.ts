@@ -4,6 +4,7 @@
  * exact-match quantities, report cross-agent collisions.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -580,6 +581,7 @@ function seedRegistry(): void {
     aliases: ["Alice"],
     agent: "claude",
     now: new Date("2026-06-01T00:00:00Z"),
+    platformDirsEnv: processDirsEnv(),
   });
   upsertEntity(vault, {
     category: "projects",
@@ -587,6 +589,7 @@ function seedRegistry(): void {
     aliases: ["Atlas"],
     agent: "claude",
     now: new Date("2026-06-01T00:00:00Z"),
+    platformDirsEnv: processDirsEnv(),
   });
 }
 

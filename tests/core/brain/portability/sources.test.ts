@@ -6,6 +6,7 @@
  * active/processed and distinct-topic counts. Deterministic ordering.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,16 +40,20 @@ function sig(opts: {
   date: string;
   source_type?: "live" | "inline" | "session";
 }): string {
-  const r = writeSignal(vault, {
-    topic: opts.topic,
-    signal: "positive",
-    agent: opts.agent,
-    principle: `Rule for ${opts.topic}`,
-    created_at: `${opts.date}T10:00:00Z`,
-    date: opts.date,
-    slug: opts.slug,
-    ...(opts.source_type ? { source_type: opts.source_type } : {}),
-  });
+  const r = writeSignal(
+    vault,
+    {
+      topic: opts.topic,
+      signal: "positive",
+      agent: opts.agent,
+      principle: `Rule for ${opts.topic}`,
+      created_at: `${opts.date}T10:00:00Z`,
+      date: opts.date,
+      slug: opts.slug,
+      ...(opts.source_type ? { source_type: opts.source_type } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return r.path;
 }
 

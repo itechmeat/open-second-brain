@@ -1,5 +1,3 @@
-{"rule":"C2","file":"src/core/brain/entities/label-hygiene.ts","count":1}
-{"rule":"C2","file":"src/core/brain/entities/semantic-dedup.ts","count":1}
 {"rule":"D1","file":"src/core/brain/entities/page-merge.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"R4","file":"src/core/brain/entities/index-builder.ts","target":"src/core/fs-stamp.ts"}
 {"rule":"R4","file":"src/core/brain/entities/lexicon.ts","target":"src/core/brain/time.ts"}

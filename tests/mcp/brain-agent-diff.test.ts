@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -70,33 +71,45 @@ async function call(server: MCPServer, name: string, args: Record<string, unknow
 }
 
 function seedVault(): void {
-  writeSignal(vault, {
-    topic: "shared-topic",
-    signal: "positive",
-    agent: "claude",
-    principle: "Both agents know this topic.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "shared-claude",
-  });
-  writeSignal(vault, {
-    topic: "shared-topic",
-    signal: "positive",
-    agent: "codex",
-    principle: "Codex also knows this topic.",
-    created_at: "2026-05-21T10:00:00Z",
-    date: "2026-05-21",
-    slug: "shared-codex",
-  });
-  writeSignal(vault, {
-    topic: "codex-only",
-    signal: "negative",
-    agent: "codex",
-    principle: "Do not hardcode agent pairs.",
-    created_at: "2026-05-22T10:00:00Z",
-    date: "2026-05-22",
-    slug: "codex-only",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "shared-topic",
+      signal: "positive",
+      agent: "claude",
+      principle: "Both agents know this topic.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "shared-claude",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    vault,
+    {
+      topic: "shared-topic",
+      signal: "positive",
+      agent: "codex",
+      principle: "Codex also knows this topic.",
+      created_at: "2026-05-21T10:00:00Z",
+      date: "2026-05-21",
+      slug: "shared-codex",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    vault,
+    {
+      topic: "codex-only",
+      signal: "negative",
+      agent: "codex",
+      principle: "Do not hardcode agent pairs.",
+      created_at: "2026-05-22T10:00:00Z",
+      date: "2026-05-22",
+      slug: "codex-only",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("brain_agent_diff", () => {

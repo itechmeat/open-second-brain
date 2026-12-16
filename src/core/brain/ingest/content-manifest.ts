@@ -50,6 +50,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -223,7 +224,7 @@ export function manifestPath(vault: string): string {
  * another purpose records the same digest {@link hashFile} would.
  */
 export function hashBytes(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
+  return sha256Hex(bytes);
 }
 
 /**

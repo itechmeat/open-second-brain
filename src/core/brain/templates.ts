@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { noVaultRoot } from "../platform-dirs.ts";
+import { isNoVaultPath } from "./no-vault.ts";
 import { escapeRegex } from "../strings.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "./manifest.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./policy.ts";
@@ -231,7 +231,7 @@ export function describeManualRevisionAhead(path: string, aheadRevision: number)
  * if the vault path has no usable basename, or is the no-vault stand-in.
  */
 export function vaultDisplayName(vault: string): string {
-  if (vault === noVaultRoot()) return "Second Brain";
+  if (isNoVaultPath(vault)) return "Second Brain";
   const parts = vault.split(/[\\/]/).filter((p) => p.length > 0);
   const last = parts.length > 0 ? parts[parts.length - 1]! : "";
   return last !== "" ? last : "Second Brain";

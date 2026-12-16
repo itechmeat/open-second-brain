@@ -186,6 +186,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   try {
     result = await applyHygienePlan(vault, plan, {
       dryRun: Boolean(flags["dry-run"]),
+      platformDirsEnv: processDirsEnv(),
       agent: resolveBrainAgent(flags, config),
       now: new Date(),
       resolveDeviceId,

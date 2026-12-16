@@ -25,6 +25,7 @@
 import { forgetDreamOwnerCheck } from "../src/core/brain/dream-trigger/forget.ts";
 import { setSystemTime } from "bun:test";
 import { createHash } from "node:crypto";
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -263,15 +264,19 @@ async function scenario(
   const now = new Date();
   const vault = places.vault;
   const configPath = places.config;
-  const signal = writeSignal(vault, {
-    topic: "tests-first",
-    signal: "positive",
-    agent: GOLDEN_AGENT,
-    principle: "Write the failing test first.",
-    created_at: now.toISOString(),
-    date: now.toISOString().slice(0, 10),
-    slug: "tests-first",
-  });
+  const signal = writeSignal(
+    vault,
+    {
+      topic: "tests-first",
+      signal: "positive",
+      agent: GOLDEN_AGENT,
+      principle: "Write the failing test first.",
+      created_at: now.toISOString(),
+      date: now.toISOString().slice(0, 10),
+      slug: "tests-first",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   writePreference(
     vault,
     {
@@ -285,9 +290,10 @@ async function scenario(
       evidenced_by: [`[[${signal.id}]]`],
       confidence_value: 0,
     },
-    { overwrite: false, configPath },
+    { overwrite: false, configPath, platformDirsEnv: processDirsEnv() },
   );
   appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
     vault,
     text: "The release notes were drafted.",
     agent: GOLDEN_AGENT,

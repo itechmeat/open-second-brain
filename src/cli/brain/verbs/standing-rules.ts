@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
+
 import { isHarnessId } from "../../../core/brain/scoped-rules.ts";
 import {
   clearOperatorRules,
@@ -82,7 +84,7 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
   const vault = laneVaultRoot(configured);
   try {
     if (sub === "show") {
-      const text = readOperatorRules(vault, target);
+      const text = readOperatorRules(vault, target, processDirsEnv());
       if (json) okJson({ present: text !== null, text: text ?? "" });
       else if (text === null) ok("no standing rules");
       else process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
@@ -101,7 +103,7 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
       return 0;
     }
     if (sub === "clear") {
-      const removed = clearOperatorRules(vault, target);
+      const removed = clearOperatorRules(vault, target, processDirsEnv());
       if (json) okJson({ cleared: removed });
       else ok(removed ? `standing rules cleared (${describe(target)})` : "no standing rules");
       return 0;

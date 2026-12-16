@@ -15,6 +15,7 @@
  * re-anchor must preserve.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -112,6 +113,7 @@ function registerAda(): string {
     aliases: ["Ada"],
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
 }
 
@@ -531,6 +533,7 @@ test("a name two canonical entities claim anchors nowhere and is reported", () =
     name: "Ada Lovelace",
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
   expect(second).not.toBe(first);
   const result = intake([item({ counterparties: ["Ada Lovelace"] })]);
@@ -558,6 +561,7 @@ test("a private entity does not block a readable entity naming the same counterp
     name: "Ada Lovelace",
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
   const result = intake([item({ counterparties: ["Ada Lovelace"] })], {
     readable: (rel) => rel !== privateRel,
@@ -654,6 +658,7 @@ test("a stale stored edge is reported even when the same post anchors a new name
     name: "Grace Hopper",
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
   intake([item({ counterparties: ["Ada Lovelace", "Grace Hopper"] })]);
   const stored = showPledge(vault, { slug: "send-ada-the-migration-recap" });
@@ -664,6 +669,7 @@ test("a stale stored edge is reported even when the same post anchors a new name
     name: "Boris Karloff",
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   const again = intake([item({ counterparties: ["Ada Lovelace", "Boris Karloff"] })]);
   // The staleness comes from the stored edge versus the readable canonical

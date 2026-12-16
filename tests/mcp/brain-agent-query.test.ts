@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,25 +72,33 @@ async function call(server: MCPServer, name: string, args: Record<string, unknow
 }
 
 function seedVault(): void {
-  const sig = writeSignal(vault, {
-    topic: "agent-query",
-    signal: "positive",
-    agent: "claude",
-    principle: "Keep agent provenance queryable.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "agent-query",
-  });
-  writePreference(vault, {
-    slug: "agent-query",
-    topic: "agent-query",
-    principle: "Keep agent provenance queryable.",
-    created_at: "2026-05-22T10:00:00Z",
-    unconfirmed_until: "2026-06-05T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [`[[${sig.id}]]`],
-    confirmed_at: null,
-  });
+  const sig = writeSignal(
+    vault,
+    {
+      topic: "agent-query",
+      signal: "positive",
+      agent: "claude",
+      principle: "Keep agent provenance queryable.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "agent-query",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writePreference(
+    vault,
+    {
+      slug: "agent-query",
+      topic: "agent-query",
+      principle: "Keep agent provenance queryable.",
+      created_at: "2026-05-22T10:00:00Z",
+      unconfirmed_until: "2026-06-05T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [`[[${sig.id}]]`],
+      confirmed_at: null,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("brain_agent_query", () => {

@@ -54,18 +54,20 @@ async function toolBrainExtractSignals(
     // Absent `items` is the plan phase. An empty array is NOT: it is an
     // answer claiming the session states nothing, and it goes through the
     // validators like any other so the caller gets one contract.
+    const host = processDirsEnv();
     const decisionModel = resolveExtractPrefilterConfig(
       ctx.vault,
       ctx.configPath ?? undefined,
       ctx.protectToOwner,
-      processDirsEnv(),
+      host,
+      host.env,
     );
     // Below local reach a store failure is named without its raised
     // message, which carries the absolute host path.
     const closeHostErrors = contextReach(ctx) !== TRANSPORT_REACH.local;
     if (args["items"] === undefined) {
       const plan = await planExtractSignalsPrefiltered(ctx.vault, session, {
-        platformDirsEnv: processDirsEnv(),
+        platformDirsEnv: host,
         protectToOwner: restrictToOwner,
         now: new Date(),
         decisionModel,
@@ -146,6 +148,7 @@ async function toolBrainExtractSignals(
         agent,
         configPath: ctx.configPath ?? defaultConfigPath(),
         env: callerEnv(),
+        platformDirsEnv: host,
         now,
         dedup: await loadDedupIndex(ctx.vault),
         // The answered plan's surveyed hash, when the caller echoes it: a

@@ -20,6 +20,7 @@
  * the local control proves the withheld items are there to count.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -100,22 +101,26 @@ function page(index: number, reserved: boolean): string {
 
 /** A confirmed preference citing {@link CLOSED_STATE}, written before it closed. */
 function consumer(vault: string, slug: string, principle: string, reserved: boolean): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    // Principles that share no word, so no concept gap rides along.
-    principle,
-    created_at: "2025-05-01T00:00:00Z",
-    unconfirmed_until: "2025-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2025-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2025-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      // Principles that share no word, so no concept gap rides along.
+      principle,
+      created_at: "2025-05-01T00:00:00Z",
+      unconfirmed_until: "2025-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2025-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2025-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
   appendFileSync(path, `\nSee [[${CLOSED_STATE}]].\n`);
   if (reserved) {

@@ -6,6 +6,7 @@
  * byte-identical to pre-suite.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,17 +29,21 @@ const RAW =
   "Tail after a long blank run.";
 
 function write(rawCodec: boolean): string {
-  return writeSignal(vault, {
-    topic: "obs",
-    signal: "positive",
-    agent: "claude",
-    principle: "capture the observation",
-    created_at: "2026-05-29T10:00:00Z",
-    date: "2026-05-29",
-    slug: "obs",
-    raw: RAW,
-    ...(rawCodec ? { rawCodec: true } : {}),
-  }).path;
+  return writeSignal(
+    vault,
+    {
+      topic: "obs",
+      signal: "positive",
+      agent: "claude",
+      principle: "capture the observation",
+      created_at: "2026-05-29T10:00:00Z",
+      date: "2026-05-29",
+      slug: "obs",
+      raw: RAW,
+      ...(rawCodec ? { rawCodec: true } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
 }
 
 describe("signal raw codec", () => {

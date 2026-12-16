@@ -84,6 +84,9 @@ const READ_MODEL_READERS: Readonly<Record<string, string>> = Object.freeze({
  * a per-reader judgement and a separate task.
  */
 const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
+  "src/core/brain/continuity/session-turns.ts":
+    "reads the WHOLE store for `session_turn` / `session_summary_node` to build " +
+    "the session turn index that session recall and session mining share.",
   "src/core/brain/context-pack-evidence.ts":
     "reads `context_pack_evidence` for the kernel-recomputed evidence ledger.",
   "src/core/brain/dead-weight.ts":
@@ -105,6 +108,9 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
     "and the count never depends on any record's content.",
   "src/core/brain/gate-telemetry.ts": "reads `gate_telemetry` for recall-gate summaries.",
   "src/core/brain/generation-reports.ts": "reads `generation_report` for list, summary and show.",
+  "src/core/brain/hygiene/session-recall-search.ts":
+    "reads the WHOLE store for `session_turn` / `session_summary_node` to run " +
+    "the session recall keyword search outside the host-owned recall module.",
   "src/core/brain/idea-lineage.ts":
     "reads the WHOLE store to build id / turn-id / session-turn indexes.",
   "src/core/brain/link-graph/session-refs.ts":
@@ -182,7 +188,12 @@ const READ_MODEL_READER_COUNT = 5;
 // 29 -> 30: the delivery-trust wave registers the receipt-content drift
 // doctor check (`doctor/receipt-content-drift-check.ts`), which reads the
 // newest receipt month through the raw store door to re-hash its items.
-const DIRECT_STORE_READER_COUNT = 30;
+// 30 -> 31: the session turn index moves out of session recall into
+// `continuity/session-turns.ts` so session mining reads it without session
+// recall; session recall keeps its own direct reads.
+// 31 -> 32: the session recall keyword search moves out of session recall into
+// `hygiene/session-recall-search.ts`, which reads the same continuity rows.
+const DIRECT_STORE_READER_COUNT = 32;
 
 /** A file the classifier must see, and that `grep` alone does not. */
 

@@ -35,16 +35,20 @@ beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-ceiling-coop-"));
   bootstrapBrain(vault);
   for (let i = 0; i < 40; i++) {
-    writeSignal(vault, {
-      topic: `history-${i}`,
-      signal: "positive",
-      agent: "claude",
-      principle: `Historical principle ${i}`,
-      created_at: "2026-05-01T10:00:00Z",
-      date: "2026-05-01",
-      slug: `history-${i}`,
-      dedup_hash: `h-${i}`,
-    });
+    writeSignal(
+      vault,
+      {
+        topic: `history-${i}`,
+        signal: "positive",
+        agent: "claude",
+        principle: `Historical principle ${i}`,
+        created_at: "2026-05-01T10:00:00Z",
+        date: "2026-05-01",
+        slug: `history-${i}`,
+        dedup_hash: `h-${i}`,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 });
 

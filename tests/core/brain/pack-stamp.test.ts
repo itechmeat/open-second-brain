@@ -17,10 +17,9 @@ import { packContext } from "../../../src/core/brain/context-pack.ts";
 import {
   CORPUS_GENERATION_UNREADABLE,
   PACK_STAMP_FIELD,
-  buildPackStamp,
   packStampRefusal,
-  packStampTokens,
 } from "../../../src/core/brain/pack-stamp.ts";
+import { buildPackStamp, packStampTokens } from "../../../src/core/search/pack-stamp.ts";
 import { PACK_VALIDITY_SECONDS_DEFAULT } from "../../../src/core/brain/policy.ts";
 import { compareStamps, formatStampMismatch } from "../../../src/core/integrity/stamp.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
