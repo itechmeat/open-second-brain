@@ -93,6 +93,7 @@ export function updateStoreMigration(
     // Every other way the worker answers for itself, with the same state
     // read again under its claim.
     const run = runAutoStoreMigration(vault, {
+      host: opts.host,
       ...configOpts,
       asker: "update",
       ...(opts.progress !== undefined ? { progress: opts.progress } : {}),

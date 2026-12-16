@@ -276,9 +276,11 @@ interface Attempt {
 }
 
 /**
- * One automatic migration attempt for `vault`. Never throws: it runs
- * where nothing is left to catch (a detached worker with its streams
- * ignored), and every way it can end is an outcome.
+ * One automatic migration attempt for `vault`. Without its host record it
+ * refuses with `StoreMigrationHostMissingError` before reading or writing
+ * anything; with it, it never throws: it runs where nothing is left to
+ * catch (a detached worker with its streams ignored), and every way it can
+ * end is an outcome.
  */
 export function runAutoStoreMigration(
   vault: string,
