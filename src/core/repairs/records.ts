@@ -33,7 +33,6 @@
  * invisible to an older reader, never misread.
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
 import {
   CONTENT_QUARANTINE_KIND,
   PRODUCT_AUTHORITY,
