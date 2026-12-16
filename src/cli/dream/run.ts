@@ -429,6 +429,7 @@ async function runOnePass(
       : await prepareClosedQuestions(vault, {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
+          boardHost: BOARD_HOST,
           o2bCommand,
           ...configOpt,
           background: true,

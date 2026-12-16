@@ -421,6 +421,7 @@ export async function toolBrainDream(
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
+    boardHost: BOARD_HOST,
     o2bCommand,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     ...(nowDate ? { runAt: nowDate } : {}),

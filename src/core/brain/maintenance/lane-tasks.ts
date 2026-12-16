@@ -163,6 +163,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
               : await prepareClosedQuestions(vault, {
                   protectToOwner: opts.protectToOwner,
                   platformDirsEnv: opts.platformDirsEnv,
+                  boardHost: opts.dreamHost.boardHost,
                   o2bCommand: opts.o2bCommand,
                   ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
                   runAt: now,

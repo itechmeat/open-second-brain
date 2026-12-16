@@ -632,6 +632,7 @@ async function brainDream(argv: string[]): Promise<number> {
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    boardHost: BOARD_HOST,
     o2bCommand,
     ...(config !== undefined ? { configPath: config } : {}),
     ...(now !== null ? { runAt: now } : {}),
