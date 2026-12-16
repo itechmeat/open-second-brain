@@ -1,4 +1,5 @@
-import type { InstallTargetId } from "../runtime/host-facts.ts";
+import { PLUGIN_HOST_ID, type SetupHostId } from "../paths/index.ts";
+export type { SetupHostId } from "../paths/index.ts";
 
 export interface PluginHostKind {
   readonly kind: "plugin";
@@ -7,8 +8,6 @@ export interface PluginHostKind {
 }
 
 export type HostKind = { readonly kind: "adapter" } | PluginHostKind | { readonly kind: "print" };
-
-export type SetupHostId = InstallTargetId | "claude-code" | "hermes" | "openclaw" | "zcode";
 
 const pluginStep = (host: string, guide: string): PluginHostKind => ({
   kind: "plugin",
@@ -27,8 +26,8 @@ export const HOST_KINDS: Readonly<Record<SetupHostId, HostKind>> = Object.freeze
   kiro: { kind: "adapter" },
   opencode: { kind: "adapter" },
   pi: { kind: "adapter" },
-  "claude-code": pluginStep("Claude Code", "install/claudecode.md"),
-  hermes: pluginStep("Hermes", "install/hermes.md"),
-  openclaw: pluginStep("OpenClaw", "install/openclaw.md"),
-  zcode: pluginStep("ZCode", "install/zcode.md"),
+  [PLUGIN_HOST_ID.claudeCode]: pluginStep("Claude Code", "install/claudecode.md"),
+  [PLUGIN_HOST_ID.hermes]: pluginStep("Hermes", "install/hermes.md"),
+  [PLUGIN_HOST_ID.openclaw]: pluginStep("OpenClaw", "install/openclaw.md"),
+  [PLUGIN_HOST_ID.zcode]: pluginStep("ZCode", "install/zcode.md"),
 });

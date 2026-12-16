@@ -13,8 +13,8 @@ import { join } from "node:path";
 import { renderStandingBlock } from "../../../hooks/lib/standing-block.ts";
 import { readScopedRules } from "../../../src/core/brain/scoped-rules.ts";
 import { readStandingRules } from "../../../src/core/brain/standing-rules.ts";
-import { removeLegacy } from "../../../src/core/store-migration/outcome.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
   makeMigrationBench,

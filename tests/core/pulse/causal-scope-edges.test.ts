@@ -47,6 +47,7 @@ import {
   transitionRec,
 } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 
@@ -99,7 +100,7 @@ const caller = {
 /** One write through the agent's tool; its rebuild queues the changes it made. */
 function write(input: PulseWriteInput) {
   const answer = withDeviceId(DEVICE, () =>
-    pulseWrite({ caller, configPath: config }, withChangeText(input)),
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller, configPath: config }, withChangeText(input)),
   );
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
   return answer;
@@ -205,7 +206,7 @@ function machineOf(device: string, records: ReadonlyArray<StoreRecord>) {
   const cfg = join(dirname(s.root), "config.yaml");
   writeFileSync(cfg, "agent_name: owner-agent\n");
   const refresh = (now: number): PulseChanges =>
-    refreshPulse(h, { now: () => now, configPath: cfg }).changes;
+    refreshPulse(h, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: cfg }).changes;
   putRecords(m, records);
   return { m, handle: h, refresh };
 }
@@ -561,7 +562,7 @@ async function sendLegacy(changes: ReadonlyArray<Record<string, unknown>>): Prom
 /** The board of the queue cases: pine with three items, and the snapshot built over them. */
 function legacyBoard(records: ReadonlyArray<StoreRecord>): void {
   putRecords({ root: store.root, device: DEVICE }, [...projects(), ...records]);
-  refreshPulse(handle, { now: () => T0 + DAY, configPath: config });
+  refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => T0 + DAY, configPath: config });
 }
 
 /** `m` minutes after T0, as an ISO instant. */

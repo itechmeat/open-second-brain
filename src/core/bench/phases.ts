@@ -28,6 +28,7 @@ import {
   type RecallInjectDecision,
 } from "../brain/recall-inject.ts";
 import { resolveSearchConfig, search } from "../search/index.ts";
+import type { ReindexStartInput } from "../search/types.ts";
 import type { SearchLaneTiming } from "../search/index.ts";
 import { evaluateSurfacingGate } from "../search/surfacing-gate.ts";
 import {
@@ -144,6 +145,11 @@ export interface BenchRunOptions {
    */
   readonly sample?: BenchSampleRequest;
   readonly now?: Date;
+  /**
+   * The reindex-start input entry code supplies, handed on to every
+   * search of the run ({@link SearchOptions.backgroundBuild}).
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 /** Raw per-question record persisted by the retrieve phase. */
@@ -359,7 +365,12 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
         "utf8",
       );
     } else {
-      await search(config, { query: "warmup", limit: 1, transportReach: BENCH_REACH });
+      await search(config, {
+        query: "warmup",
+        limit: 1,
+        transportReach: BENCH_REACH,
+        ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+      });
     }
     checkpoint = completeBenchPhase(run.runDir, checkpoint, "index");
   }
@@ -381,6 +392,7 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
         question,
         pinnedKnobs,
         opts.recallFloor,
+        opts.backgroundBuild,
       );
       atomicWriteFileSync(
         join(benchResultsDir(run.runDir), `${question.id}.json`),
@@ -486,6 +498,7 @@ async function retrieveQuestion(
   question: BenchQuestion,
   pinnedKnobs: BenchPinnedKnobs,
   recallFloor?: number,
+  backgroundBuild?: ReindexStartInput,
 ): Promise<RetrievedQuestion> {
   const startedAt = Date.now();
   if (RETRIEVAL_CATEGORIES.has(question.category)) {
@@ -498,6 +511,7 @@ async function retrieveQuestion(
       query: question.query ?? "",
       limit: question.top_k ?? 5,
       transportReach: BENCH_REACH,
+      ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
       laneTiming: (timing) => {
         laneTiming = timing;
       },
@@ -557,7 +571,7 @@ async function retrieveQuestion(
     // gate calibration; absent keeps the shipped default.
     const decision = await decideRecallInject(
       question.prompt ?? "",
-      benchRecallRetriever(config, question.top_k ?? RECALL_INJECT_MAX_NOTES),
+      benchRecallRetriever(config, question.top_k ?? RECALL_INJECT_MAX_NOTES, backgroundBuild),
       recallFloor === undefined ? {} : { confidenceFloor: recallFloor },
     );
     // An abstain injects nothing, and zero is the honest cost of nothing -

@@ -1,7 +1,7 @@
 /**
- * The board family's names and predicates. The implementation lives in
- * the rules module (`brain/gates/view-board.ts`); this module re-exports
- * it by name so every importer keeps its path.
+ * The board family's names and owned-path predicate (change task-board,
+ * WP4; design D13). The facts live in the board module, below the view;
+ * this path keeps its exports by name.
  */
 
 export {
@@ -14,6 +14,5 @@ export {
   isBoardNoteName,
   isProjectPageFileName,
   projectPageName,
-  type BoardFamilyChoice,
-  type BoardFamilyNames,
-} from "../brain/gates/view-board.ts";
+} from "../board/board-names.ts";
+export type { BoardFamilyChoice, BoardFamilyNames } from "../board/board-names.ts";

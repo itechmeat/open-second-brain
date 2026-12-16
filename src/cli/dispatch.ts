@@ -1411,13 +1411,17 @@ async function cmdMcp(argv: string[]): Promise<number> {
       if (vaultRefreshStarted) return;
       vaultRefreshStarted = true;
       clearTimeout(vaultRefreshTimer);
-      // The maintenance module is this refresh's alone: loaded when the
-      // refresh first starts, in the same detached, best-effort way. The
-      // promise is kept: a stdio server that ends before its triggers
-      // waits for the hand-off before it returns.
-      vaultRefresh = import("../core/maintenance/ensure-current.ts")
-        .then((maintenance) =>
+      // The maintenance module and the migration host are this refresh's
+      // alone: loaded when the refresh first starts, in the same detached,
+      // best-effort way. The promise is kept: a stdio server that ends
+      // before its triggers waits for the hand-off before it returns.
+      vaultRefresh = Promise.all([
+        import("../core/maintenance/ensure-current.ts"),
+        import("./store-migration-host.ts"),
+      ])
+        .then(([maintenance, host]) =>
           maintenance.ensureVaultCurrent(vault, {
+            storeMigrationHost: host.storeMigrationHost(),
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             background: true,

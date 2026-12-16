@@ -27,7 +27,7 @@ import {
 import { isoSecond } from "../../core/brain/time.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
-import { contextReach } from "../tool-contract.ts";
+import { contextReach, reindexStartInput } from "../tool-contract.ts";
 import { privateWithheld } from "../../core/store/caller-reach.ts";
 import { requestRefView } from "./reach-events.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -137,6 +137,7 @@ export async function toolBrainBenchmark(
     // `hit` / `rank` / `expectedFound` for caller-named paths is an
     // existence oracle over any corpus the caller did not earn.
     transportReach: contextReach(ctx),
+    backgroundBuild: reindexStartInput(),
   });
   try {
     appendMetric(ctx.vault, {
@@ -211,6 +212,7 @@ export async function toolBrainTune(
     // Same reasoning as `brain_benchmark`: the grid is scored with the
     // benchmark, so every cell inherits whatever reach is passed here.
     transportReach: contextReach(ctx),
+    backgroundBuild: reindexStartInput(),
     // Scored at the caller's reach: below local reach the winner is
     // answered and not saved as the machine's tuning.
     persist: !privateWithheld(),

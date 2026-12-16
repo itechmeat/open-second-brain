@@ -23,6 +23,7 @@ import { at, projectRec, raiseRec, ref } from "./fixtures/records.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 describe("proposeLetters", () => {
   test.each([
@@ -182,7 +183,7 @@ const agent = (project: PulseProject): PulseCaller => ({
 function raise(project: PulseProject, summary: string): void {
   const answer = withDeviceId("dev-a", () =>
     pulseWrite(
-      { caller: agent(project) },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent(project) },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );

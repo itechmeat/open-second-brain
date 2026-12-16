@@ -29,7 +29,7 @@ import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/re
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { runMigration } from "../../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../../store-migration/fixtures/migrate.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";

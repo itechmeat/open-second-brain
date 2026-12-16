@@ -14,10 +14,7 @@ import { discoverConfig, resolveVault } from "../../config.ts";
 import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision-model/config.ts";
 import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
 import { mayShareRecord } from "../../decision-model/egress-guard.ts";
-// The topic operations register at module load.
-import "../../topics/decide-operations.ts";
-import "../../board/dream-operations.ts";
-import type { ClosedUse } from "../../topics/decide-operations.ts";
+import type { ClosedUse } from "../../decision-model/topic-operation-vocabulary.ts";
 import { DREAM_QUEUE_COMMAND } from "./constants.ts";
 import { RELEASE_COST_GATE, RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "./decision-executor.ts";
 import {

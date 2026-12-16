@@ -18,12 +18,15 @@ import { foldPulse, readPulseRecords } from "./fold.ts";
 import { planMove, type MovePlan, type MoveTarget } from "./move-plan.ts";
 import { refreshPulse } from "./snapshot.ts";
 import { pokePulseWake } from "./web-wake.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 
 /** Who moves: the owner, from a terminal. */
 export interface PulseMoveContext {
   readonly configPath?: string;
   /** The name stamped on the record. */
   readonly agent: string;
+  /** The view operations the board refresh renders and refreshes the page through. */
+  readonly view: PulseViewOperations;
 }
 
 /** What a move did; nothing is written unless `kind === "moved"`. */
@@ -50,6 +53,7 @@ export function movePulseItem(
   rawTarget: string,
   ctx: PulseMoveContext,
 ): PulseMoveWrite {
+  requirePulseViewOperations(ctx.view, "movePulseItem");
   let locked: PulseMoveWrite;
   try {
     locked = withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () =>
@@ -64,6 +68,7 @@ export function movePulseItem(
   try {
     refreshPulse(store, {
       now: Date.now,
+      view: ctx.view,
       ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
     });
   } catch (err) {

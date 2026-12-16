@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { join } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { scanBrain, scanInboxForArchive } from "../../../../src/core/brain/dream-scan.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import {

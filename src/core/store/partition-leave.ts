@@ -45,6 +45,7 @@ import {
 import { join } from "node:path";
 
 import { clearSessionPaths } from "../board/session-paths.ts";
+import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "./local-lock.ts";
@@ -150,9 +151,16 @@ export function takeBoardHtmlLock(
  * inside `vault` (where no page is ever written) no lock is taken there.
  * The same purge removes the board's index of transcript paths a hook was
  * handed (`board/session-paths.json`) whatever comes of the page.
- * Returns `true` when it removed the page; never throws.
+ * Returns `true` when it removed the page; never throws once its view
+ * target host is given: without one it refuses by name
+ * ({@link ViewTargetHostMissingError}) before anything is read.
  */
-export function purgeLostBoardHtml(root: string, vault: string | null = null): boolean {
+export function purgeLostBoardHtml(
+  root: string,
+  vault: string | null,
+  viewTargets: ViewTargetHost,
+): boolean {
+  const view = requireViewTargetHost(viewTargets, "purgeLostBoardHtml");
   try {
     const found = heldPartitions(root);
     if (found.held.has("private")) return false;
@@ -162,7 +170,7 @@ export function purgeLostBoardHtml(root: string, vault: string | null = null): b
     // page was ever written (session-paths.ts); a writer that still holds
     // its lock keeps it for this pass, and the next pass tries again; never
     // throws.
-    clearSessionPaths({ storeId: found.storeId, storeRoot: root, vault }, { lockWaitMs: 0 });
+    clearSessionPaths({ storeId: found.storeId, storeRoot: root, vault, view }, { lockWaitMs: 0 });
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);
@@ -204,6 +212,8 @@ export interface BoardIndexHome {
  * the point the leave always called it; neither throws.
  */
 export interface BoardDeparture {
+  /** The view target resolution the board's cleanup runs with. */
+  readonly viewTargets: ViewTargetHost;
   /** Remove the board's index of transcript paths: whether none is left. */
   readonly clearSessionPaths: (
     home: BoardIndexHome,
@@ -237,6 +247,12 @@ function assertDepartureOperations(options: {
   }
   if (typeof options.board.clearQuietNoticeDay !== "function") {
     throw new PartitionDepartureMissingError("board.clearQuietNoticeDay");
+  }
+  if (
+    typeof options.board.viewTargets?.configuredViewTargetDir !== "function" ||
+    typeof options.board.viewTargets.resolveViewTargetDir !== "function"
+  ) {
+    throw new PartitionDepartureMissingError("board.viewTargets");
   }
 }
 
@@ -277,7 +293,7 @@ export function leavePartition(options: {
 }): LeavePartitionResult {
   assertDepartureOperations(options);
   const { root, partition } = options;
-  const purged = purgeLostBoardHtml(root, options.vault ?? null);
+  const purged = purgeLostBoardHtml(root, options.vault ?? null, options.board.viewTargets);
   if (partition === "shared") {
     throw new PartitionLeaveRefusal(
       "shared",

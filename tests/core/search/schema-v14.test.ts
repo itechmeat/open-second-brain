@@ -44,6 +44,7 @@ import {
 } from "../../../src/core/search/schema.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const PRE_V14_SCHEMA_VERSION = 13;
 const VEC_AVAILABLE = sqliteVecLoadable();
@@ -424,6 +425,7 @@ describe("the narrowing never excludes a document at the storage bounds (H2)", (
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["source", [longUrl]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(bySource.results.map((r) => r.path)).toEqual(["bounds.md"]);
     const byRefs = await search(cfg, {
@@ -431,6 +433,7 @@ describe("the narrowing never excludes a document at the storage bounds (H2)", (
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["refs", ["r19"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(byRefs.results.map((r) => r.path)).toEqual(["bounds.md"]);
   });

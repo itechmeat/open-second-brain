@@ -7,6 +7,7 @@
  */
 
 import { processDirsEnv } from "../../core/platform-dirs.ts";
+import "../../core/board/dream-operations.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   attachNoteToTopic,

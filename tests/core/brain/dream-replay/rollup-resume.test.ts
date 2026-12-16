@@ -7,7 +7,7 @@
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
 import { DREAM_WORK_EVIDENCE_MAX } from "../../../../src/core/brain/dream-queue/constants.ts";

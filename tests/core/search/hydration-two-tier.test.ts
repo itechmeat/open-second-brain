@@ -29,6 +29,7 @@ import { Store } from "../../../src/core/search/store.ts";
 import { hydrateChunkRefs } from "../../../src/core/search/store/chunks.ts";
 import { Database } from "bun:sqlite";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -130,6 +131,7 @@ describe("the two-tier cut over a live search", () => {
         query: "harmonics",
         limit: 5,
         keywordOnly: true,
+        backgroundBuild: hostReindexStartInput(),
       });
       // The pool tier ran once, over every candidate.
       expect(refsCalls.length).toBe(1);
@@ -158,11 +160,21 @@ describe("the two-tier cut over a live search", () => {
     };
     let reference: SearchOutcome;
     try {
-      reference = await search(cfg, { query: "harmonics", limit: 5, keywordOnly: true });
+      reference = await search(cfg, {
+        query: "harmonics",
+        limit: 5,
+        keywordOnly: true,
+        backgroundBuild: hostReindexStartInput(),
+      });
     } finally {
       Store.prototype.hydrateChunkRefs = originalRefs;
     }
-    const cut = await search(cfg, { query: "harmonics", limit: 5, keywordOnly: true });
+    const cut = await search(cfg, {
+      query: "harmonics",
+      limit: 5,
+      keywordOnly: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(cut.results.length).toBe(reference.results.length);
     expect(cut.results.map((r) => r.path)).toEqual(reference.results.map((r) => r.path));
     for (let i = 0; i < cut.results.length; i++) {
@@ -188,6 +200,7 @@ describe("the two-tier cut over a live search", () => {
       query: "harmonics",
       limit: 5,
       keywordOnly: true,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outcome.results.length).toBeGreaterThan(0);
     for (const r of outcome.results) {

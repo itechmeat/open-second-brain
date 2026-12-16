@@ -31,8 +31,8 @@ import {
   autoMigrationReport,
   AUTO_MIGRATION_STATE,
 } from "../../../src/core/store-migration/auto-report.ts";
-import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runAutoStoreMigration } from "./fixtures/auto-worker.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import {
   dropUnparseable,
   makeMigrationBench,

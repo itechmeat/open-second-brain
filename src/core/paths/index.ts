@@ -24,6 +24,16 @@ export { WRITE_LANE } from "./freeze-lane.ts";
 export type { WriteLane } from "./freeze-lane.ts";
 export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "./harness.ts";
 export type { HarnessId } from "./harness.ts";
+export {
+  INSTALL_TARGET_ID,
+  INSTALL_TARGET_IDS,
+  PLUGIN_HOST_ID,
+  PLUGIN_HOST_IDS,
+  SETUP_HOST_ID,
+  SETUP_HOST_IDS,
+  isInstallTargetId,
+} from "./host-ids.ts";
+export type { InstallTargetId, PluginHostId, SetupHostId } from "./host-ids.ts";
 export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./frontmatter-block.ts";
 export { resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
@@ -41,6 +51,8 @@ export {
   isSessionAdapterId,
   SESSION_ADAPTER_ID,
   SESSION_ADAPTER_IDS,
+  SESSION_DETECT_HEAD_BYTES,
+  SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
 } from "./session-adapter.ts";
 export type { SessionAdapterId } from "./session-adapter.ts";
@@ -86,6 +98,7 @@ export {
   ANSWER_QUOTE_CHECK_PHASES,
   agentNameFrom,
   DEVICE_ID_ENV,
+  VIEW_TARGET_ENV,
   DEVICE_ID_RE,
   deviceIdFrom,
   isAnswerQuoteCheckMode,
@@ -127,6 +140,38 @@ export {
   readVaultPointer,
 } from "./vault-pointer.ts";
 export type { PointerProbe, VaultPointer } from "./vault-pointer.ts";
+export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
+export {
+  configuredViewTarget,
+  configuredViewTargetDirWith,
+  resolveViewTargetFrom,
+  VIEW_DEFAULT_DIR,
+  VIEW_TARGET_CONFIG_KEY,
+  VIEW_TARGET_OFF_VALUES,
+  ViewTargetError,
+} from "./view-target.ts";
+export type {
+  ViewTarget,
+  ViewTargetHost,
+  ViewTargetOrigin,
+  ViewTargetSource,
+} from "./view-target.ts";
+export {
+  BoardHostMissingError,
+  requireBoardHost,
+  requireSessionHost,
+  requireViewTargetHost,
+  SessionHostMissingError,
+  ViewTargetHostMissingError,
+} from "./board-host.ts";
+export type {
+  BoardHost,
+  SessionAdapterView,
+  SessionHost,
+  SessionLedgerView,
+  SessionTurnView,
+} from "./board-host.ts";
+
 export {
   isRemotelyReadable,
   isVisible,

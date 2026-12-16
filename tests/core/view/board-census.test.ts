@@ -30,6 +30,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { item, quote } from "../board/fixtures/intake.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SRC = join(ROOT, "src");
@@ -63,15 +64,11 @@ function importsOf(file: string): string[] {
 }
 
 const FAMILY_MODULES = [
+  "src/core/board/board-names.ts",
   ...["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
     (name) => `src/core/view/${name}`,
   ),
-  // The names' implementation, which `board-names.ts` re-exports.
-  "src/core/brain/gates/view-board.ts",
 ];
-
-/** The board family's names: the view module's path and the rules module that holds them. */
-const NAMES_MODULES = ["src/core/view/board-names.ts", "src/core/brain/gates/view-board.ts"];
 
 /** `node:fs` calls that write, rename or remove. */
 const FS_WRITES =
@@ -92,29 +89,33 @@ describe("the static census", () => {
     expect(writers.filter((file) => file !== "src/core/view/board-family.ts")).toEqual([]);
   });
 
-  test("board-names.ts is imported only by the vault guard, the intake, the family, the doctor's board check and the Obsidian opener", () => {
-    // The names live in the rules module and `board-names.ts` re-exports
-    // them, so an importer of either path counts; the guard's body is the
-    // portable `gates/view-guard.ts`.
-    const importers = all.filter(
-      (file) =>
-        !NAMES_MODULES.includes(file) && importsOf(file).some((m) => NAMES_MODULES.includes(m)),
+  test("board-names.ts is imported only by the family and the doctor's board check", () => {
+    const importers = all.filter((file) =>
+      importsOf(file).includes("src/core/view/board-names.ts"),
+    );
+    expect(importers).toEqual(
+      ["src/core/brain/doctor/board-check.ts", "src/core/view/board-family.ts"].toSorted(),
+    );
+  });
+
+  test("the board module's board-names.ts is imported only by the board files and the view path", () => {
+    const importers = all.filter((file) =>
+      importsOf(file).includes("src/core/board/board-names.ts"),
     );
     expect(importers).toEqual(
       [
         // Reads the vault board page's names for `open`; never writes (see above).
         "src/core/board/obsidian.ts",
         "src/core/board/provenance.ts",
-        "src/core/brain/doctor/board-check.ts",
-        "src/core/brain/gates/view-guard.ts",
-        "src/core/view/board-family.ts",
+        "src/core/view/board-names.ts",
       ].toSorted(),
     );
   });
 
   test("the page, note and base modules import nothing of board-names.ts", () => {
-    for (const file of FAMILY_MODULES.slice(1).filter((f) => existsSync(join(ROOT, f)))) {
+    for (const file of FAMILY_MODULES.slice(2).filter((f) => existsSync(join(ROOT, f)))) {
       expect(importsOf(file)).not.toContain("src/core/view/board-names.ts");
+      expect(importsOf(file)).not.toContain("src/core/board/board-names.ts");
     }
   });
 
@@ -167,7 +168,7 @@ function expectGenerated(e: StoreEnv, note: string): void {
     e.vault,
     { kind: "note", note },
     [item("App step", [quote("App step", null, "user")])],
-    { channel: "queue", agent: "dream-agent", readable: () => true },
+    { channel: "queue", agent: "dream-agent", readable: () => true, boardHost: BOARD_HOST },
   );
   expect(answer.refused?.reason).toBe(INTAKE_GENERATED_SOURCE);
 }

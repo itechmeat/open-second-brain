@@ -13,6 +13,7 @@ import {
 } from "../../../../src/core/board/capture.ts";
 import type { BoardCard } from "../../../../src/core/board/fold-types.ts";
 import { configuredBoardStore } from "../../../../src/core/board/read.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { boardRecords } from "./projection.ts";
 
 /** The context of an agent's capture over MCP at local reach, in session `s-1`, no directory. */
@@ -26,6 +27,7 @@ export function agentCapture(over: Partial<CaptureContext> = {}): CaptureContext
     // The home folder the store environment of the test sets.
     homeDir: process.env["HOME"] ?? "",
     session: "s-1",
+    boardHost: BOARD_HOST,
     ...over,
   };
 }

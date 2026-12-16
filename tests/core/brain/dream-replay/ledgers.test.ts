@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import {
   crossTopicLedgerOn,
   effectId,

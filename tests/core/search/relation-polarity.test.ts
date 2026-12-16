@@ -25,6 +25,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // ── unit: pure polarity pass ─────────────────────────────────────────────────
 
@@ -255,7 +256,11 @@ test("search surfaces the successor above the demoted predecessor", async () => 
   const cfg = makeConfig({ vault, dbPath });
 
   await indexVault(cfg);
-  const out = await search(cfg, { query: "blue-green rollout strategy", limit: 5 });
+  const out = await search(cfg, {
+    query: "blue-green rollout strategy",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const oldIdx = out.results.findIndex((r) => r.path === "old.md");
   const newIdx = out.results.findIndex((r) => r.path === "new-deploy.md");
   expect(oldIdx).toBeGreaterThanOrEqual(0);
@@ -275,6 +280,7 @@ test("includeSuperseded restores the undemoted order", async () => {
     query: "blue-green rollout strategy",
     limit: 5,
     includeSuperseded: true,
+    backgroundBuild: hostReindexStartInput(),
   });
   const oldIdx = out.results.findIndex((r) => r.path === "old.md");
   const newIdx = out.results.findIndex((r) => r.path === "new-deploy.md");
@@ -305,7 +311,11 @@ test("contradicts surfaces a warning reason without reordering", async () => {
   const cfg = makeConfig({ vault, dbPath });
 
   await indexVault(cfg);
-  const out = await search(cfg, { query: "retention window kanban telemetry", limit: 5 });
+  const out = await search(cfg, {
+    query: "retention window kanban telemetry",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const claim = out.results.find((r) => r.path === "claim.md");
   const counter = out.results.find((r) => r.path === "counter.md");
   expect(claim).toBeDefined();
@@ -321,8 +331,16 @@ test("a vault without typed relations ranks bit-identically with the pass on or 
   const off = makeConfig({ vault, dbPath, relationPolarityEnabled: false });
 
   await indexVault(on);
-  const a = await search(on, { query: "orchard pruning", limit: 5 });
-  const b = await search(off, { query: "orchard pruning", limit: 5 });
+  const a = await search(on, {
+    query: "orchard pruning",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
+  const b = await search(off, {
+    query: "orchard pruning",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   // Project away the recency layer's clock drift between the two calls;
   // order, paths, types, and reasons must match exactly.
   expect(a.results.map(stableProjection)).toEqual(b.results.map(stableProjection));
@@ -334,7 +352,11 @@ test("disabling relation polarity in config skips demotion entirely", async () =
   const cfg = makeConfig({ vault, dbPath, relationPolarityEnabled: false });
 
   await indexVault(cfg);
-  const out = await search(cfg, { query: "blue-green rollout strategy", limit: 5 });
+  const out = await search(cfg, {
+    query: "blue-green rollout strategy",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const oldHit = out.results.find((r) => r.path === "old.md")!;
   expect(oldHit.reasons.some((r) => r.startsWith("superseded_by:"))).toBe(false);
 });
@@ -421,7 +443,11 @@ test("a reserved successor is not pulled into a remote caller's window", async (
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const remote = await search(cfg, { query: "blue-green rollout payments tier", limit: 10 });
+  const remote = await search(cfg, {
+    query: "blue-green rollout payments tier",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(remote.results.map((r) => r.path)).not.toContain("deal-terms.md");
   // Not just absent from the paths: none of its body may ride out on
   // another row either.
@@ -434,6 +460,7 @@ test("a reserved successor is not pulled into a remote caller's window", async (
     limit: 10,
     visibility: ["private"],
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(local.results.map((r) => r.path)).toContain("deal-terms.md");
 });

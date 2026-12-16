@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { preferencePath, retiredPath } from "../../../src/core/brain/paths.ts";
 import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
 

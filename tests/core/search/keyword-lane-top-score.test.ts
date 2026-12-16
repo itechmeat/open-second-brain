@@ -31,6 +31,7 @@ import { DEFAULT_RECENCY } from "../../../src/core/search/recency.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /**
  * The queries driven through the pipeline. Four rather than one, and each
@@ -90,7 +91,11 @@ describe("keyword-lane top score", () => {
     const measured: string[] = [];
     for (const query of QUERIES) {
       // eslint-disable-next-line no-await-in-loop -- one measurement per query, sequential by design
-      const outcome = await search(config, { query, limit: 5 });
+      const outcome = await search(config, {
+        query,
+        limit: 5,
+        backgroundBuild: hostReindexStartInput(),
+      });
       const top = outcome.results[0];
       expect(top).toBeDefined();
       if (top === undefined) continue;

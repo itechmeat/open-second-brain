@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { answerClosedQuestions, dreamAnswered } from "../../helpers/closed-answers.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicAction, TopicActionError } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { removeStoreSignal } from "../../../src/core/brain/signal-state.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
@@ -69,14 +70,14 @@ test("the page and show of a planned topic say how many records it holds and lis
   expect(report.created).toHaveLength(1);
   const topic = report.created[0]!.topic;
 
-  const shown = runTopicAction({ action: "show", topic });
+  const shown = runTopicShowWithPage({ action: "show", topic });
   const detail = shown["topic"] as Record<string, unknown>;
   expect(detail["held_records"]).toBe(5);
   const page = String(shown["page"]);
   expect(page).toContain("5 record(s)");
   expect(page).toContain(`o2b topic show ${topic} --held`);
 
-  const listed = runTopicAction({ action: "show", topic, held: true });
+  const listed = runTopicShowWithPage({ action: "show", topic, held: true });
   const records = listed["records"] as Array<Record<string, unknown>>;
   expect(records).toHaveLength(5);
   expect(records.every((r) => r["kind"] === "note")).toBe(true);
@@ -172,7 +173,7 @@ test("the held listing never shows a signal the product forgot", async () => {
     body: { authority: "human", signal: signalId("rejected"), state: "rejected" },
   });
 
-  const listed = runTopicAction({ action: "show", topic, held: true });
+  const listed = runTopicShowWithPage({ action: "show", topic, held: true });
   const texts = (listed["records"] as Array<Record<string, unknown>>).map((r) => r["text"]);
   expect(texts.toSorted()).toEqual([0, 1, 2].map((i) => `${SUBJECT} ${i}`));
   expect(listed["records_missing"]).toBeUndefined();
@@ -192,10 +193,10 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     const shard = join(logDir, device, readdirSync(join(logDir, device))[0]!);
     chmodSync(shard, 0o000);
     try {
-      const local = runTopicAction({ action: "show", topic, held: true });
+      const local = runTopicShowWithPage({ action: "show", topic, held: true });
       expect((local["records_unreadable"] as string[]).length).toBe(1);
       const remote = withPrivateWithheld(true, () =>
-        runTopicAction({ action: "show", topic, held: true }),
+        runTopicShowWithPage({ action: "show", topic, held: true }),
       );
       expect(remote["records_unreadable"]).toBeUndefined();
       expect(remote["records_unreadable_count"]).toBe(1);
@@ -271,8 +272,10 @@ function bothReaches(topic: string): {
   remote: Record<string, unknown>;
 } {
   return {
-    local: runTopicAction({ action: "show", topic, held: true }),
-    remote: withPrivateWithheld(true, () => runTopicAction({ action: "show", topic, held: true })),
+    local: runTopicShowWithPage({ action: "show", topic, held: true }),
+    remote: withPrivateWithheld(true, () =>
+      runTopicShowWithPage({ action: "show", topic, held: true }),
+    ),
   };
 }
 
@@ -420,7 +423,7 @@ test("assign refuses a signal while a shard that may hold its removal cannot be 
   expect(() => runTopicAction({ action: "assign", topic, record: capture("kept") })).toThrow(
     /could not be read/,
   );
-  expect(runTopicAction({ action: "show", topic, held: true })["records"]).toEqual([]);
+  expect(runTopicShowWithPage({ action: "show", topic, held: true })["records"]).toEqual([]);
 });
 
 test("assign refuses a signal capture whose id is not a non-empty string, and a record with no text the listing can show", async () => {
@@ -451,7 +454,20 @@ test("assign refuses a signal capture whose id is not a non-empty string, and a 
       /no text a topic can show/,
     );
   }
-  const listed = runTopicAction({ action: "show", topic, held: true });
+  const listed = runTopicShowWithPage({ action: "show", topic, held: true });
   expect(listed["records"]).toEqual([]);
   expect(listed["records_missing"]).toBeUndefined();
+});
+
+test("runTopicAction refuses show, which the view serves with its page", () => {
+  let thrown: unknown;
+  try {
+    runTopicAction({ action: "show", topic: "missing" });
+  } catch (err) {
+    thrown = err;
+  }
+  expect(thrown).toBeInstanceOf(TopicActionError);
+  expect((thrown as Error).message).toBe(
+    "show is served by runTopicShowWithPage (core/view/topic-show.ts)",
+  );
 });

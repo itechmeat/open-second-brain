@@ -12,7 +12,7 @@ import {
   migrationGateRefusal,
   type MigrationInProgressError,
 } from "../../../src/core/migration-gate.ts";
-import { MIGRATION_STEP, runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import {
   migrationInProgressRefusal,
   type MigrationInProgressData,

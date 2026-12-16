@@ -41,6 +41,7 @@ import { sha256Hex } from "../integrity/digest.ts";
 import { appendMetric } from "./metrics.ts";
 import { brainDirs } from "./paths.ts";
 import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
+import { requireDreamHost, type DreamHost } from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./dream-replay/behind.ts";
 import {
   assertDreamOwner,
@@ -176,6 +177,8 @@ export interface DreamStageOptions {
   /** Platform directories of the host, forwarded to the dream pass. */
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
+  /** Host pass steps and heal operation; required by the live apply. */
+  readonly host?: DreamHost;
   /** Forwarded to the underlying dream pass. */
   readonly safeguard?: DreamOptions["safeguard"];
   /**
@@ -410,15 +413,19 @@ export function stageDream(vault: string, opts: DreamStageOptions): DreamStageBu
   assertNoWindowsBehind(vault, opts.now, opts.configPath);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
-  const summary = dream(vault, {
-    now: opts.now,
-    platformDirsEnv: opts.platformDirsEnv,
-    dryRun: true,
-    ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
-    ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
-    ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
-    ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
-  });
+  const summary = dream(
+    vault,
+    {
+      now: opts.now,
+      platformDirsEnv: opts.platformDirsEnv,
+      dryRun: true,
+      ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
+      ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
+      ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
+      ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+    },
+    opts.host,
+  );
   const plan = projectDreamPlan(summary);
   const salience = projectSalienceGate(summary.salience_gate);
   const sources = scanSources(vault);
@@ -580,14 +587,18 @@ export function validateDreamBundle(
     });
   }
   const staged = planRaw as DreamStagePlan;
-  const summary = dream(vault, {
-    now: opts.now,
-    platformDirsEnv: opts.platformDirsEnv,
-    dryRun: true,
-    ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
-    ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
-    ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
-  });
+  const summary = dream(
+    vault,
+    {
+      now: opts.now,
+      platformDirsEnv: opts.platformDirsEnv,
+      dryRun: true,
+      ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
+      ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
+      ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
+    },
+    opts.host,
+  );
   const recomputed = projectDreamPlan(summary);
 
   const drift = planDrift(staged, recomputed);
@@ -609,6 +620,8 @@ export function applyDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageApplyOutcome {
+  // Refused before the owner check: that check may already write.
+  const host = requireDreamHost(opts.host);
   const gate = assertStagedOwner(vault, opts.configPath);
   assertNoWindowsBehind(vault, opts.now, opts.configPath);
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -617,14 +630,18 @@ export function applyDreamBundle(
   if (!validation.valid) {
     return Object.freeze({ applied: false, validation });
   }
-  const summary = dream(vault, {
-    now: opts.now,
-    platformDirsEnv: opts.platformDirsEnv,
-    ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
-    ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
-    ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-  });
+  const summary = dream(
+    vault,
+    {
+      now: opts.now,
+      platformDirsEnv: opts.platformDirsEnv,
+      ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
+      ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
+      ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
+      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    },
+    opts.host,
+  );
 
   return withStagedOwnerLock(gate, () => {
     const dir = join(stagedRoot(vault), runId);

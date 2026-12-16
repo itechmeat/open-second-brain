@@ -32,6 +32,7 @@ import { rankResults } from "../../../src/core/search/ranker.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { HydratedChunk, KeywordHit } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -94,7 +95,11 @@ test("a note declaring a future instant does not outrank the present (end to end
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token clamp", limit: 10 });
+  const outcome = await search(config, {
+    query: "chronology token clamp",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const byPath = new Map(outcome.results.map((r) => [r.path, r]));
   const c = byPath.get("notes/c.md");
   const b = byPath.get("notes/b.md");
@@ -123,7 +128,11 @@ test("the index refuses an instant that had not happened when it read the file",
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token refuse", limit: 10 });
+  const outcome = await search(config, {
+    query: "chronology token refuse",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const byPath = new Map(outcome.results.map((r) => [r.path, r]));
   const future = byPath.get("notes/future.md");
   const past = byPath.get("notes/past.md");
@@ -142,7 +151,11 @@ test("a pre-epoch instant is still treated as absent (the existing sentinel)", a
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token epoch", limit: 10 });
+  const outcome = await search(config, {
+    query: "chronology token epoch",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hit = outcome.results.find((r) => r.path === "notes/epoch.md");
   expect(hit).toBeDefined();
   expect("authoredAt" in hit!).toBe(false);

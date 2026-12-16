@@ -203,14 +203,19 @@ describe("isBoardFamilyPath", () => {
   });
 
   test("census: the module imports no file or store reader", () => {
-    const path = join(REPO, "src", "core", "brain", "gates", "view-board.ts");
+    const path = join(REPO, "src", "core", "board", "board-names.ts");
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
     const imports = file.statements
       .filter(ts.isImportDeclaration)
       .map((s) => (s.moduleSpecifier as ts.StringLiteral).text)
       .toSorted();
     // `ledger-shards.ts` gives the sync tools' conflict-copy names, a pure function.
-    expect(imports).toEqual(["../ledger-shards.ts", "./view-names.ts", "node:crypto", "node:path"]);
+    expect(imports).toEqual([
+      "../brain/ledger-shards.ts",
+      "./constants.ts",
+      "node:crypto",
+      "node:path",
+    ]);
     const source = readFileSync(path, "utf8");
     expect(source).not.toMatch(/\b(readFileSync|readdirSync|statSync|existsSync|openStore)\b/);
   });

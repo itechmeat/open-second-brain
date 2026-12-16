@@ -32,6 +32,7 @@ import {
 } from "../../../src/core/search/snippet-window.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../../src/core/search/types.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** Mirrors `CARD_SNIPPET_CHARS` in `src/core/search/cards.ts`. */
 const CARD_SNIPPET_CHARS = 240;
@@ -196,6 +197,7 @@ describe("the cards disclosure surface anchors through the real pipeline", () =>
       query: ANCHOR_TERM,
       limit: 5,
       disclosure: "cards",
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outcome.cards).toBeDefined();
     const card = outcome.cards!.find((c) => c.path === "physics/notes.md");

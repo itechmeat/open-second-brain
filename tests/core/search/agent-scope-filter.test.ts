@@ -13,6 +13,7 @@ import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 describe("agent-scope isolation in search", () => {
   let vault: string;
@@ -43,7 +44,11 @@ describe("agent-scope isolation in search", () => {
 
   test("no scope requested: every page is returned (byte-identical default)", async () => {
     const cfg = await seed();
-    const out = await search(cfg, { query: "lattice widgets", limit: 10 });
+    const out = await search(cfg, {
+      query: "lattice widgets",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.map((r) => r.path).toSorted()).toEqual([
       "owned-by-a.md",
       "owned-by-b.md",
@@ -53,7 +58,12 @@ describe("agent-scope isolation in search", () => {
 
   test("scoped to agent-a: shared + agent-a, never agent-b's private page", async () => {
     const cfg = await seed();
-    const out = await search(cfg, { query: "lattice widgets", limit: 10, agentScope: "agent-a" });
+    const out = await search(cfg, {
+      query: "lattice widgets",
+      limit: 10,
+      agentScope: "agent-a",
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["owned-by-a.md", "shared.md"]);
   });
 
@@ -63,6 +73,7 @@ describe("agent-scope isolation in search", () => {
       query: "lattice widgets",
       limit: 10,
       agentScope: "  Agent-B ",
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["owned-by-b.md", "shared.md"]);
   });
@@ -72,7 +83,12 @@ describe("agent-scope isolation in search", () => {
     writeMd(vault, "b.md", "# B\n\nlattice beta");
     const cfg = makeConfig({ vault, dbPath });
     await indexVault(cfg);
-    const out = await search(cfg, { query: "lattice", limit: 10, agentScope: "agent-a" });
+    const out = await search(cfg, {
+      query: "lattice",
+      limit: 10,
+      agentScope: "agent-a",
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["a.md", "b.md"]);
   });
 });

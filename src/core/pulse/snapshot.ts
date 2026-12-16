@@ -63,6 +63,7 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { readOwnRegularFile } from "../board/regular-file.ts";
+import { foldViewWriter } from "../topics/writer-state.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/digest.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
@@ -79,10 +80,8 @@ import { listShards, type ShardEntry } from "../store/shard-list.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { partitionDir } from "../store/store-paths.ts";
-import { refreshPulsePage, renderPulsePage } from "../view/pulse-page.ts";
-import { DEVICE_HOOK_AUDIT_DIR } from "../view/constants.ts";
 import { PULSE_FIXED_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
-import { foldViewWriter } from "../view/writer-fold.ts";
+import { DEVICE_HOOK_AUDIT_DIR } from "../paths/index.ts";
 import {
   PULSE_AUTHORITIES,
   PULSE_INDEX_FILE,
@@ -128,6 +127,7 @@ import {
   type SpellingIndex,
 } from "./resolver.ts";
 import { checkPulseQueue, queuePulseChanges } from "./trigger.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 import {
   leaveOut,
   projectChanges,
@@ -156,6 +156,8 @@ import {
 export interface RefreshOptions {
   /** Epoch milliseconds now (production passes `Date.now`). */
   readonly now: () => number;
+  /** The view operations the page refresh and render run through. */
+  readonly view: PulseViewOperations;
   /** The machine config of the caller. */
   readonly configPath?: string;
   /** The caller already knows this device writes the view (the render pass). */
@@ -1552,7 +1554,7 @@ function renderPage(
   options: RefreshOptions,
   deadline: Deadline,
 ): void {
-  const outcome = refreshPulsePage(store, {
+  const outcome = options.view.refreshPage(store, {
     viewWriter,
     current: () => readPulseSnapshot(store),
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
@@ -1613,6 +1615,7 @@ const remaining = (deadline: Deadline): number | undefined =>
  * a snapshot it cannot write.
  */
 export function refreshPulse(store: StoreHandle, options: RefreshOptions): RefreshResult {
+  requirePulseViewOperations(options.view, "refreshPulse");
   const deadline = options.budgetMs === undefined ? undefined : Date.now() + options.budgetMs;
   const result = refreshBoard(store, options, deadline);
   // A rebuild with changes wrote the page or noted it as left; on any
@@ -1759,7 +1762,10 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
   // and the count of the blocks not shown (design D11), an item moved
   // under another heading (design D4.3). The page holds no time of the
   // rebuild, so its text differs exactly when what it shows does.
-  if (disk !== null && (changed || renderPulsePage(disk) !== renderPulsePage(snapshot))) {
+  if (
+    disk !== null &&
+    (changed || options.view.renderPage(disk) !== options.view.renderPage(snapshot))
+  ) {
     renderPage(store, settings.viewWriter, settings.whole, options, deadline);
   }
   // A baseline too: a queue an earlier version left waits for the first

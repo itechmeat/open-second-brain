@@ -12,7 +12,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import {
   closedQuestions,
@@ -81,7 +81,7 @@ describe("the topic tool", () => {
     // A model re-labelled the unheld rule as a decision of this topic.
     topicRec(topic, "decision", { item: unheld, text: "Always credit the voice actor" });
     topicRec(topic, "decision", { item: "d1", text: "Ship the film on Friday" });
-    const shown = runTopicAction({ action: "show", topic });
+    const shown = runTopicShowWithPage({ action: "show", topic });
     const page = String(shown["page"]);
     expect(page).toContain("Ship the film on Friday");
     expect(page).not.toContain("credit the voice actor");
@@ -148,7 +148,7 @@ describe("the topic tool", () => {
     const at = lines.findIndex((line) => line.includes(rule.record.id));
     lines[at] = "{not a record";
     writeFileSync(rule.path, lines.join("\n"));
-    const shown = runTopicAction({ action: "show", topic });
+    const shown = runTopicShowWithPage({ action: "show", topic });
     const page = String(shown["page"]);
     expect(page).toContain("Keep the trailer short");
     expect(page).toContain("Ship the film on Friday");

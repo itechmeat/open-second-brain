@@ -21,17 +21,14 @@ import {
   readAutoMigrationFailure,
   readAutoMigrationNotice,
 } from "../../../src/core/store-migration/auto-state.ts";
-import {
-  AUTO_MIGRATION_OUTCOME,
-  runAutoStoreMigration,
-} from "../../../src/core/store-migration/auto-worker.ts";
+import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { gatherGate } from "../../../src/core/store-migration/gate-state.ts";
 import {
   MIGRATION_STATE_FILE,
   migrationDir,
   writeMigrationState,
 } from "../../../src/core/store-migration/journal.ts";
-import { MIGRATION_STEP } from "../../../src/core/store-migration/migrate.ts";
+import { MIGRATION_STEP } from "./fixtures/migrate.ts";
 import {
   BENCH_DEVICE,
   dropUnparseable,

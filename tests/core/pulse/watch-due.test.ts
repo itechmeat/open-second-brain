@@ -33,6 +33,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { writeOn } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { enterMachine, TestClock, until, watchedMachine, type Watched } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -70,13 +71,18 @@ function machineWithBoundary(summary: string): { w: Watched; boundary: number } 
     }),
   );
   const boundary = Date.parse(
-    refreshPulse(w.store, { now: Date.now, configPath: w.config }).snapshot.next_change_at!,
+    refreshPulse(w.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: w.config })
+      .snapshot.next_change_at!,
   );
   return { w, boundary };
 }
 
 async function start(w: Watched, clock: TestClock): Promise<void> {
-  const started = await startPulseWatch(w.store, { configPath: w.config, clock });
+  const started = await startPulseWatch(w.store, {
+    view: PULSE_VIEW_OPERATIONS,
+    configPath: w.config,
+    clock,
+  });
   if (started.kind !== "started") throw new Error(`not started: ${started.kind}`);
   services.push(started.service);
 }

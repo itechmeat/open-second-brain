@@ -18,6 +18,7 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -43,7 +44,7 @@ const caller = {
 function raise(summary: string): string {
   const answer: PulseWriteAnswer = withDeviceId(DEVICE, () =>
     pulseWrite(
-      { caller },
+      { view: PULSE_VIEW_OPERATIONS, caller },
       withChangeText({
         changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
       }),
@@ -65,7 +66,7 @@ function spoilItem(spoil: (item: Record<string, unknown>) => void): void {
   writeFileSync(snapshotPath(), `${JSON.stringify(doc)}\n`);
 }
 
-const refresh = () => refreshPulse(handle, { now: () => Date.now() });
+const refresh = () => refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => Date.now() });
 
 /**
  * The spoiled file reads as no snapshot, the refresh recovers without

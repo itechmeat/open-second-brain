@@ -42,7 +42,7 @@ import { computeTokenFootprint } from "../../../src/core/brain/token-footprint.t
 import { computeVerificationDelta } from "../../../src/core/brain/trust/compute-verification-delta.ts";
 import { computeVaultVitals } from "../../../src/core/brain/vitals.ts";
 import { adviseUnroutableCapture } from "../../../src/core/brain/write-advisory.ts";
-import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
+import type { DreamRunSummary } from "../../helpers/dream.ts";
 import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
 import { buildPairVerdictSamples } from "../../../src/core/decision-model/reports/pair-verdict.ts";

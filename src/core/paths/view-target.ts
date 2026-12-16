@@ -1,25 +1,53 @@
 /**
- * The pure human-view target resolution and its portable config read.
- * Lives in the rules module so portable callers (the view-folder guard)
- * receive platform directories and config data explicitly; `view/target.ts`
- * keeps the host wrappers and re-exports these names.
+ * Where the human view is written (spec `human-view` "Configurable
+ * target"): a folder inside the vault, any other folder, or none.
+ *
+ * The target comes from `OPEN_SECOND_BRAIN_VIEW_TARGET`, then the
+ * `view_target` machine-config key, then the default: the `o2b-memory`
+ * folder of the vault the machine config names (`vault`). With none of
+ * them, or with `none` (or `off`) as the value, there is no view, and
+ * every brain operation still works. It is device-local config because a
+ * folder path differs per machine, and only the view writer reads it. A
+ * relative config value anchors to the config file's directory, the way
+ * `store_root` does.
+ *
+ * A target inside the store root is refused: the store holds records
+ * only, and a page written into a synced partition would reach every
+ * machine as a file the readers do not know. The vault is a valid target,
+ * except its `Brain/` tree. Paths are built with the rules of the
+ * source's platform, so a resolver handed another platform's source
+ * answers as that platform would.
+ *
+ * The calculation here takes its source explicitly and reads no process
+ * state; the host reader in `core/config.ts` supplies the running
+ * process's source and re-exports the same names.
  */
 
 import { posix, win32 } from "node:path";
 
-import {
-  discoverConfigAt,
-  resolveDefaultConfigPath,
-  type PlatformDirsEnv,
-} from "../../paths/index.ts";
-import { BRAIN_ROOT_REL } from "../path-constants.ts";
-import { isPathInsideResolved } from "../../store/store-paths.ts";
-import {
-  VIEW_DEFAULT_DIR,
-  VIEW_TARGET_CONFIG_KEY,
-  VIEW_TARGET_ENV,
-  VIEW_TARGET_OFF_VALUES,
-} from "./view-names.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
+import { VIEW_TARGET_ENV } from "./config-values.ts";
+import { discoverConfigAt, resolveDefaultConfigPath } from "./config-file.ts";
+import type { PlatformDirsEnv } from "./platform-dirs.ts";
+
+/**
+ * Machine-config key that names the human view folder. No key: the
+ * vault's {@link VIEW_DEFAULT_DIR} when the config names a vault, else no
+ * view; `none` or `off`: no view.
+ */
+export const VIEW_TARGET_CONFIG_KEY = "view_target";
+
+/**
+ * The view folder of a machine whose config names a vault and no
+ * `view_target`: this folder of the vault. Not `Brain/`, which stays the
+ * legacy tree's name until the legacy tree leaves, and is read by every
+ * release before the brain store.
+ */
+export const VIEW_DEFAULT_DIR = "o2b-memory";
+
+/** `view_target` values that turn the human view off (case-insensitive). */
+export const VIEW_TARGET_OFF_VALUES: ReadonlyArray<string> = Object.freeze(["none", "off"]);
 
 export type ViewTargetOrigin = "env" | "config" | "default";
 
@@ -48,6 +76,23 @@ export interface ViewTargetSource {
   readonly config: Readonly<Record<string, string>>;
   /** Path of the machine config file; a relative value anchors to its directory. */
   readonly configPath: string;
+}
+
+/**
+ * The resolved view folder operations host code hands to portable
+ * callers: the folder the machine config names, and the checked target
+ * of a store. A portable module receives this record from its caller and
+ * reads no environment or configuration file itself.
+ */
+export interface ViewTargetHost {
+  /** The configured view folder of this process at `configPath`, or `null` when none. */
+  configuredViewTargetDir(configPath?: string): string | null;
+  /** The checked view folder of `storeRoot` and `vault`, or `null` when none. */
+  resolveViewTargetDir(
+    storeRoot: string,
+    configPath: string | undefined,
+    vault: string | null,
+  ): string | null;
 }
 
 /** The path rules of the source's platform, not the host's (as `store-paths.ts` does). */

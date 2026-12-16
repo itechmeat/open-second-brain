@@ -13,7 +13,7 @@
  */
 import { existsSync, writeFileSync } from "node:fs";
 
-import { ensureVaultCurrent } from "../../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../../helpers/ensure-current.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 

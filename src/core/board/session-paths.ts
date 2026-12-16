@@ -88,6 +88,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { isoSecond } from "../brain/time.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { LockDirectoryRefusedError } from "../fs-lock.ts";
+import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "../store/local-lock.ts";
 import { deviceStateDirFor } from "../store/store-paths.ts";
 
@@ -151,6 +152,8 @@ export interface SessionPathsHome {
   readonly vault: string | null;
   /** The machine config file; omitted, the default one. */
   readonly configPath?: string;
+  /** The view target resolution this machine supplies from its caller. */
+  readonly view: ViewTargetHost;
 }
 
 /** How long a write may take, and the board it asks again under the lock. */
@@ -198,6 +201,7 @@ function refused(home: SessionPathsHome, failClosed: boolean): boolean {
     home.storeRoot,
     home.vault,
     home.configPath,
+    home.view,
     { failClosed },
   );
 }
@@ -378,9 +382,12 @@ function underLock<T>(
 /**
  * The index of the store of `home`: empty when the file is absent or reads
  * as no index (the hooks learn it again), and when its folder lies in the
- * vault, the store or the view folder; never a throw.
+ * vault, the store or the view folder; never a throw once its view target
+ * host is given: without one it refuses by name
+ * ({@link ViewTargetHostMissingError}) before anything is read.
  */
 export function readSessionPaths(home: SessionPathsHome): SessionPaths {
+  requireViewTargetHost(home.view, "readSessionPaths");
   try {
     if (refused(home, true)) return EMPTY;
     const path = sessionPathsPath(home.storeId);
@@ -413,7 +420,8 @@ function narrowToOwner(dir: string): void {
  * its holder record and the publication; once it has passed nothing more
  * starts and the write is skipped. The text never passes the reader's byte
  * bound: the oldest entries go first. Whether the file was written; never
- * throws.
+ * throws once its view target host is given: without one it refuses by
+ * name ({@link ViewTargetHostMissingError}) before anything is read.
  */
 export function recordSessionTranscriptPath(
   home: SessionPathsHome,
@@ -422,6 +430,7 @@ export function recordSessionTranscriptPath(
   now: Date = new Date(),
   options: SessionPathsWriteOptions,
 ): boolean {
+  requireViewTargetHost(home.view, "recordSessionTranscriptPath");
   const deadline = Date.now() + (options.budgetMs ?? SESSION_PATHS_HOOK_BUDGET_MS);
   const passed = (): boolean => Date.now() >= deadline;
   if (!isAbsolute(path)) return false;
@@ -492,12 +501,15 @@ export function recordSessionTranscriptPath(
  * there: no writer can publish an index into a folder it cannot write.
  * With a file there it answers `false`, since the file cannot be removed
  * either; any other failure of the lock answers `false` as before.
- * Whether none is left; never throws.
+ * Whether none is left; never throws once its view target host is given:
+ * without one it refuses by name ({@link ViewTargetHostMissingError})
+ * before anything is read.
  */
 export function clearSessionPaths(
   home: SessionPathsHome,
   options: SessionPathsClearOptions = {},
 ): boolean {
+  requireViewTargetHost(home.view, "clearSessionPaths");
   try {
     const file = sessionPathsPath(home.storeId);
     if (refused(home, false)) {

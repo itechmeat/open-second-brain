@@ -31,6 +31,7 @@ import type { RetrievalDegradationSink } from "../../../src/core/search/retrieva
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /**
  * A real composite deadline with a controlled clock: `expiresAt` is what
@@ -347,13 +348,19 @@ test("a delayed embed joined under both deadline arms keeps one result shape", a
   // must serve the same rows the serial pipeline produced.
   server.setHandler((req) => ({ ...embeddingsBody(req), delayMs: 150 }));
 
-  const withClock = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const withClock = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const clockOff = await search(
     { ...cfg, hybridDeadlineMs: 0 },
     {
       query: "fox",
       limit: 5,
       semantic: true,
+      backgroundBuild: hostReindexStartInput(),
     },
   );
   expect(resultShape(withClock)).toEqual(resultShape(clockOff));
@@ -374,7 +381,12 @@ test("the embed request is in flight across the join while the answer is pending
 
   let resolved = false;
   const started = Date.now();
-  const pending = search(cfg, { query: "fox", limit: 5, semantic: true }).then((out) => {
+  const pending = search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  }).then((out) => {
     resolved = true;
     return out;
   });
@@ -440,6 +452,7 @@ test("the embed request dispatches before the keyword lanes finish", async () =>
       limit: 5,
       semantic: true,
       laneTiming: (t) => void (timing = t),
+      backgroundBuild: hostReindexStartInput(),
     });
   } finally {
     Database.prototype.query = realQuery;
@@ -506,6 +519,7 @@ test("a provider that never reports a dispatch keeps the pre-call interval as th
       limit: 5,
       semantic: true,
       laneTiming: (t) => void (timing = t),
+      backgroundBuild: hostReindexStartInput(),
     });
   } finally {
     Date.now = realNow;
@@ -547,7 +561,12 @@ test("keyword sentences precede semantic sentences in the merged warnings", asyn
   // embed is delayed so the lane completes after the keyword lane.
   server.setHandler((req) => ({ ...embeddingsBody(req), delayMs: 150 }));
 
-  const out = await search(cfg, { query: "abcdefghij".repeat(20), limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "abcdefghij".repeat(20),
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   const keywordSentence = out.warnings.findIndex((w) => w.includes("rebuilt FTS"));
   const semanticSentence = out.warnings.findIndex((w) =>

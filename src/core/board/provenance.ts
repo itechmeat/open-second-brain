@@ -47,21 +47,24 @@ import { realpathSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 
 import { normalizeForQuoteComparison, quoteHaystack } from "../brain/distill/quote-spans.ts";
-import { readSessionDetectHead } from "../brain/sessions/head.ts";
-import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
-import { SESSION_ADAPTER_ID, type SessionTurn } from "../brain/sessions/types.ts";
+import {
+  requireSessionHost,
+  requireViewTargetHost,
+  SESSION_ADAPTER_ID,
+  type SessionHost,
+  type ViewTargetHost,
+} from "../paths/index.ts";
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
-import { isBoardFamilyPath } from "../view/board-names.ts";
-import { configuredViewTargetDir } from "../view/target.ts";
-import { viewFolderInVault } from "../view/vault-guard.ts";
+import { isBoardFamilyPath } from "./board-names.ts";
+import { viewFolderInVaultFrom } from "./state-destination.ts";
 import { BOARD_STREAM } from "./constants.ts";
-import { readRegularHead } from "./regular-file.ts";
+import { readRegularHead, readSessionDetectHead } from "./regular-file.ts";
 
 /** One turn of a session transcript, as the session adapters give it. */
 export interface SourceTurn {
   /** Its position in the adapter's order, from 0. */
   readonly index: number;
-  readonly role: SessionTurn["role"];
+  readonly role: "user" | "assistant" | "system" | "tool" | "meta";
   /** The turn's flat text; empty when the turn has none. */
   readonly text: string;
   /** The host or a model wrote this text into the turn (`SessionTurn.inserted`); absent otherwise. */
@@ -119,10 +122,14 @@ export function marksDelegation(adapter: string | null | undefined): boolean {
  * for the corroboration is this one, never a name a caller passes (review
  * of WP11, ruling 3).
  */
-export function detectedSessionAdapter(path: string | undefined): string | null {
+export function detectedSessionAdapter(
+  path: string | undefined,
+  sessions?: SessionHost,
+): string | null {
   if (path === undefined) return null;
+  const host = requireSessionHost(sessions, "detectedSessionAdapter");
   // A regular file only: a FIFO is never opened for a read (review of WP12, ruling 5).
-  return detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
+  return host.detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
 }
 
 /** The turns of a session transcript and the id of the adapter that read them. */
@@ -136,9 +143,13 @@ export interface SessionTurnsRead {
  * adapter that recognises its head, with that adapter's id; `null` when no
  * adapter does, or the file cannot be read or parsed.
  */
-export async function readSessionTurns(path: string): Promise<SessionTurnsRead | null> {
+export async function readSessionTurns(
+  path: string,
+  sessions: SessionHost,
+): Promise<SessionTurnsRead | null> {
+  const host = requireSessionHost(sessions, "readSessionTurns");
   try {
-    const adapter = detectAdapterFromHead(readSessionDetectHead(path));
+    const adapter = host.detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
     const turns: SourceTurn[] = [];
     for await (const turn of adapter.iterate(path)) {
@@ -235,7 +246,9 @@ export interface GeneratedSourceScope {
 export function generatedSourceReason(
   source: { readonly note?: string; readonly path?: string },
   scope: GeneratedSourceScope,
+  viewTargets: ViewTargetHost,
 ): string | null {
+  const viewHost = requireViewTargetHost(viewTargets, "generatedSourceReason");
   const stateBoard =
     scope.deviceStateDir === null ? null : join(scope.deviceStateDir, BOARD_STREAM);
   if (
@@ -255,14 +268,14 @@ export function generatedSourceReason(
   if (note === null || note === undefined) return null;
   let viewDir: string | null;
   try {
-    viewDir = configuredViewTargetDir(scope.configPath);
+    viewDir = viewHost.configuredViewTargetDir(scope.configPath);
   } catch (err) {
     return (
       `the machine config cannot be read, so ${note} cannot be told apart from a ` +
       `rendered board page (${err instanceof Error ? err.message : String(err)})`
     );
   }
-  const viewRel = viewFolderInVault(scope.vault, scope.configPath);
+  const viewRel = viewFolderInVaultFrom(scope.vault, viewDir);
   if (viewRel !== null && isBoardFamilyPath(viewRel, note)) {
     return `${note} is a page of the rendered board`;
   }

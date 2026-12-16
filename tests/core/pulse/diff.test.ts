@@ -40,6 +40,7 @@ import {
   reopenRec,
   slotRec,
 } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -351,7 +352,10 @@ describe("an item's recent changes", () => {
 
 /** The changes a refresh of `m` reports now against its snapshot on disk (the command's payload). */
 const changesOn = (m: Machine) =>
-  refreshPulse(openStore({ root: m.root, device: m.device }), { now: () => clock }).changes;
+  refreshPulse(openStore({ root: m.root, device: m.device }), {
+    view: PULSE_VIEW_OPERATIONS,
+    now: () => clock,
+  }).changes;
 
 describe("the change a rebuild reports for an item (design D15)", () => {
   test("an item synced with its raise and ten edits is one change with its newest entry's op, id, time and text", () => {

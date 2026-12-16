@@ -11,45 +11,69 @@
  */
 
 import { DAY_MS } from "../store/constants.ts";
+import { VIEW_RENDER_KIND } from "../board/constants.ts";
+import {
+  VIEW_TOPICS_DIR,
+  VIEW_WRITER_CLAIM_KIND,
+  VIEW_WRITER_RELEASED_KIND,
+  VIEW_WRITER_REQUEST_KIND,
+} from "../topics/constants.ts";
+
+export { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../paths/index.ts";
+
+export {
+  RESERVED_DEVICE_NAME_RE,
+  VIEW_CLAIM_SEEN_FILE,
+  VIEW_PAGE_EXT,
+  VIEW_RENDER_LOCK,
+  VIEW_STATE_DIR,
+  VIEW_TOPIC_ARCHIVE_SUFFIX,
+  VIEW_TOPICS_DIR,
+  VIEW_WRITER_CLAIM_KIND,
+  VIEW_WRITER_RELEASED_KIND,
+  VIEW_WRITER_REQUEST_KIND,
+} from "../topics/constants.ts";
+export {
+  VIEW_BOARD_BASE,
+  VIEW_BOARD_CARDS_DIR,
+  VIEW_BOARD_PAGE,
+  VIEW_BOARD_PREFIX,
+  VIEW_BOARD_PROJECTS_DIR,
+  VIEW_RENDER_KIND,
+  VIEW_TEMP_PREFIX,
+} from "../board/constants.ts";
+
+export {
+  VIEW_DEFAULT_DIR,
+  VIEW_TARGET_CONFIG_KEY,
+  VIEW_TARGET_OFF_VALUES,
+} from "../paths/index.ts";
+
 import {
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_DIR,
-  VIEW_TOPICS_DIR,
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
 } from "../brain/gates/view-names.ts";
+
 export {
-  VIEW_TARGET_CONFIG_KEY,
-  VIEW_TARGET_ENV,
-  VIEW_DEFAULT_DIR,
-  VIEW_TARGET_OFF_VALUES,
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_PAGE,
   VIEW_DECISIONS_DIR,
   VIEW_PULSE_PAGE,
   VIEW_HISTORY_DIR,
-  VIEW_TOPICS_DIR,
   VIEW_TOPIC_PAGE,
-  VIEW_TOPIC_ARCHIVE_SUFFIX,
   VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED,
   VIEW_TOPIC_ARCHIVE_PAGE,
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-  VIEW_PAGE_EXT,
-  VIEW_TEMP_PREFIX,
-  VIEW_BOARD_PAGE,
-  VIEW_BOARD_BASE,
-  VIEW_BOARD_CARDS_DIR,
-  VIEW_BOARD_PROJECTS_DIR,
-  VIEW_BOARD_PREFIX,
 } from "../brain/gates/view-names.ts";
 
-/**
- * The default view folder of release 2.0.1 and before. The view writer
+/** The default view folder of release 2.0.1 and before. The view writer
  * renames it to {@link VIEW_DEFAULT_DIR} on update, on the machine that
  * writes the view, and only when the folder holds pages the view wrote.
  */
@@ -79,14 +103,6 @@ export const VIEW_RETIRING_DIRS = Object.freeze([
   VIEW_DECISIONS_DIR,
 ]);
 
-/** Settings stream: the first machine records itself as the view writer. */
-export const VIEW_WRITER_CLAIM_KIND = "view-writer-claim";
-/** Settings stream: the user asks to move the role to the device that writes it. */
-export const VIEW_WRITER_REQUEST_KIND = "view-writer-request";
-/** Settings stream: the current writer hands the role over after a request. */
-export const VIEW_WRITER_RELEASED_KIND = "view-writer-released";
-/** Log stream: one page written, with its checksum and its merge base. */
-export const VIEW_RENDER_KIND = "view-render";
 /**
  * The language of the fixed words a render record's page holds, stamped
  * on every render since the release that made them English
@@ -128,10 +144,6 @@ export const VIEW_RECOVER_DAYS = 30;
 /** Render attempts per page before a page that keeps changing under the writer is skipped. */
 export const VIEW_RENDER_ATTEMPTS = 5;
 
-/** Device-local subdirectory of the view writer's state (never synced). */
-export const VIEW_STATE_DIR = "view";
-/** Device-local file: the claim this device has already caught up on once. */
-export const VIEW_CLAIM_SEEN_FILE = "claim-seen.json";
 /** Device-local subdirectory of render intents (a page renamed, its record not yet written). */
 export const VIEW_INTENT_DIR = "intents";
 /** Device-local file: the stats of the pages as the writer last left them. */
@@ -147,15 +159,6 @@ export const VIEW_AUTO_PASS_INTERVAL_MS = 60 * 60 * 1000;
  * bound (the session-start hook has its own, smaller budget).
  */
 export const VIEW_DREAM_BUDGET_MS = 30_000;
-/** Device-local lock target held for a whole render pass and for a release. */
-export const VIEW_RENDER_LOCK = "render";
-
-/**
- * Device-local hook audit directory under a store's device state (design
- * D14 item 1): where fail-open paths record a failure once the store is
- * the machine's home. Never synced, never inside the vault.
- */
-export const DEVICE_HOOK_AUDIT_DIR = "hook-audit";
 
 /** The command that moves the view writer role to the machine it runs on. */
 export const VIEW_WRITER_HERE_COMMAND = "o2b view writer --here";

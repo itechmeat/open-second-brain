@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
-import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -62,7 +62,9 @@ async function topicWithDecision(chosen: string): Promise<{ a: Machine; topic: s
 }
 
 function show(topic: string, below: boolean): Record<string, unknown> {
-  return withPrivateWithheld(below, () => runTopicAction({ action: "show", topic, held: true }));
+  return withPrivateWithheld(below, () =>
+    runTopicShowWithPage({ action: "show", topic, held: true }),
+  );
 }
 
 function decisionItems(answer: Record<string, unknown>): Array<Record<string, unknown>> {
@@ -103,10 +105,12 @@ test("a decision with a private region is neither derived nor listed below local
   const local = show(topic, false);
   expect((local["topic"] as Record<string, unknown>)["held_records"]).toBe(6);
   expect(decisionItems(local)).toHaveLength(2);
+  expect(typeof local["page"]).toBe("string");
   expect(JSON.stringify(local)).not.toContain("kept here");
   const remote = show(topic, true);
   expect(decisionItems(remote)).toHaveLength(1);
   expect(heldDecisions(remote)).toHaveLength(1);
+  expect(typeof remote["page"]).toBe("string");
   expect(JSON.stringify(remote)).not.toContain("in plain words");
 });
 

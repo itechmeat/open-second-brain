@@ -13,10 +13,7 @@ import { join } from "node:path";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { migrationDir, writeMigrationState } from "../../../src/core/store-migration/journal.ts";
-import {
-  finishInterruptedSwitch,
-  runMigration,
-} from "../../../src/core/store-migration/migrate.ts";
+import { finishInterruptedSwitch, runMigration } from "./fixtures/migrate.ts";
 import {
   liftQuiesce,
   MigrationGateBusyError,

@@ -16,6 +16,7 @@ import {
 import { createTriggers } from "../../../core/brain/triggers/store.ts";
 import { resolveSearchConfig, SearchError } from "../../../core/search/index.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
@@ -53,6 +54,7 @@ export async function cmdBrainDeepSynthesis(argv: string[]): Promise<number> {
       now,
       limit,
       transportReach: CLI_TRANSPORT_REACH,
+      backgroundBuild: reindexStartInput(),
     });
 
     let enqueued = 0;

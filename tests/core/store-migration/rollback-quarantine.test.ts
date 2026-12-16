@@ -14,9 +14,9 @@ import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 

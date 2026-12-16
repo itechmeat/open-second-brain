@@ -31,7 +31,7 @@ import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
 import { writeSignal, parseSignal } from "../../../../src/core/brain/signal.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { LANE_TASK, LANE_TASKS, isLaneTask } from "../../../../src/core/brain/maintenance/lane.ts";
-import { buildLaneTasks } from "../../../../src/core/brain/maintenance/lane-tasks.ts";
+import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
 import { isOperation } from "../../../../src/core/brain/safeguard.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
 import {

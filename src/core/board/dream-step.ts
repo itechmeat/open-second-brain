@@ -69,9 +69,16 @@ import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.t
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { readViewWriter } from "../view/writer.ts";
+import { readViewWriter } from "../topics/writer-state.ts";
 import { withDreamPassLock } from "../brain/dream-owner/owner.ts";
-import type { DreamBoardOutcome, DreamOptions, DreamRunSummary } from "../brain/dream-types.ts";
+import type {
+  BoardDreamReads,
+  DreamBoardOutcome,
+  DreamOptions,
+  DreamPassStep,
+  DreamRunSummary,
+} from "../brain/dream-types.ts";
+export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../brain/dream-types.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
 import {
   CARD_PROPOSAL_KIND,
@@ -82,11 +89,7 @@ import {
   PROPOSAL_QUIET,
   STATE_DEFERRED,
 } from "./constants.ts";
-import {
-  offerSessionLogs,
-  type BoardOfferLog,
-  type BoardPointedLog,
-} from "./board-candidates-operation.ts";
+import { offerSessionLogs, withBoardApplyReads } from "./board-candidates-operation.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
 // The board's dream work operations are registered for the pass that applies their answers.
 import "./dream-operations.ts";
@@ -94,7 +97,6 @@ import { expireInbox } from "./expire.ts";
 import { quietQuestionOpen } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { checkCaptureQuote } from "./intake.ts";
-import type { SourceTurn } from "./provenance.ts";
 import { boardCaptureOn, boardHeld, boardShardsUnread, configuredBoardStore } from "./read.ts";
 import { readScanLedger } from "./scan-ledger.ts";
 import { boardTitleLine, type SessionBoard } from "./session-block.ts";
@@ -138,47 +140,6 @@ export const QUIET_QUESTIONS_LISTED = 10;
  */
 export const QUIET_QUESTIONS_MORE_COMMAND = "o2b brain board show --slice stuck --board common";
 const QUOTE_MISSING = "quote-missing";
-
-/** The turns of one session's log, as the session adapters read them. */
-export interface BoardSessionRead {
-  readonly adapter: string;
-  readonly turns: ReadonlyArray<SourceTurn>;
-}
-
-/**
- * Every log of this machine that names one session, as read: `whole` is
- * false when one of them could not be read, and then no relayed quote of
- * the session is judged missing (review of WP12, ruling 6).
- */
-export interface BoardSessionLogs {
-  readonly logs: ReadonlyArray<BoardSessionRead>;
-  readonly whole: boolean;
-}
-
-/** What the step is handed: this machine's session logs, read before the pass (`dream-reads.ts`). */
-export interface BoardDreamReads {
-  /** The store the reads were made for; the step uses them only for that store. */
-  readonly storeId: string;
-  /** Admitted logs of this machine (at most {@link SESSION_LOGS_PER_PASS}). */
-  readonly admitted: number;
-  /** Logs of this machine not admitted to this store. */
-  readonly withheld: number;
-  /** The logs of the relayed quotes' sessions read, by session id. */
-  readonly sessions: ReadonlyMap<string, BoardSessionLogs>;
-  /** The admitted logs read whole, each with its turns: what the production offers (WP14). */
-  readonly logs?: ReadonlyArray<BoardOfferLog>;
-  /**
-   * The logs this device's accepted `board-candidates` items point to, by
-   * item id: what their apply takes its turns from (`withBoardApplyReads`).
-   */
-  readonly applied?: ReadonlyMap<string, BoardPointedLog>;
-  /**
-   * The open `board-candidates` offers of this device whose log was read
-   * (`true`) or could not be read whole now (`false`), by item id: what the
-   * production counts unread passes with (review of WP14, ruling 4).
-   */
-  readonly pointed?: ReadonlyMap<string, boolean>;
-}
 
 /** Whether `card` is open: in a column other than Done, or deferred. */
 export const openCard = (card: BoardCard): boolean =>
@@ -602,4 +563,14 @@ export function renderQuietQuestions(
     ...(left > 0 ? [`- ${left} more: \`${QUIET_QUESTIONS_MORE_COMMAND}\``] : []),
     "",
   ].join("\n");
+}
+
+/** The board step of the pass list, with the pass-start apply reads it hands its operation. */
+export function boardDreamPassStep(): DreamPassStep {
+  return {
+    name: "board",
+    beforePass: ({ opts, applyAccepted }) => withBoardApplyReads(opts.boardReads, applyAccepted),
+    run: ({ summary, opts, vault, store, owned }) =>
+      withBoardPass(summary, opts, vault, store, owned),
+  };
 }

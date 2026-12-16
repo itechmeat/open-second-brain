@@ -45,6 +45,7 @@ import {
   type Watched,
 } from "../../core/pulse/fixtures/watch.ts";
 import { MCP_ASSEMBLY } from "../../../src/mcp/server.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -163,7 +164,11 @@ async function connect(socket: string, config: string): Promise<SharedTestClient
 describe("one watch per store, whichever way it started", () => {
   test("a module beside a service of its own: the module stays off and says why", async () => {
     const w = writerMachine();
-    const own = await startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() });
+    const own = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
     if (own.kind !== "started") throw new Error("not started");
     services.push(own.service);
     const module = pulseWatchModule({
@@ -190,7 +195,11 @@ describe("one watch per store, whichever way it started", () => {
     });
     expect((await module.start()).state).toBe("on");
     services.push(module.service()!);
-    const own = await startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() });
+    const own = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
     expect(own.kind).toBe("running");
   });
 

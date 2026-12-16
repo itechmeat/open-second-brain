@@ -23,6 +23,7 @@ import type { BrainSearchResult, ResolvedRerankConfig } from "../../../src/core/
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const MODEL = "rerank-test";
 const NOW_MS = parseIsoUtc("2026-10-01");
@@ -231,8 +232,16 @@ describe("through search()", () => {
   test("a retired model is skipped, named on the trail, and the outcome is cached", async () => {
     const config = cfg(RETIRED_SHIPPED_MODEL);
     await indexVault(config);
-    const base = await search(makeConfig({ vault, dbPath }), { query: "fox", limit: 10 });
-    const first = await search(config, { query: "fox", limit: 10 });
+    const base = await search(makeConfig({ vault, dbPath }), {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const first = await search(config, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(fake.callCount()).toBe(0);
     expect(first.results.map((r) => r.path)).toEqual(base.results.map((r) => r.path));
     expect(first.retrievalTrail?.degraded).toContainEqual({
@@ -241,7 +250,11 @@ describe("through search()", () => {
     // Unlike an endpoint failure, a passed date is a stable verdict, so
     // the answer is written to the query cache.
     expect(queryCacheRows(dbPath)).toBe(1);
-    const second = await search(config, { query: "fox", limit: 10 });
+    const second = await search(config, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(fake.callCount()).toBe(0);
     expect(second.retrievalTrail).toEqual(first.retrievalTrail);
   });
@@ -249,7 +262,11 @@ describe("through search()", () => {
   test("a surveyed negative calls the endpoint as before", async () => {
     const config = cfg(NEGATIVE_SHIPPED_MODEL);
     await indexVault(config);
-    const out = await search(config, { query: "fox", limit: 10 });
+    const out = await search(config, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(fake.callCount()).toBe(1);
     expect(out.retrievalTrail).toBeUndefined();
   });

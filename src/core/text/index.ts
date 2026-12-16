@@ -13,6 +13,21 @@ export {
   titleKeySlug,
   titleSlug,
 } from "./slug.ts";
+export { plainText } from "./plain-text.ts";
+export {
+  CLAUDE_CODE_SESSION_ENV,
+  SESSION_ENV,
+  SESSION_FIELD,
+  recordSessionOf,
+  sessionKey,
+  sessionStamp,
+  writerSessionKey,
+} from "./session-stamp.ts";
+export {
+  SESSION_SCOPE_MAX_LENGTH,
+  SessionScopeError,
+  resolveSessionScope,
+} from "./session-scope.ts";
 export { TAG_RE, extractTagValues, isObsidianTagValue, stripCode } from "./tags.ts";
 export { TAG_VALUE_RULE_TEXT, TagSyntaxError, requireObsidianTagValue } from "./tag-value.ts";
 export { chunkTokenStarts, countChunkTokens } from "./chunk-tokens.ts";

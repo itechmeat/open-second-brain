@@ -53,6 +53,7 @@ import {
   type FixtureTurn,
 } from "./fixtures/intake.ts";
 import { boardRecords, treeState } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -69,6 +70,7 @@ const queue = (over: Partial<IntakeContext> = {}): IntakeContext => ({
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
+  boardHost: BOARD_HOST,
   ...over,
 });
 

@@ -37,7 +37,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { CLAUDE_CODE_SESSION_ENV } from "../agent-context/session-identity.ts";
+import { CLAUDE_CODE_SESSION_ENV } from "../text/index.ts";
+import type { SessionHost } from "../paths/index.ts";
 import { checkCaptureQuote, type SessionIntakeSource } from "../board/intake.ts";
 import { claudeSessionRootsSetting } from "../board/machine-settings.ts";
 import { locateQuote, readSessionTurns, type SessionTurnsRead } from "../board/provenance.ts";
@@ -77,6 +78,7 @@ export async function readCallerTranscript(input: {
   readonly harness: string | null;
   readonly home: string;
   readonly configPath?: string;
+  readonly sessions: SessionHost;
 }): Promise<SessionTurnsRead | null> {
   if (input.harness !== "claude-code") return null;
   const id = input.env[CLAUDE_CODE_SESSION_ENV]?.trim() ?? "";
@@ -90,7 +92,7 @@ export async function readCallerTranscript(input: {
     roots.map((root) => root.path),
     `${id}.jsonl`,
   );
-  return path === null ? null : await readSessionTurns(path);
+  return path === null ? null : await readSessionTurns(path, input.sessions);
 }
 
 /**

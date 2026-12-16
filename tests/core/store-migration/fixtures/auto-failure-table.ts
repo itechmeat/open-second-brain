@@ -86,10 +86,7 @@ import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker
 import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import {
-  AUTO_MIGRATION_START,
-  planAutoMigrationStart,
-} from "../../../../src/core/maintenance/ensure-current.ts";
+import { AUTO_MIGRATION_START, planAutoMigrationStart } from "../../../helpers/ensure-current.ts";
 import { readMigrationGate } from "../../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
@@ -110,7 +107,7 @@ import {
   AUTO_MIGRATION_SURFACE,
   runAutoStoreMigration,
   type AutoMigrationHooks,
-} from "../../../../src/core/store-migration/auto-worker.ts";
+} from "./auto-worker.ts";
 import {
   MIGRATION_STATE_FILE,
   migrationDir,
@@ -118,7 +115,7 @@ import {
 import * as migrate from "../../../../src/core/store-migration/migrate.ts";
 import { runStateOf } from "./run-state.ts";
 import { migratedMark } from "../../../../src/core/store-migration/migration-records.ts";
-import { updateStoreMigration } from "../../../../src/core/store-migration/update-step.ts";
+import { updateStoreMigration } from "./update-step.ts";
 import { vaultBindingStatus } from "../../../../src/core/vault-adapter/vault-binding.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { dropUnparseable } from "./migration-env.ts";

@@ -19,6 +19,7 @@ import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { isTopicPlanningInput, topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { decisionTitlesOfCatchUp } from "../../../src/core/topics/decision-titles.ts";
 import {
@@ -166,7 +167,7 @@ function machine(loss: Loss): { a: Machine; topic: string } {
 describe.each(["unreadable", "pending"] as const)("the newer page version is %s", (loss) => {
   test("topic show names no title and says its decisions are incomplete", () => {
     const { topic } = machine(loss);
-    const shown = runTopicAction({ action: "show", topic });
+    const shown = runTopicShowWithPage({ action: "show", topic });
     const page = String(shown["page"]);
     expect(page).not.toContain(PUBLIC);
     expect(decisionLines(page)).toEqual([`- ${FALLBACK}`]);
@@ -175,7 +176,7 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
 
   test("the held listing names no title and lists what it could not read", () => {
     const { topic } = machine(loss);
-    const held = runTopicAction({ action: "show", topic, held: true });
+    const held = runTopicShowWithPage({ action: "show", topic, held: true });
     const records = held["records"] as Array<Record<string, unknown>>;
     expect(records.map((r) => r["text"])).toEqual([FALLBACK]);
     if (loss === "unreadable") expect(held["records_unreadable"]).toBeDefined();

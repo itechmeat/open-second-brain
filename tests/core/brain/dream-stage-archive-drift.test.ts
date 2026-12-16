@@ -15,11 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  applyDreamBundle,
-  stageDream,
-  validateDreamBundle,
-} from "../../../src/core/brain/dream-stage.ts";
+import { applyDreamBundle, stageDream, validateDreamBundle } from "../../helpers/dream-stage.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";

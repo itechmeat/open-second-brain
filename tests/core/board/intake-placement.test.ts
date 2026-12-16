@@ -47,6 +47,7 @@ import {
   type FixtureTurn,
 } from "./fixtures/intake.ts";
 import { boardRecords, card, treeState, writeBoard } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -64,6 +65,7 @@ const queue = (over: Partial<IntakeContext> = {}): IntakeContext => ({
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
+  boardHost: BOARD_HOST,
   ...over,
 });
 
@@ -239,6 +241,7 @@ describe("the echo is refused per candidate (review finding 4)", () => {
       channel: "mcp",
       agent: "agent-a",
       readable: () => true,
+      boardHost: BOARD_HOST,
     });
     expect({
       refused: answer.refused,

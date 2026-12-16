@@ -9,7 +9,7 @@ import { renameSync } from "node:fs";
 import { join } from "node:path";
 
 import { renderDigest } from "../../../../src/core/brain/digest.ts";
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { inboxArchivableCheck } from "../../../../src/core/brain/doctor/inbox-archive-check.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";

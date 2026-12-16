@@ -16,7 +16,7 @@ import {
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readCohortStatus } from "../../../src/core/store-migration/cohort-status.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

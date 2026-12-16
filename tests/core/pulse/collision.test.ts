@@ -49,6 +49,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
 import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import { on } from "./fixtures/store-on.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -153,7 +154,11 @@ describe("two machines raise the same number (A4)", () => {
     // A read and a refresh append nothing: the renumber waits for a board write.
     for (const m of [a, b]) {
       const before = recordsOn(m).length;
-      expect(on(m.root, m.device, () => pulseRead({ caller }, { scope: "all" })).status).toBe("ok");
+      expect(
+        on(m.root, m.device, () =>
+          pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { scope: "all" }),
+        ).status,
+      ).toBe("ok");
       snapshotOn(m);
       expect(recordsOn(m).length).toBe(before);
     }
@@ -367,7 +372,12 @@ describe("the seven-day mark of a renumber", () => {
     const view = mkTemp("o2b-pulse-collision-view-");
     const store = openStore({ root: b.root, device: b.device });
     const page = (now: number): string => {
-      refreshPulse(store, { now: () => now, viewWriter: true, viewTarget: view });
+      refreshPulse(store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => now,
+        viewWriter: true,
+        viewTarget: view,
+      });
       return readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     };
     // A change the page shows (here, the stale marks three days on) writes it with the mark.
@@ -420,7 +430,7 @@ function legacyCollision(group: string) {
 /** The items a read of `tokens` names on `m`, by summary. */
 const namedBy = (m: Machine, tokens: string[]): unknown[] => {
   const answer = on(m.root, m.device, () =>
-    pulseRead({ caller: owner }, { tokens }),
+    pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: owner }, { tokens }),
   ) as unknown as {
     readonly items: ReadonlyArray<{ readonly summary: string }>;
   };
@@ -468,7 +478,9 @@ describe("a 2.2.0 item that lost its number (design D2, D5)", () => {
     putRecords(a, c.records);
     tick(10 * MINUTE);
     const store = openStore({ root: a.root, device: a.device });
-    const result = on(a.root, a.device, () => runWatchTick(store, { now: () => clock }));
+    const result = on(a.root, a.device, () =>
+      runWatchTick(store, { view: PULSE_VIEW_OPERATIONS, now: () => clock }),
+    );
     expect(result.renumbered).toBe(1);
     expect(recordsOfKind(a, PULSE_RENUMBER_KIND).map((r) => r.body)).toEqual([
       expect.objectContaining({ item: c.item, project_id: "outside" }),

@@ -49,6 +49,8 @@ import { repoProject } from "./fixtures/project.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteAnswer, PulseWriteInput } from "../../../src/core/pulse/handler.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -265,6 +267,7 @@ describe("a rename relayed by an agent", () => {
       env: session.env,
       harness: "claude-code",
       home: session.home,
+      sessions: BOARD_HOST.sessions,
     });
     expect(transcript).not.toBeNull();
     const answer = writeOn(a, agentIn(GF, transcript), {
@@ -308,6 +311,7 @@ describe("a rename relayed by an agent", () => {
       env: session.env,
       harness: "claude-code",
       home: session.home,
+      sessions: BOARD_HOST.sessions,
     });
     const before = recordsOn(a).length;
     const answer = writeOn(a, agentIn(GF, transcript), {
@@ -334,6 +338,7 @@ describe("a rename relayed by an agent", () => {
       env: session.env,
       harness: "claude-code",
       home: session.home,
+      sessions: BOARD_HOST.sessions,
     });
     const before = recordsOn(a).length;
     const answer = writeOn(a, agentIn(GF, transcript), {
@@ -362,6 +367,7 @@ describe("a rename relayed by an agent", () => {
       env,
       harness: "claude-code",
       home: session.home,
+      sessions: BOARD_HOST.sessions,
     });
     expect(transcript).not.toBeNull();
     const answer = writeOn(a, agentIn(GF, transcript), {
@@ -376,7 +382,12 @@ describe("a rename relayed by an agent", () => {
     const session = claudeSession([["user", OWNER_WORDS]]);
     // Another host: no log of the calling session is read.
     expect(
-      await readCallerTranscript({ env: session.env, harness: "codex", home: session.home }),
+      await readCallerTranscript({
+        env: session.env,
+        harness: "codex",
+        home: session.home,
+        sessions: BOARD_HOST.sessions,
+      }),
     ).toBeNull();
     for (const transcript of [null, undefined]) {
       const answer = writeOn(a, agentIn(GF, transcript), {
@@ -422,6 +433,7 @@ describe("an agent's own rename, without a quote", () => {
       env: session.env,
       harness: "claude-code",
       home: session.home,
+      sessions: BOARD_HOST.sessions,
     });
     const answer = writeOn(a, agentIn(GF, transcript), {
       changes: [{ action: "rename", letters: "fy", quote: "change the golden fish letters to fy" }],
@@ -622,7 +634,7 @@ describe("renames on two machines", () => {
       }
       const shown = on(b.root, b.device, () =>
         pulseWrite(
-          { caller: owner },
+          { view: PULSE_VIEW_OPERATIONS, caller: owner },
           { changes: [{ action: "answer", number: "gf5", text: "ok" }] },
         ),
       );

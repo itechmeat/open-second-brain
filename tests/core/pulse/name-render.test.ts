@@ -31,6 +31,7 @@ import { commonMarkHtml } from "../../fixtures/pulse-render-cases.ts";
 import { boardStore, BOARD_DEVICE, type BoardStore } from "./fixtures/board-store.ts";
 import { namedBoardRecords } from "./fixtures/named-board.ts";
 import { elementsOf, runShell } from "./fixtures/web-dom.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /** Every character of the board's one rule of a line break, found by the rule itself. */
 const LINE_BREAKS = Array.from({ length: 0x2030 }, (_, cp) => String.fromCodePoint(cp)).filter(
@@ -63,7 +64,9 @@ function withStoredName(name: string): PulseSnapshot {
 function sessionBlock(): string {
   const workspaceDir = join(dirname(board.root), "my-app");
   mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-  const fenced = withDeviceId(BOARD_DEVICE, () => pulseSessionBlock({ vault: null, workspaceDir }));
+  const fenced = withDeviceId(BOARD_DEVICE, () =>
+    pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+  );
   return fenced.split("\n").slice(1, -1).join("\n");
 }
 

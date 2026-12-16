@@ -124,7 +124,11 @@ const STORE_DIR_IDENTIFIER = "DERIVED_STORE_DIR";
 // vault whose legacy tree left still holds of this machine's legacy folder.
 // 34 -> 35: the legacy tree removal joins, excused: it stats whether this
 // machine's legacy folder is still in the vault before the automatic removal.
-const SWEPT_POPULATION_SIZE = 35;
+// 35 -> 36: the automatic upgrade facts module
+// (`src/core/store-migration/upgrade-state.ts`) takes the worker lock path
+// from the marker module, answered by the `self_heal_upgrade_lock` row's
+// `sources`.
+const SWEPT_POPULATION_SIZE = 36;
 
 /** Declared surfaces today. Pinned for the same reason. */
 // 50: the source-archives row (answer-trust Task C1) joins the population,

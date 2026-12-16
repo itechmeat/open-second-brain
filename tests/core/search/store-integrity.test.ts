@@ -37,6 +37,7 @@ import {
 } from "../../../src/core/search/store/state.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -263,7 +264,7 @@ test("a search over a store with a recorded fault self-heals instead of answerin
   ]);
   stamper.close();
 
-  const outcome = await search(config, { query: "fox" });
+  const outcome = await search(config, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.length).toBeGreaterThan(0);
 
   // The rebuild produced a store with no fault recorded against it.

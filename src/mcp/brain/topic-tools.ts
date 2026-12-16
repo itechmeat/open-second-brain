@@ -12,6 +12,7 @@
  * proposal mentions it. The work lives in `core/topics/actions.ts`.
  */
 
+import "../../core/board/dream-operations.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { writerSessionKey } from "../../core/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
@@ -23,6 +24,7 @@ import {
   type TopicActionInput,
 } from "../../core/topics/actions.ts";
 import { TOPIC_STATUSES } from "../../core/topics/constants.ts";
+import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
 import { topicRefusalCode, TopicWriteError } from "../../core/topics/write.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -132,11 +134,15 @@ function toolBrainTopic(
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${TOPIC_ACTIONS.join(", ")}`);
   }
   try {
-    return runTopicAction(inputOf(args, action), {
+    const input = inputOf(args, action);
+    const context = {
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
       ...(agentOf(ctx) !== undefined ? { agent: agentOf(ctx)! } : {}),
       ...(sessionOf(ctx) !== undefined ? { session: sessionOf(ctx)! } : {}),
-    });
+    };
+    return action === "show"
+      ? runTopicShowWithPage(input, context)
+      : runTopicAction(input, context);
   } catch (err) {
     if (err instanceof TopicActionError || err instanceof TopicWriteError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, {

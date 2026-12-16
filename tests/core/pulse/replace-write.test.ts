@@ -39,6 +39,7 @@ import {
   settleForeignItem,
 } from "./fixtures/foreign-item.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 let board: BoardStore;
 let savedRole: string | undefined;
@@ -62,7 +63,9 @@ const agent = (project = "alpha", name = "agent-1"): PulseCaller => ({
 const owner: PulseCaller = { project: null, agent: "agent-1", session: null, authority: "human" };
 
 function write(input: PulseWriteInput, caller: PulseCaller = agent()): PulseWriteAnswer {
-  return withDeviceId(BOARD_DEVICE, () => pulseWrite({ caller }, withChangeText(input)));
+  return withDeviceId(BOARD_DEVICE, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 const HINT = (n: number, token: string) =>
@@ -679,7 +682,11 @@ describe("the owner's mark on a predecessor replaced meanwhile", () => {
     const next = raised(notice("Merged: the import fix and its tests", { replaces: [old] }));
     const before = count();
     const answer = withDeviceId(BOARD_DEVICE, () =>
-      pulseMarkSeen(board.handle, { agent: "agent-1" }, { item: item(old).id, seen }),
+      pulseMarkSeen(
+        board.handle,
+        { view: PULSE_VIEW_OPERATIONS, agent: "agent-1" },
+        { item: item(old).id, seen },
+      ),
     );
     expect(answer).toEqual({ kind: "ended" });
     expect(count()).toBe(before);
@@ -807,7 +814,7 @@ describe("the answer and the board document", () => {
     expect(answer.board.items.map((i) => i.token)).toEqual([q1, q2, a, b]);
     const next = raised(notice("Merged: the import and export fixes", { replaces: [a] }));
     const read = withDeviceId(BOARD_DEVICE, () =>
-      pulseRead({ caller: agent() }, { tokens: [a, next, b] }),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { tokens: [a, next, b] }),
     );
     expect(read.status).toBe("ok");
     if (read.status !== "ok" || !("items" in read)) throw new Error("no items");

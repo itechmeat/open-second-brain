@@ -17,7 +17,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dream, shouldGateRetireFromConfirmed } from "../../../src/core/brain/dream.ts";
+import { dream, shouldGateRetireFromConfirmed } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import {
   BRAIN_PREFERENCE_STATUS,

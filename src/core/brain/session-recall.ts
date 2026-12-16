@@ -10,6 +10,7 @@ import {
 } from "./continuity/store.ts";
 import {
   CONTINUITY_AGENT_ID_KEY,
+  sessionIdOf,
   type ContinuityRecord,
   type ContinuitySourceRef,
 } from "./continuity/types.ts";
@@ -17,7 +18,6 @@ import {
   compareRecords,
   expandedRawTurn,
   lineageLinks,
-  sessionIdOf,
   transitiveRootOf,
   type ExpandedRawTurn,
 } from "./continuity/session-turns.ts";
@@ -39,6 +39,8 @@ import {
 } from "./policy.ts";
 import type { SessionTurn } from "./sessions/types.ts";
 import type { ResolvedSessionPayloadPolicy } from "./types.ts";
+
+export { sessionIdOf } from "./continuity/types.ts";
 
 export interface ImportSessionRecallInput {
   readonly sessionId: string;
@@ -447,11 +449,7 @@ function lineageDescription(
   return { lineage_root: rootId, segments: Object.freeze(segments) };
 }
 
-export {
-  buildSessionTurnIndex,
-  listSessionRawTurns,
-  sessionIdOf,
-} from "./continuity/session-turns.ts";
+export { buildSessionTurnIndex, listSessionRawTurns } from "./continuity/session-turns.ts";
 export type { ExpandedRawTurn, SessionTurnIndex } from "./continuity/session-turns.ts";
 
 export function expandSessionRecall(

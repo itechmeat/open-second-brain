@@ -20,7 +20,7 @@ import {
   addProviderProfile,
   loadProviderRegistry,
 } from "../../../src/core/search/embeddings/registry.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {

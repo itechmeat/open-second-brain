@@ -32,7 +32,6 @@
 import { mkdirSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { ensureBrainStore } from "../brain/init-store.ts";
 import { appendLogEvent, type BrainLogEntry } from "../brain/log.ts";
 import { appendMetric, type AppendMetricInput } from "../brain/metrics.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -53,6 +52,7 @@ import {
   type AutoMigrationSuccessOutput,
   type AutoMigrationWaiting,
 } from "./auto-state.ts";
+import type { StoreMigrationHost } from "./migration-host.ts";
 
 export { AutoMigrationClaimLostError } from "./auto-state.ts";
 
@@ -84,7 +84,11 @@ export interface ClaimedWrites {
 }
 
 /** The writes of the worker holding the claim `token` on `vault`'s worker lock. */
-export function claimedWrites(vault: string, token: string): ClaimedWrites {
+export function claimedWrites(
+  vault: string,
+  token: string,
+  host: StoreMigrationHost,
+): ClaimedWrites {
   const owned = <T>(write: () => T): T => underOwnAutoMigrationClaim(vault, token, write);
   return {
     attempt: (now) => owned(() => recordAutoMigrationAttempt(vault, now)),
@@ -115,6 +119,6 @@ export function claimedWrites(vault: string, token: string): ClaimedWrites {
     dropShownNotice: () => owned(() => dropShownAutoMigrationNotice(vault)),
     metric: (input) => owned(() => appendMetric(vault, input)),
     logEvent: (event) => owned(() => void appendLogEvent(vault, event)),
-    createStore: (cfg) => owned(() => void ensureBrainStore(cfg)),
+    createStore: (cfg) => owned(() => host.createStore(cfg)),
   };
 }

@@ -44,6 +44,7 @@ import {
   foldSettings as foldSettings230,
   settingValue as settingValue230,
 } from "../store/fixtures/settings-230/fold-settings.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 let store: TestStore;
@@ -66,7 +67,7 @@ const callerOf = (project: string | "outside") =>
 function raise(project: string, summary: string): void {
   const answer = withDeviceId(DEVICE, () =>
     pulseWrite(
-      { caller: callerOf(project) },
+      { view: PULSE_VIEW_OPERATIONS, caller: callerOf(project) },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
@@ -79,7 +80,10 @@ function threeProjects(): Record<string, string> {
   raise("beta", "first of beta");
   raise("gamma", "first of gamma");
   raise("outside", "one outside");
-  const snapshot = withDeviceId(DEVICE, () => refreshPulse(handle, { now: Date.now }).snapshot);
+  const snapshot = withDeviceId(
+    DEVICE,
+    () => refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now }).snapshot,
+  );
   return Object.fromEntries(snapshot.groups.map((g) => [g.name ?? g.project, g.id ?? ""] as const));
 }
 
@@ -101,7 +105,10 @@ const orderAs = (ids: ReadonlyArray<string>, ctx: PulseOrderContext) =>
   asDevice(() => writePulseProjectOrder(handle, ids, ctx));
 
 const refreshed = () =>
-  withDeviceId(DEVICE, () => refreshPulse(handle, { now: Date.now }).snapshot);
+  withDeviceId(
+    DEVICE,
+    () => refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now }).snapshot,
+  );
 
 describe("the setting", () => {
   test("an agent cannot set it; the owner can, and a value of the wrong shape is refused", () => {
@@ -209,7 +216,7 @@ describe("every reader follows the order", () => {
     expect(web.groups.map((x) => x.name)).toEqual(["gamma", "Outside projects", "alpha", "beta"]);
 
     const read = withDeviceId(DEVICE, () =>
-      pulseRead({ caller: callerOf("alpha") }, { scope: "all" }),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: callerOf("alpha") }, { scope: "all" }),
     );
     expect(read.status).toBe("ok");
     if (read.status === "ok" && "groups" in read) {
@@ -453,7 +460,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
     // A write of project alpha from the folder whose 2.2.0 key is notes adopts the group into alpha.
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller: { ...callerOf("alpha"), folderKey: "notes" } },
+        { view: PULSE_VIEW_OPERATIONS, caller: { ...callerOf("alpha"), folderKey: "notes" } },
         withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "adopts notes" }] }),
       ),
     );

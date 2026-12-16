@@ -306,6 +306,7 @@ const SEARCH_OPTIONS_KEY_PROBE: Record<keyof SearchOptions, true> = {
   rerank: true,
   reinforce: true,
   selfHeal: true,
+  backgroundBuild: true,
   freshenSpawn: true,
   laneTiming: true,
   skipDecisionModelRerank: true,
@@ -334,6 +335,9 @@ const NON_SURFACE_SEARCH_OPTIONS: ReadonlyArray<keyof SearchOptions> = [
   // Routing policy: cross-vault traversal pins this false on non-active
   // origins so a read-only vault is never written to.
   "selfHeal",
+  // Host input: the reindex-start operations entry code supplies, never
+  // spelled by a caller argument.
+  "backgroundBuild",
   // Callback seams: the background-freshen spawn (tests), the per-call
   // lane-timing sink (the CLI and the bench project the timing
   // themselves), and the hook surfaces' decision-rerank skip.

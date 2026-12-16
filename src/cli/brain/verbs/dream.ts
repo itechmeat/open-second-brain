@@ -24,6 +24,7 @@
  * declined, not attempted and broken.
  */
 
+import "../../../core/board/dream-operations.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../../core/brain/dream.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
@@ -67,6 +68,9 @@ import {
   type PrepareClosedQuestionsOptions,
 } from "../../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
+import { dreamPassHost } from "../../../core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../../core/install/board-host.ts";
+import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { attachProgress, attachStepProgress, reportProgressRefusal } from "../../progress-rail.ts";
@@ -338,6 +342,7 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
+        healEnrichment: dreamPassHost(BOARD_HOST).healEnrichment,
         safeguard: guard(),
         ...(config !== undefined ? { configPath: config } : {}),
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
@@ -425,6 +430,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "validate" || action === "apply") {
       const runId = positional[1]!;
       const stageOpts = {
+        host: dreamPassHost(BOARD_HOST),
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         ...configOpt,
@@ -565,15 +571,19 @@ async function brainDream(argv: string[]): Promise<number> {
   // Only pay for a preview pass when a guard is requested.
   if (expect !== null || strict) {
     try {
-      const preview = dream(vault, {
-        ...(now !== null ? { now } : {}),
-        platformDirsEnv: processDirsEnv(),
-        dryRun: true,
-        ...(agent ? { agentName: agent } : {}),
-        // The guard must preview the run it is guarding, overrides and
-        // all, or it asserts a count for a pass that will not happen.
-        ...(gates !== null ? { gates } : {}),
-      });
+      const preview = dream(
+        vault,
+        {
+          ...(now !== null ? { now } : {}),
+          platformDirsEnv: processDirsEnv(),
+          dryRun: true,
+          ...(agent ? { agentName: agent } : {}),
+          // The guard must preview the run it is guarding, overrides and
+          // all, or it asserts a count for a pass that will not happen.
+          ...(gates !== null ? { gates } : {}),
+        },
+        dreamPassHost(BOARD_HOST),
+      );
       const matchList = [
         ...preview.new_unconfirmed,
         ...preview.confirmed,
@@ -622,6 +632,7 @@ async function brainDream(argv: string[]): Promise<number> {
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    o2bCommand,
     ...(config !== undefined ? { configPath: config } : {}),
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
@@ -650,7 +661,9 @@ async function brainDream(argv: string[]): Promise<number> {
   try {
     const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault)) ?? undefined);
+    const boardReads = dryRun
+      ? undefined
+      : ((await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -663,18 +676,22 @@ async function brainDream(argv: string[]): Promise<number> {
       });
     };
     try {
-      summary = dream(vault, {
-        ...(now !== null ? { now } : {}),
-        platformDirsEnv: processDirsEnv(),
-        dryRun,
-        ...(closedQuestions !== undefined ? { closedQuestions } : {}),
-        ...(boardReads !== undefined ? { boardReads } : {}),
-        ...(agent ? { agentName: agent } : {}),
-        safeguard: guard(),
-        ...(sink !== undefined ? { onProgress: sink } : {}),
-        ...(gates !== null ? { gates } : {}),
-        ...(config !== undefined ? { configPath: config } : {}),
-      });
+      summary = dream(
+        vault,
+        {
+          ...(now !== null ? { now } : {}),
+          platformDirsEnv: processDirsEnv(),
+          dryRun,
+          ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+          ...(boardReads !== undefined ? { boardReads } : {}),
+          ...(agent ? { agentName: agent } : {}),
+          safeguard: guard(),
+          ...(sink !== undefined ? { onProgress: sink } : {}),
+          ...(gates !== null ? { gates } : {}),
+          ...(config !== undefined ? { configPath: config } : {}),
+        },
+        dreamPassHost(BOARD_HOST),
+      );
     } catch (exc) {
       outcome({ threw: exc });
       if (exc instanceof DreamNotOwnerError) throw exc;

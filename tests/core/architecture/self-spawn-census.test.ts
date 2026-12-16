@@ -35,15 +35,13 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
     "the pulse board's change command dispatcher (`o2b brain pulse trigger run`), started after a board change on a machine with a `pulse_command`",
   "src/core/pulse/watch.ts":
     "the pulse board's watch service (`o2b brain pulse watch`), started by `o2b brain pulse open` and by a session start when none runs for the store",
-  "src/core/brain/dream-trigger/due.ts":
-    "the dream worker (`o2b dream run --claim <token>`), started by the dream day check at a session start or an MCP server's first call of a day",
+  "src/core/maintenance/detached-launcher.ts":
+    "the detached launch port of the dream worker (`o2b dream run --claim <token>`) and of the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`)",
   "src/core/maintenance/ensure-current.ts":
     "the automatic store migration worker, the self-heal upgrade and the self-heal reindex",
   "src/core/repairs/start.ts":
     "the content repair worker (`o2b brain repair run --worker`), started by a session or server start whose repair fingerprint changed",
   "src/core/search/freshen.ts": "freshen on read (a background incremental index run)",
-  "src/core/store-migration/auto-removal.ts":
-    "the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`), started by a switched machine's session start or MCP server start",
   "hooks/session-capture.ts":
     "the deferred session capture worker and the anticipatory refresh worker (`--anticipate`)",
 });

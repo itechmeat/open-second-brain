@@ -19,7 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pulseRead, pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS, renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../../helpers/hook-linger.ts";
 import { homeEnv } from "../../helpers/platform.ts";
@@ -193,7 +193,10 @@ describe("within seven days of a renumber", () => {
     const c = collided();
     const before = recordsOn(c.b).length;
     const answer = on(c.b.root, c.b.device, () =>
-      pulseWrite({ caller }, withChangeText({ changes: [{ action: "close", number: "snb4" }] })),
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller },
+        withChangeText({ changes: [{ action: "close", number: "snb4" }] }),
+      ),
     );
     expect(answer).toMatchObject({
       status: "refused",
@@ -201,7 +204,9 @@ describe("within seven days of a renumber", () => {
       refusals: [{ field: "number", reason: "invalid" }],
     });
     expect(recordsOn(c.b).length).toBe(before);
-    const read = on(c.b.root, c.b.device, () => pulseRead({ caller }, { tokens: ["snb4"] }));
+    const read = on(c.b.root, c.b.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { tokens: ["snb4"] }),
+    );
     expect(read.status).toBe("ok");
     // Both are open notices, listed from the newest number to the oldest (change pulse-notices).
     expect("items" in read ? read.items.map((i) => [i.token, i.summary]) : null).toEqual([

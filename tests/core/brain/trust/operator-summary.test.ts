@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { DreamRunSummary } from "../../../../src/core/brain/dream.ts";
+import type { DreamRunSummary } from "../../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import {
   buildOperatorSummary,

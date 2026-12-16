@@ -52,6 +52,7 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const MODEL = "fake-model";
 const GATE_USD = 1;
@@ -348,7 +349,11 @@ test.skipIf(!sqliteVecLoadable())(
     const { config, cleanup } = await indexedSearchConfig(GATE_USD);
     try {
       const before = server.callCount();
-      const out = await search(config, { query: "fox", limit: 5 });
+      const out = await search(config, {
+        query: "fox",
+        limit: 5,
+        backgroundBuild: hostReindexStartInput(),
+      });
       expect(server.callCount()).toBe(before);
       expect(out.results.length).toBeGreaterThan(0);
       const trail = codes(out.retrievalTrail?.degraded ?? []);
@@ -368,7 +373,12 @@ test.skipIf(!sqliteVecLoadable())(
       const before = server.callCount();
       let err: unknown = null;
       try {
-        await search(config, { query: "fox", limit: 5, semantic: true });
+        await search(config, {
+          query: "fox",
+          limit: 5,
+          semantic: true,
+          backgroundBuild: hostReindexStartInput(),
+        });
       } catch (e) {
         err = e;
       }
@@ -391,6 +401,7 @@ test.skipIf(!sqliteVecLoadable())(
         limit: 5,
         semantic: true,
         transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(server.callCount()).toBe(before + 1);
     } finally {

@@ -17,7 +17,7 @@
  */
 import { writeFileSync } from "node:fs";
 
-import { runAutoStoreMigration } from "../../../../src/core/store-migration/auto-worker.ts";
+import { runAutoStoreMigration } from "./auto-worker.ts";
 
 const [vault, configPath, step, marker] = process.argv.slice(2) as [string, string, string, string];
 const kill = (): void => {

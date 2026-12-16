@@ -31,6 +31,7 @@ import {
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ANSWERABLE_SEARCH_KEY";
 
@@ -113,7 +114,11 @@ describe("search surfaces the answerable signal", () => {
     test(`answerable:${mode}: search, brain_search and --json carry it`, async () => {
       const cfg = active(`rerank:shadow,answerable:${mode}`);
       await indexVault(cfg);
-      const out = await search(cfg, { query: "fox", limit: 10 });
+      const out = await search(cfg, {
+        query: "fox",
+        limit: 10,
+        backgroundBuild: hostReindexStartInput(),
+      });
       expect(out.decisionModel).toEqual(SIGNAL);
       expect((jsonForOutcome(out) as Record<string, unknown>)["decision_model"]).toEqual(SIGNAL);
       expect((await brainSearch())["decision_model"]).toEqual(SIGNAL);
@@ -129,9 +134,17 @@ describe("search surfaces the answerable signal", () => {
   test("answerable off: no question and no field; output as without the feature", async () => {
     const off = resolve({});
     await indexVault(off);
-    const baseline = JSON.stringify(jsonForOutcome(await search(off, { query: "fox", limit: 10 })));
+    const baseline = JSON.stringify(
+      jsonForOutcome(
+        await search(off, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() }),
+      ),
+    );
     const cfg = active("rerank:shadow");
-    const out = await search(cfg, { query: "fox", limit: 10 });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.decisionModel).toBeUndefined();
     expect(JSON.stringify(jsonForOutcome(out))).toBe(baseline);
     expect(Object.keys(server.requests[0]!.body["questions"] as object)).not.toContain(
@@ -151,7 +164,11 @@ describe("search surfaces the answerable signal", () => {
       overrides: { dbPath },
     });
     await indexVault(cfg);
-    const out = await search(inactive, { query: "fox", limit: 10 });
+    const out = await search(inactive, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.decisionModel).toBeUndefined();
     expect(server.requests).toHaveLength(0);
     expect((await brainSearch())["decision_model"]).toBeUndefined();
@@ -160,7 +177,11 @@ describe("search surfaces the answerable signal", () => {
   test("another rerank kind carries no field", async () => {
     const cfg = active("rerank:shadow,answerable:shadow", { search_rerank_kind: "local" });
     await indexVault(cfg);
-    const out = await search(cfg, { query: "fox", limit: 10 });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.decisionModel).toBeUndefined();
     expect(server.requests).toHaveLength(0);
   });
@@ -169,7 +190,11 @@ describe("search surfaces the answerable signal", () => {
     server.setReply(() => ({ status: 529 }));
     const cfg = active("rerank:enforce,answerable:enforce");
     await indexVault(cfg);
-    const out = await search(cfg, { query: "fox", limit: 10 });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.decisionModel).toBeUndefined();
     expect((jsonForOutcome(out) as Record<string, unknown>)["decision_model"]).toBeUndefined();
     expect(listDecisionModelCalls(vault)[0]!.payload["outcome"]).toBe("http_529");
@@ -183,15 +208,23 @@ describe("search surfaces the answerable signal", () => {
     });
     const cfg = active("rerank:shadow,answerable:shadow");
     await indexVault(cfg);
-    const out = await search(cfg, { query: "fox", limit: 10 });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.decisionModel).toBeUndefined();
   });
 
   test("a cached outcome keeps the signal it was computed with", async () => {
     const cfg = active("rerank:enforce,answerable:shadow", { search_cache_enabled: "true" });
     await indexVault(cfg);
-    await search(cfg, { query: "fox", limit: 10 });
-    const repeat = await search(cfg, { query: "fox", limit: 10 });
+    await search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
+    const repeat = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(server.requests).toHaveLength(1);
     expect(repeat.decisionModel).toEqual(SIGNAL);
   });

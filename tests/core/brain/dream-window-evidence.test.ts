@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import {
   createWindowContext,
   readWindowEvidence,

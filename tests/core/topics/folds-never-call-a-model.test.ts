@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { discoverConfig } from "../../../src/core/config.ts";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { readPinnedContext } from "../../../src/core/brain/pinned.ts";
 import {
   resolveDecisionModelConfig,

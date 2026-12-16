@@ -21,6 +21,7 @@ import * as projection from "../../../../src/core/board/projection.ts";
 import * as fsAtomic from "../../../../src/core/fs-atomic.ts";
 import * as storeOpen from "../../../../src/core/store/store-open.ts";
 import type { BoardReadContext } from "../../../../src/core/board/show-answer.ts";
+import { VIEW_TARGET_HOST } from "../../../../src/core/config.ts";
 import { STORE_LOCK_STALE_MS } from "../../../../src/core/store/local-lock.ts";
 import { leavePartition } from "../../../../src/core/store/partition-leave.ts";
 import { PARTITION_DEPARTURE } from "../../../helpers/partition-departure.ts";
@@ -70,6 +71,7 @@ export function writeAlways(stamp: HtmlStamp, now?: Date): BoardHtmlPublish {
     level: { kind: "common" },
     slice: "board",
     context: machineContext(now),
+    view: VIEW_TARGET_HOST,
     decide: () => stamp,
   };
 }

@@ -17,11 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../src/core/brain/doctor.ts";
-import {
-  applyDreamBundle,
-  stageDream,
-  validateDreamBundle,
-} from "../../src/core/brain/dream-stage.ts";
+import { applyDreamBundle, stageDream, validateDreamBundle } from "../helpers/dream-stage.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { listMetrics } from "../../src/core/brain/metrics.ts";
 import { createSafeguard, SafeguardTimeoutError } from "../../src/core/brain/safeguard.ts";

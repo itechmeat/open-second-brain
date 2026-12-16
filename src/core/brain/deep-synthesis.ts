@@ -21,7 +21,11 @@ import { join } from "node:path";
 import { sha256Hex } from "../integrity/digest.ts";
 import { search } from "../search/search.ts";
 import { walkVault } from "../search/walker.ts";
-import type { BrainSearchResult, ResolvedSearchConfig } from "../search/types.ts";
+import type {
+  BrainSearchResult,
+  ReindexStartInput,
+  ResolvedSearchConfig,
+} from "../search/types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
@@ -248,6 +252,11 @@ export interface DeepSynthesisOptions {
    * which is what a lane that established nothing should get.
    */
   readonly transportReach?: TransportReach;
+  /**
+   * The reindex-start input entry code supplies, handed on to the search
+   * ({@link SearchOptions.backgroundBuild}).
+   */
+  readonly backgroundBuild?: ReindexStartInput;
 }
 
 const CHECKED = Object.freeze([
@@ -387,6 +396,7 @@ export async function deepSynthesis(
     keywordOnly: true,
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
+    ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
   });
 
   // Dedupe chunk hits into per-document notes (best score wins), THEN

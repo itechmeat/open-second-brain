@@ -595,8 +595,18 @@ function walk(dir: string, out: string[]): string[] {
   return out;
 }
 
+/**
+ * The sweep population, computed once per file run. Five census tests read
+ * it, and re-reading every module under the swept roots for each one put a
+ * single test over the default timeout on a loaded runner. No test in this
+ * file writes under a swept root, so one population serves every census
+ * assertion; the first caller pays the walk, the rest reuse it.
+ */
+let sweepPopulation: ReadonlyArray<string> | null = null;
+
 /** Every module that builds a path rooted outside the vault. */
 function sweepOutOfVaultPathBuilders(): ReadonlyArray<string> {
+  if (sweepPopulation !== null) return sweepPopulation;
   const hits: string[] = [];
   for (const root of SWEPT_ROOTS) {
     const dir = join(REPO_ROOT, root);
@@ -607,7 +617,8 @@ function sweepOutOfVaultPathBuilders(): ReadonlyArray<string> {
       hits.push(relative(REPO_ROOT, file).split(sep).join("/"));
     }
   }
-  return hits.toSorted();
+  sweepPopulation = hits.toSorted();
+  return sweepPopulation;
 }
 
 /** True when `file` sits under one of the entry's declared sources. */
@@ -623,26 +634,47 @@ function attributed(file: string): boolean {
 
 const MIN_EXCLUSION_REASON_LENGTH = 80;
 
+/**
+ * Budget for a census test that reads the sweep population: the first
+ * caller pays the full tree walk, and a loaded runner can push that walk
+ * past the default timeout.
+ */
+const CENSUS_SWEEP_TIMEOUT_MS = 20_000;
+
 describe("no out-of-vault path escapes the enumeration", () => {
-  test("the sweep found a real population", () => {
-    // A regex that stopped matching, or a root that was renamed, would
-    // sweep an empty set clean and pass every assertion below.
-    expect(sweepOutOfVaultPathBuilders().length).toBeGreaterThan(8);
-  });
+  test(
+    "the sweep found a real population",
+    () => {
+      // A regex that stopped matching, or a root that was renamed, would
+      // sweep an empty set clean and pass every assertion below.
+      expect(sweepOutOfVaultPathBuilders().length).toBeGreaterThan(8);
+    },
+    CENSUS_SWEEP_TIMEOUT_MS,
+  );
 
-  test("every path builder is either attributed to an entry or excused in writing", () => {
-    const orphans = sweepOutOfVaultPathBuilders().filter(
-      (file) => !attributed(file) && !OUT_OF_VAULT_SWEEP_EXCLUSIONS.has(file),
-    );
-    // Named, not counted: the failure message is the work to be done.
-    expect(orphans.join("\n")).toBe("");
-  });
+  test(
+    "every path builder is either attributed to an entry or excused in writing",
+    () => {
+      const orphans = sweepOutOfVaultPathBuilders().filter(
+        (file) => !attributed(file) && !OUT_OF_VAULT_SWEEP_EXCLUSIONS.has(file),
+      );
+      // Named, not counted: the failure message is the work to be done.
+      expect(orphans.join("\n")).toBe("");
+    },
+    CENSUS_SWEEP_TIMEOUT_MS,
+  );
 
-  test("no exclusion outlives the module it excuses", () => {
-    const population = new Set(sweepOutOfVaultPathBuilders());
-    const stale = [...OUT_OF_VAULT_SWEEP_EXCLUSIONS.keys()].filter((file) => !population.has(file));
-    expect(stale.toSorted().join("\n")).toBe("");
-  });
+  test(
+    "no exclusion outlives the module it excuses",
+    () => {
+      const population = new Set(sweepOutOfVaultPathBuilders());
+      const stale = [...OUT_OF_VAULT_SWEEP_EXCLUSIONS.keys()].filter(
+        (file) => !population.has(file),
+      );
+      expect(stale.toSorted().join("\n")).toBe("");
+    },
+    CENSUS_SWEEP_TIMEOUT_MS,
+  );
 
   test("every exclusion reason says something specific", () => {
     for (const [file, reason] of OUT_OF_VAULT_SWEEP_EXCLUSIONS) {
@@ -662,32 +694,42 @@ describe("no out-of-vault path escapes the enumeration", () => {
     expect(missing.join("\n")).toBe("");
   });
 
-  test("every source the sweep cannot see is declared as such, with its reason", () => {
-    // The census guarantees nothing about a path whose root arrives from a
-    // config key, an env override or the working directory. Which sources
-    // those are is enumerated rather than left to the reader to discover by
-    // adding a location and watching nothing happen.
-    const population = new Set(sweepOutOfVaultPathBuilders());
-    const undeclared: string[] = [];
-    for (const entry of OUT_OF_VAULT_STATE) {
-      for (const source of entry.sources) {
-        if (source.endsWith("/")) continue;
-        if (population.has(source)) continue;
-        if (!SOURCES_INVISIBLE_TO_THE_SWEEP.has(source))
-          undeclared.push(`${entry.id} -> ${source}`);
+  test(
+    "every source the sweep cannot see is declared as such, with its reason",
+    () => {
+      // The census guarantees nothing about a path whose root arrives from a
+      // config key, an env override or the working directory. Which sources
+      // those are is enumerated rather than left to the reader to discover by
+      // adding a location and watching nothing happen.
+      const population = new Set(sweepOutOfVaultPathBuilders());
+      const undeclared: string[] = [];
+      for (const entry of OUT_OF_VAULT_STATE) {
+        for (const source of entry.sources) {
+          if (source.endsWith("/")) continue;
+          if (population.has(source)) continue;
+          if (!SOURCES_INVISIBLE_TO_THE_SWEEP.has(source))
+            undeclared.push(`${entry.id} -> ${source}`);
+        }
       }
-    }
-    expect(undeclared.join("\n")).toBe("");
-  });
+      expect(undeclared.join("\n")).toBe("");
+    },
+    CENSUS_SWEEP_TIMEOUT_MS,
+  );
 
-  test("no invisibility claim outlives the sweep that could not see it", () => {
-    const population = new Set(sweepOutOfVaultPathBuilders());
-    const nowVisible = [...SOURCES_INVISIBLE_TO_THE_SWEEP.keys()].filter((f) => population.has(f));
-    expect(nowVisible.toSorted().join("\n")).toBe("");
-    for (const [file, reason] of SOURCES_INVISIBLE_TO_THE_SWEEP) {
-      expect(`${file}: ${reason.trim().length >= MIN_EXCLUSION_REASON_LENGTH}`).toBe(
-        `${file}: true`,
+  test(
+    "no invisibility claim outlives the sweep that could not see it",
+    () => {
+      const population = new Set(sweepOutOfVaultPathBuilders());
+      const nowVisible = [...SOURCES_INVISIBLE_TO_THE_SWEEP.keys()].filter((f) =>
+        population.has(f),
       );
-    }
-  });
+      expect(nowVisible.toSorted().join("\n")).toBe("");
+      for (const [file, reason] of SOURCES_INVISIBLE_TO_THE_SWEEP) {
+        expect(`${file}: ${reason.trim().length >= MIN_EXCLUSION_REASON_LENGTH}`).toBe(
+          `${file}: true`,
+        );
+      }
+    },
+    CENSUS_SWEEP_TIMEOUT_MS,
+  );
 });

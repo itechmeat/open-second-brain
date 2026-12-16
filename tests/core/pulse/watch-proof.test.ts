@@ -68,6 +68,7 @@ import {
   watchedMachine,
   type Watched,
 } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -196,7 +197,11 @@ describe("with no wake channel, the state file is the heartbeat at every check",
       // Something that is no pipe and cannot be replaced holds the channel's path.
       mkdirSync(join(wakePathOf(a), "occupied"), { recursive: true });
       const clock = new TestClock();
-      const started = await startPulseWatch(a.store, { configPath: a.config, clock });
+      const started = await startPulseWatch(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        configPath: a.config,
+        clock,
+      });
       if (started.kind !== "started") throw new Error(`not started: ${started.kind}`);
       services.push(started.service);
       expect(a.log().some((l) => l.includes("no wake channel could be made"))).toBe(true);
@@ -224,6 +229,7 @@ describe("a service whose own start identity cannot be read", () => {
       const a = writerMachine();
       const clock = new TestClock();
       const started = await startPulseWatch(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
         configPath: a.config,
         clock,
         startIdentity: null,
@@ -256,7 +262,11 @@ describe("a service whose place another start took", () => {
     async () => {
       const a = writerMachine({ pulse_watch_interval_s: "3600" });
       const clock = new HeldClock();
-      const started = await startPulseWatch(a.store, { configPath: a.config, clock });
+      const started = await startPulseWatch(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        configPath: a.config,
+        clock,
+      });
       if (started.kind !== "started") throw new Error(`not started: ${started.kind}`);
       expect(await until(() => clock.sleeps.length >= 2)).toBe(true);
       // From now on no timer starts a check.
@@ -281,6 +291,7 @@ describe("a service whose place another start took", () => {
     async () => {
       const a = writerMachine();
       const started = await startPulseWatch(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
         configPath: a.config,
         clock: new TestClock(),
       });
@@ -313,6 +324,7 @@ describe("a start that loses its claim while it starts", () => {
       }
       try {
         const started = await startPulseWatch(a.store, {
+          view: PULSE_VIEW_OPERATIONS,
           configPath: a.config,
           clock: new TakenClock(),
         });

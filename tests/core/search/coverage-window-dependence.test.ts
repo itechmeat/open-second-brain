@@ -28,6 +28,7 @@ import { test, expect, describe, beforeAll, afterAll } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const { vault, dbPath, cleanup } = createTempVault("coverage-window");
 afterAll(cleanup);
@@ -51,8 +52,18 @@ beforeAll(async () => {
 
 describe("idf-weighted coverage and the delivered window", () => {
   test("a narrower limit reports lower coverage for the same query", async () => {
-    const wide = await search(config, { query: QUERY, limit: 20, evidencePack: true });
-    const narrow = await search(config, { query: QUERY, limit: 1, evidencePack: true });
+    const wide = await search(config, {
+      query: QUERY,
+      limit: 20,
+      evidencePack: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const narrow = await search(config, {
+      query: QUERY,
+      limit: 1,
+      evidencePack: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     // The ranked pool is identical; only the delivered window differs.
     expect(narrow.total).toBe(wide.total);
     expect(wide.results).toHaveLength(2);
@@ -66,8 +77,18 @@ describe("idf-weighted coverage and the delivered window", () => {
     // Same query, same corpus, same ranking - two different published
     // verdicts. This is the honest reading of the field: it grades the
     // ANSWER, not the vault.
-    const wide = await search(config, { query: QUERY, limit: 20, evidencePack: true });
-    const narrow = await search(config, { query: QUERY, limit: 1, evidencePack: true });
+    const wide = await search(config, {
+      query: QUERY,
+      limit: 20,
+      evidencePack: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const narrow = await search(config, {
+      query: QUERY,
+      limit: 1,
+      evidencePack: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(wide.evidencePack?.completeness?.verdict).toBe("complete");
     expect(narrow.evidencePack?.completeness?.verdict).toBe("partial");
   });
@@ -79,11 +100,17 @@ describe("idf-weighted coverage and the delivered window", () => {
     // same window is the same number however the rows are ordered inside
     // it. Naming the terms in the other order delivers the same rows and
     // the same coverage.
-    const forward = await search(config, { query: QUERY, limit: 20, evidencePack: true });
+    const forward = await search(config, {
+      query: QUERY,
+      limit: 20,
+      evidencePack: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const reversed = await search(config, {
       query: "quinine basilisk",
       limit: 20,
       evidencePack: true,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(new Set(reversed.results.map((r) => r.path))).toEqual(
       new Set(forward.results.map((r) => r.path)),
@@ -96,10 +123,18 @@ describe("idf-weighted coverage and the delivered window", () => {
     // can currently see on a default install: with no embedding provider
     // and no second pass, every returned row contains every query term,
     // so the number is 1 or it is 0.
-    const hit = await search(config, { query: "basilisk cellar", limit: 20 });
+    const hit = await search(config, {
+      query: "basilisk cellar",
+      limit: 20,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(hit.results.length).toBeGreaterThan(0);
     expect(hit.idfWeightedCoverage).toBe(1);
-    const miss = await search(config, { query: QUERY, limit: 20 });
+    const miss = await search(config, {
+      query: QUERY,
+      limit: 20,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(miss.results).toHaveLength(0);
     expect(miss.idfWeightedCoverage).toBe(0);
   });

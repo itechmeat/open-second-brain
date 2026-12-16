@@ -24,6 +24,7 @@ import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.t
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { isToolErrorCode } from "../../../src/mcp/tool-error-codes.ts";
@@ -129,7 +130,7 @@ function decisionEvents(a: Machine): StoreRecord[] {
 }
 
 function heldIds(topic: string): string[] {
-  const held = runTopicAction({ action: "show", topic, held: true })["records"] as
+  const held = runTopicShowWithPage({ action: "show", topic, held: true })["records"] as
     | Array<Record<string, unknown>>
     | undefined;
   return (held ?? []).map((h) => String(h["id"]));
@@ -185,7 +186,7 @@ test("a topic made from a project's notes holds the project's decisions, each li
   const held = heldIds(topic);
   for (const e of events) expect(held).toContain(e.id);
 
-  const page = String(runTopicAction({ action: "show", topic })["page"]);
+  const page = String(runTopicShowWithPage({ action: "show", topic })["page"]);
   expect(decisionLines(page).toSorted()).toEqual(
     [
       `- ${NAME} release cadence: per release (resolved open decision)`,
@@ -213,7 +214,9 @@ test("a decision recorded after the topic was made is routed to it by the next p
       .toSorted(),
   );
   expect(second.routed.every((r) => r.topic === topic)).toBe(true);
-  expect(decisionLines(String(runTopicAction({ action: "show", topic })["page"]))).toHaveLength(2);
+  expect(
+    decisionLines(String(runTopicShowWithPage({ action: "show", topic })["page"])),
+  ).toHaveLength(2);
 });
 
 test("a decision of another project is never offered this project's topic", async () => {
@@ -403,7 +406,7 @@ test("a signal lifecycle record whose blob has not arrived refuses the assign an
   expect(() => runTopicAction({ action: "assign", topic, record: asked })).toThrow(
     new RegExp(`signal ${asked}: 1 signal lifecycle record\\(s\\) of this machine's store`),
   );
-  const shown = runTopicAction({ action: "show", topic, held: true });
+  const shown = runTopicShowWithPage({ action: "show", topic, held: true });
   const records = shown["records"] as Array<Record<string, unknown>>;
   expect(records.map((r) => [r["id"], r["withheld"], r["text"]])).toEqual([
     [capture("held").id, "incomplete-read", undefined],

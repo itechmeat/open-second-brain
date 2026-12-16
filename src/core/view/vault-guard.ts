@@ -10,6 +10,7 @@
  */
 
 import { inVault, isInViewFolder, viewFolderRefusalFor } from "../brain/gates/view-guard.ts";
+import { viewFolderInVaultFrom } from "../board/state-destination.ts";
 import { configuredViewTargetDir } from "./target.ts";
 
 export { isInViewFolder };
@@ -21,7 +22,7 @@ export { isInViewFolder };
  */
 export function viewFolderInVault(vault: string, configPath?: string): string | null {
   try {
-    return inVault(vault, configuredViewTargetDir(configPath));
+    return viewFolderInVaultFrom(vault, configuredViewTargetDir(configPath));
   } catch {
     return null;
   }

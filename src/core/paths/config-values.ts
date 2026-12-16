@@ -80,6 +80,9 @@ export function isUsableLocalDeviceId(value: string, platform: string): boolean 
 /** Environment variable that overrides the machine config's `device_id`. */
 export const DEVICE_ID_ENV = "O2B_DEVICE_ID";
 
+/** Environment variable that names the human view folder, ahead of the config key. */
+export const VIEW_TARGET_ENV = "OPEN_SECOND_BRAIN_VIEW_TARGET";
+
 /**
  * The device id a reader resolves from explicit inputs, without minting
  * one: null when the env override opts out (the empty string) or when no

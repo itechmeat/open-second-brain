@@ -2,7 +2,7 @@
  * Rated-decision recall wiring (Belief lifecycle suite, B5, t_5712fa39).
  *
  * The injection-side orchestrator that ties the deterministic prompt
- * matcher and per-session governor (`inject-governor.ts`) to the rated
+ * matcher and per-session governor (`recall-governor.ts`) to the rated
  * decision store (`record.ts`) and the config keys (`config.ts`): given a
  * prompt, the current turn, and the caller-owned session state, it
  * resurfaces at most one rated decision verbatim, subject to the
@@ -27,7 +27,7 @@ import {
   matchRatedDecisions,
   type DecisionRecallState,
   type RatedDecisionCandidate,
-} from "../inject-governor.ts";
+} from "./recall-governor.ts";
 import { listRatedDecisions, type DecisionRecord } from "./record.ts";
 
 export interface RecallRatedDecisionsInput {

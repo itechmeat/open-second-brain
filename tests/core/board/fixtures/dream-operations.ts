@@ -24,6 +24,7 @@ import * as dreamSession from "../../../../src/core/brain/dream-queue/dream-sess
 import { createDreamRun } from "../../../../src/core/brain/dream-queue/run-record.ts";
 import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { dreamEnv, ownDream, readsOf, type DreamEnv } from "./dream.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
@@ -88,7 +89,7 @@ export function plainTurns(count: number, start = 0): FixtureTurn[] {
 
 /** The queue of the env's store, gated like any caller outside a pass. */
 export function queueOf(env: OpsEnv): DreamQueue {
-  return dreamQueueOn(env.store(), { vault: env.d.e.vault, writer: "o2b" });
+  return dreamQueueOn(env.store(), { vault: env.d.e.vault, writer: "o2b", boardHost: BOARD_HOST });
 }
 
 /**

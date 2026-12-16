@@ -14,6 +14,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -41,7 +42,7 @@ test("SCHEMA_MISMATCH on read self-heals: search rebuilds and returns results", 
   db.close();
 
   // Without self-heal this throws SCHEMA_MISMATCH; with it, it rebuilds.
-  const outcome = await search(config, { query: "fox" });
+  const outcome = await search(config, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.length).toBeGreaterThan(0);
 });
 
@@ -49,7 +50,7 @@ test("INDEX_MISSING on read self-heals: search builds the index on first use", a
   const config = makeConfig({ vault, dbPath });
   expect(existsSync(dbPath)).toBe(false); // never indexed
 
-  const outcome = await search(config, { query: "fox" });
+  const outcome = await search(config, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.length).toBeGreaterThan(0);
   expect(existsSync(dbPath)).toBe(true); // built by the self-heal
 });
@@ -76,7 +77,7 @@ test("INDEX_UNREADABLE on read self-heals: search rebuilds a corrupt index", asy
 
   // Without self-heal this INDEX_UNREADABLE escapes to the caller; with it,
   // the read path rebuilds once and returns results.
-  const outcome = await search(config, { query: "fox" });
+  const outcome = await search(config, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.length).toBeGreaterThan(0);
   expect(existsSync(dbPath)).toBe(true); // rebuilt by the self-heal
 });
@@ -84,6 +85,6 @@ test("INDEX_UNREADABLE on read self-heals: search rebuilds a corrupt index", asy
 test("a genuinely empty vault returns empty results, not an error", async () => {
   rmSync(`${vault}/Notes/foo.md`, { force: true });
   const config = makeConfig({ vault, dbPath });
-  const outcome = await search(config, { query: "fox" });
+  const outcome = await search(config, { query: "fox", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.length).toBe(0);
 });

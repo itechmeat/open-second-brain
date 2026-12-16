@@ -82,6 +82,7 @@ import {
   transitionRec,
 } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -304,7 +305,8 @@ function foldBoard(records: ReadonlyArray<StoreRecord>, at: number = BASELINE_AT
   const { handle, config, m } = machineStore("o2b-sentence-fold-");
   writeFileSync(config, "agent_name: owner-agent\n");
   const refresh = (now: number): PulseChanges =>
-    refreshPulse(handle, { now: () => now, configPath: config }).changes;
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: config })
+      .changes;
   putRecords(m, records);
   refresh(at);
   return {
@@ -361,7 +363,7 @@ function handlerBoard() {
     hold();
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller, configPath: config },
+        { view: PULSE_VIEW_OPERATIONS, caller, configPath: config },
         caller.authority === "agent" ? withChangeText({ owner_language: STATED, ...input }) : input,
       ),
     );
@@ -894,7 +896,11 @@ describe("every row of the per-op table, on a real change", () => {
     });
     const b = burstBoard();
     putRecords(m, b.records);
-    refreshPulse(handle, { now: () => BASELINE_AT, configPath: config });
+    refreshPulse(handle, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => BASELINE_AT,
+      configPath: config,
+    });
     const at = new Date(NEXT_AT).toISOString();
     // As release 2.6.2 wrote them: an adoption of a project that took no
     // group, and a stale mark of an item no longer on the board.

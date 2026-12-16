@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildLaneTasks } from "../../../../src/core/brain/maintenance/lane-tasks.ts";
+import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
 import {
   LANE_TASK,
   LANE_TASKS,

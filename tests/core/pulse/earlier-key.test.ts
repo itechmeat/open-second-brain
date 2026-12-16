@@ -27,6 +27,7 @@ import { MCPServer } from "../../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -74,7 +75,7 @@ function raiseAsBefore(project: PulseProjectIdentity, summary: string): void {
   const caller: PulseCaller = { project, agent: "agent-1", session: null, authority: "agent" };
   const answer = withDeviceId("dev-a", () =>
     pulseWrite(
-      { caller },
+      { view: PULSE_VIEW_OPERATIONS, caller },
       withChangeText({
         changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
       }),

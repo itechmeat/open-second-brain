@@ -20,6 +20,9 @@ import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
 import {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
+  agentNameFrom,
+  configuredViewTarget,
+  sharedNamespaceFrom,
   DEVICE_ID_ENV,
   deviceIdFrom,
   discoverConfigAt,
@@ -28,10 +31,12 @@ import {
   LESSONS_PROMOTION_SCOPES_ENV_KEY,
   resolveDefaultConfigPath,
   resolveSkillRewriteMode,
+  resolveViewTargetFrom,
   SKILL_REWRITE_MODE_ENV_KEY,
   skillRewriteModeFrom,
+  ViewTargetError,
 } from "./paths/index.ts";
-import type { ConfigPathEnv, SkillRewriteMode } from "./paths/index.ts";
+import type { ConfigPathEnv, SkillRewriteMode, ViewTarget, ViewTargetHost } from "./paths/index.ts";
 import { requireOwnerProtection, type OwnerProtection } from "./brain/secrets/owner-protection.ts";
 
 export {
@@ -137,6 +142,62 @@ export function defaultConfigPath(): string {
 export function discoverConfig(path?: string): ConfigDiscovery {
   return discoverConfigAt(path ?? defaultConfigPath());
 }
+
+/** {@link resolveViewTargetFrom} for this process and the machine config at `configPath`. */
+export function resolveViewTarget(
+  storeRoot: string,
+  configPath?: string,
+  vault: string | null = null,
+): ViewTarget | null {
+  const path = configPath ?? defaultConfigPath();
+  return resolveViewTargetFrom(
+    {
+      platform: process.platform,
+      home: homedir(),
+      env: process.env,
+      config: discoverConfig(path).data,
+      configPath: path,
+    },
+    storeRoot,
+    vault,
+  );
+}
+
+/**
+ * The view folder this process and the machine config at `configPath`
+ * name, without the store check: what a caller-facing redaction needs to
+ * recognise the folder as a host path. `null` when none is configured.
+ */
+export function configuredViewTargetDir(configPath?: string): string | null {
+  const path = configPath ?? defaultConfigPath();
+  return (
+    configuredViewTarget({
+      platform: process.platform,
+      home: homedir(),
+      env: process.env,
+      config: discoverConfig(path).data,
+      configPath: path,
+    })?.dir ?? null
+  );
+}
+
+/** The checked view folder of `storeRoot` and `vault`, or `null` when none. */
+export function resolveViewTargetDir(
+  storeRoot: string,
+  configPath: string | undefined,
+  vault: string | null,
+): string | null {
+  return resolveViewTarget(storeRoot, configPath, vault)?.dir ?? null;
+}
+
+/** The view target operations host code hands to portable callers. */
+export const VIEW_TARGET_HOST: ViewTargetHost = Object.freeze({
+  configuredViewTargetDir: (configPath?: string) => configuredViewTargetDir(configPath),
+  resolveViewTargetDir: (storeRoot: string, configPath: string | undefined, vault: string | null) =>
+    resolveViewTargetDir(storeRoot, configPath, vault),
+});
+
+export { ViewTargetError };
 
 /**
  * The device config data the secret-literal scan reads for the env legs

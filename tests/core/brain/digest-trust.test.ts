@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { DigestJson } from "../../../src/core/brain/digest.ts";
 import { renderDigest } from "../../../src/core/brain/digest.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
+import type { DreamRunSummary } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

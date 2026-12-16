@@ -21,6 +21,7 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const PROTECTION = "../../../src/core/store/read/protection-store.ts";
 const DEVICE = "dev-a";
@@ -68,6 +69,7 @@ function boardOfA(): string {
   const answer = withDeviceId(DEVICE, () =>
     pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           project: repoProject("my-app"),
           agent: "agent-1",
@@ -81,7 +83,8 @@ function boardOfA(): string {
   if (answer.status !== "ok") throw new Error(JSON.stringify(answer));
   return withDeviceId(
     DEVICE,
-    () => refreshPulse(handle, { now: Date.now }).snapshot.groups[0]!.id!,
+    () =>
+      refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now }).snapshot.groups[0]!.id!,
   );
 }
 

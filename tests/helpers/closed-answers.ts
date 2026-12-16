@@ -30,7 +30,7 @@ import {
   takeWork,
   type TakenItem,
 } from "../../src/core/brain/dream-queue/queue.ts";
-import { dream } from "../../src/core/brain/dream.ts";
+import { dream } from "./dream.ts";
 import type { StoreHandle } from "../../src/core/store/store-open.ts";
 import { readTopicQuestionState, STANDING_MARK } from "../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../src/core/topics/decide-produce.ts";

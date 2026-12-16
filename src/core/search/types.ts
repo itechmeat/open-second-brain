@@ -1031,6 +1031,47 @@ export interface SearchLaneTiming {
   readonly attempted: boolean;
 }
 
+/**
+ * What the configuration of the started reindex child is resolved from:
+ * the vault and the configuration path it is started with
+ * (`o2b search reindex --vault <vault> --config <config>`), and the
+ * host inputs the search config carries.
+ */
+export interface ReindexChildConfigRequest {
+  readonly vault: string;
+  readonly configPath: string;
+  readonly protectToOwner: OwnerProtection;
+  readonly platformDirsEnv: PlatformDirsEnv;
+}
+
+/**
+ * The reindex-start input: what a search that finds no index needs to
+ * hand the first build to the detached background rebuild a session
+ * start would start. Host or entry code supplies it; each member loads
+ * the module that implements it when it is first called, so a search
+ * that never reaches the background build loads none of them.
+ */
+export interface ReindexStartInput {
+  /**
+   * Start the detached `o2b search reindex` child for `vault` with
+   * `configPath`, building `dbPath`: the same writer-lock probe and the
+   * same `self_heal_reindex` rows as a session start. Probe failures are
+   * pushed onto `errors`; a spawn that fails throws.
+   */
+  readonly startReindex: (
+    vault: string,
+    configPath: string,
+    dbPath: string,
+    errors: string[],
+  ) => Promise<void>;
+  /** The configuration path the child reads when the search config names none. */
+  readonly defaultConfigPath: () => Promise<string>;
+  /** The search configuration the started child resolves for a vault and a configuration path. */
+  readonly resolveChildConfig: (
+    request: ReindexChildConfigRequest,
+  ) => Promise<ResolvedSearchConfig>;
+}
+
 export interface SearchOptions {
   readonly query: string;
   readonly limit?: number;
@@ -1301,6 +1342,13 @@ export interface SearchOptions {
    * index surfaces as a per-origin warning instead.
    */
   readonly selfHeal?: boolean;
+  /**
+   * The reindex-start input a search that finds no index uses to start
+   * the background build (see {@link ReindexStartInput}). Read only when
+   * `selfHeal` is not `false`. When it is absent, the search loads the
+   * same operations itself, as before.
+   */
+  readonly backgroundBuild?: ReindexStartInput;
   /**
    * Test seam for freshen-on-read: replaces the detached spawn of the
    * background index run a stale index starts. Production callers leave

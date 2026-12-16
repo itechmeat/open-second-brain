@@ -75,6 +75,8 @@ import {
 import type { GateNone } from "../store-migration/gate-decision.ts";
 import { gatherGate } from "../store-migration/gate-state.ts";
 import { runAutoStoreMigration } from "../store-migration/auto-worker.ts";
+import { hostDetachedLauncher } from "./detached-launcher.ts";
+import type { StoreMigrationHost } from "../store-migration/migration-host.ts";
 import { startAutoLegacyRemoval } from "../store-migration/auto-removal.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
@@ -218,6 +220,8 @@ export interface EnsureCurrentResult {
 }
 
 export interface EnsureCurrentOptions {
+  /** The store migration host operations; required before any migration write. */
+  readonly storeMigrationHost: StoreMigrationHost;
   /** When true (default for startup), a needed reindex runs detached and the
    * call returns immediately. When false, the reindex is awaited (used by
    * tests and explicit callers). */
@@ -811,10 +815,10 @@ async function ensureVaultCurrentJudged(
     }
     if (!background) {
       try {
-        runAutoStoreMigration(
-          vault,
-          opts.configPath !== undefined ? { configPath: opts.configPath } : {},
-        );
+        runAutoStoreMigration(vault, {
+          host: opts.storeMigrationHost,
+          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+        });
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       } catch (e) {
         errors.push(`store-migration: ${message(e)}`);
@@ -832,13 +836,13 @@ async function ensureVaultCurrentJudged(
         // 1d. Nothing left to finish: the legacy tree leaves the vault once
         //     the cohort allows (`auto-removal.ts`), in its own worker.
         if (migrationSpawn === null) {
-          startAutoLegacyRemoval(vault, opts.configPath, new Date());
+          startAutoLegacyRemoval(vault, opts.configPath, new Date(), hostDetachedLauncher());
         }
       } else {
-        runAutoStoreMigration(
-          vault,
-          opts.configPath !== undefined ? { configPath: opts.configPath } : {},
-        );
+        runAutoStoreMigration(vault, {
+          host: opts.storeMigrationHost,
+          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+        });
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       }
     } catch (e) {

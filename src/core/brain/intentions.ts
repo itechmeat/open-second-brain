@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
-import { resolveSessionScope } from "./session-scope.ts";
+import { resolveSessionScope } from "../text/index.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import {
   assertLaneWrite,

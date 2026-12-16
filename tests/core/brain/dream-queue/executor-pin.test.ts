@@ -18,7 +18,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { agentOperations } from "../../../../src/core/brain/dream-queue/agent-executor.ts";
+import { agentOperations } from "../../../helpers/dream-assembly.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/brain/dream-queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
 import { runDecisionExecutor } from "../../../../src/core/brain/dream-queue/decision-executor.ts";

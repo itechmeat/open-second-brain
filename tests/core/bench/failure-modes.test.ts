@@ -40,6 +40,7 @@ import { lexSource } from "../../helpers/source-lexer.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { DEFAULT_BENCH_KNOB_PIN } from "../../../src/core/bench/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const FIXTURE_PATH = join("tests", "fixtures", "bench", "failure-modes.json");
 
@@ -185,7 +186,7 @@ describe("metric 1: proactive know-to-ask, with the anti-gaming term", () => {
       vault,
       overrides: { semantic: { enabled: false } },
     });
-    await search(config, { query: "warmup", limit: 1 });
+    await search(config, { query: "warmup", limit: 1, backgroundBuild: hostReindexStartInput() });
 
     const prompts = loaded.questions.filter((q) => q.category === "proactive_recall");
     expect(prompts.length).toBeGreaterThan(0);

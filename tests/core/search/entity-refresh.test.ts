@@ -20,6 +20,7 @@ import { healIndex, inspectIndex } from "../../../src/core/search/self-heal.ts";
 import { STORE_INDEX_GENERATION_KEY } from "../../../src/core/search/brain-store/constants.ts";
 import { stampSchemaVersion } from "../../helpers/schema-rewind.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let v: ReturnType<typeof createTempVault>;
 
@@ -95,6 +96,7 @@ async function entityReasons(): Promise<string[]> {
     query: "a9dc68ab",
     recordAccess: false,
     verbose: true,
+    backgroundBuild: hostReindexStartInput(),
   } as Parameters<typeof search>[1]);
   const hit = outcome.results.find((r) => r.path === "devices/main.md");
   return (hit?.reasons ?? []).filter((r) => r.startsWith("entity_match"));
@@ -114,7 +116,11 @@ test("an older-schema index of chunker version 3 is served at once, not rebuilt 
   stampSchemaVersion(v.dbPath, 17);
   const generation = state(STORE_INDEX_GENERATION_KEY);
 
-  const outcome = await search(cfg, { query: "backups", recordAccess: false });
+  const outcome = await search(cfg, {
+    query: "backups",
+    recordAccess: false,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(outcome.results.map((r) => r.path)).toContain("devices/other.md");
   // Upgraded in place, the same file: no rebuild ran in the search.

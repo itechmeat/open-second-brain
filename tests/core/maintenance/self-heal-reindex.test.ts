@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { listMetrics } from "../../../src/core/brain/metrics.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { ensureVaultCurrent } from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import {
   mintSelfHealRunId,
   readSelfHealReindexRows,

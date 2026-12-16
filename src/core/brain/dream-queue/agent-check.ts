@@ -102,10 +102,12 @@ export function describeSession(session: AgentSessionRun): string[] {
 export async function checkDreamAgent(
   command: DreamAgentCommand,
   options: {
+    /** Builds this checkout's CLI argv prefix for the canary session server. */
+    readonly o2bCommand: () => ReadonlyArray<string>;
     readonly configPath?: string;
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly limitMs?: number;
-  } = {},
+  },
 ): Promise<AgentCheckResult> {
   const env = options.env ?? process.env;
   const base = join(dreamAgentStateDir(), `check-${randomUUID()}`);
@@ -156,6 +158,7 @@ export async function checkDreamAgent(
     });
     const session = await runAgentSession(queue, owner, command, {
       budgetMs: options.limitMs ?? AGENT_CHECK_LIMIT_MS,
+      o2bCommand: options.o2bCommand,
       operations: [AGENT_CHECK_OPERATION],
       privateAllowed: true,
       items: 4,

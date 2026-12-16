@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dream } from "../../src/core/brain/dream.ts";
+import { dream } from "../helpers/dream.ts";
 import { parsePreference } from "../../src/core/brain/preference.ts";
 import { preferencePath } from "../../src/core/brain/paths.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";

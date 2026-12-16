@@ -60,6 +60,7 @@ import {
 } from "../../../src/core/search/property-pushdown.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const VEC_AVAILABLE = sqliteVecLoadable();
 
@@ -390,6 +391,7 @@ describe("end-to-end over an indexed vault", () => {
       kind: "page",
       keywordOnly: true,
       visibility: ["public"],
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(pages.results.map((r) => r.path)).toEqual(["notes/note-a.md"]);
     expect(pages.results.every((r) => !r.content.startsWith("---"))).toBe(true);
@@ -405,6 +407,7 @@ describe("end-to-end over an indexed vault", () => {
       kind: "section",
       keywordOnly: true,
       visibility: ["public"],
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(sections.results.length).toBeGreaterThan(0);
     expect(sections.results.every((r) => r.path === "notes/deep.md")).toBe(true);
@@ -414,6 +417,7 @@ describe("end-to-end over an indexed vault", () => {
       kind: "page",
       keywordOnly: true,
       visibility: ["public"],
+      backgroundBuild: hostReindexStartInput(),
     });
     // The second pass answers at the document level: a kiln hit in a
     // section may surface deep.md's page head, but it never surfaces a
@@ -429,6 +433,7 @@ describe("end-to-end over an indexed vault", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["Note"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(notes.results.map((r) => r.path).toSorted()).toEqual([
       "notes/note-a.md",
@@ -444,6 +449,7 @@ describe("end-to-end over an indexed vault", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["pinned", ["true"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(pinned.results.map((r) => r.path)).toEqual(["notes/note-a.md"]);
     const visible = await search(cfg, {
@@ -451,6 +457,7 @@ describe("end-to-end over an indexed vault", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["visibility", ["public"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(visible.results.map((r) => r.path)).toEqual(["notes/note-a.md"]);
   });
@@ -470,6 +477,7 @@ describe("end-to-end over an indexed vault", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["tags", ["urgent"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(tagged.results.map((r) => r.path)).toEqual(["notes/note-b.md"]);
   });
@@ -503,6 +511,7 @@ describe("end-to-end over an indexed vault", () => {
         ["type", ["note"]],
         ["status", ["active"]],
       ]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(both.results.map((r) => r.path).toSorted()).toEqual([
       "notes/note-a.md",
@@ -516,6 +525,7 @@ describe("end-to-end over an indexed vault", () => {
         ["type", ["note"]],
         ["status", ["archived"]],
       ]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(archived.results).toEqual([]);
   });
@@ -528,6 +538,7 @@ describe("end-to-end over an indexed vault", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["status", ["active"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(active.results.map((r) => r.path).toSorted()).toEqual([
       "notes/note-a.md",
@@ -549,6 +560,7 @@ describe("the promoted filter gates traversal-arm candidates", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["note"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(filtered.results.map((r) => r.path)).toEqual(["linked/alpha.md"]);
   });
@@ -560,6 +572,7 @@ describe("the promoted filter gates traversal-arm candidates", () => {
       query: "delta",
       keywordOnly: true,
       visibility: ["public"],
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(unfiltered.results.map((r) => r.path)).toContain("linked/bravo.md");
   });
@@ -593,6 +606,7 @@ describe("the type pushdown is shape-faithful over a mixed-shape corpus", () => 
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["report"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(reports.results.map((r) => r.path).toSorted()).toEqual([
       "mixed/array.md",
@@ -610,6 +624,7 @@ describe("the type pushdown is shape-faithful over a mixed-shape corpus", () => 
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["42"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(numeric.results.map((r) => r.path)).toEqual(["mixed/number.md"]);
   });
@@ -623,6 +638,7 @@ describe("the type pushdown is shape-faithful over a mixed-shape corpus", () => 
         keywordOnly: true,
         visibility: ["public"],
         properties: new Map([["type", [...accepted]]]),
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(out.results.map((r) => r.path)).not.toContain("mixed/absent.md");
       expect(out.results.map((r) => r.path)).not.toContain("mixed/null.md");
@@ -839,6 +855,7 @@ describe("the unpromoted attribute narrowing (document_attributes)", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["status", ["active"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(active.results.map((r) => r.path)).toEqual(["notes/note-a.md"]);
 
@@ -849,6 +866,7 @@ describe("the unpromoted attribute narrowing (document_attributes)", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["key64", ["v64"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(over.results.map((r) => r.path)).toEqual(["notes/wide.md"]);
 
@@ -861,6 +879,7 @@ describe("the unpromoted attribute narrowing (document_attributes)", () => {
         ["status", ["active"]],
         ["key64", ["v64"]],
       ]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(none.results).toEqual([]);
   });
@@ -923,6 +942,7 @@ describe("the freshness gate on attribute narrowing", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["status", ["done"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(done.results.map((r) => r.path)).toEqual(["notes/flip.md"]);
   });
@@ -940,6 +960,7 @@ describe("the freshness gate on attribute narrowing", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["status", ["done"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(done.results).toEqual([]);
   });
@@ -958,6 +979,7 @@ describe("the freshness gate on attribute narrowing", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["status", ["done"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(done.results.map((r) => r.path)).toEqual(["notes/flip.md"]);
     const draft = await search(cfg, {
@@ -965,6 +987,7 @@ describe("the freshness gate on attribute narrowing", () => {
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["status", ["draft"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(draft.results.map((r) => r.path)).toEqual(["notes/hold.md"]);
   });

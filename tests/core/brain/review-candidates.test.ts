@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { dream, DreamPreviewReadableError } from "../../../src/core/brain/dream.ts";
+import { dream, DreamPreviewReadableError } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { dreamRunsDir } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";

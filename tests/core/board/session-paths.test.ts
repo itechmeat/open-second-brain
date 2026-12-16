@@ -49,6 +49,7 @@ import { acquireDirLock, LOCK_HOLDER_SUFFIX } from "../../../src/core/store/loca
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 // One test here spawns processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -83,6 +84,7 @@ function setup(): string {
     storeRoot: join(parent, "store"),
     vault: (VAULT = join(parent, "vault")),
     configPath: join(parent, "no-machine-config"),
+    view: VIEW_TARGET_HOST,
   };
   return parent;
 }

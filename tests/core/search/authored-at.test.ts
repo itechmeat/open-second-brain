@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -63,7 +64,11 @@ test("authored_at is carried into the index and exposed on search results", asyn
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token alpha", limit: 5 });
+  const outcome = await search(config, {
+    query: "chronology token alpha",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hit = outcome.results.find((r) => r.path === "Brain/inbox/sig-a.md");
   expect(hit).toBeDefined();
   expect(hit!.authoredAt).toBe(Math.floor(Date.parse("2026-05-20T10:00:00Z") / 1000));
@@ -74,7 +79,11 @@ test("a document without authored_at exposes no authoredAt field (byte-identical
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token beta", limit: 5 });
+  const outcome = await search(config, {
+    query: "chronology token beta",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hit = outcome.results.find((r) => r.path === "Brain/inbox/sig-plain.md");
   expect(hit).toBeDefined();
   expect(hit!.authoredAt).toBeUndefined();
@@ -107,7 +116,11 @@ test("freshness follows the turn instant, not the day the vault wrote the file (
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token drift", limit: 5 });
+  const outcome = await search(config, {
+    query: "chronology token drift",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hits = outcome.results.filter((r) => r.path.startsWith("Brain/inbox/sig-"));
   expect(hits.length).toBe(2);
   expect(hits[0]!.path).toBe("Brain/inbox/sig-fresh.md");
@@ -131,7 +144,11 @@ test("exact-score ties surface the more recent authored_at first end to end", as
   const config = makeConfig({ vault, dbPath });
   await indexVault(config, { embeddings: false });
 
-  const outcome = await search(config, { query: "chronology token tie", limit: 5 });
+  const outcome = await search(config, {
+    query: "chronology token tie",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const tied = outcome.results.filter((r) => r.path.startsWith("Brain/inbox/sig-"));
   expect(tied.length).toBe(2);
   // The premise, asserted: neither row carries a freshness contribution.

@@ -21,6 +21,7 @@ import {
 } from "../../../src/core/search/entity-alias.ts";
 import { RETRIEVAL_DETAIL_IDENTIFIER } from "../../../src/core/search/retrieval-trail.ts";
 import { archiveEntity, upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: ReturnType<typeof createTempVault>;
 
@@ -322,7 +323,11 @@ describe("alias-aware search boost", () => {
     const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
     await indexVault(config, {});
 
-    const out = await search(config, { query: "payment pay memory O2B", limit: 10 });
+    const out = await search(config, {
+      query: "payment pay memory O2B",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const canonical = out.results.findIndex((r) => r.path === "notes/canonical.md");
     const plain = out.results.findIndex((r) => r.path === "notes/plain.md");
     expect(canonical).toBeGreaterThanOrEqual(0);
@@ -341,7 +346,11 @@ describe("alias-aware search boost", () => {
     );
     const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
     await indexVault(config, {});
-    const out = await search(config, { query: "vector Vector Store", limit: 5 });
+    const out = await search(config, {
+      query: "vector Vector Store",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.length).toBeGreaterThan(0);
     expect(out.results[0]!.reasons.some((x) => x.includes("ent-"))).toBe(false);
   });
@@ -358,7 +367,11 @@ describe("derived-ambiguity trail reporting", () => {
     // "R Smith" is derived by BOTH persons and declared by neither, so
     // the expansion adds nothing - and the trail says so instead of the
     // answer reading as a quiet miss.
-    const out = await search(config, { query: "R Smith payment", limit: 10 });
+    const out = await search(config, {
+      query: "R Smith payment",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const entries = (out.retrievalTrail?.degraded ?? []).filter(
       (d) => d.code === DERIVED_PERSON_AMBIGUITY_CODE,
     );
@@ -380,7 +393,11 @@ describe("derived-ambiguity trail reporting", () => {
 
     // "Robert Smith" is a declared form of exactly one person: it expands,
     // and no ambiguity is reported.
-    const out = await search(config, { query: "Robert Smith payment", limit: 10 });
+    const out = await search(config, {
+      query: "Robert Smith payment",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const entries = (out.retrievalTrail?.degraded ?? []).filter(
       (d) => d.code === DERIVED_PERSON_AMBIGUITY_CODE,
     );

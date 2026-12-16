@@ -24,6 +24,7 @@ import {
   REMOTE_DEVICE,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let fx: StoreIndexFixture;
 const saved: Record<string, string | undefined> = {};
@@ -50,7 +51,12 @@ async function readyIndex(): Promise<ResolvedSearchConfig> {
 }
 
 async function found(config: ResolvedSearchConfig, query: string): Promise<string[]> {
-  const outcome = await search(config, { query, limit: 10, transportReach: TRANSPORT_REACH.local });
+  const outcome = await search(config, {
+    query,
+    limit: 10,
+    transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
+  });
   return [...new Set(outcome.results.map((r) => r.path))];
 }
 

@@ -47,6 +47,7 @@ import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import { putRecords } from "./fixtures/machines.ts";
 import { answerRec, itemRec, linesRec, ref, slotRec } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -193,12 +194,19 @@ const entry = {
   },
   refresh: (): void => {
     holdDispatcher();
-    withDeviceId(DEVICE, () => refreshPulse(handle, { now: Date.now, configPath: config }));
+    withDeviceId(DEVICE, () =>
+      refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: config }),
+    );
   },
   sessionStart: (): string => {
     holdDispatcher();
     return withDeviceId(DEVICE, () =>
-      pulseSessionBlock({ vault: null, workspaceDir: notes, configPath: config }),
+      pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        vault: null,
+        workspaceDir: notes,
+        configPath: config,
+      }),
     );
   },
   boardWrite: (): void => {
@@ -206,7 +214,7 @@ const entry = {
     const once = () =>
       withDeviceId(DEVICE, () =>
         pulseWrite(
-          { caller: inNotes, configPath: config },
+          { view: PULSE_VIEW_OPERATIONS, caller: inNotes, configPath: config },
           withChangeText({ lines: { now: "Work after the update" } }),
         ),
       );

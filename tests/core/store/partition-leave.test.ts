@@ -46,6 +46,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { LOCAL_DEVICE, makeStoreIndexFixture } from "../search/fixtures/brain-store-index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let parent: string;
 afterEach(() => {
@@ -314,18 +315,25 @@ describe("leaving a partition, the core", () => {
     expect(existsSync(cacheFile)).toBe(false);
   });
 
-  test.each<[string, Record<string, unknown>]>([
-    ["the digest cache folder", { digestCacheRoot: undefined }],
-    ["the board's cleanup", { board: undefined }],
+  test.each<[string, Record<string, unknown>, string]>([
+    ["the digest cache folder", { digestCacheRoot: undefined }, "digestCacheRoot"],
+    ["the board's cleanup", { board: undefined }, "board.clearSessionPaths"],
     [
       "the board's index removal",
       { board: { ...PARTITION_DEPARTURE.board, clearSessionPaths: undefined } },
+      "board.clearSessionPaths",
     ],
     [
       "the board's day state removal",
       { board: { ...PARTITION_DEPARTURE.board, clearQuietNoticeDay: undefined } },
+      "board.clearQuietNoticeDay",
     ],
-  ])("a leave without %s is refused by name before anything is cleared", (_what, missing) => {
+    [
+      "the board's view target resolution",
+      { board: { ...PARTITION_DEPARTURE.board, viewTargets: undefined } },
+      "board.viewTargets",
+    ],
+  ])("a leave without %s is refused by name before anything is cleared", (_what, missing, name) => {
     const root = storeUnder();
     const storeId = readStoreId(join(root, "shared")) as string;
     const cacheFile = join(digestCacheRoot(storeId), "k", "active.md");
@@ -336,6 +344,9 @@ describe("leaving a partition, the core", () => {
     expect(() =>
       leavePartition(options as unknown as Parameters<typeof leavePartition>[0]),
     ).toThrow(PartitionDepartureMissingError);
+    expect(() =>
+      leavePartition(options as unknown as Parameters<typeof leavePartition>[0]),
+    ).toThrow(`takes ${name} from its owner`);
     expect(existsSync(cacheFile)).toBe(true);
     expect(isHeldPartitionMarked(root, "private")).toBe(true);
   });
@@ -374,6 +385,7 @@ describe("leaving a partition, the core", () => {
         query: "heron sighting",
         limit: 10,
         transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(local.results.length).toBeGreaterThanOrEqual(1);
       recordHeldPartitions(fx.root, ["shared", "private"]);
@@ -387,6 +399,7 @@ describe("leaving a partition, the core", () => {
         query: "heron sighting",
         limit: 10,
         transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(after.results.length).toBe(0);
     } finally {

@@ -18,7 +18,7 @@ import {
   readDreamTriggerRecord,
   updateDreamTriggerRecord,
 } from "../../../../src/core/brain/dream-trigger/record.ts";
-import { buildLaneTasks } from "../../../../src/core/brain/maintenance/lane-tasks.ts";
+import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
 import { LANE_TASK, runMaintenance } from "../../../../src/core/brain/maintenance/lane.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";

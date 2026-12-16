@@ -38,6 +38,7 @@ import {
 } from "./fixtures/burst-board.ts";
 import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { raiseRec, ref, renumberRec, transitionRec } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -55,7 +56,8 @@ function oneStep(records: (b: BurstBoard) => ReadonlyArray<StoreRecord>) {
   const config = join(dirname(store.root), "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   const refresh = (now: number): PulseChanges =>
-    refreshPulse(handle, { now: () => now, configPath: config }).changes;
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: config })
+      .changes;
   putRecords(m, board.records);
   refresh(BASELINE_AT);
   // The token of each item on the baseline board, before the step.

@@ -27,6 +27,7 @@ import {
   REMOTE_DEVICE,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let fx: StoreIndexFixture;
 let savedInterval: string | undefined;
@@ -72,6 +73,7 @@ async function paths(config: ResolvedSearchConfig, query: string, source?: "note
     limit: 10,
     transportReach: TRANSPORT_REACH.local,
     ...(source ? { source } : {}),
+    backgroundBuild: hostReindexStartInput(),
   });
   return outcome.results.map((r) => r.path);
 }
@@ -337,7 +339,11 @@ describe("reach", () => {
     // empty answer, is what withholds the record.
     fx.writeNote("notes/shelduck.md", "# Shelduck\n\nShelduck count at the estuary.\n");
     await indexVault(config);
-    const remote = await search(config, { query: "shelduck", limit: 10 });
+    const remote = await search(config, {
+      query: "shelduck",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(remote.results.map((r) => r.path)).toEqual(["notes/shelduck.md"]);
   });
 });

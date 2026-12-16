@@ -20,6 +20,7 @@ import type { ProgressSink } from "../core/brain/progress.ts";
 import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
 import type { HarnessId } from "../core/brain/scoped-rules.ts";
 import type { OwnerProtection } from "../core/brain/secrets/owner-protection.ts";
+import type { ReindexStartInput } from "../core/search/types.ts";
 
 export interface ToolCapabilityEntry {
   readonly name: string;
@@ -356,4 +357,33 @@ export function vaultRequiredToolMessage(tool: string | undefined): string {
     "configure a vault (`o2b init --vault <path>`, or `vault:` in the machine config) " +
     "and restart the server. The brain store tools work without a vault."
   );
+}
+
+/**
+ * The reindex-start input of a search a tool of this server runs
+ * (`ReindexStartInput`): the background build a search that finds no
+ * index starts. Each member loads the module that implements it when
+ * it is first called, so a search that never reaches the background
+ * build loads none of them.
+ */
+export function reindexStartInput(): ReindexStartInput {
+  return {
+    startReindex: async (vault, configPath, dbPath, errors) => {
+      const { startSelfHealReindex } = await import("../core/maintenance/ensure-current.ts");
+      startSelfHealReindex(vault, configPath, dbPath, errors);
+    },
+    defaultConfigPath: async () => {
+      const { defaultConfigPath } = await import("../core/config.ts");
+      return defaultConfigPath();
+    },
+    resolveChildConfig: async (request) => {
+      const { resolveSearchConfig } = await import("../core/search/index.ts");
+      return resolveSearchConfig({
+        vault: request.vault,
+        configPath: request.configPath,
+        protectToOwner: request.protectToOwner,
+        platformDirsEnv: request.platformDirsEnv,
+      });
+    },
+  };
 }

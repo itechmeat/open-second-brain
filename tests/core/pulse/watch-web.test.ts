@@ -52,6 +52,7 @@ import {
   type Watched,
 } from "./fixtures/watch.ts";
 import { readStream, revisionsOf, streamEnds } from "./fixtures/web-http.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -86,7 +87,11 @@ function webMachine(
 /** Start the service on `w`, this process's machine from now on. */
 async function start(w: Watched, clock = new TestClock()): Promise<PulseWatchService> {
   leave.push(enterMachine(w));
-  const started = await startPulseWatch(w.store, { configPath: w.config, clock });
+  const started = await startPulseWatch(w.store, {
+    view: PULSE_VIEW_OPERATIONS,
+    configPath: w.config,
+    clock,
+  });
   if (started.kind !== "started") throw new Error(`not started: ${JSON.stringify(started)}`);
   services.push(started.service);
   return started.service;
@@ -371,7 +376,11 @@ describe("one service per store (A19)", () => {
   test("a second start starts no second loop or listener and reports the first", async () => {
     const w = webMachine();
     const service = await start(w);
-    const second = await startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() });
+    const second = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
     expect(second).toEqual({
       kind: "running",
       pid: process.pid,
@@ -393,6 +402,7 @@ describe("one service per store (A19)", () => {
       // The state file is lost: a start claims the store, whatever answers on the port.
       rmSync(pulseWatchFiles(w.store).state);
       const second = await startPulseWatch(w.store, {
+        view: PULSE_VIEW_OPERATIONS,
         configPath: w.config,
         clock: new TestClock(),
       });

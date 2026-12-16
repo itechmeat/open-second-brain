@@ -35,8 +35,8 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";
 import { readStoreEntities } from "../../../../src/core/store/read/store-entities.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { runMigration } from "../../../../src/core/store-migration/migrate.ts";
-import { rollback } from "../../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "../../store-migration/fixtures/migrate.ts";
+import { rollback } from "../../store-migration/fixtures/outcome.ts";
 import {
   makeMigrationBench,
   type MigrationBench,

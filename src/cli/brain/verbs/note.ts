@@ -6,6 +6,7 @@
  */
 
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import "../../../core/board/dream-operations.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { appendBrainNote } from "../../../core/brain/note.ts";

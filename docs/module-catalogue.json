@@ -496,7 +496,8 @@
         "core/brain/dream-owner",
         "core/brain/dream-queue",
         "core/brain/dream-replay",
-        "core/brain/dream-trigger"
+        "core/brain/dream-trigger",
+        "core/dream"
       ],
       "groups": ["core/brain/dream*.ts"],
       "hypothesis": true,
@@ -612,7 +613,8 @@
         "core/paths",
         "core/rules",
         "core/store-engine",
-        "core/text"
+        "core/text",
+        "core/topics"
       ]
     },
     {
@@ -624,7 +626,7 @@
       "hypothesis": false,
       "allow": [
         "core/board",
-        "core/egress",
+        "core/dream",
         "core/fs",
         "core/integrity",
         "core/paths",
@@ -926,6 +928,7 @@
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
+        "core/brain/sessions",
         "core/decision-model",
         "core/delivery",
         "core/egress",
@@ -979,7 +982,8 @@
         "core/machine",
         "core/paths",
         "core/pulse",
-        "core/rules"
+        "core/rules",
+        "core/view"
       ]
     },
     {
@@ -1058,6 +1062,7 @@
         "core/install",
         "core/integrity",
         "core/machine",
+        "core/maintenance",
         "core/paths",
         "core/project-history",
         "core/pulse",

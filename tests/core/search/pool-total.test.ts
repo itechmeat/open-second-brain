@@ -25,6 +25,7 @@ import {
 import type { ResolvedRecallConfig, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import type { KeywordHit } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** Matching notes, comfortably above the `limit` the queries below use. */
 const MATCHING_NOTES = 12;
@@ -53,7 +54,11 @@ function config() {
 }
 
 test("total is the ranked pool the limit slice cut from, not the row count", async () => {
-  const out = await search(config(), { query: "widget calibration", limit: LIMIT });
+  const out = await search(config(), {
+    query: "widget calibration",
+    limit: LIMIT,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results.length).toBe(LIMIT);
   expect(out.total).toBeGreaterThan(out.results.length);
@@ -64,18 +69,27 @@ test("total is the ranked pool the limit slice cut from, not the row count", asy
 });
 
 test("a limit wider than the pool reports the pool, so total never exceeds the corpus", async () => {
-  const out = await search(config(), { query: "widget calibration", limit: MATCHING_NOTES + 5 });
+  const out = await search(config(), {
+    query: "widget calibration",
+    limit: MATCHING_NOTES + 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results.length).toBe(MATCHING_NOTES);
   expect(out.total).toBe(MATCHING_NOTES);
 });
 
 test("cards disclosure reports the same pool as the full path", async () => {
-  const full = await search(config(), { query: "widget calibration", limit: LIMIT });
+  const full = await search(config(), {
+    query: "widget calibration",
+    limit: LIMIT,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const cards = await search(config(), {
     query: "widget calibration",
     limit: LIMIT,
     disclosure: "cards",
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(cards.cards!.length).toBe(LIMIT);
@@ -84,7 +98,11 @@ test("cards disclosure reports the same pool as the full path", async () => {
 });
 
 test("a query with no candidates still reports zero", async () => {
-  const out = await search(config(), { query: "zzzznonexistentterm", limit: LIMIT });
+  const out = await search(config(), {
+    query: "zzzznonexistentterm",
+    limit: LIMIT,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results).toEqual([]);
   expect(out.total).toBe(0);
@@ -161,10 +179,15 @@ function degradationOf(
 test("the cap off returns today's crowded order byte-for-byte", async () => {
   const v = await indexedCrowdedVault();
   try {
-    const off = await search(v.cold, { query: CROWDED_QUERY, limit: LIMIT });
+    const off = await search(v.cold, {
+      query: CROWDED_QUERY,
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const explicitOff = await search(withRecall(v.cold, { poolMaxPerSession: 0 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     // The off path is the pre-knob pipeline: an explicit 0 answers with
@@ -191,6 +214,7 @@ test("the cap on spreads the window across sessions and names its drop", async (
     const on = await search(withRecall(v.cold, { poolMaxPerSession: 2 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     expect(on.results.length).toBe(LIMIT);
@@ -216,6 +240,7 @@ test("the per-query override alone activates the cap without a config value", as
       query: CROWDED_QUERY,
       limit: LIMIT,
       poolMaxPerSession: 2,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     expect(overridden.results.length).toBe(LIMIT);
@@ -227,7 +252,11 @@ test("the per-query override alone activates the cap without a config value", as
     // not the fixture, is what capped the answer. (The uncapped run
     // still carries the pre-existing rank-cap note; the session-cap
     // note is the one that must be absent.)
-    const plain = await search(v.cold, { query: CROWDED_QUERY, limit: LIMIT });
+    const plain = await search(v.cold, {
+      query: CROWDED_QUERY,
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(degradationOf(plain, RETRIEVAL_DEGRADATION.sourceSessionCappedRows)).toBeUndefined();
     expect(JSON.stringify(plain)).not.toBe(JSON.stringify(overridden));
   } finally {
@@ -244,6 +273,7 @@ test("the per-query override wins over the config value when both are set", asyn
       query: CROWDED_QUERY,
       limit: LIMIT,
       poolMaxPerSession: 1,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(tighter.results.map((r) => r.path)).toEqual(["a-0.md", "b.md", "c.md"]);
     expect(degradationOf(tighter, RETRIEVAL_DEGRADATION.sourceSessionCappedRows)?.detail).toEqual({
@@ -257,6 +287,7 @@ test("the per-query override wins over the config value when both are set", asyn
       query: CROWDED_QUERY,
       limit: LIMIT,
       poolMaxPerSession: 3,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(looser.results.map((r) => r.path)).toEqual(["a-0.md", "a-1.md", "a-2.md"]);
     expect(degradationOf(looser, RETRIEVAL_DEGRADATION.sourceSessionCappedRows)?.detail).toEqual({
@@ -275,8 +306,13 @@ test("an explicit per-query 0 forces the cap off over a config cap", async () =>
       query: CROWDED_QUERY,
       limit: LIMIT,
       poolMaxPerSession: 0,
+      backgroundBuild: hostReindexStartInput(),
     });
-    const off = await search(v.cold, { query: CROWDED_QUERY, limit: LIMIT });
+    const off = await search(v.cold, {
+      query: CROWDED_QUERY,
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // The documented forced-off value: the config knob cannot reach past
     // a per-query 0, and the answer is the default-off run's exact bytes
@@ -293,10 +329,15 @@ test("a vault with no session identity ranks identically with the cap on", async
   // session_id - so with the cap on, every note is its own PATH group
   // (the M2 fallback) holding a single chunk, and nothing can drop.
   const cold = withRecall(config(), { recencyAmplitude: 0 });
-  const off = await search(cold, { query: "widget calibration", limit: LIMIT });
+  const off = await search(cold, {
+    query: "widget calibration",
+    limit: LIMIT,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const on = await search(withRecall(cold, { poolMaxPerSession: 2 }), {
     query: "widget calibration",
     limit: LIMIT,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(JSON.stringify(on)).toBe(JSON.stringify(off));
@@ -328,7 +369,11 @@ test("the cap's drops trigger the one-shot re-widen when the window under-fills"
     );
     await indexVault(cold, {});
 
-    const out = await search(cold, { query: CROWDED_QUERY, limit: LIMIT });
+    const out = await search(cold, {
+      query: CROWDED_QUERY,
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // The corpus holds nothing outside the one session, so the re-widen
     // cannot add rows - but it RANKED them: dropped 38 witnesses the
@@ -495,7 +540,11 @@ test("a pre-existing backfill under the cap notes the final pass's drops exactly
     );
     await indexVault(cold, {});
 
-    const out = await search(cold, { query: CROWDED_QUERY, limit: LIMIT });
+    const out = await search(cold, {
+      query: CROWDED_QUERY,
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // The note names the FINAL pass: 18 dropped over the 50-wide pool's
     // 20 filter-passing rows, never the first pass's 13. The two
@@ -657,8 +706,16 @@ test("a bench pin caps frontmatter-less bench session notes (path fallback)", as
     expect(pin.recall?.poolMaxPerSession).toBe(1);
     const pinned = withRecall(base, { poolMaxPerSession: pin.recall?.poolMaxPerSession });
 
-    const uncapped = await search(base, { query: "widget calibration", limit: LIMIT });
-    const capped = await search(pinned, { query: "widget calibration", limit: LIMIT });
+    const uncapped = await search(base, {
+      query: "widget calibration",
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const capped = await search(pinned, {
+      query: "widget calibration",
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     // The uncapped pool is the crowding itself: one frontmatter-less
     // session note fills the window with its own chunks.
@@ -690,13 +747,28 @@ test("a fractional or negative per-query override is refused by name", async () 
   const v = await indexedCrowdedVault();
   try {
     await expect(
-      search(v.cold, { query: CROWDED_QUERY, limit: LIMIT, poolMaxPerSession: 1.5 }),
+      search(v.cold, {
+        query: CROWDED_QUERY,
+        limit: LIMIT,
+        poolMaxPerSession: 1.5,
+        backgroundBuild: hostReindexStartInput(),
+      }),
     ).rejects.toThrow(/poolMaxPerSession/);
     await expect(
-      search(v.cold, { query: CROWDED_QUERY, limit: LIMIT, poolMaxPerSession: Number.NaN }),
+      search(v.cold, {
+        query: CROWDED_QUERY,
+        limit: LIMIT,
+        poolMaxPerSession: Number.NaN,
+        backgroundBuild: hostReindexStartInput(),
+      }),
     ).rejects.toThrow(/poolMaxPerSession/);
     await expect(
-      search(v.cold, { query: CROWDED_QUERY, limit: LIMIT, poolMaxPerSession: -2 }),
+      search(v.cold, {
+        query: CROWDED_QUERY,
+        limit: LIMIT,
+        poolMaxPerSession: -2,
+        backgroundBuild: hostReindexStartInput(),
+      }),
     ).rejects.toThrow(/poolMaxPerSession/);
   } finally {
     v.cleanup();
@@ -716,8 +788,13 @@ test("a cap at or above the pool width it would judge is treated as off", async 
     const huge = await search(withRecall(v.cold, { poolMaxPerSession: 10_000 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
-    const off = await search(v.cold, { query: CROWDED_QUERY, limit: LIMIT });
+    const off = await search(v.cold, {
+      query: CROWDED_QUERY,
+      limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
+    });
 
     expect(JSON.stringify(huge)).toBe(JSON.stringify(off));
     expect(degradationOf(huge, RETRIEVAL_DEGRADATION.sourceSessionCappedRows)).toBeUndefined();
@@ -730,6 +807,7 @@ test("a cap at or above the pool width it would judge is treated as off", async 
     const justUnder = await search(withRecall(v.cold, { poolMaxPerSession: 5 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(degradationOf(justUnder, RETRIEVAL_DEGRADATION.sourceSessionCappedRows)?.detail).toEqual(
       { dropped: 1, cap: 5 },
@@ -737,16 +815,19 @@ test("a cap at or above the pool width it would judge is treated as off", async 
     const atBoundary = await search(withRecall(v.cold, { poolMaxPerSession: 30 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(JSON.stringify(atBoundary)).toBe(JSON.stringify(off));
     const onePast = await search(withRecall(v.cold, { poolMaxPerSession: 31 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(JSON.stringify(onePast)).toBe(JSON.stringify(off));
     const farPast = await search(withRecall(v.cold, { poolMaxPerSession: 120 }), {
       query: CROWDED_QUERY,
       limit: LIMIT,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(JSON.stringify(farPast)).toBe(JSON.stringify(off));
   } finally {

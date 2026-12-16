@@ -20,7 +20,7 @@ import {
   listDreamBundles,
   stageDream,
   validateDreamBundle,
-} from "../../../src/core/brain/dream-stage.ts";
+} from "../../helpers/dream-stage.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { listMetrics } from "../../../src/core/brain/metrics.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";

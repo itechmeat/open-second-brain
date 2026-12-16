@@ -11,7 +11,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { writeSignal } from "../../../../src/core/brain/signal.ts";
 import { storePreferenceEntry } from "../../../../src/core/brain/preference-store.ts";

@@ -23,6 +23,7 @@ import {
   VAULT_FLAGS,
 } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { reindexStartInput } from "../../helpers.ts";
 
 export async function cmdSearchFeedback(argv: ReadonlyArray<string>): Promise<number> {
   const { flags } = parseFlags(argv, {
@@ -42,12 +43,16 @@ export async function cmdSearchFeedback(argv: ReadonlyArray<string>): Promise<nu
     throw new CliError("--verdict must be 'up' or 'down'");
   }
   const cfg = resolveConfig(flags);
-  const outcome = await captureRecallFeedback(cfg, {
-    query,
-    resultPath,
-    verdict,
-    transportReach: CLI_TRANSPORT_REACH,
-  });
+  const outcome = await captureRecallFeedback(
+    cfg,
+    {
+      query,
+      resultPath,
+      verdict,
+      transportReach: CLI_TRANSPORT_REACH,
+    },
+    reindexStartInput(),
+  );
   if (flagBoolean(flags, "json")) {
     process.stdout.write(
       JSON.stringify({

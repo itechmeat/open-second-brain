@@ -22,6 +22,7 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let cleanup: () => void;
@@ -112,7 +113,11 @@ describe("search integration", () => {
     const cfg = makeConfig({ vault, dbPath: `${vault}/.idx.sqlite` });
     await indexVault(cfg);
     recordReinforce(vault, ["b.md"], { nowMs: 1 });
-    const base = await search(cfg, { query: "fox", limit: 10 });
+    const base = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     // No reinforce key -> the ledger must not touch the result.
     for (const r of base.results)
       expect(r.reasons.some((x) => x.startsWith("reinforce:"))).toBe(false);
@@ -124,7 +129,12 @@ describe("search integration", () => {
     const cfg = makeConfig({ vault, dbPath: `${vault}/.idx.sqlite` });
     await indexVault(cfg);
     for (let i = 0; i < 5; i++) recordReinforce(vault, ["b.md"], { nowMs: i + 1 });
-    const out = await search(cfg, { query: "fox", limit: 10, reinforce: [] });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      reinforce: [],
+      backgroundBuild: hostReindexStartInput(),
+    });
     const b = out.results.find((r) => r.path === "b.md");
     expect(b).toBeDefined();
     expect(b!.reasons.some((x) => x.startsWith("reinforce:"))).toBe(true);

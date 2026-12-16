@@ -17,7 +17,7 @@
  */
 
 import { compareCodeUnits } from "../store/compare.ts";
-import { topicFolders, topicSlug } from "../view/topic-pages.ts";
+import { topicFolders, topicSlug } from "./topic-names.ts";
 import {
   TOPIC_OPEN_STATUSES,
   TOPIC_PERSONAL_SCOPE,

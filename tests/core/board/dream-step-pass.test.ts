@@ -21,7 +21,7 @@ import * as owner from "../../../src/core/brain/dream-owner/owner.ts";
 import { claimDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
 import { readDreamWork } from "../../../src/core/brain/dream-queue/queue.ts";
 import * as dreamModule from "../../../src/core/brain/dream.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { readTriggers } from "../../../src/core/brain/triggers/store.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";

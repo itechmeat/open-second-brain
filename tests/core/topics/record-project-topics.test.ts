@@ -19,7 +19,7 @@ import { appendBrainNote } from "../../../src/core/brain/note.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";

@@ -10,7 +10,7 @@
  * `shared` only, so the digest never reads the store for them.
  *
  * The nightly pass writes it after its check of the person rules
- * (`dream-tail.ts`), and so do `o2b brain rules classify` and `check` and
+ * (`view/dream-view-step.ts`), and so do `o2b brain rules classify` and `check` and
  * the repair worker. It is computed with nothing withheld (it is this
  * machine's own file). A missing or unreadable file reads as nothing to
  * say.

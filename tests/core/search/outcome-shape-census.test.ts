@@ -27,6 +27,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const SANCTIONED_TOP_LEVEL_KEYS = ["idfWeightedCoverage", "results", "total", "warnings"];
 
@@ -66,7 +67,12 @@ describe("search outcome shape census", () => {
     );
     const config = makeConfig({ vault: v.vault, dbPath: v.dbPath });
     await indexVault(config);
-    outcome = await search(config, { query: "fox", limit: 5, keywordOnly: true });
+    outcome = await search(config, {
+      query: "fox",
+      limit: 5,
+      keywordOnly: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results.length).toBeGreaterThan(0);
   }, 30_000);
 

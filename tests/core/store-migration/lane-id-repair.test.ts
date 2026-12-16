@@ -17,7 +17,7 @@ import {
 } from "../../../src/core/brain/doctor/lane-id-check.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readLanePage, readLaneText, removeLanePage } from "../../../src/core/store/lane-pages.ts";
 import { foldLaneEntries } from "../../../src/core/store/lane-records.ts";

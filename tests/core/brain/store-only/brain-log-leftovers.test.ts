@@ -15,7 +15,7 @@ import { join, relative, isAbsolute } from "node:path";
 
 import { SECRET_CUSTODY_AUDIT_DIR } from "../../../../src/core/brain/audit-dirs.ts";
 import { compiledDigestPath } from "../../../../src/core/brain/compiled-digest-path.ts";
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { workrunDir } from "../../../../src/core/brain/dream-workrun.ts";
 import { dreamRunsDir } from "../../../../src/core/brain/paths.ts";
 import { machineStatePath } from "../../../../src/core/state/machine-state.ts";

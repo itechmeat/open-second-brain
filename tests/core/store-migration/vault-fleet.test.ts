@@ -34,12 +34,9 @@ import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.t
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
-import {
-  AUTO_MIGRATION_OUTCOME,
-  runAutoStoreMigration,
-} from "../../../src/core/store-migration/auto-worker.ts";
+import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { readAutoMigrationWaiting } from "../../../src/core/store-migration/auto-state.ts";
-import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore } from "./fixtures/outcome.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
 import {
   runAutoLegacyRemoval,

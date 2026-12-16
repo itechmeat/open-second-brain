@@ -88,11 +88,7 @@ import {
   readCoOccurrenceSuggestions,
   writeCoOccurrenceSuggestions,
 } from "../../../src/core/brain/link-graph/co-occurrence.ts";
-import {
-  discardDreamBundle,
-  listDreamBundles,
-  stageDream,
-} from "../../../src/core/brain/dream-stage.ts";
+import { discardDreamBundle, listDreamBundles, stageDream } from "../../helpers/dream-stage.ts";
 import { writeResearchReport } from "../../../src/core/brain/research/research.ts";
 import {
   discardSourceArchive,

@@ -33,6 +33,7 @@ import {
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { regenerateActive } from "../../../../src/core/brain/active.ts";
 import { regenerateLessons } from "../../../../src/core/brain/lessons.ts";
+import { runHealEnrichment } from "../../../../src/core/brain/heal-run.ts";
 import { applyDreamPlan } from "../../../../src/core/brain/dream-apply.ts";
 import { emptyPlan } from "../../../../src/core/brain/dream-plan.ts";
 import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
@@ -192,6 +193,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
   applyDreamPlan({
     platformDirsEnv: processDirsEnv(),
     vault,
+    healEnrichment: (v, o) => runHealEnrichment(v, o),
     cfg: loadBrainConfig(vault),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
     plan,
@@ -291,6 +293,7 @@ function writeOperatorRecords(vault: string): void {
   applyDreamPlan({
     platformDirsEnv: processDirsEnv(),
     vault,
+    healEnrichment: (v, o) => runHealEnrichment(v, o),
     cfg: loadBrainConfig(vault),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
     plan,

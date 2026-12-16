@@ -25,6 +25,9 @@ import {
   resolveCustomTasks,
 } from "../../core/brain/maintenance/custom-tasks.ts";
 import { buildLaneTasks } from "../../core/brain/maintenance/lane-tasks.ts";
+import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
   LANE_TASKS,
   MAINTENANCE_BUSY_MINUTES,
@@ -205,6 +208,8 @@ async function toolBrainMaintenance(
   // the two surfaces. Declared custom tasks ride after the built-ins.
   const lane = buildLaneTasks({
     env: callerEnv(),
+    o2bCommand,
+    dreamHost: dreamPassHost(BOARD_HOST),
     vault: ctx.vault,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     searchConfig,

@@ -21,6 +21,7 @@ import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../../src/core/search/entity-a
 import { rankResults } from "../../../src/core/search/ranker.ts";
 import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
 import type { KeywordHit, HydratedChunk } from "../../../src/core/search/store.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const NOW = 1_750_000_000_000;
 
@@ -285,7 +286,11 @@ describe("declared-before-derived ranking (end to end)", () => {
     const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config, {});
 
-    const out = await search(config, { query: "payment pay memory Bob", limit: 10 });
+    const out = await search(config, {
+      query: "payment pay memory Bob",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const at = (name: string): number =>
       out.results.findIndex((r) => r.path === `notes/${name}.md`);
     const declared = at("declared");

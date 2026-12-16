@@ -32,7 +32,7 @@
 import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
-import { writerSessionKey } from "../agent-context/session-identity.ts";
+import { writerSessionKey } from "../text/index.ts";
 import { repositoryRoot, repositoryRootNameBefore } from "../brain/git/repo-root.ts";
 import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";

@@ -434,7 +434,10 @@ export async function search(
   const store =
     opts.selfHeal === false
       ? await Store.open(effectiveConfig, { mode: "read" })
-      : await openReadOrSelfHeal(effectiveConfig, { serveBuilding: true });
+      : await openReadOrSelfHeal(effectiveConfig, {
+          serveBuilding: true,
+          ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+        });
   // The first index is still being built: this answer comes from what it
   // has indexed so far, and says so.
   const servedBuild = indexBuildServed(store);

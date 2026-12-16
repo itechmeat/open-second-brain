@@ -22,14 +22,14 @@ import { cutWait } from "../../../src/core/store-migration/later.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import {
   DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
   MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
 } from "../../../src/core/store-migration/migration-records.ts";
-import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore } from "./fixtures/outcome.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { readViewWriter } from "../../../src/core/view/writer.ts";

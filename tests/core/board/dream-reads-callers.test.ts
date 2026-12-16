@@ -34,13 +34,12 @@ import {
 } from "../../../src/core/board/dream-reads.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
 import * as sessionLogs from "../../../src/core/board/session-logs.ts";
-import { buildLaneTasks } from "../../../src/core/brain/maintenance/lane-tasks.ts";
+import { buildLaneTasks, prepareClosedQuestions } from "../../helpers/dream-assembly.ts";
 import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
 import * as dreamModule from "../../../src/core/brain/dream.ts";
 import type { DreamRunSummary } from "../../../src/core/brain/dream-types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
-import { prepareClosedQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
@@ -56,6 +55,7 @@ import {
 import { writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -247,7 +247,7 @@ describe("the reads stay out of the front door and never fail the pass (14.0)", 
     restores.push(() => spy.mockRestore());
     jest.useFakeTimers();
     restores.push(() => jest.useRealTimers());
-    const pending = readBoardDreamLogs(d.e.vault);
+    const pending = readBoardDreamLogs(d.e.vault, { boardHost: BOARD_HOST });
     jest.advanceTimersByTime(BOARD_DREAM_READS_BOUND_MS - 1);
     let settled = false;
     void pending.then(() => (settled = true));

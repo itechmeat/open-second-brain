@@ -19,7 +19,7 @@ import {
   migrationDir,
   readJournal,
 } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { MigrationScratch } from "../../../src/core/store-migration/spill-map.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";

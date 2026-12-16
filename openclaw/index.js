@@ -368,6 +368,52 @@ var init_harness = __esm(() => {
   ]);
 });
 
+// src/core/paths/host-ids.ts
+var INSTALL_TARGET_ID, INSTALL_TARGET_IDS, PLUGIN_HOST_ID, PLUGIN_HOST_IDS, SETUP_HOST_ID, SETUP_HOST_IDS;
+var init_host_ids = __esm(() => {
+  INSTALL_TARGET_ID = Object.freeze({
+    aider: "aider",
+    codex: "codex",
+    copilotCli: "copilot-cli",
+    cursor: "cursor",
+    geminiCli: "gemini-cli",
+    generic: "generic",
+    grok: "grok",
+    kiro: "kiro",
+    opencode: "opencode",
+    pi: "pi"
+  });
+  INSTALL_TARGET_IDS = Object.freeze([
+    INSTALL_TARGET_ID.aider,
+    INSTALL_TARGET_ID.codex,
+    INSTALL_TARGET_ID.copilotCli,
+    INSTALL_TARGET_ID.cursor,
+    INSTALL_TARGET_ID.geminiCli,
+    INSTALL_TARGET_ID.generic,
+    INSTALL_TARGET_ID.grok,
+    INSTALL_TARGET_ID.kiro,
+    INSTALL_TARGET_ID.opencode,
+    INSTALL_TARGET_ID.pi
+  ]);
+  PLUGIN_HOST_ID = Object.freeze({
+    claudeCode: "claude-code",
+    hermes: "hermes",
+    openclaw: "openclaw",
+    zcode: "zcode"
+  });
+  PLUGIN_HOST_IDS = Object.freeze([
+    PLUGIN_HOST_ID.claudeCode,
+    PLUGIN_HOST_ID.hermes,
+    PLUGIN_HOST_ID.openclaw,
+    PLUGIN_HOST_ID.zcode
+  ]);
+  SETUP_HOST_ID = Object.freeze({ ...INSTALL_TARGET_ID, ...PLUGIN_HOST_ID });
+  SETUP_HOST_IDS = Object.freeze([
+    ...INSTALL_TARGET_IDS,
+    ...PLUGIN_HOST_IDS
+  ]);
+});
+
 // src/core/paths/frontmatter-block.ts
 function blockHoldsKeyLine(block) {
   for (const line of block.split(`
@@ -495,7 +541,7 @@ var init_scoped_rule_axis = __esm(() => {
 });
 
 // src/core/paths/session-adapter.ts
-var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS;
+var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
 var init_session_adapter = __esm(() => {
   SESSION_ADAPTER_ID = Object.freeze({
     claude: "claude",
@@ -511,6 +557,7 @@ var init_session_adapter = __esm(() => {
     SESSION_ADAPTER_ID.opencode,
     SESSION_ADAPTER_ID.grok
   ]);
+  SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
 });
 
 // src/core/fs/fs-identity.ts
@@ -633,6 +680,45 @@ var init_unexaminable = __esm(() => {
 
 // src/core/fs/vault-layout.ts
 var BRAIN_ROOT_REL = "Brain";
+
+// src/core/fs/path-inside.ts
+import { realpathSync } from "node:fs";
+import { posix, win32 } from "node:path";
+function pathsFor(platform) {
+  return platform === "win32" ? win32 : posix;
+}
+function resolveLinks(path, platform) {
+  if (platform !== process.platform)
+    return path;
+  const paths = pathsFor(platform);
+  let head = path;
+  const tail = [];
+  for (;; ) {
+    try {
+      return paths.join(realpathSync(head), ...tail.toReversed());
+    } catch {
+      const parent = paths.dirname(head);
+      if (parent === head)
+        return path;
+      tail.push(paths.basename(head));
+      head = parent;
+    }
+  }
+}
+function isPathInside(child, parent, platform) {
+  const paths = pathsFor(platform);
+  const fold = (p) => CASE_INSENSITIVE_PLATFORMS.has(platform) ? p.toLowerCase() : p;
+  const rel = paths.relative(fold(paths.resolve(parent)), fold(paths.resolve(child)));
+  const escapes = rel === ".." || rel.startsWith(`..${paths.sep}`);
+  return rel === "" || !escapes && !paths.isAbsolute(rel);
+}
+function isPathInsideResolved(child, parent, platform) {
+  return isPathInside(child, parent, platform) || isPathInside(resolveLinks(child, platform), resolveLinks(parent, platform), platform);
+}
+var CASE_INSENSITIVE_PLATFORMS;
+var init_path_inside = __esm(() => {
+  CASE_INSENSITIVE_PLATFORMS = new Set(["win32", "darwin"]);
+});
 
 // src/core/fs/regular-file.ts
 import {
@@ -783,20 +869,21 @@ var init_fs = __esm(() => {
   init_git_discovery();
   init_ignore();
   init_unexaminable();
+  init_path_inside();
   init_regular_file();
   init_repository_root();
 });
 
 // src/core/paths/skill-benchmark-path.ts
-import { posix } from "node:path";
+import { posix as posix2 } from "node:path";
 var SKILL_BENCHMARKS_DIR = "skill-benchmarks", SKILL_BENCHMARKS_ROOT_REL;
 var init_skill_benchmark_path = __esm(() => {
   init_fs();
-  SKILL_BENCHMARKS_ROOT_REL = posix.join(BRAIN_ROOT_REL, SKILL_BENCHMARKS_DIR);
+  SKILL_BENCHMARKS_ROOT_REL = posix2.join(BRAIN_ROOT_REL, SKILL_BENCHMARKS_DIR);
 });
 
 // src/core/paths/platform-dirs.ts
-import { join as join2, posix as posix2, win32 } from "node:path";
+import { join as join2, posix as posix3, win32 as win322 } from "node:path";
 function isWindows(source) {
   return source.platform === "win32";
 }
@@ -804,7 +891,7 @@ function nonEmpty(value) {
   return value !== undefined && value.length > 0 ? value : null;
 }
 function windowsLocalAppData(source) {
-  return nonEmpty(source.env["LOCALAPPDATA"]) ?? win32.join(source.home, "AppData", "Local");
+  return nonEmpty(source.env["LOCALAPPDATA"]) ?? win322.join(source.home, "AppData", "Local");
 }
 function baseDir(kind, source) {
   const xdg = nonEmpty(source.env[XDG_VARIABLE[kind]]);
@@ -812,7 +899,7 @@ function baseDir(kind, source) {
     return xdg;
   if (isWindows(source))
     return windowsLocalAppData(source);
-  return posix2.join(source.home, ...POSIX_DEFAULT[kind]);
+  return posix3.join(source.home, ...POSIX_DEFAULT[kind]);
 }
 function configBaseDir(source) {
   return baseDir("config", source);
@@ -970,7 +1057,7 @@ function deviceIdFrom(data, envDeviceId, platform) {
   const value = data["device_id"];
   return value !== undefined && isUsableLocalDeviceId(value, platform) ? value : null;
 }
-var UNCONFIGURED_AGENT_NAME = "agent", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", ANSWER_QUOTE_CHECK_MODES, ANSWER_QUOTE_CHECK_PHASES, SKILL_REWRITE_MODE, SKILL_REWRITE_MODES;
+var UNCONFIGURED_AGENT_NAME = "agent", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", VIEW_TARGET_ENV = "OPEN_SECOND_BRAIN_VIEW_TARGET", ANSWER_QUOTE_CHECK_MODES, ANSWER_QUOTE_CHECK_PHASES, SKILL_REWRITE_MODE, SKILL_REWRITE_MODES;
 var init_config_values = __esm(() => {
   DEVICE_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
   WINDOWS_RESERVED_DEVICE_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
@@ -1039,6 +1126,88 @@ var init_vault_pointer = __esm(() => {
   init_fs();
   VAULT_POINTER_MAX_BYTES = 64 * 1024;
 });
+// src/core/paths/view-target.ts
+import { posix as posix4, win32 as win323 } from "node:path";
+function pathsFor2(platform) {
+  return platform === "win32" ? win323 : posix4;
+}
+function expandHome(value, source) {
+  if (value === "~")
+    return source.home;
+  if (value.startsWith("~/") || source.platform === "win32" && value.startsWith("~\\")) {
+    return pathsFor2(source.platform).join(source.home, value.slice(2));
+  }
+  return value;
+}
+function settingName(origin) {
+  if (origin === "env")
+    return `the ${VIEW_TARGET_ENV} environment variable`;
+  if (origin === "default")
+    return `the default, the vault's ${VIEW_DEFAULT_DIR} folder`;
+  return `\`${VIEW_TARGET_CONFIG_KEY}\` in the machine config`;
+}
+function turnedOff(value) {
+  return VIEW_TARGET_OFF_VALUES.includes(value.toLowerCase());
+}
+function configuredVault(source) {
+  const vault = source.config["vault"]?.trim();
+  if (!vault)
+    return null;
+  const paths = pathsFor2(source.platform);
+  const expanded = expandHome(vault, source);
+  return paths.isAbsolute(expanded) ? paths.normalize(expanded) : null;
+}
+function configuredViewTarget(source) {
+  const paths = pathsFor2(source.platform);
+  const env = source.env[VIEW_TARGET_ENV]?.trim();
+  if (env) {
+    if (turnedOff(env))
+      return null;
+    return { dir: paths.resolve(expandHome(env, source)), origin: "env" };
+  }
+  const configured = source.config[VIEW_TARGET_CONFIG_KEY]?.trim();
+  if (configured && turnedOff(configured))
+    return null;
+  if (!configured) {
+    const vault = configuredVault(source);
+    return vault === null ? null : { dir: paths.join(vault, VIEW_DEFAULT_DIR), origin: "default" };
+  }
+  const expanded = expandHome(configured, source);
+  return {
+    dir: paths.isAbsolute(expanded) ? paths.normalize(expanded) : paths.resolve(paths.dirname(source.configPath), expanded),
+    origin: "config"
+  };
+}
+function resolveViewTargetFrom(source, storeRoot, vault = null) {
+  const target = configuredViewTarget(source);
+  if (target === null)
+    return null;
+  if (vault !== null && isPathInsideResolved(target.dir, pathsFor2(source.platform).join(vault, BRAIN_ROOT_REL), source.platform)) {
+    throw new ViewTargetError(`the human view folder ${target.dir} (from ${settingName(target.origin)}) is inside the ` + `vault's ${BRAIN_ROOT_REL}/ tree, which belongs to the brain. Point the view at another ` + `folder of the vault, outside ${BRAIN_ROOT_REL}/`, { path: target.dir, origin: target.origin });
+  }
+  if (isPathInsideResolved(target.dir, storeRoot, source.platform)) {
+    throw new ViewTargetError(`the human view folder ${target.dir} (from ${settingName(target.origin)}) is inside the ` + `brain store ${storeRoot}; the store holds records only. Point the view at a folder ` + "outside the store, for example one inside the vault", { path: target.dir, origin: target.origin });
+  }
+  return target;
+}
+var VIEW_TARGET_CONFIG_KEY = "view_target", VIEW_DEFAULT_DIR = "o2b-memory", VIEW_TARGET_OFF_VALUES, ViewTargetError;
+var init_view_target = __esm(() => {
+  init_fs();
+  init_fs();
+  init_config_values();
+  VIEW_TARGET_OFF_VALUES = Object.freeze(["none", "off"]);
+  ViewTargetError = class ViewTargetError extends Error {
+    target;
+    constructor(message, target) {
+      super(message);
+      this.target = target;
+      this.name = "ViewTargetError";
+    }
+  };
+});
+
+// src/core/paths/board-host.ts
+var init_board_host = () => {};
 
 // src/core/text/fenced-lines.ts
 var init_fenced_lines = () => {};
@@ -1059,6 +1228,15 @@ var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
 var init_slug = __esm(() => {
   init_scoped_key();
 });
+
+// src/core/text/plain-text.ts
+var init_plain_text = () => {};
+
+// src/core/text/session-stamp.ts
+var init_session_stamp = () => {};
+
+// src/core/text/session-scope.ts
+var init_session_scope = () => {};
 
 // src/core/text/tags.ts
 var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
@@ -1084,6 +1262,9 @@ var init_text = __esm(() => {
   init_iso_time();
   init_scoped_key();
   init_slug();
+  init_plain_text();
+  init_session_stamp();
+  init_session_scope();
   init_tags();
   init_tag_value();
   init_chunk_tokens();
@@ -1118,6 +1299,7 @@ var init_paths = __esm(() => {
   init_context();
   init_freeze_lane();
   init_harness();
+  init_host_ids();
   init_frontmatter_block();
   init_note_path();
   init_privacy_markers();
@@ -1130,6 +1312,8 @@ var init_paths = __esm(() => {
   init_config_values();
   init_transport_reach();
   init_vault_pointer();
+  init_view_target();
+  init_board_host();
   init_visibility();
   init_host_memory_facts();
   init_host_config();
@@ -3245,57 +3429,57 @@ var init_pointer = __esm(() => {
 var init_errors = () => {};
 
 // src/core/brain/path-constants.ts
-import { posix as posix3 } from "node:path";
+import { posix as posix5 } from "node:path";
 var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
-  BRAIN_INBOX_REL = posix3.join(BRAIN_ROOT_REL, "inbox");
-  BRAIN_PROCESSED_REL = posix3.join(BRAIN_INBOX_REL, "processed");
-  BRAIN_ARCHIVED_SIGNALS_REL = posix3.join(BRAIN_INBOX_REL, "archived");
-  BRAIN_PENDING_REL = posix3.join(BRAIN_ROOT_REL, "pending");
-  BRAIN_PREFERENCES_REL = posix3.join(BRAIN_ROOT_REL, "preferences");
-  BRAIN_RETIRED_REL = posix3.join(BRAIN_ROOT_REL, "retired");
-  BRAIN_SKILL_PROPOSALS_REL = posix3.join(BRAIN_ROOT_REL, "skill-proposals");
-  BRAIN_SKILL_PROPOSALS_PENDING_REL = posix3.join(BRAIN_SKILL_PROPOSALS_REL, "pending");
-  BRAIN_SKILL_PROPOSALS_ACCEPTED_REL = posix3.join(BRAIN_SKILL_PROPOSALS_REL, "accepted");
-  BRAIN_SKILL_PROPOSALS_REJECTED_REL = posix3.join(BRAIN_SKILL_PROPOSALS_REL, "rejected");
-  BRAIN_SKILL_ACCEPT_JOURNAL_REL = posix3.join(BRAIN_SKILL_PROPOSALS_REL, "accept-journal");
-  BRAIN_PROCEDURES_REL = posix3.join(BRAIN_ROOT_REL, "procedures");
-  BRAIN_PROCEDURAL_MEMORY_REL = posix3.join(BRAIN_ROOT_REL, "procedural-memory");
-  BRAIN_ATTENTION_REL = posix3.join(BRAIN_ROOT_REL, "attention");
-  BRAIN_OBLIGATIONS_REL = posix3.join(BRAIN_ROOT_REL, "obligations");
-  BRAIN_PLEDGES_REL = posix3.join(BRAIN_ROOT_REL, "pledges");
-  BRAIN_THESES_REL = posix3.join(BRAIN_ROOT_REL, "theses");
-  BRAIN_DECISIONS_REL = posix3.join(BRAIN_ROOT_REL, "decisions");
-  BRAIN_GAP_TASKS_REL = posix3.join(BRAIN_ROOT_REL, "gap-tasks");
-  BRAIN_TENSIONS_REL = posix3.join(BRAIN_ROOT_REL, "tensions");
-  BRAIN_LOG_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_LOG_DIR);
-  BRAIN_CAPTURES_REL = posix3.join(BRAIN_ROOT_REL, "captures");
-  BRAIN_CAPTURES_PROCESSED_REL = posix3.join(BRAIN_CAPTURES_REL, "processed");
-  BRAIN_ENTITIES_REL = posix3.join(BRAIN_ROOT_REL, "entities");
-  BRAIN_STATE_REL = posix3.join(BRAIN_ROOT_REL, "state");
-  BRAIN_INTERNAL_STATE_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_INTERNAL_STATE_DIR);
-  BRAIN_ANTICIPATORY_REL = posix3.join(BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR);
-  BRAIN_BASES_REL = posix3.join(BRAIN_ROOT_REL, "bases");
-  BRAIN_SOURCES_REL = posix3.join(BRAIN_ROOT_REL, "sources");
-  BRAIN_REPORTS_REL = posix3.join(BRAIN_ROOT_REL, "reports");
-  BRAIN_DISTILLATIONS_REL = posix3.join(BRAIN_ROOT_REL, "distillations");
-  BRAIN_SNAPSHOTS_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_SNAPSHOTS_DIR);
-  BRAIN_ARTIFACTS_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_ARTIFACTS_DIR);
-  BRAIN_ARCHIVES_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_ARCHIVES_DIR);
-  BRAIN_PAYLOADS_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_PAYLOADS_DIR);
-  BRAIN_WRITE_IMAGES_REL = posix3.join(BRAIN_INTERNAL_STATE_REL, BRAIN_WRITE_IMAGES_DIR);
+  BRAIN_INBOX_REL = posix5.join(BRAIN_ROOT_REL, "inbox");
+  BRAIN_PROCESSED_REL = posix5.join(BRAIN_INBOX_REL, "processed");
+  BRAIN_ARCHIVED_SIGNALS_REL = posix5.join(BRAIN_INBOX_REL, "archived");
+  BRAIN_PENDING_REL = posix5.join(BRAIN_ROOT_REL, "pending");
+  BRAIN_PREFERENCES_REL = posix5.join(BRAIN_ROOT_REL, "preferences");
+  BRAIN_RETIRED_REL = posix5.join(BRAIN_ROOT_REL, "retired");
+  BRAIN_SKILL_PROPOSALS_REL = posix5.join(BRAIN_ROOT_REL, "skill-proposals");
+  BRAIN_SKILL_PROPOSALS_PENDING_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "pending");
+  BRAIN_SKILL_PROPOSALS_ACCEPTED_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "accepted");
+  BRAIN_SKILL_PROPOSALS_REJECTED_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "rejected");
+  BRAIN_SKILL_ACCEPT_JOURNAL_REL = posix5.join(BRAIN_SKILL_PROPOSALS_REL, "accept-journal");
+  BRAIN_PROCEDURES_REL = posix5.join(BRAIN_ROOT_REL, "procedures");
+  BRAIN_PROCEDURAL_MEMORY_REL = posix5.join(BRAIN_ROOT_REL, "procedural-memory");
+  BRAIN_ATTENTION_REL = posix5.join(BRAIN_ROOT_REL, "attention");
+  BRAIN_OBLIGATIONS_REL = posix5.join(BRAIN_ROOT_REL, "obligations");
+  BRAIN_PLEDGES_REL = posix5.join(BRAIN_ROOT_REL, "pledges");
+  BRAIN_THESES_REL = posix5.join(BRAIN_ROOT_REL, "theses");
+  BRAIN_DECISIONS_REL = posix5.join(BRAIN_ROOT_REL, "decisions");
+  BRAIN_GAP_TASKS_REL = posix5.join(BRAIN_ROOT_REL, "gap-tasks");
+  BRAIN_TENSIONS_REL = posix5.join(BRAIN_ROOT_REL, "tensions");
+  BRAIN_LOG_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_LOG_DIR);
+  BRAIN_CAPTURES_REL = posix5.join(BRAIN_ROOT_REL, "captures");
+  BRAIN_CAPTURES_PROCESSED_REL = posix5.join(BRAIN_CAPTURES_REL, "processed");
+  BRAIN_ENTITIES_REL = posix5.join(BRAIN_ROOT_REL, "entities");
+  BRAIN_STATE_REL = posix5.join(BRAIN_ROOT_REL, "state");
+  BRAIN_INTERNAL_STATE_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INTERNAL_STATE_DIR);
+  BRAIN_ANTICIPATORY_REL = posix5.join(BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR);
+  BRAIN_BASES_REL = posix5.join(BRAIN_ROOT_REL, "bases");
+  BRAIN_SOURCES_REL = posix5.join(BRAIN_ROOT_REL, "sources");
+  BRAIN_REPORTS_REL = posix5.join(BRAIN_ROOT_REL, "reports");
+  BRAIN_DISTILLATIONS_REL = posix5.join(BRAIN_ROOT_REL, "distillations");
+  BRAIN_SNAPSHOTS_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_SNAPSHOTS_DIR);
+  BRAIN_ARTIFACTS_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_ARTIFACTS_DIR);
+  BRAIN_ARCHIVES_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_ARCHIVES_DIR);
+  BRAIN_PAYLOADS_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_PAYLOADS_DIR);
+  BRAIN_WRITE_IMAGES_REL = posix5.join(BRAIN_INTERNAL_STATE_REL, BRAIN_WRITE_IMAGES_DIR);
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES = Object.freeze([
     BRAIN_SNAPSHOTS_DIR,
     BRAIN_ARTIFACTS_DIR
   ]);
-  BENCH_RUNS_REL = posix3.join(DERIVED_STORE_DIR, "bench-runs");
+  BENCH_RUNS_REL = posix5.join(DERIVED_STORE_DIR, "bench-runs");
   BRAIN_COMPILED_DIGEST_RELS = Object.freeze([
-    posix3.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
-    posix3.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE)
+    posix5.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
+    posix5.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE)
   ]);
-  BRAIN_INDEX_REL = posix3.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
+  BRAIN_INDEX_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
   BRAIN_PAGE_LANES_REL = Object.freeze([
     BRAIN_SOURCES_REL,
     BRAIN_REPORTS_REL,
@@ -3488,6 +3672,29 @@ function defaultConfigPath() {
 }
 function discoverConfig(path) {
   return discoverConfigAt(path ?? defaultConfigPath());
+}
+function resolveViewTarget(storeRoot, configPath, vault = null) {
+  const path = configPath ?? defaultConfigPath();
+  return resolveViewTargetFrom({
+    platform: process.platform,
+    home: homedir(),
+    env: process.env,
+    config: discoverConfig(path).data,
+    configPath: path
+  }, storeRoot, vault);
+}
+function configuredViewTargetDir(configPath) {
+  const path = configPath ?? defaultConfigPath();
+  return configuredViewTarget({
+    platform: process.platform,
+    home: homedir(),
+    env: process.env,
+    config: discoverConfig(path).data,
+    configPath: path
+  })?.dir ?? null;
+}
+function resolveViewTargetDir(storeRoot, configPath, vault) {
+  return resolveViewTarget(storeRoot, configPath, vault)?.dir ?? null;
 }
 function setConfigValue(key, value, path) {
   if (typeof value !== "string") {
@@ -3685,7 +3892,7 @@ function resolveStoreDualWrite(configPath) {
 function resolvePartnerCodegraphDisabled(configPath) {
   return resolveConfigFlag(PARTNER_CODEGRAPH_DISABLED_ENV, PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY, configPath);
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
@@ -3709,6 +3916,10 @@ var init_config = __esm(() => {
   init_paths();
   CONFIG_VALUE_REJECTED_CHARS = ['"', "\\", `
 `, "\r"];
+  VIEW_TARGET_HOST = Object.freeze({
+    configuredViewTargetDir: (configPath) => configuredViewTargetDir(configPath),
+    resolveViewTargetDir: (storeRoot, configPath, vault) => resolveViewTargetDir(storeRoot, configPath, vault)
+  });
   INSTALLATION_SECRET_RE = /^[0-9a-f]{32}$/;
   AUTO_STORE_MIGRATION_ON_VALUES = Object.freeze([
     "true",
@@ -3735,10 +3946,10 @@ var init_config = __esm(() => {
 
 // src/core/runtime/owner-acl.ts
 import { spawnSync } from "node:child_process";
-import { resolve as resolve5, win32 as win322 } from "node:path";
+import { resolve as resolve5, win32 as win324 } from "node:path";
 function system32Tool(name, env = process.env) {
   const root = env["SystemRoot"] || env["windir"] || "C:\\Windows";
-  return win322.join(root, "System32", name);
+  return win324.join(root, "System32", name);
 }
 function parseWhoamiUser(stdout) {
   const m = /^\s*"([^"]+)","(S-1-\d+(?:-\d+)+)"\s*$/m.exec(stdout);
@@ -4553,7 +4764,7 @@ var init_ledger_shards = __esm(() => {
 });
 
 // src/core/path-safety.ts
-import { lstatSync as lstatSync3, realpathSync, statSync as statSync7 } from "node:fs";
+import { lstatSync as lstatSync3, realpathSync as realpathSync2, statSync as statSync7 } from "node:fs";
 import {
   basename as basename3,
   dirname as dirname6,
@@ -4646,7 +4857,7 @@ function deepestExistingAncestor(target, vault) {
 }
 function safeRealpath(p) {
   try {
-    return realpathSync(p);
+    return realpathSync2(p);
   } catch (err) {
     if (err?.code === "ENOENT")
       return p;
@@ -4934,7 +5145,7 @@ var init_ids = __esm(() => {
 
 // src/core/store-engine/layout.ts
 import { createHash as createHash3 } from "node:crypto";
-import { join as join10, posix as posix4 } from "node:path";
+import { join as join10, posix as posix6 } from "node:path";
 function isShardFileName(name) {
   return SHARD_FILE_RE.test(name) && !name.includes(".sync-conflict");
 }
@@ -4980,7 +5191,7 @@ function shardRelPath(ref, device, month) {
     throw new Error(`"${device}" is not a valid device id`);
   if (!SHARD_MONTH_RE.test(month))
     throw new Error(`"${month}" is not a YYYY-MM month`);
-  return posix4.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
+  return posix6.join(...streamSegments(ref), device, `${month}.${STORE_SHARD_EXT}`);
 }
 function blobPath(partitionRoot, sha) {
   if (!SHA256_RE.test(sha))
@@ -5022,7 +5233,7 @@ import {
   lstatSync as lstatSync4,
   openSync as openSync5,
   readlinkSync,
-  realpathSync as realpathSync2
+  realpathSync as realpathSync3
 } from "node:fs";
 import { basename as basename5, dirname as dirname8, isAbsolute as isAbsolute2, join as join11, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
 function errnoCode(err) {
@@ -5070,7 +5281,7 @@ function vaultStoreFolders(given, partitionFolders) {
     return [reserved, ...partitionFolders];
   let real;
   try {
-    real = realpathSync2(root);
+    real = realpathSync3(root);
   } catch {
     return [];
   }
@@ -5137,7 +5348,7 @@ var init_safe_fs = __esm(() => {
 });
 
 // src/core/store-engine/location.ts
-import { posix as posix5, win32 as win323 } from "node:path";
+import { posix as posix7, win32 as win325 } from "node:path";
 function pathProblem(value, platform) {
   if (typeof value !== "string" || value === "")
     return "is not a nonempty string";
@@ -5159,13 +5370,13 @@ function pathProblem(value, platform) {
     } else if (!/^[A-Za-z]:[\\/]/.test(value)) {
       return "is not a fully qualified path";
     }
-    if (win323.normalize(value) !== value)
+    if (win325.normalize(value) !== value)
       return "is not in normalised native form";
     return null;
   }
   if (!value.startsWith("/"))
     return "is not absolute";
-  if (posix5.normalize(value) !== value)
+  if (posix7.normalize(value) !== value)
     return "is not in normalised native form";
   return null;
 }
@@ -7594,7 +7805,7 @@ var init_scan = __esm(() => {
 
 // src/core/store-engine/reads.ts
 import { readdirSync } from "node:fs";
-import { join as join20, posix as posix6 } from "node:path";
+import { join as join20, posix as posix8 } from "node:path";
 function compareKeys2(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -7621,7 +7832,7 @@ function listIn(partitionRoot, ref) {
         continue;
       out.push({
         device: deviceEntry.name,
-        rel: posix6.join(...segments, deviceEntry.name, file.name),
+        rel: posix8.join(...segments, deviceEntry.name, file.name),
         path: join20(streamDir, deviceEntry.name, file.name)
       });
     }
@@ -8181,7 +8392,7 @@ import {
   mkdirSync as mkdirSync12,
   openSync as openSync10,
   readlinkSync as readlinkSync2,
-  realpathSync as realpathSync3,
+  realpathSync as realpathSync4,
   unlinkSync as unlinkSync6
 } from "node:fs";
 import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute4, join as join22, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
@@ -8226,7 +8437,7 @@ function vaultStoreFolders2(root, partitionFolders) {
     return [reserved, ...partitionFolders];
   let real;
   try {
-    real = realpathSync3(root);
+    real = realpathSync4(root);
   } catch {
     return [];
   }
@@ -8406,14 +8617,14 @@ var init_relocation_target = __esm(() => {
 });
 
 // src/core/store/store-paths.ts
-import { existsSync as existsSync5, lstatSync as lstatSync7, realpathSync as realpathSync4 } from "node:fs";
+import { existsSync as existsSync5, lstatSync as lstatSync7 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { isAbsolute as isAbsolute5, join as join24, normalize, posix as posix7, resolve as resolve14, win32 as win324 } from "node:path";
-function pathsFor(platform) {
-  return platform === "win32" ? win324 : posix7;
+import { isAbsolute as isAbsolute5, join as join24, normalize, posix as posix9, resolve as resolve14, win32 as win326 } from "node:path";
+function pathsFor3(platform) {
+  return platform === "win32" ? win326 : posix9;
 }
-function expandHome(value, source) {
-  const paths = pathsFor(source.platform);
+function expandHome2(value, source) {
+  const paths = pathsFor3(source.platform);
   if (value === "~")
     return source.home;
   if (value.startsWith("~/") || source.platform === "win32" && value.startsWith("~\\")) {
@@ -8421,39 +8632,11 @@ function expandHome(value, source) {
   }
   return value;
 }
-function resolveLinks(path, platform) {
-  if (platform !== process.platform)
-    return path;
-  const paths = pathsFor(platform);
-  let head = path;
-  const tail = [];
-  for (;; ) {
-    try {
-      return paths.join(realpathSync4(head), ...tail.toReversed());
-    } catch {
-      const parent = paths.dirname(head);
-      if (parent === head)
-        return path;
-      tail.push(paths.basename(head));
-      head = parent;
-    }
-  }
-}
-function isPathInside(child, parent, platform) {
-  const paths = pathsFor(platform);
-  const fold = (p) => CASE_INSENSITIVE_PLATFORMS.has(platform) ? p.toLowerCase() : p;
-  const rel = paths.relative(fold(paths.resolve(parent)), fold(paths.resolve(child)));
-  const escapes = rel === ".." || rel.startsWith(`..${paths.sep}`);
-  return rel === "" || !escapes && !paths.isAbsolute(rel);
-}
-function isPathInsideResolved(child, parent, platform) {
-  return isPathInside(child, parent, platform) || isPathInside(resolveLinks(child, platform), resolveLinks(parent, platform), platform);
-}
 function defaultStoreRoot(source = processDirsEnv()) {
-  return pathsFor(source.platform).join(dataBaseDir2(source), APP_DIR_NAME, STORE_DEFAULT_DIR);
+  return pathsFor3(source.platform).join(dataBaseDir2(source), APP_DIR_NAME, STORE_DEFAULT_DIR);
 }
 function vaultStoreRoot(vault, platform = process.platform) {
-  return pathsFor(platform).join(vault, STORE_VAULT_DIR);
+  return pathsFor3(platform).join(vault, STORE_VAULT_DIR);
 }
 function samePath(a, b, platform) {
   return isPathInside(a, b, platform) && isPathInside(b, a, platform);
@@ -8474,7 +8657,7 @@ function storeRootForbiddenInVault(root, vault, platform) {
   return isPathInsideResolved(root, vault, platform) && !isVaultStoreRoot(root, vault, platform);
 }
 function externalStoreState(root, platform, exists) {
-  const paths = pathsFor(platform);
+  const paths = pathsFor3(platform);
   if (!STORE_PARTITIONS.some((p) => exists(paths.join(root, p, STORE_IDENTITY_FILE)))) {
     return "none";
   }
@@ -8500,26 +8683,26 @@ function hostExists(platform) {
   return platform === process.platform ? (path) => existsSync5(path) : () => false;
 }
 function resolveStoreRoot(source) {
-  const paths = pathsFor(source.platform);
+  const paths = pathsFor3(source.platform);
   const env = source.env[STORE_ROOT_ENV]?.trim();
   const configured = source.config[STORE_ROOT_CONFIG_KEY]?.trim();
   let resolved;
   if (env) {
     resolved = {
-      root: paths.resolve(expandHome(env, source)),
+      root: paths.resolve(expandHome2(env, source)),
       origin: "env",
       placement: "external",
       relocationPending: false
     };
   } else if (configured) {
-    const expanded = expandHome(configured, source);
+    const expanded = expandHome2(configured, source);
     const root = paths.isAbsolute(expanded) ? paths.normalize(expanded) : paths.resolve(paths.dirname(source.configPath), expanded);
     resolved = { root, origin: "config", placement: "external", relocationPending: false };
   } else {
     resolved = defaultRoot(source);
   }
   if (source.vault !== null && source.vault.trim() !== "") {
-    const vault = expandHome(source.vault.trim(), source);
+    const vault = expandHome2(source.vault.trim(), source);
     if (storeRootForbiddenInVault(resolved.root, vault, source.platform)) {
       throw new StoreRootInsideVaultError(resolved.root, vault, resolved.origin, reservedFolderLeadsIntoVault(vault, source.platform));
     }
@@ -8543,7 +8726,7 @@ function defaultRoot(source) {
   if (state === "unreadable") {
     return { root: external, origin: "default", placement: "external", relocationPending: false };
   }
-  const inVault = vaultStoreRoot(pathsFor(source.platform).resolve(expandHome(vault, source)), source.platform);
+  const inVault = vaultStoreRoot(pathsFor3(source.platform).resolve(expandHome2(vault, source)), source.platform);
   if (state === "moved" && source.platform === process.platform) {
     const marker = readRelocationMarker2(external);
     if (marker.kind === "valid" && samePath(resolveLinks(marker.marker.to, source.platform), resolveLinks(inVault, source.platform), source.platform) && !holdsMovedStore(marker.marker.to, marker.marker.store_id)) {
@@ -8564,15 +8747,15 @@ function resolveConfiguredStoreRoot(configPath, vault) {
   });
 }
 function storesStateDir(source = processDirsEnv()) {
-  return pathsFor(source.platform).join(stateBaseDir2(source), APP_DIR_NAME, STORE_STATE_DIR);
+  return pathsFor3(source.platform).join(stateBaseDir2(source), APP_DIR_NAME, STORE_STATE_DIR);
 }
 function deviceStateDirFor(storeId, source = processDirsEnv()) {
   if (!isUlid(storeId))
     throw new Error(`store id "${storeId}" is not a ULID`);
-  return pathsFor(source.platform).join(storesStateDir(source), storeId);
+  return pathsFor3(source.platform).join(storesStateDir(source), storeId);
 }
 function dualWriteStatusPath(source = processDirsEnv()) {
-  return pathsFor(source.platform).join(storesStateDir(source), DUAL_WRITE_STATUS_FILE);
+  return pathsFor3(source.platform).join(storesStateDir(source), DUAL_WRITE_STATUS_FILE);
 }
 function nativeStorePath(path) {
   const fullyQualified = process.platform !== "win32" || /^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)/.test(path);
@@ -8615,9 +8798,10 @@ function pendingBlobStampLines(root, identities) {
   }
   return lines;
 }
-var StoreRootInsideVaultError, CASE_INSENSITIVE_PLATFORMS, LEDGER_NAME_RE2, SHA256_RE3;
+var StoreRootInsideVaultError, LEDGER_NAME_RE2, SHA256_RE3;
 var init_store_paths = __esm(() => {
   init_config();
+  init_fs();
   init_platform_dirs2();
   init_constants();
   init_store_engine();
@@ -8640,7 +8824,6 @@ var init_store_paths = __esm(() => {
       this.origin = origin;
     }
   };
-  CASE_INSENSITIVE_PLATFORMS = new Set(["win32", "darwin"]);
   LEDGER_NAME_RE2 = /^[a-z0-9][a-z0-9-]{0,63}$/;
   SHA256_RE3 = /^[0-9a-f]{64}$/;
 });
@@ -11116,7 +11299,7 @@ var init_vault_identity = __esm(() => {
 });
 
 // src/core/brain/paths.ts
-import { basename as pathBasename, dirname as dirname26, join as join36, posix as posix8, resolve as resolve21, sep as sep8 } from "node:path";
+import { basename as pathBasename, dirname as dirname26, join as join36, posix as posix10, resolve as resolve21, sep as sep8 } from "node:path";
 function brainDirs(vault) {
   const brain = ensureInsideVault(join36(vault, BRAIN_ROOT_REL), vault);
   return {
@@ -12436,14 +12619,14 @@ var init_store_entities = __esm(() => {
 });
 
 // src/core/store/store-privacy.ts
-import { posix as posix9 } from "node:path";
+import { posix as posix11 } from "node:path";
 function judgesFromStore(vault, configPath) {
   return isStoreOnly({ vault, ...configPath !== undefined ? { configPath } : {} });
 }
 function signalIdOf(ref) {
   const trimmed = ref.trim();
   const target = (parseWikilink(trimmed) ?? trimmed).split("|")[0].split("#")[0].trim();
-  const base = posix9.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
+  const base = posix11.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
   return SIGNAL_ID_RE2.test(base) ? base : undefined;
 }
 function storePreferenceIdIsPrivate(id, configPath) {
@@ -13483,7 +13666,7 @@ var init_read_context = __esm(() => {
 });
 
 // src/core/store/read/memory-ids.ts
-import { posix as posix10 } from "node:path";
+import { posix as posix12 } from "node:path";
 function contextOf(vault, configPath) {
   return { vault, ...configPath !== undefined ? { configPath } : {} };
 }
@@ -13498,10 +13681,10 @@ function memoryEntities(context) {
 }
 function preferencePageRel(slug, retired) {
   const id = `${retired ? RETIRED_PREFIX : PREFERENCE_PREFIX}${slug}`;
-  return posix10.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
+  return posix12.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
 }
 function signalPageRel(id, state) {
-  return posix10.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
+  return posix12.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
 }
 function memoryRelOf(entities, id) {
   if (entities === null)
@@ -16216,14 +16399,14 @@ function recordReasonText(reason, path) {
 function versionFolderReasonText(reason, path) {
   return `${path} ${FOLDER_TEXTS[reason]}`;
 }
-var posix11 = process.platform !== "win32";
+var posix13 = process.platform !== "win32";
 function processUid() {
-  if (!posix11)
+  if (!posix13)
     return null;
   return typeof process.geteuid === "function" ? process.geteuid() : null;
 }
 function processGid() {
-  if (!posix11)
+  if (!posix13)
     return null;
   return typeof process.getegid === "function" ? process.getegid() : null;
 }
@@ -16261,7 +16444,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const opened = fstatSync12(fd);
     if (!opened.isFile())
       return null;
-    if (posix11 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
+    if (posix13 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
       return null;
     if (opened.size > maxBytes)
       return null;
@@ -16292,7 +16475,7 @@ function trustedManifestVersion(real, identity) {
     return { reason: "manifest-link" };
   if (!seen.isFile())
     return { reason: "manifest" };
-  if (posix11 && !ownedByUser(seen, identity))
+  if (posix13 && !ownedByUser(seen, identity))
     return { reason: "owner" };
   const text = readSeenFile(path, seen, MANIFEST_MAX_BYTES);
   const version = text === null ? null : manifestVersionOf(text);
@@ -16307,7 +16490,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "link" };
   if (parseVersion(basename17(real)) === null)
     return { reason: "not-a-version" };
-  if (posix11) {
+  if (posix13) {
     try {
       if (!ownedByUser(lstatSync12(real), identity))
         return { reason: "owner" };
@@ -16373,7 +16556,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix11 ? isAbsolute9(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix13 ? isAbsolute9(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -16395,7 +16578,7 @@ function readInstallRecord(root, options) {
     return unusableRecord(location, "plugin-cache", "link");
   if (!stat.isFile())
     return unusableRecord(location, "plugin-cache", "not-a-file");
-  if (posix11) {
+  if (posix13) {
     if (!ownedByUser(stat, identity))
       return unusableRecord(location, "plugin-cache", "owner");
     if ((stat.mode & 2) !== 0)
@@ -16494,6 +16677,8 @@ import { existsSync as existsSync15, lstatSync as lstatSync13, realpathSync as r
 import { join as join50, relative as relative14, resolve as resolve29 } from "node:path";
 
 // src/core/board/regular-file.ts
+init_fs();
+init_paths();
 init_fs();
 
 // src/core/install/launcher-layout.ts

@@ -14,6 +14,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { parseDegreePredicate } from "../../../src/core/search/property-filter.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 describe("degree predicates in search", () => {
   let vault: string;
@@ -42,6 +43,7 @@ describe("degree predicates in search", () => {
       query: "lattice",
       limit: 10,
       degreeFilters: [parseDegreePredicate("backlinks=0")],
+      backgroundBuild: hostReindexStartInput(),
     });
     // hub and orphan have zero back-links; a and b are linked to.
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["hub.md", "orphan.md"]);
@@ -53,14 +55,24 @@ describe("degree predicates in search", () => {
       query: "lattice",
       limit: 10,
       degreeFilters: [parseDegreePredicate("outlinks>=2")],
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["hub.md"]);
   });
 
   test("no degree predicate is byte-identical to an unfiltered query", async () => {
     const cfg = await seed();
-    const baseline = await search(cfg, { query: "lattice", limit: 10 });
-    const withEmpty = await search(cfg, { query: "lattice", limit: 10, degreeFilters: [] });
+    const baseline = await search(cfg, {
+      query: "lattice",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const withEmpty = await search(cfg, {
+      query: "lattice",
+      limit: 10,
+      degreeFilters: [],
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(withEmpty.results.map((r) => r.path)).toEqual(baseline.results.map((r) => r.path));
   });
 });

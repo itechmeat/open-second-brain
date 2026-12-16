@@ -37,15 +37,12 @@ import {
   AUTO_MIGRATION_SURFACE,
   runAutoStoreMigration,
   type RunAutoStoreMigrationOptions,
-} from "../../../src/core/store-migration/auto-worker.ts";
-import {
-  AUTO_MIGRATION_SPAWN,
-  planAutoMigrationStart,
-} from "../../../src/core/maintenance/ensure-current.ts";
+} from "./fixtures/auto-worker.ts";
+import { AUTO_MIGRATION_SPAWN, planAutoMigrationStart } from "../../helpers/ensure-current.ts";
 import { autoMigrationReport } from "../../../src/core/store-migration/auto-report.ts";
 import { MIGRATION_STATE_FILE, migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { MIGRATION_STEP } from "../../../src/core/store-migration/migrate.ts";
-import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { MIGRATION_STEP } from "./fixtures/migrate.ts";
+import { migrateStore } from "./fixtures/outcome.ts";
 import { vaultBindingStatus } from "../../../src/core/vault-adapter/vault-binding.ts";
 import {
   BENCH_DEVICE,

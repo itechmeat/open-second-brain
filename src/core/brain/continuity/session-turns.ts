@@ -7,11 +7,7 @@
  */
 
 import { listContinuityRecords } from "./store.ts";
-import {
-  CONTINUITY_SESSION_ID_KEY,
-  type ContinuityPayload,
-  type ContinuityRecord,
-} from "./types.ts";
+import { sessionIdOf, type ContinuityRecord } from "./types.ts";
 import { readLineageLedger } from "../lineage/ledger.ts";
 
 /** One raw turn of an imported session, as recall and mining read it. */
@@ -114,21 +110,6 @@ export function transitiveRootOf(
     seen.add(next);
     current = next;
   }
-}
-
-/**
- * The session id a continuity payload names, or `undefined` when it names
- * no session: the key absent, a non-string value, or the empty string
- * (t_22d58fa7). Absence stays absence - the reader-side reading of the
- * orphan-session precedent, where `session:unknown` is a statement that
- * there was no session rather than a pointer to a missing one. The
- * `String(... ?? "")` coercion this replaces manufactured both a phantom
- * `""` identity for unattributed records and a string match for a
- * non-string one.
- */
-export function sessionIdOf(payload: ContinuityPayload): string | undefined {
-  const value = payload[CONTINUITY_SESSION_ID_KEY];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 /**

@@ -22,10 +22,7 @@ import { appendRecord, type AppendInput } from "../../../src/core/store/appender
 import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
 import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import {
-  AUTO_MIGRATION_OUTCOME,
-  runAutoStoreMigration,
-} from "../../../src/core/store-migration/auto-worker.ts";
+import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import {
   runAutoLegacyRemoval,
   shouldStartAutoLegacyRemoval,

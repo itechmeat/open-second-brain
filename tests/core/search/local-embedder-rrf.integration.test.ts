@@ -14,6 +14,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { LOCAL_EMBEDDING_MODEL } from "../../../src/core/search/embeddings/signature.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -75,7 +76,12 @@ test("local embedder produces semantic hits and rrf surfaces its reason", async 
   const cfg = localConfig("rrf");
   await indexVault(cfg, { embeddings: true });
 
-  const outcome = await search(cfg, { query: "neural networks", limit: 5, semantic: true });
+  const outcome = await search(cfg, {
+    query: "neural networks",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.length).toBeGreaterThan(0);
   // At least one result fused through RRF carries the rrf reason.
   const anyRrf = outcome.results.some((r) => r.reasons.some((x) => x.startsWith("rrf:")));

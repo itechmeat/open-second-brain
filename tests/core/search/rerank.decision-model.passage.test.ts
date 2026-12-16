@@ -28,6 +28,7 @@ import {
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -259,7 +260,11 @@ describe("through search", () => {
     });
     await indexVault(cfg);
     server.setReply((req) => ({ json: answerAll(req, () => 0.5) }));
-    const out = await search(cfg, { query: "heron", limit: 10 });
+    const out = await search(cfg, {
+      query: "heron",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     // The frontmatter chunk is a search hit of its own...
     expect(out.results.some((r) => r.content.startsWith("---"))).toBe(true);
     expect(server.requests).toHaveLength(1);

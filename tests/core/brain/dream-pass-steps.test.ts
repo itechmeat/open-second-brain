@@ -1,0 +1,199 @@
+/**
+ * The dream pass takes its board, topic and view steps as a host-supplied
+ * list: the steps run in the list's order, a step that throws ends the
+ * pass with its error and no later step runs (as the nested steps did
+ * before the hand-over), and a live pass refuses before writing when the
+ * host record is absent.
+ */
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { dream } from "../../../src/core/brain/dream.ts";
+import { applyDreamBundle } from "../../../src/core/brain/dream-stage.ts";
+import { DreamHostMissingError, type DreamHost } from "../../../src/core/brain/dream-types.ts";
+import { dreamPassHost } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import * as queuePass from "../../../src/core/brain/dream-queue/pass.ts";
+import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
+
+let vault: string;
+let configHome: string;
+let configPath: string;
+
+beforeEach(() => {
+  vault = mkdtempSync(join(tmpdir(), "o2b-dream-steps-vault-"));
+  configHome = mkdtempSync(join(tmpdir(), "o2b-dream-steps-cfg-"));
+  configPath = join(configHome, "config.yaml");
+  atomicWriteFileSync(configPath, `vault: ${vault}\n`);
+  bootstrapBrain(vault, { configPath });
+});
+
+afterEach(() => {
+  rmSync(vault, { recursive: true, force: true });
+  rmSync(configHome, { recursive: true, force: true });
+});
+
+describe("the dream pass step list", () => {
+  test("the production list is topic, board and view, in that order", () => {
+    expect(dreamPassHost(BOARD_HOST).passSteps.map((step) => step.name)).toEqual([
+      "topics",
+      "board",
+      "view",
+    ]);
+  });
+
+  test("runs the supplied steps in order, each on the summary of the one before", () => {
+    const order: string[] = [];
+    const host: DreamHost = {
+      boardHost: BOARD_HOST,
+      passSteps: [
+        {
+          name: "first",
+          run: ({ summary }) => {
+            order.push("first");
+            return {
+              ...summary,
+              warnings: [...summary.warnings, { code: "first-step", message: "ran first" }],
+            };
+          },
+        },
+        {
+          name: "last",
+          run: ({ summary }) => {
+            order.push("last");
+            return {
+              ...summary,
+              warnings: [
+                ...summary.warnings,
+                {
+                  code: "last-step",
+                  message: summary.warnings.some((w) => w.code === "first-step")
+                    ? "saw first"
+                    : "lost first",
+                },
+              ],
+            };
+          },
+        },
+      ],
+      healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
+    };
+    const summary = dream(
+      vault,
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T20:00:00Z"), configPath },
+      host,
+    );
+    expect(order).toEqual(["first", "last"]);
+    expect(summary.warnings.find((w) => w.code === "last-step")?.message).toBe("saw first");
+  });
+
+  test("a failing step ends the pass with its error and no later step runs", () => {
+    const order: string[] = [];
+    const host: DreamHost = {
+      boardHost: BOARD_HOST,
+      passSteps: [
+        {
+          name: "first",
+          run: ({ summary }) => {
+            order.push("first");
+            return summary;
+          },
+        },
+        {
+          name: "failing",
+          run: () => {
+            order.push("failing");
+            throw new Error("the step failed");
+          },
+        },
+        {
+          name: "last",
+          run: ({ summary }) => {
+            order.push("last");
+            return summary;
+          },
+        },
+      ],
+      healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
+    };
+    expect(() =>
+      dream(
+        vault,
+        { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T20:00:00Z"), configPath },
+        host,
+      ),
+    ).toThrow("the step failed");
+    expect(order).toEqual(["first", "failing"]);
+  });
+
+  test("a live pass without its host record refuses before any write", () => {
+    expect(() =>
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-05-14T20:00:00Z"),
+        configPath,
+      }),
+    ).toThrow(DreamHostMissingError);
+  });
+
+  test("a staged apply without its host record refuses before the owner check", () => {
+    expect(() =>
+      applyDreamBundle(vault, "no-such-run", {
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-05-14T20:00:00Z"),
+        configPath,
+      }),
+    ).toThrow(DreamHostMissingError);
+  });
+});
+
+describe("the apply of accepted answers at the top of a live owner pass", () => {
+  const healEnrichment: DreamHost["healEnrichment"] = () => ({
+    scanned: 0,
+    enriched: 0,
+    pages: [],
+  });
+
+  /** How many times an owned live pass with `passSteps` applied the queue's accepted answers. */
+  function appliesOf(passSteps: DreamHost["passSteps"]): number {
+    const d = dreamEnv("o2b-dream-steps-apply-", { switched: true });
+    const apply = spyOn(queuePass, "applyAtPassStart");
+    try {
+      ownDream(d.e);
+      dream(
+        d.e.vault,
+        { platformDirsEnv: processDirsEnv(), now: onDay(31) },
+        { boardHost: BOARD_HOST, passSteps, healEnrichment },
+      );
+      return apply.mock.calls.length;
+    } finally {
+      apply.mockRestore();
+      d.e.cleanup();
+      setSystemTime();
+    }
+  }
+
+  test("applies them once when no step wraps the apply", () => {
+    expect(appliesOf([])).toBe(1);
+  });
+
+  test("applies them once inside every wrapping step, the last step outermost", () => {
+    const order: string[] = [];
+    const wrapping = (name: string): DreamHost["passSteps"][number] => ({
+      name,
+      beforePass: ({ applyAccepted }) => {
+        order.push(`${name} in`);
+        applyAccepted();
+        order.push(`${name} out`);
+      },
+      run: ({ summary }) => summary,
+    });
+    expect(appliesOf([wrapping("first"), wrapping("second")])).toBe(1);
+    expect(order).toEqual(["second in", "first in", "first out", "second out"]);
+  });
+});

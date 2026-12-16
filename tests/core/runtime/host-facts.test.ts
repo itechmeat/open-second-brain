@@ -470,7 +470,8 @@ describe("the module stays a leaf that reads nothing", () => {
     // `tests/core/architecture/import-cycles.test.ts` gates. Relative
     // specifiers only - that is the edge set that ratchet builds its
     // graph from.
-    expect([...source.matchAll(/from\s+"(\.[^"]+)"/g)].map((m) => m[1]!)).toEqual([
+    // Each specifier once: the re-exports of the paths door name the same edge.
+    expect([...new Set([...source.matchAll(/from\s+"(\.[^"]+)"/g)].map((m) => m[1]!))]).toEqual([
       // The session-adapter vocabulary, a leaf fact of the paths door
       // since group 1 of `cut-remaining-cycles` moved it below both this
       // module and the adapters that re-export it.

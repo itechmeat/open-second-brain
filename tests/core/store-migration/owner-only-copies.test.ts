@@ -11,7 +11,7 @@ import { chmodSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 

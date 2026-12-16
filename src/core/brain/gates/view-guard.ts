@@ -8,7 +8,7 @@ import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 import { toPosix } from "../../path-safety.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import { syncConflictOriginalName } from "../ledger-shards.ts";
 import { isBoardFamilyPath } from "./view-board.ts";
 import { isRetiringPageShape } from "./view-paths.ts";
@@ -24,7 +24,6 @@ import {
   VIEW_TOPICS_DIR,
   VIEW_ABOUT_ME_PAGE,
 } from "./view-names.ts";
-import { configuredViewTargetDirWith } from "./view-target.ts";
 
 /**
  * The real path of `path`, or of its deepest existing ancestor with the

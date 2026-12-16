@@ -42,6 +42,7 @@ import {
   type ToolDefinition,
 } from "../tool-contract.ts";
 import { captureItems } from "../../core/board/capture.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { BOARD_NEEDS_PRIVATE, REFUSAL_NEEDS_PRIVATE } from "../../core/board/constants.ts";
 import { boardCallWorkspace, boardHomeDir } from "./board-tools.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -256,6 +257,7 @@ function checkpointBoardStep(ctx: ServerContext, sessionId: string, agent: strin
         directory: boardCallWorkspace({ session: sessionId }),
         homeDir: boardHomeDir(),
         session: sessionId,
+        boardHost: BOARD_HOST,
         ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
       },
     );

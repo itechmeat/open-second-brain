@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildClaimGraph } from "../../../src/core/brain/claim-graph.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";

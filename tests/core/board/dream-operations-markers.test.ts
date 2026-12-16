@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { scanLedgerPath } from "../../../src/core/board/scan-ledger.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import {
   fakeAgent,
   filesText,

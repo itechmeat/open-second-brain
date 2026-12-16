@@ -93,6 +93,7 @@ import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { linesSessionRejection240 } from "./fixtures/lines-record-240-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 // ---------------------------------------------------------------------------
 // The rule
@@ -1506,7 +1507,9 @@ describe("the writes the sentence is checked on", () => {
     test("a record without text folds, and its block, the snapshot and the line change carry text null", () => {
       const projectId = ref(T0 - MINUTE);
       putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-      expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+      expect(
+        refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 }).changes,
+      ).toEqual({
         changes: [],
         line_changes: [],
         project_changes: [],
@@ -1517,7 +1520,10 @@ describe("the writes the sentence is checked on", () => {
       ]);
       const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
       expect(block.text).toBe(null);
-      const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+      const result = refreshPulse(handle(), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => T0 + 2 * MINUTE,
+      });
       expect(result.changes.line_changes).toEqual([
         {
           project: "alpha",
@@ -1549,7 +1555,9 @@ describe("the writes the sentence is checked on", () => {
     test("a record whose text holds a line break gives the block a one-line text", () => {
       const projectId = ref(T0 - MINUTE);
       putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-      expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+      expect(
+        refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 }).changes,
+      ).toEqual({
         changes: [],
         line_changes: [],
         project_changes: [],
@@ -1570,7 +1578,10 @@ describe("the writes the sentence is checked on", () => {
       expect(fold.groups.get("alpha")!.sessions[0]!.text).toBe(
         `Première ligne\ndeuxième\u2028troisième`,
       );
-      const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+      const result = refreshPulse(handle(), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => T0 + 2 * MINUTE,
+      });
       expect(result.changes.line_changes[0]!.text).toBe(oneLine);
       expect(blocksOnDisk()[0]!["text"]).toBe(oneLine);
     });
@@ -1578,7 +1589,9 @@ describe("the writes the sentence is checked on", () => {
     test("the at of a line change is the block's last board write, not the clock of the record that set its lines", () => {
       const projectId = ref(T0 - MINUTE);
       putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-      expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+      expect(
+        refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 }).changes,
+      ).toEqual({
         changes: [],
         line_changes: [],
         project_changes: [],
@@ -1602,7 +1615,10 @@ describe("the writes the sentence is checked on", () => {
           session: "a-session",
         }),
       ]);
-      const { line_changes } = refreshPulse(handle(), { now: () => T0 + 8 * MINUTE }).changes;
+      const { line_changes } = refreshPulse(handle(), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => T0 + 8 * MINUTE,
+      }).changes;
       expect(line_changes).toHaveLength(1);
       expect(line_changes[0]!.text).toBe(SENTENCE);
       expect(line_changes[0]!.at).toBe(new Date(raised).toISOString());
@@ -1685,7 +1701,7 @@ describe("the writes the sentence is checked on", () => {
       ok(write({ lines: { now: "Working", recent: ["one"], change_text: SENTENCE } }));
       withoutText();
       touchShard();
-      const result = refreshPulse(handle(), { now: () => Date.now() });
+      const result = refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => Date.now() });
       expect(result.rebuilt).toBe(true);
       expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       // The block keeps the sentence of the record that set its lines.
@@ -1706,7 +1722,9 @@ describe("the writes the sentence is checked on", () => {
         sessionLinesRec({ at: T0, project_id: projectId, session: "a-session", now: "Working" }),
       ]);
       // The snapshot 2.4.0 built of these records: a baseline, its block without `text`.
-      expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes).toEqual({
+      expect(
+        refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE }).changes,
+      ).toEqual({
         changes: [],
         line_changes: [],
         project_changes: [],
@@ -1714,7 +1732,10 @@ describe("the writes the sentence is checked on", () => {
       expect(blocksOnDisk()[0]!["text"]).toBeNull();
       withoutText();
       touchShard();
-      const same = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+      const same = refreshPulse(handle(), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => T0 + 2 * MINUTE,
+      });
       expect(same.rebuilt).toBe(true);
       expect(same.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(blocksOnDisk()[0]!["text"]).toBeNull();
@@ -1723,7 +1744,10 @@ describe("the writes the sentence is checked on", () => {
       putRecords(m, [
         sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Resting" }),
       ]);
-      const next = refreshPulse(handle(), { now: () => T0 + 4 * MINUTE });
+      const next = refreshPulse(handle(), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => T0 + 4 * MINUTE,
+      });
       expect(next.changes.line_changes).toEqual([
         expect.objectContaining({ session: "a-session", now: "Resting", text: null }),
       ]);
@@ -1751,7 +1775,10 @@ describe("the change command's document", () => {
   /** A write with the command's machine config, as `by`. */
   const writeWith = (input: PulseWriteInput, by: PulseCaller = caller): void => {
     const answer = withDeviceId(DEVICE, () =>
-      pulseWrite({ caller: by, configPath: config }, withSpokenText(input)),
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller: by, configPath: config },
+        withSpokenText(input),
+      ),
     );
     if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
   };
@@ -2130,7 +2157,7 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
     );
     const record = recordsOfKind(m, "pulse-raise")[0]!;
     expect(record.body["spoken_text"]).toBe("La compilation est passée, il faut choisir la base");
-    refreshPulse(handle(), { now: () => T0 + MINUTE });
+    refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE });
     const snapshot = readPulseSnapshot(handle())!;
     const group = snapshot.groups[0]!;
     const entry = group.items[0]!.diff.at(-1)!;
@@ -2199,11 +2226,14 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
     const projectId = ref(T0 - MINUTE);
     const item = ref(T0);
     putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-    refreshPulse(handle(), { now: () => T0 });
+    refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 });
     putRecords(m, [
       raiseRec({ at: T0, item, project_id: projectId, n: 1, text: "La compilation a réussi" }),
     ]);
-    const { changes } = refreshPulse(handle(), { now: () => T0 + MINUTE });
+    const { changes } = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + MINUTE,
+    });
     const entry = readPulseSnapshot(handle())!.groups[0]!.items[0]!.diff.at(-1)!;
     expect(entry).toMatchObject({
       text: "La compilation a réussi",
@@ -2223,7 +2253,7 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
     const projectId = ref(T0 - MINUTE);
     const item = ref(T0);
     putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-    refreshPulse(handle(), { now: () => T0 });
+    refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 });
     putRecords(m, [
       raiseRec({
         at: T0,
@@ -2235,7 +2265,10 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
       }),
     ]);
     expect(foldOn(m, T0 + MINUTE).rejected).toEqual([]);
-    const { changes } = refreshPulse(handle(), { now: () => T0 + MINUTE });
+    const { changes } = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + MINUTE,
+    });
     expect(changes.changes.at(-1)).toMatchObject({ spoken_text: spokenLong, spoken: spokenLong });
   });
 
@@ -2283,7 +2316,10 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
       text: "Index en cours de migration",
       spoken_text: "Index migré partie par partie",
     });
-    const { changes } = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE });
+    const { changes } = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 3 * MINUTE,
+    });
     expect(changes.line_changes).toEqual([]);
   });
 
@@ -2292,13 +2328,18 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
     putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
     // The snapshot on disk before the block: the baseline takes nothing,
     // so the block of the earlier release is the one change it reports.
-    expect(refreshPulse(handle(), { now: () => T0 }).changes.line_changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 }).changes.line_changes,
+    ).toEqual([]);
     putRecords(m, [
       sessionLinesRec({ at: T0, project_id: projectId, session: "old-session", now: "Working" }),
     ]);
     const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
     expect(block.spoken_text).toBe(null);
-    const { changes } = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE });
+    const { changes } = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 3 * MINUTE,
+    });
     expect(changes.line_changes).toHaveLength(1);
     const [line] = changes.line_changes;
     // The record of the earlier release carries no sentence: both stay null.
@@ -2318,7 +2359,10 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
   test("a close of the owner's authority is silent: the fixed sentence is never spoken, the summary's first sentence kept", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Quelle base de données choisir ?" });
     putRecords(m, records);
-    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     putRecords(m, [
       transitionRec({
         at: T0 + MINUTE,
@@ -2331,7 +2375,10 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
         fixed: true,
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    const [change] = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 2 * MINUTE,
+    }).changes.changes;
     expect(change).toMatchObject({
       op: "closed",
       actor: "owner",
@@ -2349,8 +2396,12 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
       summary: "Nous attendons la réponse du propriétaire",
     });
     putRecords(m, records);
-    expect(refreshPulse(handle(), { now: () => T0 + 2 * DAY }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + 2 * DAY }).changes
+        .changes,
+    ).toEqual([]);
     const { changes, project_changes } = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
       now: () => T0 + 4 * DAY,
     }).changes;
     expect(changes).toEqual([]);
@@ -2386,7 +2437,10 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
     putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
     const item = ref(T0);
     putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1 })]);
-    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     putRecords(m, [
       renameRec({
         at: T0 + MINUTE,
@@ -2397,6 +2451,7 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
       }),
     ]);
     const { changes, project_changes } = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
       now: () => T0 + 2 * MINUTE,
     }).changes;
     // The record carries the agent's authority, and the actor of its one
@@ -2416,18 +2471,27 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
       raiseRec({ at: T0, item: first, project_id: projectId, n: 1 }),
       raiseRec({ at: T0 + MINUTE, item: second, project_id: projectId, n: 1 }),
     ]);
-    expect(refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + 2 * MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     // The second item claimed the number the first holds: it is displaced,
     // and the renumber the walk applies carries its record's authority.
     putRecords(m, [renumberRec({ at: T0 + 2 * MINUTE, item: second, n: 2, authority: "agent" })]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE }).changes.changes;
+    const [change] = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 3 * MINUTE,
+    }).changes.changes;
     expect(change).toMatchObject({ op: "renumbered", actor: "agent" });
   });
 
   test("a record of the owner's authority with its own sentence speaks that sentence alone", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Quelle base de données choisir ?" });
     putRecords(m, records);
-    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     putRecords(m, [
       transitionRec({
         at: T0 + MINUTE,
@@ -2438,7 +2502,10 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         authority: "human",
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    const [change] = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 2 * MINUTE,
+    }).changes.changes;
     // No template marker: the sentence is the record's own, spoken
     // without the summary after it (change pulse-spoken-ear).
     expect(change).toMatchObject({
@@ -2453,7 +2520,10 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
   test("the close the owner's mark of a notice seen made is silent, its text unchanged", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Deployed: the importer" });
     putRecords(m, records);
-    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     putRecords(m, [
       transitionRec({
         at: T0 + MINUTE,
@@ -2466,7 +2536,10 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         via: "seen",
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    const [change] = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 2 * MINUTE,
+    }).changes.changes;
     expect(change).toMatchObject({
       op: "closed",
       actor: "owner",
@@ -2479,7 +2552,10 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
   test("an archive no record made is no change at all (change pulse-causal-scope)", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Old news" });
     putRecords(m, records);
-    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     // A close kept until yesterday: its retention end passed before now,
     // and no archive record has been written yet.
     putRecords(m, [
@@ -2490,7 +2566,10 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         keep_until: "2026-11-01",
       }),
     ]);
-    const after = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+    const after = refreshPulse(handle(), {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => T0 + 2 * MINUTE,
+    });
     expect(after.snapshot.groups.flatMap((g) => g.items)).toEqual([]);
     expect(after.changes.changes).toEqual([]);
   });
@@ -2507,10 +2586,14 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
       }),
     ]);
     // The baseline takes the project alone.
-    expect(refreshPulse(handle(), { now: () => T0 - MINUTE }).changes.changes).toEqual([]);
+    expect(
+      refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 - MINUTE }).changes
+        .changes,
+    ).toEqual([]);
     const item = ref(T0);
     putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1 })]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes;
+    const [change] = refreshPulse(handle(), { view: PULSE_VIEW_OPERATIONS, now: () => T0 + MINUTE })
+      .changes.changes;
     expect(change).toMatchObject({ project: "my-app", project_spoken_name: "My App" });
   });
 });

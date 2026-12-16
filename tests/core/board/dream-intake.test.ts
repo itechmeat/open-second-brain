@@ -12,6 +12,7 @@ import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { withBoardApplyReads } from "../../../src/core/board/board-candidates-operation.ts";
 import type { BoardCard } from "../../../src/core/board/fold-types.ts";
 import { dreamWorkOperation } from "../../../src/core/brain/dream-queue/operations.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { liveRequest, readsOf } from "./fixtures/dream.ts";
 import {
   CANDIDATES,
@@ -89,7 +90,7 @@ describe("a dream candidate joins a card only on the same capture (14.1d)", () =
       dreamWorkOperation(CANDIDATES)!.apply(
         item!,
         { ...item!.answer!, value: { candidates: [both.candidates[0]] } },
-        { store: e.store(), vault: e.d.e.vault, now: Date.now() },
+        { store: e.store(), vault: e.d.e.vault, now: Date.now(), boardHost: BOARD_HOST },
       ),
     );
     expect(titled(e, "renew the passport").length).toBe(1);

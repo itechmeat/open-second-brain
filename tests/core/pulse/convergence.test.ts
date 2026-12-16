@@ -24,6 +24,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { on, streamDir } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const stores: TestStore[] = [];
 afterEach(() => {
@@ -35,7 +36,7 @@ const caller = { project: repoProject("alpha"), session: null, authority: "agent
 function raise(root: string, device: string, summary: string): string {
   const answer = on(root, device, () =>
     pulseWrite(
-      { caller },
+      { view: PULSE_VIEW_OPERATIONS, caller },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
@@ -117,8 +118,13 @@ describe("two machines that raised offline in one project", () => {
     // A read and a refresh on dev-b append nothing.
     const before = shardBytes(b.root, "dev-b");
     on(b.root, "dev-b", () => {
-      expect(pulseRead({ caller }, { scope: "all" }).status).toBe("ok");
-      refreshPulse(openStore({ root: b.root, device: "dev-b" }), { now: Date.now });
+      expect(pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { scope: "all" }).status).toBe(
+        "ok",
+      );
+      refreshPulse(openStore({ root: b.root, device: "dev-b" }), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+      });
     });
     expect(shardBytes(b.root, "dev-b")).toEqual(before);
   });

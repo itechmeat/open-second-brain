@@ -33,6 +33,7 @@ import type {
 } from "../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -121,11 +122,24 @@ describe("iterative round driver over a seeded vault", () => {
     const query = `warehouse rotation ${COMMON.join(" ")}`;
     const structured = structuredFor();
     await withPinnedClock(async () => {
-      const plain = await search(config, { query, structuredQuery: structured });
-      const flagged = await search(config, { query, structuredQuery: structured, iterative: true });
+      const plain = await search(config, {
+        query,
+        structuredQuery: structured,
+        backgroundBuild: hostReindexStartInput(),
+      });
+      const flagged = await search(config, {
+        query,
+        structuredQuery: structured,
+        iterative: true,
+        backgroundBuild: hostReindexStartInput(),
+      });
       expect(JSON.stringify(plain)).toBe(JSON.stringify(flagged));
     });
-    const plain = await search(config, { query, structuredQuery: structured });
+    const plain = await search(config, {
+      query,
+      structuredQuery: structured,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(plain.results.map((r) => r.path)).not.toContain("Brain/notes/chandelier.md");
   });
 
@@ -135,11 +149,19 @@ describe("iterative round driver over a seeded vault", () => {
     const iterative = withIterative(config);
     const query = "warehouse rotation";
     await withPinnedClock(async () => {
-      const off = await search(config, { query });
-      const on = await search(iterative, { query, iterative: true });
+      const off = await search(config, { query, backgroundBuild: hostReindexStartInput() });
+      const on = await search(iterative, {
+        query,
+        iterative: true,
+        backgroundBuild: hostReindexStartInput(),
+      });
       expect(JSON.stringify(off)).toBe(JSON.stringify(on));
     });
-    const on = await search(iterative, { query, iterative: true });
+    const on = await search(iterative, {
+      query,
+      iterative: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(on.results.length).toBeGreaterThan(0);
   });
 
@@ -150,6 +172,7 @@ describe("iterative round driver over a seeded vault", () => {
       query: `warehouse rotation ${COMMON.join(" ")}`,
       structuredQuery: structuredFor(),
       iterative: true,
+      backgroundBuild: hostReindexStartInput(),
     });
     const paths = outcome.results.map((r) => r.path);
     expect(paths).toContain("Brain/notes/chandelier.md");
@@ -192,6 +215,7 @@ describe("iterative round driver over a seeded vault", () => {
         structuredQuery: structured,
         iterative: true,
         transportReach: reach,
+        backgroundBuild: hostReindexStartInput(),
       });
       const plan = outcome.iterative;
       if (plan === undefined || plan.phase !== "needs-llm-step") {
@@ -231,6 +255,7 @@ describe("iterative round driver over a seeded vault", () => {
         iterative: true,
         iterativeToken: KNOB_OFF_TOKEN,
         iterativePayload: { evidence: [1], subQueries: ["warehouse rotation"] },
+        backgroundBuild: hostReindexStartInput(),
       });
     } catch (e) {
       err = e;
@@ -267,6 +292,7 @@ describe("iterative round driver over a seeded vault", () => {
         structuredQuery: structured,
         iterative: true,
         transportReach,
+        backgroundBuild: hostReindexStartInput(),
       });
       const plan = planBody.iterative;
       if (plan === undefined || plan.phase !== "needs-llm-step") {
@@ -279,6 +305,7 @@ describe("iterative round driver over a seeded vault", () => {
         transportReach,
         iterativeToken: plan.token,
         iterativePayload: { evidence: [plan.poolIds[0]!], subQueries: ["sealed wing"] },
+        backgroundBuild: hostReindexStartInput(),
       });
     };
 
@@ -320,7 +347,13 @@ describe("iterative round driver over a seeded vault", () => {
     const iterative = withIterative(config);
     const query = `warehouse rotation ${COMMON.join(" ")} wyrmshade velkriss`;
     const structured = structuredFor();
-    const planArgs = { query, structuredQuery: structured, iterative: true, limit: 5 };
+    const planArgs = {
+      query,
+      structuredQuery: structured,
+      iterative: true,
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    };
     const commitArgs = (token: string, evidence: number) => ({
       ...planArgs,
       iterativeToken: token,
@@ -372,7 +405,12 @@ describe("iterative round driver over a seeded vault", () => {
     const ghosts = Array.from({ length: 30 }, (_, i) => `wyrm${String(i + 1).padStart(2, "0")}`);
     const query = `warehouse rotation ${Array.from({ length: 80 }, (_, i) => `relic${String(i + 1).padStart(2, "0")}`).join(" ")} ${ghosts.join(" ")}`;
     const structured = structuredFor();
-    const plan = await search(iterative, { query, structuredQuery: structured, iterative: true });
+    const plan = await search(iterative, {
+      query,
+      structuredQuery: structured,
+      iterative: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const pause = plan.iterative;
     if (pause === undefined || pause.phase !== "needs-llm-step") {
       throw new Error("expected a decider pause");
@@ -393,6 +431,7 @@ describe("iterative round driver over a seeded vault", () => {
         iterative: true,
         iterativeToken: pause.token,
         iterativePayload: { evidence: [pause.poolIds[0]], subQueries: ["relic01 relic02"] },
+        backgroundBuild: hostReindexStartInput(),
       });
     } finally {
       Date.now = realNow;
@@ -438,6 +477,7 @@ describe("iterative round driver over a seeded vault", () => {
       structuredQuery: structured,
       iterative: true,
       limit: 1,
+      backgroundBuild: hostReindexStartInput(),
     });
     const pause = plan.iterative;
     if (pause === undefined || pause.phase !== "needs-llm-step") {
@@ -463,6 +503,7 @@ describe("iterative round driver over a seeded vault", () => {
       limit: 1,
       iterativeToken: pause.token,
       iterativePayload: { evidence: [evidenceId], subQueries: ["chandelier handoff"] },
+      backgroundBuild: hostReindexStartInput(),
     });
     const final = commit.iterative;
     if (final === undefined || final.phase !== "final") {
@@ -498,11 +539,16 @@ describe("iterative round driver over a seeded vault", () => {
     let off: Awaited<ReturnType<typeof search>>;
     let on: Awaited<ReturnType<typeof search>>;
     try {
-      off = await search(config, { query, structuredQuery: structured });
+      off = await search(config, {
+        query,
+        structuredQuery: structured,
+        backgroundBuild: hostReindexStartInput(),
+      });
       on = await search(withIterative(config), {
         query,
         structuredQuery: structured,
         iterative: true,
+        backgroundBuild: hostReindexStartInput(),
       });
     } finally {
       Date.now = realNow;
@@ -561,7 +607,12 @@ describe("iterative round driver over a seeded vault", () => {
       vec: Object.freeze(["chandelier handoff"]) as ReadonlyArray<string>,
       hyde: Object.freeze([]) as ReadonlyArray<string>,
     });
-    const plan = await search(iterative, { query, structuredQuery: structured, iterative: true });
+    const plan = await search(iterative, {
+      query,
+      structuredQuery: structured,
+      iterative: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const pause = plan.iterative;
     if (pause === undefined || pause.phase !== "needs-llm-step") {
       throw new Error("expected a decider pause");
@@ -586,6 +637,7 @@ describe("iterative round driver over a seeded vault", () => {
         iterative: true,
         iterativeToken: pause.token,
         iterativePayload: { evidence: [0], subQueries: [query] },
+        backgroundBuild: hostReindexStartInput(),
       });
     } catch (e) {
       err = e;

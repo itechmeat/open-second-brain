@@ -28,13 +28,13 @@ import { cpSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { ensureVaultCurrent } from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { LEGACY_TREE_REAPPEARED_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
-import { migrateStore, removeLegacy } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

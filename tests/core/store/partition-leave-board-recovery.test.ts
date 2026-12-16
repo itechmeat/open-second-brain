@@ -16,7 +16,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { openDreamOwnerStore } from "../../../src/core/brain/dream-owner/gate.ts";
 import { isHeldPartitionMarked } from "../../../src/core/store/held-ledger.ts";
 import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";
@@ -38,6 +38,7 @@ import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 const LOCK_WAIT = "OPEN_SECOND_BRAIN_LOCK_WAIT_MS";
 const savedWait = process.env[LOCK_WAIT];
@@ -186,7 +187,7 @@ test("the index goes with the page: a store that never had a page loses board/se
   const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
   expect(
     recordSessionTranscriptPath(
-      { storeId: store.storeId, storeRoot: store.root, vault: env.vault },
+      { storeId: store.storeId, storeRoot: store.root, vault: env.vault, view: VIEW_TARGET_HOST },
       "s",
       "/srv/claude/projects/p/s.jsonl",
       new Date("2026-11-15T10:00:00Z"),
@@ -195,7 +196,7 @@ test("the index goes with the page: a store that never had a page loses board/se
   ).toBe(true);
   expect(existsSync(indexPath)).toBe(true);
   dropPrivateIdentity(env.storeRoot);
-  expect(purgeLostBoardHtml(env.storeRoot)).toBe(false);
+  expect(purgeLostBoardHtml(env.storeRoot, null, VIEW_TARGET_HOST)).toBe(false);
   expect(existsSync(indexPath)).toBe(false);
 });
 
@@ -216,7 +217,7 @@ describe("an interrupted leave is finished by the next leave or the purge (condi
     expect(existsSync(paths.page)).toBe(false);
     expect(isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
     // The purge alone has nothing left to do; the next leave finishes.
-    expect(purgeLostBoardHtml(e.storeRoot)).toBe(false);
+    expect(purgeLostBoardHtml(e.storeRoot, null, VIEW_TARGET_HOST)).toBe(false);
     expect(
       leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }),
     ).toMatchObject({
@@ -240,7 +241,8 @@ describe("an interrupted leave is finished by the next leave or the purge (condi
       writeFileSync(paths.page, saved.page, { mode: 0o600 });
       writeFileSync(paths.stamp, saved.stamp, { mode: 0o600 });
       expect(isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
-      if (finisher === "purge") expect(purgeLostBoardHtml(e.storeRoot)).toBe(true);
+      if (finisher === "purge")
+        expect(purgeLostBoardHtml(e.storeRoot, null, VIEW_TARGET_HOST)).toBe(true);
       else
         expect(
           leavePartition({ ...PARTITION_DEPARTURE, root: e.storeRoot, partition: "private" }).left,

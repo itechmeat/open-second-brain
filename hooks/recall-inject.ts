@@ -94,7 +94,7 @@ import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/p
 import { isHookStateCorrupt } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { isContextEventName } from "./lib/context-events.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
@@ -312,11 +312,18 @@ function sliceRetrieverFor(
   vault: string,
 ): (slice: RecallSliceSpec, limit: number) => RecallRetriever {
   return (slice, limit) =>
-    defaultRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv(), {
-      limit,
-      ...(slice.pathPrefix !== null ? { pathPrefix: slice.pathPrefix } : {}),
-      types: slice.types,
-    });
+    defaultRecallRetriever(
+      configPath,
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      {
+        limit,
+        ...(slice.pathPrefix !== null ? { pathPrefix: slice.pathPrefix } : {}),
+        types: slice.types,
+      },
+      reindexStartInput(),
+    );
 }
 
 /**
@@ -388,7 +395,14 @@ async function main(): Promise<void> {
     const decisionFilter = await decisionFilterFor(configPath, vault);
     const decision = await decideRecallInject(
       prompt,
-      defaultRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv(), caps.maxNotes),
+      defaultRecallRetriever(
+        configPath,
+        vault,
+        restrictToOwner,
+        processDirsEnv(),
+        caps.maxNotes,
+        reindexStartInput(),
+      ),
       {
         ...caps,
         ...(decisionFilter !== undefined

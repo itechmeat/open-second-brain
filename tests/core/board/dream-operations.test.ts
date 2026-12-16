@@ -34,6 +34,7 @@ import {
 import { waitingByOperation } from "../../../src/core/brain/dream-queue/status-view.ts";
 import { dreamWorkBodyRejection } from "../../../src/core/brain/dream-queue/records.ts";
 import { DREAM_WORK_ITEM_KIND } from "../../../src/core/brain/dream-queue/constants.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { gitSandbox } from "../brain/git/fixtures/layouts.ts";
@@ -585,7 +586,9 @@ describe("the recheck, the device rule and the apply of the board operations (14
     await answerWith(e, [RENEW]);
     // The same store as a machine sees it that holds the shared partition only.
     const shared = { ...e.store(), partitions: new Set(["shared"] as const) };
-    const result = applyAccepted(dreamQueueOn(shared, { vault: e.d.e.vault, writer: "o2b" }));
+    const result = applyAccepted(
+      dreamQueueOn(shared, { vault: e.d.e.vault, writer: "o2b", boardHost: BOARD_HOST }),
+    );
     expect(result).toEqual({ applied: [], failed: [] });
     expect(itemsOf(e)[0]!.state).toBe("accepted");
     expect(itemsOf(e)[0]!.attempts).toBe(0);
@@ -603,7 +606,9 @@ describe("the recheck, the device rule and the apply of the board operations (14
     process.env["O2B_DEVICE_ID"] = other;
     takeDreamOwner(e.store(), "claude", { writer: "o2b", authority: "human", force: true });
     expect([e.store().device, e.store().partitions.has("private")]).toEqual([other, true]);
-    const there = applyAccepted(dreamQueueOn(e.store(), { vault: e.d.e.vault, writer: "o2b" }));
+    const there = applyAccepted(
+      dreamQueueOn(e.store(), { vault: e.d.e.vault, writer: "o2b", boardHost: BOARD_HOST }),
+    );
     expect(there).toEqual({ applied: [], failed: [] });
     expect([itemsOf(e)[0]!.state, itemsOf(e)[0]!.attempts]).toEqual(["accepted", 0]);
     restore();

@@ -9,7 +9,7 @@ import {
   type CaptureRecallFeedbackInput,
   type CaptureRecallFeedbackOutcome,
 } from "./feedback.ts";
-import type { ResolvedSearchConfig } from "./types.ts";
+import type { ReindexStartInput, ResolvedSearchConfig } from "./types.ts";
 
 /**
  * How deep the judged query is re-run before the verdict is scored.
@@ -26,17 +26,20 @@ const FEEDBACK_RERUN_LIMIT = 50;
  * lazily because it reaches `feedback.ts` through the pipeline files
  * for ranking integration, so a static import here would close the
  * cycle (the same lazy-import seam search.ts itself uses for the
- * indexer).
+ * indexer). `backgroundBuild` is the reindex-start input entry code
+ * supplies, handed on to the re-run.
  */
 export async function captureRecallFeedback(
   config: ResolvedSearchConfig,
   input: CaptureRecallFeedbackInput,
+  backgroundBuild?: ReindexStartInput,
 ): Promise<CaptureRecallFeedbackOutcome> {
   const { search } = await import("./search.ts");
   const outcome = await search(config, {
     query: input.query,
     limit: FEEDBACK_RERUN_LIMIT,
     ...(input.transportReach !== undefined ? { transportReach: input.transportReach } : {}),
+    ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
   });
   return recordCapturedRecallFeedback(config, input, outcome);
 }

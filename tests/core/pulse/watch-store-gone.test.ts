@@ -25,6 +25,7 @@ import {
   watchedMachine,
   type Watched,
 } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -47,7 +48,11 @@ async function started(clock: TestClock): Promise<{ w: Watched; service: PulseWa
   });
   rememberFreePort(w.store);
   leave.push(enterMachine(w));
-  const start = await startPulseWatch(w.store, { configPath: w.config, clock });
+  const start = await startPulseWatch(w.store, {
+    view: PULSE_VIEW_OPERATIONS,
+    configPath: w.config,
+    clock,
+  });
   if (start.kind !== "started") throw new Error("not started");
   services.push(start.service);
   return { w, service: start.service };

@@ -40,6 +40,7 @@ import {
   type UnmarkedHost,
 } from "./fixtures/intake.ts";
 import { boardRecords } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -47,7 +48,12 @@ afterEach(() => {
   env = undefined;
 });
 
-const queue: IntakeContext = { channel: "queue", agent: "dream-agent", readable: () => true };
+const queue: IntakeContext = {
+  channel: "queue",
+  agent: "dream-agent",
+  readable: () => true,
+  boardHost: BOARD_HOST,
+};
 
 const REQUEST = "Please rewrite the parser.";
 const requestItem = (retry: string): IntakeItem =>

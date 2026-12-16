@@ -18,6 +18,7 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -63,7 +64,11 @@ describe("post-rank coupling", () => {
 
     // Only the predecessor matches the query, so the chain tip can only
     // arrive by coupling pull-in, never by its own rank.
-    const out = await search(config, { query: "falcon migration corridor", limit: 10 });
+    const out = await search(config, {
+      query: "falcon migration corridor",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.some((r) => r.path === "predecessor.md")).toBe(true);
     const tip = out.results.find((r) => r.path === "correction-tip.md");
     expect(tip).toBeDefined();
@@ -84,7 +89,11 @@ describe("post-rank coupling", () => {
     page("orphan-predecessor.md", ['superseded_by: "[[ghost-page]]"'], "alloy composition table.");
     await indexVault(config);
 
-    const out = await search(config, { query: "alloy composition table", limit: 10 });
+    const out = await search(config, {
+      query: "alloy composition table",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.some((r) => r.path === "orphan-predecessor.md")).toBe(false);
   });
 
@@ -119,7 +128,11 @@ describe("post-rank coupling", () => {
     // from the typed-edge reader the chain walk uses.
     expect(stats.relationViolations).toHaveLength(1);
 
-    const out = await search(config, { query: "kestrel hovering scan", limit: 10 });
+    const out = await search(config, {
+      query: "kestrel hovering scan",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.some((r) => r.path === "blocked-predecessor.md")).toBe(false);
   });
 
@@ -136,7 +149,11 @@ describe("post-rank coupling", () => {
     );
     page("stale-correction.md", [], "revised basalt column survey grid.");
 
-    const out = await search(config, { query: "basalt column survey", limit: 10 });
+    const out = await search(config, {
+      query: "basalt column survey",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.some((r) => r.path === "stale-predecessor.md")).toBe(false);
   });
 
@@ -162,7 +179,11 @@ describe("post-rank coupling", () => {
       "revised granite quarry output ledger.",
     );
 
-    const out = await search(config, { query: "granite quarry output ledger", limit: 10 });
+    const out = await search(config, {
+      query: "granite quarry output ledger",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.some((r) => r.path === "chained-predecessor.md")).toBe(false);
     expect(out.results.some((r) => r.path === "chained-correction.md")).toBe(false);
   });
@@ -180,11 +201,16 @@ describe("post-rank coupling", () => {
       query: "nickel plating bath recipe",
       limit: 10,
       agentScope: "agent-b",
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(scoped.results.some((r) => r.path === "scoped-predecessor.md")).toBe(false);
     expect(scoped.results.some((r) => r.path === "private-correction.md")).toBe(false);
 
-    const unscoped = await search(config, { query: "nickel plating bath recipe", limit: 10 });
+    const unscoped = await search(config, {
+      query: "nickel plating bath recipe",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(paths(unscoped.results)).toEqual(["private-correction.md", "scoped-predecessor.md"]);
   });
 
@@ -201,6 +227,7 @@ describe("post-rank coupling", () => {
       query: "harbor depth survey",
       limit: 10,
       visibility: ["internal"],
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(paths(inside.results)).toEqual(["tagged-correction.md", "tagged-predecessor.md"]);
 
@@ -208,6 +235,7 @@ describe("post-rank coupling", () => {
       query: "harbor depth survey",
       limit: 10,
       visibility: ["external"],
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outside.results.some((r) => r.path === "tagged-predecessor.md")).toBe(false);
     expect(outside.results.some((r) => r.path === "tagged-correction.md")).toBe(false);
@@ -230,7 +258,11 @@ describe("post-rank coupling", () => {
 
     // No scope requested: the pair is served coupled, proving the fixture
     // itself is sound and the drop below is caused by the scope request.
-    const unscoped = await search(config, { query: "meadow soil drainage survey", limit: 10 });
+    const unscoped = await search(config, {
+      query: "meadow soil drainage survey",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(paths(unscoped.results)).toEqual([
       "coupled-predecessor.md",
       "other-project-correction.md",
@@ -240,6 +272,7 @@ describe("post-rank coupling", () => {
       query: "meadow soil drainage survey",
       limit: 10,
       scope: { project: "alpha" },
+      backgroundBuild: hostReindexStartInput(),
     });
     // The correction is out of scope, so the predecessor it would
     // legitimize is dropped with it - never served bare.
@@ -256,7 +289,11 @@ describe("post-rank coupling", () => {
     page("correction-tip.md", [], "revised aperture coupling constant.");
     await indexVault(config);
 
-    const out = await search(config, { query: "aperture coupling constant", limit: 10 });
+    const out = await search(config, {
+      query: "aperture coupling constant",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results.some((r) => r.path === "tombstoned-predecessor.md")).toBe(false);
     expect(paths(out.results)).toEqual(["correction-tip.md"]);
   });
@@ -266,8 +303,16 @@ describe("post-rank coupling", () => {
     page("plain-b.md", [], "orchard irrigation schedules.");
     await indexVault(config);
 
-    const first = await search(config, { query: "orchard", limit: 10 });
-    const second = await search(config, { query: "orchard", limit: 10 });
+    const first = await search(config, {
+      query: "orchard",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const second = await search(config, {
+      query: "orchard",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(paths(first.results)).toEqual(["plain-a.md", "plain-b.md"]);
     for (const r of first.results) {
       expect(r.reasons.some((reason) => reason.startsWith(CORRECTION_REASON_PREFIX))).toBe(false);

@@ -48,6 +48,7 @@ import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 
 let tmp: string;
 let sandbox: GitSandbox | undefined;
@@ -198,6 +199,7 @@ describe("the head reaches the consumer", () => {
     writeVaultPointer(cafe, e.vault);
     const path = claudeMetadataLog(home, "s-meta", cafe, 1);
     const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store: configuredBoardStore()!,
       host: { home, env: {} },
@@ -211,7 +213,7 @@ describe("the head reaches the consumer", () => {
     const home = join(tmp, "home");
     mkdirSync(home, { recursive: true });
     const path = claudeMetadataLog(home, "s-turns", "/proj", 1);
-    const read = await readSessionTurns(path);
+    const read = await readSessionTurns(path, BOARD_HOST.sessions);
     expect(read?.adapter).toBe("claude");
     expect(read?.turns.length).toBe(1);
     expect(read?.turns[0]?.text).toContain("rename the button");
@@ -531,6 +533,7 @@ describe("the head reader keeps the former first-line reader's cases", () => {
       1,
     );
     const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store: configuredBoardStore()!,
       host: { home, env: {} },

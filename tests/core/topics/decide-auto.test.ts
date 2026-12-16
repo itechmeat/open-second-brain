@@ -7,7 +7,7 @@
 
 import { expect, test } from "bun:test";
 
-import { decideBudgetWithin, DREAM_MODEL_BUDGET_MS } from "../../../src/core/topics/decide-auto.ts";
+import { decideBudgetWithin, DREAM_MODEL_BUDGET_MS } from "../../helpers/dream-assembly.ts";
 
 test("no deadline leaves the pass its own budget", () => {
   expect(decideBudgetWithin(null, 5_000)).toBeUndefined();

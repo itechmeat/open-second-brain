@@ -8,6 +8,7 @@ import { test, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -35,7 +36,11 @@ async function indexed() {
 
 test("a session scope filter returns only that scope plus unscoped pages", async () => {
   const cfg = await indexed();
-  const outcome = await search(cfg, { query: "widgets", scope: { session: "s1" } });
+  const outcome = await search(cfg, {
+    query: "widgets",
+    scope: { session: "s1" },
+    backgroundBuild: hostReindexStartInput(),
+  });
   const paths = outcome.results.map((r) => r.path).toSorted();
   expect(paths).toEqual(["s1.md", "shared.md"]);
 });
@@ -50,8 +55,15 @@ test("omitting the scope filter is byte-identical (every page reachable)", async
   const nowMs = Date.now();
   const dateNowSpy = spyOn(Date, "now").mockReturnValue(nowMs);
   try {
-    const withOut = await search(cfg, { query: "widgets" });
-    const withEmpty = await search(cfg, { query: "widgets", scope: {} });
+    const withOut = await search(cfg, {
+      query: "widgets",
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const withEmpty = await search(cfg, {
+      query: "widgets",
+      scope: {},
+      backgroundBuild: hostReindexStartInput(),
+    });
     // Full-projection equality: same result objects, in the same order, not
     // just the same set of paths - byte-identical means byte-identical.
     expect(withEmpty.results).toEqual(withOut.results);
@@ -66,6 +78,10 @@ test("a project scope filter is independent of the session axis", async () => {
   writeMd(vault, "p2.md", "---\nproject: beta\n---\n\nwidgets project beta.");
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  const outcome = await search(cfg, { query: "widgets", scope: { project: "alpha" } });
+  const outcome = await search(cfg, {
+    query: "widgets",
+    scope: { project: "alpha" },
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.map((r) => r.path).toSorted()).toEqual(["p1.md"]);
 });

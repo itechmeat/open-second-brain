@@ -47,3 +47,11 @@ export function isSessionAdapterId(value: unknown): value is SessionAdapterId {
     typeof value === "string" && (SESSION_ADAPTER_IDS as ReadonlyArray<string>).includes(value)
   );
 }
+
+/**
+ * The head a session log is recognised from: the first this many complete
+ * lines, read within the byte bound below.
+ */
+export const SESSION_DETECT_HEAD_LINES = 20;
+/** The head read is capped at this many bytes; a last line cut by it is ignored. */
+export const SESSION_DETECT_HEAD_BYTES = 1024 * 1024;

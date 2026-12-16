@@ -20,9 +20,9 @@ import {
 import type { WindowEvidence } from "./dream-replay/window.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
-import { isPinned } from "./pin.ts";
+import { isPinned } from "../dream/pin.ts";
 import { wouldRewritePreference } from "./preference.ts";
-import { classifyFreshnessTrend } from "./temporal/freshness-trend.ts";
+import { classifyFreshnessTrend } from "../dream/freshness-trend.ts";
 import { parseWikilink, renderPrefLink } from "./wikilink.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_PREFERENCE_STATUS, BRAIN_RETIRED_REASON } from "./types.ts";
 

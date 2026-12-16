@@ -39,6 +39,8 @@ export const DREAM_MODEL_BUDGET_MS = 20_000;
 export interface PrepareClosedQuestionsOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
+  readonly o2bCommand: () => ReadonlyArray<string>;
   /** The machine config naming the store (absent: the process's own). */
   readonly configPath?: string;
   /** Wall clock (default `Date.now`): the budget runs on it. */
@@ -138,6 +140,7 @@ export async function prepareClosedQuestions(
     const agent = await runAgentExecutor(queue, gate.owner, {
       protectToOwner: options.protectToOwner,
       platformDirsEnv: options.platformDirsEnv,
+      o2bCommand: options.o2bCommand,
       ...configOpt,
       ...(options.env !== undefined ? { env: options.env } : {}),
       ...(options.agentBudgetMs !== undefined ? { budgetMs: options.agentBudgetMs } : {}),

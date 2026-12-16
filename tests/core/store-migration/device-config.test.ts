@@ -16,8 +16,8 @@ import {
 } from "../../../src/core/brain/secrets/token-store.ts";
 import { tokenStorePath } from "../../../src/core/brain/secrets/store.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving/token-source.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

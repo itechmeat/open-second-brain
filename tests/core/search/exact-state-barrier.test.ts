@@ -9,6 +9,7 @@ import { applyExactStateBarrier } from "../../../src/core/search/result-filters.
 import { writeExactState } from "../../../src/core/brain/exact-state.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -69,7 +70,7 @@ test("regression: exact-state text does not resurface through recall", async () 
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const outcome = await search(cfg, { query: "widgets" });
+  const outcome = await search(cfg, { query: "widgets", backgroundBuild: hostReindexStartInput() });
   expect(outcome.results.some((r) => r.path.startsWith("Brain/state/"))).toBe(false);
   expect(outcome.results.some((r) => r.path === "note.md")).toBe(true);
 });

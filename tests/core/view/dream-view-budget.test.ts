@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { VIEW_DREAM_BUDGET_MS } from "../../../src/core/view/constants.ts";
 import {
   makeAutoViewEnv,

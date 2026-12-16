@@ -20,6 +20,7 @@
 
 import { deriveRecallHint, type RecallHintInput } from "../search/recall-hint.ts";
 import { searchAcrossVaults } from "../search/cross-vault.ts";
+import type { ReindexStartInput } from "../search/types.ts";
 import type { SurfacingGateReason } from "../search/surfacing-gate.ts";
 import {
   computeSurfacingKey,
@@ -1345,6 +1346,8 @@ async function withTimeBudget<T>(promise: Promise<T>, budgetMs: number): Promise
  * vault and its read-only recall sources. No new retriever is introduced -
  * this only adapts {@link searchAcrossVaults} results into the narrow
  * {@link RecallCandidate} shape the decision core consumes.
+ * `backgroundBuild` is the reindex-start input entry code supplies,
+ * handed on to the search.
  */
 export function defaultRecallRetriever(
   configPath: string,
@@ -1352,6 +1355,7 @@ export function defaultRecallRetriever(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   limitOrFilter: number | RecallRetrieverFilter = RECALL_INJECT_MAX_NOTES,
+  backgroundBuild?: ReindexStartInput,
 ): RecallRetriever {
   const filter: RecallRetrieverFilter =
     typeof limitOrFilter === "number" ? { limit: limitOrFilter } : limitOrFilter;
@@ -1367,6 +1371,7 @@ export function defaultRecallRetriever(
       protectToOwner,
       platformDirsEnv,
       skipDecisionModelRerank: true,
+      ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
       ...(filter.pathPrefix !== undefined ? { pathPrefix: filter.pathPrefix } : {}),
       ...(types.length > 0 ? { properties: new Map([["type", types]]) } : {}),
     });

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8783036 bytes
-# Maximum unpacked size: 29849685 bytes
+# Maximum packed size: 8813682 bytes
+# Maximum unpacked size: 29949419 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -408,6 +408,7 @@ src/cli/state.ts
 src/cli/stdin.ts
 src/cli/stdout-guard.ts
 src/cli/store-device.ts
+src/cli/store-migration-host.ts
 src/cli/store-move.ts
 src/cli/store-partition.ts
 src/cli/store-path.ts
@@ -454,6 +455,7 @@ src/core/board/action-writes.ts
 src/core/board/actions.ts
 src/core/board/board-candidates-operation.ts
 src/core/board/board-item-spec.ts
+src/core/board/board-names.ts
 src/core/board/board-questions-operations.ts
 src/core/board/capture-action.ts
 src/core/board/capture-check.ts
@@ -598,6 +600,7 @@ src/core/brain/dead-weight.ts
 src/core/brain/decisions/brief.ts
 src/core/brain/decisions/design-note-reads.ts
 src/core/brain/decisions/open-store.ts
+src/core/brain/decisions/recall-governor.ts
 src/core/brain/decisions/recall.ts
 src/core/brain/decisions/receipts.ts
 src/core/brain/decisions/record.ts
@@ -745,7 +748,6 @@ src/core/brain/dream-scan.ts
 src/core/brain/dream-stage.ts
 src/core/brain/dream-step.ts
 src/core/brain/dream-summary.ts
-src/core/brain/dream-tail.ts
 src/core/brain/dream-trigger/auto.ts
 src/core/brain/dream-trigger/check.ts
 src/core/brain/dream-trigger/claim.ts
@@ -807,7 +809,6 @@ src/core/brain/gates/view-board.ts
 src/core/brain/gates/view-guard.ts
 src/core/brain/gates/view-names.ts
 src/core/brain/gates/view-paths.ts
-src/core/brain/gates/view-target.ts
 src/core/brain/generation-reports.ts
 src/core/brain/git/decisions.ts
 src/core/brain/git/digest.ts
@@ -947,6 +948,7 @@ src/core/brain/maintenance/action-scorer.ts
 src/core/brain/maintenance/collect.ts
 src/core/brain/maintenance/custom-task-id.ts
 src/core/brain/maintenance/custom-tasks.ts
+src/core/brain/maintenance/dream-pass-steps.ts
 src/core/brain/maintenance/host-pressure.ts
 src/core/brain/maintenance/journal.ts
 src/core/brain/maintenance/lane-tasks.ts
@@ -1437,6 +1439,7 @@ src/core/decision-model/state.ts
 src/core/decision-model/systemone.ts
 src/core/decision-model/thresholds-fit.ts
 src/core/decision-model/thresholds.ts
+src/core/decision-model/topic-operation-vocabulary.ts
 src/core/decision-model/transport.ts
 src/core/decision-model/use-thresholds.ts
 src/core/decision-model/vercel-evaluate.ts
@@ -1463,6 +1466,10 @@ src/core/doctor-hermes-parity.ts
 src/core/doctor-readiness.ts
 src/core/doctor-selftest.ts
 src/core/doctor.ts
+src/core/dream/decay.ts
+src/core/dream/freshness-trend.ts
+src/core/dream/pin.ts
+src/core/dream/topic-plan-types.ts
 src/core/egress/consent-stamp.ts
 src/core/egress/guard.ts
 src/core/egress/http-endpoint.ts
@@ -1480,6 +1487,7 @@ src/core/fs/git-discovery.ts
 src/core/fs/ignore.ts
 src/core/fs/index.ts
 src/core/fs/module.json
+src/core/fs/path-inside.ts
 src/core/fs/regular-file.ts
 src/core/fs/repository-root.ts
 src/core/fs/unexaminable.ts
@@ -1508,6 +1516,7 @@ src/core/install/adapters/grok.ts
 src/core/install/adapters/kiro.ts
 src/core/install/adapters/opencode.ts
 src/core/install/adapters/pi.ts
+src/core/install/board-host.ts
 src/core/install/command-probe.ts
 src/core/install/env.ts
 src/core/install/friction.ts
@@ -1550,6 +1559,7 @@ src/core/integrity/stamp.ts
 src/core/integrity/swept-read.ts
 src/core/lock-wait-allowance.ts
 src/core/maintenance/dependency-tree.ts
+src/core/maintenance/detached-launcher.ts
 src/core/maintenance/ensure-current.ts
 src/core/maintenance/o2b-command.ts
 src/core/maintenance/self-heal-reindex.ts
@@ -1565,13 +1575,16 @@ src/core/partner/codegraph.ts
 src/core/path-safety.ts
 src/core/paths/agent-identity.ts
 src/core/paths/agent-scope.ts
+src/core/paths/board-host.ts
 src/core/paths/config-file.ts
 src/core/paths/config-values.ts
 src/core/paths/context.ts
+src/core/paths/device-state.ts
 src/core/paths/freeze-lane.ts
 src/core/paths/frontmatter-block.ts
 src/core/paths/harness.ts
 src/core/paths/host-config.ts
+src/core/paths/host-ids.ts
 src/core/paths/host-memory-facts.ts
 src/core/paths/index.ts
 src/core/paths/module.json
@@ -1584,6 +1597,7 @@ src/core/paths/skill-benchmark-path.ts
 src/core/paths/time.ts
 src/core/paths/transport-reach.ts
 src/core/paths/vault-pointer.ts
+src/core/paths/view-target.ts
 src/core/paths/visibility.ts
 src/core/platform-dirs.ts
 src/core/process/run-program.ts
@@ -1641,6 +1655,7 @@ src/core/pulse/tokens.ts
 src/core/pulse/trigger-run.ts
 src/core/pulse/trigger.ts
 src/core/pulse/types.ts
+src/core/pulse/view-operations.ts
 src/core/pulse/watch-state.ts
 src/core/pulse/watch-unit.ts
 src/core/pulse/watch.ts
@@ -1971,10 +1986,12 @@ src/core/store-migration/cohort-in-flight.ts
 src/core/store-migration/cohort-status.ts
 src/core/store-migration/convert.ts
 src/core/store-migration/destinations.ts
+src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-config.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
 src/core/store-migration/device-state-layout.ts
+src/core/store-migration/dream-owner-state.ts
 src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/gate-decision.ts
@@ -1992,6 +2009,7 @@ src/core/store-migration/legacy-kept.ts
 src/core/store-migration/legacy-scan.ts
 src/core/store-migration/local-state.ts
 src/core/store-migration/migrate.ts
+src/core/store-migration/migration-host.ts
 src/core/store-migration/migration-records.ts
 src/core/store-migration/move-into-vault.ts
 src/core/store-migration/outcome.ts
@@ -2011,11 +2029,13 @@ src/core/store-migration/sync-leftovers.ts
 src/core/store-migration/transition-watermark.ts
 src/core/store-migration/transition.ts
 src/core/store-migration/update-step.ts
+src/core/store-migration/upgrade-state.ts
 src/core/store-migration/worker-log.ts
 src/core/store/FORMAT.md
 src/core/store/appender.ts
 src/core/store/blobs.ts
 src/core/store/caller-reach.ts
+src/core/store/catch-up.ts
 src/core/store/clock-floor.ts
 src/core/store/clock-store.ts
 src/core/store/compare.ts
@@ -2129,7 +2149,10 @@ src/core/text/iso-time.ts
 src/core/text/module.json
 src/core/text/nearest-name.ts
 src/core/text/normalize.ts
+src/core/text/plain-text.ts
 src/core/text/scoped-key.ts
+src/core/text/session-scope.ts
+src/core/text/session-stamp.ts
 src/core/text/slug.ts
 src/core/text/tag-value.ts
 src/core/text/tags.ts
@@ -2142,6 +2165,7 @@ src/core/topics/decide-produce.ts
 src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
 src/core/topics/digest-contributor.ts
+src/core/topics/dream-topic-step.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
 src/core/topics/held-records.ts
@@ -2154,11 +2178,13 @@ src/core/topics/read.ts
 src/core/topics/records.ts
 src/core/topics/review.ts
 src/core/topics/settings.ts
+src/core/topics/topic-names.ts
 src/core/topics/undo-fold.ts
 src/core/topics/verdict-writes.ts
 src/core/topics/verdicts.ts
 src/core/topics/wording-operation.ts
 src/core/topics/write.ts
+src/core/topics/writer-state.ts
 src/core/trust.ts
 src/core/types.ts
 src/core/validate.ts
@@ -2188,6 +2214,7 @@ src/core/view/constants.ts
 src/core/view/corrections.ts
 src/core/view/decisions-page.ts
 src/core/view/default-folder.ts
+src/core/view/dream-view-step.ts
 src/core/view/edit-merge.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts
@@ -2208,6 +2235,7 @@ src/core/view/target.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
+src/core/view/topic-show.ts
 src/core/view/vault-guard.ts
 src/core/view/view-links.ts
 src/core/view/view-records.ts

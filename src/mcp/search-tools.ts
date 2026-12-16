@@ -62,7 +62,7 @@ import { deliveryView, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
 import { LOCAL_ORIGIN } from "../core/brain/portability/origins.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "./protocol.ts";
 import type { ToolErrorCode } from "./tool-error-codes.ts";
-import { contextReach, contextVault } from "./tool-contract.ts";
+import { contextReach, contextVault, reindexStartInput } from "./tool-contract.ts";
 import type { ServerContext, ToolDefinition } from "./tool-contract.ts";
 import {
   AGENT_SCOPE_SCHEMA,
@@ -1037,6 +1037,7 @@ async function toolBrainSearch(
     query,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    backgroundBuild: reindexStartInput(),
     limit,
     semantic: semantic ?? null,
     keywordOnly,
@@ -1565,12 +1566,16 @@ async function toolBrainRecallFeedback(
     vault: ctx.vault,
     configPath: ctx.configPath ?? undefined,
   });
-  const outcome = await captureRecallFeedback(config, {
-    query,
-    resultPath,
-    verdict,
-    transportReach: contextReach(ctx),
-  });
+  const outcome = await captureRecallFeedback(
+    config,
+    {
+      query,
+      resultPath,
+      verdict,
+      transportReach: contextReach(ctx),
+    },
+    reindexStartInput(),
+  );
   return {
     recorded: true,
     result_found: outcome.resultFound,
@@ -1739,6 +1744,7 @@ async function toolBrainEval(
         // at: `hit` / `rank` / `answerContained` over a corpus the caller
         // did not earn is an oracle, not a metric.
         transportReach: contextReach(ctx),
+        backgroundBuild: reindexStartInput(),
       }),
       EVAL_TIMEOUT_MS,
       searchTimeoutError,
@@ -1853,6 +1859,7 @@ async function toolBrainFileContext(
     const outcome = await fileContextRecall(config, {
       ...(agentScope !== undefined ? { agentScope } : {}),
       transportReach: contextReach(ctx),
+      backgroundBuild: reindexStartInput(),
       filePath,
       ...(limit !== undefined ? { limit } : {}),
       ...(minBytes !== undefined ? { minBytes } : {}),

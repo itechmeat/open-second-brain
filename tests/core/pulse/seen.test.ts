@@ -43,6 +43,7 @@ import { BOARD_DEVICE, boardStore, type BoardStore } from "./fixtures/board-stor
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const SEEN_EN = "Marked as seen by the owner on the page.";
 
@@ -73,7 +74,9 @@ const owner: PulseCaller = { project: null, agent: "owner", session: null, autho
 
 type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
 function write(input: PulseWriteInput, caller: PulseCaller = agent()): Ok {
-  const answer = withDeviceId(BOARD_DEVICE, () => pulseWrite({ caller }, withChangeText(input)));
+  const answer = withDeviceId(BOARD_DEVICE, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
   return answer;
 }
@@ -104,7 +107,11 @@ const newest = (token: string): string | null => item(token).diff.at(-1)?.id ?? 
 /** The owner's mark of `id`, naming the change `seen`, as the service makes it. */
 function mark(id: string, seen: string | null): PulseSeenAnswer {
   return withDeviceId(BOARD_DEVICE, () =>
-    pulseMarkSeen(board.handle, { agent: "owner" }, { item: id, seen }),
+    pulseMarkSeen(
+      board.handle,
+      { view: PULSE_VIEW_OPERATIONS, agent: "owner" },
+      { item: id, seen },
+    ),
   );
 }
 /** Mark the item shown as `token` with the newest change it holds now. */
@@ -361,7 +368,10 @@ describe("the mark is the owner's alone", () => {
     const shown = newest(token);
     const before = count();
     const done = withDeviceId(BOARD_DEVICE, () =>
-      writeBoard({ caller: agent() }, {}, board.handle, { item: id, seen: shown }),
+      writeBoard({ caller: agent(), view: PULSE_VIEW_OPERATIONS }, {}, board.handle, {
+        item: id,
+        seen: shown,
+      }),
     );
     expect(done.seen).toBe("not-owner");
     expect(count()).toBe(before);
@@ -379,7 +389,10 @@ describe("the mark is the owner's alone", () => {
       mark: { item: id, seen: newest(token) },
     };
     const answer = withDeviceId(BOARD_DEVICE, () =>
-      pulseWrite({ caller: owner }, input as unknown as PulseWriteInput),
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller: owner },
+        input as unknown as PulseWriteInput,
+      ),
     );
     expect(answer.status).toBe("ok");
     expect("seen" in answer).toBe(false);

@@ -53,6 +53,8 @@ import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
 import { readCallerTranscript } from "../../core/pulse/rename.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../core/view/pulse-page.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
@@ -301,6 +303,7 @@ async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
     env: callerEnv(),
     harness: ctx.ruleScope?.harness ?? null,
     home: homeDir(),
+    sessions: BOARD_HOST.sessions,
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
   });
 }
@@ -310,7 +313,11 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
   if (!(OPS as ReadonlyArray<string>).includes(op))
     throw unknownOperationError(`${TOOL}: 'op' must be one of ${OPS.join(", ")}`);
   const configPath = ctx.configPath !== null ? { configPath: ctx.configPath } : {};
-  if (op === "read") return pulseRead({ caller: callerOf(ctx), ...configPath }, readInput(args));
+  if (op === "read")
+    return pulseRead(
+      { caller: callerOf(ctx), ...configPath, view: PULSE_VIEW_OPERATIONS },
+      readInput(args),
+    );
   const input = writeInput(args);
   const transcript = await transcriptFor(ctx, input);
   const caller = callerOf(ctx);
@@ -318,6 +325,7 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
     {
       caller: transcript === undefined ? caller : { ...caller, transcript },
       ...configPath,
+      view: PULSE_VIEW_OPERATIONS,
       vault: contextVault(ctx),
     },
     input,

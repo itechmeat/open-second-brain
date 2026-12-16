@@ -43,43 +43,15 @@ import {
   selfHealUpgradeBackoffActive,
   stampSelfHealUpgradeLock,
 } from "./self-heal-upgrade-state.ts";
+import {
+  SELF_HEAL_UPGRADE_OUTCOME,
+  type SelfHealUpgradeOutcome,
+} from "../store-migration/upgrade-state.ts";
 
 /** Metrics surface the worker's applied and failed attempts go to. */
 export const SELF_HEAL_UPGRADE_SURFACE = "self_heal_upgrade";
 
-/** How one automatic upgrade attempt ended. */
-export const SELF_HEAL_UPGRADE_OUTCOME = Object.freeze({
-  /** Pending files were rewritten. */
-  applied: "applied",
-  /** Nothing was pending; any recorded failure was cleared. */
-  current: "current",
-  /** The plan or the apply failed; the failure marker was written. */
-  failed: "failed",
-  /** The plan has errors (a malformed `_brain.yaml`): left for the operator, as before. */
-  planErrors: "plan_errors",
-  /** A recorded failure's cooldown has not run out. */
-  backoff: "backoff",
-  /**
-   * Another worker holds this vault's lock, or a migration of this vault
-   * whose holder may still run holds the gate.
-   */
-  running: "running",
-  /**
-   * A migration of this vault that stopped without finishing still holds
-   * the gate: nothing was claimed, written or recorded (the run's `error`
-   * is the refusal, naming what continues the migration).
-   */
-  migrationStopped: "migration_stopped",
-  /**
-   * The vault is not (or no longer) initialised, or the machine writes to
-   * the brain store only (no managed files to upgrade); nothing was
-   * touched and no failure recorded.
-   */
-  notInitialized: "not_initialized",
-} as const);
-
-export type SelfHealUpgradeOutcome =
-  (typeof SELF_HEAL_UPGRADE_OUTCOME)[keyof typeof SELF_HEAL_UPGRADE_OUTCOME];
+export { SELF_HEAL_UPGRADE_OUTCOME, type SelfHealUpgradeOutcome };
 
 export interface SelfHealUpgradeRun {
   readonly outcome: SelfHealUpgradeOutcome;
