@@ -40,7 +40,7 @@ import { sha256Hex } from "../integrity/digest.ts";
 import { appendMetric } from "./metrics.ts";
 import { brainDirs } from "./paths.ts";
 import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
-import type { DreamHost } from "./dream-types.ts";
+import { requireDreamHost, type DreamHost } from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./dream-replay/behind.ts";
 import {
   assertDreamOwner,
@@ -615,6 +615,8 @@ export function applyDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageApplyOutcome {
+  // Refused before the owner check: that check may already write.
+  const host = requireDreamHost(opts.host);
   const gate = assertStagedOwner(vault, opts.configPath);
   assertNoWindowsBehind(vault, opts.now, opts.configPath);
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -632,7 +634,7 @@ export function applyDreamBundle(
       ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
       ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
     },
-    opts.host,
+    host,
   );
 
   return withStagedOwnerLock(gate, () => {

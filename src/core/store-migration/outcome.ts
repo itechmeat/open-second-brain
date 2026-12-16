@@ -38,6 +38,7 @@ import {
   type MigrationOptions,
   type MigrationResult,
 } from "./migrate.ts";
+import { requireMigrationHost } from "./migration-host.ts";
 import { removeLegacyTree, type RemovalResult } from "./removal.ts";
 
 export { MigrationSwitchedError } from "./migrate.ts";
@@ -99,6 +100,8 @@ export type MigrateStoreOutcome =
     };
 
 export function migrateStore(vault: string, options: MigrationOptions = {}): MigrateStoreOutcome {
+  // Refused before the store is opened: opening it may already write.
+  const host = requireMigrationHost(options.host);
   const store = openMigrationStore(vault, options.configPath);
   if (deviceSwitchedHere(store, store.device)) {
     // The transition below is the operator's: the automatic worker that
@@ -111,7 +114,7 @@ export function migrateStore(vault: string, options: MigrationOptions = {}): Mig
     // A run killed after its switch record still has to bind the vault it
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
-    finishInterruptedSwitch(vault, store, agent, options.host);
+    finishInterruptedSwitch(vault, store, agent, host);
     const bindingOptions =
       options.configPath !== undefined ? { configPath: options.configPath } : {};
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";

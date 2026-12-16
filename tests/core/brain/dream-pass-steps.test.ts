@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
+import { applyDreamBundle } from "../../../src/core/brain/dream-stage.ts";
 import { DreamHostMissingError, type DreamHost } from "../../../src/core/brain/dream-types.ts";
 import { dreamPassHost } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
 import * as queuePass from "../../../src/core/brain/dream-queue/pass.ts";
@@ -118,6 +119,15 @@ describe("the dream pass step list", () => {
     expect(() => dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath })).toThrow(
       DreamHostMissingError,
     );
+  });
+
+  test("a staged apply without its host record refuses before the owner check", () => {
+    expect(() =>
+      applyDreamBundle(vault, "no-such-run", {
+        now: new Date("2026-05-14T20:00:00Z"),
+        configPath,
+      }),
+    ).toThrow(DreamHostMissingError);
   });
 });
 
