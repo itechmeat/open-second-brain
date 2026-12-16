@@ -1111,19 +1111,15 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     starts: ["automatic store migration worker log", "dependency bootstrap of a self-spawn"],
   },
   "src/core/search/freshen.ts": { calls: 1, starts: ["freshen-on-read search index"] },
-  // A start whose repair fingerprint changed starts the content repair
-  // worker (`src/core/repairs/start.ts`).
-  "src/core/repairs/start.ts": {
-    calls: 1,
-    starts: ["content repair worker (brain repair run --worker)"],
-  },
   // The host detached-launch port starts the dream worker (change
-  // dream-session-trigger) and the automatic removal of the legacy tree
-  // (release 2.0.1, `store-migration/auto-removal.ts`).
+  // dream-session-trigger), the content repair worker (`src/core/repairs/start.ts`)
+  // and the automatic removal of the legacy tree (release 2.0.1,
+  // `store-migration/auto-removal.ts`).
   "src/core/maintenance/detached-launcher.ts": {
     calls: 1,
     starts: [
       "dream worker (dream run --claim)",
+      "content repair worker (brain repair run --worker)",
       "automatic removal of the legacy tree (migrate-store --auto-remove-legacy)",
     ],
   },
