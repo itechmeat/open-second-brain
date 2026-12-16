@@ -627,8 +627,10 @@ function recordedRow(target: string, receipt: NoteWriteReceipt): NoteRevertRecor
 /**
  * Apply a plan the caller has already read, identified by its digest.
  *
- * Order is the contract. The vault-identity guard runs FIRST, so a
- * frozen vault refuses a revert by name before anything is read; then
+ * Order is the contract. A missing host input is refused first, before
+ * the vault guard can settle device-local state. The vault-identity guard
+ * runs next, so a frozen vault refuses a revert by name before anything
+ * is read; then
  * the plan is rebuilt from scratch and compared to the digest, so a
  * vault that moved under the operator is refused before any byte; and
  * only then does the destructive gate take the one recovery point the
