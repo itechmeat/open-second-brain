@@ -6,6 +6,7 @@
  * record written before records carried a project (none stored) dedupes a
  * retry from a directory that names none.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 
 import { IdempotencyPayloadMismatchError } from "../../../src/core/brain/idempotency-ledger.ts";
@@ -32,21 +33,26 @@ const IN_A: RecordOrigin = { project: "app-a" };
 const IN_B: RecordOrigin = { project: "app-b" };
 
 function signal(v: string, origin?: RecordOrigin): ReturnType<typeof writeSignal> {
-  return writeSignal(v, {
-    topic: "release-notes",
-    signal: "positive",
-    agent: "solo",
-    principle: "Release notes list every step",
-    created_at: "2026-11-10T08:00:00.000Z",
-    date: "2026-11-10",
-    slug: "release-notes",
-    idempotency_key: "retry-key-1",
-    ...(origin !== undefined ? { origin } : {}),
-  });
+  return writeSignal(
+    v,
+    {
+      topic: "release-notes",
+      signal: "positive",
+      agent: "solo",
+      principle: "Release notes list every step",
+      created_at: "2026-11-10T08:00:00.000Z",
+      date: "2026-11-10",
+      slug: "release-notes",
+      idempotency_key: "retry-key-1",
+      ...(origin !== undefined ? { origin } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function checkpoint(v: string, origin?: RecordOrigin): ReturnType<typeof saveSessionCheckpoint> {
   return saveSessionCheckpoint(v, {
+    platformDirsEnv: processDirsEnv(),
     sessionId: "session-1",
     agent: "solo",
     request: "Ship the release notes",
@@ -59,7 +65,11 @@ function batch(v: string, origin?: RecordOrigin): string {
   return applyWriteBatch(
     v,
     [{ kind: "append_log_line", input: { text: "Batch note", agent: "solo" } }],
-    { requestId: "batch-1", ...(origin !== undefined ? { origin } : {}) },
+    {
+      platformDirsEnv: processDirsEnv(),
+      requestId: "batch-1",
+      ...(origin !== undefined ? { origin } : {}),
+    },
   ).receipt.status;
 }
 

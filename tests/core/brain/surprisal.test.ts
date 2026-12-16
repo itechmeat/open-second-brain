@@ -7,6 +7,7 @@
  * processed, only how review surfaces order them.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,15 +81,19 @@ async function plantEmbeddings(
 }
 
 function seedSignal(slug: string, principle: string): { id: string; relPath: string } {
-  const res = writeSignal(vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "claude",
-    principle,
-    created_at: "2026-06-01T10:00:00Z",
-    date: "2026-06-01",
-    slug,
-  });
+  const res = writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "claude",
+      principle,
+      created_at: "2026-06-01T10:00:00Z",
+      date: "2026-06-01",
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   return { id: res.id, relPath: `Brain/inbox/${res.id}.md` };
 }
 
@@ -147,6 +152,7 @@ describe("review-candidates novelty annotation", () => {
     });
 
     const report = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-02T10:00:00Z"),
       searchConfig: config,
     });
@@ -160,10 +166,12 @@ describe("review-candidates novelty annotation", () => {
     const config = makeConfig({ vault, dbPath });
     await indexVault(config);
     const withConfig = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-02T10:00:00Z"),
       searchConfig: config,
     });
     const without = await buildReviewCandidates(vault, {
+      platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-02T10:00:00Z"),
     });
     expect(withConfig.signal_novelty).toBeUndefined();

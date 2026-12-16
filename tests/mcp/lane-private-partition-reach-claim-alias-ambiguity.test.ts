@@ -4,6 +4,7 @@
  * local one is, and writes nothing.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity, type UpsertEntityInput } from "../../src/core/brain/entities/registry.ts";
@@ -38,6 +39,7 @@ function seedTwoClaimants(e: LaneEnv): string[] {
       now: NOW,
       body: `held ${REGION}\n`,
       untrustedOrigin: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);
     paths.push(entity.path);
@@ -46,6 +48,7 @@ function seedTwoClaimants(e: LaneEnv): string[] {
 }
 
 const byAlias = (): UpsertEntityInput => ({
+  platformDirsEnv: processDirsEnv(),
   category: "people",
   name: ALIAS,
   agent: AGENT,

@@ -13,6 +13,7 @@
  * fake `git` is a shell script that `execFileSync("git")` does not run on
  * Windows. This file starts `git` and stays a file of its own (task 20.7).
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -411,11 +412,15 @@ describe("one project rule for the board and every other reader (change topics-b
     // The one identity rule names the repository: records and scoped rules follow it.
     expect(recordOriginOf(app, vault, "s-1")).toEqual({ project: "app", session: "s-1" });
     expect(
-      readScopedRules(vault, {
-        project: projectKeyOf(app, vault),
-        harness: null,
-        host: null,
-      }).files.map((file) => file.key),
+      readScopedRules(
+        vault,
+        {
+          project: projectKeyOf(app, vault),
+          harness: null,
+          host: null,
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ).files.map((file) => file.key),
     ).toEqual(["app"]);
     expect(resolve(app)).toEqual(repository("app"));
     // A temp root is no project's, for the board as for the records.
@@ -428,11 +433,15 @@ describe("one project rule for the board and every other reader (change topics-b
     // Linked, the same rule applies.
     writeVaultPointer(app, vault);
     expect(
-      readScopedRules(vault, {
-        project: projectKeyOf(app, vault),
-        harness: null,
-        host: null,
-      }).files.map((file) => file.key),
+      readScopedRules(
+        vault,
+        {
+          project: projectKeyOf(app, vault),
+          harness: null,
+          host: null,
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ).files.map((file) => file.key),
     ).toEqual(["app"]);
   });
 });

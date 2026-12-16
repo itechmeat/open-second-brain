@@ -30,6 +30,7 @@ import { governCallerNamedWritePath } from "../write-binding/index.ts";
 import { assertStandingRulesNotTargeted } from "./paths.ts";
 import { normalizeSchemaToken } from "./schema-vocab.ts";
 import { assertUpsertsAtReach, upsertEntity } from "./entities/registry.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 
@@ -76,6 +77,8 @@ export interface AssignNoteLabelOptions {
   readonly now: Date;
   /** The paths the caller may read; see {@link NoteLabelReach}. */
   readonly readable?: NoteLabelReach;
+  /** Platform directories of the host, for the entity denylist read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface RemoveNoteLabelOptions {
@@ -195,7 +198,13 @@ export function assignNoteLabel(
   // partition before the note is touched (the write rule): one held in
   // `private` refuses the call with nothing written.
   assertUpsertsAtReach(vault, [
-    { category: LABEL_ENTITY_CATEGORY, name: assignment.token, agent: opts.agent, now: opts.now },
+    {
+      category: LABEL_ENTITY_CATEGORY,
+      name: assignment.token,
+      agent: opts.agent,
+      now: opts.now,
+      platformDirsEnv: opts.platformDirsEnv,
+    },
   ]);
   if (changed) {
     const nextMetadata = { ...metadata, labels: next };
@@ -206,6 +215,7 @@ export function assignNoteLabel(
     name: assignment.token,
     agent: opts.agent,
     now: opts.now,
+    platformDirsEnv: opts.platformDirsEnv,
   });
   return { path: relPath, labels: next, changed };
 }

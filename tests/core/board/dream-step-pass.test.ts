@@ -7,6 +7,7 @@
  * "Cards stay out of topic planning", "The dream's board work is
  * private"). The parts one by one: `dream-step.test.ts`.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -91,7 +92,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     card(d.e.vault, "Quiet card");
     const before = queueItems(d);
     const reads = await readsOf(d);
-    const summary = dream(d.e.vault, { now: onDay(31), boardReads: reads });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(31),
+      boardReads: reads,
+    });
     expect(summary.board).toEqual({
       summary:
         "board: 1 session log(s) of this machine admitted for this machine's board, " +
@@ -150,7 +155,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const d = setup("o2b-dream-pass-dry-");
     card(d.e.vault, "Quiet card");
     const records = boardRecords(d.e.storeRoot, "private").length;
-    const dry = dream(d.e.vault, { now: onDay(31), dryRun: true });
+    const dry = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(31),
+      dryRun: true,
+    });
     expect(dry.board).toBeUndefined();
     // Device dev-b claims the role and settles it with one look of its own.
     claimDreamOwner(openStore({ root: d.e.storeRoot, device: "dev-b" }), "codex", {
@@ -160,7 +169,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     withDeviceId("dev-b", () => ownDream(d.e));
     let refused: unknown;
     try {
-      dream(d.e.vault, { now: onDay(31) });
+      dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(31) });
     } catch (err) {
       refused = err;
     }
@@ -175,7 +184,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     pledge(d.e.vault, "Send the signed form", "2026-11-02");
     const before = queueItems(d);
     const at = onDay(31);
-    const summary = dream(d.e.vault, { now: at });
+    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: at });
     expect(summary.board?.warnings).toEqual([]);
     expect(summary.board?.logsRead).toBe(false);
     expect(proposals(d.e).map(([, kind]) => kind)).toEqual(["quiet"]);
@@ -190,7 +199,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
 
   test("a machine that does not hold the private partition: nothing written, no board part (design L2)", () => {
     const d = setup("o2b-dream-pass-unheld-", { partitions: ["shared"] });
-    const summary = dream(d.e.vault, { now: onDay(31) });
+    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(31) });
     expect(summary.board).toBeUndefined();
     expect(boardRecords(d.e.storeRoot, "private")).toEqual([]);
   });
@@ -202,7 +211,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const locks = spyOn(owner, "withDreamPassLock");
     restores.push(() => locks.mockRestore());
     const at = onDay(31);
-    const summary = dream(d.e.vault, { now: at });
+    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: at });
     expect(summary.board?.warnings).toEqual([]);
     expect(proposals(d.e).map(([, kind]) => kind)).toEqual(["quiet"]);
     expect(locks).toHaveBeenCalledTimes(1);
@@ -217,7 +226,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
       throw new Error("a transcript line zqquotedzq");
     });
     restores.push(() => spy.mockRestore());
-    const summary = dream(d.e.vault, { now: onDay(31) });
+    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(31) });
     expect(summary.board?.warnings).toEqual([
       {
         code: BOARD_STEP_FAILED,
@@ -238,7 +247,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
       unreadablePages: 2,
     });
     restores.push(() => spy.mockRestore());
-    const summary = dream(d.e.vault, { now: onDay(1) });
+    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(1) });
     expect(spy).toHaveBeenCalledTimes(1);
     expect(summary.board?.warnings).toEqual([
       {
@@ -257,7 +266,11 @@ describe("nothing of the board in what the dream keeps or shares (brief point 2)
     card(d.e.vault, `Old ${DREAM_MARKER} candidate`, { column: "inbox", origin: "candidate" });
     liveRequest(d.e.vault, `Rename ${DREAM_MARKER} button`, "rename the button please", "s-m");
     claudeSession(d.home, "s-m", [{ role: "user", text: "Fix the login page." }], DREAM_MARKER);
-    const summary = dream(d.e.vault, { now: onDay(31), boardReads: await readsOf(d) });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(31),
+      boardReads: await readsOf(d),
+    });
     expect(
       proposals(d.e)
         .map(([, kind]) => kind)
@@ -282,7 +295,7 @@ describe("cards stay out of topic planning (spec board-dream)", () => {
       const ids = withCards
         ? Array.from({ length: 6 }, (_, i) => card(d.e.vault, `Plan the garden party, part ${i}`))
         : [];
-      const summary = dream(d.e.vault, { now: onDay(1) });
+      const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(1) });
       expect(summary.topics).toBeDefined();
       counts.push(readTopicPlanOutcome(d.e.configPath)?.unassigned ?? 0);
       const topicText = [

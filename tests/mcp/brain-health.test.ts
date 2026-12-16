@@ -4,6 +4,7 @@
  * produced by runDoctor's reconciliation pass. Read-only.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,24 +88,32 @@ describe("brain_health MCP tool", () => {
   });
 
   test("contradictory preferences surface with an investigate verdict", async () => {
-    const pos = writeSignal(vault, {
-      topic: "indentation",
-      signal: BRAIN_SIGNAL_SIGN.positive,
-      agent: "t",
-      principle: "use tabs",
-      created_at: "2026-05-01T00:00:00Z",
-      date: "2026-05-01",
-      slug: "tabs-pos",
-    }).id;
-    const neg = writeSignal(vault, {
-      topic: "indentation",
-      signal: BRAIN_SIGNAL_SIGN.negative,
-      agent: "t",
-      principle: "use spaces",
-      created_at: "2026-05-01T00:00:00Z",
-      date: "2026-05-01",
-      slug: "tabs-neg",
-    }).id;
+    const pos = writeSignal(
+      vault,
+      {
+        topic: "indentation",
+        signal: BRAIN_SIGNAL_SIGN.positive,
+        agent: "t",
+        principle: "use tabs",
+        created_at: "2026-05-01T00:00:00Z",
+        date: "2026-05-01",
+        slug: "tabs-pos",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    ).id;
+    const neg = writeSignal(
+      vault,
+      {
+        topic: "indentation",
+        signal: BRAIN_SIGNAL_SIGN.negative,
+        agent: "t",
+        principle: "use spaces",
+        created_at: "2026-05-01T00:00:00Z",
+        date: "2026-05-01",
+        slug: "tabs-neg",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    ).id;
     for (const [slug, principle, ev] of [
       ["tabs-rule", "always indent source with tabs not spaces", pos],
       ["spaces-rule", "never indent source with tabs always spaces", neg],
@@ -121,7 +130,7 @@ describe("brain_health MCP tool", () => {
           status: BRAIN_PREFERENCE_STATUS.confirmed,
           evidenced_by: [`[[${ev}]]`],
         },
-        { overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true },
       );
     }
     const server = new MCPServer({ vault, configPath });
@@ -150,7 +159,7 @@ describe("brain_health MCP tool", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true },
       );
     }
     writeFileSync(
@@ -188,7 +197,7 @@ describe("brain_health MCP tool", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true },
       );
     }
 

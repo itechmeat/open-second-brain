@@ -8,6 +8,7 @@
  * expired-by-date preference is FILTERED, never moved to `Brain/retired/`.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,31 +54,43 @@ function basePref(
 
 describe("writePreference — expiration_date frontmatter", () => {
   test("stamps expiration_date into the frontmatter when supplied", () => {
-    const res = writePreference(vault, basePref("with-expiry", { expiration_date: "2026-07-15" }));
+    const res = writePreference(vault, basePref("with-expiry", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const text = readFileSync(res.path, "utf8");
     expect(text).toContain("expiration_date: 2026-07-15");
   });
 
   test("does NOT emit expiration_date when the caller omits it (byte-identical)", () => {
-    const res = writePreference(vault, basePref("no-expiry"));
+    const res = writePreference(vault, basePref("no-expiry"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const text = readFileSync(res.path, "utf8");
     expect(text).not.toContain("expiration_date");
   });
 
   test("parsePreference reads the expiration_date back", () => {
-    const res = writePreference(vault, basePref("roundtrip", { expiration_date: "2026-07-15" }));
+    const res = writePreference(vault, basePref("roundtrip", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const parsed = parsePreference(res.path);
     expect(parsed.expiration_date).toBe("2026-07-15");
   });
 
   test("a preference without an expiration parses with expiration_date undefined", () => {
-    const res = writePreference(vault, basePref("no-expiry-parse"));
+    const res = writePreference(vault, basePref("no-expiry-parse"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const parsed = parsePreference(res.path);
     expect(parsed.expiration_date).toBeUndefined();
   });
 
   test("rejects an unparseable expiration_date on write", () => {
-    expect(() => writePreference(vault, basePref("bad", { expiration_date: "someday" }))).toThrow();
+    expect(() =>
+      writePreference(vault, basePref("bad", { expiration_date: "someday" }), {
+        platformDirsEnv: processDirsEnv(),
+      }),
+    ).toThrow();
   });
 });
 
@@ -85,17 +98,23 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
   const now = new Date("2026-08-01T00:00:00Z");
 
   function seedExpiredPreference(): void {
-    writePreference(vault, basePref("expired-rule", { expiration_date: "2026-07-15" }));
-    // A signal so the topic is populated regardless of the preference filter.
-    writeSignal(vault, {
-      topic: "deploy",
-      signal: "positive",
-      agent: "tester",
-      principle: "use the staging endpoint",
-      created_at: "2026-05-01T00:00:00Z",
-      date: "2026-05-01",
-      slug: "deploy-live",
+    writePreference(vault, basePref("expired-rule", { expiration_date: "2026-07-15" }), {
+      platformDirsEnv: processDirsEnv(),
     });
+    // A signal so the topic is populated regardless of the preference filter.
+    writeSignal(
+      vault,
+      {
+        topic: "deploy",
+        signal: "positive",
+        agent: "tester",
+        principle: "use the staging endpoint",
+        created_at: "2026-05-01T00:00:00Z",
+        date: "2026-05-01",
+        slug: "deploy-live",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   test("default query drops a preference past its expiration_date", () => {
@@ -112,7 +131,9 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
   });
 
   test("a still-live preference is returned by the default query", () => {
-    writePreference(vault, basePref("live-rule", { expiration_date: "2026-12-31" }));
+    writePreference(vault, basePref("live-rule", { expiration_date: "2026-12-31" }), {
+      platformDirsEnv: processDirsEnv(),
+    });
     const res = queryByRuleTopic(vault, "deploy", { now });
     expect(res.preference?.id).toBe("pref-live-rule");
   });

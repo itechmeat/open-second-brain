@@ -12,6 +12,7 @@
  * matching the sibling verbs' exit-2 usage-error contract.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { buildTodayDashboard } from "../../../core/brain/today-dashboard.ts";
 import { parseOptionalNumberFlag } from "../../coerce.ts";
 import { brainVerbContext, localTimeFields, parse, usageError } from "../helpers.ts";
@@ -44,6 +45,7 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
 
   // The operator's own shell is at local reach: the board section is asked for (task-board WP11).
   const dashboard = buildTodayDashboard(vault, {
+    platformDirsEnv: processDirsEnv(),
     now: new Date(),
     board: true,
     ...(lookbackFlag.value !== null ? { activityLookbackDays: lookbackFlag.value } : {}),

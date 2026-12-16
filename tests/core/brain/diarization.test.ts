@@ -5,6 +5,7 @@
  * shared evidence-identity type from deep-synthesis (t_40fa4e8d).
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -52,6 +53,7 @@ beforeEach(() => {
     agent: "test",
     now: NOW,
     body: "Ada Lovelace designed an early programming method. Ada Lovelace collaborated with Charles Babbage on the analytical engine.",
+    platformDirsEnv: processDirsEnv(),
   });
   // A subject with stated claims but NO corroborating evidence.
   upsertEntity(vault, {
@@ -60,6 +62,7 @@ beforeEach(() => {
     agent: "test",
     now: NOW,
     body: "Grace Hopper promoted machine-independent programming languages.",
+    platformDirsEnv: processDirsEnv(),
   });
   // A subject that is evidenced but states nothing (empty registry body).
   upsertEntity(vault, {
@@ -67,6 +70,7 @@ beforeEach(() => {
     name: "Alan Turing",
     agent: "test",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 
   writeSourcePage("src-lecture", "Ada Lovelace attended a lecture on analytical engines.", {

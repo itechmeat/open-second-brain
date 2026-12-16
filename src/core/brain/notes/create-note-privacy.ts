@@ -8,6 +8,8 @@
  * or carries a `<private>` region, when any other caller-supplied field
  * does, or when an enclosing operation is private. The config path is a
  * local setting: checked for a region, never judged as a page reference.
+ * The host's platform directories are a local setting of the call, not
+ * note content: they stay out of the judged input.
  */
 
 import { isPrivateFrontmatter } from "../../store/dual-write-records.ts";
@@ -27,6 +29,7 @@ export interface JudgedCreate {
   readonly frontmatter?: Readonly<Record<string, unknown>>;
   readonly content?: string;
   readonly storePrivate?: PrivacyVerdict;
+  readonly platformDirsEnv?: unknown;
 }
 
 const CREATE_INPUT_OPAQUE: ReadonlySet<string> = opaqueFields("configPath");
@@ -37,7 +40,7 @@ export function createNotePrivacy(
   input: JudgedCreate,
   inherit?: PrivacyVerdict,
 ): OperationPrivacy {
-  const { storePrivate, ...caller } = input;
+  const { storePrivate, platformDirsEnv: _host, ...caller } = input;
   return operationPrivacy(vault, {
     target: () => isPrivateFrontmatter(input.frontmatter ?? {}),
     content: [callerInput(caller, CREATE_INPUT_OPAQUE)],

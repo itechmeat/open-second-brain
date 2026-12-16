@@ -12,6 +12,7 @@
  * think to look.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,15 +52,19 @@ afterEach(() => {
 });
 
 function stageOne(topic: string): string {
-  return stagePendingSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "test-agent",
-    principle: `principle for ${topic}`,
-    created_at: NOW.toISOString(),
-    date: NOW.toISOString().slice(0, "YYYY-MM-DD".length),
-    slug: topic,
-  }).id;
+  return stagePendingSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "test-agent",
+      principle: `principle for ${topic}`,
+      created_at: NOW.toISOString(),
+      date: NOW.toISOString().slice(0, "YYYY-MM-DD".length),
+      slug: topic,
+    },
+    processDirsEnv(),
+  ).id;
 }
 
 describe("applyPending dry run", () => {

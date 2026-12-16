@@ -5,6 +5,7 @@
  * while a dry run still previews them and writes nothing. The unswitched
  * cases live in `receipts-compact.test.ts`.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ afterEach(() => env.cleanup());
 
 function compact(dryRun: boolean) {
   return compactReceiptLedgers(env.vault, {
+    platformDirsEnv: processDirsEnv(),
     resolveAgent: () => resolveAgentName(),
     refuseDocumentDeny,
     withDestructiveSnapshot,

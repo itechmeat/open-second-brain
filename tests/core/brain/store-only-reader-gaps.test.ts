@@ -4,6 +4,7 @@
  * timeline's retire events, merge chains, the citing pages of a source
  * archive and the counts of status.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -54,7 +55,9 @@ const signalInput = (slug: string) => ({
 describe("the vault delta on a switched machine", () => {
   test("a signal captured before the window and retired inside it counts as retired", () => {
     env = switchedEnv();
-    const { id } = writeSignal(env.vault, signalInput("late-retire"));
+    const { id } = writeSignal(env.vault, signalInput("late-retire"), {
+      platformDirsEnv: processDirsEnv(),
+    });
     Bun.sleepSync(5);
     const start = new Date();
     retireSignal(env.vault, id, { reason: "obsolete", now: start });

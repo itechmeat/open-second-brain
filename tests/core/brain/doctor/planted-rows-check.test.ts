@@ -342,6 +342,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         agent: "claude",
         now: NOW,
         provenance: { level: "stated", sources: ["[[https://example.test/x]]"], premises: [] },
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const plan = planPlantedRows(vault);
@@ -363,6 +364,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         agent: "claude",
         now: NOW,
         provenance: { level: "stated", sources: ["[[https://example.test/x]]"], premises: [] },
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const page = planPlantedRows(vault).planted.find((p) => p.path.startsWith("Brain/entities/"));
@@ -441,6 +443,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     const page = planPlantedRows(vault).planted.find((p) => p.path === res.summaryPath);

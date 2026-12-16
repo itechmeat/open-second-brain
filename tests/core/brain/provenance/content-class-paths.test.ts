@@ -17,6 +17,7 @@
  * writer that knows the material may claim.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -73,6 +74,7 @@ describe("session import stamps the class", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBeGreaterThan(0);
     const inbox = readdirSync(brainDirs(vault).inbox).filter((n) => n.startsWith("sig-"));
@@ -90,11 +92,13 @@ describe("session import stamps the class", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     const second = await importSession(vault, CLAUDE, {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.signals_created).toBe(0);
     const inbox = readdirSync(brainDirs(vault).inbox).filter((n) => n.startsWith("sig-"));
@@ -136,6 +140,7 @@ function ingestLocalSource() {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: new Date("2026-06-13T12:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
     },
   );
 }
@@ -163,6 +168,7 @@ describe("ingest stamps the class", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: new Date("2026-06-14T12:00:00Z"),
+        platformDirsEnv: processDirsEnv(),
       },
     );
     expect(second.summaryPath).toBe(first.summaryPath);
@@ -181,7 +187,11 @@ describe("ingest stamps the class", () => {
 describe("operator-authored CLI writes stay unmarked", () => {
   test("a note created under a claimed cli channel carries no class", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    const res = createNote(vault, { path: "Notes/ByHand.md", content: "operator words" });
+    const res = createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "Notes/ByHand.md",
+      content: "operator words",
+    });
     expect(res.created).toBe(true);
     const text = readFileSync(join(vault, "Notes/ByHand.md"), "utf8");
     expect(text).not.toContain(CONTENT_CLASS_FIELD);

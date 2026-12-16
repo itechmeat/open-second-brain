@@ -5,6 +5,7 @@
  * and a batch that fails leaves its signals live, so a rerun writes only
  * those, with no duplicate record.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { writeSignal } from "../../../src/core/brain/signal.ts";
@@ -29,15 +30,19 @@ function signals(e: StoreEnv, count: number): string[] {
   return Array.from(
     { length: count },
     (_, n) =>
-      writeSignal(e.vault, {
-        topic: `t${n}`,
-        signal: "positive" as const,
-        agent: "claude",
-        principle: n === 0 ? "see <private>the secret</private>" : `Principle ${n}`,
-        created_at: "2026-11-06T10:00:00Z",
-        date: "2026-11-06",
-        slug: `batch-${n}`,
-      }).id,
+      writeSignal(
+        e.vault,
+        {
+          topic: `t${n}`,
+          signal: "positive" as const,
+          agent: "claude",
+          principle: n === 0 ? "see <private>the secret</private>" : `Principle ${n}`,
+          created_at: "2026-11-06T10:00:00Z",
+          date: "2026-11-06",
+          slug: `batch-${n}`,
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ).id,
   );
 }
 

@@ -11,6 +11,7 @@
  * side: the write lands on the key the private entry holds.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -76,6 +77,7 @@ function seedPrivate(e: LaneEnv, name: string, aliases: string[]): string {
     agent: AGENT,
     now: NOW,
     body: `zqidentity notes ${REGION}\n`,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);
   return entity.id;

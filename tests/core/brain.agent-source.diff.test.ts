@@ -2,6 +2,7 @@
  * Agent-source diff core tests.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,42 +35,58 @@ afterEach(() => {
 });
 
 function seedVault(): void {
-  writeSignal(tmp, {
-    topic: "shared-topic",
-    signal: "positive",
-    agent: "claude",
-    principle: "Both agents know this topic.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "shared-claude",
-  });
-  writeSignal(tmp, {
-    topic: "shared-topic",
-    signal: "positive",
-    agent: "codex",
-    principle: "Codex also knows this topic.",
-    created_at: "2026-05-21T10:00:00Z",
-    date: "2026-05-21",
-    slug: "shared-codex",
-  });
-  writeSignal(tmp, {
-    topic: "claude-only",
-    signal: "positive",
-    agent: "claude",
-    principle: "Claude keeps operator prose concise.",
-    created_at: "2026-05-22T10:00:00Z",
-    date: "2026-05-22",
-    slug: "claude-only",
-  });
-  writeSignal(tmp, {
-    topic: "codex-only",
-    signal: "negative",
-    agent: "codex",
-    principle: "Do not hardcode agent pairs.",
-    created_at: "2026-05-23T10:00:00Z",
-    date: "2026-05-23",
-    slug: "codex-only",
-  });
+  writeSignal(
+    tmp,
+    {
+      topic: "shared-topic",
+      signal: "positive",
+      agent: "claude",
+      principle: "Both agents know this topic.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "shared-claude",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    tmp,
+    {
+      topic: "shared-topic",
+      signal: "positive",
+      agent: "codex",
+      principle: "Codex also knows this topic.",
+      created_at: "2026-05-21T10:00:00Z",
+      date: "2026-05-21",
+      slug: "shared-codex",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    tmp,
+    {
+      topic: "claude-only",
+      signal: "positive",
+      agent: "claude",
+      principle: "Claude keeps operator prose concise.",
+      created_at: "2026-05-22T10:00:00Z",
+      date: "2026-05-22",
+      slug: "claude-only",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    tmp,
+    {
+      topic: "codex-only",
+      signal: "negative",
+      agent: "codex",
+      principle: "Do not hardcode agent pairs.",
+      created_at: "2026-05-23T10:00:00Z",
+      date: "2026-05-23",
+      slug: "codex-only",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("diffAgentSources", () => {

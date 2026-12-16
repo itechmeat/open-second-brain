@@ -1,9 +1,8 @@
 /**
- * The read half of the deterministic session codec
- * (`src/core/brain/portability/codec.ts`, which documents the encoding):
- * the codec version, the sentinel and its escape, and `expand`, which
- * restores the exact original text, which the memory pages of signals
- * read. The codec file keeps `compress` and re-exports these by name.
+ * The deterministic session codec (Vault portability suite, Feature 1):
+ * the codec version, the sentinel and its escape, `expand`, which restores
+ * the exact original text, and `compress`, the reversible whitespace
+ * collapse. The portability codec re-exports these by name.
  */
 
 export const CODEC_VERSION = "1";
@@ -23,4 +22,34 @@ export function expand(text: string): string {
   // Unescape literal ESC last; marker scanning above already consumed the
   // structural ESCs, so the only pairs left are escapes.
   return restored.split(CODEC_ESC_LITERAL).join(CODEC_ESC);
+}
+
+// Fenced code blocks and single-line inline code spans: their interior
+// whitespace is significant, so it is left uncollapsed (still escaped for
+// ESC safety). The capture group puts protected spans at odd split indices.
+const PROTECTED_RE = /(```[\s\S]*?```|`[^`\n]*`)/g;
+
+/** Escape any literal ESC so it can never be read as a marker on expand. */
+function escapeEsc(s: string): string {
+  return s.includes(CODEC_ESC) ? s.split(CODEC_ESC).join(CODEC_ESC_LITERAL) : s;
+}
+
+/** Escape, then collapse long whitespace / blank-line runs reversibly. */
+function collapseFree(seg: string): string {
+  return escapeEsc(seg)
+    .replace(/\n{4,}/g, (m) => `${CODEC_ESC}n${m.length}${CODEC_ESC}`)
+    .replace(/ {4,}/g, (m) => `${CODEC_ESC}s${m.length}${CODEC_ESC}`);
+}
+
+/** Compress `text` into its reversible codec form. */
+export function compress(text: string): string {
+  if (text.length === 0) return text;
+  const parts = text.split(PROTECTED_RE);
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!;
+    // Odd indices are protected spans: escape only, never collapse.
+    out += i % 2 === 1 ? escapeEsc(part) : collapseFree(part);
+  }
+  return out;
 }

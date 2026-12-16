@@ -22,6 +22,7 @@ import { brainScopedRulePath, brainStandingRulesPath } from "./paths.ts";
 import { scopedRuleKey } from "./scoped-rule-key.ts";
 import type { ScopedRuleAxis } from "./scoped-rule-axis.ts";
 import { readOperatorRuleFile } from "./standing-rules.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 
 /** Which rules: the vault-wide constitution, or one scoped rule file. */
 export type OperatorRuleTarget =
@@ -49,9 +50,13 @@ export function operatorRulePath(vault: string, target: OperatorRuleTarget): str
 }
 
 /** The rule text as stored, or null when there is none. */
-export function readOperatorRules(vault: string, target: OperatorRuleTarget): string | null {
+export function readOperatorRules(
+  vault: string,
+  target: OperatorRuleTarget,
+  platformDirsEnv: PlatformDirsEnv,
+): string | null {
   try {
-    return readOperatorRuleFile(vault, operatorRulePath(vault, target));
+    return readOperatorRuleFile(vault, operatorRulePath(vault, target), platformDirsEnv);
   } catch (err) {
     if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return null;
     throw err;
@@ -84,9 +89,13 @@ export function writeOperatorRules(
  * not arrived) the read throws, as it does for `show`, so a rule the fold
  * skipped is never reported absent and left in force.
  */
-export function clearOperatorRules(vault: string, target: OperatorRuleTarget): boolean {
+export function clearOperatorRules(
+  vault: string,
+  target: OperatorRuleTarget,
+  platformDirsEnv: PlatformDirsEnv,
+): boolean {
   const path = operatorRulePath(vault, target);
-  if (readOperatorRules(vault, target) === null) return false;
+  if (readOperatorRules(vault, target, platformDirsEnv) === null) return false;
   if (!lanePageExists(vault, path)) return false;
   assertLaneWrite(vault);
   return removeLanePage(vault, path);

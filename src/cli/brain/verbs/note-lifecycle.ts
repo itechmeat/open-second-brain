@@ -36,6 +36,7 @@
  * residue, with the "only Markdown moves" statement in the line).
  */
 
+import { NOTE_REFRESH_OPERATIONS } from "../../../core/search/post-write-refresh.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import {
   folderLifecycle,
@@ -319,6 +320,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
         );
       }
       const res = await folderLifecycle(vault, {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,
@@ -339,6 +341,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
     const res = await noteLifecycle(
       vault,
       {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,

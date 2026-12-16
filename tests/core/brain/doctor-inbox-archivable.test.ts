@@ -37,15 +37,19 @@ afterEach(() => {
 });
 
 function sig(topic: string, createdAt: string): void {
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "claude",
-    principle: `Principle for ${topic}`,
-    created_at: createdAt,
-    date: createdAt.slice(0, 10),
-    slug: topic,
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "claude",
+      principle: `Principle for ${topic}`,
+      created_at: createdAt,
+      date: createdAt.slice(0, 10),
+      slug: topic,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function finding() {
@@ -80,7 +84,7 @@ describe("inbox-archivable", () => {
   test("is silent after the dream pass archived them", () => {
     sig("old-one", "2026-05-01T10:00:00Z");
     expect(finding()).toBeDefined();
-    dream(vault, { now: NOW });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
     expect(finding()).toBeUndefined();
   });
 

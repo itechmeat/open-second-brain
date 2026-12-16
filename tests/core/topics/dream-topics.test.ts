@@ -3,6 +3,7 @@
  * view writer the summary lists the topic it created with the command
  * that undoes it, and the render that follows writes the topic's page.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -86,9 +87,11 @@ describe("topic planning in a dream pass", () => {
     seedCluster(store);
     // The first pass after the claim only waits, in planning and in the
     // render; the second plans, and its render writes the page.
-    expect(dream(vault).topics?.report.status).toBe("waiting-for-claim");
+    expect(dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report.status).toBe(
+      "waiting-for-claim",
+    );
     answerClosedQuestions(store);
-    const first = dream(vault);
+    const first = dream(vault, { platformDirsEnv: processDirsEnv() });
     const report = first.topics?.report;
     expect(report?.status).toBe("planned");
     if (report?.status !== "planned") return;
@@ -102,7 +105,7 @@ describe("topic planning in a dream pass", () => {
   test("planning-applied answers count in model_work", () => {
     seedCluster(store);
     answerClosedQuestions(store);
-    const stub = dream(vault, { dryRun: true });
+    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
     const pass = {
       queue: dreamQueueOn(store, { vault: null, writer: "test" }),
       produced: 0,
@@ -110,7 +113,7 @@ describe("topic planning in a dream pass", () => {
       abstained: 0,
       warnings: [],
     };
-    const out = withTopicPass(stub, {}, undefined, pass);
+    const out = withTopicPass(stub, { platformDirsEnv: processDirsEnv() }, undefined, pass);
     expect(withModelWork(out, pass).model_work?.applied).toBe(1);
   });
 
@@ -120,19 +123,21 @@ describe("topic planning in a dream pass", () => {
     const config = join(env.parent, "config.yaml");
     writeFileSync(config, `store_root: ${env.root}\n`);
     seedCluster(store);
-    expect(dream(vault, { configPath: config }).topics?.report.status).toBe("waiting-for-claim");
+    expect(
+      dream(vault, { platformDirsEnv: processDirsEnv(), configPath: config }).topics?.report.status,
+    ).toBe("waiting-for-claim");
     answerClosedQuestions(store);
-    const second = dream(vault, { configPath: config });
+    const second = dream(vault, { platformDirsEnv: processDirsEnv(), configPath: config });
     expect(second.topics?.report.status).toBe("planned");
     expect(second.changed).toBe(true);
   });
 
   test("the progress stream reports the topic and view steps before it finishes", () => {
     seedCluster(store);
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     answerClosedQuestions(store);
     const events: ProgressEvent[] = [];
-    dream(vault, { onProgress: (e) => events.push(e) });
+    dream(vault, { platformDirsEnv: processDirsEnv(), onProgress: (e) => events.push(e) });
     const started = events.filter((e) => e.kind === PROGRESS_KIND.started).map((e) => e.stage);
     // On a large store these two steps are most of the pass; a stream that
     // finished before them read as a pass that hung.
@@ -142,7 +147,7 @@ describe("topic planning in a dream pass", () => {
 
   test("a deadline that passes at the topic step ends the stream stopped, not finished", () => {
     seedCluster(store);
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     answerClosedQuestions(store);
     const events: ProgressEvent[] = [];
     let inTopics = false;
@@ -154,6 +159,7 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
       safeguard: guard,
       onProgress: (e) => {
         events.push(e);
@@ -186,7 +192,7 @@ describe("topic planning in a dream pass", () => {
         );
       }
     }
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     answerClosedQuestions(store);
     let assignBatches = 0;
     const real = appender.appendRecords;
@@ -199,7 +205,7 @@ describe("topic planning in a dream pass", () => {
     });
     let report;
     try {
-      report = dream(vault).topics?.report;
+      report = dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report;
     } finally {
       spy.mockRestore();
     }
@@ -211,9 +217,9 @@ describe("topic planning in a dream pass", () => {
 
   test("a pass whose deadline has passed plans no topic", () => {
     seedCluster(store);
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     answerClosedQuestions(store);
-    const stub = dream(vault, { dryRun: true });
+    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
     const expired = {
       operation: "dream",
       timeoutMs: 1,
@@ -221,7 +227,7 @@ describe("topic planning in a dream pass", () => {
         throw new Error("deadline passed");
       },
     };
-    const out = withTopicPass(stub, { safeguard: expired });
+    const out = withTopicPass(stub, { safeguard: expired, platformDirsEnv: processDirsEnv() });
     expect(out.topics).toBeUndefined();
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
     expect(records.some((r) => r.kind === "topic-create")).toBe(false);
@@ -229,9 +235,9 @@ describe("topic planning in a dream pass", () => {
 
   test("a pass whose deadline passes while it waits for the planning lock writes no topic", () => {
     seedCluster(store);
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     answerClosedQuestions(store);
-    const stub = dream(vault, { dryRun: true });
+    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
     let asked = 0;
     const expiring = {
       operation: "dream",
@@ -242,7 +248,7 @@ describe("topic planning in a dream pass", () => {
         if (asked > 1) throw new Error("deadline passed");
       },
     };
-    const out = withTopicPass(stub, { safeguard: expiring });
+    const out = withTopicPass(stub, { safeguard: expiring, platformDirsEnv: processDirsEnv() });
     expect(asked).toBe(2);
     expect(out.topics?.report.status).toBe("deferred");
     expect(out.changed).toBe(stub.changed);
@@ -266,15 +272,15 @@ describe("topic planning in a dream pass", () => {
       },
       { now: () => AUTO_NOW - 5_000 },
     );
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     // The model answered the note's readability question: keep it.
     const answered = answerClosedQuestions(store, (item) =>
       item.operation === "human-readable" ? { p: 0.9 } : null,
     );
-    const stub = dream(vault, { dryRun: true });
+    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
     expect(stub.changed).not.toBe(true);
     // A kept note's verdict is a write of its own: the note is settled.
-    const out = withTopicPass(stub, {});
+    const out = withTopicPass(stub, { platformDirsEnv: processDirsEnv() });
     expect(out.topics?.report.status).toBe("planned");
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
     // One verdict per note answered (the fixture's store holds notes of its own).
@@ -285,13 +291,16 @@ describe("topic planning in a dream pass", () => {
 
   test("the pass plans on the run's own clock: a topic quiet by that date is offered", () => {
     seedCluster(store);
-    dream(vault); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
     answerClosedQuestions(store);
-    const first = dream(vault).topics?.report;
+    const first = dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report;
     if (first?.status !== "planned") throw new Error(String(first?.status));
     const topic = first.created[0]!.topic;
     const later = new Date(Date.now() + 40 * 86_400_000);
-    const out = withTopicPass(dream(vault, { dryRun: true }), { now: later });
+    const out = withTopicPass(dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true }), {
+      now: later,
+      platformDirsEnv: processDirsEnv(),
+    });
     const report = out.topics?.report;
     if (report?.status !== "planned") throw new Error(String(report?.status));
     expect(report.quiet.map((q) => q.topic)).toEqual([topic]);
@@ -302,9 +311,10 @@ describe("topic planning in a dream pass", () => {
     const config = join(env.parent, "my config.yaml");
     writeFileSync(config, `store_root: ${env.root}\n`);
     seedCluster(store);
-    dream(vault, { configPath: config }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: config }); // the claim's wait
     answerClosedQuestions(store);
-    const report = dream(vault, { configPath: config }).topics?.report;
+    const report = dream(vault, { platformDirsEnv: processDirsEnv(), configPath: config }).topics
+      ?.report;
     if (report?.status !== "planned") throw new Error(String(report?.status));
     expect(report.created.map((c) => c.undo)).toEqual([
       `o2b topic undo ${report.created[0]!.record} --config '${config}'`,

@@ -6,6 +6,7 @@
  * `Brain/`.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -373,7 +374,10 @@ describe("extraction contract (t_586d5d8b)", () => {
     updateManifest(vault, ["doc.md"]);
     const recorded = readManifest(vault).contract;
 
-    const plan = deleteBySource(vault, "doc.md", SOURCE_CLEANUP_EFFECTS, { confirm: true });
+    const plan = deleteBySource(vault, "doc.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+    });
     expect(plan.manifestEntryRemoved).toBe(true);
 
     const after = readManifest(vault);
@@ -398,7 +402,10 @@ describe("extraction contract (t_586d5d8b)", () => {
       }),
     );
 
-    const plan = deleteBySource(vault, "Inbox/a.md", SOURCE_CLEANUP_EFFECTS, { confirm: true });
+    const plan = deleteBySource(vault, "Inbox/a.md", SOURCE_CLEANUP_EFFECTS, {
+      platformDirsEnv: processDirsEnv(),
+      confirm: true,
+    });
     expect(plan.manifestEntryRemoved).toBe(true);
 
     // The round-trip is lossless: still the v1 shape, contract-less, so the
@@ -644,6 +651,7 @@ describe("ingestSource integration", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const summaryAbs = join(vault, first.summaryPath);
 
@@ -658,6 +666,7 @@ describe("ingestSource integration", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const steadyBytes = readFileSync(summaryAbs, "utf8");
 
@@ -667,6 +676,7 @@ describe("ingestSource integration", () => {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(readFileSync(summaryAbs, "utf8")).toBe(steadyBytes);
   });
@@ -680,6 +690,7 @@ describe("ingestSource integration", () => {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       },
     );
     expect(readManifest(vault).entries).toEqual({});

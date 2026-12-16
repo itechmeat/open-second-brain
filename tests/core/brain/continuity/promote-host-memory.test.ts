@@ -4,6 +4,7 @@
  * preference pages, dry-run first, sealed with an approval digest.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -62,7 +63,12 @@ function promotionDeps() {
     saveManifest: savePromotionsManifest,
     preferencesStoreOnly,
     preferencePresence,
-    resolvedOwnerFor,
+    resolvedOwnerFor: (
+      vault: string,
+      path: string,
+      explicit: string | undefined,
+      configPath: string | undefined,
+    ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
     existingPreferencePageText,
     writePreferencePageText,
     takeSnapshot,
@@ -163,6 +169,7 @@ describe("promoteHostMemory", () => {
       preferencePath(vault, hostRef(record.id)),
       undefined,
       undefined,
+      processDirsEnv(),
     );
 
     const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });

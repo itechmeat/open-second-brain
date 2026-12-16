@@ -85,6 +85,7 @@
  * bound.
  */
 
+import { processDirsEnv } from "../src/core/platform-dirs.ts";
 import { writeSync } from "node:fs";
 import { posix } from "node:path";
 
@@ -227,7 +228,7 @@ function standingEvidencePaths(
   maxChars: number,
 ): ReadonlyArray<SubagentEvidencePath> {
   try {
-    const rules = readStandingRules(vault, { maxChars });
+    const rules = readStandingRules(vault, { platformDirsEnv: processDirsEnv(), maxChars });
     if (rules === null) return [];
     const path = posix.join(BRAIN_ROOT_REL, BRAIN_STANDING_RULES_FILE);
     return rules.truncated ? [{ path, truncated: true }] : [path];
@@ -266,7 +267,7 @@ function scopedEvidencePaths(
     return readScopedRules(
       vault,
       { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
-      { maxChars, hostUnreadable: host.unreadable },
+      { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
     ).files.map((file) => file.path);
   } catch {
     return [];

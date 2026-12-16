@@ -10,6 +10,7 @@
  * own voice, and the log reader is the log lane, so none of them shape.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -100,36 +101,44 @@ beforeEach(() => {
   configPath = join(base, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath });
-  writePreference(vault, {
-    slug: "legacy",
-    topic: "legacy",
-    principle: PRINCIPLE,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
-  writePreference(vault, {
-    slug: "agented",
-    topic: "agented",
-    principle: PRINCIPLE,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    confirmed_at: "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug: "legacy",
+      topic: "legacy",
+      principle: PRINCIPLE,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writePreference(
+    vault,
+    {
+      slug: "agented",
+      topic: "agented",
+      principle: PRINCIPLE,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   stamp("Brain/preferences/pref-agented.md", "origin_channel: mcp-tool\n");
   // One dead-end, so the lessons corpus carries a stored-record lesson
   // title (a bare confirmed preference is not a lesson until apply
@@ -233,31 +242,39 @@ describe("o2b:// resource readers", () => {
   test("the objection block is shaped at the counter-signal's own page, not the preference's", () => {
     // The one plain treatment: an operator-authored preference. Against
     // it, an agent-authored negative counter-signal from its own page.
-    writePreference(vault, {
-      slug: "cliobjection",
-      topic: "cliobjection",
-      principle: PRINCIPLE,
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-05-02T00:00:00Z",
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.8,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "cliobjection",
+        topic: "cliobjection",
+        principle: PRINCIPLE,
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-05-02T00:00:00Z",
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.8,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     stamp("Brain/preferences/pref-cliobjection.md", "origin_channel: cli\n");
-    writeSignal(vault, {
-      topic: "cliobjection",
-      signal: "negative",
-      agent: "agent-b",
-      principle: OBJECTION_PRINCIPLE,
-      created_at: "2026-05-04T00:00:00Z",
-      date: "2026-05-04",
-      slug: "cliobjection-negative",
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "cliobjection",
+        signal: "negative",
+        agent: "agent-b",
+        principle: OBJECTION_PRINCIPLE,
+        created_at: "2026-05-04T00:00:00Z",
+        date: "2026-05-04",
+        slug: "cliobjection-negative",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://topic/cliobjection");
     expect(local.text).toContain(OBJECTION_PRINCIPLE);
@@ -318,21 +335,25 @@ describe("o2b:// resource readers", () => {
     // records the preference today: the digest then quotes the stored
     // principle the same way o2b://preferences/active does, and one
     // sibling must not undo the other's fence.
-    writePreference(vault, {
-      slug: "fresh",
-      topic: "fresh",
-      principle: FRESH_PRINCIPLE,
-      created_at: new Date().toISOString(),
-      unconfirmed_until: "2027-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: new Date().toISOString(),
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: new Date().toISOString(),
-      confidence: BRAIN_CONFIDENCE.high,
-      confidence_value: 0.8,
-    });
+    writePreference(
+      vault,
+      {
+        slug: "fresh",
+        topic: "fresh",
+        principle: FRESH_PRINCIPLE,
+        created_at: new Date().toISOString(),
+        unconfirmed_until: "2027-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: new Date().toISOString(),
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: new Date().toISOString(),
+        confidence: BRAIN_CONFIDENCE.high,
+        confidence_value: 0.8,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://digest/latest");
     const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://digest/latest");
     expect(local.text).toContain(FRESH_PRINCIPLE);

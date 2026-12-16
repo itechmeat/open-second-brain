@@ -5,6 +5,7 @@
  * switched machine the signals are store records, so the index is built
  * from them, or the same rule is captured again on every run.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -24,16 +25,20 @@ afterEach(() => {
 test("the dedup index holds the store's signals on a vault with no Brain/", async () => {
   env = makeStoreEnv("o2b-dedup-store-", { legacyTree: false });
   const hash = computeDedupHash({ topic: "tabs", signal: "positive", principle: "Use tabs" });
-  writeSignal(env.vault, {
-    topic: "tabs",
-    signal: "positive",
-    agent: "claude",
-    principle: "Use tabs",
-    created_at: "2026-11-20T10:00:00Z",
-    date: "2026-11-20",
-    slug: "use-tabs",
-    dedup_hash: hash,
-  });
+  writeSignal(
+    env.vault,
+    {
+      topic: "tabs",
+      signal: "positive",
+      agent: "claude",
+      principle: "Use tabs",
+      created_at: "2026-11-20T10:00:00Z",
+      date: "2026-11-20",
+      slug: "use-tabs",
+      dedup_hash: hash,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
   const sync = buildDedupIndex(env.vault);
@@ -46,20 +51,24 @@ test("the dedup index holds the store's signals on a vault with no Brain/", asyn
 test("the store fold honours the hook deadline at its record boundaries", () => {
   env = makeStoreEnv("o2b-dedup-deadline-", { legacyTree: false });
   for (let i = 0; i < 20; i++) {
-    writeSignal(env.vault, {
-      topic: `tabs-${i}`,
-      signal: "positive",
-      agent: "claude",
-      principle: `Use tabs ${i}`,
-      created_at: "2026-11-20T10:00:00Z",
-      date: "2026-11-20",
-      slug: `use-tabs-${i}`,
-      dedup_hash: computeDedupHash({
+    writeSignal(
+      env.vault,
+      {
         topic: `tabs-${i}`,
         signal: "positive",
+        agent: "claude",
         principle: `Use tabs ${i}`,
-      }),
-    });
+        created_at: "2026-11-20T10:00:00Z",
+        date: "2026-11-20",
+        slug: `use-tabs-${i}`,
+        dedup_hash: computeDedupHash({
+          topic: `tabs-${i}`,
+          signal: "positive",
+          principle: `Use tabs ${i}`,
+        }),
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
   // A clock that advances one millisecond per look: the deadline passes
   // a few records into the fold, after the first checkpoint.

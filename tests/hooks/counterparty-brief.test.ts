@@ -15,6 +15,7 @@
  * refusal (`no_trigger`, `no_match`, `ambiguous`), never a blanket one.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
@@ -73,6 +74,7 @@ function seedCounterparty(promptText = "Ada Lovelace"): string {
     name: promptText,
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   seedPledgeFor(entity.id, "Ship the parser", "2026-06-05", "notes/scratch.md");
   return entity.id;
@@ -344,6 +346,7 @@ describe("counterparty-brief hook (UserPromptSubmit)", () => {
       name: "Grace Hopper",
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const r = await runHook(
       {

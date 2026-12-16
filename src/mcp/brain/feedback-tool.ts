@@ -7,6 +7,7 @@
  */
 
 import { contextRecordOrigin } from "./shared.ts";
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
@@ -397,7 +398,10 @@ export async function toolBrainFeedback(
   // all land on the same scope.
   const defaultScope = loadFeedbackDefaultScopeSafe(vault);
   const effectiveScope = resolveEffectiveScope(scope, defaultScope);
-  const writeOpts = defaultScope !== undefined ? { defaultScope } : {};
+  const writeOpts = {
+    platformDirsEnv: processDirsEnv(),
+    ...(defaultScope !== undefined ? { defaultScope } : {}),
+  };
 
   // 1. Always write the signal to inbox/. Mirrors the CLI handler so the
   //    audit trail in `Brain/log/` and `inbox/processed/` stays consistent
@@ -511,6 +515,7 @@ export async function toolBrainFeedback(
         {
           ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
           ...(identity !== undefined ? { subject: identity } : {}),
+          platformDirsEnv: processDirsEnv(),
         },
       ),
     );
@@ -684,7 +689,7 @@ export async function toolBrainFeedback(
   }
   // t_936a1a61: fail-soft mirror into the shared namespace AFTER the
   // primary write; `mirror` is reported only when the key is configured.
-  const sharedNamespace = resolveSharedNamespace(ctx.configPath);
+  const sharedNamespace = resolveSharedNamespace(processDirsEnv(), ctx.configPath);
   // The mirror copies from a vault, so there is none without one.
   const mirror =
     sharedNamespace === null || vault === null

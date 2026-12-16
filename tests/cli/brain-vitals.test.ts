@@ -5,6 +5,7 @@
  * `vault_vitals` metric.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,21 +28,25 @@ function pref(
   evidencedBy: string[],
   status: "confirmed" | "unconfirmed" = "confirmed",
 ): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-05-20T00:00:00Z",
-    confirmed_at: status === "confirmed" ? "2026-05-21T00:00:00Z" : null,
-    unconfirmed_until: "2026-06-03T00:00:00Z",
-    status,
-    scope,
-    evidenced_by: evidencedBy,
-    applied_count: evidencedBy.length,
-    violated_count: 0,
-    last_evidence_at: "2026-05-22T00:00:00Z",
-    confidence: "low",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-05-20T00:00:00Z",
+      confirmed_at: status === "confirmed" ? "2026-05-21T00:00:00Z" : null,
+      unconfirmed_until: "2026-06-03T00:00:00Z",
+      status,
+      scope,
+      evidenced_by: evidencedBy,
+      applied_count: evidencedBy.length,
+      violated_count: 0,
+      last_evidence_at: "2026-05-22T00:00:00Z",
+      confidence: "low",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 beforeEach(() => {

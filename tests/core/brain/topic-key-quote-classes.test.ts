@@ -219,38 +219,49 @@ function newVault(name: string): string {
 }
 
 function seedPreference(vault: string, slug: string, topic: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle: `Rule of record for ${slug}.`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-15T00:00:00Z",
-    confirmed_at: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    applied_count: 2,
-    violated_count: 0,
-    last_evidence_at: "2026-06-01T00:00:00Z",
-    confidence: "medium",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle: `Rule of record for ${slug}.`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-15T00:00:00Z",
+      confirmed_at: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      applied_count: 2,
+      violated_count: 0,
+      last_evidence_at: "2026-06-01T00:00:00Z",
+      confidence: "medium",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function seedSignal(vault: string, topic: string, slug: string): void {
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "claude",
-    principle: "Ship the fold with the rule it folds.",
-    created_at: SIGNAL_STAMP,
-    date: SIGNAL_DAY,
-    slug,
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "claude",
+      principle: "Ship the fold with the rule it folds.",
+      created_at: SIGNAL_STAMP,
+      date: SIGNAL_DAY,
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function contentionsOf(vault: string) {
-  return dream(vault, { now: NOW, dryRun: true, agentName: "claude" }).warnings.filter(
-    (w) => w.code === "topic-key-contention",
-  );
+  return dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    agentName: "claude",
+  }).warnings.filter((w) => w.code === "topic-key-contention");
 }
 
 describe("two topics that differ by quote CLASS are two subjects", () => {

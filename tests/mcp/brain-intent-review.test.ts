@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,15 +17,19 @@ beforeEach(() => {
   bootstrapBrain(vault, {});
   ctx = { vault, configPath: join(vault, "config.yaml") };
   for (let index = 0; index < 3; index++) {
-    writeSignal(vault, {
-      topic: "ready-topic",
-      signal: "positive",
-      agent: "test",
-      principle: "ready topic principle",
-      created_at: `2026-05-2${index + 1}T10:00:00Z`,
-      date: `2026-05-2${index + 1}`,
-      slug: `ready-topic-${index}`,
-    });
+    writeSignal(
+      vault,
+      {
+        topic: "ready-topic",
+        signal: "positive",
+        agent: "test",
+        principle: "ready topic principle",
+        created_at: `2026-05-2${index + 1}T10:00:00Z`,
+        date: `2026-05-2${index + 1}`,
+        slug: `ready-topic-${index}`,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 });
 

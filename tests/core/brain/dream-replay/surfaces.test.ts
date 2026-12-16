@@ -3,6 +3,7 @@
  * three things apart"): the status section, the doctor codes, the
  * archivable count against the next window, the digest's interval.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
@@ -37,16 +38,20 @@ function end(day: number): Date {
 }
 
 function capture(vault: string, slug: string, day: number): void {
-  writeSignal(vault, {
-    topic: "tabs",
-    signal: "positive",
-    agent: "claude",
-    principle: "Follow the rule of tabs.",
-    created_at: at(day, 9),
-    date: dateOf(day),
-    slug,
-    scope: "coding",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "tabs",
+      signal: "positive",
+      agent: "claude",
+      principle: "Follow the rule of tabs.",
+      created_at: at(day, 9),
+      date: dateOf(day),
+      slug,
+      scope: "coding",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function doctor(f: DreamReplayFixture, now: Date): DoctorFindings {
@@ -64,7 +69,7 @@ describe("dream replay: the status", () => {
     fx = makeDreamReplayFixture();
     fx.cover(dateOf(0));
     capture(fx.vault, "s1", 1);
-    dream(fx.vault, { now: end(2) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     const queue = {
       available: true,
       items: [
@@ -108,7 +113,7 @@ describe("dream replay: doctor", () => {
       "events",
     );
     renameSync(join(fx.storeRoot, "shared", "blobs"), join(fx.parent, "blobs-aside"));
-    dream(fx.vault, { now: end(2) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
     const found = doctor(fx, end(2));
     const gap = found.issues.find((i) => i.code === "dream-replay-gap");
     expect(gap?.message).toContain("shared/events/");
@@ -131,7 +136,7 @@ describe("dream replay: doctor", () => {
       );
       fx.append("signal-state", { authority: "agent", signal: id, state: "archived" }, "events");
     }
-    dream(fx.vault, { now: end(3) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     expect(codes(doctor(fx, end(3)))).toContain("dream-replay-unrecoverable");
   });
 
@@ -158,7 +163,7 @@ describe("dream replay: the digest", () => {
     ] as const) {
       capture(fx.vault, slug, day);
     }
-    dream(fx.vault, { now: end(3) });
+    dream(fx.vault, { platformDirsEnv: processDirsEnv(), now: end(3) });
     const digest = renderDigest(fx.vault, {
       storePagesIn,
       now: end(3),

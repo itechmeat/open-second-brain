@@ -12,6 +12,7 @@
  * `archiveEntity`. Each rewrite must read back. The control is the same
  * flow on a machine that has not switched.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -90,6 +91,7 @@ describe("an entity rewritten by an agent's process over an operator's page", ()
         aliases: ["Countess of Lovelace"],
         agent: "claude",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       expect({ created: upserted.created, aliases: upserted.entity.aliases }).toEqual({
         created: false,

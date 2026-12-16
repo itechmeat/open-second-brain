@@ -29,6 +29,8 @@
 
 import { existsSync } from "node:fs";
 
+import { requirePlatformDirsEnv } from "../paths/index.ts";
+
 import { isPrivatePageFile } from "../store/dual-write-records.ts";
 
 import { computeContentHash } from "./content-hash.ts";
@@ -179,10 +181,11 @@ export function writePreferenceTxn(
   vault: string | null,
   input: WritePreferenceInput,
   expectations: ReadonlyArray<WritePreferenceExpectation>,
-  options: WritePreferenceOptions = {},
+  options: WritePreferenceOptions,
   history?: EditHistoryOptions,
   audit?: PrefAuditSink,
 ): WritePreferenceResult {
+  requirePlatformDirsEnv(options?.platformDirsEnv, "writePreferenceTxn");
   const slug = validateSlug(input.slug);
   const path = preferencePathOf(vault, slug);
   // Store-only (task 2.10), and always with no vault: the lock lives in the
@@ -192,7 +195,7 @@ export function writePreferenceTxn(
 
   let handle: ReturnType<typeof acquireLockSync>;
   try {
-    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly));
+    handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly, options.platformDirsEnv));
   } catch (err) {
     const e = err as NodeJS.ErrnoException;
     if (e.code === "ELOCKED") {
@@ -248,7 +251,9 @@ export function writePreferenceTxn(
       revision: input.revision ?? existing?.revision ?? 0,
     };
     const willChange =
-      input.revision !== undefined || existing === null || wouldRewritePreference(vault, candidate);
+      input.revision !== undefined ||
+      existing === null ||
+      wouldRewritePreference(vault, candidate, options.platformDirsEnv);
     const inputWithDefaults: WritePreferenceInput = willChange
       ? {
           ...candidate,
@@ -266,7 +271,7 @@ export function writePreferenceTxn(
         inputWithDefaults.revision ?? 1,
         history,
       );
-      appendEditHistory(vault, slug, entries);
+      appendEditHistory(vault, slug, entries, options.platformDirsEnv);
     }
     // Per-preference mutation audit (opt-in, Brain lifecycle suite F1).
     // Recorded only when the write actually changed bytes; the op is the

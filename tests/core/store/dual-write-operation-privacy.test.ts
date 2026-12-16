@@ -24,6 +24,7 @@
  * HOME, state base, vault and store root under one named parent, removed
  * in teardown.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,6 +45,10 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";
 
+/** A host variable whose value names a private page and carries a region. */
+const HOST_PROBE_ENV = "O2B_TEST_HOST_PROBE";
+const HOST_PROBE_VALUE = "[[Notes/secret]] <private>x</private>";
+
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
   STORE_ROOT_ENV,
@@ -53,6 +58,7 @@ const ENV_KEYS = [
   "LOCALAPPDATA",
   "OPEN_SECOND_BRAIN_CONFIG",
   "VAULT_AGENT_NAME",
+  HOST_PROBE_ENV,
 ] as const;
 
 let parent: string;
@@ -123,18 +129,22 @@ function recordsOf(operation: () => unknown): Array<{ partition: Partition; kind
 }
 
 function seedPreference(slug: string, extra: Record<string, unknown> = {}): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-30T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-    confidence: "high",
-    ...extra,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-30T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+      confidence: "high",
+      ...extra,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 type Trigger = "open" | "target" | "link" | "region" | "identity";
@@ -193,50 +203,62 @@ const CASES: Record<string, Case> = {
     triggers: ["open", "link", "region", "identity"],
     minRecords: 2,
     run: (trigger) => {
-      writeSignal(vault, {
-        topic: "plain-topic",
-        signal: "positive",
-        agent: identity(trigger),
-        principle: "keep it short",
-        created_at: "2026-11-06T10:00:00Z",
-        date: "2026-11-06",
-        slug: "plain-topic",
-        raw: TEXT[trigger],
-        idempotency_key: nextKey(),
-      });
+      writeSignal(
+        vault,
+        {
+          topic: "plain-topic",
+          signal: "positive",
+          agent: identity(trigger),
+          principle: "keep it short",
+          created_at: "2026-11-06T10:00:00Z",
+          date: "2026-11-06",
+          slug: "plain-topic",
+          raw: TEXT[trigger],
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   "signal write (principle)": {
     triggers: ["open", "link", "region"],
     minRecords: 2,
     run: (trigger) => {
-      writeSignal(vault, {
-        topic: "plain-topic",
-        signal: "positive",
-        agent: identity(trigger),
-        principle: TEXT[trigger],
-        created_at: "2026-11-06T10:00:00Z",
-        date: "2026-11-06",
-        slug: "plain-topic",
-        idempotency_key: nextKey(),
-      });
+      writeSignal(
+        vault,
+        {
+          topic: "plain-topic",
+          signal: "positive",
+          agent: identity(trigger),
+          principle: TEXT[trigger],
+          created_at: "2026-11-06T10:00:00Z",
+          date: "2026-11-06",
+          slug: "plain-topic",
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   "signal write (source)": {
     triggers: ["open", "link"],
     minRecords: 2,
     run: (trigger) => {
-      writeSignal(vault, {
-        topic: "plain-topic",
-        signal: "positive",
-        agent: identity(trigger),
-        principle: "keep it short",
-        created_at: "2026-11-06T10:00:00Z",
-        date: "2026-11-06",
-        slug: "plain-topic",
-        source: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
-        idempotency_key: nextKey(),
-      });
+      writeSignal(
+        vault,
+        {
+          topic: "plain-topic",
+          signal: "positive",
+          agent: identity(trigger),
+          principle: "keep it short",
+          created_at: "2026-11-06T10:00:00Z",
+          date: "2026-11-06",
+          slug: "plain-topic",
+          source: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   "preference write (human split)": {
@@ -258,7 +280,7 @@ const CASES: Record<string, Case> = {
           idempotency_key: nextKey(),
           ...(trigger === "target" ? { visibility: ["private"] } : {}),
         },
-        { authority: "human" },
+        { platformDirsEnv: processDirsEnv(), authority: "human" },
       );
     },
   },
@@ -266,37 +288,45 @@ const CASES: Record<string, Case> = {
     triggers: ["open", "identity"],
     minRecords: 2,
     run: (trigger) => {
-      writePreference(vault, {
-        slug: "rule",
-        topic: "rule",
-        principle: "keep it short",
-        created_at: "2026-05-01T00:00:00Z",
-        unconfirmed_until: "2026-05-30T00:00:00Z",
-        status: "confirmed",
-        confirmed_at: "2026-05-02T00:00:00Z",
-        evidenced_by: [],
-        confidence: "high",
-        owner: identity(trigger),
-        idempotency_key: nextKey(),
-      });
+      writePreference(
+        vault,
+        {
+          slug: "rule",
+          topic: "rule",
+          principle: "keep it short",
+          created_at: "2026-05-01T00:00:00Z",
+          unconfirmed_until: "2026-05-30T00:00:00Z",
+          status: "confirmed",
+          confirmed_at: "2026-05-02T00:00:00Z",
+          evidenced_by: [],
+          confidence: "high",
+          owner: identity(trigger),
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   "preference write (evidenced_by)": {
     triggers: ["open", "link"],
     minRecords: 2,
     run: (trigger) => {
-      writePreference(vault, {
-        slug: "rule",
-        topic: "rule",
-        principle: "keep it short",
-        created_at: "2026-05-01T00:00:00Z",
-        unconfirmed_until: "2026-05-30T00:00:00Z",
-        status: "confirmed",
-        confirmed_at: "2026-05-02T00:00:00Z",
-        evidenced_by: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
-        confidence: "high",
-        idempotency_key: nextKey(),
-      });
+      writePreference(
+        vault,
+        {
+          slug: "rule",
+          topic: "rule",
+          principle: "keep it short",
+          created_at: "2026-05-01T00:00:00Z",
+          unconfirmed_until: "2026-05-30T00:00:00Z",
+          status: "confirmed",
+          confirmed_at: "2026-05-02T00:00:00Z",
+          evidenced_by: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
+          confidence: "high",
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   "apply_evidence (artifact)": {
@@ -305,21 +335,30 @@ const CASES: Record<string, Case> = {
     seed: (trigger) =>
       seedPreference("rule", trigger === "target" ? { visibility: ["private"] } : {}),
     run: (trigger) => {
-      appendApplyEvidence(vault, {
-        pref_id: "pref-rule",
-        artifact: trigger === "region" ? "[[src/main.ts]]" : TEXT[trigger],
-        result: "applied",
-        agent: identity(trigger),
-        ...(trigger === "region" ? { note: TEXT.region } : {}),
-        idempotency_key: nextKey(),
-      });
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "pref-rule",
+          artifact: trigger === "region" ? "[[src/main.ts]]" : TEXT[trigger],
+          result: "applied",
+          agent: identity(trigger),
+          ...(trigger === "region" ? { note: TEXT.region } : {}),
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   brain_note: {
     triggers: ["open", "link", "region", "identity"],
     minRecords: 1,
     run: (trigger) => {
-      appendBrainNote({ vault, text: TEXT[trigger], agent: identity(trigger) });
+      appendBrainNote({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        text: TEXT[trigger],
+        agent: identity(trigger),
+      });
     },
   },
   write_batch: {
@@ -360,7 +399,7 @@ const CASES: Record<string, Case> = {
             input: { text: TEXT[trigger], agent: identity(trigger) },
           },
         ],
-        { requestId: nextKey() },
+        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
       );
     },
   },
@@ -382,7 +421,7 @@ const CASES: Record<string, Case> = {
             content: "plain body",
           },
         ],
-        { requestId: nextKey() },
+        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
       );
     },
   },
@@ -392,20 +431,24 @@ const CASES: Record<string, Case> = {
     heldPrivateRecord: true,
     seed: () => watchOwnerWrites(),
     run: (trigger) => {
-      writePreference(vault, {
-        slug: "rule",
-        topic: "rule",
-        principle: "keep it short",
-        created_at: "2026-05-01T00:00:00Z",
-        unconfirmed_until: "2026-05-30T00:00:00Z",
-        status: "confirmed",
-        confirmed_at: "2026-05-02T00:00:00Z",
-        evidenced_by: [],
-        confidence: "high",
-        owner: "agent-cross-owner",
-        idempotency_key: nextKey(),
-        ...(trigger === "target" ? { visibility: ["private"] } : {}),
-      });
+      writePreference(
+        vault,
+        {
+          slug: "rule",
+          topic: "rule",
+          principle: "keep it short",
+          created_at: "2026-05-01T00:00:00Z",
+          unconfirmed_until: "2026-05-30T00:00:00Z",
+          status: "confirmed",
+          confirmed_at: "2026-05-02T00:00:00Z",
+          evidenced_by: [],
+          confidence: "high",
+          owner: "agent-cross-owner",
+          idempotency_key: nextKey(),
+          ...(trigger === "target" ? { visibility: ["private"] } : {}),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
     },
   },
   "write_batch (watched foreign owner on a private note)": {
@@ -427,7 +470,7 @@ const CASES: Record<string, Case> = {
             content: "plain body",
           },
         ],
-        { requestId: nextKey() },
+        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
       );
     },
   },
@@ -438,6 +481,7 @@ const CASES: Record<string, Case> = {
     seed: () => watchOwnerWrites(),
     run: (trigger) => {
       createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
         path: "Notes/owned.md",
         frontmatter: {
           owner: "agent-cross-owner",
@@ -505,13 +549,17 @@ describe("the operation verdict is final for its receipt", () => {
     const shard = logShardPath(vault, day, "dev-a");
     writePage(relative(vault, shard), "visibility: [private]");
     const added = recordsOf(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "pref-rule",
-        artifact: "[[src/main.ts]]",
-        result: "applied",
-        agent: identity("open"),
-        idempotency_key: nextKey(),
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "pref-rule",
+          artifact: "[[src/main.ts]]",
+          result: "applied",
+          agent: identity("open"),
+          idempotency_key: nextKey(),
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     );
     expect(added.length).toBeGreaterThanOrEqual(3);
     expect(new Set(added.map((r) => r.partition)).size).toBe(1);
@@ -531,6 +579,7 @@ describe("a malformed batch is refused by index before any privacy judge", () =>
           let thrown: unknown;
           try {
             applyWriteBatch(vault, operations as never, {
+              platformDirsEnv: processDirsEnv(),
               requestId: nextKey(),
             });
           } catch (err) {
@@ -609,7 +658,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
       raw: "a plain line",
       idempotency_key: nextKey(),
     }),
-    run: (input) => writeSignal(vault, input as never),
+    run: (input) => writeSignal(vault, input as never, { platformDirsEnv: processDirsEnv() }),
     opaque: new Set(["created_at", "date", "slug", "idempotency_key"]),
     refuses: new Set(["signal", "date", "slug", "scope"]),
   },
@@ -628,7 +677,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
       owner: "@claude-devbox-agent",
       idempotency_key: nextKey(),
     }),
-    run: (input) => writePreference(vault, input as never),
+    run: (input) => writePreference(vault, input as never, { platformDirsEnv: processDirsEnv() }),
     opaque: new Set(["slug", "created_at", "unconfirmed_until", "confirmed_at", "idempotency_key"]),
     refuses: new Set(["slug", "status", "scope"]),
   },
@@ -643,13 +692,19 @@ const FIELD_CASES: Record<string, FieldCase> = {
       outcome: "success",
       idempotency_key: nextKey(),
     }),
-    run: (input) => appendApplyEvidence(vault, input as never),
+    run: (input) =>
+      appendApplyEvidence(vault, input as never, { platformDirsEnv: processDirsEnv() }),
     opaque: new Set(["idempotency_key"]),
     refuses: new Set(["pref_id", "result", "outcome"]),
   },
   brain_note: {
     input: () => ({ text: "a plain line", agent: "@claude-devbox-agent" }),
-    run: (input) => appendBrainNote({ vault, ...(input as { text: string; agent: string }) }),
+    run: (input) =>
+      appendBrainNote({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        ...(input as { text: string; agent: string }),
+      }),
     opaque: new Set(),
     refuses: new Set(),
   },
@@ -695,6 +750,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
     }),
     run: (input) =>
       applyWriteBatch(vault, input["operations"] as never, {
+        platformDirsEnv: processDirsEnv(),
         requestId: input["requestId"] as string,
       }),
     opaque: new Set(["requestId", "kind", "idempotency_key"]),
@@ -742,4 +798,49 @@ describe("the operation verdict covers every caller-supplied field", () => {
       }
     }
   }
+});
+
+describe("the host environment is a local setting, never judged as content", () => {
+  test("a note written with a host variable naming a private page lands in shared", () => {
+    process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
+    const added = recordsOf(() =>
+      appendBrainNote({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        text: TEXT.open,
+        agent: identity("open"),
+      }),
+    );
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
+  });
+
+  test("a note created with that host variable lands in shared", () => {
+    process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
+    watchOwnerWrites();
+    neverHeld(storeRoot);
+    const added = recordsOf(() =>
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Notes/owned.md",
+        frontmatter: { owner: "agent-cross-owner" },
+        content: "plain body",
+      }),
+    );
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
+  });
+
+  test("a batch log line written with that host variable lands in shared", () => {
+    process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
+    const added = recordsOf(() =>
+      applyWriteBatch(
+        vault,
+        [{ kind: "append_log_line", input: { text: TEXT.open, agent: identity("open") } }],
+        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
+      ),
+    );
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
+  });
 });

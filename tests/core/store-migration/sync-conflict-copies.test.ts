@@ -617,15 +617,19 @@ describe("after the switch", () => {
     process.env[STORE_DUAL_WRITE_ENV] = "1";
     let page: string;
     try {
-      page = writeSignal(a.vault, {
-        topic: "orphan",
-        signal: "positive",
-        agent: "@dw",
-        principle: "Only a copy holds me",
-        created_at: "2026-11-03T10:00:00Z",
-        date: "2026-11-03",
-        slug: "orphan-copy",
-      }).path;
+      page = writeSignal(
+        a.vault,
+        {
+          topic: "orphan",
+          signal: "positive",
+          agent: "@dw",
+          principle: "Only a copy holds me",
+          created_at: "2026-11-03T10:00:00Z",
+          date: "2026-11-03",
+          slug: "orphan-copy",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ).path;
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];
       else process.env[STORE_DUAL_WRITE_ENV] = prior;

@@ -1,4 +1,5 @@
 import { mergePreferences, BrainMergeError } from "../../../core/brain/merge.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   brainVerbContext,
   fail,
@@ -33,6 +34,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
       agentName: agent,
       dryRun: true,
       bypassEntityGuard: force,
+      platformDirsEnv: processDirsEnv(),
     });
   } catch (exc) {
     if (exc instanceof BrainMergeError) return fail(`brain merge: ${exc.message}`);
@@ -83,6 +85,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
       now: new Date(),
       agentName: agent,
       bypassEntityGuard: force,
+      platformDirsEnv: processDirsEnv(),
     });
   } catch (exc) {
     if (exc instanceof BrainMergeError) return fail(`brain merge: ${exc.message}`);

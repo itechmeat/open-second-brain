@@ -4,6 +4,7 @@
  * of the machine config over the defaults, on a store-only machine and
  * with no vault; the legacy file on an unswitched machine.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -275,12 +276,16 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
   test.skipIf(CHMOD_CANNOT_DENY)("unreadable: the excluded session is not captured", () => {
     env = makeStoreEnv("o2b-settings-capture-unreadable-", { legacyTree: false });
     const shard = excluded(env);
-    expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "secret-1",
+      ),
+    ).toBe("ignore");
     chmodSync(shard, 0o000);
     try {
       touch(shard);
       expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
-      const boundary = buildCaptureBoundary(env.vault);
+      const boundary = buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() });
       expect(boundary.sessionDecision("secret-1")).toBe("ignore");
       expect(boundary.suppressMessage("anything")).toBe(true);
       expect(boundary.warnings.join("\n")).toContain("shared/settings/dev-b/");
@@ -288,16 +293,28 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
       chmodSync(shard, 0o600);
     }
     touch(shard);
-    expect(buildCaptureBoundary(env.vault).sessionDecision("other-1")).toBe("capture");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "other-1",
+      ),
+    ).toBe("capture");
   });
 
   test("gone since this machine read it: the excluded session is not captured", () => {
     env = makeStoreEnv("o2b-settings-capture-gone-", { legacyTree: false });
     const shard = excluded(env);
-    expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "secret-1",
+      ),
+    ).toBe("ignore");
     rmSync(shard);
     expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
-    expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "secret-1",
+      ),
+    ).toBe("ignore");
   });
 
   test("read only in part: a corrupt exclusion line before a readable one is not captured over", () => {
@@ -311,13 +328,25 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
       agent: "test",
       body: { authority: "human", key: "view.language", value: "en" },
     });
-    expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "secret-1",
+      ),
+    ).toBe("ignore");
     const lines = readFileSync(shard, "utf8").split("\n");
     lines[0] = lines[0]!.replace("secret-*", "secret-?");
     writeFileSync(shard, lines.join("\n"));
     expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
-    expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
-    expect(buildCaptureBoundary(env.vault).sessionDecision("other-1")).toBe("ignore");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "secret-1",
+      ),
+    ).toBe("ignore");
+    expect(
+      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+        "other-1",
+      ),
+    ).toBe("ignore");
   });
 });
 
@@ -338,12 +367,20 @@ describe("a switched machine whose store cannot be opened", () => {
       excluded(env);
       switchDevice(env.storeRoot);
       // The first answer that sees the switch records the sticky marker.
-      expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
-      expect(buildCaptureBoundary(env.vault).sessionDecision("other-1")).toBe("capture");
+      expect(
+        buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+          "secret-1",
+        ),
+      ).toBe("ignore");
+      expect(
+        buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
+          "other-1",
+        ),
+      ).toBe("capture");
       breakStore(env);
       expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
       expect(() => readRawBrainSettingsFromStore()).toThrow(BrainSettingsUnreadableError);
-      const boundary = buildCaptureBoundary(env.vault);
+      const boundary = buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() });
       expect(boundary.sessionDecision("secret-1")).toBe("ignore");
       expect(boundary.sessionDecision("other-1")).toBe("ignore");
       expect(boundary.suppressMessage("anything")).toBe(true);

@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +21,7 @@ describe("UPDATE preserves accumulated evidence", () => {
       "utf8",
     );
     importClaudeMemory({
+      platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: mem,
       mode: "apply",
@@ -44,6 +46,7 @@ describe("UPDATE preserves accumulated evidence", () => {
       "utf8",
     );
     importClaudeMemory({
+      platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: mem,
       mode: "apply",

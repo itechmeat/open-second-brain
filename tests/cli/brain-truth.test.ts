@@ -5,6 +5,7 @@
  * decomposition with optional ledger ingest.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -450,6 +451,7 @@ function seedCliRegistry(): void {
     aliases: ["Alice"],
     agent: "claude",
     now: new Date("2026-06-01T00:00:00Z"),
+    platformDirsEnv: processDirsEnv(),
   });
   upsertEntity(vault, {
     category: "projects",
@@ -457,6 +459,7 @@ function seedCliRegistry(): void {
     aliases: ["Atlas"],
     agent: "claude",
     now: new Date("2026-06-01T00:00:00Z"),
+    platformDirsEnv: processDirsEnv(),
   });
 }
 

@@ -10,6 +10,7 @@
  * tools/call → handler`) so registration drift is caught here too.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -154,21 +155,25 @@ describe("brain_context tool — Brain present", () => {
   });
 
   test("returns the active.md body verbatim once it exists", async () => {
-    writePreference(vault, {
-      slug: "demo",
-      topic: "demo",
-      principle: "Demo principle",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: "medium",
-      scope: "writing",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "demo",
+        topic: "demo",
+        principle: "Demo principle",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: "medium",
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     // The verbatim-body contract is the LOCAL face (delivery-trust, lane
     // A): a remote reach now receives the fenced delivery, so the pin
@@ -186,20 +191,24 @@ describe("brain_context tool — Brain present", () => {
   });
 
   test("two consecutive calls return byte-equal content", async () => {
-    writePreference(vault, {
-      slug: "demo",
-      topic: "demo",
-      principle: "Demo principle",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-30T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-05-02T00:00:00Z",
-      evidenced_by: [],
-      applied_count: 0,
-      violated_count: 0,
-      last_evidence_at: null,
-      confidence: "medium",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "demo",
+        topic: "demo",
+        principle: "Demo principle",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-30T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-05-02T00:00:00Z",
+        evidenced_by: [],
+        applied_count: 0,
+        violated_count: 0,
+        last_evidence_at: null,
+        confidence: "medium",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const server = new MCPServer({ vault, configPath });
     await initialize(server);

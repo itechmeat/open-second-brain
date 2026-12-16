@@ -25,6 +25,7 @@
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { join, resolve } from "node:path";
 
 import type { PlannedFile } from "../../../core/brain/claude-memory-plan.ts";
@@ -290,7 +291,8 @@ function promoteContinuity(argv: string[]): number {
       saveManifest: savePromotionsManifest,
       preferencesStoreOnly,
       preferencePresence,
-      resolvedOwnerFor,
+      resolvedOwnerFor: (vault, path, explicit, configPath) =>
+        resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
       existingPreferencePageText,
       writePreferencePageText,
       takeSnapshot,

@@ -13,6 +13,7 @@
  *   - parsing is purely structural (no natural-language date parsing).
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -115,7 +116,7 @@ describe("normalizeCitationName", () => {
 describe("scanCitations promotion", () => {
   test("a well-formed marker becomes a dated provenance event on the timeline", () => {
     writeMd("Notes/a.md", "Claim. [Source: Origin of Species, 1859-11-24]\n");
-    const res = scanCitations(tmp, { agent: "tester" });
+    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
     expect(res.found).toBe(1);
     expect(res.promoted).toBe(1);
     expect(res.deduped).toBe(0);
@@ -129,8 +130,8 @@ describe("scanCitations promotion", () => {
 
   test("re-scanning does not duplicate (dedup on normalized name + date)", () => {
     writeMd("Notes/a.md", "[Source: Origin of Species, 1859-11-24]\n");
-    scanCitations(tmp, { agent: "tester" });
-    const second = scanCitations(tmp, { agent: "tester" });
+    scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    const second = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
     expect(second.promoted).toBe(0);
     expect(second.deduped).toBe(1);
     expect(sourceCitationEvents(tmp)).toHaveLength(1);
@@ -139,7 +140,7 @@ describe("scanCitations promotion", () => {
   test("normalized-name variants dedup against an already-logged event", () => {
     writeMd("Notes/a.md", "[Source: Origin of Species, 1859-11-24]\n");
     writeMd("Notes/b.md", "[Source:   origin  of   species , 1859-11-24]\n");
-    const res = scanCitations(tmp, { agent: "tester" });
+    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
     expect(res.found).toBe(2);
     expect(res.promoted).toBe(1);
     expect(res.deduped).toBe(1);
@@ -148,7 +149,7 @@ describe("scanCitations promotion", () => {
 
   test("malformed markers are reported explicitly and skipped", () => {
     writeMd("Notes/a.md", "[Source: Bad, 2026-13-40]\n[Source: NoComma 2026-01-01]\n");
-    const res = scanCitations(tmp, { agent: "tester" });
+    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
     expect(res.promoted).toBe(0);
     expect(res.malformed).toBe(2);
     expect(res.malformedMarkers).toHaveLength(2);
@@ -157,7 +158,7 @@ describe("scanCitations promotion", () => {
 
   test("notes without markers produce no events", () => {
     writeMd("Notes/a.md", "No provenance markers at all.\n");
-    const res = scanCitations(tmp, { agent: "tester" });
+    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
     expect(res.found).toBe(0);
     expect(res.promoted).toBe(0);
     expect(sourceCitationEvents(tmp)).toHaveLength(0);
@@ -165,14 +166,18 @@ describe("scanCitations promotion", () => {
 
   test("dry run reports promotions without writing events", () => {
     writeMd("Notes/a.md", "[Source: Origin, 1859-11-24]\n");
-    const res = scanCitations(tmp, { agent: "tester", dryRun: true });
+    const res = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      dryRun: true,
+    });
     expect(res.promoted).toBe(1);
     expect(sourceCitationEvents(tmp)).toHaveLength(0);
   });
 
   test("distinct dates for one source promote separate events", () => {
     writeMd("Notes/a.md", "[Source: Journal, 2020-01-01]\n[Source: Journal, 2021-01-01]\n");
-    const res = scanCitations(tmp, { agent: "tester" });
+    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
     expect(res.promoted).toBe(2);
     expect(sourceCitationEvents(tmp)).toHaveLength(2);
   });

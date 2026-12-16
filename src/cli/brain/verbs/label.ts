@@ -117,6 +117,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
       return 2;
     }
     const result = assignNoteLabel(vault, relPath, {
+      platformDirsEnv: processDirsEnv(),
       dimension: assignment!.slice(0, eq),
       value: assignment!.slice(eq + 1),
       pack,

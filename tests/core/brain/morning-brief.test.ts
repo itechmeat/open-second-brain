@@ -7,6 +7,7 @@
  * an injected clock; character-bounded via the shared recall budget.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,17 +37,21 @@ afterEach(() => {
 });
 
 function confirmedPref(slug: string, confidence: number): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Principle ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
-    confidence_value: confidence,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Principle ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
+      confidence_value: confidence,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("buildMorningBrief", () => {

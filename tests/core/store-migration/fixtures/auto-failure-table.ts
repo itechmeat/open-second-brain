@@ -75,6 +75,7 @@
  * "before the final save" are the same boundary (nothing runs between the
  * claim and the save of `phase: done`), so one row covers both.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, spyOn } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -204,15 +205,19 @@ function setUp(): void {
   forgetMachineStateCache();
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath });
-  const written = writeSignal(vault, {
-    topic: "legacy",
-    signal: "positive",
-    agent: "@a",
-    principle: "A legacy signal to migrate",
-    created_at: "2026-11-17T09:00:00.000Z",
-    date: "2026-11-17",
-    slug: "legacy-signal",
-  });
+  const written = writeSignal(
+    vault,
+    {
+      topic: "legacy",
+      signal: "positive",
+      agent: "@a",
+      principle: "A legacy signal to migrate",
+      created_at: "2026-11-17T09:00:00.000Z",
+      date: "2026-11-17",
+      slug: "legacy-signal",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   signalPath = written.path;
   signalText = readFileSync(signalPath, "utf8");
   writes = 0;
@@ -411,15 +416,19 @@ let legacyWrites: string[] = [];
 function agentWrite(layout: Layout): void {
   writes += 1;
   if (layout === "legacy") legacyWrites.push(`oracle-${writes}`);
-  writeSignal(vault, {
-    topic: "oracle",
-    signal: "positive",
-    agent: "@oracle",
-    principle: `An oracle write ${writes}`,
-    created_at: "2026-11-18T09:00:00.000Z",
-    date: "2026-11-18",
-    slug: `oracle-${writes}`,
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "oracle",
+      signal: "positive",
+      agent: "@oracle",
+      principle: `An oracle write ${writes}`,
+      created_at: "2026-11-18T09:00:00.000Z",
+      date: "2026-11-18",
+      slug: `oracle-${writes}`,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 type Layout = "legacy" | "switched";

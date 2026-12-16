@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,6 +52,7 @@ function seedAda() {
     aliases: [ADA_ALIAS, "S.E."],
     agent: "claude-dev-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 }
 
@@ -74,6 +76,7 @@ describe("upsertEntity", () => {
       name: "ada", // case variant resolves to the same identity
       agent: "claude-dev-agent",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.created).toBe(false);
     expect(second.entity.id).toBe("ent-people-ada");
@@ -88,6 +91,7 @@ describe("upsertEntity", () => {
       agent: "claude-dev-agent",
       now: LATER,
       body: "## Current state\nOperator of the vault.",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(viaAlias.created).toBe(false);
     expect(viaAlias.entity.id).toBe("ent-people-ada");
@@ -103,6 +107,7 @@ describe("upsertEntity", () => {
       aliases: ["the operator"],
       agent: "claude-dev-agent",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(updated.entity.aliases).toContain(ADA_ALIAS);
     expect(updated.entity.aliases).toContain("the operator");
@@ -117,6 +122,7 @@ describe("upsertEntity", () => {
         aliases: [ADA_ALIAS],
         agent: "claude-dev-agent",
         now: LATER,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/alias/i);
   });
@@ -128,6 +134,7 @@ describe("upsertEntity", () => {
       name: "Ada",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(sys.created).toBe(true);
     expect(sys.entity.id).toBe("ent-systems-ada");
@@ -140,12 +147,14 @@ describe("upsertEntity", () => {
       name: "Foo Bar",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const b = upsertEntity(vault, {
       category: "projects",
       name: "Foo/Bar", // different identity, same slugified stem
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(a.created).toBe(true);
     expect(b.created).toBe(true);
@@ -162,6 +171,7 @@ describe("upsertEntity", () => {
         name: "   ",
         agent: "claude-dev-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/invalid entity label/i);
   });
@@ -172,6 +182,7 @@ describe("upsertEntity", () => {
       name: "**Mercury.**",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(entity.name).toBe("Mercury");
     expect(entity.id).toBe("ent-projects-mercury");
@@ -184,6 +195,7 @@ describe("upsertEntity", () => {
         name: "***",
         agent: "claude-dev-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/invalid entity label/i);
   });
@@ -211,6 +223,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
         name: "Notes",
         agent: "claude-dev-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       throw new Error("expected the lexicon gate to refuse 'Notes'");
     } catch (exc) {
@@ -230,6 +243,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "The Notes",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(out.created).toBe(true);
   });
@@ -247,6 +261,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "NASA",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(out.created).toBe(true);
   });
@@ -261,6 +276,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
         name: "MEETING NOTES",
         agent: "claude-dev-agent",
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       throw new Error("expected the lexicon gate to refuse 'MEETING NOTES'");
     } catch (exc) {
@@ -278,12 +294,14 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "meeting notes",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const out = upsertEntity(vault, {
       category: "org",
       name: "MEETING NOTES",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(out.created).toBe(true);
   });
@@ -295,6 +313,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "Meeting Notes",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(seeded.created).toBe(true);
     // The lexicon lands and would refuse a NEW common-word label (caseful
@@ -305,6 +324,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "Meeting Notes",
       agent: "claude-dev-agent",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(updated.created).toBe(false);
     expect(updated.entity.id).toBe(seeded.entity.id);
@@ -318,6 +338,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
         name: "Notes",
         agent: "claude-dev-agent",
         now: LATER,
+        platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(InvalidEntityLabelError);
   });
@@ -331,12 +352,14 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "FTS5",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const snake = upsertEntity(vault, {
       category: "systems",
       name: "foo_bar",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(fts.created).toBe(true);
     expect(snake.created).toBe(true);
@@ -348,6 +371,7 @@ describe("lexicon-gated creation (recall-quality A2)", () => {
       name: "Notes",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(out.created).toBe(true);
   });
@@ -386,6 +410,7 @@ describe("listEntities", () => {
       name: "Open Second Brain",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const all = listEntities(vault);
     expect(all.map((e) => e.id)).toEqual(["ent-people-ada", "ent-projects-open-second-brain"]);
@@ -402,6 +427,7 @@ describe("relateEntities", () => {
       name: "Open Second Brain",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const updated = relateEntities(vault, {
       from: { category: "people", query: "Ada" },
@@ -423,6 +449,7 @@ describe("relateEntities", () => {
       name: "Open Second Brain",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(() =>
       relateEntities(vault, {
@@ -441,6 +468,7 @@ describe("relateEntities", () => {
       name: "Open Second Brain",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const args = {
       from: { category: "people", query: "Ada" },
@@ -494,6 +522,7 @@ describe("buildEntityIndex", () => {
       aliases: ["o2b vault"],
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const first = buildEntityIndex(vault);
     const second = buildEntityIndex(vault);
@@ -556,6 +585,7 @@ describe("buildEntityIndex", () => {
       name: "Open Second Brain",
       agent: "claude-dev-agent",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     const after = buildEntityIndex(vault);
     expect(after).not.toBe(before); // rebuilt after the write
@@ -576,6 +606,7 @@ describe("buildEntityIndex", () => {
       aliases: [ADA_ALIAS, "S.E.", "Newnym"],
       agent: "claude-dev-agent",
       now: LATER,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(buildEntityIndex(vault).byAlias.get("newnym")?.id).toBe("ent-people-ada");
   });

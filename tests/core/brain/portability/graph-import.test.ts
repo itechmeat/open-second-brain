@@ -8,6 +8,7 @@
  * round-trips body links and single relations.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -59,7 +60,7 @@ const GRAPH: {
 
 describe("importVaultGraph", () => {
   test("creates page stubs and round-trips links + single relations", () => {
-    const res = importVaultGraph(vault, GRAPH, { mode: "skip" });
+    const res = importVaultGraph(vault, GRAPH, { platformDirsEnv: processDirsEnv(), mode: "skip" });
     expect(res.created.toSorted()).toEqual(["Notes/Alpha.md", "Notes/Beta.md"]);
     expect(existsSync(join(vault, "Notes", "Alpha.md"))).toBe(true);
 
@@ -70,9 +71,9 @@ describe("importVaultGraph", () => {
   });
 
   test("skip mode is idempotent and never overwrites", () => {
-    importVaultGraph(vault, GRAPH, { mode: "skip" });
+    importVaultGraph(vault, GRAPH, { platformDirsEnv: processDirsEnv(), mode: "skip" });
     const before = readFileSync(join(vault, "Notes", "Alpha.md"), "utf8");
-    const res = importVaultGraph(vault, GRAPH, { mode: "skip" });
+    const res = importVaultGraph(vault, GRAPH, { platformDirsEnv: processDirsEnv(), mode: "skip" });
     expect(res.skipped).toContain("Notes/Alpha.md");
     expect(res.created).toHaveLength(0);
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(before);
@@ -81,7 +82,10 @@ describe("importVaultGraph", () => {
   test("overwrite mode replaces an existing page", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, "Notes", "Beta.md"), "---\ntitle: Old\n---\nold body\n", "utf8");
-    const res = importVaultGraph(vault, GRAPH, { mode: "overwrite" });
+    const res = importVaultGraph(vault, GRAPH, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "overwrite",
+    });
     expect(res.overwritten).toContain("Notes/Beta.md");
     expect(readFileSync(join(vault, "Notes", "Beta.md"), "utf8")).not.toContain("old body");
   });
@@ -93,7 +97,10 @@ describe("importVaultGraph", () => {
       "---\ntitle: Alpha\n---\nexisting link to [[Delta]].\n",
       "utf8",
     );
-    const res = importVaultGraph(vault, GRAPH, { mode: "merge" });
+    const res = importVaultGraph(vault, GRAPH, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "merge",
+    });
     expect(res.merged).toContain("Notes/Alpha.md");
     const alpha = exportVaultGraph(vault).nodes.find((n) => n.id === "Alpha")!;
     expect(alpha.links).toContain("Beta"); // incoming
@@ -105,7 +112,10 @@ describe("importVaultGraph", () => {
       version: "1",
       nodes: [{ id: "x", path: "../escape.md", title: "x", links: [], relations: {} }],
     };
-    const res = importVaultGraph(vault, evil, { mode: "overwrite" });
+    const res = importVaultGraph(vault, evil, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "overwrite",
+    });
     expect(res.created).toHaveLength(0);
     expect(res.rejected).toContain("../escape.md");
     expect(existsSync(join(vault, "..", "escape.md"))).toBe(false);
@@ -121,7 +131,10 @@ describe("importVaultGraph", () => {
         { path: "Notes/Good.md", title: "Good", links: ["Beta"], relations: {} },
       ],
     };
-    const res = importVaultGraph(vault, mixed as never, { mode: "overwrite" });
+    const res = importVaultGraph(vault, mixed as never, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "overwrite",
+    });
     expect(res.created).toEqual(["Notes/Good.md"]);
     expect(res.rejected).toContain("Notes/BadLinks.md");
     expect(res.rejected).toContain("Notes/BadRel.md");
@@ -148,7 +161,7 @@ describe("importVaultGraph", () => {
           { id: "Cfg", path: "Brain/_brain.yaml", title: "Cfg", links: [], relations: {} },
         ],
       };
-      const res = importVaultGraph(vault, hostile, { mode });
+      const res = importVaultGraph(vault, hostile, { platformDirsEnv: processDirsEnv(), mode });
       expect(res.rejected).toContain("Brain/standing-rules.md");
       expect(res.rejected).toContain("Brain/_brain.yaml");
       expect(res.created).toHaveLength(0);
@@ -180,7 +193,10 @@ describe("importVaultGraph", () => {
         { id: "Ok", path: "Brainstorm/Ok.md", title: "Ok", links: [], relations: {} },
       ],
     };
-    const res = importVaultGraph(vault, hostile, { mode: "overwrite" });
+    const res = importVaultGraph(vault, hostile, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "overwrite",
+    });
     expect(res.rejected.toSorted()).toEqual(spellings.toSorted());
     // A folder that merely starts with the letters is not the Brain root.
     expect(res.created).toEqual(["Brainstorm/Ok.md"]);
@@ -198,7 +214,10 @@ describe("importVaultGraph", () => {
         { id: "R", path: "Shortcut/standing-rules.md", title: "R", links: [], relations: {} },
       ],
     };
-    const res = importVaultGraph(vault, graph, { mode: "overwrite" });
+    const res = importVaultGraph(vault, graph, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "overwrite",
+    });
     expect(res.rejected).toEqual(["Shortcut/standing-rules.md"]);
     expect(readdirSync(join(vault, "Brain"))).toEqual([]);
   });
@@ -217,7 +236,10 @@ describe("importVaultGraph", () => {
           { id: "Ok", path: "Notes/Ok.md", title: "Ok", links: [], relations: {} },
         ],
       };
-      const res = importVaultGraph(vault, graph, { mode: "overwrite" });
+      const res = importVaultGraph(vault, graph, {
+        platformDirsEnv: processDirsEnv(),
+        mode: "overwrite",
+      });
       expect(res.rejected).toEqual(["existing.md/x.md", "loop-a/x.md"]);
       expect(res.created).toEqual(["Notes/Ok.md"]);
     },

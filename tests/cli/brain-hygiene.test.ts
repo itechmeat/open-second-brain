@@ -13,6 +13,7 @@
  * an apply is measured against the exact set of paths that changed.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -302,6 +303,7 @@ describe("the capture-scope archive finding on the CLI scan", () => {
       },
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
         agent: "test-agent",
         now: new Date("2026-02-02T00:00:00Z"),
       },
@@ -372,6 +374,7 @@ describe("the doctor archive section", () => {
       },
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
         agent: "test-agent",
         now: new Date("2026-02-03T00:00:00Z"),
       },

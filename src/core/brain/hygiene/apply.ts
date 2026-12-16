@@ -30,6 +30,7 @@
  */
 
 import { join } from "node:path";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { HYGIENE_AUDIT_DIR } from "../audit-dirs.ts";
@@ -46,6 +47,8 @@ import type { HygienePlan } from "./plan.ts";
 import type { HygieneFinding } from "./types.ts";
 
 export interface HygieneApplyOptions {
+  /** Platform directories of the host, for preference writes and retirements. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly dryRun?: boolean;
   readonly agent: string;
   readonly now: Date;
@@ -104,6 +107,7 @@ async function executeFinding(
       const plan = mergePreferences(vault, keep, drop, {
         now: opts.now,
         agentName: opts.agent,
+        platformDirsEnv: opts.platformDirsEnv,
       });
       return Object.freeze({
         finding_id: finding.id,
@@ -185,6 +189,7 @@ async function executeFinding(
       const result = retireDocumentCopies(vault, copies, {
         agent: opts.agent,
         now: opts.now,
+        platformDirsEnv: opts.platformDirsEnv,
         ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
       });
       // A per-copy failure BEFORE the removal leaves the copy on disk;

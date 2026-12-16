@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   mkdirSync,
@@ -86,17 +87,22 @@ function seedSchemaVault(): void {
     basePref("research-pref", {
       schema_type: "research",
     }),
+    { platformDirsEnv: processDirsEnv() },
   );
-  writeSignal(vault, {
-    topic: "research",
-    signal: BRAIN_SIGNAL_SIGN.positive,
-    agent: "tester",
-    principle: "unknown signal schema type",
-    created_at: "2026-05-30T12:00:00Z",
-    date: "2026-05-30",
-    slug: "external",
-    schema_type: "external",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "research",
+      signal: BRAIN_SIGNAL_SIGN.positive,
+      agent: "tester",
+      principle: "unknown signal schema type",
+      created_at: "2026-05-30T12:00:00Z",
+      date: "2026-05-30",
+      slug: "external",
+      schema_type: "external",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("o2b brain schema", () => {

@@ -273,7 +273,13 @@ describe("entity alias candidates in the doctor output", () => {
   const NOW = new Date("2026-06-01T00:00:00Z");
 
   function entity(name: string): string {
-    return upsertEntity(vault, { category: "org", name, agent: "a", now: NOW }).entity.path;
+    return upsertEntity(vault, {
+      category: "org",
+      name,
+      agent: "a",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    }).entity.path;
   }
 
   function makePrivate(path: string): void {

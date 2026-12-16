@@ -130,26 +130,30 @@ function writePageSourcedSignal(input: {
 }): void {
   const sourceRefs = input.sourceRefs ?? [input.sourceRef ?? ""];
   const sourceType = input.sourceType ?? "extracted";
-  writeSignal(vault, {
-    topic: input.topic ?? "fact-quantity",
-    signal: "positive",
-    agent: "tester",
-    principle: input.principle,
-    created_at: "2026-10-19T01:00:00Z",
-    date: "2026-10-19",
-    slug: input.topic ?? "fact-quantity",
-    source: sourceRefs.map((ref) => `[[${ref}]]`),
-    ...(sourceType === "live" ? {} : { source_type: sourceType }),
-    dedup_hash: `hash-${input.principle.length}-${sourceRefs.join(".").replace(/\W/g, "")}`,
-    ...(input.noRawSection
-      ? {}
-      : input.rawBody !== undefined
-        ? { raw: input.rawBody }
-        : input.storedEntityIds.length > 0
-          ? { raw: `entities: ${input.storedEntityIds.join(", ")}` }
-          : { raw: "_(not provided)_" }),
-    ...(input.rawCodec ? { rawCodec: true } : {}),
-  });
+  writeSignal(
+    vault,
+    {
+      topic: input.topic ?? "fact-quantity",
+      signal: "positive",
+      agent: "tester",
+      principle: input.principle,
+      created_at: "2026-10-19T01:00:00Z",
+      date: "2026-10-19",
+      slug: input.topic ?? "fact-quantity",
+      source: sourceRefs.map((ref) => `[[${ref}]]`),
+      ...(sourceType === "live" ? {} : { source_type: sourceType }),
+      dedup_hash: `hash-${input.principle.length}-${sourceRefs.join(".").replace(/\W/g, "")}`,
+      ...(input.noRawSection
+        ? {}
+        : input.rawBody !== undefined
+          ? { raw: input.rawBody }
+          : input.storedEntityIds.length > 0
+            ? { raw: `entities: ${input.storedEntityIds.join(", ")}` }
+            : { raw: "_(not provided)_" }),
+      ...(input.rawCodec ? { rawCodec: true } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /**

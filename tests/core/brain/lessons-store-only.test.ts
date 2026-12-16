@@ -6,6 +6,7 @@
  * and a restricted reader's render leaves out what it cannot see. The
  * unswitched cases live in `lessons-promotion.test.ts`.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -63,24 +64,32 @@ describe("lessons with no vault", () => {
   test("the digest renders into the device-local cache, and a reader sees only its pages", () => {
     env = makeStoreEnv("o2b-lessons-novault-", { legacyTree: false, configureVault: false });
     for (const slug of ["seen", "hidden"]) {
-      writePreference(null, {
-        slug,
-        topic: slug,
-        principle: `Rule ${slug}.`,
-        created_at: "2026-11-01T00:00:00Z",
-        unconfirmed_until: "2026-11-02T00:00:00Z",
-        status: "confirmed",
-        confirmed_at: "2026-11-02T00:00:00Z",
-        evidenced_by: ["[[sig-x]]"],
-        confidence_value: 0.9,
-      });
+      writePreference(
+        null,
+        {
+          slug,
+          topic: slug,
+          principle: `Rule ${slug}.`,
+          created_at: "2026-11-01T00:00:00Z",
+          unconfirmed_until: "2026-11-02T00:00:00Z",
+          status: "confirmed",
+          confirmed_at: "2026-11-02T00:00:00Z",
+          evidenced_by: ["[[sig-x]]"],
+          confidence_value: 0.9,
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
       for (const artifact of ["[[a]]", "[[b]]"]) {
-        appendApplyEvidence(null, {
-          pref_id: `pref-${slug}`,
-          artifact,
-          result: "applied",
-          agent: "t",
-        });
+        appendApplyEvidence(
+          null,
+          {
+            pref_id: `pref-${slug}`,
+            artifact,
+            result: "applied",
+            agent: "t",
+          },
+          { platformDirsEnv: processDirsEnv() },
+        );
       }
     }
     const path = lessonsDigestPathForRead(null);
@@ -98,25 +107,33 @@ describe("lessons with no vault", () => {
 
   test("evidence recorded in the private partition is not counted for a remote reader", () => {
     env = makeStoreEnv("o2b-lessons-private-", { legacyTree: false, configureVault: false });
-    writePreference(null, {
-      slug: "quiet",
-      topic: "quiet",
-      principle: "Rule quiet.",
-      created_at: "2026-11-01T00:00:00Z",
-      unconfirmed_until: "2026-11-02T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-11-02T00:00:00Z",
-      evidenced_by: ["[[sig-x]]"],
-      confidence_value: 0.9,
-    });
+    writePreference(
+      null,
+      {
+        slug: "quiet",
+        topic: "quiet",
+        principle: "Rule quiet.",
+        created_at: "2026-11-01T00:00:00Z",
+        unconfirmed_until: "2026-11-02T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-11-02T00:00:00Z",
+        evidenced_by: ["[[sig-x]]"],
+        confidence_value: 0.9,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     withOperationPrivacy(true, () => {
       for (const artifact of ["[[a]]", "[[b]]"]) {
-        appendApplyEvidence(null, {
-          pref_id: "pref-quiet",
-          artifact,
-          result: "applied",
-          agent: "t",
-        });
+        appendApplyEvidence(
+          null,
+          {
+            pref_id: "pref-quiet",
+            artifact,
+            result: "applied",
+            agent: "t",
+          },
+          { platformDirsEnv: processDirsEnv() },
+        );
       }
     });
     expect(renderLessonsForReader(null, {}).document).toContain("pref-quiet");

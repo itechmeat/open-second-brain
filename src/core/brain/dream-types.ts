@@ -11,7 +11,7 @@
  */
 
 import type { TopicPlanningReport } from "../dream/topic-plan-types.ts";
-import type { BoardHost } from "../paths/index.ts";
+import type { BoardHost, PlatformDirsEnv } from "../paths/index.ts";
 import type { DreamQueue } from "./dream-queue/queue.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
@@ -490,6 +490,8 @@ export function requireDreamHost(host: DreamHost | undefined): DreamHost {
 }
 
 export interface DreamOptions {
+  /** Platform directories of the host, for preference and digest reads. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * The machine config whose brain store the topic planning and the view
    * render at the end of the pass use (absent: the process's own).

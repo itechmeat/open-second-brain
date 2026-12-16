@@ -4,6 +4,7 @@
  * creates its own canonical record.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity, type UpsertEntityInput } from "../../src/core/brain/entities/registry.ts";
@@ -28,6 +29,7 @@ function env(): LaneEnv {
 }
 
 const trusted = (): UpsertEntityInput => ({
+  platformDirsEnv: processDirsEnv(),
   category: "people",
   name: NAME,
   agent: AGENT,
@@ -44,6 +46,7 @@ function seedQuarantined(e: LaneEnv): void {
     now: NOW,
     body: `held ${REGION}\n`,
     untrustedOrigin: true,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(entity.status).toBe("quarantine");
   expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);

@@ -8,6 +8,7 @@
  * tell a rehearsal from a session with nothing in it.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -69,6 +70,7 @@ describe("a dry run reports what it would have written", () => {
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.write_mode).toBe(IMPORT_WRITE_MODE.dryRun);
     expect(result.signals_created).toBe(0);
@@ -84,6 +86,7 @@ describe("a dry run reports what it would have written", () => {
       env: process.env,
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(real.write_mode).toBe(IMPORT_WRITE_MODE.applied);
     expect(real.signals_created).toBe(0);
@@ -95,6 +98,7 @@ describe("a dry run reports what it would have written", () => {
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // The pair the defect collapsed: same created count, different runs.
     expect(rehearsal.signals_created).toBe(real.signals_created);
@@ -110,12 +114,14 @@ describe("a dry run reports what it would have written", () => {
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const applied = await importSession(tmp, path, {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "@t",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(applied.signals_created).toBe(rehearsal.signals_withheld);
     expect(applied.signals_withheld).toBe(0);
@@ -130,6 +136,7 @@ describe("a dry run reports what it would have written", () => {
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(rehearsal.signals_withheld).toBe(1);
     expect(rehearsal.signals_deduped).toBe(1);
@@ -148,6 +155,7 @@ describe("extracted facts are forecast the same way", () => {
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const empty = await importSession(tmp, writeSessionFile("nofacts.jsonl", ["ok"]), {
       configPath: defaultConfigPath(),
@@ -155,6 +163,7 @@ describe("extracted facts are forecast the same way", () => {
       agent: "@t",
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(rehearsal.facts_extracted).toBe(0);
     expect(empty.facts_extracted).toBe(0);

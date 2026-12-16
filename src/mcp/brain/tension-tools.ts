@@ -123,6 +123,7 @@ async function toolBrainTension(
           jaccard = rawJaccard;
         }
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
+          platformDirsEnv: processDirsEnv(),
           noteWalk: TENSION_NOTE_WALK,
           resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),

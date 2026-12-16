@@ -7,6 +7,7 @@
  * the key off its output is exactly what it was before.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,20 +47,24 @@ afterEach(() => {
 });
 
 function seed(slug: string, topic: string, principle: string): void {
-  writePreference(vault, {
-    slug,
-    topic,
-    principle,
-    created_at: "2026-06-01T00:00:00Z",
-    confirmed_at: "2026-06-02T00:00:00Z",
-    unconfirmed_until: "2026-06-15T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: ["[[sig-1]]"],
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-06-02T00:00:00Z",
-    confidence: "low",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic,
+      principle,
+      created_at: "2026-06-01T00:00:00Z",
+      confirmed_at: "2026-06-02T00:00:00Z",
+      unconfirmed_until: "2026-06-15T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: ["[[sig-1]]"],
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-06-02T00:00:00Z",
+      confidence: "low",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function reject(flagOn: boolean, extra: string[] = []) {

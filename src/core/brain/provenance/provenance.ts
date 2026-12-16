@@ -37,18 +37,10 @@ import { createHash } from "node:crypto";
 export {
   asProvenanceLevel,
   PROVENANCE_LEVELS,
+  provenanceTrustRank,
   type ProvenanceLevel,
 } from "../truth/provenance-level.ts";
-import { PROVENANCE_LEVELS, type ProvenanceLevel } from "../truth/provenance-level.ts";
-
-/**
- * Trust rank: the position of the level in {@link PROVENANCE_LEVELS}. Lower is
- * more trusted (`stated` = 0). Recall sorts ascending by this rank so that an
- * operator-stated rule outranks a machine-inferred one.
- */
-export function provenanceTrustRank(level: ProvenanceLevel): number {
-  return PROVENANCE_LEVELS.indexOf(level);
-}
+import type { ProvenanceLevel } from "../truth/provenance-level.ts";
 
 /** Provenance stamped onto a generated page or fact. */
 export interface Provenance {

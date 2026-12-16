@@ -6,6 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   appendSessionSummary,
@@ -329,6 +330,7 @@ async function toolBrainSessionCheckpoint(
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   try {
     const result = saveSessionCheckpoint(ctx.vault, {
+      platformDirsEnv: processDirsEnv(),
       ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
       sessionId: sessionIdRaw.trim(),
       agent,

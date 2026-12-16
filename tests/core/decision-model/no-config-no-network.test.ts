@@ -80,7 +80,10 @@ async function exerciseSurfaces(): Promise<void> {
     ],
     createdAt: "2026-09-01T09:00:00.000Z",
   });
-  planExtractSignals(vault, "sess-1", { now: new Date("2026-09-01T10:00:00Z") });
+  planExtractSignals(vault, "sess-1", {
+    now: new Date("2026-09-01T10:00:00Z"),
+    platformDirsEnv: processDirsEnv(),
+  });
 }
 
 test("no decision config: zero network calls across the surfaces", async () => {

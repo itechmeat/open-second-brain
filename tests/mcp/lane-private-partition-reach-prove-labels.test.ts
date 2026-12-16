@@ -10,6 +10,7 @@
  * control.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -98,6 +99,7 @@ function seedPrivate(e: LaneEnv, name: string, aliases: string[]): string {
     agent: AGENT,
     now: NOW,
     body: `zqprove notes ${REGION}\n`,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);
   return entity.id;

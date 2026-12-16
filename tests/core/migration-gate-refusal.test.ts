@@ -5,6 +5,7 @@
  * closed, and how far a running migration is. The rollback and the removal
  * hold the same gate as the migration, so they refuse the same writers.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -96,7 +97,12 @@ function refusalOfNote(): MigrationInProgressError {
   const before = treeSnapshot(vault);
   let caught: unknown = null;
   try {
-    appendBrainNote({ vault, text: "a note during the run", agent: "@census" });
+    appendBrainNote({
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      text: "a note during the run",
+      agent: "@census",
+    });
   } catch (error) {
     caught = error;
   }
@@ -287,7 +293,12 @@ describe("a migration that is running", () => {
       const messages: string[] = [];
       const note = (): void => {
         try {
-          appendBrainNote({ vault: bench.vault, text: "during the run", agent: "@census" });
+          appendBrainNote({
+            platformDirsEnv: processDirsEnv(),
+            vault: bench.vault,
+            text: "during the run",
+            agent: "@census",
+          });
         } catch (error) {
           if (error instanceof MigrationInProgressError) messages.push(error.message);
         }

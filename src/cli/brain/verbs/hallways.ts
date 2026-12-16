@@ -21,6 +21,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -293,6 +294,7 @@ function promote(
 
   try {
     const out = upsertEntity(vault, {
+      platformDirsEnv: processDirsEnv(),
       category: args.family,
       name: args.key,
       agent: args.agent,

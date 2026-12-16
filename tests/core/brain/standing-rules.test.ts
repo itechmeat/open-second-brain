@@ -18,6 +18,7 @@
  *     much, in lines and characters, and where the whole text lives.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,12 +61,12 @@ function bodyOf(char: string, lines: number, width: number): string {
 
 describe("readStandingRules: absence and emptiness are null", () => {
   test("absent file returns null", () => {
-    expect(readStandingRules(vault)).toBeNull();
+    expect(readStandingRules(vault, { platformDirsEnv: processDirsEnv() })).toBeNull();
   });
 
   test("whitespace-only file returns null", () => {
     writeRules("   \n\n\t\n  ");
-    expect(readStandingRules(vault)).toBeNull();
+    expect(readStandingRules(vault, { platformDirsEnv: processDirsEnv() })).toBeNull();
   });
 });
 
@@ -74,7 +75,7 @@ describe("readStandingRules: a present file", () => {
 
   test("carries the operator text verbatim and reports no truncation", () => {
     const path = writeRules(`\n${BODY}\n\n`);
-    const rules = readStandingRules(vault);
+    const rules = readStandingRules(vault, { platformDirsEnv: processDirsEnv() });
     expect(rules).not.toBeNull();
     expect(rules!.path).toBe(path);
     expect(rules!.text).toBe(BODY);
@@ -87,7 +88,9 @@ describe("readStandingRules: a present file", () => {
 
   test("renders the header first, then the operator text unchanged", () => {
     writeRules(BODY);
-    const block = renderStandingRules(readStandingRules(vault)!);
+    const block = renderStandingRules(
+      readStandingRules(vault, { platformDirsEnv: processDirsEnv() })!,
+    );
     expect(block.startsWith(STANDING_RULES_HEADER)).toBe(true);
     expect(block).toContain(BODY);
     // Nothing rides along when the body fits: the block is exactly the
@@ -110,13 +113,17 @@ describe("readStandingRules: operator bytes are opaque", () => {
 
   test("a non-Latin body round-trips byte-identically", () => {
     writeRules(NON_LATIN);
-    expect(readStandingRules(vault)!.text).toBe(NON_LATIN);
+    expect(readStandingRules(vault, { platformDirsEnv: processDirsEnv() })!.text).toBe(NON_LATIN);
   });
 
   test("scripts of equal length produce identical counts", () => {
     const counts = (body: string): Record<string, unknown> => {
       writeRules(body);
-      const { text: _text, path: _path, ...rest } = readStandingRules(vault)!;
+      const {
+        text: _text,
+        path: _path,
+        ...rest
+      } = readStandingRules(vault, { platformDirsEnv: processDirsEnv() })!;
       return rest;
     };
     const latin = counts(LATIN);
@@ -128,9 +135,12 @@ describe("readStandingRules: operator bytes are opaque", () => {
     const cap = STANDING_RULES_MAX_CHARS_MIN;
     const wide = (char: string): string => bodyOf(char, 200, WIDTH);
     writeRules(wide("a"));
-    const latin = readStandingRules(vault, { maxChars: cap })!;
+    const latin = readStandingRules(vault, { platformDirsEnv: processDirsEnv(), maxChars: cap })!;
     writeRules(wide(OUTSIDE_LATIN));
-    const nonLatin = readStandingRules(vault, { maxChars: cap })!;
+    const nonLatin = readStandingRules(vault, {
+      platformDirsEnv: processDirsEnv(),
+      maxChars: cap,
+    })!;
     expect(nonLatin.keptLines).toBe(latin.keptLines);
     expect(nonLatin.keptChars).toBe(latin.keptChars);
     expect(nonLatin.text).toBe(bodyOf(OUTSIDE_LATIN, latin.keptLines, WIDTH));
@@ -143,7 +153,10 @@ describe("readStandingRules: capping is loud and cut on a line boundary", () => 
 
   test("an over-cap body is cut at a line boundary", () => {
     writeRules(bodyOf("r", LINES, WIDTH));
-    const rules = readStandingRules(vault, { maxChars: STANDING_RULES_MAX_CHARS_MIN })!;
+    const rules = readStandingRules(vault, {
+      platformDirsEnv: processDirsEnv(),
+      maxChars: STANDING_RULES_MAX_CHARS_MIN,
+    })!;
     expect(rules.truncated).toBe(true);
     expect(rules.totalLines).toBe(LINES);
     expect(rules.keptLines).toBeLessThan(LINES);
@@ -154,7 +167,10 @@ describe("readStandingRules: capping is loud and cut on a line boundary", () => 
 
   test("the notice names kept and total lines, kept and total characters, and the path", () => {
     const path = writeRules(bodyOf("r", LINES, WIDTH));
-    const rules = readStandingRules(vault, { maxChars: STANDING_RULES_MAX_CHARS_MIN })!;
+    const rules = readStandingRules(vault, {
+      platformDirsEnv: processDirsEnv(),
+      maxChars: STANDING_RULES_MAX_CHARS_MIN,
+    })!;
     const block = renderStandingRules(rules);
     const notice = block.slice(block.indexOf(rules.text) + rules.text.length);
     for (const n of [rules.keptLines, rules.totalLines, rules.keptChars, rules.totalChars]) {
@@ -167,14 +183,17 @@ describe("readStandingRules: capping is loud and cut on a line boundary", () => 
 
   test("the default cap applies when the caller names none", () => {
     writeRules(bodyOf("r", LINES, WIDTH));
-    const rules = readStandingRules(vault)!;
+    const rules = readStandingRules(vault, { platformDirsEnv: processDirsEnv() })!;
     expect(rules.keptChars).toBeLessThanOrEqual(STANDING_RULES_MAX_CHARS_DEFAULT);
   });
 
   test("a cap above the body length keeps everything", () => {
     const body = bodyOf("r", LINES, WIDTH);
     writeRules(body);
-    const rules = readStandingRules(vault, { maxChars: STANDING_RULES_MAX_CHARS_MAX })!;
+    const rules = readStandingRules(vault, {
+      platformDirsEnv: processDirsEnv(),
+      maxChars: STANDING_RULES_MAX_CHARS_MAX,
+    })!;
     expect(rules.truncated).toBe(false);
     expect(rules.text).toBe(body);
   });
@@ -188,7 +207,7 @@ describe("readStandingRules: an unreadable file throws rather than returning nul
     try {
       let thrown: unknown;
       try {
-        readStandingRules(vault);
+        readStandingRules(vault, { platformDirsEnv: processDirsEnv() });
       } catch (err) {
         thrown = err;
       }
@@ -204,7 +223,9 @@ describe("readStandingRules: an unreadable file throws rather than returning nul
 
   test("a directory at the rules path is a failure, not an absence", () => {
     mkdirSync(brainStandingRulesPath(vault));
-    expect(() => readStandingRules(vault)).toThrow(brainStandingRulesPath(vault));
+    expect(() => readStandingRules(vault, { platformDirsEnv: processDirsEnv() })).toThrow(
+      brainStandingRulesPath(vault),
+    );
   });
 });
 

@@ -28,6 +28,7 @@
  */
 
 import { originFields, type RecordOrigin } from "./record-origin.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { dualWrite } from "../store/dual-write.ts";
 import {
   isPrivateFrontmatter,
@@ -45,7 +46,6 @@ import { withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { FileAlreadyExistsError } from "../fs-atomic.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
 import { signalsStoreOnly, storeSignal } from "./signal-state.ts";
 import { memoryPageNamed } from "./memory-pages.ts";
 import { existsSync } from "node:fs";
@@ -81,7 +81,7 @@ import {
 import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "./tag-syntax.ts";
 import { REVIEW_LANE } from "./write-gate.ts";
 import { resolveWriteDisposition } from "./write-disposition.ts";
-import { compress, expand, CODEC_VERSION } from "./portability/codec.ts";
+import { compress, expand, CODEC_VERSION } from "./lifecycle/session-codec.ts";
 import { allocateAndCreate, brainDirsForWrite, validateIsoDate, BRAIN_INBOX_REL } from "./paths.ts";
 import { BRAIN_PENDING_REL } from "./path-constants.ts";
 import { allocateRecordName, deviceTaggedSlug } from "./record-name.ts";
@@ -241,6 +241,8 @@ export interface WriteSignalInput {
 }
 
 export interface WriteSignalOptions {
+  /** Platform directories of the host, for the device-local allocation lock. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Maximum distinct names to try; defaults to the allocator's own cap. */
   readonly maxSlugAttempts?: number;
   /**
@@ -373,8 +375,9 @@ const REQUIRED_INPUT_FIELDS: ReadonlyArray<keyof WriteSignalInput> = [
 export function writeSignal(
   vault: string | null,
   input: WriteSignalInput,
-  options: WriteSignalOptions = {},
+  options: WriteSignalOptions,
 ): WriteSignalResult {
+  requirePlatformDirsEnv(options?.platformDirsEnv, "writeSignal");
   // Resolve the effective scope FIRST: an explicit non-empty per-call
   // scope wins; otherwise the configured `defaultScope` fallback applies;
   // otherwise the field is dropped so the signal stays scope-less and
@@ -492,6 +495,7 @@ function writeJudgedSignal(
     const disposition = resolveWriteDisposition(
       vault,
       REVIEW_LANE.signals,
+      options.platformDirsEnv,
       options.subject ?? { agent: resolvedInput.agent, via: "config" },
       { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md` },
     );
@@ -521,7 +525,7 @@ function writeJudgedSignal(
     // their shards meet (`deviceMintTag`).
     const storeAllocation = { ...allocationOptions, slug: deviceTaggedSlug(sanitised.slug) };
     const { allocation: allocated, value: id } = timeStageSync(ROUTE_STAGE.documentWrite, () =>
-      withLocalLock(signalAllocationLock(), () =>
+      withLocalLock(signalAllocationLock(options.platformDirsEnv), () =>
         allocateAndCreate(storeAllocation, (allocation) => {
           const signalId = `${prefix}-${allocation.slug}`;
           if (storeSignal(signalId) !== undefined) {
@@ -644,12 +648,13 @@ function writeVaultlessSignal(
   const disposition = resolveWriteDisposition(
     null,
     REVIEW_LANE.signals,
+    options.platformDirsEnv,
     options.subject ?? { agent: resolvedInput.agent, via: "config" },
     { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md` },
   );
   const staged = disposition.verdict === "stage";
   const { id, path } = timeStageSync(ROUTE_STAGE.documentWrite, () =>
-    withLocalLock(signalAllocationLock(), () => {
+    withLocalLock(signalAllocationLock(options.platformDirsEnv), () => {
       const { name } = allocateRecordName(
         prefix,
         deviceTaggedSlug(sanitised.slug),
@@ -710,8 +715,8 @@ export function signalRecordExists(
 }
 
 /** Device-local lock that serialises store-only signal id allocation on this machine. */
-function signalAllocationLock(): string {
-  return join(storesStateDir(processDirsEnv()), "signal-ids");
+function signalAllocationLock(platformDirsEnv: PlatformDirsEnv): string {
+  return join(storesStateDir(platformDirsEnv), "signal-ids");
 }
 
 /**
@@ -1284,6 +1289,7 @@ function requireStringArray(meta: Record<string, unknown>, field: string): Reado
  */
 export const FACT_ROUTE_HOST = Object.freeze({
   classifyDurability,
-  resolveDurabilityDenylist: () => resolveDurabilityDenylist(),
+  resolveDurabilityDenylist: (platformDirsEnv: PlatformDirsEnv) =>
+    resolveDurabilityDenylist(platformDirsEnv),
   writeSignal,
 });

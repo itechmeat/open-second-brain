@@ -8,6 +8,7 @@
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -81,18 +82,22 @@ function ledgerRows(partition: "shared" | "private", ledger: string): StoreRecor
 }
 
 function seedPreference(slug: string, extra: Record<string, unknown> = {}): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-30T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-    confidence: "high",
-    ...extra,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-30T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+      confidence: "high",
+      ...extra,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** The Brain log events dual-written to one partition. */
@@ -139,13 +144,17 @@ describe("idempotency receipts", () => {
 
   test("evidence on a private preference keeps its receipt out of shared", () => {
     seedPreference("hush", { visibility: ["private"] });
-    appendApplyEvidence(vault, {
-      pref_id: "pref-hush",
-      artifact: "[[some-note]]",
-      result: "applied",
-      agent: "claude",
-      idempotency_key: "k-evidence",
-    });
+    appendApplyEvidence(
+      vault,
+      {
+        pref_id: "pref-hush",
+        artifact: "[[some-note]]",
+        result: "applied",
+        agent: "claude",
+        idempotency_key: "k-evidence",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(ledgerRows("shared", "idempotency")).toEqual([]);
     expect(ledgerRows("private", "idempotency").length).toBe(1);
   });
@@ -153,8 +162,14 @@ describe("idempotency receipts", () => {
   test("a batch receipt carries the batch's privacy verdict", () => {
     seedPreference("hush", { visibility: ["private"] });
     seedPreference("open");
-    applyWriteBatch(vault, [evidence("pref-hush")], { requestId: "batch-hush" });
-    applyWriteBatch(vault, [evidence("pref-open")], { requestId: "batch-open" });
+    applyWriteBatch(vault, [evidence("pref-hush")], {
+      platformDirsEnv: processDirsEnv(),
+      requestId: "batch-hush",
+    });
+    applyWriteBatch(vault, [evidence("pref-open")], {
+      platformDirsEnv: processDirsEnv(),
+      requestId: "batch-open",
+    });
     expect(receiptKeys("shared")).toEqual(["batch-open"]);
     expect(receiptKeys("private")).toEqual(["batch-hush"]);
   });
@@ -171,6 +186,7 @@ describe("idempotency receipts", () => {
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = machineConfig;
     seedPreference("hush", { visibility: ["private"] });
     applyWriteBatch(vault, [evidence("pref-hush")], {
+      platformDirsEnv: processDirsEnv(),
       requestId: "batch-hush",
       configPath: batchConfig,
     });
@@ -181,6 +197,7 @@ describe("idempotency receipts", () => {
   test("a log line naming a bare private preference id keeps its batch receipt out of shared", () => {
     seedPreference("hush", { visibility: ["private"] });
     applyWriteBatch(vault, [{ kind: "append_log_line", input: { text: "pref-hush" } }], {
+      platformDirsEnv: processDirsEnv(),
       requestId: "batch-log",
     });
     // The log writer routes the event to private; the receipt follows it.
@@ -206,7 +223,7 @@ describe("idempotency receipts", () => {
           },
         },
       ],
-      { requestId: "batch-secret-artifact" },
+      { platformDirsEnv: processDirsEnv(), requestId: "batch-secret-artifact" },
     );
     expect(logEvents("shared")).toEqual([]);
     expect(logEvents("private").length).toBe(1);
@@ -216,13 +233,17 @@ describe("idempotency receipts", () => {
 
   test("an opaque key or hash that looks like a reference does not make a receipt private", () => {
     seedPreference("open");
-    appendApplyEvidence(vault, {
-      pref_id: "pref-open",
-      artifact: "[[some-note]]",
-      result: "applied",
-      agent: "claude",
-      idempotency_key: "pref-unused",
-    });
+    appendApplyEvidence(
+      vault,
+      {
+        pref_id: "pref-open",
+        artifact: "[[some-note]]",
+        result: "applied",
+        agent: "claude",
+        idempotency_key: "pref-unused",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     applyWriteBatch(
       vault,
       [
@@ -231,7 +252,7 @@ describe("idempotency receipts", () => {
           input: { pref_id: "pref-open", artifact: "[[x]]", result: "violated", agent: "claude" },
         },
       ],
-      { requestId: "ret-unused" },
+      { platformDirsEnv: processDirsEnv(), requestId: "ret-unused" },
     );
     expect(receiptKeys("shared")).toEqual(["pref-unused", "ret-unused"]);
     expect(ledgerRows("private", "idempotency")).toEqual([]);

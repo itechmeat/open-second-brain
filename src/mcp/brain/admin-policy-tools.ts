@@ -132,6 +132,7 @@ export function toolBrainLabels(
       resolveAgentName(ctx.configPath ?? undefined);
     return {
       ...assignNoteLabel(ctx.vault, path, {
+        platformDirsEnv: processDirsEnv(),
         dimension,
         value,
         pack,

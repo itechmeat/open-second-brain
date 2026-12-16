@@ -44,6 +44,7 @@
  * what the destructive-site census reads.
  */
 
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -308,6 +309,8 @@ export interface PlanNoteRevertOptions {
 
 /** How an apply attributes the `revert` writes it records. */
 export interface ApplyNoteRevertOptions extends Omit<PlanNoteRevertOptions, "withholdsPrivate"> {
+  /** Platform directories of the host, for the writing agent read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Caller-asserted identity; defaults to the resolved agent name. */
   readonly agent?: string;
   /** Config file that names the writing agent, threaded to the record. */
@@ -624,8 +627,10 @@ function recordedRow(target: string, receipt: NoteWriteReceipt): NoteRevertRecor
 /**
  * Apply a plan the caller has already read, identified by its digest.
  *
- * Order is the contract. The vault-identity guard runs FIRST, so a
- * frozen vault refuses a revert by name before anything is read; then
+ * Order is the contract. A missing host input is refused first, before
+ * the vault guard can settle device-local state. The vault-identity guard
+ * runs next, so a frozen vault refuses a revert by name before anything
+ * is read; then
  * the plan is rebuilt from scratch and compared to the digest, so a
  * vault that moved under the operator is refused before any byte; and
  * only then does the destructive gate take the one recovery point the
@@ -636,8 +641,10 @@ export function applyNoteRevert(
   selector: NoteRevertSelector,
   digest: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: ApplyNoteRevertOptions = {},
+  opts: ApplyNoteRevertOptions,
 ): NoteRevertApplyResult {
+  // Before the vault guard, which may settle device-local state.
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "applyNoteRevert");
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note revert");
@@ -679,6 +686,7 @@ export function applyNoteRevert(
           before: before === null ? null : { bytes: before },
           after: after === null ? null : { bytes: after },
           timestamp,
+          platformDirsEnv: opts.platformDirsEnv,
           ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
           ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
         }),

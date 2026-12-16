@@ -16,6 +16,7 @@
  *    `dream-launched-agent`). An approval is marked as planning marks one
  *    whose wording waits, so the wording item is offered at once.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import {
   claimDreamOwner,
   claimSettled,
@@ -149,5 +150,5 @@ export function dreamAnswered(
   decide: (item: TakenItem) => Record<string, unknown> | null = approveTopics,
 ): ReturnType<typeof dream> {
   answerClosedQuestions(store, decide);
-  return dream(vault);
+  return dream(vault, { platformDirsEnv: processDirsEnv() });
 }

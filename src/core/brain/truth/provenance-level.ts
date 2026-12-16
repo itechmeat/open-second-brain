@@ -34,3 +34,12 @@ export function asProvenanceLevel(value: unknown): ProvenanceLevel | null {
   }
   return null;
 }
+
+/**
+ * Trust rank: the position of the level in {@link PROVENANCE_LEVELS}. Lower is
+ * more trusted (`stated` = 0). Recall sorts ascending by this rank so that an
+ * operator-stated rule outranks a machine-inferred one.
+ */
+export function provenanceTrustRank(level: ProvenanceLevel): number {
+  return PROVENANCE_LEVELS.indexOf(level);
+}

@@ -13,6 +13,7 @@
  *    shared the old slug does not.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -95,6 +96,7 @@ const REWRITE_LANES: readonly RewriteLane[] = [
           agent: "claude",
           now,
           ...(readable ? { readable } : {}),
+          platformDirsEnv: processDirsEnv(),
         },
       );
       return { path: res.summaryPath, created: res.created };

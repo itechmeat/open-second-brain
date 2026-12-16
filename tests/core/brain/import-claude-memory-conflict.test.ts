@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,7 +30,13 @@ describe("CONFLICT path", () => {
     );
 
     expect(() =>
-      importClaudeMemory({ vault, memoryDir: mem, mode: "apply", allowArbitraryMemoryPath: true }),
+      importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        memoryDir: mem,
+        mode: "apply",
+        allowArbitraryMemoryPath: true,
+      }),
     ).toThrow(ConflictsError);
 
     rmSync(vault, { recursive: true });
@@ -52,6 +59,7 @@ describe("CONFLICT path", () => {
       "utf8",
     );
     const res = importClaudeMemory({
+      platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: mem,
       mode: "dry-run",

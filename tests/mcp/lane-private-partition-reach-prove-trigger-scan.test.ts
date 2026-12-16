@@ -10,6 +10,7 @@
  * call through a local server on a twin store is the control.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -77,7 +78,7 @@ function seed(e: LaneEnv): string {
       violated_count: 0,
       last_evidence_at: "2020-01-02T00:00:00Z",
     },
-    { overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true },
   );
   const { created } = createTriggers(
     e.vault,

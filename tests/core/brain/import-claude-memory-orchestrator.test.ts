@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,6 +48,7 @@ describe("importClaudeMemory", () => {
     const mem = setupMemory();
     try {
       const res = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "dry-run",
@@ -66,6 +68,7 @@ describe("importClaudeMemory", () => {
     const mem = setupMemory();
     try {
       const res = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "apply",
@@ -92,9 +95,16 @@ describe("importClaudeMemory", () => {
     const vault = setupVault();
     const mem = setupMemory();
     try {
-      importClaudeMemory({ vault, memoryDir: mem, mode: "apply", allowArbitraryMemoryPath: true });
+      importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        memoryDir: mem,
+        mode: "apply",
+        allowArbitraryMemoryPath: true,
+      });
       const before = readFileSync(join(vault, "Brain", "preferences", "pref-rule-a.md"), "utf8");
       const res2 = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "apply",
@@ -146,6 +156,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
     const mem = setupMemory();
     try {
       const morning = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "dry-run",
@@ -153,6 +164,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         now: new Date("2026-05-18T10:00:00Z"),
       });
       const later = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "dry-run",
@@ -174,12 +186,14 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
     const mem = setupMemory();
     try {
       const dry = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
       });
       const res = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "apply",
@@ -204,6 +218,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
     const mem = setupMemory();
     try {
       const dry = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "dry-run",
@@ -217,6 +232,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
       let refusal: ApprovalDigestError | null = null;
       try {
         importClaudeMemory({
+          platformDirsEnv: processDirsEnv(),
           vault,
           memoryDir: mem,
           mode: "apply",
@@ -248,12 +264,14 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
     const legacy = { vault: setupVault() };
     try {
       const dry = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault: approved.vault,
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
       });
       importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault: approved.vault,
         memoryDir: mem,
         mode: "apply",
@@ -262,6 +280,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         now: new Date("2026-05-18T10:00:00Z"),
       });
       importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault: legacy.vault,
         memoryDir: mem,
         mode: "apply",
@@ -293,6 +312,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
     const mem = setupMemory();
     try {
       const dry = importClaudeMemory({
+        platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
         mode: "dry-run",
@@ -308,6 +328,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
       let refusal: ApprovalDigestError | null = null;
       try {
         importClaudeMemory({
+          platformDirsEnv: processDirsEnv(),
           vault,
           memoryDir: mem,
           mode: "apply",

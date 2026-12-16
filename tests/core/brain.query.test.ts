@@ -10,6 +10,7 @@
  * Each test creates a fresh tmpdir so cleanup is hermetic.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,7 +66,7 @@ function basePref(slug: string) {
 
 describe("queryByPreference", () => {
   test("returns the preference and its applied-evidence trail in chronological order", () => {
-    writePreference(tmp, basePref("alpha"));
+    writePreference(tmp, basePref("alpha"), { platformDirsEnv: processDirsEnv() });
     // Three apply-evidence entries on different days; the function
     // sorts by timestamp ascending regardless of write order.
     appendLogEvent(tmp, {
@@ -110,7 +111,7 @@ describe("queryByPreference", () => {
   });
 
   test("retired preferences are reachable by their `pref-` id (fallback) and by `ret-` id", () => {
-    const written = writePreference(tmp, basePref("beta"));
+    const written = writePreference(tmp, basePref("beta"), { platformDirsEnv: processDirsEnv() });
     appendLogEvent(tmp, {
       timestamp: "2026-05-14T10:00:00Z",
       eventType: "apply-evidence",
@@ -157,7 +158,7 @@ describe("queryByPreference", () => {
   });
 
   test("preference without any applied evidence still resolves with empty `evidence` array", () => {
-    writePreference(tmp, basePref("gamma"));
+    writePreference(tmp, basePref("gamma"), { platformDirsEnv: processDirsEnv() });
     const res = queryByPreference(tmp, "pref-gamma");
     expect(res.preference.id).toBe("pref-gamma");
     expect(res.evidence).toEqual([]);
@@ -167,26 +168,34 @@ describe("queryByPreference", () => {
 describe("queryByRuleTopic", () => {
   test("collects active and processed signals plus the active preference", () => {
     // Two signals — one active, one already processed.
-    writeSignal(tmp, {
-      topic: "no-internal-abbrev",
-      signal: "negative",
-      agent: "claude",
-      principle: "expand abbreviations",
-      created_at: "2026-05-13T10:00:00Z",
-      date: "2026-05-13",
-      slug: "no-internal-abbrev",
-    });
+    writeSignal(
+      tmp,
+      {
+        topic: "no-internal-abbrev",
+        signal: "negative",
+        agent: "claude",
+        principle: "expand abbreviations",
+        created_at: "2026-05-13T10:00:00Z",
+        date: "2026-05-13",
+        slug: "no-internal-abbrev",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // Write a "processed" signal directly under inbox/processed/.
     const dirs = brainDirs(tmp);
-    writeSignal(tmp, {
-      topic: "no-internal-abbrev",
-      signal: "negative",
-      agent: "claude",
-      principle: "expand abbreviations",
-      created_at: "2026-05-14T10:00:00Z",
-      date: "2026-05-14",
-      slug: "no-internal-abbrev",
-    });
+    writeSignal(
+      tmp,
+      {
+        topic: "no-internal-abbrev",
+        signal: "negative",
+        agent: "claude",
+        principle: "expand abbreviations",
+        created_at: "2026-05-14T10:00:00Z",
+        date: "2026-05-14",
+        slug: "no-internal-abbrev",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     // Move the second one to processed/ to simulate dream's effect.
     const { renameSync } = require("node:fs") as typeof import("node:fs");
     renameSync(
@@ -194,7 +203,7 @@ describe("queryByRuleTopic", () => {
       join(dirs.processed, "sig-2026-05-14-no-internal-abbrev.md"),
     );
 
-    writePreference(tmp, basePref("no-internal-abbrev"));
+    writePreference(tmp, basePref("no-internal-abbrev"), { platformDirsEnv: processDirsEnv() });
     appendLogEvent(tmp, {
       timestamp: "2026-05-14T11:00:00Z",
       eventType: "promote",
@@ -223,7 +232,7 @@ describe("queryByRuleTopic", () => {
   });
 
   test("falls back to retired preference when no active one exists for the topic", () => {
-    const written = writePreference(tmp, basePref("orphan"));
+    const written = writePreference(tmp, basePref("orphan"), { platformDirsEnv: processDirsEnv() });
     moveToRetired(tmp, written.path, "rebutted", {
       now: new Date("2026-08-12T05:00:00Z"),
       retired_by: "[[Brain/log/2026-08-12]]",
@@ -239,9 +248,21 @@ describe("queryByRuleTopic", () => {
     // return the same one every call regardless of readdir order, so
     // tooling that pins on the result stays stable. We pick the
     // lexicographically-smallest filename as the canonical winner.
-    writePreference(tmp, { ...basePref("zebra"), slug: "zebra", topic: "shared-topic" });
-    writePreference(tmp, { ...basePref("alpha"), slug: "alpha", topic: "shared-topic" });
-    writePreference(tmp, { ...basePref("middle"), slug: "middle", topic: "shared-topic" });
+    writePreference(
+      tmp,
+      { ...basePref("zebra"), slug: "zebra", topic: "shared-topic" },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      tmp,
+      { ...basePref("alpha"), slug: "alpha", topic: "shared-topic" },
+      { platformDirsEnv: processDirsEnv() },
+    );
+    writePreference(
+      tmp,
+      { ...basePref("middle"), slug: "middle", topic: "shared-topic" },
+      { platformDirsEnv: processDirsEnv() },
+    );
 
     const r1 = queryByRuleTopic(tmp, "shared-topic");
     const r2 = queryByRuleTopic(tmp, "shared-topic");

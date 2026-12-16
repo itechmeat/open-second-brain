@@ -18,6 +18,7 @@
  * marker at local reach would be a clean sweep over an empty fixture.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,15 +90,19 @@ beforeEach(async () => {
     [`${SHARED_TOPIC}-open`, false],
     [`${MARKER}-sig`, true],
   ] as ReadonlyArray<readonly [string, boolean]>) {
-    const res = writeSignal(vault, {
-      topic: SHARED_TOPIC,
-      signal: "positive",
-      agent: "tester",
-      principle: `principle for ${slug}`,
-      created_at: "2026-05-01T00:00:00Z",
-      date: "2026-05-01",
-      slug,
-    });
+    const res = writeSignal(
+      vault,
+      {
+        topic: SHARED_TOPIC,
+        signal: "positive",
+        agent: "tester",
+        principle: `principle for ${slug}`,
+        created_at: "2026-05-01T00:00:00Z",
+        date: "2026-05-01",
+        slug,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     if (reserved) reserveFile(res.path);
   }
   // A vault page for the chunk-id half, and an ordinary one beside it so
@@ -111,16 +116,20 @@ beforeEach(async () => {
 });
 
 function makePref(slug: string, topic?: string): void {
-  writePreference(vault, {
-    slug,
-    topic: topic ?? slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
-    confirmed_at: "2026-05-02T00:00:00Z",
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: topic ?? slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
+      confirmed_at: "2026-05-02T00:00:00Z",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** Add the reserved token to an existing preference's frontmatter. */

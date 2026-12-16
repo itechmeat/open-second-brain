@@ -174,6 +174,7 @@ describe("the batch import", () => {
       agent: "tester",
       now: NOW,
       format: "claude",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.boundary_decision).toBe("ignore");
     expect(result.turns_scanned).toBe(0);
@@ -191,6 +192,7 @@ describe("the batch import", () => {
       agent: "tester",
       now: NOW,
       format: "claude",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.boundary_decision).toBe("capture");
     expect(result.facts_extracted).toBe(1);

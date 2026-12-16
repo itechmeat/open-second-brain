@@ -66,15 +66,19 @@ function start(m: VaultMachine): ReturnType<typeof runAutoStoreMigration> {
 
 function capture(m: VaultMachine, slug: string): void {
   m.use();
-  writeSignal(m.vault, {
-    topic: slug,
-    signal: "positive",
-    agent: "@t",
-    principle: `Written on ${m.name}: ${slug}`,
-    created_at: "2026-11-24T10:00:00Z",
-    date: "2026-11-24",
-    slug,
-  });
+  writeSignal(
+    m.vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "@t",
+      principle: `Written on ${m.name}: ${slug}`,
+      created_at: "2026-11-24T10:00:00Z",
+      date: "2026-11-24",
+      slug,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 /** What both machines must agree on: every record id, and the signals fold. */

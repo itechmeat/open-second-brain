@@ -6,6 +6,7 @@
  * result and that the source CRUD lifecycle works end to end through it.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,7 +52,10 @@ describe("createBrain", () => {
     const graph = brain.exportGraph();
     const dest = mkdtempSync(join(tmpdir(), "o2b-sdk-dest-"));
     try {
-      const result = createBrain(dest).importGraph(graph, { mode: "skip" });
+      const result = createBrain(dest).importGraph(graph, {
+        platformDirsEnv: processDirsEnv(),
+        mode: "skip",
+      });
       expect(result.created).toContain("Note.md");
     } finally {
       rmSync(dest, { recursive: true, force: true });
@@ -78,6 +82,7 @@ describe("createBrain", () => {
       },
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
         agent: "claude",
         now: new Date("2026-01-01T00:00:00Z"),
       },
@@ -98,6 +103,7 @@ describe("createBrain", () => {
   test("createNote writes a vault note through the façade", () => {
     const res = createBrain(vault).createNote({
       path: "Notes/Sdk.md",
+      platformDirsEnv: processDirsEnv(),
       frontmatter: { title: "Sdk" },
       content: "via sdk",
     });

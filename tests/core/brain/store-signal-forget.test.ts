@@ -5,6 +5,7 @@
  * shared capture whose later records went to `private`. Parsing one: a
  * migrated record's page body reads as the page.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -44,15 +45,19 @@ test("a shared capture with a private later record is forgotten in both partitio
     agent: "o2b",
     body: { authority: "human", vault_id: null, device: "dev-a" },
   });
-  const { id } = writeSignal(env.vault, {
-    topic: "forget-me",
-    signal: "positive",
-    agent: "claude",
-    principle: "Principle of forget-me",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "forget-me",
-  });
+  const { id } = writeSignal(
+    env.vault,
+    {
+      topic: "forget-me",
+      signal: "positive",
+      agent: "claude",
+      principle: "Principle of forget-me",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "forget-me",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   appendRecord(store, {
     partition: "private",
     stream: "events",
@@ -79,15 +84,19 @@ test("a removal while a shard of the signal is gone since this machine read it r
     agent: "o2b",
     body: { authority: "human", vault_id: null, device: "dev-a" },
   });
-  const { id } = writeSignal(env.vault, {
-    topic: "forget-me",
-    signal: "positive",
-    agent: "claude",
-    principle: "Principle of forget-me",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "forget-me",
-  });
+  const { id } = writeSignal(
+    env.vault,
+    {
+      topic: "forget-me",
+      signal: "positive",
+      agent: "claude",
+      principle: "Principle of forget-me",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "forget-me",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const peer = appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
     partition: "private",
     stream: "events",
@@ -126,15 +135,19 @@ test("a removal whose shared tombstone failed is finished by a retry", () => {
     agent: "o2b",
     body: { authority: "human", vault_id: null, device: "dev-a" },
   });
-  const { id } = writeSignal(env.vault, {
-    topic: "forget-me",
-    signal: "positive",
-    agent: "claude",
-    principle: "Principle of forget-me",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "forget-me",
-  });
+  const { id } = writeSignal(
+    env.vault,
+    {
+      topic: "forget-me",
+      signal: "positive",
+      agent: "claude",
+      principle: "Principle of forget-me",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "forget-me",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   // The private tombstone landed, the shared one did not: this machine
   // folds the signal as forgotten, a machine holding only shared does not.
   appendRecord(store, {
@@ -180,16 +193,20 @@ test("a captured quote that starts with a Raw heading reads back as written", ()
     body: { authority: "human", vault_id: null, device: "dev-a" },
   });
   const quote = "## Raw\n\npasted markdown that opens with a heading";
-  const { id } = writeSignal(env.vault, {
-    topic: "pasted",
-    signal: "positive",
-    agent: "claude",
-    principle: "Principle of pasted",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "pasted",
-    raw: quote,
-  });
+  const { id } = writeSignal(
+    env.vault,
+    {
+      topic: "pasted",
+      signal: "positive",
+      agent: "claude",
+      principle: "Principle of pasted",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "pasted",
+      raw: quote,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const page = storeMemoryPage(env.vault, id)!;
   expect(page.body).toBe(`## Raw\n\n${quote}\n`);
 });

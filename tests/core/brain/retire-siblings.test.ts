@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -180,7 +181,7 @@ describe("dream retire_siblings", () => {
     appendApplyEvidence(
       vault,
       { pref_id: "pref-old", artifact: "[[AA-artifact]]", result: "outdated", agent: "test-agent" },
-      { now: new Date("2026-06-09T12:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-09T12:00:00Z") },
     );
   });
 
@@ -192,20 +193,24 @@ describe("dream retire_siblings", () => {
   });
 
   function seedPreference(slug: string, topic: string, principle: string): void {
-    writePreference(vault, {
-      slug,
-      topic,
-      principle,
-      created_at: "2026-06-01T00:00:00Z",
-      confirmed_at: "2026-06-02T00:00:00Z",
-      unconfirmed_until: "2026-06-15T00:00:00Z",
-      status: "confirmed",
-      evidenced_by: ["[[sig-1]]"],
-      applied_count: 1,
-      violated_count: 0,
-      last_evidence_at: "2026-06-02T00:00:00Z",
-      confidence: "low",
-    });
+    writePreference(
+      vault,
+      {
+        slug,
+        topic,
+        principle,
+        created_at: "2026-06-01T00:00:00Z",
+        confirmed_at: "2026-06-02T00:00:00Z",
+        unconfirmed_until: "2026-06-15T00:00:00Z",
+        status: "confirmed",
+        evidenced_by: ["[[sig-1]]"],
+        applied_count: 1,
+        violated_count: 0,
+        last_evidence_at: "2026-06-02T00:00:00Z",
+        confidence: "low",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   const EXPECTED: RetireSibling[] = [
@@ -215,19 +220,23 @@ describe("dream retire_siblings", () => {
   test("with the key on, the dry run and the real run report the same siblings", () => {
     process.env[FLAG_ENV] = "1";
     const before = digestVaultTree(vault);
-    const preview = dream(vault, { dryRun: true, now: NOW });
+    const preview = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true, now: NOW });
     expect(digestVaultTree(vault)).toBe(before);
     expect(preview.retired).toEqual([{ id: "ret-old", reason: "superseded-by-context" }]);
     expect(preview.retire_siblings).toEqual(EXPECTED);
-    const real = dream(vault, { now: NOW });
+    const real = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
     expect(real.retire_siblings).toEqual(EXPECTED);
   });
 
   test("with the key off, the field is absent and the summary is otherwise unchanged", () => {
-    const off = dream(vault, { dryRun: true, now: NOW });
+    const off = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true, now: NOW });
     expect("retire_siblings" in off).toBe(false);
     process.env[FLAG_ENV] = "1";
-    const { retire_siblings: _siblings, ...on } = dream(vault, { dryRun: true, now: NOW });
+    const { retire_siblings: _siblings, ...on } = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+      now: NOW,
+    });
     expect(JSON.stringify(on)).toBe(JSON.stringify(off));
   });
 
@@ -239,10 +248,10 @@ describe("dream retire_siblings", () => {
       "confirmed_evidence_min_threshold: 50",
     );
     writeFileSync(yamlPath, yaml);
-    const preview = dream(vault, { dryRun: true, now: NOW });
+    const preview = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true, now: NOW });
     expect(preview.retired).toEqual([{ id: "ret-old", reason: "superseded-by-context" }]);
     expect("retire_siblings" in preview).toBe(false);
-    const real = dream(vault, { now: NOW });
+    const real = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
     expect(real.gated_retires.map((g) => g.pref_id)).toEqual(["pref-old"]);
     expect("retire_siblings" in real).toBe(false);
   });

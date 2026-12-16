@@ -31,7 +31,7 @@ import { readTopicQuestionState } from "./decide-operations.ts";
 import { withBackgroundLockWait } from "../store/local-lock.ts";
 import { produceTopicQuestions } from "./decide-produce.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { BoardHost, PlatformDirsEnv } from "../paths/index.ts";
 
 /** The model budget of a live pass when `dream.model_budget_ms` is unset. */
 export const DREAM_MODEL_BUDGET_MS = 20_000;
@@ -39,6 +39,8 @@ export const DREAM_MODEL_BUDGET_MS = 20_000;
 export interface PrepareClosedQuestionsOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The board's host operations the queue serves a `board-candidates` item with. */
+  readonly boardHost: BoardHost;
   /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
   readonly o2bCommand: () => ReadonlyArray<string>;
   /** The machine config naming the store (absent: the process's own). */
@@ -117,6 +119,7 @@ export async function prepareClosedQuestions(
       vault,
       writer: options.agent ?? resolveAgentName(options.configPath),
       ...configOpt,
+      boardHost: options.boardHost,
     });
     const at = options.runAt?.getTime() ?? clock();
     const state = readTopicQuestionState(gate.store, at);

@@ -9,6 +9,7 @@
  * `CHMOD_CANNOT_DENY` (root reads through any mode bits, and Windows maps
  * `chmod` onto the read-only attribute).
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -41,6 +42,7 @@ async function importOf(path: string): Promise<unknown> {
       env: process.env,
       agent: "tester",
       now: new Date(),
+      platformDirsEnv: processDirsEnv(),
     });
   } catch (err) {
     return err;

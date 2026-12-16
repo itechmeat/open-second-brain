@@ -99,17 +99,27 @@ test("on a machine not yet switched the project rides the legacy day file and pa
   const a = fleet.machine("dev-a");
   a.use();
   const origin = { project: "release-tool", session: "s-42" };
-  appendBrainNote({ vault: a.vault, text: `${SUBJECT} legacy`, agent: "solo", origin });
-  writeSignal(a.vault, {
-    topic: "release-notes",
-    signal: "positive",
+  appendBrainNote({
+    platformDirsEnv: processDirsEnv(),
+    vault: a.vault,
+    text: `${SUBJECT} legacy`,
     agent: "solo",
-    principle: `${SUBJECT} as a page`,
-    created_at: "2026-11-10T08:00:00.000Z",
-    date: "2026-11-10",
-    slug: "release-notes",
     origin,
   });
+  writeSignal(
+    a.vault,
+    {
+      topic: "release-notes",
+      signal: "positive",
+      agent: "solo",
+      principle: `${SUBJECT} as a page`,
+      created_at: "2026-11-10T08:00:00.000Z",
+      date: "2026-11-10",
+      slug: "release-notes",
+      origin,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   recordDecision(a.vault, {
     title: "Ship order",
     chosen: `${SUBJECT} first`,

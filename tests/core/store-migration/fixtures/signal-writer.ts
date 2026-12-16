@@ -10,6 +10,7 @@
  *
  * argv: <vault> <name> <readyFile> <outFile>
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { appendFileSync, writeFileSync } from "node:fs";
 
 import { MigrationInProgressError } from "../../../../src/core/migration-gate.ts";
@@ -21,15 +22,19 @@ const deadline = Date.now() + 60_000;
 const pause = new Int32Array(new SharedArrayBuffer(4));
 for (let i = 0; Date.now() < deadline; i++) {
   try {
-    const result = writeSignal(vault, {
-      topic: `drain-${name}`,
-      signal: "positive",
-      agent: `@${name}`,
-      principle: `Write ${i} of ${name}`,
-      created_at: "2026-11-06T10:00:00Z",
-      date: "2026-11-06",
-      slug: `${name}-${i}`,
-    });
+    const result = writeSignal(
+      vault,
+      {
+        topic: `drain-${name}`,
+        signal: "positive",
+        agent: `@${name}`,
+        principle: `Write ${i} of ${name}`,
+        created_at: "2026-11-06T10:00:00Z",
+        date: "2026-11-06",
+        slug: `${name}-${i}`,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     emit({ ok: result.path });
     if (i === 0) writeFileSync(readyFile, "ready");
   } catch (error) {

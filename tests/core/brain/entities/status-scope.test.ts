@@ -13,6 +13,7 @@
  * `quarantine` is admitted by neither; `archived` by the second only.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,11 +105,18 @@ describe("registry reads honour the scope", () => {
       agent: "intake",
       now: NOW,
       untrustedOrigin: true,
+      platformDirsEnv: processDirsEnv(),
     });
   }
 
   test("a quarantined entity is absent from an unfiltered list and from lookup", () => {
-    upsertEntity(vault, { category: "concept", name: "Restaking", agent: "op", now: NOW });
+    upsertEntity(vault, {
+      category: "concept",
+      name: "Restaking",
+      agent: "op",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     quarantined("Scraped Claim");
 
     expect(listEntities(vault, { category: "concept" }).map((e) => e.name)).toEqual(["Restaking"]);
@@ -117,7 +125,13 @@ describe("registry reads honour the scope", () => {
   });
 
   test("an archived entity stays in an unfiltered list, exactly as before", () => {
-    upsertEntity(vault, { category: "concept", name: "Restaking", agent: "op", now: NOW });
+    upsertEntity(vault, {
+      category: "concept",
+      name: "Restaking",
+      agent: "op",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     archiveEntity(vault, { category: "concept", query: "Restaking" }, { now: NOW });
     const listed = listEntities(vault, { category: "concept" });
     expect(listed).toHaveLength(1);
@@ -140,7 +154,13 @@ describe("registry reads honour the scope", () => {
 
   test("a trusted mention does not promote a quarantined record on its own", () => {
     quarantined("Scraped Claim");
-    upsertEntity(vault, { category: "concept", name: "Scraped Claim", agent: "op", now: NOW });
+    upsertEntity(vault, {
+      category: "concept",
+      name: "Scraped Claim",
+      agent: "op",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const quarantinedRecords = listEntities(vault, { status: BRAIN_ENTITY_STATUS.quarantine });
     expect(quarantinedRecords).toHaveLength(1);
     // ...and the trusted write is not swallowed by it either. Until v1.43.0

@@ -6,6 +6,7 @@
  * or `Brain/inbox/**` with `readdirSync`, so each answered empty (or
  * removed nothing) once the rules lived in the store.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -65,9 +66,15 @@ const pref = (slug: string, over: Partial<WritePreferenceInput> = {}): WritePref
 
 test("page dedup finds duplicate preferences held in the store", () => {
   env = switchedEnv("o2b-page-dedup-store-");
-  writePreference(env.vault, pref("first", { principle: "Same rule" }));
-  writePreference(env.vault, pref("second", { principle: "Same rule" }));
-  writePreference(env.vault, pref("other", { principle: "Another rule" }));
+  writePreference(env.vault, pref("first", { principle: "Same rule" }), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  writePreference(env.vault, pref("second", { principle: "Same rule" }), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  writePreference(env.vault, pref("other", { principle: "Another rule" }), {
+    platformDirsEnv: processDirsEnv(),
+  });
 
   const report = findDuplicateCandidates(env.vault);
   expect(report.scanned).toBe(3);
@@ -79,12 +86,14 @@ test("page dedup finds duplicate preferences held in the store", () => {
 
 test("the semantics backfill plan reads retired and active rules from the store", () => {
   env = switchedEnv("o2b-semantics-store-");
-  const written = writePreference(env.vault, pref("old"));
+  const written = writePreference(env.vault, pref("old"), { platformDirsEnv: processDirsEnv() });
   moveToRetired(env.vault, written.path, BRAIN_RETIRED_REASON.rebutted, {
     now: new Date("2026-11-03T00:00:00Z"),
     retired_by: "[[Brain/log/2026-11-03]]",
   });
-  writePreference(env.vault, pref("new", { supersedes: "[[ret-old]]" }));
+  writePreference(env.vault, pref("new", { supersedes: "[[ret-old]]" }), {
+    platformDirsEnv: processDirsEnv(),
+  });
 
   const plan = planSemanticsBackfill(env.vault);
   expect(plan.proposals.map((p) => [p.source_id, p.target_id, p.value])).toEqual([
@@ -96,15 +105,19 @@ test("the semantics backfill plan reads retired and active rules from the store"
 test("the sources dashboard counts the store's signals", () => {
   env = switchedEnv("o2b-sources-store-");
   for (const slug of ["alpha", "beta"]) {
-    writeSignal(env.vault, {
-      topic: slug,
-      signal: "positive",
-      agent: "claude",
-      principle: `Principle of ${slug}`,
-      created_at: "2026-11-06T10:00:00Z",
-      date: "2026-11-06",
-      slug,
-    });
+    writeSignal(
+      env.vault,
+      {
+        topic: slug,
+        signal: "positive",
+        agent: "claude",
+        principle: `Principle of ${slug}`,
+        created_at: "2026-11-06T10:00:00Z",
+        date: "2026-11-06",
+        slug,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 
   const report = aggregateSources(env.vault);
@@ -127,7 +140,7 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
   const src = mkdtempSync(join(e.parent, "src-"));
   mkdirSync(brainDirs(src).preferences, { recursive: true });
   mkdirSync(brainDirs(src).log, { recursive: true });
-  writePreference(src, pref("team-rule", { topic: "team" }));
+  writePreference(src, pref("team-rule", { topic: "team" }), { platformDirsEnv: processDirsEnv() });
   expect(existsSync(preferencePath(src, "team-rule"))).toBe(true);
   const selected = selectKnowledgePack(src, ["topic:team"]);
   const packDir = join(e.parent, "pack");
@@ -144,7 +157,10 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
   rmSync(src, { recursive: true, force: true });
 
   const pack = readKnowledgePack(packDir);
-  const installed = installKnowledgePack(vault, pack, { now: new Date("2026-11-02T00:00:00Z") });
+  const installed = installKnowledgePack(vault, pack, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-11-02T00:00:00Z"),
+  });
   expect(installed.preferences.installed).toEqual(["pref-team-rule"]);
   expect(loadPreference(vault, "team-rule")).not.toBeNull();
 
@@ -156,8 +172,10 @@ test("knowledge packs: owner block, list, conflicts and uninstall read the store
   const { vault } = env;
 
   // An owner-scoped rule of the switched vault is never packed.
-  writePreference(vault, pref("owned", { topic: "secret", owner: "agent:someone" }));
-  writePreference(vault, pref("plain", { topic: "secret" }));
+  writePreference(vault, pref("owned", { topic: "secret", owner: "agent:someone" }), {
+    platformDirsEnv: processDirsEnv(),
+  });
+  writePreference(vault, pref("plain", { topic: "secret" }), { platformDirsEnv: processDirsEnv() });
   const owned = selectKnowledgePack(vault, ["topic:secret"], {});
   expect(owned.blocked).toEqual([{ kind: "preference", id: "pref-owned", reason: "owner" }]);
   expect(owned.preferences.map((p) => p.id)).toEqual(["pref-plain"]);

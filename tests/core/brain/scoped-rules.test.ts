@@ -6,6 +6,7 @@
  * name carries no Latin character still keys; no language is enumerated.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -206,10 +207,14 @@ function vaultMarkers(vault: string): string[] {
 
 /** The rules read for project `x` whose file is `length` characters, at the default cap. */
 function projectRuleOf(length: number): ReturnType<typeof readScopedRules> {
-  return readScopedRules(vaultWith({ "project/x": "a".repeat(length) }), {
-    ...NO_SCOPE,
-    project: "x",
-  });
+  return readScopedRules(
+    vaultWith({ "project/x": "a".repeat(length) }),
+    {
+      ...NO_SCOPE,
+      project: "x",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("readScopedRules", () => {
@@ -218,7 +223,11 @@ describe("readScopedRules", () => {
       "project/x": "zzprojectxzz rule\n",
       "project/y": "zzprojectyzz rule",
     });
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "x" });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "x" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(rules.text.startsWith(SCOPED_RULES_HEADER)).toBe(true);
     expect(rules.text).toContain("### Project: x");
     expect(rules.text).toContain("zzprojectxzz rule");
@@ -236,14 +245,20 @@ describe("readScopedRules", () => {
       "harness/codex": "rule",
       "host/aaaa0001": "rule",
     });
-    const rules = readScopedRules(vault, NO_SCOPE);
+    const rules = readScopedRules(vault, NO_SCOPE, { platformDirsEnv: processDirsEnv() });
     expect(rules.text).toBe("");
     expect(rules.files).toEqual([]);
   });
 
   test("an absent or empty file is absence", () => {
     const vault = vaultWith({ "project/x": "  \n\n" });
-    expect(readScopedRules(vault, { ...NO_SCOPE, project: "x", host: "aaaa0001" }).text).toBe("");
+    expect(
+      readScopedRules(
+        vault,
+        { ...NO_SCOPE, project: "x", host: "aaaa0001" },
+        { platformDirsEnv: processDirsEnv() },
+      ).text,
+    ).toBe("");
   });
 
   test("all three axes render in project, harness, host order", () => {
@@ -252,7 +267,11 @@ describe("readScopedRules", () => {
       "harness/codex": "zzh",
       "host/aaaa0001": "zzd",
     });
-    const rules = readScopedRules(vault, { project: "x", harness: "codex", host: "aaaa0001" });
+    const rules = readScopedRules(
+      vault,
+      { project: "x", harness: "codex", host: "aaaa0001" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const at = (needle: string): number => rules.text.indexOf(needle);
     expect(at("### Project: x")).toBeLessThan(at("### Harness: codex"));
     expect(at("### Harness: codex")).toBeLessThan(at("### Host: aaaa0001"));
@@ -266,7 +285,7 @@ describe("readScopedRules", () => {
     const rules = readScopedRules(
       vault,
       { project: "x", harness: "codex", host: "aaaa0001" },
-      { maxChars: 200 },
+      { platformDirsEnv: processDirsEnv(), maxChars: 200 },
     );
     expect(rules.text).toContain("### Project: x");
     expect(rules.text).toContain("### Harness: codex");
@@ -284,7 +303,11 @@ describe("readScopedRules", () => {
   test("a file trimmed by the cap is marked truncated", () => {
     const body = Array.from({ length: 40 }, (_, i) => `line ${i} of the project rules`).join("\n");
     const vault = vaultWith({ "project/x": body });
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "x" }, { maxChars: 200 });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "x" },
+      { platformDirsEnv: processDirsEnv(), maxChars: 200 },
+    );
     expect(rules.files).toEqual([
       { axis: "project", key: "x", path: "Brain/standing-rules/project/x.md", truncated: true },
     ]);
@@ -295,7 +318,11 @@ describe("readScopedRules", () => {
     const vault = vaultWith({});
     // A directory in the file's place fails the read on every platform.
     mkdirSync(brainScopedRulePath(vault, "project", "x"), { recursive: true });
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "x" });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "x" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(rules.text).toContain(
       "UNAVAILABLE: Brain/standing-rules/project/x.md could not be read (EISDIR).",
     );
@@ -307,7 +334,10 @@ describe("readScopedRules", () => {
 
   test("an unreadable device id with a host file appends the host notice", () => {
     const vault = vaultWith({ "host/bbbb0002": "zzhostzz" });
-    const alone = readScopedRules(vault, NO_SCOPE, { hostUnreadable: true });
+    const alone = readScopedRules(vault, NO_SCOPE, {
+      platformDirsEnv: processDirsEnv(),
+      hostUnreadable: true,
+    });
     expect(alone.text).toBe(`${SCOPED_RULES_HEADER}\n\n${SCOPED_RULES_HOST_UNREADABLE_NOTICE}`);
     expect(alone.files).toEqual([]);
 
@@ -315,7 +345,7 @@ describe("readScopedRules", () => {
     const both = readScopedRules(
       withProject,
       { ...NO_SCOPE, project: "x" },
-      { hostUnreadable: true },
+      { platformDirsEnv: processDirsEnv(), hostUnreadable: true },
     );
     expect(both.text.endsWith(`\n\n${SCOPED_RULES_HOST_UNREADABLE_NOTICE}`)).toBe(true);
     expect(both.text).not.toContain("zzhostzz");
@@ -323,7 +353,10 @@ describe("readScopedRules", () => {
 
   test("an unreadable device id with no host file says nothing", () => {
     const vault = vaultWith({ "project/x": "zzp" });
-    const rules = readScopedRules(vault, NO_SCOPE, { hostUnreadable: true });
+    const rules = readScopedRules(vault, NO_SCOPE, {
+      platformDirsEnv: processDirsEnv(),
+      hostUnreadable: true,
+    });
     expect(rules.text).toBe("");
   });
 
@@ -332,14 +365,18 @@ describe("readScopedRules", () => {
     const rules = readScopedRules(
       vault,
       { project: "x", harness: null, host: "aaaa0001" },
-      { maxChars: 200, hostUnreadable: true },
+      { platformDirsEnv: processDirsEnv(), maxChars: 200, hostUnreadable: true },
     );
     for (const marker of vaultMarkers(vault)) expect(rules.text).not.toContain(marker);
   });
 
   test("a section whose body cannot fit is dropped whole, never left as a bare heading", () => {
     const vault = vaultWith({ "project/x": `zzp ${"x".repeat(5000)}` });
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "x" }, { maxChars: 200 });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "x" },
+      { platformDirsEnv: processDirsEnv(), maxChars: 200 },
+    );
     expect(rules.text).not.toContain("### Project: x");
     expect(rules.text).toContain("1 file(s) dropped");
     expect(rules.files).toEqual([
@@ -354,7 +391,11 @@ describe("readScopedRules", () => {
     const rules = readScopedRules(
       vault,
       { project: "x", harness: "codex", host: null },
-      { maxChars: SCOPED_RULES_MAX_CHARS_MAX, hostUnreadable: true },
+      {
+        platformDirsEnv: processDirsEnv(),
+        maxChars: SCOPED_RULES_MAX_CHARS_MAX,
+        hostUnreadable: true,
+      },
     );
     expect(rules.text.length).toBeLessThanOrEqual(
       SCOPED_RULES_HEADER.length + SCOPED_RULES_MAX_CHARS_MAX + SCOPED_RULES_NOTICE_RESERVE,
@@ -371,7 +412,11 @@ describe("readScopedRules", () => {
     const rules = readScopedRules(
       vault,
       { ...NO_SCOPE, project: "x" },
-      { maxChars: SCOPED_RULES_MAX_CHARS_DEFAULT, hostUnreadable: true },
+      {
+        platformDirsEnv: processDirsEnv(),
+        maxChars: SCOPED_RULES_MAX_CHARS_DEFAULT,
+        hostUnreadable: true,
+      },
     );
     expect(rules.files[0]?.truncated).toBe(true);
     expect(rules.text).toEndWith(SCOPED_RULES_HOST_UNREADABLE_NOTICE);
@@ -391,7 +436,11 @@ describe("readScopedRules", () => {
   test("a resolved value that spells a path never leaves its axis directory", () => {
     const vault = vaultWith({ "project/etc": "zzinsidezz" });
     writeFileSync(join(vault, "Brain", "etc.md"), "zzoutsidezz");
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "../../etc" });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "../../etc" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(rules.text).toContain("zzinsidezz");
     expect(rules.text).not.toContain("zzoutsidezz");
     expect(rules.files.map((file) => file.path)).toEqual(["Brain/standing-rules/project/etc.md"]);
@@ -408,7 +457,11 @@ describe("readScopedRules and a symlink leaving the vault", () => {
     writeFileSync(outside, "zzoutsidezz");
     mkdirSync(dirname(brainScopedRulePath(vault, "project", "x")), { recursive: true });
     symlinkSync(outside, brainScopedRulePath(vault, "project", "x"), "file");
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "x" });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "x" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(rules.text).toContain(ESCAPED);
     expect(rules.text).not.toContain("zzoutsidezz");
     for (const marker of vaultMarkers(vault)) expect(rules.text).not.toContain(marker);
@@ -420,7 +473,11 @@ describe("readScopedRules and a symlink leaving the vault", () => {
     writeFileSync(join(outside, "x.md"), "zzoutsidezz");
     mkdirSync(brainScopedRulesDir(vault), { recursive: true });
     symlinkSync(outside, join(brainScopedRulesDir(vault), "project"), "dir");
-    const rules = readScopedRules(vault, { ...NO_SCOPE, project: "x" });
+    const rules = readScopedRules(
+      vault,
+      { ...NO_SCOPE, project: "x" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(rules.text).toContain(ESCAPED);
     expect(rules.text).not.toContain("zzoutsidezz");
     for (const marker of vaultMarkers(vault)) expect(rules.text).not.toContain(marker);

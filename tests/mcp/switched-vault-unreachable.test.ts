@@ -41,17 +41,21 @@ afterEach(() => {
 function switchedMachine(prefix: string): { env: StoreEnv; server: MCPServer } {
   env = makeStoreEnv(prefix, { legacyTree: false });
   switchDevice(env.storeRoot);
-  writePreference(env.vault, {
-    slug: "otters-first",
-    topic: "otters-first",
-    principle: RULE,
-    created_at: "2026-11-01T00:00:00Z",
-    unconfirmed_until: "2026-11-02T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-11-02T00:00:00Z",
-    evidenced_by: ["[[sig-x]]"],
-    confidence_value: 0.9,
-  });
+  writePreference(
+    env.vault,
+    {
+      slug: "otters-first",
+      topic: "otters-first",
+      principle: RULE,
+      created_at: "2026-11-01T00:00:00Z",
+      unconfirmed_until: "2026-11-02T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-11-02T00:00:00Z",
+      evidenced_by: ["[[sig-x]]"],
+      confidence_value: 0.9,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
     { reach: "local" },
@@ -312,17 +316,21 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
     async () => {
       const { env: e, server } = switchedMachine(`o2b-mcp-switched-park-${shape}-`);
       for (let i = 0; i < 30; i += 1) {
-        writePreference(e.vault, {
-          slug: `otters-${i}`,
-          topic: `otters-${i}`,
-          principle: `Feed the otters of pool ${i} first. ${"Keep the otter pool clean. ".repeat(8)}`,
-          created_at: "2026-11-01T00:00:00Z",
-          unconfirmed_until: "2026-11-02T00:00:00Z",
-          status: "confirmed",
-          confirmed_at: "2026-11-02T00:00:00Z",
-          evidenced_by: ["[[sig-x]]"],
-          confidence_value: 0.9,
-        });
+        writePreference(
+          e.vault,
+          {
+            slug: `otters-${i}`,
+            topic: `otters-${i}`,
+            principle: `Feed the otters of pool ${i} first. ${"Keep the otter pool clean. ".repeat(8)}`,
+            created_at: "2026-11-01T00:00:00Z",
+            unconfirmed_until: "2026-11-02T00:00:00Z",
+            status: "confirmed",
+            confirmed_at: "2026-11-02T00:00:00Z",
+            evidenced_by: ["[[sig-x]]"],
+            confidence_value: 0.9,
+          },
+          { platformDirsEnv: processDirsEnv() },
+        );
       }
       cutOff(e.vault);
       const search = await call(server, "brain_search", { query: "otters", limit: 30 });
@@ -344,17 +352,21 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
 /** Thirty long confirmed preferences, so a search for them is parked past its preview budget. */
 function manyOtters(vault: string): void {
   for (let i = 0; i < 30; i += 1) {
-    writePreference(vault, {
-      slug: `otters-${i}`,
-      topic: `otters-${i}`,
-      principle: `Feed the otters of pool ${i} first. ${"Keep the otter pool clean. ".repeat(8)}`,
-      created_at: "2026-11-01T00:00:00Z",
-      unconfirmed_until: "2026-11-02T00:00:00Z",
-      status: "confirmed",
-      confirmed_at: "2026-11-02T00:00:00Z",
-      evidenced_by: ["[[sig-x]]"],
-      confidence_value: 0.9,
-    });
+    writePreference(
+      vault,
+      {
+        slug: `otters-${i}`,
+        topic: `otters-${i}`,
+        principle: `Feed the otters of pool ${i} first. ${"Keep the otter pool clean. ".repeat(8)}`,
+        created_at: "2026-11-01T00:00:00Z",
+        unconfirmed_until: "2026-11-02T00:00:00Z",
+        status: "confirmed",
+        confirmed_at: "2026-11-02T00:00:00Z",
+        evidenced_by: ["[[sig-x]]"],
+        confidence_value: 0.9,
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 }
 

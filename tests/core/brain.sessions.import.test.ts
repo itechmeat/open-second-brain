@@ -6,6 +6,7 @@
  * autodetect failure, and the dry-run mode.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -53,6 +54,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -63,6 +65,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     // The fixture has 1 marker AND 1 tool_use with the same NORMALISED
     // payload-but-different `principle` text. They are distinct
@@ -87,6 +90,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(1);
     expect(res.signals_deduped).toBe(1);
@@ -111,6 +115,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     // Only the feedback marker becomes a signal.
     expect(res.signals_created).toBe(1);
@@ -124,12 +129,14 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(first.signals_created).toBeGreaterThan(0);
     const second = await importSession(tmp, CLAUDE, {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(second.signals_created).toBe(0);
     expect(second.signals_deduped).toBe(first.signals_created);
@@ -144,6 +151,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBeGreaterThan(0);
 
@@ -170,6 +178,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       dryRun: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(0);
     const inbox = readdirSync(brainDirs(tmp).inbox).filter((n) => n.startsWith("sig-"));
@@ -184,6 +193,7 @@ describe("importSession", () => {
       recall: true,
       recallSessionId: "session-import-test",
       recallSummaryGroupSize: 2,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(res.recall_turns_imported).toBeGreaterThan(0);
@@ -206,6 +216,7 @@ describe("importSession", () => {
         depth: 1,
         source: "payload",
       },
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.recall_turns_imported).toBeGreaterThan(0);
     // Recall over the ROOT id reaches the child-segment turns.
@@ -228,6 +239,7 @@ describe("importSession", () => {
       agent: "test",
       recall: true,
       recallSessionId: "ledger-child",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.recall_turns_imported).toBeGreaterThan(0);
     const described = describeSessionRecall(tmp, { sessionId: "ledger-root" });
@@ -240,6 +252,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       filterRoles: ["user"],
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(res.signals_created).toBe(1);
@@ -253,6 +266,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       filterTextIncludes: "no-match-substring",
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(res.signals_created).toBe(0);
@@ -264,6 +278,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.format).toBe("codex");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -274,6 +289,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.format).toBe("hermes");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -284,6 +300,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.format).toBe("opencode");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -298,6 +315,7 @@ describe("importSession", () => {
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "test",
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (e) {
       caught = e;
@@ -319,6 +337,7 @@ describe("importSession", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.signals_created).toBe(0);
     expect(res.malformed).toBe(1);
@@ -334,6 +353,7 @@ describe("importSession", () => {
       env: process.env,
       agent: "test",
       format: "claude",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBe(0);
@@ -364,6 +384,7 @@ describe("importSessionPath (directory walk)", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.files.length).toBe(2);
     const created = result.files.reduce((s, r) => s + r.signals_created, 0);
@@ -385,6 +406,7 @@ describe("importSessionPath (directory walk)", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.files.length).toBe(1);
     expect(result.warnings.length).toBe(1);
@@ -414,6 +436,7 @@ describe("per-skill invocation telemetry", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     expect(res.skill_invocations).toBe(3);
 
@@ -434,6 +457,7 @@ describe("per-skill invocation telemetry", () => {
       env: process.env,
       agent: "test",
       dryRun: true,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(dry.skill_invocations).toBe(0);
     expect(deriveSkillUsage(tmp)).toEqual([]);
@@ -442,12 +466,14 @@ describe("per-skill invocation telemetry", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     // Re-importing the same session dedupes rather than double-counting.
     await importSession(tmp, fixture, {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     const usage = deriveSkillUsage(tmp);
     expect(usage.find((u) => u.skill === "release")!.invocationCount).toBe(2);
@@ -476,6 +502,7 @@ describe("import-session is untouched by the model-mining lane", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
+      platformDirsEnv: processDirsEnv(),
     });
     const files = inboxBytes();
     expect(files.length).toBeGreaterThan(0);
@@ -494,6 +521,7 @@ describe("import-session is untouched by the model-mining lane", () => {
       env: process.env,
       agent: "test",
       now,
+      platformDirsEnv: processDirsEnv(),
     });
     const before = inboxBytes();
     await importSession(tmp, CLAUDE, {
@@ -501,6 +529,7 @@ describe("import-session is untouched by the model-mining lane", () => {
       env: process.env,
       agent: "test",
       now,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(inboxBytes()).toEqual(before);
   });

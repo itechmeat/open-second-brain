@@ -45,7 +45,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
     try {
-      dreamSummary = dream(vault, { dryRun: true });
+      dreamSummary = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
     } catch (err) {
       // Surface the failure rather than silently producing a partial
       // dashboard. stderr keeps the human-readable text channel

@@ -23,6 +23,7 @@
  *      for the same vault, so there is no second copy of that math.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -198,19 +199,23 @@ afterEach(() => {
 
 /** Write one confirmed preference with the given evidence counters. */
 function seedPreference(slug: string, applied: number, violated: number): string {
-  return writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `principle for ${slug}`,
-    created_at: "2026-01-01T00:00:00Z",
-    unconfirmed_until: "2026-01-08T00:00:00Z",
-    confirmed_at: "2026-01-08T00:00:00Z",
-    status: BRAIN_PREFERENCE_STATUS.confirmed,
-    evidenced_by: [],
-    applied_count: applied,
-    violated_count: violated,
-    last_evidence_at: "2026-05-25T00:00:00Z",
-  }).path;
+  return writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `principle for ${slug}`,
+      created_at: "2026-01-01T00:00:00Z",
+      unconfirmed_until: "2026-01-08T00:00:00Z",
+      confirmed_at: "2026-01-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      applied_count: applied,
+      violated_count: violated,
+      last_evidence_at: "2026-05-25T00:00:00Z",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
 }
 
 function seedApplyEvidence(prefId: string, timestamp: string, result: string): void {

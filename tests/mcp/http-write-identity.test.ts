@@ -11,6 +11,7 @@
  * where the token's agent decides.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -331,16 +332,20 @@ describe("write-side decisions answer for the token's agent", () => {
       defaultConfigPath(),
       restrictToOwner,
     );
-    writePreference(vault, {
-      slug: "expire-me",
-      topic: "expire me",
-      principle: "prefer expiring rules",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "expire-me",
+        topic: "expire me",
+        principle: "prefer expiring rules",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     await start();
     const body = await postJson(
       rpc("tools/call", 1, {
@@ -401,16 +406,20 @@ describe("the identity fallback answers for tokens only", () => {
     configHome = mkdtempSync(join(tmpdir(), "o2b-identity-cfg-"));
     const configPath = join(configHome, "config.yaml");
     writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
-    writePreference(vault, {
-      slug: "expire-token",
-      topic: "expire token",
-      principle: "prefer token expirations",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "expire-token",
+        topic: "expire token",
+        principle: "prefer token expirations",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const tools = FEEDBACK_TOOLS;
     const noteTool = tools.find((t) => t.name === "brain_note")!;
     const expireTool = tools.find((t) => t.name === EXPIRE_TOOL)!;
@@ -498,16 +507,20 @@ describe("the identity fallback answers for tokens only", () => {
 
   test("a token caller that names a placeholder agent is stamped as the token's agent on an expiration", async () => {
     setEnv("VAULT_AGENT_NAME", "cfgagent");
-    writePreference(vault, {
-      slug: "expire-claim",
-      topic: "expire claim",
-      principle: "prefer claimed expirations",
-      created_at: "2026-05-01T00:00:00Z",
-      unconfirmed_until: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      confirmed_at: "2026-05-02T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "expire-claim",
+        topic: "expire claim",
+        principle: "prefer claimed expirations",
+        created_at: "2026-05-01T00:00:00Z",
+        unconfirmed_until: "2026-05-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        confirmed_at: "2026-05-02T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const expireTool = FEEDBACK_TOOLS.find((t) => t.name === EXPIRE_TOOL)!;
     const ctx = {
       protectToOwner: restrictToOwner,

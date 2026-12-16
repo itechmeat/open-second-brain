@@ -9,6 +9,7 @@
  * (never deletes).
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -76,6 +77,7 @@ describe("applyHygienePlan", () => {
     const plan = buildHygienePlan(report);
     expect(plan.selected.length).toBeGreaterThan(0);
     const result = await applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       dryRun: true,
       agent: "tester",
@@ -93,6 +95,7 @@ describe("applyHygienePlan", () => {
     const report = runHygieneScan(vault, { detectors: ["dedup"], now: NOW });
     const plan = buildHygienePlan(report);
     const result = await applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
       now: NOW,
@@ -158,6 +161,7 @@ describe("applyHygienePlan", () => {
     }
     const plan = buildHygienePlan({ ...report, findings: withVerdicts });
     const result = await applyHygienePlan(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "hygiene",
       now: NOW,
@@ -185,7 +189,7 @@ describe("applyHygienePlan", () => {
     const result = await applyHygienePlan(
       vault,
       { selected: [finding], excluded_review: [], unknown_ids: [] },
-      { resolveDeviceId, agent: "tester", now: NOW },
+      { platformDirsEnv: processDirsEnv(), resolveDeviceId, agent: "tester", now: NOW },
     );
     expect(result.applied[0]?.detail).toContain(".snapshots");
     expect(existsSync(page)).toBe(false);

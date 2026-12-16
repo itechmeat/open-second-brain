@@ -8,6 +8,7 @@
  * the bundle.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,16 +46,20 @@ afterEach(() => {
 });
 
 function seedSignal(topic: string, slug: string): void {
-  writeSignal(vault, {
-    topic,
-    signal: "positive",
-    agent: "claude",
-    principle: `Rule for ${topic}.`,
-    created_at: "2026-06-01T10:00:00Z",
-    date: "2026-06-01",
-    slug,
-    scope: "writing",
-  });
+  writeSignal(
+    vault,
+    {
+      topic,
+      signal: "positive",
+      agent: "claude",
+      principle: `Rule for ${topic}.`,
+      created_at: "2026-06-01T10:00:00Z",
+      date: "2026-06-01",
+      slug,
+      scope: "writing",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("validateDreamBundle", () => {
@@ -62,8 +67,11 @@ describe("validateDreamBundle", () => {
     seedSignal("lifecycle", "lifecycle-1");
     seedSignal("lifecycle", "lifecycle-2");
     seedSignal("lifecycle", "lifecycle-3");
-    const { runId } = stageDream(vault, { now: STAGED_AT });
-    const verdict = validateDreamBundle(vault, runId, { now: LATER });
+    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
+    const verdict = validateDreamBundle(vault, runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: LATER,
+    });
     expect(verdict.valid).toBe(true);
     expect(verdict.drift).toEqual([]);
   });
@@ -72,18 +80,24 @@ describe("validateDreamBundle", () => {
     seedSignal("lifecycle", "lifecycle-1");
     seedSignal("lifecycle", "lifecycle-2");
     seedSignal("lifecycle", "lifecycle-3");
-    const { runId } = stageDream(vault, { now: STAGED_AT });
+    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
     seedSignal("newcomer", "newcomer-1");
     seedSignal("newcomer", "newcomer-2");
     seedSignal("newcomer", "newcomer-3");
-    const verdict = validateDreamBundle(vault, runId, { now: LATER });
+    const verdict = validateDreamBundle(vault, runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: LATER,
+    });
     expect(verdict.valid).toBe(false);
     expect(verdict.drift.length).toBeGreaterThan(0);
     expect(verdict.drift.join("\n")).toContain("new_unconfirmed");
   });
 
   test("an unknown run id reports a missing bundle", () => {
-    const verdict = validateDreamBundle(vault, "stage-nope", { now: LATER });
+    const verdict = validateDreamBundle(vault, "stage-nope", {
+      platformDirsEnv: processDirsEnv(),
+      now: LATER,
+    });
     expect(verdict.valid).toBe(false);
     expect(verdict.drift.join("\n")).toContain("bundle");
   });
@@ -94,10 +108,16 @@ describe("applyDreamBundle", () => {
     seedSignal("apply-topic", "apply-1");
     seedSignal("apply-topic", "apply-2");
     seedSignal("apply-topic", "apply-3");
-    const { runId, plan } = stageDream(vault, { now: STAGED_AT });
+    const { runId, plan } = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+    });
     expect(plan.new_unconfirmed).toEqual(["pref-apply-topic"]);
 
-    const outcome = applyDreamBundle(vault, runId, { now: LATER });
+    const outcome = applyDreamBundle(vault, runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: LATER,
+    });
     expect(outcome.applied).toBe(true);
     expect(outcome.summary!.new_unconfirmed).toEqual(["pref-apply-topic"]);
     expect(existsSync(join(vault, "Brain", "preferences", "pref-apply-topic.md"))).toBe(true);
@@ -118,12 +138,15 @@ describe("applyDreamBundle", () => {
     seedSignal("abort-topic", "abort-1");
     seedSignal("abort-topic", "abort-2");
     seedSignal("abort-topic", "abort-3");
-    const { runId } = stageDream(vault, { now: STAGED_AT });
+    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
     seedSignal("drift-topic", "drift-1");
     seedSignal("drift-topic", "drift-2");
     seedSignal("drift-topic", "drift-3");
 
-    const outcome = applyDreamBundle(vault, runId, { now: LATER });
+    const outcome = applyDreamBundle(vault, runId, {
+      platformDirsEnv: processDirsEnv(),
+      now: LATER,
+    });
     expect(outcome.applied).toBe(false);
     expect(outcome.validation.valid).toBe(false);
     // Neither the staged topic nor the drift topic got promoted.
@@ -139,7 +162,7 @@ describe("discardDreamBundle", () => {
     seedSignal("discard-topic", "discard-1");
     seedSignal("discard-topic", "discard-2");
     seedSignal("discard-topic", "discard-3");
-    const { runId } = stageDream(vault, { now: STAGED_AT });
+    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
     expect(discardDreamBundle(vault, runId)).toBe(true);
     expect(existsSync(join(vault, "Brain", "dream", "staged", runId))).toBe(false);
     expect(discardDreamBundle(vault, runId)).toBe(false);

@@ -11,6 +11,7 @@
  * produced and the brain is unchanged.
  */
 
+import { processDirsEnv } from "../../core/platform-dirs.ts";
 import {
   deriveFact,
   DeriveFactError,
@@ -47,6 +48,7 @@ async function toolBrainDeriveFact(
     const readable = readableAtContextReachOrUndefined(ctx);
     const res = deriveFact(ctx.vault, input, {
       now: new Date(),
+      platformDirsEnv: processDirsEnv(),
       host: { memoryPageExists, writePreference },
       ...(readable !== undefined ? { readable } : {}),
       // The ownership stamp resolves the writing identity from the

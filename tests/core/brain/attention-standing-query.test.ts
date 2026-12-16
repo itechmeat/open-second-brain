@@ -7,6 +7,7 @@
  * declares no standing_query is byte-identical to today.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -39,17 +40,21 @@ afterEach(() => {
 });
 
 function writeConfirmed(slug: string, scope?: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `rule ${slug}`,
-    created_at: "2026-06-01T00:00:00Z",
-    unconfirmed_until: "2026-07-01T00:00:00Z",
-    confirmed_at: "2026-06-02T00:00:00Z",
-    status: "confirmed",
-    evidenced_by: [],
-    ...(scope !== undefined ? { scope } : {}),
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `rule ${slug}`,
+      created_at: "2026-06-01T00:00:00Z",
+      unconfirmed_until: "2026-07-01T00:00:00Z",
+      confirmed_at: "2026-06-02T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [],
+      ...(scope !== undefined ? { scope } : {}),
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 function writeStandingFlow(scopes: string[]): void {

@@ -13,6 +13,7 @@
  * the staging path (`targetDir` set) never re-enters the gate it feeds.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,7 +70,7 @@ describe("writeSignal under a permissions document", () => {
     writeDoc("version: 1\ndefault_action: deny\n");
     let refused: WriteRefusedError | undefined;
     try {
-      writeSignal(vault, INPUT);
+      writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
     }
@@ -97,7 +98,7 @@ describe("writeSignal under a permissions document", () => {
       "version: 1\ndefault_action: allow\nagents:\n  claude:\n    write: allow\n  bob:\n    write: deny\n",
     );
     // The config identity is allowed: the signal publishes.
-    const res = writeSignal(vault, INPUT);
+    const res = writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
     expect(res.staged).toBe(false);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/inbox");
     // A credential-minted subject the document denies is refused with the
@@ -107,9 +108,7 @@ describe("writeSignal under a permissions document", () => {
       writeSignal(
         vault,
         { ...INPUT, slug: "prefer-tests-bob" },
-        {
-          subject: { agent: "bob", via: "token" },
-        },
+        { platformDirsEnv: processDirsEnv(), subject: { agent: "bob", via: "token" } },
       );
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
@@ -124,7 +123,7 @@ describe("writeSignal under a permissions document", () => {
 
   test("an ask stages into the signals queue with one row naming the publish target", () => {
     writeDoc("version: 1\ndefault_action: ask\n");
-    const res = writeSignal(vault, INPUT);
+    const res = writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
     expect(res.staged).toBe(true);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/pending");
     expect(existsSync(res.path)).toBe(true);
@@ -142,12 +141,16 @@ describe("writeSignal under a permissions document", () => {
 
   test("an allow publishes with no row unless record_allows asks for one", () => {
     writeDoc("version: 1\ndefault_action: allow\n");
-    const res = writeSignal(vault, INPUT);
+    const res = writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
     expect(res.staged).toBe(false);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/inbox");
     expect(queryDecisionLedger(vault)).toEqual([]);
     writeDoc("version: 1\ndefault_action: allow\nledger:\n  record_allows: true\n");
-    const second = writeSignal(vault, { ...INPUT, slug: "prefer-tests-2" });
+    const second = writeSignal(
+      vault,
+      { ...INPUT, slug: "prefer-tests-2" },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(second.staged).toBe(false);
     const rows = queryDecisionLedger(vault, { verdict: "allow" });
     expect(rows).toHaveLength(1);
@@ -161,13 +164,15 @@ describe("writeSignal under a permissions document", () => {
 
   test("an unreadable document fails closed by name", () => {
     writeDoc("version: 1\ndefault_action: nonsense\n");
-    expect(() => writeSignal(vault, INPUT)).toThrow(PermissionsDocumentError);
+    expect(() => writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() })).toThrow(
+      PermissionsDocumentError,
+    );
     expect(inboxFiles()).toEqual([]);
   });
 
   test("the staging path never re-enters the gate it feeds", () => {
     writeDoc("version: 1\ndefault_action: deny\n");
-    const res = stagePendingSignal(vault, INPUT);
+    const res = stagePendingSignal(vault, INPUT, processDirsEnv());
     // The queue's own staging write lands even though the document denies
     // every write: the caller that feeds the queue is not re-gated by it.
     expect(existsSync(res.path)).toBe(true);

@@ -15,6 +15,7 @@
  */
 
 import { vaultRelative } from "../path-safety.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { loadBrainConfig, DEFAULT_BRAIN_CONFIG } from "./policy.ts";
 import { preferencePath } from "./paths.ts";
 import { DERIVED_FACT_SHAPE, DERIVED_FACT_SURFACE, assertResponseShape } from "./response-shape.ts";
@@ -55,12 +56,14 @@ export interface DeriveFactHost {
   readonly writePreference: (
     vault: string,
     fields: DerivedPreferenceFields,
-    options: { readonly configPath?: string },
+    options: { readonly configPath?: string; readonly platformDirsEnv: PlatformDirsEnv },
   ) => unknown;
 }
 
 export interface DeriveFactOptions {
   readonly now: Date;
+  /** Platform directories of the host, forwarded to the preference write. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** The reads and the write the derivation runs through (required; see {@link DeriveFactHost}). */
   readonly host: DeriveFactHost;
   /**
@@ -196,7 +199,10 @@ export function deriveFact(
       evidenced_by: evidencedBy,
       provenance: level,
     } satisfies DerivedPreferenceFields,
-    opts.configPath !== undefined ? { configPath: opts.configPath } : {},
+    {
+      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      platformDirsEnv: opts.platformDirsEnv,
+    },
   );
 
   return { id: `pref-${input.slug.trim()}` };

@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,17 +40,21 @@ afterEach(() => {
 });
 
 function prefFixture(slug: string): void {
-  writePreference(vault, {
-    slug,
-    topic: slug,
-    principle: `Rule for ${slug}`,
-    created_at: "2026-05-14T10:42:00Z",
-    unconfirmed_until: "2026-05-28T10:42:00Z",
-    status: "unconfirmed",
-    evidenced_by: [`[[sig-2026-05-13-${slug}]]`],
-    scope: "writing",
-    confirmed_at: null,
-  });
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Rule for ${slug}`,
+      created_at: "2026-05-14T10:42:00Z",
+      unconfirmed_until: "2026-05-28T10:42:00Z",
+      status: "unconfirmed",
+      evidenced_by: [`[[sig-2026-05-13-${slug}]]`],
+      scope: "writing",
+      confirmed_at: null,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 describe("appendApplyEvidence — happy path", () => {
@@ -66,7 +71,7 @@ describe("appendApplyEvidence — happy path", () => {
         agent: "claude",
         note: "Expanded O2B on first use.",
       },
-      { now },
+      { platformDirsEnv: processDirsEnv(), now },
     );
 
     expect(res.logged_at).toBe("2026-05-14T14:22:00Z");
@@ -95,7 +100,7 @@ describe("appendApplyEvidence — happy path", () => {
         result: "violated",
         agent: "claude",
       },
-      { now: new Date("2026-05-14T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T10:00:00Z") },
     );
     const bytes = readFileSync(res.log_path, "utf8");
     expect(bytes).toContain("preference: [[pref-foo-rule|Rule for foo-rule]]");
@@ -106,23 +111,31 @@ describe("appendApplyEvidence — happy path", () => {
 describe("appendApplyEvidence — missing preference", () => {
   test("throws BrainPreferenceNotFoundError when the pref file is absent", () => {
     expect(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "pref-does-not-exist",
-        artifact: "[[bar]]",
-        result: "applied",
-        agent: "claude",
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "pref-does-not-exist",
+          artifact: "[[bar]]",
+          result: "applied",
+          agent: "claude",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(BrainPreferenceNotFoundError);
   });
 
   test("error names the search path", () => {
     try {
-      appendApplyEvidence(vault, {
-        pref_id: "missing",
-        artifact: "[[x]]",
-        result: "applied",
-        agent: "claude",
-      });
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "missing",
+          artifact: "[[x]]",
+          result: "applied",
+          agent: "claude",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      );
       throw new Error("expected throw");
     } catch (err) {
       expect(err).toBeInstanceOf(BrainPreferenceNotFoundError);
@@ -147,7 +160,7 @@ describe("appendApplyEvidence — log file creation on first event", () => {
         result: "applied",
         agent: "claude",
       },
-      { now: new Date("2026-05-14T07:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T07:00:00Z") },
     );
 
     expect(existsSync(logPath(vault, "2026-05-14"))).toBe(true);
@@ -161,40 +174,56 @@ describe("appendApplyEvidence — log file creation on first event", () => {
   test("invalid `result` is rejected at the input layer", () => {
     prefFixture("bad-result");
     expect(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "bad-result",
-        artifact: "[[x]]",
-        result: "neutral" as unknown as "applied",
-        agent: "claude",
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "bad-result",
+          artifact: "[[x]]",
+          result: "neutral" as unknown as "applied",
+          agent: "claude",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(/must be 'applied', 'violated', or 'outdated'/);
   });
 
   test("missing required input fields throw naming the field", () => {
     prefFixture("missing-field");
     expect(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "",
-        artifact: "[[x]]",
-        result: "applied",
-        agent: "claude",
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "",
+          artifact: "[[x]]",
+          result: "applied",
+          agent: "claude",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(/missing field: pref_id/);
     expect(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "missing-field",
-        artifact: "",
-        result: "applied",
-        agent: "claude",
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "missing-field",
+          artifact: "",
+          result: "applied",
+          agent: "claude",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(/missing field: artifact/);
     expect(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "missing-field",
-        artifact: "[[x]]",
-        result: "applied",
-        agent: "",
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "missing-field",
+          artifact: "[[x]]",
+          result: "applied",
+          agent: "",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(/missing field: agent/);
   });
 });
@@ -211,7 +240,7 @@ describe("appendApplyEvidence — sanitisation (§7)", () => {
         agent: "claude",
         note: "logged with api_key=hunter2 here",
       },
-      { now: new Date("2026-05-15T10:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T10:00:00Z") },
     );
     const { entries } = parseLogDay(vault, "2026-05-15");
     const ev = entries.find((e) => e.eventType === "apply-evidence");
@@ -235,7 +264,7 @@ describe("appendApplyEvidence — sanitisation (§7)", () => {
         agent: "claude",
         note: "x".repeat(8000),
       },
-      { now: new Date("2026-05-15T11:00:00Z") },
+      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-15T11:00:00Z") },
     );
     const { entries } = parseLogDay(vault, "2026-05-15");
     const ev = entries.find((e) => e.eventType === "apply-evidence");
@@ -247,12 +276,16 @@ describe("appendApplyEvidence — sanitisation (§7)", () => {
   test("rejects when sanitisation strips artifact down to empty", () => {
     prefFixture("empty-artifact");
     expect(() =>
-      appendApplyEvidence(vault, {
-        pref_id: "empty-artifact",
-        artifact: "\x00\x07",
-        result: "applied",
-        agent: "claude",
-      }),
+      appendApplyEvidence(
+        vault,
+        {
+          pref_id: "empty-artifact",
+          artifact: "\x00\x07",
+          result: "applied",
+          agent: "claude",
+        },
+        { platformDirsEnv: processDirsEnv() },
+      ),
     ).toThrow(/missing field: artifact/);
   });
 });

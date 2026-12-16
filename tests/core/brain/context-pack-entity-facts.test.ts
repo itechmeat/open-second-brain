@@ -54,6 +54,7 @@ function seedPerson(name: string, aliases: string[] = []): string {
     ...(aliases.length > 0 ? { aliases } : {}),
     agent: AGENT,
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   return entity.id;
 }
@@ -168,6 +169,7 @@ describe("packContext entityFacts", () => {
       agent: AGENT,
       now: NOW,
       untrustedOrigin: true,
+      platformDirsEnv: processDirsEnv(),
     });
     writePref("notes", "Quarantined Person sent a message");
     const r = packContext(vault, {

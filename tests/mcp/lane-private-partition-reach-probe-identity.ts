@@ -17,6 +17,7 @@
  *    equals that of an entry held in `private` before the calls.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { join } from "node:path";
 
 import { expect } from "bun:test";
@@ -110,6 +111,7 @@ async function entityTwin(e: LaneEnv): Promise<string[]> {
     agent: AGENT,
     now: new Date("2026-11-20T10:00:00Z"),
     body: `zqprobe held notes ${REGION}\n`,
+    platformDirsEnv: processDirsEnv(),
   });
   expect(laneEntryInPrivate(e.vault, entity.path)).toBe(true);
   return ["Zqprobe Held Name", "zqprobe held notes"];

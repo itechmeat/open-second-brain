@@ -22,7 +22,12 @@
  * or the queue.
  */
 
-import { defaultConfigPath, discoverConfig, resolveAgentName } from "../config.ts";
+import {
+  pluginConfigData,
+  resolveAgentNameWith,
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 import { loadPermissionsDocumentFor } from "./permissions/document-source.ts";
 import type { PermissionAction } from "./permissions/document.ts";
 import { appendDecisionLedger } from "./permissions/ledger.ts";
@@ -279,6 +284,7 @@ export interface DecidedWriteDisposition {
 export function decideWriteDisposition(
   vault: string | null,
   lane: ReviewLane,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): DecidedWriteDisposition {
@@ -287,16 +293,16 @@ export function decideWriteDisposition(
   // decides. A machine with no vault still reads the setting.
   const { document } = loadPermissionsDocumentFor(vault, opts.configPath);
   if (document === null) {
-    const env = process.env;
-    const on = resolveWriteApprovalLane(lane, defaultConfigPath(), env);
+    const env = platformDirsEnv.env;
+    const on = resolveWriteApprovalLane(lane, resolveDefaultConfigPath(platformDirsEnv), env);
     const disposition: WriteDisposition = Object.freeze({
       verdict: on ? "stage" : "publish",
-      source: decidingSource(lane, env, discoverConfig().data),
+      source: decidingSource(lane, env, pluginConfigData(platformDirsEnv)),
     });
     return { verdict: disposition.verdict, record: () => disposition };
   }
   const effectiveSubject: WriteSubject = subject ?? {
-    agent: resolveAgentName(opts.configPath),
+    agent: resolveAgentNameWith(platformDirsEnv, opts.configPath),
     via: "config",
   };
   const action = documentActionFor(lane);
@@ -368,10 +374,11 @@ export function decideWriteDisposition(
 export function resolveWriteDisposition(
   vault: string | null,
   lane: ReviewLane,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): WriteDisposition {
-  return decideWriteDisposition(vault, lane, subject, opts).record();
+  return decideWriteDisposition(vault, lane, platformDirsEnv, subject, opts).record();
 }
 
 /**
@@ -393,13 +400,14 @@ export function resolveWriteDisposition(
 export function refuseDocumentDeny(
   vault: string,
   lane: ReviewLane,
+  platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): void {
   const { document } = loadPermissionsDocumentFor(vault, opts.configPath);
   if (document === null) return;
   const effectiveSubject: WriteSubject = subject ?? {
-    agent: resolveAgentName(opts.configPath),
+    agent: resolveAgentNameWith(platformDirsEnv, opts.configPath),
     via: "config",
   };
   const action = documentActionFor(lane);

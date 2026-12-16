@@ -51,7 +51,7 @@ import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { isPrivatePageFile, preferenceEvidenceRecord } from "../store/dual-write-records.ts";
 import {
@@ -151,6 +151,8 @@ export interface AppendApplyEvidenceInput {
 }
 
 export interface AppendApplyEvidenceOptions {
+  /** Platform directories of the host, for the device-local lock path. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Override the wall clock. Defaults to `new Date()`. Tests pin this
    * so the resulting log entry is byte-deterministic.
@@ -375,8 +377,9 @@ export function applyEvidencePrivacy(
 export function appendApplyEvidence(
   vault: string | null,
   input: AppendApplyEvidenceInput,
-  opts: AppendApplyEvidenceOptions = {},
+  opts: AppendApplyEvidenceOptions,
 ): AppendApplyEvidenceResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "appendApplyEvidence");
   if (opts.role !== undefined) {
     const verdict = checkRolePermission(opts.role, BRAIN_OPERATIONS.evidence_record);
     if (!verdict.allowed) {
@@ -395,7 +398,11 @@ export function appendApplyEvidence(
   // writer it calls, carries this verdict (`store/operation-scope.ts`).
   const idKey = input.idempotency_key?.trim();
   return withOperationPrivacy(privacy, () =>
-    serialisedByKey(idKey, () => appendOnce(vault, input, prepared, privacy, idKey, opts.now)),
+    serialisedByKey(
+      idKey,
+      () => appendOnce(vault, input, prepared, privacy, idKey, opts.now),
+      opts.platformDirsEnv,
+    ),
   );
 }
 
@@ -408,9 +415,13 @@ export function appendApplyEvidence(
  * devices racing on one key before their shards meet are the ledger's
  * documented boundary (`idempotency-ledger.ts`).
  */
-function serialisedByKey<T>(idKey: string | undefined, fn: () => T): T {
+function serialisedByKey<T>(
+  idKey: string | undefined,
+  fn: () => T,
+  platformDirsEnv: PlatformDirsEnv,
+): T {
   if (!idKey) return fn();
-  return withLocalLock(join(storesStateDir(processDirsEnv()), APPLY_EVIDENCE_LOCK), fn);
+  return withLocalLock(join(storesStateDir(platformDirsEnv), APPLY_EVIDENCE_LOCK), fn);
 }
 
 /** Device-local lock file of a keyed apply's consult-append-remember. */

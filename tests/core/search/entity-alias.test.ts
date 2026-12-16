@@ -7,6 +7,7 @@
  * result explains the canonical hop in its reasons.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,6 +42,7 @@ function seedRegistry(): void {
     aliases: ["O2B", "the vault project"],
     agent: "claude-dev-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
 }
 
@@ -50,6 +52,7 @@ function seedPerson(name = "Robert Smith"): string {
     name,
     agent: "claude-dev-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   return entity.id;
 }
@@ -130,6 +133,7 @@ describe("person-variant expansion", () => {
       name: "Smith Robert",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const out = expandQueryEntities(tmp.vault, ["smith robert"]);
     // "smith robert" is entity B's DECLARED name: it must never also
@@ -163,6 +167,7 @@ describe("person-variant expansion", () => {
       aliases: ["Smith Robert"],
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const out = expandQueryEntities(tmp.vault, ["r smith"]);
     // The declared claim wins: the shared form is added, not derived.
@@ -190,6 +195,7 @@ describe("person-variant expansion", () => {
       name: "Acme Corp",
       agent: "claude-dev-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const out = expandQueryEntities(tmp.vault, ["corp acme"]);
     expect(out.derived).toEqual([]);
@@ -203,6 +209,7 @@ describe("person-variant expansion", () => {
       agent: "claude-dev-agent",
       now: NOW,
       untrustedOrigin: true,
+      platformDirsEnv: processDirsEnv(),
     });
     writeNicknames({ bob: ["Robert Smith"] });
     const out = expandQueryEntities(tmp.vault, ["bob"]);

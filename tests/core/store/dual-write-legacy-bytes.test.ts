@@ -8,6 +8,7 @@
  * Everything lives under one named temp parent, removed in teardown, with
  * its own HOME, state base and store root.
  */
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -70,17 +71,21 @@ afterEach(() => {
 
 /** Every legacy writer the trial taps, in one fixed sequence. */
 function runWriters(vault: string): void {
-  writeSignal(vault, {
-    topic: "bytes",
-    signal: "positive",
-    agent: "claude",
-    principle: "Keep the legacy bytes",
-    created_at: "2026-11-06T10:00:00Z",
-    date: "2026-11-06",
-    slug: "bytes",
-    scope: "coding",
-    raw: "the user said so",
-  });
+  writeSignal(
+    vault,
+    {
+      topic: "bytes",
+      signal: "positive",
+      agent: "claude",
+      principle: "Keep the legacy bytes",
+      created_at: "2026-11-06T10:00:00Z",
+      date: "2026-11-06",
+      slug: "bytes",
+      scope: "coding",
+      raw: "the user said so",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   appendLogEvent(vault, {
     timestamp: "2026-11-06T10:01:00Z",
     eventType: "note",
@@ -90,23 +95,31 @@ function runWriters(vault: string): void {
   writePinnedContext(vault, "first");
   appendPinnedContext(vault, "second");
   clearPinnedContext(vault);
-  const pref = writePreference(vault, {
-    slug: "bytes",
-    topic: "bytes",
-    principle: "principle bytes",
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-30T00:00:00Z",
-    status: "confirmed",
-    confirmed_at: "2026-05-02T00:00:00Z",
-    evidenced_by: [],
-    confidence: "high",
-  }).path;
-  appendApplyEvidence(vault, {
-    pref_id: "pref-bytes",
-    artifact: "[[some-note]]",
-    result: "applied",
-    agent: "claude",
-  });
+  const pref = writePreference(
+    vault,
+    {
+      slug: "bytes",
+      topic: "bytes",
+      principle: "principle bytes",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-30T00:00:00Z",
+      status: "confirmed",
+      confirmed_at: "2026-05-02T00:00:00Z",
+      evidenced_by: [],
+      confidence: "high",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  ).path;
+  appendApplyEvidence(
+    vault,
+    {
+      pref_id: "pref-bytes",
+      artifact: "[[some-note]]",
+      result: "applied",
+      agent: "claude",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   moveToRetired(vault, pref, "user-rejected", { now: NOW, retired_by: "[[operator]]" });
   appendAuditRecord(join(vault, "Brain", "log", "hygiene"), {
     timestamp: "2026-11-06T10:02:00Z",

@@ -4,6 +4,7 @@
  * skip never breaks the enclosing capture (per-fact containment).
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -91,6 +92,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
       now: NOW,
       sessionRef: "session#turn-1",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
 
     // The capture completed - the junk-label skip did not break it.
@@ -128,6 +130,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
       now: NOW,
       sessionRef: "session#turn-3",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(1);
 
@@ -159,6 +162,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
       now: NOW,
       sessionRef: "session#turn-2",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
     expect(anchored).toBeDefined();
@@ -186,6 +190,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
       now: NOW,
       sessionRef: "session#turn-4",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
@@ -207,6 +212,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
       now: NOW,
       sessionRef: "session#turn-5",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
@@ -226,6 +232,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
       now: NOW,
       sessionRef: "session#turn-6",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(1);
     expect(inboxSignalBodies().every((b) => !b.includes("ent-people-ada"))).toBe(true);
@@ -248,6 +255,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
       now: NOW,
       sessionRef: "session#turn-7",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));

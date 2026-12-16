@@ -8,6 +8,7 @@
  * reliability audit shard and the Brain log day.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -71,6 +72,7 @@ function seedPair(): { keepId: string; dropId: string } {
     body: "Analytical engines.",
     agent: "test-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   const drop = upsertEntity(vault, {
     category: "people",
@@ -78,6 +80,7 @@ function seedPair(): { keepId: string; dropId: string } {
     body: "Short note about Ada.",
     agent: "test-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   return { keepId: keep.entity.id, dropId: drop.entity.id };
 }
@@ -94,6 +97,7 @@ function seedGuardedPair(): { keepId: string; dropId: string } {
     name: "Mary Somerville",
     agent: "test-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   const keep = upsertEntity(vault, {
     category: "people",
@@ -101,6 +105,7 @@ function seedGuardedPair(): { keepId: string; dropId: string } {
     body: "Mary Somerville wrote often.",
     agent: "test-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   const drop = upsertEntity(vault, {
     category: "people",
@@ -108,6 +113,7 @@ function seedGuardedPair(): { keepId: string; dropId: string } {
     body: "Short note about Ada.",
     agent: "test-agent",
     now: NOW,
+    platformDirsEnv: processDirsEnv(),
   });
   return { keepId: keep.entity.id, dropId: drop.entity.id };
 }
@@ -192,6 +198,7 @@ describe("planEntityMerge", () => {
       body: "",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const barePlan = planEntityMerge(vault, { keep: keepId, drop: bare.entity.id });
     expect(barePlan.body_folded).toBe(false);
@@ -215,6 +222,7 @@ describe("planEntityMerge", () => {
       body: "Ada Lovelace and Ada are the same person.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const drop = upsertEntity(vault, {
       category: "people",
@@ -222,6 +230,7 @@ describe("planEntityMerge", () => {
       body: "",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // Resolution by the OLD name after a successful merge resolves to the
     // survivor, asserted in the apply tests; here the plan guards run.
@@ -247,6 +256,7 @@ describe("planEntityMerge", () => {
       name: "Ada Project",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(codeOf(() => planEntityMerge(vault, { keep: keepId, drop: elsewhere.entity.id }))).toBe(
       "category-mismatch",
@@ -312,6 +322,7 @@ describe("planEntityMerge", () => {
       agent: "test-agent",
       now: NOW,
       untrustedOrigin: true,
+      platformDirsEnv: processDirsEnv(),
     });
     const keep = getEntity(vault, { query: "Ada Lovelace" });
     expect(
@@ -330,6 +341,7 @@ describe("planEntityMerge", () => {
       agent: "test-agent",
       now: NOW,
       untrustedOrigin: true,
+      platformDirsEnv: processDirsEnv(),
     });
     let thrown: EntityMergeError | null = null;
     try {
@@ -382,12 +394,14 @@ describe("planEntityMerge", () => {
       body: "Analytical engines.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const drop = upsertEntity(vault, {
       category: "people",
       name: "Ada",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // Hand-write the alias list so it carries a duplicate variant: the plan
     // must fold `the countess` into `The Countess` by normalized form.
@@ -429,6 +443,7 @@ describe("planEntityMerge", () => {
       aliases: ["The Countess"],
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // Hand-add the contested alias to the drop page: upsert would refuse a
     // duplicate claim, but a hand edit or an older build can land one.
@@ -461,6 +476,7 @@ describe("planEntityMerge", () => {
       name: "Charles Babbage",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // Hand-add the contested alias to the drop page: upsert would refuse
     // a duplicate claim, but a hand edit or an older build can land one.
@@ -497,6 +513,7 @@ describe("planEntityMerge", () => {
       body: "One person.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const drop = upsertEntity(vault, {
       category: "people",
@@ -504,6 +521,7 @@ describe("planEntityMerge", () => {
       body: "Short note about Jordan.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     upsertEntity(vault, {
       category: "places",
@@ -511,6 +529,7 @@ describe("planEntityMerge", () => {
       body: "A country.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     __clearEntityIndexCache();
     const plan = planEntityMerge(vault, { keep: keep.entity.id, drop: drop.entity.id });
@@ -540,6 +559,7 @@ describe("planEntityMerge", () => {
       body: "A river.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     upsertEntity(vault, {
       category: "places",
@@ -548,6 +568,7 @@ describe("planEntityMerge", () => {
       body: "A city.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const drop2Fresh = getEntity(vault, { query: "River Jordan" })!;
     const [meta, body] = parseFrontmatter(drop2Fresh.path);
@@ -679,6 +700,7 @@ describe("applyEntityMerge", () => {
       body: "Mary Somerville wrote often.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const drop = upsertEntity(vault, {
       category: "people",
@@ -686,6 +708,7 @@ describe("applyEntityMerge", () => {
       body: "Short note about Ada.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const previewed = planEntityMerge(vault, { keep: keep.entity.id, drop: drop.entity.id });
     expect(previewed.guard_bypassed).toBe(false);
@@ -696,6 +719,7 @@ describe("applyEntityMerge", () => {
       name: "Mary Somerville",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     __clearEntityIndexCache();
 
@@ -796,6 +820,7 @@ describe("applyEntityMerge", () => {
       name: "Mary Somerville",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     relateEntities(vault, {
       from: { query: "Mary Somerville" },
@@ -826,6 +851,7 @@ describe("applyEntityMerge", () => {
       name: "Mary Somerville",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // Mary links to BOTH pages of the pair - a field the retarget maps onto
     // `[[keep]]` twice unless it dedups by normalized target.
@@ -870,6 +896,7 @@ describe("applyEntityMerge", () => {
       name: "Mary Somerville",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const mary = getEntity(vault, { query: "Mary Somerville" })!;
     const [meta, body] = parseFrontmatter(mary.path);
@@ -915,6 +942,7 @@ describe("applyEntityMerge", () => {
       name: "Bridge",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // Hand-write a duplicated edge onto the drop page: the apply's union
     // writes it once, so the plan must count it once.
@@ -983,12 +1011,14 @@ describe("applyEntityMerge", () => {
       body: "Analytical engines.",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const drop = upsertEntity(vault, {
       category: "people",
       name: "Ada",
       agent: "test-agent",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     // An extra alias from the dropped page's own list: alias_added names
     // only the display name, so the audit trail is where the rest of the

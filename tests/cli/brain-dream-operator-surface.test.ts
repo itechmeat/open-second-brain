@@ -24,6 +24,7 @@
  *     true.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,16 +80,20 @@ const brainConfigPath = (): string => join(vault, "Brain", "_brain.yaml");
 /** Three same-sign signals: enough that a full pass promotes them. */
 function seedPromotion(topic = "operator-surface"): void {
   for (const [i, date] of ["2026-05-20", "2026-05-21", "2026-05-22"].entries()) {
-    writeSignal(vault, {
-      topic,
-      signal: "positive",
-      agent: "claude",
-      principle: "Prefer the operated approach",
-      created_at: `${date}T10:00:00Z`,
-      date,
-      slug: `op${i}`,
-      scope: "writing",
-    });
+    writeSignal(
+      vault,
+      {
+        topic,
+        signal: "positive",
+        agent: "claude",
+        principle: "Prefer the operated approach",
+        created_at: `${date}T10:00:00Z`,
+        date,
+        slug: `op${i}`,
+        scope: "writing",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
   }
 }
 
@@ -397,17 +402,21 @@ describe("byte-identical when absent", () => {
 
 describe("the salience gate on the human stream", () => {
   test("a configured threshold is reported; --json is unchanged", async () => {
-    writePreference(vault, {
-      slug: "quiet",
-      topic: "quiet",
-      principle: "Nothing has ever applied this.",
-      created_at: "2026-01-01T00:00:00Z",
-      unconfirmed_until: "2026-01-08T00:00:00Z",
-      confirmed_at: "2026-01-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
-      evidenced_by: [],
-      last_evidence_at: "2026-05-29T00:00:00Z",
-    });
+    writePreference(
+      vault,
+      {
+        slug: "quiet",
+        topic: "quiet",
+        principle: "Nothing has ever applied this.",
+        created_at: "2026-01-01T00:00:00Z",
+        unconfirmed_until: "2026-01-08T00:00:00Z",
+        confirmed_at: "2026-01-08T00:00:00Z",
+        status: BRAIN_PREFERENCE_STATUS.confirmed,
+        evidenced_by: [],
+        last_evidence_at: "2026-05-29T00:00:00Z",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     atomicWriteFileSync(
       brainConfigPath(),
       "schema_version: 1\ndream:\n  salience_threshold: 0.2\n",

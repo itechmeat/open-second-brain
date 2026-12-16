@@ -33,14 +33,13 @@ import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { scaffoldStub, ScaffoldStubError } from "../../../../src/core/brain/notes/scaffold-stub.ts";
 import {
   DANGLING_SCAN,
   DANGLING_SCANS,
   isDanglingScan,
   listDanglingTargets,
-  scaffoldStub,
-  ScaffoldStubError,
-} from "../../../../src/core/brain/notes/scaffold-stub.ts";
+} from "../../../../src/core/search/dangling-targets.ts";
 import {
   IDENTITY_STRENGTH,
   REPAIR_CONFIRM_PHRASE,
@@ -222,6 +221,7 @@ describe("scaffolding a stub", () => {
   test("writes a real note with real frontmatter at the target's own path", () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
     const res = scaffoldStub(vault, {
+      platformDirsEnv: processDirsEnv(),
       target: "Projects/Ghost",
       sources: ["Projects/A.md"],
       apply: true,
@@ -238,7 +238,10 @@ describe("scaffolding a stub", () => {
 
   test("dry run is the default and puts no file on disk", () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
-    const res = scaffoldStub(vault, { target: "Projects/Ghost" });
+    const res = scaffoldStub(vault, {
+      platformDirsEnv: processDirsEnv(),
+      target: "Projects/Ghost",
+    });
     expect(res.applied).toBe(false);
     expect(res.outcome).toBeNull();
     expect(existsSync(join(vault, "Projects/Ghost.md"))).toBe(false);
@@ -246,9 +249,13 @@ describe("scaffolding a stub", () => {
 
   test("refuses a target that already resolves - there is nothing missing", () => {
     note("Projects/Real.md", "x\n");
-    expect(() => scaffoldStub(vault, { target: "Projects/Real", apply: true })).toThrow(
-      ScaffoldStubError,
-    );
+    expect(() =>
+      scaffoldStub(vault, {
+        platformDirsEnv: processDirsEnv(),
+        target: "Projects/Real",
+        apply: true,
+      }),
+    ).toThrow(ScaffoldStubError);
   });
 
   test("refuses an ambiguous bare target and lists the candidates", () => {
@@ -257,7 +264,7 @@ describe("scaffolding a stub", () => {
     note("Inbox/Dup.md", "x\n");
     let caught: unknown;
     try {
-      scaffoldStub(vault, { target: "Dup", apply: true });
+      scaffoldStub(vault, { platformDirsEnv: processDirsEnv(), target: "Dup", apply: true });
     } catch (err) {
       caught = err;
     }
@@ -275,7 +282,12 @@ describe("scaffolding a stub", () => {
     // never as a create.
     declareNoteRoots(["Projects"]);
     note("Ghost.md", "already here\n");
-    const res = scaffoldStub(vault, { target: "Ghost", ifExists: "skip", apply: true });
+    const res = scaffoldStub(vault, {
+      platformDirsEnv: processDirsEnv(),
+      target: "Ghost",
+      ifExists: "skip",
+      apply: true,
+    });
     expect(res.outcome).toBe("skipped");
     expect(read("Ghost.md")).toBe("already here\n");
   });
@@ -283,13 +295,20 @@ describe("scaffolding a stub", () => {
   test("refuses an occupied destination by default rather than clobbering it", () => {
     declareNoteRoots(["Projects"]);
     note("Ghost.md", "already here\n");
-    expect(() => scaffoldStub(vault, { target: "Ghost", apply: true })).toThrow();
+    expect(() =>
+      scaffoldStub(vault, { platformDirsEnv: processDirsEnv(), target: "Ghost", apply: true }),
+    ).toThrow();
     expect(read("Ghost.md")).toBe("already here\n");
   });
 
   test("puts the destination through the create-note path envelope", () => {
     expect(() =>
-      scaffoldStub(vault, { target: "Ghost", path: "Brain/Sneaky.md", apply: true }),
+      scaffoldStub(vault, {
+        platformDirsEnv: processDirsEnv(),
+        target: "Ghost",
+        path: "Brain/Sneaky.md",
+        apply: true,
+      }),
     ).toThrow();
   });
 });
@@ -306,6 +325,7 @@ describe("the repair lane does not scaffold as a side effect", () => {
   test("a missing target is still skip-missing-target by default", () => {
     note("Projects/A.md", "x\n");
     const res = runRepairLane(vault, [candidate], {
+      platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
     });
@@ -317,6 +337,7 @@ describe("the repair lane does not scaffold as a side effect", () => {
   test("scaffolding is opt-in, and then the edge is written", () => {
     note("Projects/A.md", "x\n");
     const res = runRepairLane(vault, [candidate], {
+      platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
       scaffoldMissingTargets: true,
@@ -328,7 +349,10 @@ describe("the repair lane does not scaffold as a side effect", () => {
 
   test("a dry run never scaffolds, whatever the opt-in says", () => {
     note("Projects/A.md", "x\n");
-    const res = runRepairLane(vault, [candidate], { scaffoldMissingTargets: true });
+    const res = runRepairLane(vault, [candidate], {
+      platformDirsEnv: processDirsEnv(),
+      scaffoldMissingTargets: true,
+    });
     expect(res.scaffolded).toEqual([]);
     expect(existsSync(join(vault, "Projects/Ghost.md"))).toBe(false);
   });

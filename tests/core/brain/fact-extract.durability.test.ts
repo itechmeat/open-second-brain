@@ -8,6 +8,7 @@
  * operator `brain_feedback` path (a direct `writeSignal`) is NOT gated.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -67,6 +68,7 @@ describe("routeExtractedFacts durability gate", () => {
       now: NOW,
       sessionRef: "session#turn-1",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.created).toBe(1);
@@ -103,6 +105,7 @@ describe("routeExtractedFacts durability gate", () => {
       now: NOW,
       sessionRef: "session#turn-2",
       dedup,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(result.deduped).toBe(1);
@@ -123,6 +126,7 @@ describe("routeExtractedFacts durability gate", () => {
       sessionRef: "session#turn-3",
       dedup: new Map(),
       durabilityDenylist: denylist,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(0);
     expect(result.durabilityRejected).toBe(1);
@@ -135,15 +139,19 @@ describe("routeExtractedFacts durability gate", () => {
   test("the operator writeSignal path is NOT gated by durability", () => {
     // brain_feedback writes go straight through writeSignal (not
     // routeExtractedFacts). A transient-looking principle must still land.
-    const res = writeSignal(vault, {
-      topic: "fact-check",
-      signal: "positive",
-      agent: "claude-dev-agent",
-      principle: "load 500ms render 200ms", // would be rejected on the extracted path
-      created_at: "2026-07-18T12:00:00Z",
-      date: "2026-07-18",
-      slug: "fact-check",
-    });
+    const res = writeSignal(
+      vault,
+      {
+        topic: "fact-check",
+        signal: "positive",
+        agent: "claude-dev-agent",
+        principle: "load 500ms render 200ms", // would be rejected on the extracted path
+        created_at: "2026-07-18T12:00:00Z",
+        date: "2026-07-18",
+        slug: "fact-check",
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     expect(res.id).toContain("sig-2026-07-18-fact-check");
     expect(inboxSignalNames().length).toBe(1);
   });
@@ -161,6 +169,7 @@ describe("routeExtractedFacts durability gate", () => {
       now: NOW,
       sessionRef: "session#turn-4",
       dedup: new Map(),
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(2);
     expect(result.durabilityRejected).toBe(0);
@@ -184,6 +193,7 @@ describe("routeExtractedFacts durability gate", () => {
       sessionRef: "session#turn-5",
       dedup: new Map(),
       ambientWriteback: false,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(result.created).toBe(0);
     expect(result.durabilityRejected).toBe(0);

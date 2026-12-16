@@ -12,6 +12,7 @@
  * and leave the legacy tree byte for byte as it was; the last guard at the
  * write refuses a legacy-tree write on a switched machine whatever led to it.
  */
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -106,8 +107,8 @@ interface Fixture {
 function fixture(layout: Layout): Fixture {
   const e = makeStoreEnv(`o2b-forget-spell-${layout}-`, { dualWrite: true });
   env = e;
-  const a = writeSignal(e.vault, signalInput("spelled"));
-  const b = writeSignal(e.vault, signalInput("successor"));
+  const a = writeSignal(e.vault, signalInput("spelled"), { platformDirsEnv: processDirsEnv() });
+  const b = writeSignal(e.vault, signalInput("successor"), { platformDirsEnv: processDirsEnv() });
   switchDevice(e.storeRoot);
   delete process.env[STORE_DUAL_WRITE_ENV];
   if (layout === "tree") {

@@ -36,6 +36,7 @@
  * store through the batch's log events and receipt.
  */
 
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 
 import { isPrivateFrontmatter, isPrivatePageFile } from "../store/dual-write-records.ts";
@@ -84,7 +85,8 @@ export function writeBatchPrivacy(
   vault: string,
   operations: ReadonlyArray<unknown>,
   requestId: string | undefined,
-  readable?: (rel: string) => boolean,
+  readable: ((rel: string) => boolean) | undefined,
+  platformDirsEnv: PlatformDirsEnv,
 ): OperationPrivacy {
   // Nothing is read from the operations until a record is written: the
   // batch validates every operation first, and a malformed one must
@@ -95,7 +97,7 @@ export function writeBatchPrivacy(
     inherit: [
       () =>
         operations.some((op) => {
-          const verdict = operationVerdict(vault, op as JudgedOperation, readable);
+          const verdict = operationVerdict(vault, op as JudgedOperation, readable, platformDirsEnv);
           return typeof verdict === "function" ? verdict() : verdict;
         }),
     ],
@@ -106,6 +108,7 @@ function operationVerdict(
   vault: string,
   op: JudgedOperation,
   readable: ((rel: string) => boolean) | undefined,
+  platformDirsEnv: PlatformDirsEnv,
 ): PrivacyVerdict {
   switch (op.kind) {
     case "apply_evidence":
@@ -116,12 +119,14 @@ function operationVerdict(
       return createNotePrivacy(vault, op);
     case "update_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path) || isPrivateFrontmatter(op.frontmatter ?? {}),
+        target: () =>
+          pageIsPrivate(vault, op.path, platformDirsEnv) ||
+          isPrivateFrontmatter(op.frontmatter ?? {}),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path),
+        target: () => pageIsPrivate(vault, op.path, platformDirsEnv),
         content: [text({ content: op.content })],
       });
     default:
@@ -134,10 +139,10 @@ function text(value: unknown): JudgedContent {
 }
 
 /** A page that cannot be resolved, found or read counts as private. */
-function pageIsPrivate(vault: string, path: string): boolean {
+function pageIsPrivate(vault: string, path: string, platformDirsEnv: PlatformDirsEnv): boolean {
   let abs: string;
   try {
-    abs = resolveNoteTarget(vault, path).abs;
+    abs = resolveNoteTarget(vault, path, platformDirsEnv).abs;
   } catch {
     return true;
   }

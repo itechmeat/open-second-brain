@@ -16,6 +16,7 @@
  * order, indentation or trailing newline fails here.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -114,10 +115,13 @@ function signal(slug: string, overrides: Partial<WriteSignalInput> = {}): WriteS
 
 /** One signal that has lapsed, one that never expires. */
 function seed(): void {
-  writeSignal(vault, signal("lapsed", { expiration_date: LAPSED_EXPIRY }));
+  writeSignal(vault, signal("lapsed", { expiration_date: LAPSED_EXPIRY }), {
+    platformDirsEnv: processDirsEnv(),
+  });
   writeSignal(
     vault,
     signal("evergreen", { created_at: "2026-05-02T00:00:00Z", date: "2026-05-02" }),
+    { platformDirsEnv: processDirsEnv() },
   );
 }
 

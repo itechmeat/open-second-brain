@@ -10,6 +10,7 @@
  * exists ranks byte-identically.
  */
 
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -257,6 +258,7 @@ describe("declared-before-derived ranking (end to end)", () => {
       name: "Robert Smith",
       agent: "claude-dev-agent",
       now: new Date("2026-06-02T12:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
     });
     mkdirSync(join(tmp.vault, "Brain", "entities"), { recursive: true });
     writeFileSync(

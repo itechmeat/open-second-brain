@@ -1,3 +1,4 @@
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,21 +34,25 @@ function makePref(opts: {
   confidence_value?: number;
 }): void {
   const status = opts.status ?? BRAIN_PREFERENCE_STATUS.confirmed;
-  writePreference(vault, {
-    slug: opts.slug,
-    topic: opts.slug,
-    principle: opts.principle,
-    created_at: "2026-05-01T00:00:00Z",
-    unconfirmed_until: "2026-05-08T00:00:00Z",
-    status,
-    evidenced_by: [`[[sig-2026-05-01-${opts.slug}]]`],
-    confirmed_at: status === BRAIN_PREFERENCE_STATUS.unconfirmed ? null : "2026-05-02T00:00:00Z",
-    applied_count: 1,
-    violated_count: 0,
-    last_evidence_at: "2026-05-02T00:00:00Z",
-    confidence: BRAIN_CONFIDENCE.high,
-    confidence_value: opts.confidence_value ?? 0.8,
-  });
+  writePreference(
+    vault,
+    {
+      slug: opts.slug,
+      topic: opts.slug,
+      principle: opts.principle,
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status,
+      evidenced_by: [`[[sig-2026-05-01-${opts.slug}]]`],
+      confirmed_at: status === BRAIN_PREFERENCE_STATUS.unconfirmed ? null : "2026-05-02T00:00:00Z",
+      applied_count: 1,
+      violated_count: 0,
+      last_evidence_at: "2026-05-02T00:00:00Z",
+      confidence: BRAIN_CONFIDENCE.high,
+      confidence_value: opts.confidence_value ?? 0.8,
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
 }
 
 test("an empty brain yields no items and no active head", () => {

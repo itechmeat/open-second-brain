@@ -11,6 +11,7 @@
  * read-only on both trees: the vault folder and the state root of this
  * test run, which the preload (`tests/setup.ts`) sets.
  */
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";
@@ -215,6 +216,7 @@ describe("1. A log's format is decided by its content", () => {
         env: process.env,
         agent: AGENT,
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
     } catch (err) {
       caught = err;
@@ -248,6 +250,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       env: process.env,
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(first.signals_created).toBeGreaterThan(0);
     expect(signalNames(vault).length).toBe(first.signals_created);
@@ -256,6 +259,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       env: process.env,
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect([second.signals_created, second.signals_deduped]).toEqual([0, first.signals_created]);
     expect(signalNames(vault).length).toBe(first.signals_created);
@@ -268,6 +272,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       env: process.env,
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const vault = freshVault();
     const before = sortedEntries(snapshot(vault));
@@ -277,6 +282,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       agent: AGENT,
       dryRun: true,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     expect(sortedEntries(snapshot(vault))).toEqual(before);
     expect([dry.write_mode, dry.signals_created, dry.signals_withheld]).toEqual([
@@ -322,6 +328,7 @@ describe("5. Vaults do not affect each other", () => {
         env: process.env,
         agent: AGENT,
         now: NOW,
+        platformDirsEnv: processDirsEnv(),
       });
       const record = discoverReadOnly(vault, home).filter((r) => r.path === log);
       expect(record.length).toBe(1);
@@ -370,6 +377,7 @@ describe("the pinned instant", () => {
       env: process.env,
       agent: AGENT,
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     const names = signalNames(vault);
     expect(names.length).toBe(result.signals_created);

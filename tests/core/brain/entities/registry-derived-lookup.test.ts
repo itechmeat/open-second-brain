@@ -11,6 +11,7 @@
  * declared.
  */
 
+import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,6 +66,7 @@ function upsertPerson(
     agent: opts.untrusted === true ? "scraper" : "operator",
     now: NOW,
     ...(opts.untrusted === true ? { untrustedOrigin: true } : {}),
+    platformDirsEnv: processDirsEnv(),
   }).entity.id;
 }
 
@@ -200,6 +202,7 @@ describe("the derived lane resolves canonical records only", () => {
       name: "Ada Lovelace",
       agent: "operator",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
     writeNicknames({ ada: ["Ada Lovelace"] });
 
@@ -222,6 +225,7 @@ describe("write lanes keep exact semantics", () => {
       name: "Bob",
       agent: "operator",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(res.created).toBe(true);
@@ -244,6 +248,7 @@ describe("write lanes keep exact semantics", () => {
       name: "Bob",
       agent: "operator",
       now: NOW,
+      platformDirsEnv: processDirsEnv(),
     });
 
     expect(res.created).toBe(true);

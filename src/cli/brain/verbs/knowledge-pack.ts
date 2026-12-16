@@ -17,6 +17,7 @@
  * text, exactly as `okf-export` and `bank-export` scan them.
  */
 
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   installKnowledgePack,
   KnowledgePackError,
@@ -190,6 +191,7 @@ function installPack(argv: string[]): number {
   if (dir === undefined) return fail("usage: o2b brain knowledge-pack install <pack-dir>");
   const { vault, config } = brainVerbContext(flags);
   const result = installKnowledgePack(vault, readKnowledgePack(dir), {
+    platformDirsEnv: processDirsEnv(),
     agent: resolveBrainAgent(flags, config),
   });
   const failures = result.preferences.failed.length + result.pages.errors.length;

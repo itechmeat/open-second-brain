@@ -139,15 +139,19 @@ describe("planRepair", () => {
   });
 
   test("detects a dead evidenced_by as an applicable orphaned-reference fix", () => {
-    writePreference(tmp, {
-      slug: "alpha",
-      topic: "alpha",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-never-existed]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "alpha",
+        topic: "alpha",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const plan = planRepair(tmp, {
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -161,15 +165,19 @@ describe("planRepair", () => {
   });
 
   test("does not prune an evidenced_by link that points outside the Brain id space", () => {
-    writePreference(tmp, {
-      slug: "beta",
-      topic: "beta",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[src/some/code.ts]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "beta",
+        topic: "beta",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[src/some/code.ts]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const plan = planRepair(tmp, {
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -250,15 +258,19 @@ describe("applyRepair - apply", () => {
   });
 
   test("prunes a dead evidenced_by and logs one typed event per fix", () => {
-    writePreference(tmp, {
-      slug: "gamma",
-      topic: "gamma",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-never-existed]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "gamma",
+        topic: "gamma",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const out = applyRepair(tmp, {
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -477,23 +489,27 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
   });
 
   test("the prune leaves a fenced example of the dead link in place", () => {
-    writePreference(tmp, {
-      slug: "fenced",
-      topic: "fenced",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-never-existed]]"],
-      howToApply: [
-        "Cite like this:",
-        "",
-        "```md",
-        "## Origin",
-        "- [[sig-never-existed]]",
-        "```",
-      ].join("\n"),
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "fenced",
+        topic: "fenced",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+        howToApply: [
+          "Cite like this:",
+          "",
+          "```md",
+          "## Origin",
+          "- [[sig-never-existed]]",
+          "```",
+        ].join("\n"),
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     applyRepair(tmp, {
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -508,15 +524,19 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
   });
 
   test("the evidence-prune preview diffs the pruned frontmatter", () => {
-    writePreference(tmp, {
-      slug: "delta",
-      topic: "delta",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-never-existed]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "delta",
+        topic: "delta",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const out = applyRepair(tmp, {
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -542,15 +562,19 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     // change and the write lands a third. The page starts canonical (the
     // writer's shape, so the doctor detects it) and is then
     // de-canonicalized at the byte level.
-    writePreference(tmp, {
-      slug: "noncanon",
-      topic: "noncanon",
-      principle: "rule",
-      created_at: "2026-05-14T10:00:00Z",
-      unconfirmed_until: "2026-05-28T10:00:00Z",
-      status: "unconfirmed",
-      evidenced_by: ["[[sig-never-existed]]"],
-    });
+    writePreference(
+      tmp,
+      {
+        slug: "noncanon",
+        topic: "noncanon",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      { platformDirsEnv: processDirsEnv() },
+    );
     const page = join(brainDirs(tmp).preferences, "pref-noncanon.md");
     const canonical = readFileSync(page, "utf8");
     const noncanonical = canonical

@@ -53,6 +53,7 @@ import type { Safeguard } from "../safeguard.ts";
 import { buildSessionTurnIndex, type SessionTurnIndex } from "../session-recall.ts";
 import { readSessionLedger } from "./discover.ts";
 import type { SessionRuntimeId } from "../../runtime/host-facts.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Where an imported session stands with respect to distillation. */
 export type SessionDistillationState = "distilled" | "known-nothing-new" | "undistilled";
@@ -87,6 +88,8 @@ export interface SessionMiningCensus {
 }
 
 export interface BuildMiningCensusOptions {
+  /** Platform directories of the host, for the capture boundary's config read. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Cooperative deadline, checked once per imported session. The census is
    * vault-side, never hashes a source log and reads the store once, but a
@@ -109,11 +112,11 @@ export interface BuildMiningCensusOptions {
  */
 export function buildMiningCensus(
   vault: string,
-  opts: BuildMiningCensusOptions = {},
+  opts: BuildMiningCensusOptions,
 ): SessionMiningCensus {
   const importedEntries = readSessionLedger(vault).entries;
   const miningEntries = readSessionMiningLedger(vault).entries;
-  const boundary = buildCaptureBoundary(vault);
+  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
   const turns = opts.turns ?? buildSessionTurnIndex(vault);
 
   // One identity can sit under several absolute paths (the same basename
@@ -203,7 +206,7 @@ export function buildMiningCensus(
 export function minedTurnMaterial(
   vault: string,
   sessionId: string,
-  boundary: CaptureBoundary = buildCaptureBoundary(vault),
+  boundary: CaptureBoundary,
   index?: SessionTurnIndex,
 ): ReadonlyArray<MinedTurnMaterial> | null {
   if (boundary.sessionDecision(sessionId) !== "capture") return null;

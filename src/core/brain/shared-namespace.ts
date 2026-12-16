@@ -46,13 +46,19 @@ import { basename, resolve } from "node:path";
 import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import { resolveSharedNamespace } from "../config.ts";
+import { resolveSharedNamespaceWith, type PlatformDirsEnv } from "../paths/index.ts";
 import { appendLogEvent } from "./log.ts";
 import { writeSignal, type WriteSignalInput, type WriteSignalOptions } from "./signal.ts";
 import { isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
 
-export { resolveSharedNamespace };
+/** Shared-namespace root from explicit host inputs (see core/paths). */
+export function resolveSharedNamespace(
+  platformDirsEnv: PlatformDirsEnv,
+  configPath?: string | null,
+): string | null {
+  return resolveSharedNamespaceWith(platformDirsEnv, configPath);
+}
 
 /**
  * How one mirror write ended.
@@ -199,14 +205,15 @@ function failureReason(exc: unknown): MirrorReport {
  * Mirror a feedback signal into the shared vault. The record is the
  * same signal with `origin_vault` attribution; slug collisions resolve
  * through the normal allocator. `configPath` is the caller's machine
- * config: the refusal checks read it. The signal writer itself resolves
- * the process's config, as the origin write did.
+ * config: the refusal checks read it. The signal writer resolves its own
+ * config from the host's platform directories in `options`, as the origin
+ * write did.
  */
 export function mirrorSignal(
   sharedVault: string,
   originVault: string,
   input: WriteSignalInput,
-  options: WriteSignalOptions = {},
+  options: WriteSignalOptions,
   configPath?: string | null,
 ): MirrorReport {
   const refused = mirrorRefusal(sharedVault, originVault, configPath ?? undefined);

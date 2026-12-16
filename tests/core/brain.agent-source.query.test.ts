@@ -2,6 +2,7 @@
  * Agent-source query core tests.
  */
 
+import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,37 +37,49 @@ afterEach(() => {
 });
 
 function seedVault(): void {
-  const sig = writeSignal(tmp, {
-    topic: "agent-query",
-    signal: "positive",
-    agent: "claude",
-    principle: "Keep agent provenance queryable.",
-    created_at: "2026-05-20T10:00:00Z",
-    date: "2026-05-20",
-    slug: "agent-query",
-    scope: "brain",
-  });
-  writeSignal(tmp, {
-    topic: "agent-diff",
-    signal: "negative",
-    agent: "codex",
-    principle: "Do not hardcode agent pairs.",
-    created_at: "2026-05-21T10:00:00Z",
-    date: "2026-05-21",
-    slug: "agent-diff",
-    scope: "brain",
-  });
-  writePreference(tmp, {
-    slug: "agent-query",
-    topic: "agent-query",
-    principle: "Keep agent provenance queryable.",
-    created_at: "2026-05-22T10:00:00Z",
-    unconfirmed_until: "2026-06-05T10:00:00Z",
-    status: "unconfirmed",
-    evidenced_by: [`[[${sig.id}]]`],
-    confirmed_at: null,
-    scope: "brain",
-  });
+  const sig = writeSignal(
+    tmp,
+    {
+      topic: "agent-query",
+      signal: "positive",
+      agent: "claude",
+      principle: "Keep agent provenance queryable.",
+      created_at: "2026-05-20T10:00:00Z",
+      date: "2026-05-20",
+      slug: "agent-query",
+      scope: "brain",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writeSignal(
+    tmp,
+    {
+      topic: "agent-diff",
+      signal: "negative",
+      agent: "codex",
+      principle: "Do not hardcode agent pairs.",
+      created_at: "2026-05-21T10:00:00Z",
+      date: "2026-05-21",
+      slug: "agent-diff",
+      scope: "brain",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
+  writePreference(
+    tmp,
+    {
+      slug: "agent-query",
+      topic: "agent-query",
+      principle: "Keep agent provenance queryable.",
+      created_at: "2026-05-22T10:00:00Z",
+      unconfirmed_until: "2026-06-05T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: [`[[${sig.id}]]`],
+      confirmed_at: null,
+      scope: "brain",
+    },
+    { platformDirsEnv: processDirsEnv() },
+  );
   appendLogEvent(tmp, {
     timestamp: "2026-05-23T10:00:00Z",
     eventType: "apply-evidence",
