@@ -37,9 +37,9 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { holdMigrationGate, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { migrationDir, writeMigrationState } from "../../../src/core/store-migration/journal.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
-import { migrateStore, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore, rollback } from "./fixtures/outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
 import {

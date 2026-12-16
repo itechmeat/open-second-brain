@@ -50,10 +50,15 @@ import { createLaneReindex, type LaneReindex } from "./reindex-task.ts";
 import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-task.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { DreamHost } from "../dream-types.ts";
 
 export interface LaneTaskBuildOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
+  readonly o2bCommand: () => ReadonlyArray<string>;
+  /** The host steps and heal operation the live dream task hands the pass. */
+  readonly dreamHost: DreamHost;
   readonly vault: string;
   readonly configPath?: string;
   /** Environment record the dream claim grace resolves against. Required. */
@@ -158,6 +163,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
               : await prepareClosedQuestions(vault, {
                   protectToOwner: opts.protectToOwner,
                   platformDirsEnv: opts.platformDirsEnv,
+                  o2bCommand: opts.o2bCommand,
                   ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
@@ -165,14 +171,18 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
           // The board's reads of this machine's session logs (bounded, never throws; change task-board).
           const boardReads = (await readBoardDreamLogs(vault)) ?? undefined;
           try {
-            dream(vault, {
-              now,
-              ...configOpt,
-              ...(closedQuestions !== undefined ? { closedQuestions } : {}),
-              ...(boardReads !== undefined ? { boardReads } : {}),
-              safeguard,
-              ...laneProgress,
-            });
+            dream(
+              vault,
+              {
+                now,
+                ...configOpt,
+                ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+                ...(boardReads !== undefined ? { boardReads } : {}),
+                safeguard,
+                ...laneProgress,
+              },
+              opts.dreamHost,
+            );
           } catch (exc) {
             recordDreamOutcome(vault, {
               protectToOwner: opts.protectToOwner,

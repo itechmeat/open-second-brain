@@ -11,7 +11,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { logEventRecord } from "../../../src/core/store/dual-write-records.ts";

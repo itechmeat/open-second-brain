@@ -8,14 +8,11 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import {
-  agentOperations,
-  runAgentExecutor,
-} from "../../../../src/core/brain/dream-queue/agent-executor.ts";
+import { agentOperations, runAgentExecutor } from "../../../helpers/dream-assembly.ts";
 import { readDreamAgentLastRun } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
 import { dreamRunsDir } from "../../../../src/core/brain/dream-queue/run-record.ts";
 import { CLOSED_OPERATIONS } from "../../../../src/core/topics/decide-operations.ts";
-import { prepareClosedQuestions } from "../../../../src/core/topics/decide-auto.ts";
+import { prepareClosedQuestions } from "../../../helpers/dream-assembly.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";

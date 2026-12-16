@@ -200,6 +200,4 @@ export function setPinned(
  * a trivial accessor — but having it as a named helper keeps `dream`'s
  * pin-skip branches readable.
  */
-export function isPinned(pref: BrainPreference): boolean {
-  return pref.pinned === true;
-}
+export { isPinned } from "../dream/pin.ts";

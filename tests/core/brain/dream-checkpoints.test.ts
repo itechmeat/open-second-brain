@@ -29,13 +29,13 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
+import { runHealEnrichment } from "../../../src/core/brain/heal-run.ts";
 import { applyDreamPlan } from "../../../src/core/brain/dream-apply.ts";
 import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
 import { logDayReader } from "../../../src/core/brain/log-days.ts";
 import type { PlanState } from "../../../src/core/brain/dream-plan.ts";
 import type { RefreshResult } from "../../../src/core/brain/dream-refresh.ts";
-import { runHealEnrichment } from "../../../src/core/brain/heal-run.ts";
 import { loadBrainConfig } from "../../../src/core/brain/policy.ts";
 import { brainDirs, dreamRunsDir } from "../../../src/core/brain/paths.ts";
 import {
@@ -384,6 +384,7 @@ describe("the mutation stage does not absorb a safeguard stop", () => {
   function applyWith(safeguard: Safeguard): void {
     applyDreamPlan({
       vault,
+      healEnrichment: (v, o) => runHealEnrichment(v, o),
       cfg: loadBrainConfig(vault),
       window: makeTestDreamWindow(vault, NOW, () => safeguard.checkpoint()),
       plan: emptyPlan(),

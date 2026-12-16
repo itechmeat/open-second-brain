@@ -52,7 +52,7 @@ import {
   THRESHOLD_NAME,
   type ClosedOperation,
   type ClosedUse,
-} from "../../topics/decide-operations.ts";
+} from "../../decision-model/topic-operation-vocabulary.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import { askedOperationNames, dreamWorkAsk, dreamWorkElsewhere } from "./operations.ts";
 import {

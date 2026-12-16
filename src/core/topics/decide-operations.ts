@@ -32,7 +32,6 @@ import "../brain/dream-queue/rollup-work.ts";
 import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
 import type { DreamWorkState } from "../brain/dream-queue/fold.ts";
 import {
-  DREAM_TOPIC_USES,
   EVENT_KIND_OPTIONS,
   TOPIC_DECISION_LIMITS,
   TOPIC_SAME_QUESTIONS,
@@ -87,46 +86,21 @@ import type { TopicVerdictBody, TopicVerdicts } from "./verdicts.ts";
 
 // ----- Names -------------------------------------------------------------
 
-/** The seven operations, named after their uses with hyphens. */
-export const CLOSED_OPERATIONS = Object.freeze([
-  "topic-route",
-  "topic-new",
-  "topic-same",
-  "event-kind",
-  "question-resolved",
-  "milestone-done",
-  "human-readable",
-] as const);
-
-export type ClosedOperation = (typeof CLOSED_OPERATIONS)[number];
-export type ClosedUse = (typeof DREAM_TOPIC_USES)[number];
-
-/** The operation of a use (`topic_route` -> `topic-route`). */
-export function operationOfUse(use: ClosedUse): ClosedOperation {
-  return use.replaceAll("_", "-") as ClosedOperation;
-}
-
-/** The use of an operation (`topic-route` -> `topic_route`), or `null` for another operation. */
-export function useOfOperation(operation: string): ClosedUse | null {
-  const use = operation.replaceAll("-", "_");
-  return (DREAM_TOPIC_USES as ReadonlyArray<string>).includes(use) ? (use as ClosedUse) : null;
-}
-
-/** Whether `operation` is one of the closed questions. */
-export function isClosedOperation(operation: string): operation is ClosedOperation {
-  return (CLOSED_OPERATIONS as ReadonlyArray<string>).includes(operation);
-}
-
-/** The threshold name an operation's answer is compared against. */
-export const THRESHOLD_NAME: Readonly<Record<ClosedOperation, string>> = {
-  "topic-route": "route_min",
-  "topic-new": "veto_below",
-  "topic-same": "same_min",
-  "event-kind": "kind_min",
-  "question-resolved": "resolved_min",
-  "milestone-done": "done_min",
-  "human-readable": "hide_below",
-};
+export {
+  CLOSED_OPERATIONS,
+  isClosedOperation,
+  operationOfUse,
+  THRESHOLD_NAME,
+  useOfOperation,
+  type ClosedOperation,
+  type ClosedUse,
+} from "../decision-model/topic-operation-vocabulary.ts";
+import {
+  CLOSED_OPERATIONS,
+  useOfOperation,
+  type ClosedOperation,
+  type ClosedUse,
+} from "../decision-model/topic-operation-vocabulary.ts";
 
 /** The effect marker of an answer that decided nothing (design D5). */
 export const ABSTAINED = "abstained";

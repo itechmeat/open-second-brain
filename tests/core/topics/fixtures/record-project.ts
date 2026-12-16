@@ -12,7 +12,7 @@ import {
   TRANSPORT_REACH,
   type TransportReach,
 } from "../../../../src/core/graph/transport-reach.ts";
-import { runMigration } from "../../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../../store-migration/fixtures/migrate.ts";
 import { catchUpSettings } from "../../../../src/core/view/catch-up.ts";
 import { claimSettled, claimViewWriter } from "../../../../src/core/view/writer.ts";
 import { foldViewWriter } from "../../../../src/core/view/writer-fold.ts";

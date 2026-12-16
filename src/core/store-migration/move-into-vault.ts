@@ -36,7 +36,7 @@ import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 
 import { resolveVault } from "../config.ts";
-import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../brain/dream-owner/constants.ts";
+import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./dream-owner-state.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import {

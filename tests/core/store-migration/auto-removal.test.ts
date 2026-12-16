@@ -25,8 +25,8 @@ import {
   autoLegacyRemovalSetting,
 } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { migrateStore } from "./fixtures/outcome.ts";
 import {
   AUTO_REMOVAL_REFUSED_RETRY_MS,
   AUTO_REMOVAL_RETRY_MS,

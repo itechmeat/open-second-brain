@@ -19,6 +19,10 @@ import {
   queueSummaryJson,
   waitingByOperation,
 } from "../../core/brain/dream-queue/status-view.ts";
+// The topic and board operations register at module load; the queue view
+// reads from the registry who answers each item.
+import "../../core/topics/decide-operations.ts";
+import "../../core/board/dream-operations.ts";
 import {
   describeDreamDay,
   dreamDayStatus,

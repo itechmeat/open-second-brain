@@ -39,14 +39,12 @@ import { existsSync, statfsSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { defaultConfigPath, resolveAgentName, UNCONFIGURED_AGENT_NAME } from "../config.ts";
-import { claimDreamOwner } from "../brain/dream-owner/owner.ts";
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
 import { readMigrationGate, recordMigrationGateProgress } from "../migration-gate.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
-import { claimViewWriter, readViewWriter } from "../view/writer.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
 import { deviceSwitchedHere, recordSwitchMarker } from "../store/store-only.ts";
 import { openStore, type StoreHandle } from "../store/store-open.ts";
@@ -133,6 +131,7 @@ import {
 import { sameVaultPath } from "./removal-marker.ts";
 import { MigrationScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
+import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
 
 /** The most passes the final delta pass may take before the run gives up. */
 export const MIGRATION_MAX_PASSES = 20;
@@ -239,6 +238,8 @@ export const MIGRATION_STEP = Object.freeze({
 export type MigrationStep = (typeof MIGRATION_STEP)[keyof typeof MIGRATION_STEP];
 
 export interface MigrationOptions {
+  /** The host operations of the switch and the automatic worker; required. */
+  readonly host?: StoreMigrationHost;
   readonly resume?: boolean;
   readonly configPath?: string;
   readonly agent?: string;
@@ -471,6 +472,7 @@ function finishSwitch(
   store: StoreHandle,
   agent: string,
   first: boolean,
+  host: StoreMigrationHost,
   hooks?: MigrationHooks,
 ): string | null {
   // The switch is sticky on this machine from here on (`store-only.ts`):
@@ -484,22 +486,26 @@ function finishSwitch(
   // The first machine to migrate renders the human view (design D7),
   // unless a writer was already named.
   const claim = first
-    ? claimViewWriter(store, { agent })
-    : { claimed: false as const, writer: readViewWriter(store).writer };
+    ? host.claimViewWriter(store, { agent })
+    : { claimed: false as const, writer: host.readViewWriter(store).writer };
   hooks?.atStep?.(MIGRATION_STEP.viewWriter);
   // The first machine to migrate an existing brain also owns dream, as
   // `o2b init` makes the creating machine own a new one: without an owner
   // no session ever starts a pass. A claim that fails leaves the switch
   // done; the session start then names the command that binds it.
-  if (first) claimDreamOwnerAfterSwitch(store, agent);
+  if (first) claimDreamOwnerAfterSwitch(store, agent, host);
   return claim.claimed ? store.device : claim.writer;
 }
 
 /** The dream owner claim of the first migrating machine, when its agent is named. */
-function claimDreamOwnerAfterSwitch(store: StoreHandle, agent: string): void {
+function claimDreamOwnerAfterSwitch(
+  store: StoreHandle,
+  agent: string,
+  host: StoreMigrationHost,
+): void {
   if (agent === UNCONFIGURED_AGENT_NAME || agent === FALLBACK_MIGRATION_AGENT) return;
   try {
-    claimDreamOwner(store, agent, { writer: agent, authority: "human" });
+    host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
   } catch {
     // best-effort: `o2b dream owner --here` binds it later
   }
@@ -580,7 +586,13 @@ function readInterruptedSwitch(vault: string, store: StoreHandle): InterruptedSw
  * permissions conflict, items held back) like any vault configured after
  * the switch.
  */
-export function finishInterruptedSwitch(vault: string, store: StoreHandle, agent: string): boolean {
+export function finishInterruptedSwitch(
+  vault: string,
+  store: StoreHandle,
+  agent: string,
+  hostInput?: StoreMigrationHost,
+): boolean {
+  const host = requireMigrationHost(hostInput);
   const seen = readInterruptedSwitch(vault, store);
   if (seen === null) return false;
   const runId = seen.state.run_id;
@@ -595,7 +607,7 @@ export function finishInterruptedSwitch(vault: string, store: StoreHandle, agent
     const manifest = readMigrationBackup(migrationDir(store))?.vault ?? null;
     const { same, original } = manifest !== null ? now : seen;
     const toBind = same ? vault : original !== null && existsSync(original) ? original : null;
-    finishSwitch(toBind, store, agent, ownDoneRecord(store) !== null);
+    finishSwitch(toBind, store, agent, ownDoneRecord(store) !== null, host);
     writeMigrationState(migrationDir(store), {
       ...now.state,
       phase: "done",
@@ -723,6 +735,7 @@ function sameRunState(a: MigrationState | null, b: MigrationState | null): boole
 
 /** Run (or resume) the migration of `vault` on this machine. */
 export function runMigration(vault: string, options: MigrationOptions = {}): MigrationResult {
+  const host = requireMigrationHost(options.host);
   let store = openMigrationStore(vault, options.configPath);
   let checked: BeforeGate;
   try {
@@ -1044,7 +1057,7 @@ export function runMigration(vault: string, options: MigrationOptions = {}): Mig
       converged: true,
       heldBack: 0,
     });
-    const viewWriter = finishSwitch(vault, store, agent, !later, options.hooks);
+    const viewWriter = finishSwitch(vault, store, agent, !later, host, options.hooks);
     save({ phase: "done" });
     return {
       ok: true,

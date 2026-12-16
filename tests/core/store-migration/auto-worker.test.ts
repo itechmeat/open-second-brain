@@ -63,7 +63,7 @@ import {
   AUTO_MIGRATION_OUTCOME,
   AUTO_MIGRATION_SURFACE,
   runAutoStoreMigration,
-} from "../../../src/core/store-migration/auto-worker.ts";
+} from "./fixtures/auto-worker.ts";
 import {
   autoMigrationBackoffActive,
   autoMigrationLockPath,
@@ -72,7 +72,7 @@ import {
   readAutoMigrationNotice,
   readAutoMigrationWaiting,
 } from "../../../src/core/store-migration/auto-state.ts";
-import { migrateStore, rollback } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore, rollback } from "./fixtures/outcome.ts";
 import * as autoState from "../../../src/core/store-migration/auto-state.ts";
 import {
   AUTO_MIGRATION_STATE,
@@ -82,7 +82,7 @@ import {
   AUTO_MIGRATION_SPAWN,
   AUTO_MIGRATION_START,
   planAutoMigrationStart,
-} from "../../../src/core/maintenance/ensure-current.ts";
+} from "../../helpers/ensure-current.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { MIGRATION_AVAILABLE_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
@@ -94,7 +94,7 @@ import {
   describeUpdateStoreMigration,
   UPDATE_STORE_MIGRATION,
   updateStoreMigration,
-} from "../../../src/core/store-migration/update-step.ts";
+} from "./fixtures/update-step.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import {

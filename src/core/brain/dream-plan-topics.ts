@@ -41,7 +41,7 @@ import {
 import { PREF_ID_PREFIX, RETIRED_ID_PREFIX } from "./wikilink.ts";
 import type { DreamWarning } from "./dream-types.ts";
 import { resolveGuardrails } from "./policy.ts";
-import { isPinned } from "./pin.ts";
+import { isPinned } from "../dream/pin.ts";
 import { countSigns, dominantSignOf } from "./sign.ts";
 import { extractTemporalConstraints } from "./temporal-extract.ts";
 import { renderPrefLink } from "./wikilink.ts";

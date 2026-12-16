@@ -19,7 +19,7 @@ import {
   importBrainSettings,
 } from "../../../src/core/store-migration/brain-settings.ts";
 import { heldRecords } from "../../../src/core/store-migration/journal.ts";
-import { MIGRATION_STEP, runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
 import { blobPath } from "../../../src/core/store/store-paths.ts";
 import { rmSync } from "node:fs";

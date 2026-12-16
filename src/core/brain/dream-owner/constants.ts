@@ -22,12 +22,9 @@ export const DREAM_OWNER_RECORD_KINDS = Object.freeze([
   DREAM_OWNER_RELEASED_KIND,
 ] as const);
 
-/** Device-local subdirectory of the role's state (never synced). */
-export const DREAM_OWNER_STATE_DIR = "dream-owner";
+export { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../../store-migration/dream-owner-state.ts";
 /** Device-local file: the claim this device has already caught up on once. */
 export const DREAM_OWNER_CLAIM_SEEN_FILE = "claim-seen.json";
-/** Device-local lock target held for a whole live pass and for a release. */
-export const DREAM_PASS_LOCK = "pass";
 
 /** The command that shows the owner. */
 export const DREAM_OWNER_COMMAND = "o2b dream owner";

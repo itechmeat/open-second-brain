@@ -27,10 +27,7 @@ import {
 } from "../../../src/core/migration-gate.ts";
 import * as gateModule from "../../../src/core/migration-gate.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
-import {
-  ensureVaultCurrent,
-  SELF_HEAL_UPGRADE_SPAWN,
-} from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent, SELF_HEAL_UPGRADE_SPAWN } from "../../helpers/ensure-current.ts";
 import {
   runSelfHealUpgrade,
   SELF_HEAL_UPGRADE_OUTCOME,

@@ -24,7 +24,7 @@ import {
   recordMigrationGateProgress,
   releaseMigrationGate,
 } from "../../src/core/migration-gate.ts";
-import { runMigration } from "../../src/core/store-migration/migrate.ts";
+import { runMigration } from "./store-migration/fixtures/migrate.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

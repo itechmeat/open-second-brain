@@ -193,6 +193,10 @@ describe("the tracer sees what a command loads on demand", () => {
     // not the verb barrel the dispatcher used to import for every verb.
     expect(loaded(modules, "src/cli/brain/verbs/index.ts")).toEqual([]);
     expect(loaded(modules, "src/cli/brain/verbs/status.ts")).toEqual([]);
+    // The dispatcher loads the store migration host only where a vault
+    // refresh starts, never for every command.
+    expect(loaded(modules, "src/cli/dispatch.ts")).toEqual(["src/cli/dispatch.ts"]);
+    expect(loaded(modules, "src/cli/store-migration-host.ts")).toEqual([]);
   });
 
   test("o2b brain status loads its verb module and not the verb barrel", () => {

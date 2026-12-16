@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { installWorkerEndings } from "../../src/cli/dream/run.ts";
-import { dreamDayCheck } from "../../src/core/brain/dream-trigger/check.ts";
+import { dreamDayCheck } from "../helpers/dream-assembly.ts";
 import { dreamWorkerLogPath } from "../../src/core/brain/dream-trigger/due.ts";
 import { dreamTriggerClaimPath } from "../../src/core/brain/dream-trigger/record.ts";
 import * as gate from "../../src/core/brain/dream-owner/gate.ts";

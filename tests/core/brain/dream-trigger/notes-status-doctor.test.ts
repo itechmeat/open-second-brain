@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
 import { dreamTriggerCheck } from "../../../../src/core/brain/doctor/dream-trigger-check.ts";
-import { dreamDayCheck } from "../../../../src/core/brain/dream-trigger/check.ts";
+import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
 import {
   emptyDreamTriggerRecord,
   readDreamTriggerRecord,

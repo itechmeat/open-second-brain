@@ -34,7 +34,6 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { resolveVault } from "../../config.ts";
-import { o2bCommand, spawnSelfDetached } from "../../maintenance/o2b-command.ts";
 import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../../store-migration/worker-log.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { processLockHeld } from "../../store/process-lock.ts";
@@ -60,6 +59,10 @@ import {
 import { dreamAgentUnset, noOwnerLine, silentOwnerLineFor } from "./line.ts";
 import { retryDelayMs } from "./outcome.ts";
 import {
+  requireDetachedLauncher,
+  type DetachedCommandLauncher,
+} from "../../store-migration/detached-launcher.ts";
+import {
   dreamDayRecordWaits,
   dreamTriggerClaimPath,
   readDreamTriggerRecord,
@@ -84,6 +87,8 @@ export interface DreamDayCheckResult {
 export const NOTHING: DreamDayCheckResult = Object.freeze({ started: false });
 
 export interface DueCheckInput {
+  /** The host operations that build and start the detached dream worker. */
+  readonly launcher: DetachedCommandLauncher;
   readonly config: ConfigDiscovery;
   readonly storeRoot: string;
   readonly recordPath: string;
@@ -183,6 +188,7 @@ export function judgeClaim(
 
 /** The due path. Throws only what the caller swallows; never waits for a lock holder. */
 export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
+  const launcher = requireDetachedLauncher(input.launcher, "dream day check");
   const { config, storeRoot, recordPath } = input;
   const nowMs = input.now();
   const today = isoDate(new Date(nowMs));
@@ -249,7 +255,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
   mkdirSync(dirname(claimPath), { recursive: true });
   const log = dreamWorkerLogPath(store);
   mkdirSync(dirname(log), { recursive: true });
-  const command = o2bCommand();
+  const command = launcher.command();
   const token = createClaim(claimPath, nowMs);
   if (token === null) {
     const grace = claimGraceMs(config.path, input.env);
@@ -333,7 +339,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
         : input.vault === null
           ? [DREAM_RUN_NO_VAULT_FLAG]
           : ["--vault", input.vault];
-    spawnSelfDetached([...command, "dream", "run", ...vaultArgs, DREAM_RUN_CLAIM_FLAG, token], {
+    launcher.spawn([...command, "dream", "run", ...vaultArgs, DREAM_RUN_CLAIM_FLAG, token], {
       env: { ...input.env, OPEN_SECOND_BRAIN_CONFIG: config.path },
       stderrLog: log,
       appendStderrLog: true,

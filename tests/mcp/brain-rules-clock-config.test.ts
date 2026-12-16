@@ -8,8 +8,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { DreamOptions, DreamRunSummary } from "../../src/core/brain/dream.ts";
-import { withViewPass } from "../../src/core/brain/dream-tail.ts";
+import type { DreamOptions, DreamRunSummary } from "../helpers/dream.ts";
+import { withViewPass } from "../../src/core/view/dream-view-step.ts";
 import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
 import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";

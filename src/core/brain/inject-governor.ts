@@ -17,27 +17,25 @@
 
 // ----- Decay thresholds -----------------------------------------------------
 
-/**
- * A superseded ancestor counts as low-recall when its `applied_count` is
- * at or below this. Zero means "never actually used in real work": the
- * safest ancestors to let the dream pass retire early.
- */
-export const CHAIN_DECAY_LOW_RECALL_MAX_APPLIED = 0;
+import {
+  CHAIN_DECAY_LOW_RECALL_MAX_APPLIED,
+  CHAIN_DECAY_STALE_DAYS,
+  effectiveStaleThresholdDays,
+  isLowRecallSupersededAncestor,
+  isSuperseded,
+  type ChainCandidate,
+  type LowRecallSupersededInput,
+} from "../dream/decay.ts";
 
-/**
- * Accelerated stale-evidence window (days) for a low-recall superseded
- * ancestor. Deliberately short: once a belief is superseded and the
- * ancestor was never load-bearing, it should fall out of the working set
- * quickly rather than waiting out the full `retire.stale_evidence_days`.
- */
-export const CHAIN_DECAY_STALE_DAYS = 7;
-
-// ----- Tip preference -------------------------------------------------------
-
-/** Minimal shape the governor needs to reason about a chain position. */
-export interface ChainCandidate {
-  readonly supersededBy?: string | null;
-}
+export {
+  CHAIN_DECAY_LOW_RECALL_MAX_APPLIED,
+  CHAIN_DECAY_STALE_DAYS,
+  effectiveStaleThresholdDays,
+  isLowRecallSupersededAncestor,
+  isSuperseded,
+  type ChainCandidate,
+  type LowRecallSupersededInput,
+};
 
 export interface PreferChainTipsOptions {
   /**
@@ -53,12 +51,6 @@ export interface PreferChainTipsResult<T> {
   readonly kept: T[];
   /** Superseded ancestors dropped in favour of their tips. */
   readonly dropped: T[];
-}
-
-/** True when a candidate carries a non-empty `superseded_by` pointer. */
-export function isSuperseded(candidate: ChainCandidate): boolean {
-  const value = candidate.supersededBy;
-  return typeof value === "string" && value.trim() !== "";
 }
 
 /**
@@ -80,36 +72,6 @@ export function preferChainTips<T extends ChainCandidate>(
     else kept.push(candidate);
   }
   return { kept, dropped };
-}
-
-// ----- Decay acceleration ---------------------------------------------------
-
-export interface LowRecallSupersededInput {
-  readonly supersededBy?: string | null;
-  readonly appliedCount: number;
-}
-
-/**
- * True when a memory is BOTH a superseded ancestor AND low-recall - the
- * exact class the dream pass may retire on the accelerated window. A live
- * (non-superseded) memory or a well-used ancestor is never accelerated.
- */
-export function isLowRecallSupersededAncestor(
-  input: LowRecallSupersededInput,
-  opts: { readonly maxApplied?: number } = {},
-): boolean {
-  const maxApplied = opts.maxApplied ?? CHAIN_DECAY_LOW_RECALL_MAX_APPLIED;
-  return isSuperseded(input) && input.appliedCount <= maxApplied;
-}
-
-/**
- * Resolve the effective stale-evidence window for a preference. An
- * accelerated (low-recall superseded ancestor) memory uses the shorter of
- * {@link CHAIN_DECAY_STALE_DAYS} and the vault's normal window, so
- * acceleration can never make a memory retire SLOWER than today.
- */
-export function effectiveStaleThresholdDays(accelerated: boolean, normalDays: number): number {
-  return accelerated ? Math.min(CHAIN_DECAY_STALE_DAYS, normalDays) : normalDays;
 }
 
 export {

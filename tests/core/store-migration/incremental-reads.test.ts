@@ -21,8 +21,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { migrateStore } from "./fixtures/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 

@@ -72,19 +72,29 @@ import { isTopicPlanningInput, topicCandidates } from "./candidates.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { topicBodyRejection } from "./records.ts";
 import { foldTopics } from "./fold.ts";
-import {
-  planTopics,
-  type MergeProposal,
-  type PlanSettings,
-  type TopicShortfall,
-  type QuietPrompt,
-  type SplitProposal,
-} from "./plan.ts";
+import { planTopics } from "./plan.ts";
+import type {
+  CreatedTopic,
+  MergeProposal,
+  RoutedRecord,
+  TopicPlanningReport,
+  TopicShortfall,
+} from "../dream/topic-plan-types.ts";
+export type {
+  CreatedTopic,
+  MergeProposal,
+  QuietPrompt,
+  RoutedRecord,
+  SplitProposal,
+  TopicJudgment,
+  TopicPlanningError,
+  TopicPlanningReport,
+  TopicShortfall,
+} from "../dream/topic-plan-types.ts";
 import {
   emptyTopicVerdicts,
   legacyTopicGroupKey,
   topicGroupKey,
-  type TopicVerdictBody,
   type TopicVerdicts,
 } from "./verdicts.ts";
 import {
@@ -127,125 +137,6 @@ const TOPIC_WRITE_BATCH = 1024;
 
 /** Device-local lock target of the planning step. */
 const PLAN_LOCK = "topic-plan";
-
-export interface CreatedTopic {
-  readonly topic: string;
-  readonly title: string;
-  readonly record: string;
-  readonly members: number;
-  readonly undo: string;
-  /** Set when the model let the group through (`topic_new`, design D10). */
-  readonly verdict?: TopicVerdictBody;
-}
-
-export interface RoutedRecord {
-  readonly record: string;
-  readonly topic: string;
-  readonly assign: string;
-  readonly undo: string;
-  /** Set when a model verdict chose this route (`topic_route`, design D10). */
-  readonly verdict?: TopicVerdictBody;
-}
-
-/** Where the closed questions are judged, as a pass reports it (design D2). */
-export type TopicJudgment = "here" | "elsewhere" | "unbound";
-
-export type TopicPlanningReport =
-  | { readonly status: "no-writer" }
-  /** A brain with a dream owner: only the owner's device plans topics. */
-  | { readonly status: "not-owner"; readonly owner: string }
-  | { readonly status: "not-writer"; readonly writer: string }
-  | { readonly status: "released"; readonly to: string }
-  | { readonly status: "waiting-for-claim" }
-  | { readonly status: "raced" }
-  | { readonly status: "incomplete-read"; readonly shards: ReadonlyArray<string> }
-  /** The pass's deadline passed while it waited for the planning lock: nothing was written. */
-  | { readonly status: "deferred" }
-  | TopicPlanningError
-  | {
-      readonly status: "planned";
-      /**
-       * The records no topic holds that planning read (signals, notes,
-       * decisions), and how many of them name no project (an attribute
-       * only: such records group and route like any other).
-       */
-      readonly unheld: number;
-      readonly unheldWithoutProject: number;
-      /**
-       * The same counts as a machine that holds only `shared` would read
-       * them: the shared topics created, the shared records no topic holds
-       * and how many of those name no project. A caller below local reach
-       * is given these (`plan-outcome.ts`), never a count that includes a
-       * private record.
-       */
-      readonly shared: {
-        readonly created: number;
-        readonly unheld: number;
-        readonly unheldWithoutProject: number;
-      };
-      readonly created: ReadonlyArray<CreatedTopic>;
-      readonly routed: ReadonlyArray<RoutedRecord>;
-      readonly merges: ReadonlyArray<MergeProposal>;
-      readonly splits: ReadonlyArray<SplitProposal>;
-      readonly quiet: ReadonlyArray<QuietPrompt>;
-      /**
-       * Why the records no topic holds got no topic, when the pass made
-       * none (`plan.ts`), with the thresholds the pass applied.
-       */
-      readonly shortfall: TopicShortfall | null;
-      readonly thresholds: Pick<
-        PlanSettings,
-        "minRecords" | "minSessions" | "minNotes" | "minNoteSessions" | "minNoteDays" | "quietDays"
-      >;
-      /** Planned records skipped: private ones on a machine without `private`. */
-      readonly skipped: number;
-      /** Planned topics not created because their record would not be valid. */
-      readonly invalid: number;
-      /** Each of those: the scope it was planned for and why its record was refused. */
-      readonly invalidCreates: ReadonlyArray<{ readonly scope: string; readonly reason: string }>;
-      /** Item records derived from `event_kind` model verdicts (design D10). */
-      readonly derived: number;
-      /** `question-resolved` proposals from model verdicts. */
-      readonly resolutions: number;
-      /** `milestone-done` proposals from model verdicts. */
-      readonly completions: number;
-      /** `history-verdict` records that hide a note, from `human_readable` model verdicts. */
-      readonly hidden: number;
-      /** `history-verdict` records that keep a note, from `human_readable` model verdicts. */
-      readonly kept: number;
-      /** Accepted answers applied during this planning pass. */
-      readonly applied: number;
-      /** Answers applied that decided nothing (below their threshold). */
-      readonly abstained: number;
-      /** Answers not applied because their subject changed. */
-      readonly stale: number;
-      /** `here`: the owner's device judged; `unbound`: no owner, nothing decided. */
-      readonly judgment: TopicJudgment;
-    };
-
-/**
- * A pass that failed. A write that failed after others landed keeps them
- * in `created` and `routed`, each with its undo command: they are in the
- * store, and the report must still name them.
- */
-export interface TopicPlanningError {
-  readonly status: "error";
-  readonly error: string;
-  readonly created: ReadonlyArray<CreatedTopic>;
-  readonly routed: ReadonlyArray<RoutedRecord>;
-  /** Item records derived from model verdicts before the failure. */
-  readonly derived: number;
-  /** `question-resolved` proposals written before the failure. */
-  readonly resolutions: number;
-  /** `milestone-done` proposals written before the failure. */
-  readonly completions: number;
-  /** `history-verdict` records that hide a note, written before the failure. */
-  readonly hidden: number;
-  /** `history-verdict` records that keep a note, written before the failure. */
-  readonly kept: number;
-  /** Accepted answers whose effects landed before this planning failure. */
-  readonly applied: number;
-}
 
 export interface TopicPlanningOptions {
   readonly agent: string;

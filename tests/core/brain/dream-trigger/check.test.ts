@@ -20,7 +20,7 @@ import { dirname, join } from "node:path";
 import * as claim from "../../../../src/core/brain/dream-trigger/claim.ts";
 import * as config from "../../../../src/core/config.ts";
 import * as gate from "../../../../src/core/brain/dream-owner/gate.ts";
-import { dreamDayCheck } from "../../../../src/core/brain/dream-trigger/check.ts";
+import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
 import { dreamWorkerLogPath } from "../../../../src/core/brain/dream-trigger/due.ts";
 import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../../../src/core/brain/dream-trigger/constants.ts";
 import * as record from "../../../../src/core/brain/dream-trigger/record.ts";
@@ -648,7 +648,7 @@ describe("the claim", () => {
       const script = [
         'import { existsSync } from "node:fs";',
         'import { discoverConfig } from "./src/core/config.ts";',
-        'import { dreamDayCheck } from "./src/core/brain/dream-trigger/check.ts";',
+        'import { dreamDayCheck } from "./tests/helpers/dream-assembly.ts";',
         "let spawned = 0;",
         // The child's own spawn: counted, never run. The worker is started
         // through the launcher that reparents it (`spawnSelfDetached`), a

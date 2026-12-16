@@ -10,13 +10,13 @@
  */
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
 import { SafeguardTimeoutError, type Safeguard } from "../../../src/core/brain/safeguard.ts";
 import * as appender from "../../../src/core/store/appender.ts";
 import * as reader from "../../../src/core/store/reader.ts";
 import * as preferenceModule from "../../../src/core/brain/preference.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { catchUpSettings } from "../../../src/core/view/catch-up.ts";
 import { claimSettled, claimViewWriter } from "../../../src/core/view/writer.ts";
 import { foldViewWriter } from "../../../src/core/view/writer-fold.ts";

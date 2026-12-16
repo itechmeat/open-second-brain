@@ -9,6 +9,8 @@
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../core/brain/dream.ts";
+import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
   decideBudgetWithin,
   prepareClosedQuestions,
@@ -226,6 +228,7 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
+          healEnrichment: dreamPassHost().healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
           ...(onProgress ? { onProgress } : {}),
@@ -259,6 +262,7 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
+      host: dreamPassHost(),
       now,
       safeguard: toolSafeguard(ctx, OPERATION.dream),
       ...configOpt,
@@ -375,17 +379,21 @@ export async function toolBrainDream(
   // Only pay for a preview pass when a guard is actually requested; otherwise
   // the run is byte-identical to before.
   if (expect !== null || strict) {
-    const preview = dream(vault, {
-      dryRun: true,
-      safeguard,
-      readable,
-      retireSiblingsEnabled,
-      ...previewScope,
-      ...(nowDate ? { now: nowDate } : {}),
-      ...(agent ? { agentName: agent } : {}),
-      // Preview the run being guarded, overrides and all.
-      ...(gates !== undefined ? { gates } : {}),
-    });
+    const preview = dream(
+      vault,
+      {
+        dryRun: true,
+        safeguard,
+        readable,
+        retireSiblingsEnabled,
+        ...previewScope,
+        ...(nowDate ? { now: nowDate } : {}),
+        ...(agent ? { agentName: agent } : {}),
+        // Preview the run being guarded, overrides and all.
+        ...(gates !== undefined ? { gates } : {}),
+      },
+      dreamPassHost(),
+    );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
       matched: previewList.length,
@@ -410,6 +418,7 @@ export async function toolBrainDream(
   const decideOptions: PrepareClosedQuestionsOptions = {
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
+    o2bCommand,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
@@ -447,20 +456,24 @@ export async function toolBrainDream(
       });
     };
     try {
-      summary = dream(vault, {
-        dryRun,
-        safeguard,
-        readable,
-        retireSiblingsEnabled,
-        ...previewScope,
-        ...(nowDate ? { now: nowDate } : {}),
-        ...(closedQuestions !== undefined ? { closedQuestions } : {}),
-        ...(boardReads !== undefined ? { boardReads } : {}),
-        ...(agent ? { agentName: agent } : {}),
-        ...(gates !== undefined ? { gates } : {}),
-        ...(onProgress ? { onProgress } : {}),
-        ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-      });
+      summary = dream(
+        vault,
+        {
+          dryRun,
+          safeguard,
+          readable,
+          retireSiblingsEnabled,
+          ...previewScope,
+          ...(nowDate ? { now: nowDate } : {}),
+          ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+          ...(boardReads !== undefined ? { boardReads } : {}),
+          ...(agent ? { agentName: agent } : {}),
+          ...(gates !== undefined ? { gates } : {}),
+          ...(onProgress ? { onProgress } : {}),
+          ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+        },
+        dreamPassHost(),
+      );
     } catch (exc) {
       outcome({ threw: exc });
       throw exc;

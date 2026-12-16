@@ -22,7 +22,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { buildIntentReview } from "../../../src/core/brain/intent-review.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";

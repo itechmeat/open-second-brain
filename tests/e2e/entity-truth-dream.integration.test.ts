@@ -16,7 +16,7 @@ import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
 import { decomposeAtomicFacts } from "../../src/core/brain/atomic-facts.ts";
 import { applyRecurrenceEvidence } from "../../src/core/brain/recurrence.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { dream } from "../../src/core/brain/dream.ts";
+import { dream } from "../helpers/dream.ts";
 import { recordDeadEnd } from "../../src/core/brain/dead-ends.ts";
 import { aggregateQuantities } from "../../src/core/brain/truth/aggregate.ts";
 import { detectAgentCollisions } from "../../src/core/brain/truth/collision.ts";

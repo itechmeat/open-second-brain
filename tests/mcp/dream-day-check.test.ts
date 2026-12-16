@@ -31,7 +31,7 @@ beforeEach(() => {
   f = makeTriggerFixture();
   calls = [];
   note = undefined;
-  spy = spyOn(check, "dreamDayCheck").mockImplementation((_config, options = {}) => {
+  spy = spyOn(check, "dreamDayCheck").mockImplementation((_config, options) => {
     calls.push({ notes: options.notes });
     return note === undefined ? { started: false } : { started: false, note };
   });
@@ -85,6 +85,8 @@ describe("the dream day check of an MCP server", () => {
     await call(s);
     await call(s);
     expect(calls).toEqual([{ notes: true }]);
+    // The server hands the check the launcher that starts the worker.
+    expect(typeof spy.mock.calls[0]![1].launcher.spawn).toBe("function");
   });
 
   test("a long-lived server checks again at its first call of a new day", async () => {

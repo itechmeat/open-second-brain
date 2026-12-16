@@ -22,10 +22,7 @@ import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import {
-  AUTO_MIGRATION_SPAWN,
-  ensureVaultCurrent,
-} from "../../../src/core/maintenance/ensure-current.ts";
+import { AUTO_MIGRATION_SPAWN, ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { migrationGatePath } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
@@ -34,7 +31,7 @@ import {
   recordAutoMigrationWaiting,
 } from "../../../src/core/store-migration/auto-state.ts";
 import { AUTO_LEGACY_REMOVAL_FLAG } from "../../../src/core/store-migration/auto-removal.ts";
-import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
+import { runAutoStoreMigration } from "../store-migration/fixtures/auto-worker.ts";
 import * as processIdentity from "../../../src/core/runtime/process-identity.ts";
 import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

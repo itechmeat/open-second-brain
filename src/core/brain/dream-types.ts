@@ -10,7 +10,9 @@
  * `dream-plan.ts`; this module is only what a CALLER of `dream()` sees.
  */
 
-import type { TopicPlanningReport } from "../topics/planning.ts";
+import type { TopicPlanningReport } from "../dream/topic-plan-types.ts";
+import type { DreamQueue } from "./dream-queue/queue.ts";
+import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
 import type { DreamQuarantinedEntry } from "./dream-plan.ts";
 import type { DreamOutcomeRegression } from "./dream-refresh.ts";
@@ -332,6 +334,159 @@ export interface ClosedQuestionsRun {
   };
 }
 
+/** The session adapter turns of one log, declared by the reading pass. */
+export type DreamBoardSessionRole = "user" | "assistant" | "system" | "tool" | "meta";
+
+/** How a card's project was found, in the board's vocabulary. */
+export type DreamBoardProjectVia = "linked" | "repository" | "explicit";
+
+/** One turn of a session transcript, as the board reads it. */
+export interface DreamBoardSourceTurn {
+  readonly index: number;
+  readonly role: DreamBoardSessionRole;
+  readonly text: string;
+  readonly inserted?: true;
+  readonly sidechain?: true;
+  readonly agentId?: string;
+}
+
+/** The turns of one session's log, as the session adapters read them. */
+export interface BoardSessionRead {
+  readonly adapter: string;
+  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+}
+
+/** Every log of this machine that names one session, as read. */
+export interface BoardSessionLogs {
+  readonly logs: ReadonlyArray<BoardSessionRead>;
+  readonly whole: boolean;
+}
+
+/** One admitted log read whole before the pass. */
+export interface DreamBoardOfferLog {
+  readonly path: string;
+  readonly readPath?: string;
+  readonly size?: number;
+  readonly session: string;
+  readonly runtime: string;
+  readonly project: string | null;
+  readonly projectVia: DreamBoardProjectVia | null;
+  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+}
+
+/** One pointed log, as its board item's apply reads it. */
+export type DreamBoardPointedLog =
+  | {
+      readonly size: number;
+      readonly hash: string;
+      readonly adapter: string;
+      readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+    }
+  | { readonly changed: true; readonly unreached?: true };
+
+/** What the board step is handed: this machine's session logs, read before the pass. */
+export interface BoardDreamReads {
+  readonly storeId: string;
+  readonly admitted: number;
+  readonly withheld: number;
+  readonly sessions: ReadonlyMap<string, BoardSessionLogs>;
+  readonly logs?: ReadonlyArray<DreamBoardOfferLog>;
+  readonly applied?: ReadonlyMap<string, DreamBoardPointedLog>;
+  readonly pointed?: ReadonlyMap<string, boolean>;
+}
+
+/** A progress stage a tail step reports as: start, done, or stopped at the deadline. */
+export interface TailStage {
+  start(): void;
+  done(): void;
+  /** The step stopped at the pass's deadline (or an abort): `error` is the checkpoint's throw. */
+  stopped(error: unknown): void;
+}
+
+export interface DreamQueuePass {
+  readonly queue: DreamQueue;
+  produced: number;
+  applied: number;
+  /** Closed-question answers topic planning applied that decided nothing. */
+  abstained: number;
+  /** What the front door produced and asked before the pass (`decide-auto.ts`). */
+  readonly front?: ClosedQuestionsRun;
+  readonly warnings: DreamWarning[];
+}
+
+/** The host heal-enrichment operation the pass receives. */
+export type DreamHealEnrichment = (
+  vault: string,
+  options: {
+    readonly safeguard?: import("./safeguard.ts").Safeguard;
+    readonly onProgress?: import("./progress.ts").ProgressSink;
+  },
+) => { readonly scanned: number; readonly enriched: number; readonly pages: ReadonlyArray<string> };
+
+export interface DreamPassStages {
+  readonly topics: TailStage;
+  readonly view: TailStage;
+}
+
+/** One step of the dream pass's hand-over: the board, topic and view steps arrive as a list. */
+export interface DreamPassStep {
+  readonly name: string;
+  /**
+   * Wraps the queue's apply of accepted answers at the top of a live pass;
+   * it calls `applyAccepted` exactly once. The pass applies them once
+   * whether or not any step wraps the apply.
+   */
+  readonly beforePass?: (context: {
+    readonly opts: DreamOptions;
+    readonly applyAccepted: () => void;
+  }) => void;
+  run(context: {
+    readonly summary: DreamRunSummary;
+    readonly opts: DreamOptions;
+    readonly vault: string | null;
+    readonly store: StoreHandle | null;
+    readonly owned: boolean;
+    readonly queue: DreamQueuePass | null;
+    readonly stages: DreamPassStages;
+  }): DreamRunSummary;
+}
+
+/** The host inputs of a live dream pass, supplied by host or entry code. */
+export interface DreamHost {
+  readonly passSteps: ReadonlyArray<DreamPassStep>;
+  readonly healEnrichment: DreamHealEnrichment;
+}
+
+/** Raised before any write when a heal-enrichment step got no operation. */
+export class DreamHealEnrichmentMissingError extends Error {
+  override readonly name = "DreamHealEnrichmentMissingError";
+  constructor() {
+    super("the heal-enrichment step requires its host operation");
+  }
+}
+
+/** `operation`, or an explicit refusal before any write. */
+export function requireHealEnrichment(
+  operation: DreamHealEnrichment | undefined,
+): DreamHealEnrichment {
+  if (operation === undefined) throw new DreamHealEnrichmentMissingError();
+  return operation;
+}
+
+/** Raised before any write when a live dream pass got no host record. */
+export class DreamHostMissingError extends Error {
+  override readonly name = "DreamHostMissingError";
+  constructor() {
+    super("a live dream pass requires its pass steps and heal-enrichment operations");
+  }
+}
+
+/** `host`, or an explicit refusal before any write. */
+export function requireDreamHost(host: DreamHost | undefined): DreamHost {
+  if (host === undefined) throw new DreamHostMissingError();
+  return host;
+}
+
 export interface DreamOptions {
   /**
    * The machine config whose brain store the topic planning and the view
@@ -351,7 +506,7 @@ export interface DreamOptions {
    * read asynchronously and the pass is synchronous. Absent: the step checks
    * no relayed quote and counts no log.
    */
-  readonly boardReads?: import("../board/dream-step.ts").BoardDreamReads;
+  readonly boardReads?: BoardDreamReads;
   /** Wall clock for the run. Defaults to `new Date()`. */
   readonly now?: Date;
   /** When true, compute the plan but make no writes. */

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { BOOTSTRAP_PAGE_SIZE } from "../../../../src/core/brain/dream-replay/bootstrap.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import type { Safeguard } from "../../../../src/core/brain/safeguard.ts";

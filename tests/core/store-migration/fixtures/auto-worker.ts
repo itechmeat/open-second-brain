@@ -1,0 +1,23 @@
+/** Test adapter for the automatic migration worker, with the host record supplied. */
+import * as real from "../../../../src/core/store-migration/auto-worker.ts";
+import type {
+  AutoMigrationHooks,
+  AutoMigrationOutcome,
+  RunAutoStoreMigrationOptions,
+  AutoMigrationRun,
+} from "../../../../src/core/store-migration/auto-worker.ts";
+import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
+
+export const { AUTO_MIGRATION_OUTCOME, AUTO_MIGRATION_STEP, AUTO_MIGRATION_SURFACE } = real;
+export type { AutoMigrationHooks, AutoMigrationOutcome, RunAutoStoreMigrationOptions };
+export function runAutoStoreMigration(
+  vault: string,
+  options: Omit<RunAutoStoreMigrationOptions, "host"> & {
+    host?: RunAutoStoreMigrationOptions["host"];
+  } = {},
+): AutoMigrationRun {
+  return real.runAutoStoreMigration(vault, {
+    ...options,
+    host: options.host ?? storeMigrationHost(),
+  });
+}

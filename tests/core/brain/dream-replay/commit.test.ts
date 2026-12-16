@@ -13,7 +13,7 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
 import { existsSync } from "node:fs";
 
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { workrunPath } from "../../../../src/core/brain/dream-workrun.ts";
 import { DREAM_WINDOW_PLAN_KIND } from "../../../../src/core/brain/dream-replay/records.ts";
 import * as healRun from "../../../../src/core/brain/heal-run.ts";
@@ -144,7 +144,7 @@ function stopping(stopAt: number): Safeguard & { readonly calls: () => number } 
   };
 }
 
-/** The topic stage takes a stop as "plan topics next pass" (`dream-tail.ts`): the pass returns. */
+/** The topic stage takes a stop as "plan topics next pass" (`dream-topic-step.ts`): the pass returns. */
 const TOPICS_LEFT = "topics left to the next pass";
 
 /** How a pass under `safeguard` ended: the stop it threw, or what it finished. */

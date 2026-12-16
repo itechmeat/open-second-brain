@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { readBoardFold } from "../../../src/core/board/read.ts";
 import { readDreamWork } from "../../../src/core/brain/dream-queue/queue.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import {

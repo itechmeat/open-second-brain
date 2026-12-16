@@ -62,6 +62,7 @@
  */
 
 import { resolveAnswerQuoteCheckModes } from "../src/core/brain/quote-check-modes.ts";
+import { storeMigrationHost } from "../src/cli/store-migration-host.ts";
 import {
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,
@@ -133,6 +134,7 @@ import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
 import { dreamDayCheck } from "../src/core/brain/dream-trigger/check.ts";
+import { hostDetachedLauncher } from "../src/core/maintenance/detached-launcher.ts";
 import { DREAM_DAY_NOTICE_CODE } from "../src/core/brain/dream-trigger/constants.ts";
 import {
   fitHostContext,
@@ -304,6 +306,7 @@ async function main(): Promise<void> {
       // Fire-and-forget: never put maintenance on the hook's critical path.
       // background:true spawns the reindex detached; we do not await the result.
       void ensureVaultCurrent(vault, {
+        storeMigrationHost: storeMigrationHost(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,
@@ -321,7 +324,9 @@ async function main(): Promise<void> {
     // a note that does not reach the session is marked not shown again
     // (`unshowDayNote`), so a later session of the day shows it.
     const dayCheck =
-      hookEventName === "SessionStart" ? dreamDayCheck(target.config, { notes: true }) : null;
+      hookEventName === "SessionStart"
+        ? dreamDayCheck(target.config, { launcher: hostDetachedLauncher(), notes: true })
+        : null;
     const dayNote = dayCheck?.note ?? null;
     const unshowDayNote = (delivered: string): void => {
       if (dayNote !== null && !delivered.includes(dayNote)) dayCheck?.unshow?.();

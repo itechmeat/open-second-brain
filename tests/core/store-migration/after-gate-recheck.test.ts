@@ -13,13 +13,9 @@ import { readVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import {
-  MigrationRefusedError,
-  MigrationSwitchedError,
-  runMigration,
-} from "../../../src/core/store-migration/migrate.ts";
+import { MigrationRefusedError, MigrationSwitchedError, runMigration } from "./fixtures/migrate.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { removeLegacyTree } from "../../../src/core/store-migration/removal.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeLegacyVault, UNMAPPED_LEGACY_ENTRIES } from "./fixtures/legacy-vault.ts";

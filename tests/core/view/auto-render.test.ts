@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } f
 import * as fs from "node:fs";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";

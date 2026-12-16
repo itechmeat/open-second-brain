@@ -207,6 +207,8 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/brain/link-graph",
   "core/topics",
   "core/commitments",
+  "core/store-migration",
+  "core/dream",
 ];
 
 const RECORDED = "2026-12-14";
@@ -371,7 +373,6 @@ const UNLISTED: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/pulse/watch.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/auto-claimed-writes.ts", "src/core/brain/init-store.ts"),
   // Ends with the class 3 cut of the lazy load from pipeline/store-open.ts to index.ts.
   pair("file", "src/core/search/feedback-capture.ts", "src/core/search/search.ts"),
 ];

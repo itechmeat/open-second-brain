@@ -15,10 +15,10 @@
  * update made pointless by a retire.
  */
 
-import { effectiveStaleThresholdDays, isLowRecallSupersededAncestor } from "./inject-governor.ts";
+import { effectiveStaleThresholdDays, isLowRecallSupersededAncestor } from "../dream/decay.ts";
 import { preferenceSlug, type PlanState, type ScanResult } from "./dream-plan.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
-import { isPinned } from "./pin.ts";
+import { isPinned } from "../dream/pin.ts";
 import { renderPrefLink } from "./wikilink.ts";
 import {
   BRAIN_PREFERENCE_STATUS,

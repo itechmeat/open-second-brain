@@ -29,7 +29,7 @@ import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { MigrationBackupError } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir, writeMigrationState } from "../../../src/core/store-migration/journal.ts";
-import { MigrationRefusedError, runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { MigrationRefusedError, runMigration } from "./fixtures/migrate.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   DEVICE_SWITCHED_KIND,
@@ -39,7 +39,7 @@ import {
   MIGRATION_STREAM,
   migrationDoneBody,
 } from "../../../src/core/store-migration/migration-records.ts";
-import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
+import { migrateStore } from "./fixtures/outcome.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import {

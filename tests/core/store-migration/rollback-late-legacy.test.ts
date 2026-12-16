@@ -10,8 +10,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { rollback } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { rollback } from "./fixtures/outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";

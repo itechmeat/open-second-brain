@@ -17,7 +17,7 @@ import {
   DREAM_STAGE_SCHEMA_VERSION,
   listDreamBundles,
   stageDream,
-} from "../../../src/core/brain/dream-stage.ts";
+} from "../../helpers/dream-stage.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { ensureVaultCurrent } from "../../../src/core/maintenance/ensure-current.ts";
+import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import {
   DEFAULT_FTS_TOKENIZE,

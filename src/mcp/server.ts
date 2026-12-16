@@ -23,6 +23,7 @@ import {
   resolveMcpRouteMetricsEnabled,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { hostDetachedLauncher } from "../core/maintenance/detached-launcher.ts";
 import {
   dreamDayCheck,
   dreamDayRecordStamp,
@@ -789,7 +790,11 @@ export class MCPServer {
     // started - for a read call as much as for a write.
     if (this.staleGuard.reason() !== null) return null;
     // The vault this server serves, which may not be the configured one.
-    const note = dreamDayCheck(this.machineConfig, { notes, vault: this.servedVault().vault }).note;
+    const note = dreamDayCheck(this.machineConfig, {
+      launcher: hostDetachedLauncher(),
+      notes,
+      vault: this.servedVault().vault,
+    }).note;
     this.dayChecked = { day: today, stamp: dreamDayRecordStamp(this.machineConfig) };
     return notes && note !== undefined ? note : null;
   }

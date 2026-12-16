@@ -18,7 +18,7 @@ import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";

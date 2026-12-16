@@ -17,8 +17,8 @@ import {
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { removeLegacy } from "../../../src/core/store-migration/outcome.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { removeLegacy } from "./fixtures/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { readRemovalMarker } from "../../../src/core/store-migration/removal-marker.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";

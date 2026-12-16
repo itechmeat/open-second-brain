@@ -23,8 +23,8 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STREAM } from "../../../src/core/store-migration/migration-records.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
-import { migrateStore, removeLegacy } from "../../../src/core/store-migration/outcome.ts";
+import { runMigration } from "./fixtures/migrate.ts";
+import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,

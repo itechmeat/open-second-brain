@@ -32,7 +32,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { emitObservedUse } from "../../../src/core/brain/observed-use.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";

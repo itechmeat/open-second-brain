@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import {

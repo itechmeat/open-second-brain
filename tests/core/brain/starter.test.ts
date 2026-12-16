@@ -10,7 +10,7 @@ import {
   copyStarterBundle,
 } from "../../../src/core/brain/init.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
+import { dream } from "../../helpers/dream.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";

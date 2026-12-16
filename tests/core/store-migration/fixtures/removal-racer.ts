@@ -11,7 +11,7 @@
  */
 import { existsSync, writeFileSync } from "node:fs";
 
-import { removeLegacy } from "../../../../src/core/store-migration/outcome.ts";
+import { removeLegacy } from "./outcome.ts";
 
 const [vault, goFile, outFile] = process.argv.slice(2) as [string, string, string];
 const pause = new Int32Array(new SharedArrayBuffer(4));

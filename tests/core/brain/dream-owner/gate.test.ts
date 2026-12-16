@@ -18,7 +18,7 @@ import {
   takeDreamOwner,
 } from "../../../../src/core/brain/dream-owner/owner.ts";
 import { recheckDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
-import { dream } from "../../../../src/core/brain/dream.ts";
+import { dream } from "../../../helpers/dream.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { blobPath, partitionDir } from "../../../../src/core/store/store-paths.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
