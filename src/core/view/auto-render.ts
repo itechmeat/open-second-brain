@@ -19,9 +19,12 @@
  *    that dies does not retry at every session start.
  *  - **Bounded.** A trigger may pass a time budget; the pass stops between
  *    pages once it runs out, and the rest wait for the next pass.
- *  - **Fail open.** Every failure is returned as `{ status: "error" }`,
- *    never thrown: a dream pass or a session start must not fail because
- *    the view could not be rendered.
+ *  - **Fail open.** Every failure of the pass is returned as
+ *    `{ status: "error" }`, never thrown: a dream pass or a session start
+ *    must not fail because the view could not be rendered. A caller that
+ *    passes no pulse operations is refused by name before anything runs
+ *    (`PulseViewOperationsError`): a missing host input is a wiring fault,
+ *    not a render failure.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
