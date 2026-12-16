@@ -25,7 +25,7 @@ import { runTopicAction } from "./actions.ts";
 import type { TopicState } from "./fold.ts";
 import { callerTopicScope, findNamedTopic, namedTopicRefusal, topicNameOf } from "./named-topic.ts";
 import { readTopics } from "./read.ts";
-import { topicFolders } from "../view/topic-pages.ts";
+import { topicFolders } from "./topic-names.ts";
 
 /** A topic name refused before the note is written. */
 export class NoteTopicError extends Error {

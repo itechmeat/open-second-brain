@@ -99,13 +99,7 @@ export function detectAdapter(
   return null;
 }
 
-/**
- * The head a session log is recognised from: the first this many complete
- * lines, read within the byte bound below.
- */
-export const SESSION_DETECT_HEAD_LINES = 20;
-/** The head read is capped at this many bytes; a last line cut by it is ignored. */
-export const SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
+export { SESSION_DETECT_HEAD_BYTES, SESSION_DETECT_HEAD_LINES } from "../../paths/index.ts";
 
 /**
  * Decide the adapter from the head's lines. The first line keeps its

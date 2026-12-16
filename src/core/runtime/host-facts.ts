@@ -34,10 +34,15 @@ import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
+  INSTALL_TARGET_ID,
   SESSION_ADAPTER_ID,
   SESSION_FILE_EXTENSION,
+  type InstallTargetId,
   type SessionAdapterId,
 } from "../paths/index.ts";
+
+export { INSTALL_TARGET_ID, INSTALL_TARGET_IDS, isInstallTargetId } from "../paths/index.ts";
+export type { InstallTargetId } from "../paths/index.ts";
 import {
   APP_DIR_NAME,
   dataBaseDir,
@@ -47,51 +52,6 @@ import {
 import { envValue } from "../short-name.ts";
 
 // ---------- The target vocabulary ----------
-
-/**
- * The runtimes `o2b install --target` can name.
- *
- * Closed, because it is what a raw argv value is validated against: a
- * target that arrives as a string is either one of these or a typo, and
- * {@link isInstallTargetId} is the boundary between the two. Membership
- * is one adapter registration each - `tests/core/architecture/
- * host-facts-census.test.ts` derives the live population from the
- * registry and requires the two sets to be equal in both directions, so
- * a member here with no adapter fails as loudly as an adapter with no
- * member.
- */
-export const INSTALL_TARGET_ID = Object.freeze({
-  aider: "aider",
-  codex: "codex",
-  copilotCli: "copilot-cli",
-  cursor: "cursor",
-  geminiCli: "gemini-cli",
-  generic: "generic",
-  grok: "grok",
-  kiro: "kiro",
-  opencode: "opencode",
-  pi: "pi",
-} as const);
-
-export type InstallTargetId = (typeof INSTALL_TARGET_ID)[keyof typeof INSTALL_TARGET_ID];
-
-/** The installable targets, in registration order. */
-export const INSTALL_TARGET_IDS: ReadonlyArray<InstallTargetId> = Object.freeze([
-  INSTALL_TARGET_ID.aider,
-  INSTALL_TARGET_ID.codex,
-  INSTALL_TARGET_ID.copilotCli,
-  INSTALL_TARGET_ID.cursor,
-  INSTALL_TARGET_ID.geminiCli,
-  INSTALL_TARGET_ID.generic,
-  INSTALL_TARGET_ID.grok,
-  INSTALL_TARGET_ID.kiro,
-  INSTALL_TARGET_ID.opencode,
-  INSTALL_TARGET_ID.pi,
-]);
-
-export function isInstallTargetId(value: unknown): value is InstallTargetId {
-  return typeof value === "string" && (INSTALL_TARGET_IDS as ReadonlyArray<string>).includes(value);
-}
 
 // ---------- The tool ceiling ----------
 

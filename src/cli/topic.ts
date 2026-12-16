@@ -18,10 +18,12 @@
  * `agent` authority unless `--as-human`.
  */
 
+import "../core/board/dream-operations.ts";
 import { writerSessionKey } from "../core/agent-context/session-identity.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";
 import { runTopicAction, TopicActionError, type TopicActionInput } from "../core/topics/actions.ts";
+import { runTopicShowWithPage } from "../core/view/topic-show.ts";
 import { TopicWriteError } from "../core/topics/write.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
@@ -290,11 +292,15 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
     // Only a session the caller names explicitly is stamped: a command
     // has no host session of its own (`agent-context/session-identity.ts`).
     const session = writerSessionKey({ env: process.env });
-    const answer = runTopicAction(input, {
+    const context = {
       humanRequest: true,
       ...(configPath !== undefined ? { configPath } : {}),
       ...(session !== null ? { session } : {}),
-    });
+    };
+    const answer =
+      input.action === "show"
+        ? runTopicShowWithPage(input, context)
+        : runTopicAction(input, context);
     process.stdout.write(json ? `${JSON.stringify(answer, sortedReplacer, 2)}\n` : render(answer));
     // A review over a partial read is not a clean review.
     return answer["incomplete"] === true ? EXIT.refused : EXIT.ok;

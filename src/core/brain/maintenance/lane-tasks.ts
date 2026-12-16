@@ -15,6 +15,7 @@
  * refused declaration by name for the surface to report.
  */
 
+import "../../board/dream-operations.ts";
 import { dream } from "../dream.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../dream-owner/gate.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";

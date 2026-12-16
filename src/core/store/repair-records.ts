@@ -164,3 +164,39 @@ export function quarantinedTargets(records: ReadonlyArray<StoreRecord>): Readonl
   for (const [target, state] of foldQuarantine(records)) if (state.quarantined) out.add(target);
   return out;
 }
+
+/** The quarantine target of a record (`record:<id>`). */
+export function recordTarget(id: string): string {
+  return `record:${id}`;
+}
+
+/** The quarantine target of a lane entry (`lane:<lane>/<entry>`). */
+export function laneTarget(lane: string, entry: string): string {
+  return `lane:${lane}/${entry}`;
+}
+
+/**
+ * Whether `record` is hidden by `quarantined`: the record itself is a
+ * target, it is a record of a lane entry that is, or a model derived it
+ * from a record that is (`authority: "model"` and a `source` naming that
+ * record: a topic item or a "looks answered" proposal a verdict copied
+ * from it), so nothing a held record said reaches a page or a plan.
+ */
+export function hiddenByQuarantine(record: StoreRecord, quarantined: ReadonlySet<string>): boolean {
+  if (quarantined.size === 0) return false;
+  if (quarantined.has(recordTarget(record.id))) return true;
+  const source = record.body["source"];
+  if (
+    record.body["authority"] === "model" &&
+    typeof source === "string" &&
+    quarantined.has(recordTarget(source))
+  ) {
+    return true;
+  }
+  if (record.kind === "lane-entry" || record.kind === "lane-entry-remove") {
+    const lane = text(record.body["lane"]);
+    const entry = text(record.body["entry"]);
+    if (lane !== null && entry !== null && quarantined.has(laneTarget(lane, entry))) return true;
+  }
+  return false;
+}

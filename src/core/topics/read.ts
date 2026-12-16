@@ -17,7 +17,7 @@
  * Nothing is written.
  */
 
-import { recordSessionOf } from "../agent-context/session-identity.ts";
+import { recordSessionOf } from "../text/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StorePartition } from "../store/constants.ts";

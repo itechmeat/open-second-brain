@@ -11,6 +11,35 @@
  */
 
 import { DAY_MS } from "../store/constants.ts";
+import { VIEW_RENDER_KIND } from "../board/constants.ts";
+import {
+  VIEW_TOPICS_DIR,
+  VIEW_WRITER_CLAIM_KIND,
+  VIEW_WRITER_RELEASED_KIND,
+  VIEW_WRITER_REQUEST_KIND,
+} from "../topics/constants.ts";
+
+export {
+  RESERVED_DEVICE_NAME_RE,
+  VIEW_CLAIM_SEEN_FILE,
+  VIEW_PAGE_EXT,
+  VIEW_RENDER_LOCK,
+  VIEW_STATE_DIR,
+  VIEW_TOPIC_ARCHIVE_SUFFIX,
+  VIEW_TOPICS_DIR,
+  VIEW_WRITER_CLAIM_KIND,
+  VIEW_WRITER_RELEASED_KIND,
+  VIEW_WRITER_REQUEST_KIND,
+} from "../topics/constants.ts";
+export {
+  VIEW_BOARD_BASE,
+  VIEW_BOARD_CARDS_DIR,
+  VIEW_BOARD_PAGE,
+  VIEW_BOARD_PREFIX,
+  VIEW_BOARD_PROJECTS_DIR,
+  VIEW_RENDER_KIND,
+  VIEW_TEMP_PREFIX,
+} from "../board/constants.ts";
 
 /**
  * Machine-config key that names the human view folder. No key: the
@@ -73,25 +102,11 @@ export const VIEW_PULSE_MARKER =
 export const VIEW_HISTORY_DIR = "history";
 
 /**
- * Folder of the topic pages: `topics/<name>/<name>.md` and its archive
- * `topics/<name>/<name> archive.md`, `<name>` the slug of the topic's first
- * title (`topic-pages.ts` `topicFolders`).
- */
-export const VIEW_TOPICS_DIR = "topics";
-
-/**
  * The page of one topic as an earlier release named it, in a folder
  * `topics/<YYYY-MM-DD>-<slug>/`: recognized only to retire it (and to move
  * the user's files out of its folder).
  */
 export const VIEW_TOPIC_PAGE = "topic.md";
-
-/**
- * What a topic's archive page adds to the topic's name: `<name>-archive.md`.
- * No space: the first line's marker is a space-separated list of
- * `key=value` fields, and a recovery command names the page as one word.
- */
-export const VIEW_TOPIC_ARCHIVE_SUFFIX = "-archive";
 
 /**
  * The archive suffix this release first wrote (`<name> archive.md`), never
@@ -130,38 +145,6 @@ export const VIEW_RETIRING_DIRS = Object.freeze([
   VIEW_DECISIONS_DIR,
 ]);
 
-/** Extension of every view page. */
-export const VIEW_PAGE_EXT = ".md";
-
-/**
- * Prefix of the view writer's own short-lived files in the view folder: the
- * new page before its rename and the replaced page right after it. A sync
- * setup should ignore names that start with it.
- */
-export const VIEW_TEMP_PREFIX = ".o2b-view-";
-
-/**
- * The board family's names in the view folder (change task-board, design
- * D13 "Owned names", D18, D22): the common board, its base, the folder of
- * item notes and the folder of project pages. With a name already taken
- * the family uses each with {@link VIEW_BOARD_PREFIX} for good ("A name
- * already taken"). Membership is decided by `isBoardFamilyPath`
- * (`board-names.ts`), never by these names alone.
- */
-export const VIEW_BOARD_PAGE = "board.md";
-export const VIEW_BOARD_BASE = "board.base";
-export const VIEW_BOARD_CARDS_DIR = "board-cards";
-export const VIEW_BOARD_PROJECTS_DIR = "board-projects";
-export const VIEW_BOARD_PREFIX = "o2b-";
-
-/** Settings stream: the first machine records itself as the view writer. */
-export const VIEW_WRITER_CLAIM_KIND = "view-writer-claim";
-/** Settings stream: the user asks to move the role to the device that writes it. */
-export const VIEW_WRITER_REQUEST_KIND = "view-writer-request";
-/** Settings stream: the current writer hands the role over after a request. */
-export const VIEW_WRITER_RELEASED_KIND = "view-writer-released";
-/** Log stream: one page written, with its checksum and its merge base. */
-export const VIEW_RENDER_KIND = "view-render";
 /**
  * The language of the fixed words a render record's page holds, stamped
  * on every render since the release that made them English
@@ -203,10 +186,6 @@ export const VIEW_RECOVER_DAYS = 30;
 /** Render attempts per page before a page that keeps changing under the writer is skipped. */
 export const VIEW_RENDER_ATTEMPTS = 5;
 
-/** Device-local subdirectory of the view writer's state (never synced). */
-export const VIEW_STATE_DIR = "view";
-/** Device-local file: the claim this device has already caught up on once. */
-export const VIEW_CLAIM_SEEN_FILE = "claim-seen.json";
 /** Device-local subdirectory of render intents (a page renamed, its record not yet written). */
 export const VIEW_INTENT_DIR = "intents";
 /** Device-local file: the stats of the pages as the writer last left them. */
@@ -222,8 +201,6 @@ export const VIEW_AUTO_PASS_INTERVAL_MS = 60 * 60 * 1000;
  * bound (the session-start hook has its own, smaller budget).
  */
 export const VIEW_DREAM_BUDGET_MS = 30_000;
-/** Device-local lock target held for a whole render pass and for a release. */
-export const VIEW_RENDER_LOCK = "render";
 
 /**
  * Device-local hook audit directory under a store's device state (design

@@ -37,9 +37,9 @@ import { join } from "node:path";
 
 import type { StoreHandle } from "../store/store-open.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
-import { boardFamilyNames, projectPageName } from "../view/board-names.ts";
-import { catchUpWhere } from "../view/catch-up.ts";
-import { VIEW_RENDER_KIND } from "../view/constants.ts";
+import { boardFamilyNames, projectPageName } from "./board-names.ts";
+import { catchUpWhere } from "../store/catch-up.ts";
+import { VIEW_RENDER_KIND } from "./constants.ts";
 import { matchFrontmatterBlock } from "../vault.ts";
 import { isOwnDirectory, isOwnRegularFile, readOwnRegularFile } from "./regular-file.ts";
 import type { BoardObsidianPage } from "./machine-settings.ts";

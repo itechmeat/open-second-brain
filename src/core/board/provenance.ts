@@ -47,21 +47,20 @@ import { realpathSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 
 import { normalizeForQuoteComparison, quoteHaystack } from "../brain/distill/quote-spans.ts";
-import { readSessionDetectHead } from "../brain/sessions/head.ts";
 import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
-import { SESSION_ADAPTER_ID, type SessionTurn } from "../brain/sessions/types.ts";
+import { SESSION_ADAPTER_ID } from "../paths/index.ts";
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
-import { isBoardFamilyPath } from "../view/board-names.ts";
+import { isBoardFamilyPath } from "./board-names.ts";
 import { configuredViewTargetDir } from "../view/target.ts";
-import { viewFolderInVault } from "../view/vault-guard.ts";
+import { viewFolderInVault } from "./state-destination.ts";
 import { BOARD_STREAM } from "./constants.ts";
-import { readRegularHead } from "./regular-file.ts";
+import { readRegularHead, readSessionDetectHead } from "./regular-file.ts";
 
 /** One turn of a session transcript, as the session adapters give it. */
 export interface SourceTurn {
   /** Its position in the adapter's order, from 0. */
   readonly index: number;
-  readonly role: SessionTurn["role"];
+  readonly role: "user" | "assistant" | "system" | "tool" | "meta";
   /** The turn's flat text; empty when the turn has none. */
   readonly text: string;
   /** The host or a model wrote this text into the turn (`SessionTurn.inserted`); absent otherwise. */

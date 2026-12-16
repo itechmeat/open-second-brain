@@ -21,6 +21,7 @@ import type { MCPServer } from "../../../src/mcp/server.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { isTopicRecordKind } from "../../../src/core/topics/records.ts";
 import { VIEW_TARGET_ENV, VIEW_TOPIC_ARCHIVE_SUFFIX } from "../../../src/core/view/constants.ts";
@@ -177,7 +178,7 @@ test("a dream pass puts held decisions on the page and in show, a resolved one a
   const { a, slug, one } = await decisionsInProject();
   const topic = createdTopic(a);
 
-  const shown = runTopicAction({ action: "show", topic });
+  const shown = runTopicShowWithPage({ action: "show", topic });
   const page = String(shown["page"]);
   // The decision recorded, and the open decision resolved (its minted
   // decision and the resolution are one item).
@@ -229,11 +230,11 @@ test("undo of the assignment takes the item away, undo of the topic the whole pa
   runTopicAction({ action: "undo", record: assign.id });
   dreamAnswered(a.vault, a.store());
   expect(decisionLines(diskPage(topic))).toEqual([`- ${CHOICE_ITEM} (resolved open decision)`]);
-  expect(decisionItems(runTopicAction({ action: "show", topic }))).toHaveLength(1);
+  expect(decisionItems(runTopicShowWithPage({ action: "show", topic }))).toHaveLength(1);
 
   const create = topicRecords(a).find((r) => r.kind === "topic-create" && r.topic === topic)!;
   runTopicAction({ action: "undo", record: create.id });
-  expect(() => runTopicAction({ action: "show", topic })).toThrow(/no topic with id/);
+  expect(() => runTopicShowWithPage({ action: "show", topic })).toThrow(/no topic with id/);
 });
 
 test("a topic item for the same decision replaces the derived one, and a human item is never displaced", async () => {
@@ -254,7 +255,7 @@ test("a topic item for the same decision replaces the derived one, and a human i
     kind: "decision",
     fields: { item: chosenEvent.id, text: "Steps in commit order" },
   });
-  const shown = runTopicAction({ action: "show", topic });
+  const shown = runTopicShowWithPage({ action: "show", topic });
   expect(
     decisionItems(shown)
       .map((i) => i["text"])
@@ -269,7 +270,7 @@ test("a topic item for the same decision replaces the derived one, and a human i
       { humanRequest: true },
     );
   }
-  const page = String(runTopicAction({ action: "show", topic })["page"]);
+  const page = String(runTopicShowWithPage({ action: "show", topic })["page"]);
   const lines = decisionLines(page);
   expect(lines).toHaveLength(25);
   expect(lines.every((l) => l.startsWith("- User decision"))).toBe(true);
@@ -314,7 +315,7 @@ test("a private decision is shown to a local caller only, never on the view or b
   if (report?.status !== "planned") throw new Error("not planned");
   expect(report.routed.map((r) => r.record)).toContain(event.id);
 
-  const local = runTopicAction({ action: "show", topic });
+  const local = runTopicShowWithPage({ action: "show", topic });
   const localTexts = decisionItems(local).map((i) => String(i["text"]));
   expect(localTexts.some((t) => t.includes("behind a flag"))).toBe(true);
   expect(localTexts.some((t) => t.includes("aurora"))).toBe(false);
@@ -339,7 +340,7 @@ test("two devices: the other device's show carries the items, and neither writes
   const b = fleet!.machine("dev-b");
   b.use();
   process.env[VIEW_TARGET_ENV] = join(fleet!.parent, "view-dev-b");
-  const onB = runTopicAction({ action: "show", topic });
+  const onB = runTopicShowWithPage({ action: "show", topic });
   expect(decisionLines(String(onB["page"]))).toEqual([
     `- ${CHOICE_ITEM} (resolved open decision)`,
     `- ${CHOSEN_ITEM}`,
@@ -375,7 +376,7 @@ test("the user's edit of a derived line on the page becomes the item, with no se
     `- ${CHOICE_ITEM} (resolved open decision)`,
     `- ${edited}`,
   ]);
-  const items = decisionItems(runTopicAction({ action: "show", topic }));
+  const items = decisionItems(runTopicShowWithPage({ action: "show", topic }));
   expect(items.find((i) => i["text"] === edited)?.["authority"]).toBe("human");
   expect(items).toHaveLength(2);
 });

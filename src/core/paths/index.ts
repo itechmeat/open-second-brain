@@ -24,6 +24,16 @@ export { WRITE_LANE } from "./freeze-lane.ts";
 export type { WriteLane } from "./freeze-lane.ts";
 export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "./harness.ts";
 export type { HarnessId } from "./harness.ts";
+export {
+  INSTALL_TARGET_ID,
+  INSTALL_TARGET_IDS,
+  PLUGIN_HOST_ID,
+  PLUGIN_HOST_IDS,
+  SETUP_HOST_ID,
+  SETUP_HOST_IDS,
+  isInstallTargetId,
+} from "./host-ids.ts";
+export type { InstallTargetId, PluginHostId, SetupHostId } from "./host-ids.ts";
 export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./frontmatter-block.ts";
 export { resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
@@ -41,6 +51,8 @@ export {
   isSessionAdapterId,
   SESSION_ADAPTER_ID,
   SESSION_ADAPTER_IDS,
+  SESSION_DETECT_HEAD_BYTES,
+  SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
 } from "./session-adapter.ts";
 export type { SessionAdapterId } from "./session-adapter.ts";

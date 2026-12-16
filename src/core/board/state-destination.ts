@@ -12,6 +12,10 @@
  * drift apart. A leaf: nothing under `board/` imports it from below.
  */
 
+import { realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+import { toPosix } from "../path-safety.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { configuredViewTargetDir } from "../view/target.ts";
 
@@ -78,4 +82,46 @@ export function destinationRefused(
   options: DestinationRefusalOptions = {},
 ): boolean {
   return destinationRefusal(storeRoot, vault, configPath, options)(dir);
+}
+
+/**
+ * The real path of `path`, or of its deepest existing ancestor with the
+ * missing tail appended: a view folder that does not exist yet must be
+ * spelled the way its vault is (a link on the way, `/var` that is really
+ * `/private/var`), or the containment test would miss it.
+ */
+function realOrResolved(path: string): string {
+  let head = resolve(path);
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail.toReversed());
+    } catch {
+      const parent = dirname(head);
+      if (parent === head) return resolve(path);
+      tail.push(basename(head));
+      head = parent;
+    }
+  }
+}
+
+/** The configured view folder relative to `vault`, as {@link viewFolderInVault} finds it. */
+export function viewFolderInVaultFrom(vault: string, dir: string | null): string | null {
+  if (dir === null) return null;
+  const rel = relative(realOrResolved(vault), realOrResolved(dir));
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+  return toPosix(rel);
+}
+
+/**
+ * The configured view folder as a forward-slash path relative to `vault`
+ * (`""` for the vault root), or `null` when no view folder is configured,
+ * it lies outside the vault, or the machine config cannot be read.
+ */
+export function viewFolderInVault(vault: string, configPath?: string): string | null {
+  try {
+    return viewFolderInVaultFrom(vault, configuredViewTargetDir(configPath));
+  } catch {
+    return null;
+  }
 }

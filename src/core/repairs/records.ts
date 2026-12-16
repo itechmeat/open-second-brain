@@ -40,8 +40,11 @@ import {
   REPAIR_UNDO_KIND,
   foldQuarantine,
   foldRepairUndos,
+  hiddenByQuarantine,
   isRepairAuthority,
+  laneTarget,
   quarantinedTargets,
+  recordTarget,
   repairAuthorityRank,
   repairOf,
   withoutVoidedRepairs,
@@ -57,8 +60,11 @@ export {
   REPAIR_UNDO_KIND,
   foldQuarantine,
   foldRepairUndos,
+  hiddenByQuarantine,
   isRepairAuthority,
+  laneTarget,
   quarantinedTargets,
+  recordTarget,
   repairAuthorityRank,
   repairOf,
   withoutVoidedRepairs,
@@ -81,46 +87,6 @@ export const REPAIR_RECORD_KINDS = Object.freeze([
 
 /** The agent name repair records are written under. */
 export const REPAIR_AGENT = "open-second-brain-repair";
-
-function text(value: unknown): string | null {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
-
-/** The quarantine target of a record (`record:<id>`). */
-export function recordTarget(id: string): string {
-  return `record:${id}`;
-}
-
-/** The quarantine target of a lane entry (`lane:<lane>/<entry>`). */
-export function laneTarget(lane: string, entry: string): string {
-  return `lane:${lane}/${entry}`;
-}
-
-/**
- * Whether `record` is hidden by `quarantined`: the record itself is a
- * target, it is a record of a lane entry that is, or a model derived it
- * from a record that is (`authority: "model"` and a `source` naming that
- * record: a topic item or a "looks answered" proposal a verdict copied
- * from it), so nothing a held record said reaches a page or a plan.
- */
-export function hiddenByQuarantine(record: StoreRecord, quarantined: ReadonlySet<string>): boolean {
-  if (quarantined.size === 0) return false;
-  if (quarantined.has(recordTarget(record.id))) return true;
-  const source = record.body["source"];
-  if (
-    record.body["authority"] === "model" &&
-    typeof source === "string" &&
-    quarantined.has(recordTarget(source))
-  ) {
-    return true;
-  }
-  if (record.kind === "lane-entry" || record.kind === "lane-entry-remove") {
-    const lane = text(record.body["lane"]);
-    const entry = text(record.body["entry"]);
-    if (lane !== null && entry !== null && quarantined.has(laneTarget(lane, entry))) return true;
-  }
-  return false;
-}
 
 /** `records` without what the quarantine among them hides. */
 export function withoutQuarantined(records: ReadonlyArray<StoreRecord>): StoreRecord[] {

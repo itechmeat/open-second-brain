@@ -16,7 +16,7 @@ import { reviewTopics, type TopicReview } from "./plan.ts";
 import { readTopicsOf } from "./read.ts";
 import { standingMergeHints } from "./decide-operations.ts";
 import type { TopicFold } from "./fold.ts";
-import { plainText } from "../view/pages.ts";
+import { plainText } from "../text/index.ts";
 
 export interface TopicReviewRead {
   readonly review: TopicReview;

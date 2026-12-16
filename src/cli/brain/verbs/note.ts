@@ -5,6 +5,7 @@
  * jobs and shell scripts that cannot reach the MCP surface.
  */
 
+import "../../../core/board/dream-operations.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { appendBrainNote } from "../../../core/brain/note.ts";

@@ -11,9 +11,11 @@
  * shows.
  */
 
+import "../core/board/dream-operations.ts";
 import { resolvedTransportReach, TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
-import { runTopicAction, TopicActionError } from "../core/topics/actions.ts";
+import { TopicActionError } from "../core/topics/actions.ts";
+import { runTopicShowWithPage } from "../core/view/topic-show.ts";
 import { MIME_MARKDOWN, type ResourceContent, type ResourceContext } from "./resources-shared.ts";
 
 /**
@@ -30,7 +32,10 @@ export function readTopicById(
   const configPath = ctx.configPath ?? undefined;
   try {
     const shown = withPrivateWithheld(remote, () =>
-      runTopicAction({ action: "show", topic: id }, configPath !== undefined ? { configPath } : {}),
+      runTopicShowWithPage(
+        { action: "show", topic: id },
+        configPath !== undefined ? { configPath } : {},
+      ),
     );
     return { uri, mimeType: MIME_MARKDOWN, text: String(shown["page"]) };
   } catch (err) {

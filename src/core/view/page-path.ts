@@ -35,6 +35,7 @@ import {
   VIEW_TOPIC_PAGE,
   VIEW_TOPICS_DIR,
 } from "./constants.ts";
+import { RESERVED_DEVICE_NAME_RE } from "../topics/constants.ts";
 
 /** A topic folder: a slug of letters and digits of any script, hyphen-joined. */
 const TOPIC_FOLDER_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
@@ -48,7 +49,7 @@ const HUB_PAGE_RE = /^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*\.md$/u;
 /** A decisions year page: the year, then `.md`. */
 const YEAR_PAGE_RE = /^\d{4}\.md$/;
 /** Names Windows reserves for devices, refused with any extension. */
-export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+export { RESERVED_DEVICE_NAME_RE } from "../topics/constants.ts";
 
 /** Whether `page` has the exact shape of a page the renderer writes in a retiring folder. */
 export function isRetiringPageShape(page: string): boolean {
