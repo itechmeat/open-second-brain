@@ -61,7 +61,6 @@
  * cannot hide a pair it does not name.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";

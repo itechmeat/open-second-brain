@@ -18,8 +18,6 @@ import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
 import { processDirsEnv } from "./platform-dirs.ts";
 import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
 import {
-  agentNameFrom,
-  sharedNamespaceFrom,
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
   DEVICE_ID_ENV,

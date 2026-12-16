@@ -50,6 +50,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -222,8 +223,9 @@ export function manifestPath(vault: string): string {
  * record in this repository uses, so a caller that read a file once for
  * another purpose records the same digest {@link hashFile} would.
  */
-import { sha256Hex as hashBytes } from "../../integrity/index.ts";
-export { hashBytes };
+export function hashBytes(bytes: Uint8Array): string {
+  return sha256Hex(bytes);
+}
 
 /**
  * SHA-256 hex over a single file's raw bytes. Timestamp-independent: only the

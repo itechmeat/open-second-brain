@@ -646,7 +646,7 @@ function resolveDestination(
       `${action} requires a destination path ('to')`,
     );
   }
-  const destination = resolveNoteTarget(vault, input.to, input.platformDirsEnv);
+  const destination = resolveNoteTarget(vault, input.to, platformDirsEnv);
   if (destination.relPath === source.relPath) {
     throw new NoteLifecycleError(
       "destination_unchanged",

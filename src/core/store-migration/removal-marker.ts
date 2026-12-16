@@ -5,11 +5,10 @@
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname } from "node:path";
 
-import { LEGACY_REMOVED_MARKER, type LegacyRemovalMarker } from "../brain/gates/legacy-archive.ts";
+import { removalMarkerPath, type LegacyRemovalMarker } from "../brain/gates/legacy-archive.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { migrationDir } from "./journal.ts";
 
 export {
   LEGACY_REMOVED_MARKER,
@@ -22,9 +21,7 @@ export function writeRemovalMarker(
   store: Pick<StoreHandle, "deviceStateDir">,
   marker: LegacyRemovalMarker,
 ): void {
-  mkdirSync(migrationDir(store), { recursive: true });
-  writeFileSync(
-    join(migrationDir(store), LEGACY_REMOVED_MARKER),
-    `${JSON.stringify(marker, null, 2)}\n`,
-  );
+  const path = removalMarkerPath(store);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(marker, null, 2)}\n`);
 }

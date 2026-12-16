@@ -60,6 +60,11 @@ export function sameVaultPath(
   return pathIsInsideOn(rules, left, right) && pathIsInsideOn(rules, right, left);
 }
 
+/** The device-local path of this machine's removal marker, for its writer and its reader. */
+export function removalMarkerPath(store: Pick<StoreHandle, "deviceStateDir">): string {
+  return join(store.deviceStateDir, MIGRATION_STATE_DIR, LEGACY_REMOVED_MARKER);
+}
+
 /** This machine's removal marker for `vault`, or null. */
 export function readRemovalMarker(
   store: Pick<StoreHandle, "deviceStateDir">,
@@ -67,7 +72,7 @@ export function readRemovalMarker(
 ): LegacyRemovalMarker | null {
   try {
     const marker = JSON.parse(
-      readFileSync(join(store.deviceStateDir, MIGRATION_STATE_DIR, LEGACY_REMOVED_MARKER), "utf8"),
+      readFileSync(removalMarkerPath(store), "utf8"),
     ) as LegacyRemovalMarker;
     return typeof marker.vault === "string" && sameVaultPath(marker.vault, vault) ? marker : null;
   } catch {

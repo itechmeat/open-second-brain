@@ -34,10 +34,9 @@ export class LegacyTreeWithoutVaultError extends Error {
 
 /** `vault` for a legacy-tree branch; with no vault, a {@link LegacyTreeWithoutVaultError}. */
 export function legacyVaultOf(vault: string | null, site: string): string {
-  // No vault has three spellings: `null`, a blank string (every join under
-  // it is relative to the working directory) and the stand-in root the
-  // lane modules are handed (`laneVaultRoot(null)`). None names a tree.
-  if (vault === null || vault.trim() === "" || vault === noVaultRoot()) {
+  // No vault has three spellings (see isNoVaultPath); a blank string would
+  // make every join under it relative to the working directory.
+  if (vault === null || isNoVaultPath(vault)) {
     throw new LegacyTreeWithoutVaultError(site);
   }
   return vault;

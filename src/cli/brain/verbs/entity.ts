@@ -1,10 +1,11 @@
-import { processDirsEnv } from "../../../core/platform-dirs.ts"; /**
+/**
  * `o2b brain entity <set|get|list|relate|archive|merge>` - canonical entity
  * registry verbs (Memory Integrity Suite). Writes stay on the CLI;
  * the MCP surface exposes the read-only subset (`brain_entity`).
  */
 
 import { resolveAgentName } from "../../../core/config.ts";
+import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
   archiveEntity,
   getEntity,

@@ -16,7 +16,6 @@ import {
   INDEX_EVIDENCE,
   INDEX_REFRESH,
   type IndexEvidence,
-  type IndexRefresh,
   type NoteRefreshOperations,
   type PostWriteRefreshClaim,
 } from "../brain/notes/index-refresh.ts";
