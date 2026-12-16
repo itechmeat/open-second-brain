@@ -41,7 +41,7 @@ describe("the inventory of the real tree", () => {
   });
 
   test("lists the dormant relocation forwarders apart, and nothing imports them", () => {
-    expect(facts.feeds.forwarders).toEqual(["src/core/state/migrate.ts"]);
+    expect(facts.feeds.forwarders).toEqual([]);
     expect(incomingImports(REPO, facts.feeds.forwarders)).toEqual([]);
   });
 

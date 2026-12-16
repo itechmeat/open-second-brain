@@ -3771,10 +3771,8 @@ describe("the storage operations on the source tree", () => {
     expect(further.length).toBeGreaterThan(0);
   });
 
-  test("the dormant relocation shim of the state migration is listed apart, and nothing imports it", () => {
-    expect(report.shimForwards).toEqual([
-      { from: "src/core/state/migrate.ts", to: "src/core/store-migration/state-migrate.ts" },
-    ]);
+  test("no dormant relocation shim of the state migration remains, and nothing imports the old path", () => {
+    expect(report.shimForwards).toEqual([]);
     expect(tree.graph.edges.filter((edge) => edge.to === "src/core/state/migrate.ts")).toEqual([]);
   });
 

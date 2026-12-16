@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8813682 bytes
-# Maximum unpacked size: 29949419 bytes
+# Maximum packed size: 8813134 bytes
+# Maximum unpacked size: 29948162 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1219,7 +1219,6 @@ src/core/brain/secrets/crypto.ts
 src/core/brain/secrets/device-token-path.ts
 src/core/brain/secrets/envelope.ts
 src/core/brain/secrets/exec.ts
-src/core/brain/secrets/owner-acl.ts
 src/core/brain/secrets/owner-copy.ts
 src/core/brain/secrets/owner-protection.ts
 src/core/brain/secrets/store.ts
@@ -1935,7 +1934,6 @@ src/core/sqlite-file-set.ts
 src/core/state/layout-names.ts
 src/core/state/layout.ts
 src/core/state/machine-state.ts
-src/core/state/migrate.ts
 src/core/state/state-moves.ts
 src/core/state/surfaces.ts
 src/core/store-engine/append.ts

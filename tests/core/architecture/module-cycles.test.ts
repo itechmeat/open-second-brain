@@ -250,20 +250,6 @@ const PROCESS_IDENTITY = "src/core/runtime/process-identity.ts";
  * at the row its importing file holds in the store door's inventory.
  */
 const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
-  {
-    from: "src/core/brain/secrets/owner-acl.ts",
-    to: "src/core/runtime/owner-acl.ts",
-    kind: "shim",
-    recorded: RECORDED,
-    ends: "shim-removed",
-  },
-  {
-    from: "src/core/state/migrate.ts",
-    to: "src/core/store-migration/state-migrate.ts",
-    kind: "shim",
-    recorded: RECORDED,
-    ends: "shim-removed",
-  },
   storage("src/core/brain/idempotency-ledger.ts", PLATFORM_DIRS, "remainder-owner"),
   storage("src/core/brain/ledger-shards.ts", CONFIG, "remainder-owner"),
   storage("src/core/brain/log.ts", CONFIG, "remainder-owner"),
@@ -310,57 +296,8 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/vault-adapter/vault-binding.ts", PLATFORM_DIRS, "remainder-owner"),
 ];
 
-/** The proposals of the reduced graph that the shim exceptions alone keep alive. */
-const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [
-  pair("module", "src/core/brain/decisions/open-store.ts", "src/core/config.ts"),
-  pair("module", "src/core/brain/decisions/recall.ts", "src/core/config.ts"),
-  pair("module", "src/core/brain/decisions/receipts.ts", "src/core/config.ts"),
-  pair("module", "src/core/brain/decisions/record.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/auto-probe.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/auto-removal.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/auto-removal.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/auto-report.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/auto-state.ts", "src/core/platform-dirs.ts"),
-  pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/auto-worker.ts", "src/core/platform-dirs.ts"),
-  pair("module", "src/core/store-migration/auto-worker.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/cohort-here.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/device-config.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/device-config.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/store-migration/gate-state.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/gate-state.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/gate-state.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/lane-id-repair.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/lane-id-repair.ts", "src/core/platform-dirs.ts"),
-  pair("module", "src/core/store-migration/lane-map.ts", "src/core/brain/git/store.ts"),
-  pair("module", "src/core/store-migration/local-state.ts", "src/core/surface/skills-dir.ts"),
-  pair("module", "src/core/store-migration/migrate.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/move-into-vault.ts", "src/core/config.ts"),
-  pair("module", "src/core/store-migration/move-into-vault.ts", "src/core/platform-dirs.ts"),
-  pair("module", "src/core/store-migration/owner-only-copy.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/store-migration/quiesce.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/quiesce.ts", "src/core/runtime/process-identity.ts"),
-  pair(
-    "module",
-    "src/core/store-migration/retire-adopted.ts",
-    "src/core/brain/procedural-graph.ts",
-  ),
-  pair("module", "src/core/store-migration/spill-map.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/surface-map.ts", "src/core/brain/decisions/receipts.ts"),
-  pair("module", "src/core/brain/skill-accept-journal.ts", "src/core/config.ts"),
-  pair("module", "src/core/brain/skill-page-drafts.ts", "src/core/config.ts"),
-  pair("module", "src/core/brain/skill-proposals.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/brain-store/catch-up.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/brain-store/location.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/brain-store/location.ts", "src/core/platform-dirs.ts"),
-  pair("module", "src/core/search/embeddings/configured-provider.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/index.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/paths.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/pipeline/relational-arm.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/pipeline/store-open.ts", "src/core/config.ts"),
-  pair("module", "src/core/search/provider-consent.ts", "src/core/config.ts"),
-];
+/** The proposals of the reduced graph that shim exceptions alone keep alive; none remain. */
+const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [];
 
 /** The proposals the cut list does not hold that are neither exceptions nor held by shims. */
 const UNLISTED: ReadonlyArray<PairRecord> = [
@@ -378,6 +315,17 @@ const UNLISTED: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/pulse/watch.ts", "src/core/runtime/process-identity.ts"),
+  pair("module", "src/core/store-migration/auto-removal.ts", "src/core/runtime/process-alive.ts"),
+  pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-alive.ts"),
+  pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-identity.ts"),
+  pair("module", "src/core/store-migration/auto-worker.ts", "src/core/runtime/process-identity.ts"),
+  pair("module", "src/core/store-migration/device-config.ts", "src/core/runtime/owner-acl.ts"),
+  pair("module", "src/core/store-migration/gate-state.ts", "src/core/runtime/process-alive.ts"),
+  pair("module", "src/core/store-migration/gate-state.ts", "src/core/runtime/process-identity.ts"),
+  pair("module", "src/core/store-migration/owner-only-copy.ts", "src/core/runtime/owner-acl.ts"),
+  pair("module", "src/core/store-migration/quiesce.ts", "src/core/runtime/process-alive.ts"),
+  pair("module", "src/core/store-migration/quiesce.ts", "src/core/runtime/process-identity.ts"),
+  pair("module", "src/core/store-migration/spill-map.ts", "src/core/runtime/process-alive.ts"),
   // Ends with the class 3 cut of the lazy load from pipeline/store-open.ts to index.ts.
   pair("file", "src/core/search/feedback-capture.ts", "src/core/search/search.ts"),
 ];

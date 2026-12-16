@@ -15,12 +15,10 @@ rule Y2
 shim src/core/brain/content-hash.ts
 shim src/core/brain/health/edit-history.ts
 shim src/core/brain/note-path.ts
-shim src/core/brain/secrets/owner-acl.ts
 shim src/core/brain/text/normalize.ts
 shim src/core/brain/time.ts
 shim src/core/fs-identity.ts
 shim src/core/fs-stamp.ts
-shim src/core/state/migrate.ts
 shim src/mcp/drain.ts
 shim src/mcp/http.ts
 shim src/mcp/shared/control.ts
