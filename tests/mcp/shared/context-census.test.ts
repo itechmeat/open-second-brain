@@ -66,7 +66,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/brain/sync-lockfile.ts": 1,
   "src/core/runtime/markdown-neutralize-mode.ts": 1,
   "src/core/brain/write-disposition.ts": 1,
-  "src/core/config.ts": 30,
+  "src/core/config.ts": 32,
   "src/core/decision-model/config.ts": 2,
   "src/core/decision-model/diagnostics.ts": 1,
   "src/core/decision-model/run.ts": 1,
@@ -115,7 +115,6 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   // Process-wide by nature: whether this process is a test runner without
   // the suite's preload (its entry file, NODE_ENV and the preload's mark).
   "src/core/store/test-isolation.ts": 2,
-  "src/core/view/target.ts": 2,
   "src/core/serving/http.ts": 2,
   "src/core/serving/stdio.ts": 1,
 };
