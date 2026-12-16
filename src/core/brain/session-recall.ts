@@ -1,13 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { charSpanToLineSpan } from "../search/line-numbering.ts";
-import { caseInsensitiveIndex, NO_MATCH_OFFSET, snippetAround } from "../search/snippet-window.ts";
 import { privateRegionTexts } from "../redactor.ts";
-import {
-  appendContinuityRecord,
-  clipPayloadToBudget,
-  listContinuityRecords,
-} from "./continuity/store.ts";
+import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
 import {
   CONTINUITY_AGENT_ID_KEY,
   sessionIdOf,
@@ -1176,28 +1170,6 @@ class DedupeIndex {
 
 function oneLine(text: string, maxChars: number): string {
   return text.replace(/\s+/g, " ").trim().slice(0, maxChars);
-}
-
-/**
- * Whether a record's effective instant falls within the inclusive
- * `[sinceMs, untilMs]` bounds (conversation chronology, S1). The instant
- * is the turn `timestamp`, falling back to the record `createdAt` (the
- * same precedence `compareRecords` uses). A record with no parseable
- * instant is kept only when no bound is set - a bounded query is a
- * deliberate time filter, so an undatable record cannot silently pass it.
- */
-function recordInTimeRange(
-  record: ContinuityRecord,
-  sinceMs: number | undefined,
-  untilMs: number | undefined,
-): boolean {
-  if (sinceMs === undefined && untilMs === undefined) return true;
-  const raw = String(record.payload["timestamp"] ?? record.createdAt);
-  const ms = Date.parse(raw);
-  if (!Number.isFinite(ms)) return false;
-  if (sinceMs !== undefined && ms < sinceMs) return false;
-  if (untilMs !== undefined && ms > untilMs) return false;
-  return true;
 }
 
 function hash(value: string): string {
