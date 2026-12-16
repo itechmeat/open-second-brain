@@ -32,6 +32,7 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const MODEL = "fake-model";
 const GATE_USD = 1;
@@ -110,7 +111,11 @@ test.skipIf(!sqliteVecLoadable())(
   "a gated keyword-only answer is served and discloses the gate",
   async () => {
     const config = await gatedIndex();
-    const out = await search(config, { query: "fox", limit: 5 });
+    const out = await search(config, {
+      query: "fox",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.retrievalTrail?.degraded.map((d) => d.code)).toContain(
       RETRIEVAL_DEGRADATION.semanticCostUnpriced,
     );
@@ -122,9 +127,13 @@ test.skipIf(!sqliteVecLoadable())(
   "a gated answer is not cached: a price declared afterwards reaches the next remote query",
   async () => {
     const config = await gatedIndex();
-    await search(config, { query: "fox", limit: 5 });
+    await search(config, { query: "fox", limit: 5, backgroundBuild: hostReindexStartInput() });
     const before = server.callCount();
-    const out = await search(priced(config), { query: "fox", limit: 5 });
+    const out = await search(priced(config), {
+      query: "fox",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(server.callCount()).toBe(before + 1);
     expect(out.retrievalTrail?.degraded.map((d) => d.code) ?? []).not.toContain(
       RETRIEVAL_DEGRADATION.semanticCostUnpriced,
@@ -134,7 +143,12 @@ test.skipIf(!sqliteVecLoadable())(
 
 test.skipIf(!sqliteVecLoadable())("an ungated local answer is still cached", async () => {
   const config = await gatedIndex();
-  const local = { query: "fox", limit: 5, transportReach: TRANSPORT_REACH.local };
+  const local = {
+    query: "fox",
+    limit: 5,
+    transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
+  };
   await search(config, local);
   const before = server.callCount();
   await search(config, local);
@@ -182,7 +196,12 @@ test.skipIf(!sqliteVecLoadable())(
   "a query cut to a curated window is cached under that window",
   async () => {
     const config = await e5Index();
-    const local = { query: LONG_QUERY, limit: 5, transportReach: TRANSPORT_REACH.local };
+    const local = {
+      query: LONG_QUERY,
+      limit: 5,
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
+    };
     const before = server.callCount();
     const cut = await search(config, local);
     expect(server.callCount()).toBe(before + 1);
@@ -199,7 +218,12 @@ test.skipIf(!sqliteVecLoadable())(
   "a declared or changed window re-keys the cut answer",
   async () => {
     const config = await e5Index();
-    const local = { query: LONG_QUERY, limit: 5, transportReach: TRANSPORT_REACH.local };
+    const local = {
+      query: LONG_QUERY,
+      limit: 5,
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
+    };
     await search(config, local);
     // A wider window declared afterwards reaches the next identical query.
     const before = server.callCount();
@@ -215,7 +239,12 @@ test.skipIf(!sqliteVecLoadable())(
 
 test.skipIf(!sqliteVecLoadable())("a changed query prefix re-keys the cut answer", async () => {
   const config = await e5Index();
-  const local = { query: LONG_QUERY, limit: 5, transportReach: TRANSPORT_REACH.local };
+  const local = {
+    query: LONG_QUERY,
+    limit: 5,
+    transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
+  };
   await search(config, local);
   const before = server.callCount();
   await search(

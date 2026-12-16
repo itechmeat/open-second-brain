@@ -35,6 +35,7 @@ import {
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -153,6 +154,7 @@ test("an abandoned staging file whose signature does not match is never served",
           query: "okapi",
           limit: 5,
           transportReach: TRANSPORT_REACH.local,
+          backgroundBuild: hostReindexStartInput(),
         });
         served.push(...out.results.map((r) => r.path));
       } catch (e) {
@@ -169,6 +171,7 @@ test("an abandoned staging file whose signature does not match is never served",
       query: "okapi",
       limit: 5,
       transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
     });
     served.push(...during.results.map((r) => r.path));
     expect(served).toEqual([]);
@@ -181,6 +184,7 @@ test("an abandoned staging file whose signature does not match is never served",
     query: "okapi",
     limit: 5,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(after.results).toEqual([]);
 });

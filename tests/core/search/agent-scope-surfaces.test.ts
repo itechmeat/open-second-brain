@@ -26,6 +26,7 @@ import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";
@@ -70,7 +71,11 @@ afterEach(() => {
 });
 
 async function chunkIdFor(relPath: string): Promise<number> {
-  const outcome = await search(config, { query: QUERY, limit: 20 });
+  const outcome = await search(config, {
+    query: QUERY,
+    limit: 20,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hit = outcome.results.find((r) => r.path === relPath);
   expect(hit).toBeDefined();
   return hit!.chunkId;
@@ -165,7 +170,12 @@ test("a deleted owner-tagged file is hidden from another owner, not shared", asy
   const foreign = await chunkIdFor("notes/owned-a.md");
   rmSync(join(vault, "notes", "owned-a.md"));
 
-  const scoped = await search(config, { query: QUERY, limit: 20, agentScope: OWNER_B });
+  const scoped = await search(config, {
+    query: QUERY,
+    limit: 20,
+    agentScope: OWNER_B,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(scoped.results.map((r) => r.path)).not.toContain("notes/owned-a.md");
 
   const refused = await expandHit(config, { chunkId: foreign, agentScope: OWNER_B }).then(
@@ -184,7 +194,12 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     const foreign = await chunkIdFor("notes/owned-a.md");
     chmodSync(target, 0o000);
     try {
-      const scoped = await search(config, { query: QUERY, limit: 20, agentScope: OWNER_B });
+      const scoped = await search(config, {
+        query: QUERY,
+        limit: 20,
+        agentScope: OWNER_B,
+        backgroundBuild: hostReindexStartInput(),
+      });
       expect(scoped.results.map((r) => r.path)).not.toContain("notes/owned-a.md");
       const refused = await expandHit(config, { chunkId: foreign, agentScope: OWNER_B }).then(
         () => null,
@@ -210,6 +225,7 @@ test("an unscoped call still serves a deleted file's indexed chunk", async () =>
     query: QUERY,
     limit: 20,
     transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
   });
   expect(unscoped.results.map((r) => r.path)).toContain("notes/owned-a.md");
   expect(
@@ -234,21 +250,30 @@ for (const [shape, frontmatter] of LIST_OWNER_SHAPES) {
     );
     await indexVault(config, {});
 
-    const unscoped = await search(config, { query: QUERY, limit: 20 });
+    const unscoped = await search(config, {
+      query: QUERY,
+      limit: 20,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(unscoped.results.map((r) => r.path)).toContain(rel);
 
     const perScope = await Promise.all(
       [OWNER_A, OWNER_B].map((scope) =>
-        search(config, { query: QUERY, limit: 20, agentScope: scope }),
+        search(config, {
+          query: QUERY,
+          limit: 20,
+          agentScope: scope,
+          backgroundBuild: hostReindexStartInput(),
+        }),
       ),
     );
     for (const scoped of perScope) {
       expect(scoped.results.map((r) => r.path)).not.toContain(rel);
     }
 
-    const chunkId = (await search(config, { query: QUERY, limit: 20 })).results.find(
-      (r) => r.path === rel,
-    )!.chunkId;
+    const chunkId = (
+      await search(config, { query: QUERY, limit: 20, backgroundBuild: hostReindexStartInput() })
+    ).results.find((r) => r.path === rel)!.chunkId;
     const refused = await expandHit(config, { chunkId, agentScope: OWNER_A }).then(
       () => null,
       (e: unknown) => e as SearchError,

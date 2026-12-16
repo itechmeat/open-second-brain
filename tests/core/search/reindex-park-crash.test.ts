@@ -22,6 +22,7 @@ import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { healIndex } from "../../../src/core/search/self-heal.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -153,7 +154,12 @@ type EntryPoint = "open" | "heal" | "rebuild";
 
 async function enter(entry: EntryPoint): Promise<void> {
   const cfg = makeConfig({ vault, dbPath });
-  if (entry === "open") await search(cfg, { query: "herons", recordAccess: false });
+  if (entry === "open")
+    await search(cfg, {
+      query: "herons",
+      recordAccess: false,
+      backgroundBuild: hostReindexStartInput(),
+    });
   else if (entry === "heal") await healIndex(cfg);
   else await reindexVault(cfg);
 }

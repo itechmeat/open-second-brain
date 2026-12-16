@@ -20,6 +20,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -72,7 +73,10 @@ test("the store facade serves only the pinned candidates", async () => {
 
 test("a pinned note outranks its unpinned twin by exactly the cap, and says why", async () => {
   await build();
-  const outcome = await search(makeConfig({ vault, dbPath }), { query: "robin finch" });
+  const outcome = await search(makeConfig({ vault, dbPath }), {
+    query: "robin finch",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.length).toBe(2);
   const [first, second] = outcome.results;
   expect(first!.path).toBe("notes/pinned.md");

@@ -34,6 +34,7 @@ import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -218,7 +219,12 @@ test("a stalled semantic lane past the budget yields keyword-only results and na
 
   server.setHandler(stallHandler());
   const started = Date.now();
-  const out = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const wallMs = Date.now() - started;
 
   // Never a stall: the answer comes back around the budget, not around the
@@ -253,7 +259,12 @@ test("under the overlapped join the clock stays authoritative and its own abort 
 
   server.setHandler(stallHandler());
   const started = Date.now();
-  const out = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(Date.now() - started).toBeLessThan(3_000);
   expect(out.results.map((r) => r.searchType)).toEqual(["keyword"]);
   const codes = out.retrievalTrail?.degraded.map((d) => d.code) ?? [];
@@ -278,11 +289,18 @@ test("the deadline degrade is keyword-only byte-shaped like the provider-unavail
   // The provider-unavailable baseline: the implicit lane refuses fast and
   // degrades (the explicit arm keeps its typed throw - untouched here).
   server.setHandler(() => ({ status: 402, body: { error: { message: "pay up" } } }));
-  const quotaOut = await search({ ...cfg, hybridDeadlineMs: 0 }, { query: "fox", limit: 5 });
+  const quotaOut = await search(
+    { ...cfg, hybridDeadlineMs: 0 },
+    { query: "fox", limit: 5, backgroundBuild: hostReindexStartInput() },
+  );
 
   // The deadline path with the lane stalled past the budget.
   server.setHandler(stallHandler());
-  const deadlineOut = await search(cfg, { query: "fox", limit: 5 });
+  const deadlineOut = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   // Same rows, same order, same typing - the recency layer's wall-clock
   // decay between the two runs is the only float that differs.
@@ -304,7 +322,12 @@ test("deadline 0 (off) and the default keep normal-path results identical", asyn
   // identity assertion rides the stable projection: which rows, in which
   // order, typed and explained the same way.
   const unset = resultShape(
-    await search(semanticConfig(), { query: "fox", limit: 5, semantic: true }),
+    await search(semanticConfig(), {
+      query: "fox",
+      limit: 5,
+      semantic: true,
+      backgroundBuild: hostReindexStartInput(),
+    }),
   );
   expect(
     resultShape(
@@ -312,11 +335,19 @@ test("deadline 0 (off) and the default keep normal-path results identical", asyn
         query: "fox",
         limit: 5,
         semantic: true,
+        backgroundBuild: hostReindexStartInput(),
       }),
     ),
   ).toEqual(unset);
   expect(
-    resultShape(await search(configWithDeadline(0), { query: "fox", limit: 5, semantic: true })),
+    resultShape(
+      await search(configWithDeadline(0), {
+        query: "fox",
+        limit: 5,
+        semantic: true,
+        backgroundBuild: hostReindexStartInput(),
+      }),
+    ),
   ).toEqual(unset);
   const codes =
     (
@@ -324,6 +355,7 @@ test("deadline 0 (off) and the default keep normal-path results identical", asyn
         query: "fox",
         limit: 5,
         semantic: true,
+        backgroundBuild: hostReindexStartInput(),
       })
     ).retrievalTrail?.degraded.map((d) => d.code) ?? [];
   expect(codes).not.toContain(RETRIEVAL_DEGRADATION.hybridDeadlineExceeded);
@@ -348,7 +380,12 @@ test("the deadline bounds the composite path with rerank enabled and every lane 
 
   server.setHandler(stallHandler());
   const started = Date.now();
-  const out = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(Date.now() - started).toBeLessThan(3_000);
   expect(out.results.length).toBeGreaterThan(0);
   const codes = out.retrievalTrail?.degraded.map((d) => d.code) ?? [];
@@ -407,6 +444,7 @@ test("a stalled rerank past the deadline still applies exclusions and the trust 
     query: "widget calibration",
     structuredQuery: parseStructuredRecallQueryDocument('lex: "widget calibration" -draft'),
     limit: 5,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   const paths = out.results.map((r) => r.path);
@@ -432,7 +470,11 @@ test("the deadline aborts the abandoned rerank request instead of leaving it run
   try {
     const cfg = stalledRerankConfig({ rerankBaseUrl: `http://127.0.0.1:${watcher.port}/v1` });
     await indexVault(cfg);
-    await search(cfg, { query: "widget calibration", limit: 5 });
+    await search(cfg, {
+      query: "widget calibration",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const outcome = await Promise.race([
       requestAborted.then(() => "aborted"),
       new Promise<string>((resolve) => setTimeout(() => resolve("still running"), 2_000)),
@@ -449,7 +491,11 @@ test("a deadline-degraded answer is never written to the query cache", async () 
   await indexVault(cfg);
 
   server.setHandler(stallHandler());
-  const degraded = await search(cfg, { query: "widget calibration", limit: 5 });
+  const degraded = await search(cfg, {
+    query: "widget calibration",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(degraded.retrievalTrail?.degraded.map((d) => d.code)).toContain(
     RETRIEVAL_DEGRADATION.hybridDeadlineExceeded,
   );
@@ -463,7 +509,11 @@ test("a deadline-degraded answer is never written to the query cache", async () 
       body: { results: docs.map((_, index) => ({ index, relevance_score: 1 - index / 10 })) },
     };
   });
-  const fresh = await search(cfg, { query: "widget calibration", limit: 5 });
+  const fresh = await search(cfg, {
+    query: "widget calibration",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(fresh.retrievalTrail?.degraded.map((d) => d.code) ?? []).not.toContain(
     RETRIEVAL_DEGRADATION.hybridDeadlineExceeded,
   );

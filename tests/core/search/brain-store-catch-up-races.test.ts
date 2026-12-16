@@ -30,6 +30,7 @@ import {
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let fx: StoreIndexFixture;
 let savedInterval: string | undefined;
@@ -53,7 +54,12 @@ async function readyIndex(): Promise<ResolvedSearchConfig> {
 }
 
 async function found(config: ResolvedSearchConfig, query: string): Promise<string[]> {
-  const outcome = await search(config, { query, limit: 10, transportReach: TRANSPORT_REACH.local });
+  const outcome = await search(config, {
+    query,
+    limit: 10,
+    transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
+  });
   return [...new Set(outcome.results.map((r) => r.path))];
 }
 
@@ -376,6 +382,7 @@ describe("a failed catch-up on the search trail", () => {
         query: "note",
         limit: 5,
         transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
       });
       expect(outcome.warnings).toEqual(
         expect.arrayContaining([expect.stringContaining("brain store catch-up failed")]),

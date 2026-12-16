@@ -26,6 +26,7 @@ import {
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -63,7 +64,12 @@ test("reads keep working during a background rebuild and after its swap", async 
   const expected = storeRecordPath("shared", record.id);
   const read = async (): Promise<string[]> =>
     (
-      await search(config, { query: "turnstone", limit: 5, transportReach: TRANSPORT_REACH.local })
+      await search(config, {
+        query: "turnstone",
+        limit: 5,
+        transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
+      })
     ).results.map((r) => r.path);
   expect(await read()).toContain(expected);
 

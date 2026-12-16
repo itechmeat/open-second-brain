@@ -25,6 +25,7 @@ import { decideRecallInject } from "../../../src/core/brain/recall-inject.ts";
 import { buildCoverageReport, planSubQueryGroups } from "../../../src/core/search/coverage.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const { vault, dbPath, cleanup } = createTempVault("coverage-unmeasurable");
 afterAll(cleanup);
@@ -50,7 +51,11 @@ describe("unmeasurable match quality", () => {
     // and a query that matched a real note was indistinguishable from one
     // that matched nothing. Now the term is weighed, and because the note
     // does cover it the coverage is a real number at the top of the range.
-    const outcome = await search(config, { query: SEARCH, limit: 5 });
+    const outcome = await search(config, {
+      query: SEARCH,
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results.length).toBeGreaterThan(0);
     expect(outcome.idfWeightedCoverage).not.toBeNull();
     expect(outcome.idfWeightedCoverage).toBe(1);
@@ -59,7 +64,11 @@ describe("unmeasurable match quality", () => {
   test("a two-character query that matches nothing scores zero, not one", async () => {
     // The reviewer's reproduction, inverted into an assertion: a query of
     // ideographs the corpus does not answer reported `results=0 coverage=1`.
-    const outcome = await search(config, { query: ABSENT, limit: 5 });
+    const outcome = await search(config, {
+      query: ABSENT,
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results).toHaveLength(0);
     expect(outcome.idfWeightedCoverage).toBe(0);
   });
@@ -67,10 +76,18 @@ describe("unmeasurable match quality", () => {
   test("a two-character latin query is weighed the same way", async () => {
     // Same rule, different script, and that is the point: nothing here
     // behaves differently because of which writing system the query used.
-    const hit = await search(config, { query: "ai", limit: 5 });
+    const hit = await search(config, {
+      query: "ai",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(hit.results.length).toBeGreaterThan(0);
     expect(hit.idfWeightedCoverage).toBe(1);
-    const miss = await search(config, { query: "qz", limit: 5 });
+    const miss = await search(config, {
+      query: "qz",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(miss.results).toHaveLength(0);
     expect(miss.idfWeightedCoverage).toBe(0);
   });
@@ -80,7 +97,11 @@ describe("unmeasurable match quality", () => {
     // in every language: there is no term to weigh, so there is no share
     // to report. Null, not one, and not zero either - zero would be the
     // claim that the retrieval covered none of a query that asked nothing.
-    const outcome = await search(config, { query: "???", limit: 5 });
+    const outcome = await search(config, {
+      query: "???",
+      limit: 5,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.idfWeightedCoverage).toBeNull();
   });
 

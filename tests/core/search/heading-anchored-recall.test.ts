@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { indexVault, search } from "../../../src/core/search/index.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: ReturnType<typeof createTempVault>;
 
@@ -39,7 +40,11 @@ afterEach(() => {
 
 test("a chunk is recalled by a heading-only term and content stays clean", async () => {
   const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
-  const out = await search(config, { query: "Kingfisher diving", limit: 20 });
+  const out = await search(config, {
+    query: "Kingfisher diving",
+    limit: 20,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.length).toBeGreaterThan(0);
   // At least one recalled chunk's body does NOT contain the heading word,
   // proving the match came from the heading_path column rather than the

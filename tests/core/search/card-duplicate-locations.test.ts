@@ -29,6 +29,7 @@ import { toSearchCard } from "../../../src/core/search/cards.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import type { DuplicatePassageLocation } from "../../../src/core/search/search-result.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const QUERY = "quantum entanglement";
 
@@ -113,7 +114,12 @@ test("three byte-identical copies return one card naming the two folded paths", 
   const cfg: ResolvedSearchConfig = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const outcome = await search(cfg, { query: QUERY, limit: 10, disclosure: "cards" });
+  const outcome = await search(cfg, {
+    query: QUERY,
+    limit: 10,
+    disclosure: "cards",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.cards).toBeDefined();
   expect(outcome.cards!.length).toBe(1);
   const card = outcome.cards![0]!;
@@ -130,7 +136,12 @@ test("a corpus with no duplicates produces cards with no duplicate key", async (
   const cfg: ResolvedSearchConfig = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const outcome = await search(cfg, { query: "quantum notes", limit: 10, disclosure: "cards" });
+  const outcome = await search(cfg, {
+    query: "quantum notes",
+    limit: 10,
+    disclosure: "cards",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.cards!.length).toBe(2);
   for (const card of outcome.cards!) {
     expect(Object.hasOwn(card, "duplicatePointers")).toBe(false);

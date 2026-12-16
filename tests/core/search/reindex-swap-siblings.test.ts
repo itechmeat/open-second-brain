@@ -17,6 +17,7 @@ import { Database } from "bun:sqlite";
 import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -81,7 +82,11 @@ test.skipIf(process.platform === "win32")(
     } finally {
       db.close(true);
     }
-    const outcome = await search(cfg, { query: "cranes", recordAccess: false });
+    const outcome = await search(cfg, {
+      query: "cranes",
+      recordAccess: false,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.results.map((r) => r.path)).toContain("c.md");
   },
 );
@@ -113,7 +118,11 @@ for (const crash of ["after the main file moved", "after the whole set moved"] a
       }
 
       // Any open runs the crash restore.
-      await search(cfg, { query: "herons", recordAccess: false });
+      await search(cfg, {
+        query: "herons",
+        recordAccess: false,
+        backgroundBuild: hostReindexStartInput(),
+      });
 
       expect(existsSync(dbPath + ".bak")).toBe(false);
       expect(existsSync(dbPath + ".bak-wal")).toBe(false);

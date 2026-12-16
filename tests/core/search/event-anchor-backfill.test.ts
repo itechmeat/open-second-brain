@@ -36,6 +36,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Budget for a test that builds an index; matches the other index suites. */
@@ -213,6 +214,7 @@ test(
       since: "2026-01-01",
       until: "2026-12-31",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(before.results.map((r) => r.path)).toContain("notes/dated.md");
 
@@ -223,6 +225,7 @@ test(
       since: "2026-01-01",
       until: "2026-12-31",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(after.results.map((r) => r.path)).not.toContain("notes/dated.md");
     expect(after.results.map((r) => r.path)).toContain("notes/plain.md");

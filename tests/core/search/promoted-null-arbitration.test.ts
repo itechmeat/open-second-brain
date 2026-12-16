@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -70,6 +71,7 @@ describe("the type pushdown arbitrates stale-NULL rows by the live filter", () =
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["report"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(reports.results.map((r) => r.path).toSorted()).toEqual(["fresh/c.md", "stale/b.md"]);
   });
@@ -88,6 +90,7 @@ describe("the type pushdown arbitrates stale-NULL rows by the live filter", () =
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["note"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(notes.results.map((r) => r.path)).toEqual(["stale/a.md"]);
   });
@@ -105,6 +108,7 @@ describe("the type pushdown arbitrates stale-NULL rows by the live filter", () =
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["type", ["report"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(reports.results.map((r) => r.path)).toEqual(["fresh/c.md"]);
   });
@@ -133,6 +137,7 @@ describe("the pinned pushdown arbitrates upgraded-index NULL rows by the live fi
       keywordOnly: true,
       visibility: ["public"],
       properties: new Map([["pinned", ["true"]]]),
+      backgroundBuild: hostReindexStartInput(),
     });
     // Exactly the pages whose live frontmatter pins them - measured-spelling
     // "true" and quoted "true" alike - while the live false and the absent

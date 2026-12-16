@@ -23,6 +23,7 @@ import { TEMPORAL_INTENT_BOOST_CAP } from "../../../src/core/search/ranker.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Budget for a test that builds an index; matches the other index suites. */
@@ -144,6 +145,7 @@ test(
     const outcome = await search(config, {
       query: "since:2026-03-01 until:2026-03-31 reconciliation entry",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     const dated = outcome.results.find((r) => r.path === "notes/dated.md");
     const plain = outcome.results.find((r) => r.path === "notes/plain.md");
@@ -174,6 +176,7 @@ test(
     const outcome = await search(config, {
       query: "since:2026-06-15 until:2026-07-15 reconciliation entry",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     // Neither note declares anything, so both are judged on mtime exactly
     // as they were before this feature; the one inside the window leads.
@@ -197,6 +200,7 @@ test(
       since: "2026-03-01",
       until: "2026-03-31",
       limit: 5,
+      backgroundBuild: hostReindexStartInput(),
     });
     const paths = outcome.results.map((r) => r.path);
     expect(paths).toContain("notes/dated.md");

@@ -34,6 +34,7 @@ import {
 } from "../../helpers/fake-http.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure protect rule
@@ -246,12 +247,14 @@ test("pin on: the cross-encoder cannot sink the relational hit below its heurist
     server.setHandler(unavailable);
     const heuristic = await search(makeConfig({ vault, dbPath, ...base }), {
       query: "[[hub]] related",
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(heuristic.results[0]!.path).toBe("neighbor.md");
     // The cross-encoder prefers the far node and buries the relational hit.
     server.setHandler(winnerHandler("gamma"));
     const buried = await search(makeConfig({ vault, dbPath, ...base }), {
       query: "[[hub]] related",
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(buried.results[0]!.path).toBe("far.md");
     // Pin on: the same rerank scores, but the relational hit holds its line.
@@ -262,7 +265,7 @@ test("pin on: the cross-encoder cannot sink the relational hit below its heurist
         ...base,
         rerank: { ...rerankEnabled(), relationalRerankPin: true },
       }),
-      { query: "[[hub]] related" },
+      { query: "[[hub]] related", backgroundBuild: hostReindexStartInput() },
     );
     expect(pinned.results[0]!.path).toBe("neighbor.md");
     expect(pinned.results[0]!.reasons).toContain(
@@ -285,6 +288,7 @@ test("pin on: a relational hit the cross-encoder genuinely prefers may rise", as
     server.setHandler(winnerHandler("beta"));
     const pinned = await search(makeConfig({ vault, dbPath, ...base }), {
       query: "[[hub]] related",
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(pinned.results[0]!.path).toBe("neighbor.md");
     expect(pinned.results[0]!.reasons.some((r) => r.startsWith("relational_pin:"))).toBe(false);
@@ -319,6 +323,7 @@ test("pin off keeps rerank behavior byte-identical", async () => {
     try {
       absent = await search(makeConfig({ vault, dbPath, ...base }), {
         query: "[[hub]] related",
+        backgroundBuild: hostReindexStartInput(),
       });
       off = await search(
         makeConfig({
@@ -327,7 +332,7 @@ test("pin off keeps rerank behavior byte-identical", async () => {
           ...base,
           rerank: { ...rerankEnabled(), relationalRerankPin: false },
         }),
-        { query: "[[hub]] related" },
+        { query: "[[hub]] related", backgroundBuild: hostReindexStartInput() },
       );
     } finally {
       dateNowSpy.mockRestore();

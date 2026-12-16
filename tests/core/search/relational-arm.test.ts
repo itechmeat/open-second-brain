@@ -42,7 +42,10 @@ async function build() {
 test("relationship query surfaces the related node with attribution (arm on, rrf)", async () => {
   await build();
   const cfg = makeConfig({ vault, dbPath, fusionMode: "rrf", relationalArmEnabled: true });
-  const outcome = await search(cfg, { query: "alpha [[seed]] related" });
+  const outcome = await search(cfg, {
+    query: "alpha [[seed]] related",
+    backgroundBuild: hostReindexStartInput(),
+  });
   const neighbor = outcome.results.find((r) => r.path === "neighbor.md");
   expect(neighbor).toBeDefined();
   expect(neighbor!.reasons.some((x) => x.startsWith("relational:"))).toBe(true);
@@ -51,14 +54,20 @@ test("relationship query surfaces the related node with attribution (arm on, rrf
 test("depth-2 fan-out reaches a two-hop node when its edge type is named", async () => {
   await build();
   const cfg = makeConfig({ vault, dbPath, fusionMode: "rrf", relationalArmEnabled: true });
-  const outcome = await search(cfg, { query: "alpha [[seed]] related extends" });
+  const outcome = await search(cfg, {
+    query: "alpha [[seed]] related extends",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.some((r) => r.path === "far.md")).toBe(true);
 });
 
 test("arm off (default) does not surface the related node (byte-identical)", async () => {
   await build();
   const cfgOff = makeConfig({ vault, dbPath, fusionMode: "rrf" });
-  const outcome = await search(cfgOff, { query: "alpha [[seed]] related" });
+  const outcome = await search(cfgOff, {
+    query: "alpha [[seed]] related",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(outcome.results.some((r) => r.path === "neighbor.md")).toBe(false);
 });
 
@@ -73,8 +82,14 @@ test("arm off (default) is byte-identical to arm on (rrf) except arm-attributabl
   const nowMs = Date.now();
   const dateNowSpy = spyOn(Date, "now").mockReturnValue(nowMs);
   try {
-    const off = await search(cfgOff, { query: "alpha [[seed]] related" });
-    const on = await search(cfgOn, { query: "alpha [[seed]] related" });
+    const off = await search(cfgOff, {
+      query: "alpha [[seed]] related",
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const on = await search(cfgOn, {
+      query: "alpha [[seed]] related",
+      backgroundBuild: hostReindexStartInput(),
+    });
     // Strip out only the entries the arm itself attributes (its "relational:"
     // reason), then require the FULL projection of what remains - paths,
     // scores, reasons, and order - to equal the arm-off run exactly.
@@ -99,8 +114,14 @@ test("relationalArmEnabled under a non-rrf fusion mode is byte-identical to flag
   const nowMs = Date.now();
   const dateNowSpy = spyOn(Date, "now").mockReturnValue(nowMs);
   try {
-    const off = await search(cfgOff, { query: "alpha [[seed]] related" });
-    const onLinear = await search(cfgOnLinear, { query: "alpha [[seed]] related" });
+    const off = await search(cfgOff, {
+      query: "alpha [[seed]] related",
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const onLinear = await search(cfgOnLinear, {
+      query: "alpha [[seed]] related",
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(project(onLinear)).toEqual(project(off));
   } finally {
     dateNowSpy.mockRestore();
@@ -111,8 +132,14 @@ test("a non-relational query is byte-identical between arm on and off (rrf)", as
   await build();
   const cfgOff = makeConfig({ vault, dbPath, fusionMode: "rrf" });
   const cfgOn = makeConfig({ vault, dbPath, fusionMode: "rrf", relationalArmEnabled: true });
-  const off = await search(cfgOff, { query: "alpha topic" });
-  const on = await search(cfgOn, { query: "alpha topic" });
+  const off = await search(cfgOff, {
+    query: "alpha topic",
+    backgroundBuild: hostReindexStartInput(),
+  });
+  const on = await search(cfgOn, {
+    query: "alpha topic",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(project(on)).toEqual(project(off));
 });
 
@@ -313,6 +340,7 @@ test("the search call site gates the arm's ordered paths at the caller's reach",
   const remote = await search(cfg, {
     query: "alpha [[seed]] related extends",
     transportReach: TRANSPORT_REACH.remote,
+    backgroundBuild: hostReindexStartInput(),
   });
   const far = remote.results.find((r) => r.path === "far.md");
   expect(far).toBeDefined();
@@ -322,7 +350,10 @@ test("the search call site gates the arm's ordered paths at the caller's reach",
   expect(far!.reasons.some((x) => x.includes("withheld"))).toBe(false);
   // Local reach reads every hop: the same walk withholds nothing, and
   // the reason shape is the same either way.
-  const local = await search(cfg, { query: "alpha [[seed]] related extends" });
+  const local = await search(cfg, {
+    query: "alpha [[seed]] related extends",
+    backgroundBuild: hostReindexStartInput(),
+  });
   const farLocal = local.results.find((r) => r.path === "far.md");
   expect(farLocal).toBeDefined();
   expect(farLocal!.reasons.some((x) => x.startsWith("relational: via "))).toBe(true);
@@ -332,7 +363,10 @@ test("the search call site gates the arm's ordered paths at the caller's reach",
 test("the arm's ordered paths land in the retrieval trail and stay absent when the arm is off", async () => {
   await build();
   const cfgOn = makeConfig({ vault, dbPath, fusionMode: "rrf", relationalArmEnabled: true });
-  const on = await search(cfgOn, { query: "alpha [[seed]] related" });
+  const on = await search(cfgOn, {
+    query: "alpha [[seed]] related",
+    backgroundBuild: hostReindexStartInput(),
+  });
   const entries = on.retrievalTrail?.relationalPaths;
   expect(entries).toBeDefined();
   expect(entries!.length).toBeGreaterThan(0);
@@ -344,7 +378,10 @@ test("the arm's ordered paths land in the retrieval trail and stay absent when t
   // Arm off: no paths on the trail, whatever else the answer carries -
   // the pre-change trail shape, byte for byte.
   const cfgOff = makeConfig({ vault, dbPath, fusionMode: "rrf" });
-  const off = await search(cfgOff, { query: "alpha [[seed]] related" });
+  const off = await search(cfgOff, {
+    query: "alpha [[seed]] related",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(off.retrievalTrail?.relationalPaths).toBeUndefined();
   expect("relationalPaths" in (off.retrievalTrail ?? {})).toBe(false);
 });
@@ -381,7 +418,11 @@ test("the search call site threads the composite deadline into the arm's walk", 
     // timer at the budget, deterministically before the arm runs, so the
     // arm's first clock check sees a fired deadline and abandons the walk.
     server.setHandler(() => new Promise<never>(() => {}));
-    const cut = await search(cfg, { query: "alpha [[seed]] related extends", semantic: true });
+    const cut = await search(cfg, {
+      query: "alpha [[seed]] related extends",
+      semantic: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
     const codes = cut.retrievalTrail?.degraded.map((d) => d.code) ?? [];
     expect(codes).toContain(RETRIEVAL_DEGRADATION.hybridDeadlineExceeded);
     expect(cut.results.some((r) => r.path === "far.md")).toBe(false);
@@ -412,6 +453,7 @@ test("the search call site threads the composite deadline into the arm's walk", 
       {
         query: "alpha [[seed]] related extends",
         semantic: true,
+        backgroundBuild: hostReindexStartInput(),
       },
     );
     expect(unbounded.results.some((r) => r.path === "far.md")).toBe(true);
@@ -491,6 +533,7 @@ test("the arm's knobs resolve from the caller's config path, not the default fil
 import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/brain/truth/contamination.ts";
 import { RETRIEVAL_TRUST_REFUSAL_LANE } from "../../../src/core/brain/trust/retrieval-receipts.ts";
 import type { RelationalArmOutcome } from "../../../src/core/search/pipeline/relational-arm.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** A config file naming the gate mode, at a path the arm can be handed. */
 function modeConfigPath(mode: "shadow" | "enforce"): string {
@@ -838,10 +881,16 @@ test("the effective config's trust-gate mode reaches the arm, not a fresh machin
     configPath,
   });
 
-  const enforced = await search(cfgFor("enforce"), { query: "alpha [[seed]] related" });
+  const enforced = await search(cfgFor("enforce"), {
+    query: "alpha [[seed]] related",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(enforced.results.some((r) => r.path === "stale.md")).toBe(false);
 
-  const shadowed = await search(cfgFor("shadow"), { query: "alpha [[seed]] related" });
+  const shadowed = await search(cfgFor("shadow"), {
+    query: "alpha [[seed]] related",
+    backgroundBuild: hostReindexStartInput(),
+  });
   const stale = shadowed.results.find((r) => r.path === "stale.md");
   expect(stale).toBeDefined();
   expect(stale!.reasons.some((x) => x.startsWith("relational:"))).toBe(true);

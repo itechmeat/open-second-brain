@@ -34,6 +34,7 @@ import { parseStructuredRecallQueryDocument } from "../../../src/core/search/str
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_RERANK_KEY";
 
@@ -115,7 +116,11 @@ function withServer(): Record<string, string> {
 }
 
 async function outcome(cfg: ResolvedSearchConfig): Promise<string> {
-  const out = await search(cfg, { query: "fox", limit: 10 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   return JSON.stringify({ results: out.results, warnings: out.warnings });
 }
 
@@ -207,7 +212,11 @@ describe("decision-model rerank: activation", () => {
         }),
       };
     });
-    const out = await search(cfg, { query: "fox", limit: 10 });
+    const out = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(out.results[0]!.path).toBe("weak.md");
     expect(out.results[0]!.reasons.some((r) => r.startsWith("decision_model: "))).toBe(true);
   });
@@ -255,7 +264,11 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
     writeMd(vault, "open.md", "# Open\n\nzebracode is a public word in this note.");
     const cfg = resolve({ ...RERANK, ...withServer() });
     await indexVault(cfg);
-    const out = await search(cfg, { query: "zebracode", limit: 10 });
+    const out = await search(cfg, {
+      query: "zebracode",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     // The head holds chunks cut from inside the region, with no tag at all.
     expect(
       out.results.some(
@@ -280,7 +293,11 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
     });
     await indexVault(cfg);
     server.setReply(() => ({ status: 400 }));
-    const degraded = await search(cfg, { query: "fox", limit: 10 });
+    const degraded = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(degraded.results[0]!.path).not.toBe("weak.md");
     expect(server.requests).toHaveLength(1);
 
@@ -295,11 +312,19 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
       };
     });
     // Not served from the cache: the request is made and the order applies.
-    const applied = await search(cfg, { query: "fox", limit: 10 });
+    const applied = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(server.requests).toHaveLength(2);
     expect(applied.results[0]!.path).toBe("weak.md");
     // The applied order is cached: a repeat makes no request.
-    const repeat = await search(cfg, { query: "fox", limit: 10 });
+    const repeat = await search(cfg, {
+      query: "fox",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(server.requests).toHaveLength(2);
     expect(repeat.results[0]!.path).toBe("weak.md");
   });
@@ -314,17 +339,19 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
     };
     const first = resolve(base);
     await indexVault(first);
-    await search(first, { query: "fox", limit: 10 });
-    await search(first, { query: "fox", limit: 10 });
+    await search(first, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
+    await search(first, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
     expect(server.requests).toHaveLength(1);
     await search(resolve({ ...base, decision_model_max_state_tokens: "16000" }), {
       query: "fox",
       limit: 10,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(server.requests).toHaveLength(2);
     await search(resolve({ ...base, decision_model_uses: "rerank:enforce,answerable:shadow" }), {
       query: "fox",
       limit: 10,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(server.requests).toHaveLength(3);
   });
@@ -400,7 +427,7 @@ test("an inactive config writes nothing to the vault", async () => {
   const before = existsSync(join(vault, "Brain"))
     ? readdirSync(join(vault, "Brain")).toSorted()
     : [];
-  await search(cfg, { query: "fox", limit: 10 });
+  await search(cfg, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() });
   const after = existsSync(join(vault, "Brain"))
     ? readdirSync(join(vault, "Brain")).toSorted()
     : [];
@@ -435,6 +462,7 @@ describe("decision-model rerank under the hybrid deadline", () => {
       query: "fox",
       structuredQuery: parseStructuredRecallQueryDocument("lex: fox -draft"),
       limit: 10,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(Date.now() - started).toBeLessThan(3_000);
     const paths = out.results.map((r) => r.path);

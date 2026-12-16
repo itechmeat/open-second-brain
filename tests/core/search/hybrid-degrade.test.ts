@@ -11,6 +11,7 @@ import { test, expect, beforeEach, afterEach } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -41,7 +42,12 @@ function semanticEnabledConfig() {
 test("semantic wanted but unavailable -> keyword-only with a hybrid_degraded warning", async () => {
   const cfg = semanticEnabledConfig();
   await indexVault(cfg, {}); // no embeddings
-  const out = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.results.length).toBeGreaterThan(0);
   expect(out.warnings.some((w) => w.startsWith("hybrid_degraded:"))).toBe(true);
 });
@@ -49,13 +55,22 @@ test("semantic wanted but unavailable -> keyword-only with a hybrid_degraded war
 test("keyword-only by choice carries no hybrid_degraded warning", async () => {
   const cfg = semanticEnabledConfig();
   await indexVault(cfg, {});
-  const out = await search(cfg, { query: "fox", limit: 5, keywordOnly: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    keywordOnly: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.warnings.some((w) => w.startsWith("hybrid_degraded:"))).toBe(false);
 });
 
 test("a vault with semantic disabled in config carries no hybrid_degraded warning", async () => {
   const cfg = makeConfig({ vault, dbPath }); // semantic disabled (default)
   await indexVault(cfg, {});
-  const out = await search(cfg, { query: "fox", limit: 5 });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(out.warnings.some((w) => w.startsWith("hybrid_degraded:"))).toBe(false);
 });

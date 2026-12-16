@@ -22,6 +22,7 @@ import {
   makeStoreIndexFixture,
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let fx: StoreIndexFixture;
 let savedInterval: string | undefined;
@@ -37,7 +38,12 @@ afterEach(() => {
 });
 
 async function hits(config: ResolvedSearchConfig, query: string): Promise<number> {
-  const outcome = await search(config, { query, limit: 10, transportReach: TRANSPORT_REACH.local });
+  const outcome = await search(config, {
+    query,
+    limit: 10,
+    transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: hostReindexStartInput(),
+  });
   return outcome.results.length;
 }
 

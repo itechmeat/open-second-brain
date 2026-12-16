@@ -30,6 +30,7 @@ import {
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 
@@ -163,7 +164,10 @@ describe("recall integration", () => {
       });
       const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath });
       await indexVault(config);
-      const outcome = await search(config, { query: "quartz ledger shards" });
+      const outcome = await search(config, {
+        query: "quartz ledger shards",
+        backgroundBuild: hostReindexStartInput(),
+      });
       expect(outcome.results.some((r) => r.path.startsWith("Brain/dead-ends/"))).toBe(true);
     } finally {
       tmp.cleanup();

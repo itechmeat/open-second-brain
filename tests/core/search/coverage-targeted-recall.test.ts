@@ -20,6 +20,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import type { StructuredRecallQueryDocument } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 describe("planTargetedRetry (pure decision)", () => {
   const report = (
@@ -217,6 +218,7 @@ describe("targeted recall on a partial miss (integration)", () => {
       query: QUERY,
       evidencePack: true,
       structuredQuery: structured,
+      backgroundBuild: hostReindexStartInput(),
     });
 
     expect(outcome.secondPass?.triggered).toBe(true);
@@ -247,6 +249,7 @@ describe("targeted recall on a partial miss (integration)", () => {
       query: QUERY,
       evidencePack: true,
       structuredQuery: structured,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outcome.secondPass).toBeUndefined();
     expect(outcome.results.map((r) => r.path)).not.toContain("Brain/notes/chandelier.md");
@@ -257,7 +260,11 @@ describe("targeted recall on a partial miss (integration)", () => {
   test("a plain (non-evidence-pack) search never retries", async () => {
     await seed();
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
-    const outcome = await search(config, { query: QUERY, structuredQuery: structured });
+    const outcome = await search(config, {
+      query: QUERY,
+      structuredQuery: structured,
+      backgroundBuild: hostReindexStartInput(),
+    });
     expect(outcome.secondPass).toBeUndefined();
   });
 
@@ -269,6 +276,7 @@ describe("targeted recall on a partial miss (integration)", () => {
       query: "warehouse rotation",
       evidencePack: true,
       structuredQuery: structured,
+      backgroundBuild: hostReindexStartInput(),
     });
     expect(outcome.secondPass).toBeUndefined();
     expect(outcome.evidencePack?.abstention ?? null).toBeNull();

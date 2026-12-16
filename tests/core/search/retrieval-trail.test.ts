@@ -33,6 +33,7 @@ import {
   retrievalTrailEnvelope,
 } from "../../../src/core/search/retrieval-trail.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -111,7 +112,11 @@ test("no trail means no envelope key at all", () => {
 
 test("a healthy non-empty search carries no trail", async () => {
   const { vault, dbPath } = await indexedVault("trail-healthy");
-  const out = await search(makeConfig({ vault, dbPath }), { query: "reindexing", limit: 10 });
+  const out = await search(makeConfig({ vault, dbPath }), {
+    query: "reindexing",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results.length).toBeGreaterThan(0);
   expect(out.retrievalTrail).toBeUndefined();
@@ -145,7 +150,11 @@ async function vaultOfMatchingDocs(
 test("a corpus that ends exactly on the rank cap is not a truncated pool", async () => {
   const cfg = await vaultOfMatchingDocs("trail-cap-exact", RANK_CAP_FLOOR);
 
-  const out = await search(cfg, { query: "reindexing", limit: WINDOW });
+  const out = await search(cfg, {
+    query: "reindexing",
+    limit: WINDOW,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   // Every candidate the lanes produced was ranked; the window is narrower
   // than the pool, which is what a `limit` is for and not a narrowing.
@@ -165,7 +174,11 @@ test("a pool the cap really did cut still names the code and the cap", async () 
     recall: Object.freeze({ ...base.recall, poolMultiplier: 10 }),
   });
 
-  const out = await search(cfg, { query: "reindexing", limit: WINDOW });
+  const out = await search(cfg, {
+    query: "reindexing",
+    limit: WINDOW,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   const entry = out.retrievalTrail?.degraded.find(
     (d) => d.code === RETRIEVAL_DEGRADATION.rankCapTruncatedPool,
@@ -213,7 +226,11 @@ test("a session cap that drops rows names them beside the floor's drops", async 
 
   // The score probe runs with the cap OFF: it measures the raw clusters
   // the floor needs, before any session bound applies.
-  const unfiltered = await search(cfg, { query: "fox", limit: 10 });
+  const unfiltered = await search(cfg, {
+    query: "fox",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
   const hotScores = unfiltered.results.filter((r) => r.path.startsWith("a-")).map((r) => r.score);
   const weakScores = unfiltered.results.filter((r) => r.path.startsWith("b-")).map((r) => r.score);
   expect(hotScores.length).toBe(4);
@@ -222,7 +239,12 @@ test("a session cap that drops rows names them beside the floor's drops", async 
   // hot note stays - then the cap bounds the hot session to one row.
   const floor = (Math.min(...hotScores) + Math.max(...weakScores)) / 2;
 
-  const out = await search(cappedCfg, { query: "fox", limit: 10, threshold: floor });
+  const out = await search(cappedCfg, {
+    query: "fox",
+    limit: 10,
+    threshold: floor,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   const capped = out.retrievalTrail?.degraded.find(
     (d) => d.code === RETRIEVAL_DEGRADATION.sourceSessionCappedRows,
@@ -245,7 +267,11 @@ test("a trigram lane fault names its code beside the sentence it already pushed"
   });
   breakTrigramShadow(dbPath);
 
-  const out = await search(cfg, { query: "reindexing", limit: 10 });
+  const out = await search(cfg, {
+    query: "reindexing",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   // The sentence is unchanged: the trail is added beside it, not instead.
   expect(out.warnings.some((w) => w.startsWith("trigram_degraded ["))).toBe(true);
@@ -288,7 +314,12 @@ test("a semantic lane that cannot run names both its cause and the hybrid degrad
   });
   await indexVault(cfg, {}); // no embeddings written
 
-  const out = await search(cfg, { query: "fox", limit: 5, semantic: true });
+  const out = await search(cfg, {
+    query: "fox",
+    limit: 5,
+    semantic: true,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   const codes = (out.retrievalTrail?.degraded ?? []).map((d) => d.code);
   expect(codes).toContain(RETRIEVAL_DEGRADATION.semanticEmbeddingsAbsent);
@@ -303,6 +334,7 @@ test("an empty result over a healthy index states the corpus, not a bare silence
   const out = await search(makeConfig({ vault, dbPath }), {
     query: "quatorzepneumatique",
     limit: 10,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(out.results).toEqual([]);
@@ -320,6 +352,7 @@ test("an empty caused by a relevance floor is attributable to the floor", async 
     query: "reindexing",
     limit: 10,
     threshold: 999,
+    backgroundBuild: hostReindexStartInput(),
   });
 
   expect(out.results).toEqual([]);
@@ -336,7 +369,12 @@ test("a scope filter that removes every hit no longer reads as an empty vault", 
   const cfg = makeConfig({ vault: v.vault, dbPath: v.dbPath });
   await indexVault(cfg, {});
 
-  const out = await search(cfg, { query: "reindexing", limit: 10, scope: { session: "beta" } });
+  const out = await search(cfg, {
+    query: "reindexing",
+    limit: 10,
+    scope: { session: "beta" },
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(out.results).toEqual([]);
   const codes = (out.retrievalTrail?.degraded ?? []).map((d) => d.code);
@@ -359,7 +397,11 @@ test("detail carries identifiers and integers only", async () => {
   });
   breakTrigramShadow(dbPath);
 
-  const out = await search(cfg, { query: "reindexing", limit: 10 });
+  const out = await search(cfg, {
+    query: "reindexing",
+    limit: 10,
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   for (const entry of out.retrievalTrail?.degraded ?? []) {
     for (const value of Object.values(entry.detail ?? {})) {
@@ -378,7 +420,10 @@ test("detail carries identifiers and integers only", async () => {
 test("the envelope names one key carrying codes and counts", async () => {
   const { vault, dbPath } = await indexedVault("trail-envelope");
 
-  const out = await search(makeConfig({ vault, dbPath }), { query: "quatorzepneumatique" });
+  const out = await search(makeConfig({ vault, dbPath }), {
+    query: "quatorzepneumatique",
+    backgroundBuild: hostReindexStartInput(),
+  });
   const envelope = retrievalTrailEnvelope(out) as Record<string, Record<string, unknown>>;
 
   expect(Object.keys(envelope)).toEqual([RETRIEVAL_TRAIL_KEY]);
