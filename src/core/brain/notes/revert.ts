@@ -641,10 +641,11 @@ export function applyNoteRevert(
   snapshotGate: DestructiveSnapshotGate,
   opts: ApplyNoteRevertOptions,
 ): NoteRevertApplyResult {
+  // Before the vault guard, which may settle device-local state.
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "applyNoteRevert");
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note revert");
-  requirePlatformDirsEnv(opts?.platformDirsEnv, "applyNoteRevert");
   const plan = planNoteRevert(vault, selector, opts);
   if (plan.digest !== digest) {
     throw new NoteRevertError(

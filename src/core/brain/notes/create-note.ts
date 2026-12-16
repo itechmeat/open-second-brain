@@ -772,6 +772,8 @@ export function logWatchedNoteOwnerWrite(
  * refusal.
  */
 export function createNote(vault: string, input: CreateNoteInput): CreateNoteResult {
+  // Before the vault guard, which may settle device-local state.
+  requirePlatformDirsEnv(input?.platformDirsEnv, "createNote");
   // One operation: every store record written below (the owner-write
   // decision row, the review gate's row, the note-write event) carries the
   // create's verdict (`store/operation-scope.ts`).
@@ -787,7 +789,6 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note writes");
-  requirePlatformDirsEnv(input.platformDirsEnv, "createNote");
   const { relPath, abs, originChannel } = resolveNoteTarget(
     vault,
     input.path,

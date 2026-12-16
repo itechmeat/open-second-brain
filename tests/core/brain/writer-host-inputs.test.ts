@@ -189,6 +189,26 @@ describe("a writer without the platform directories refuses before writing", () 
   }
 });
 
+describe("a note writer checks the input before its vault guard, which may settle device state", () => {
+  test("createNote refuses the missing input ahead of a missing vault", () => {
+    expect(() =>
+      createNote(null as never, { path: "Notes/host-input.md", content: "x" } as never),
+    ).toThrow(refusalOf("createNote"));
+  });
+
+  test("applyNoteRevert refuses the missing input ahead of a missing vault", () => {
+    expect(() =>
+      applyNoteRevert(
+        null as never,
+        { path: "Notes/host-input.md" } as never,
+        "digest",
+        {} as never,
+        NONE,
+      ),
+    ).toThrow(refusalOf("applyNoteRevert"));
+  });
+});
+
 describe("a reader without the platform directories refuses rather than answering", () => {
   test("buildCaptureBoundary refuses by name instead of dropping the local exclusions", () => {
     const vault = mkTemp("o2b-reader-host-inputs-");
