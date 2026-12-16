@@ -815,6 +815,22 @@ describe("the host environment is a local setting, never judged as content", () 
     expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
   });
 
+  test("a note created with that host variable lands in shared", () => {
+    process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
+    watchOwnerWrites();
+    neverHeld(storeRoot);
+    const added = recordsOf(() =>
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Notes/owned.md",
+        frontmatter: { owner: "agent-cross-owner" },
+        content: "plain body",
+      }),
+    );
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((r) => r.partition !== "shared")).toEqual([]);
+  });
+
   test("a batch log line written with that host variable lands in shared", () => {
     process.env[HOST_PROBE_ENV] = HOST_PROBE_VALUE;
     const added = recordsOf(() =>
