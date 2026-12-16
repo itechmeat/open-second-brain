@@ -840,6 +840,183 @@ class McpBrainBridge:
         self._start()
 
 
+class HttpBrainBridge:
+    """``BrainBridge`` over a remote MCP Streamable-HTTP endpoint.
+
+    Speaks the same MCP JSON-RPC surface as :class:`McpBrainBridge`, but to a
+    shared ``o2b mcp --transport http`` server instead of spawning a local
+    child. Used when the provider is configured with
+    ``OPEN_SECOND_BRAIN_MCP_URL`` (fleet Variante B: every Hermes profile talks
+    to one central brain; no local vault copies, no per-profile o2b child).
+    """
+
+    def __init__(
+        self,
+        *,
+        url: str,
+        api_key: str | None = None,
+        timeout: float | None = None,
+    ) -> None:
+        self._url = url
+        self._api_key = api_key
+        self._timeout = timeout
+        # One lock around lifecycle and RPC keeps the session header and the
+        # request id stream consistent, mirroring the stdio bridge's lock.
+        self._lock = threading.RLock()
+        self._session_id: str | None = None
+        self._next_id = 0
+        self._tools: list[dict[str, Any]] = []
+        self._started = False
+
+    # --- wire helpers -----------------------------------------------------
+
+    def _deadline(self) -> float | None:
+        return self._timeout if self._timeout is not None else resolve_request_timeout()
+
+    def _headers(self) -> dict[str, str]:
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        }
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        if self._session_id:
+            headers["mcp-session-id"] = self._session_id
+        return headers
+
+    def _post(self, payload: dict[str, Any]) -> tuple[Any, bool]:
+        """POST one JSON-RPC message; return (decoded-or-None, was_notification).
+
+        Handles both body shapes the server may answer with: a bare JSON
+        document and a ``text/event-stream`` whose ``data:`` lines carry
+        JSON-RPC messages. An empty 2xx body (202) is a delivered
+        notification, not an error.
+        """
+        import urllib.error
+        import urllib.request
+
+        body = json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(
+            self._url, data=body, headers=self._headers(), method="POST"
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._deadline()) as response:
+                session = response.headers.get("mcp-session-id")
+                if session:
+                    self._session_id = session
+                raw = response.read()
+                status = response.status
+        except urllib.error.HTTPError as exc:
+            detail = exc.read(2048).decode("utf-8", errors="replace").strip()
+            raise BridgeTransportError(
+                f"open-second-brain HTTP endpoint rejected {payload.get('method')}: "
+                f"HTTP {exc.code} {detail[:200]}"
+            ) from exc
+        except (urllib.error.URLError, OSError, TimeoutError) as exc:
+            raise BridgeTimeoutError(
+                f"open-second-brain HTTP endpoint unreachable: {exc}"
+            ) from exc
+        if not raw.strip():
+            return None, status == 202
+        text = raw.decode("utf-8", errors="replace")
+        if text.lstrip().startswith("{"):
+            return json.loads(text), False
+        return _json_from_sse(text), False
+
+    def _request(self, method: str, params: dict[str, Any]) -> Any:
+        self._next_id += 1
+        payload = {
+            "jsonrpc": "2.0",
+            "id": self._next_id,
+            "method": method,
+            "params": params,
+        }
+        message, _ = self._post(payload)
+        if message is None:
+            raise BridgeTransportError(
+                f"open-second-brain HTTP endpoint returned no body for {method}"
+            )
+        if "error" in message:
+            error = message.get("error") or {}
+            raise BridgeError(
+                str(error.get("message") or "MCP error"),
+                code=str(error.get("code")) if error.get("code") is not None else None,
+            )
+        return message.get("result")
+
+    def _notify(self, method: str, params: dict[str, Any] | None = None) -> None:
+        payload: dict[str, Any] = {"jsonrpc": "2.0", "method": method}
+        if params is not None:
+            payload["params"] = params
+        self._post(payload)
+
+    # --- BrainBridge surface ---------------------------------------------
+
+    def start(self) -> None:
+        with self._lock:
+            if self._started:
+                return
+            try:
+                self._request(
+                    "initialize",
+                    {
+                        "protocolVersion": PROTOCOL_VERSION,
+                        "capabilities": {},
+                        "clientInfo": {"name": CLIENT_NAME, "version": "1"},
+                    },
+                )
+                self._notify("notifications/initialized")
+                result = self._request("tools/list", {})
+            except BridgeError:
+                raise
+            except Exception as exc:
+                logger.warning("open-second-brain HTTP handshake failed: %s", exc)
+                self._started = False
+                self._session_id = None
+                raise BridgeTransportError(
+                    f"open-second-brain HTTP handshake failed: {exc}"
+                ) from exc
+            self._tools = list((result or {}).get("tools", []))
+            self._started = True
+
+    def list_tools(self) -> list[dict[str, Any]]:
+        with self._lock:
+            self._ensure_started()
+            return list(self._tools)
+
+    def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            self._ensure_started()
+            return self._request("tools/call", {"name": name, "arguments": args}) or {}
+
+    def stop(self) -> None:
+        with self._lock:
+            # HTTP is stateless from the client side; dropping the session id
+            # is the whole teardown. The server expires sessions on its own.
+            self._started = False
+            self._session_id = None
+            self._tools = []
+
+    def _ensure_started(self) -> None:
+        if not self._started:
+            self.start()
+
+
+def _json_from_sse(text: str) -> Any:
+    """Return the last JSON-RPC message carried in an SSE body, or None."""
+    for line in reversed(text.splitlines()):
+        stripped = line.strip()
+        if not stripped.startswith("data:"):
+            continue
+        payload = stripped[len("data:"):].strip()
+        if not payload or payload == "[DONE]":
+            continue
+        try:
+            return json.loads(payload)
+        except json.JSONDecodeError:
+            continue
+    return None
+
 class FakeBrainBridge:
     """In-memory ``BrainBridge`` for tests: records calls, returns canned data."""
 
@@ -877,6 +1054,7 @@ __all__ = [
     "BridgeTimeoutError",
     "BridgeTransportError",
     "BrainBridge",
+    "HttpBrainBridge",
     "JsonRpcStdioClient",
     "McpBrainBridge",
     "FakeBrainBridge",

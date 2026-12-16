@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The Hermes memory provider can speak to a running brain server instead of starting its own.** Set `OPEN_SECOND_BRAIN_MCP_URL` in the profile's `.env` (or the gateway process environment) to the URL of an `o2b mcp --transport http` server, and set `OPEN_SECOND_BRAIN_MCP_API_KEY` (or `O2B_MCP_KEY`) to the key that server was started with. The provider then sends the same MCP calls over HTTP to that one server and starts no local `o2b mcp` child: many Hermes profiles on several machines can share one brain, with one vault and one writer, instead of one child per profile against a copy. The call carries the profile's agent name and timezone as before; the session the server hands out is kept for later requests; a server that is down fails a memory call the way an unreachable child does. Without the variable the provider starts a local child, exactly as before.
+
 ### Fixed
 
 - **A damaged board snapshot no longer stops the pulse refresh.** A snapshot file on disk whose item had no list of recent changes, a list that was not a list, or a malformed entry in it passed the reader and made the next refresh fail. The reader now checks the list and each entry; such a file counts as no snapshot, and the next refresh writes a fresh baseline.

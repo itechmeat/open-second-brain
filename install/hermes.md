@@ -175,6 +175,26 @@ What stays process-wide on a multiplexed gateway:
   below) is read from the gateway process environment: the queue it
   bounds belongs to the gateway, not to a profile.
 
+### One shared brain server
+
+By default the provider starts its own `o2b mcp` child and talks to it over
+stdio. Set `OPEN_SECOND_BRAIN_MCP_URL` in the profile's `.env` (or the
+gateway process environment) to the URL of a running
+`o2b mcp --transport http` server, and the provider sends the same MCP
+calls to that one server over HTTP and starts no child. This is how a
+fleet of Hermes profiles on several machines can share one brain: one
+vault, one process writing it, no copy to keep in step.
+
+The server authenticates these calls with the key it was started with
+(`OPEN_SECOND_BRAIN_MCP_API_KEY`); set the same value where the profile
+runs, as `OPEN_SECOND_BRAIN_MCP_API_KEY` or `O2B_MCP_KEY`. The calls carry
+the profile's agent name and timezone as before, so every profile still
+writes under its own name. The variable and the key are read from the
+gateway process environment, not the profile scope: one gateway talks to
+one brain server. A server that is down fails a memory call the way an
+unreachable child does. Unset the variable and the provider goes back to
+starting its own child.
+
 One install pitfall: Hermes looks for a memory provider in its own
 bundled `plugins/memory/open-second-brain/` before
 `$HERMES_HOME/plugins/open-second-brain/`. A copy left in the bundled
