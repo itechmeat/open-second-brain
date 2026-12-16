@@ -60,8 +60,6 @@ export {
   preferencePath,
   retiredPath,
   logPath,
-  snapshotsDir,
-  snapshotPath,
   allocateSlug,
   allocateAndCreate,
   collisionCandidateName,
@@ -73,6 +71,7 @@ export {
   ensureInsideVault,
   vaultRelative,
 } from "./paths.ts";
+export { snapshotsDir, snapshotPath } from "../state/machine-state-paths.ts";
 
 // ----- Dream: single-step requests and per-run gate overrides ---------------
 // The two capabilities Unit E shipped. They are on the barrel because the

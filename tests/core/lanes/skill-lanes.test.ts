@@ -32,7 +32,10 @@ import {
 } from "../../../src/core/brain/procedural-memory.ts";
 import { readProceduralGraph } from "../../../src/core/brain/procedural-graph.ts";
 import { readProceduralHints } from "../../../src/core/brain/procedural-hints.ts";
-import { proceduralGraphPath, proceduralMemoryUsagePath } from "../../../src/core/brain/paths.ts";
+import {
+  proceduralGraphPath,
+  proceduralMemoryUsagePath,
+} from "../../../src/core/state/machine-state-paths.ts";
 import { procedurePath } from "../../../src/core/brain/paths.ts";
 import {
   laneVaultRoot,

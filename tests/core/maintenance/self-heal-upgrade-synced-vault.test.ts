@@ -48,7 +48,8 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { brainManualPath, snapshotsDir } from "../../../src/core/brain/paths.ts";
+import { brainManualPath } from "../../../src/core/brain/paths.ts";
+import { snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   BRAIN_MANUAL_TEMPLATE_REVISION,
   templateRevisionOf,

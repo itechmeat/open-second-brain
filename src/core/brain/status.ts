@@ -65,7 +65,8 @@ import { join } from "node:path";
 
 import { memorySource, signalPageRaw, storePagesIn } from "./memory-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
-import { brainDirs, snapshotsDir } from "./paths.ts";
+import { brainDirs } from "./paths.ts";
+import { snapshotsDir } from "../state/machine-state-paths.ts";
 import type { BrainLogEntry } from "./log.ts";
 import { storeLogDays, withLogReadPass } from "./log-days.ts";
 import { withoutPrivateEntries } from "./log-events-at-reach.ts";

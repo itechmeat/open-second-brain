@@ -156,10 +156,9 @@ import {
   brainDirs,
   brainDirsForWrite,
   SNAPSHOT_ARCHIVE_SUFFIX,
-  snapshotPath,
-  snapshotStorePath,
   validateRunId,
 } from "./paths.ts";
+import { snapshotPath, snapshotStorePath } from "../state/machine-state-paths.ts";
 import { loadSnapshotDerivedStorePolicySafe, type BrainDerivedStorePolicy } from "./policy.ts";
 import { isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainSnapshotReason } from "./types.ts";

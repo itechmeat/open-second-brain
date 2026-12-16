@@ -8,7 +8,7 @@ import {
   markProceduralMemoryUsed,
   reconcileProceduralMemory,
 } from "../../../src/core/brain/procedural-memory.ts";
-import { proceduralMemoryUsagePath } from "../../../src/core/brain/paths.ts";
+import { proceduralMemoryUsagePath } from "../../../src/core/state/machine-state-paths.ts";
 
 let vault: string;
 

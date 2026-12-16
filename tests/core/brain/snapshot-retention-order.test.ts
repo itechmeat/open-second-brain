@@ -27,7 +27,8 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
-import { brainConfigPath, brainManualPath, snapshotPath } from "../../../src/core/brain/paths.ts";
+import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { createSnapshot, listSnapshots, pruneSnapshots } from "../../../src/core/brain/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { importClaudeMemory } from "../../../src/core/brain/import-claude-memory.ts";

@@ -29,7 +29,11 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { artifactPath, artifactRunDir, brainArtifactsDir } from "../core/brain/paths.ts";
+import {
+  artifactPath,
+  artifactRunDir,
+  brainArtifactsDir,
+} from "../core/state/machine-state-paths.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
 import { assertNoMigrationInProgress, migrationGateRefuses } from "../core/migration-gate.ts";
 import { redactRawOutput } from "../core/redactor.ts";

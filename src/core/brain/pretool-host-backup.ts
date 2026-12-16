@@ -36,7 +36,8 @@ import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "no
 import { atomicCreateFileSyncExclusive, isFileAlreadyExists } from "../fs-atomic.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { backupFolderStamp, backupRootFor, ensureBackupRootIgnored } from "../trust.ts";
-import { collisionCandidateName, hookAuditDir } from "./paths.ts";
+import { collisionCandidateName } from "./paths.ts";
+import { hookAuditDir } from "../state/machine-state-paths.ts";
 
 /**
  * Exact set of file-tool names the hook matcher registers. Membership,

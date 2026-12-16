@@ -34,7 +34,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { brainDirs, snapshotPath } from "../../../src/core/brain/paths.ts";
+import { brainDirs } from "../../../src/core/brain/paths.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   createSnapshot,
   extractSnapshotToTemp,

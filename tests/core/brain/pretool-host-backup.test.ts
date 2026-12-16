@@ -35,7 +35,7 @@ import {
   PROTECTED_SETTINGS_NAMES,
   WRITE_TOOL_NAMES,
 } from "../../../src/core/brain/pretool-host-backup.ts";
-import { hookAuditDir } from "../../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../../src/core/state/machine-state-paths.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 /** Minimal audit reader: every record in the (single-shard) audit root. */

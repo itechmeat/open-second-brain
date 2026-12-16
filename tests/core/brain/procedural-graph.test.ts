@@ -7,7 +7,8 @@ import {
   rebuildProceduralGraph,
   readProceduralGraph,
 } from "../../../src/core/brain/procedural-graph.ts";
-import { proceduralGraphPath, skillProposalAcceptedPath } from "../../../src/core/brain/paths.ts";
+import { skillProposalAcceptedPath } from "../../../src/core/brain/paths.ts";
+import { proceduralGraphPath } from "../../../src/core/state/machine-state-paths.ts";
 import { reconcileProceduralMemory } from "../../../src/core/brain/procedural-memory.ts";
 
 let vault: string;

@@ -46,7 +46,8 @@ import { LINEAGE_STATE_GRAMMARS, brainStateDirPath } from "../lineage/ledger.ts"
 import { WORK_IDENTITY_MARKER_DIR, WORK_IDENTITY_MARKER_GRAMMAR } from "../lineage/identity.ts";
 import { ANY_SURFACE_GRAMMAR, metricsDir } from "../metrics.ts";
 import { BRAIN_SKILL_PROPOSALS_REL } from "../path-constants.ts";
-import { brainDirs, hookAuditDir, prefAuditDir } from "../paths.ts";
+import { brainDirs, prefAuditDir } from "../paths.ts";
+import { hookAuditDir } from "../../state/machine-state-paths.ts";
 import type { Safeguard } from "../safeguard.ts";
 import type { ProgressSink } from "../progress.ts";
 import { readVaultIdentity } from "../vault-identity.ts";

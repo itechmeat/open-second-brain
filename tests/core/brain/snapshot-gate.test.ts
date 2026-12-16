@@ -47,7 +47,8 @@ import {
 import { createSnapshot } from "../../../src/core/brain/snapshot.ts";
 import { dream } from "../../helpers/dream.ts";
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
-import { brainDirs, snapshotPath, validateRunId } from "../../../src/core/brain/paths.ts";
+import { brainDirs, validateRunId } from "../../../src/core/brain/paths.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { FileAlreadyExistsError, atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

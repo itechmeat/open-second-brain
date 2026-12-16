@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8815721 bytes
-# Maximum unpacked size: 29959057 bytes
+# Maximum packed size: 8816702 bytes
+# Maximum unpacked size: 29961523 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1935,6 +1935,7 @@ src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
 src/core/state/layout-names.ts
 src/core/state/layout.ts
+src/core/state/machine-state-paths.ts
 src/core/state/machine-state.ts
 src/core/state/state-moves.ts
 src/core/state/surfaces.ts

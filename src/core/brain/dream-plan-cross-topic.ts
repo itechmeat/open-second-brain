@@ -60,7 +60,7 @@ import { RETIRED_ID_PREFIX } from "./wikilink.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
 import { JACCARD_MERGE_SUGGEST_THRESHOLD } from "./merge-candidates.ts";
 import { preferenceOwner } from "./owner-scoped-facts.ts";
-import { crossTopicLedgerPath } from "./paths.ts";
+import { crossTopicLedgerPath } from "../state/machine-state-paths.ts";
 import { jaccard, tokenise } from "./similarity.ts";
 import { isoDate } from "./time.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainConfig } from "./types.ts";

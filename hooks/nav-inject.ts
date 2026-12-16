@@ -26,7 +26,7 @@ import {
   resolveNavTierEnabled,
 } from "../src/core/config.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
-import { hookAuditDir } from "../src/core/brain/paths.ts";
+import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { buildNavmap, renderNavmap } from "../src/core/brain/navmap.ts";
 import {
   decideNavInject,

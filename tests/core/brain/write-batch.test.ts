@@ -66,7 +66,7 @@ import {
   NOTE_WRITE_NO_PRIOR,
   pruneWriteImages,
 } from "../../../src/core/brain/notes/write-record.ts";
-import { writeImagePath } from "../../../src/core/brain/paths.ts";
+import { writeImagePath } from "../../../src/core/state/machine-state-paths.ts";
 import { applyPendingLane } from "../../../src/core/brain/pending/pending-lanes.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";

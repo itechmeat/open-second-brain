@@ -27,12 +27,14 @@ import {
   SKILL_BENCHMARK_SPEC_FILE,
 } from "../../../src/core/brain/skill-rewrite-tasks.ts";
 import {
-  skillAcceptJournalPath,
-  skillAcceptPriorContentPath,
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
 } from "../../../src/core/brain/paths.ts";
+import {
+  skillAcceptJournalPath,
+  skillAcceptPriorContentPath,
+} from "../../../src/core/state/machine-state-paths.ts";
 import {
   buildSkillRewriteSpec,
   skillRewriteSpecHash,

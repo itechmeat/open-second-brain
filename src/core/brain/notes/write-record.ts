@@ -46,13 +46,8 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { appendLogEvent } from "../log.ts";
-import {
-  SHA256_HEX_RE,
-  ensureInsideVault,
-  vaultRelative,
-  writeImagePath,
-  writeImagesDir,
-} from "../paths.ts";
+import { SHA256_HEX_RE, ensureInsideVault, vaultRelative } from "../paths.ts";
+import { writeImagePath, writeImagesDir } from "../../state/machine-state-paths.ts";
 import { fileAgeMs, isoSecond, msToWholeDays } from "../time.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";

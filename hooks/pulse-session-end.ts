@@ -31,7 +31,7 @@
  */
 
 import { sessionStamp } from "../src/core/agent-context/session-identity.ts";
-import { hookAuditDir } from "../src/core/brain/paths.ts";
+import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { pulseSessionEnd } from "../src/core/pulse/handler.ts";
 import { pulseEarlierProjectOf, pulseProjectOf } from "../src/core/pulse/identity.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";

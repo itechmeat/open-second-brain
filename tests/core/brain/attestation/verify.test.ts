@@ -32,7 +32,8 @@ import {
 import { verifyAttestation } from "../../../../src/core/brain/attestation/verify.ts";
 import { acquireLogLock, appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
-import { brainDirs, hookAuditDir, logShardJsonlPath } from "../../../../src/core/brain/paths.ts";
+import { brainDirs, logShardJsonlPath } from "../../../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../../../src/core/state/machine-state-paths.ts";
 import { appendPrefAudit } from "../../../../src/core/brain/pref-audit.ts";
 import { recordWorkIdentityMarker } from "../../../../src/core/brain/lineage/identity.ts";
 import { PREF_AUDIT_OP } from "../../../../src/core/brain/types.ts";

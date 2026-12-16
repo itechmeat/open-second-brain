@@ -21,7 +21,7 @@ import {
   readCrossTopicLedger,
   type CrossTopicLedger,
 } from "../dream-plan-cross-topic.ts";
-import { crossTopicLedgerPath, rollupLedgerPath } from "../paths.ts";
+import { crossTopicLedgerPath, rollupLedgerPath } from "../../state/machine-state-paths.ts";
 import {
   readRollupLedger,
   ROLLUP_LEDGER_VERSION,

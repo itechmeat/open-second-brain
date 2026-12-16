@@ -727,7 +727,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "One line per hook decision, sharded by ISO week. It is what the doctor check asking " +
       "whether an enabled hook ever ran actually reads, so an empty directory is a real answer " +
       "rather than a missing file.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.hookSessionState,
@@ -1027,7 +1027,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "what lets a write be undone from what it displaced rather than from a whole-tree " +
       "archive, so deleting it narrows how far back a revert can reach - which the revert plan " +
       "then reports by name. It holds note prose, so it is a copy of your vault text.",
-    sources: ["src/core/brain/notes/write-record.ts", "src/core/brain/paths.ts"],
+    sources: ["src/core/brain/notes/write-record.ts", "src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.anticipatoryCache,
@@ -1172,7 +1172,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Archives of the Markdown tree taken before a destructive pass, and the only thing a " +
       "rollback restores from. They ARE vault content, copied: deleting them removes the " +
       "recovery point, not the current vault.",
-    sources: ["src/core/brain/paths.ts", "src/core/brain/snapshot.ts"],
+    sources: ["src/core/state/machine-state-paths.ts", "src/core/brain/snapshot.ts"],
   },
   {
     id: STATE_SURFACE_ID.mcpArtifacts,
@@ -1187,7 +1187,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Full payloads of tool results too large for one response, fetched back by artifact id. " +
       "They are copies of what a tool already computed, so deleting them costs a re-run and " +
       "invalidates any id already handed out.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.metrics,
@@ -1217,7 +1217,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "What happened to each skill proposal after review, beside the pending, accepted and " +
       "rejected directories it describes. It is the record of a human decision and has no other " +
       "source.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.claudeMemoryManifest,
@@ -1246,7 +1246,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "A projection of the claims asserted across the vault's pages, persisted so belief queries " +
       "do not re-walk the tree. It is recomputed from those pages, which are the source of truth.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.rollupLedger,
@@ -1261,7 +1261,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The counters deciding when accumulated material is consolidated one rung up the ladder. " +
       "They accrue with the work rather than from it, so a reset delays consolidation instead of " +
       "recomputing it.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.crossTopicLedger,
@@ -1276,7 +1276,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The last date each owner token promoted a cross-topic rule, so a budgeted-out dream pass " +
       "plans nothing rather than re-promoting. Like the rollup ladder ledger beside it, the state " +
       "accrues with the work: a reset just reopens today's promotion budget.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.proposalWatermark,
@@ -1290,7 +1290,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "How far the procedural proposal scan has read. Deleting it makes the next scan re-read " +
       "from the beginning, which costs time and re-proposes nothing already accepted.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.proceduralUsage,
@@ -1306,7 +1306,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "counters tick on every use, so they stay on the machine that counts them instead of " +
       "appending a whole record to the store per tick; a reset restarts the counts and the " +
       "ranking they feed.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.proceduralGraph,
@@ -1320,7 +1320,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "A projection of the procedural memory index and the skill proposals into nodes and " +
       "edges. It is recomputed from those, which are the source of truth.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.proceduralHints,
@@ -1334,7 +1334,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "The recall cues of each procedural graph node. They are recomputed from the procedural " +
       "graph.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.captureWatermark,
@@ -1348,7 +1348,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "The id of the last capture a `/catchup` reply acknowledged. A dot-file so the vault " +
       "walker never indexes it; deleting it replays the acknowledgement, not the captures.",
-    sources: ["src/core/brain/paths.ts"],
+    sources: ["src/core/state/machine-state-paths.ts"],
   },
   {
     id: STATE_SURFACE_ID.decisionLedger,

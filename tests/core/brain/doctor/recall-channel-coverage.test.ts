@@ -29,7 +29,7 @@ import {
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
 import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { hookAuditDir } from "../../../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../../../src/core/state/machine-state-paths.ts";
 import {
   emitRecallTelemetry,
   RECALL_CHANNEL,

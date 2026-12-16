@@ -24,7 +24,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { hookAuditDir } from "../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import { listRecallTelemetry, RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";

@@ -32,7 +32,8 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { listLaneFiles, parseLanePage } from "../store/lane-pages.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
-import { brainDirs, claimGraphPath } from "./paths.ts";
+import { brainDirs } from "./paths.ts";
+import { claimGraphPath } from "../state/machine-state-paths.ts";
 import {
   isTombstoned,
   normalizeChainLink,

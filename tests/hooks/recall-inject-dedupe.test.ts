@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { hookAuditDir } from "../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { beginInjectionEpoch, readRecallInjected } from "../../hooks/lib/injection-ledger.ts";

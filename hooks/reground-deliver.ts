@@ -94,7 +94,7 @@ type HookAuditor = (
  */
 async function loadAuditor(vault: string): Promise<HookAuditor> {
   const [{ hookAuditDir }, { appendAuditRecord }] = await Promise.all([
-    import("../src/core/brain/paths.ts"),
+    import("../src/core/state/machine-state-paths.ts"),
     import("../src/core/reliability/audit.ts"),
   ]);
   return (action, target, ok, details) => {

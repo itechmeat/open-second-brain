@@ -19,7 +19,10 @@ import {
   DREAM_CROSS_TOPIC_SPENT_KIND,
   DREAM_ROLLUP_BASELINE_KIND,
 } from "../../../../src/core/brain/dream-replay/records.ts";
-import { crossTopicLedgerPath, rollupLedgerPath } from "../../../../src/core/brain/paths.ts";
+import {
+  crossTopicLedgerPath,
+  rollupLedgerPath,
+} from "../../../../src/core/state/machine-state-paths.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { writePreference } from "../../../../src/core/brain/preference.ts";
 import {

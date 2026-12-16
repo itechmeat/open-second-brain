@@ -23,7 +23,8 @@ import {
   MAINTENANCE_VERDICT,
 } from "../../../../src/core/brain/maintenance/journal.ts";
 import { buildForgetPlan } from "../../../../src/core/brain/governance/forget-plan.ts";
-import { hookAuditDir, logJsonlPath, logPath } from "../../../../src/core/brain/paths.ts";
+import { logJsonlPath, logPath } from "../../../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../../../src/core/state/machine-state-paths.ts";
 import {
   AUDIT_STORE_LEDGER_NAME,
   appendAuditRecord,

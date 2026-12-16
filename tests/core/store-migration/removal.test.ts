@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
-import { proceduralMemoryUsagePath } from "../../../src/core/brain/paths.ts";
+import { proceduralMemoryUsagePath } from "../../../src/core/state/machine-state-paths.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import {
   LEGACY_DEVICES_PENDING_CODE,

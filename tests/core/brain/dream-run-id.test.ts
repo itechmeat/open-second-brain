@@ -27,7 +27,7 @@ import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { snapshotPath } from "../../../src/core/brain/paths.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { writeSignal } from "../../../src/core/brain/signal.ts";
 import { compactRunStamp } from "../../../src/core/brain/time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";

@@ -32,7 +32,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { snapshotPath } from "../../../src/core/brain/paths.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { writeTarArchive } from "../../../src/core/brain/tar-writer.ts";
 import {
   extractSnapshotToTemp,

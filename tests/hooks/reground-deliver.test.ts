@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { LEDGER_KEY_REGROUND, beginInjectionEpoch } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath, readHookStamp } from "../../hooks/lib/session-state.ts";
-import { hookAuditDir } from "../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

@@ -47,7 +47,7 @@
 import { readdirSync } from "node:fs";
 
 import { resolveRecallInjectEnabled } from "../../config.ts";
-import { hookAuditDir } from "../paths.ts";
+import { hookAuditDir } from "../../state/machine-state-paths.ts";
 import {
   RECALL_CHANNEL,
   RECALL_CHANNELS,

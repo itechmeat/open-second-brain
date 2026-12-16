@@ -6,12 +6,12 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
 import {
-  proceduralGraphPath,
   proceduralMemoryIndexPath,
   skillProposalAcceptedPath,
   skillProposalPendingPath,
   skillProposalRejectedPath,
 } from "./paths.ts";
+import { proceduralGraphPath } from "../state/machine-state-paths.ts";
 import type { ProceduralMemoryEntry } from "./types.ts";
 import {
   assertLaneWrite,

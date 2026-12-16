@@ -16,7 +16,8 @@ import {
   rebuildProceduralGraph,
   writeMachineStateText,
 } from "./procedural-graph.ts";
-import { proceduralMemoryIndexPath, proceduralMemoryUsagePath } from "./paths.ts";
+import { proceduralMemoryIndexPath } from "./paths.ts";
+import { proceduralMemoryUsagePath } from "../state/machine-state-paths.ts";
 import type { ProceduralEntryKind, ProceduralMemoryEntry, ProceduralOutcome } from "./types.ts";
 import {
   assertLaneWrite,

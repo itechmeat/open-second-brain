@@ -63,7 +63,7 @@ import {
 import { join } from "node:path";
 
 import { BRAIN_ROOT_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES } from "../brain/path-constants.ts";
-import { snapshotPath } from "../brain/paths.ts";
+import { snapshotPath } from "../state/machine-state-paths.ts";
 import { extractSnapshotToTemp } from "../brain/snapshot.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { withoutReferenceJudging } from "../store/reference-privacy.ts";

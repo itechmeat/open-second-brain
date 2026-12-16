@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
 import {
   procedurePath,
-  proposalWatermarkPath,
   skillProposalAcceptedPath,
   skillProposalRejectedPath,
 } from "../../../src/core/brain/paths.ts";
+import { proposalWatermarkPath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   acceptSkillProposal,
   draftDeclaredSkillProposal,
