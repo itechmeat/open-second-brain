@@ -16,8 +16,8 @@ import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, writeLanePage } from "../store/lane-pages.ts";
 import { computeSourceStamp } from "./freshness.ts";
 import { isoDate, isoSecond } from "./time.ts";
-import { resolveSessionScope } from "./session-scope.ts";
-import type { SessionTurn } from "./sessions/types.ts";
+import { resolveSessionScope } from "../text/index.ts";
+import type { SessionTurn } from "../paths/index.ts";
 
 export interface HandoffNoteOptions {
   /** Raw session id or workstream label; normalised to a scope slug. */

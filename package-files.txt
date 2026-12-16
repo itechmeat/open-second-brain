@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8813682 bytes
-# Maximum unpacked size: 29949419 bytes
+# Maximum packed size: 9218300 bytes
+# Maximum unpacked size: 30842575 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -852,6 +852,7 @@ src/core/brain/hygiene/members-at-reach.ts
 src/core/brain/hygiene/plan.ts
 src/core/brain/hygiene/resolve-conflicts.ts
 src/core/brain/hygiene/scan.ts
+src/core/brain/hygiene/session-recall-search.ts
 src/core/brain/hygiene/stale-dependency-join.ts
 src/core/brain/hygiene/types.ts
 src/core/brain/idea-discovery.ts
@@ -2143,6 +2144,7 @@ src/core/surface/skills-dir.ts
 src/core/surface/skills.ts
 src/core/tags.ts
 src/core/text/chunk-tokens.ts
+src/core/text/citation-markers.ts
 src/core/text/fenced-lines.ts
 src/core/text/frontmatter.ts
 src/core/text/index.ts

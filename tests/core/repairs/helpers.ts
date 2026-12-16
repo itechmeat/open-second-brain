@@ -29,6 +29,17 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { DetachedCommandLauncher } from "../../../src/core/store-migration/detached-launcher.ts";
+
+/** A host launcher for the repair start tests that records the argv and log it is given. */
+export function repairLauncher(
+  spawn: (argv: ReadonlyArray<string>, options: { readonly stderrLog?: string }) => void = () => {},
+): DetachedCommandLauncher {
+  return {
+    command: () => ["o2b"],
+    spawn: (argv, options) => spawn(argv, options),
+  };
+}
 
 /** Turn the repairs on for the life of a test; returns the restore. */
 export function repairsOn(): () => void {

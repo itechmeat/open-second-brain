@@ -214,6 +214,9 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/commitments",
   "core/pulse",
   "core/surface",
+  "core/upkeep",
+  "core/repairs",
+  "core/delivery",
   "core/store-migration",
   "core/dream",
 ];
