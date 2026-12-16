@@ -56,7 +56,7 @@ import {
 } from "../paths/index.ts";
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
 import { isBoardFamilyPath } from "./board-names.ts";
-import { viewFolderInVaultFrom } from "./state-destination.ts";
+import { inVault } from "../brain/gates/view-guard.ts";
 import { BOARD_STREAM } from "./constants.ts";
 import { readRegularHead, readSessionDetectHead } from "./regular-file.ts";
 
@@ -275,7 +275,7 @@ export function generatedSourceReason(
       `rendered board page (${err instanceof Error ? err.message : String(err)})`
     );
   }
-  const viewRel = viewFolderInVaultFrom(scope.vault, viewDir);
+  const viewRel = inVault(scope.vault, viewDir);
   if (viewRel !== null && isBoardFamilyPath(viewRel, note)) {
     return `${note} is a page of the rendered board`;
   }
