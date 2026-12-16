@@ -773,7 +773,10 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "Held only while the automatic Brain upgrade worker of this device runs: its claim " +
       "token. Deleting it while no worker runs is harmless; the next start starts a new one.",
-    sources: ["src/core/maintenance/self-heal-upgrade-state.ts"],
+    sources: [
+      "src/core/maintenance/self-heal-upgrade-state.ts",
+      "src/core/store-migration/upgrade-state.ts",
+    ],
   },
   {
     id: STATE_SURFACE_ID.freshenState,

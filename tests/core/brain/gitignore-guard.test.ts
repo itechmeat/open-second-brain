@@ -517,6 +517,10 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ["core/search/paths.ts", "composes the brain.sqlite path under the store from the constants"],
   ["core/state/surfaces.ts", "state surfaces census over the store"],
   [
+    "core/store-migration/upgrade-state.ts",
+    "automatic upgrade worker lock record and path under the store",
+  ],
+  [
     "core/vault-scope/defaults.ts",
     "DEFAULT_VAULT_IGNORE_PATHS excludes the store by name, it writes nothing there",
   ],
