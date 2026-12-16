@@ -417,7 +417,10 @@ export interface DreamQueuePass {
 /** The host heal-enrichment operation the pass receives. */
 export type DreamHealEnrichment = (
   vault: string,
-  options: { readonly safeguard?: import("./safeguard.ts").Safeguard },
+  options: {
+    readonly safeguard?: import("./safeguard.ts").Safeguard;
+    readonly onProgress?: import("./progress.ts").ProgressSink;
+  },
 ) => { readonly scanned: number; readonly enriched: number; readonly pages: ReadonlyArray<string> };
 
 export interface DreamPassStages {
