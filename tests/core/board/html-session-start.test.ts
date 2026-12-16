@@ -6,6 +6,7 @@
  * rewritten by the board commands and at the end of a dream pass only. The
  * view pass loads the page's publisher only when it rewrites (ruling 2.3).
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -55,14 +56,18 @@ describe("the session start", () => {
       spyOn(localLock, "acquireDirLock"),
     ];
     try {
-      const result = runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+      const result = runAutoViewPass({
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "session-start",
+        configPath: e.configPath,
+      });
       expect(result?.status).not.toBe("error");
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
-    runAutoViewPass({ trigger: "dream", configPath: e.configPath });
+    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", configPath: e.configPath });
     expect(readFileSync(paths.page, "utf8")).toContain("Added after the page");
   });
 
@@ -85,7 +90,10 @@ describe("the view pass loads the publisher only when it rewrites", () => {
         `const { runAutoViewPass } = await import(${JSON.stringify(
           join(REPO, "src", "core", "view", "auto-render.ts"),
         )});`,
-        `runAutoViewPass({ trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)} });`,
+        `const { PULSE_VIEW_OPERATIONS } = await import(${JSON.stringify(
+          join(REPO, "src", "core", "maintenance", "pulse-operations.ts"),
+        )});`,
+        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)} });`,
         `console.log(Object.keys(require.cache).some((k) => k.endsWith("html-state.ts")));`,
       ].join("\n");
       const proc = Bun.spawn(["bun", "-e", script], {

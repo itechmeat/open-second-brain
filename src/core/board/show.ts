@@ -53,7 +53,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
 import { discoverConfig } from "../config.ts";
-import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
+import { requireBoardHost, requireViewTargetHost, type BoardHost } from "../paths/index.ts";
 import { SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_NOTES } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -197,9 +197,10 @@ export function showBoard(
   request: ShowBoardRequest,
   context: BoardReadContext & { readonly configPath?: string; readonly channel?: string },
   store: StoreHandle,
-  viewTargets: ViewTargetHost,
+  boardHost: BoardHost,
 ): ShowBoardResult {
-  const view = requireViewTargetHost(viewTargets, "showBoard");
+  const host = requireBoardHost(boardHost, "showBoard");
+  const view = requireViewTargetHost(host.view, "showBoard");
   // Anyone but a person at the command line starts an opener at most once per window (finding 1).
   const limited = context.channel !== "cli";
   let rendered: ReadonlySet<string> | undefined;
@@ -392,7 +393,9 @@ export function showBoard(
             setting: settings.obsidianPage,
           })
         : { path: present.path, base: false };
-    const result = openTarget(program, obsidian ? obsidianLink(target.path) : target.path);
+    const result = openTarget(program, obsidian ? obsidianLink(target.path) : target.path, {
+      runtimePath: host.runtimePath,
+    });
     return { target, result };
   };
   const vaultLines = (
@@ -547,7 +550,7 @@ export function showBoard(
     answer: Readonly<Record<string, unknown>>,
     earlier: ReadonlyArray<Attempt>,
   ): ShowBoardResult => {
-    const result = openTarget(program, htmlPath);
+    const result = openTarget(program, htmlPath, { runtimePath: host.runtimePath });
     const attempts = [...earlier, attemptOf("html", result)];
     const extra =
       switches.vaultBoard && obsidian

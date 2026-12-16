@@ -26,6 +26,7 @@
  * Exit codes: see {@link MAINTENANCE_EXIT}.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
   OPERATION,
@@ -386,7 +387,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       const lane = buildLaneTasks({
         env: process.env,
         o2bCommand,
-        dreamHost: dreamPassHost(BOARD_HOST),
+        dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
         vault,
         ...(config ? { configPath: config } : {}),
         searchConfig,

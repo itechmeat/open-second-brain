@@ -10,7 +10,7 @@
  */
 
 import { hostname } from "node:os";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { machineStatePath } from "../state/machine-state.ts";
@@ -75,6 +75,89 @@ export function selfHealUpgradeCooldownMs(consecutiveFailures: number): number {
 export function printable(text: string): string {
   // oxlint-disable-next-line no-control-regex -- matching control characters is the point
   return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
+}
+
+/** Marker file name inside the per-device `.open-second-brain/` directory. */
+export const SELF_HEAL_UPGRADE_MARKER_FILE = "self-heal-upgrade.json";
+
+/** The command that shows the pending item and this record. */
+export const SELF_HEAL_UPGRADE_NEXT_COMMAND = "o2b brain upgrade --dry-run";
+
+/** One recorded failure of the automatic upgrade. */
+export interface SelfHealUpgradeFailure {
+  /** ISO-8601 instant of the last failed attempt. */
+  readonly failedAt: string;
+  /** The failure, as the upgrade reported it. */
+  readonly error: string;
+  /** Attempts in a row that failed, this one included. At least 1. */
+  readonly consecutiveFailures: number;
+  /** Vault-relative paths the failed attempt was going to rewrite. */
+  readonly pending: ReadonlyArray<string>;
+  /** ISO-8601 instant from which an automatic attempt is due again. */
+  readonly retryAfter: string;
+}
+
+/** Marker path for `vault`'s automatic upgrade failure. */
+function markerPathOf(vault: string): string {
+  return machineStatePath(vault, DERIVED_STORE_DIR, SELF_HEAL_UPGRADE_MARKER_FILE);
+}
+
+/**
+ * The recorded failure, or null when none is recorded.
+ *
+ * A marker that exists and cannot be read or parsed is reported as a
+ * failure of its own rather than as "none": it was written because an
+ * upgrade failed, and reading it back as healthy is the silence this
+ * module exists to end. Its `retryAfter` is the epoch, so it never blocks
+ * a retry either.
+ */
+export function readSelfHealUpgradeFailure(vault: string): SelfHealUpgradeFailure | null {
+  const path = markerPathOf(vault);
+  if (!existsSync(path)) return null;
+  try {
+    const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (typeof raw !== "object" || raw === null) throw new Error("not a JSON object");
+    const r = raw as Record<string, unknown>;
+    if (typeof r["failed_at"] !== "string" || typeof r["error"] !== "string") {
+      throw new Error("missing failed_at or error");
+    }
+    const consecutive =
+      typeof r["consecutive_failures"] === "number" && r["consecutive_failures"] >= 1
+        ? Math.floor(r["consecutive_failures"])
+        : 1;
+    const pending = Array.isArray(r["pending"])
+      ? r["pending"].filter((p): p is string => typeof p === "string")
+      : [];
+    const retryAfter =
+      typeof r["retry_after"] === "string" ? r["retry_after"] : new Date(0).toISOString();
+    return Object.freeze({
+      failedAt: r["failed_at"],
+      error: r["error"],
+      consecutiveFailures: consecutive,
+      pending: Object.freeze(pending),
+      retryAfter,
+    });
+  } catch (err) {
+    return Object.freeze({
+      failedAt: new Date(0).toISOString(),
+      error: `unreadable failure marker (${(err as Error).message ?? String(err)})`,
+      consecutiveFailures: 1,
+      pending: Object.freeze([]),
+      retryAfter: new Date(0).toISOString(),
+    });
+  }
+}
+
+/** One-line operator description of a recorded failure. */
+export function describeSelfHealUpgradeFailure(failure: SelfHealUpgradeFailure): string {
+  const pending =
+    failure.pending.length > 0 ? ` (pending: ${printable(failure.pending.join(", "))})` : "";
+  return (
+    `the automatic Brain upgrade failed at ${printable(failure.failedAt)}${pending}: ` +
+    `${printable(failure.error)}; ` +
+    `${failure.consecutiveFailures} consecutive failure(s), next automatic attempt after ` +
+    `${printable(failure.retryAfter)}`
+  );
 }
 
 /** Whether process `pid` exists on this machine (a signal-0 probe; EPERM: it exists). */

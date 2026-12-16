@@ -116,7 +116,7 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
       }
     }
     const watch = await import("../../pulse/watch.ts");
-    const { PULSE_VIEW_OPERATIONS } = await import("../../view/pulse-page.ts");
+    const { PULSE_VIEW_OPERATIONS } = await import("../../maintenance/pulse-operations.ts");
     let started: Awaited<ReturnType<typeof watch.startPulseWatch>>;
     try {
       started = await watch.startPulseWatch(store, {

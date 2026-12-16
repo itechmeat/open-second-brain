@@ -200,3 +200,11 @@ export function hiddenByQuarantine(record: StoreRecord, quarantined: ReadonlySet
   }
   return false;
 }
+
+/** `records` without what the quarantine among them hides. */
+export function withoutQuarantined(records: ReadonlyArray<StoreRecord>): StoreRecord[] {
+  const quarantined = quarantinedTargets(records);
+  return quarantined.size === 0
+    ? [...records]
+    : records.filter((r) => !hiddenByQuarantine(r, quarantined));
+}

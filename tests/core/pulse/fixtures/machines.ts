@@ -31,7 +31,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../../helpers/test-store.ts";
 import { withChangeText, withSpokenText } from "./change-text.ts";
 import { on, streamDir } from "./store-on.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 
 /** One machine: a store and the device that writes it. */
 export interface Machine {

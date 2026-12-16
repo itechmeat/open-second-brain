@@ -109,7 +109,7 @@ import { appendForeignItem } from "../pulse/fixtures/foreign-item.ts";
 import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
 import { withChangeText } from "../pulse/fixtures/change-text.ts";
 import { repoProject } from "../pulse/fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -134,6 +134,7 @@ function machineConfig(name: string, lines: string): string {
 /** One render pass on this machine. */
 function pass(options: Partial<ViewPassOptions> = {}): ReturnType<typeof runViewPass> {
   return runViewPass(handle, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: view,
     vault: null,
     agent: "t",
@@ -698,6 +699,7 @@ describe("a note of the owner's own at the page path", () => {
 function defaultPass(vault: string, vaultConfig: string): ReturnType<typeof runViewPass> {
   const target = resolveViewTarget(handle.root, vaultConfig, vault);
   return runViewPass(handle, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,

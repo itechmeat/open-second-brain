@@ -33,7 +33,7 @@ import {
   type Watched,
 } from "./fixtures/watch.ts";
 import { pageToken } from "./fixtures/web-token.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

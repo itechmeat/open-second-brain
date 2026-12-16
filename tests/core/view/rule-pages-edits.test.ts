@@ -4,6 +4,7 @@
  * About me ends the hold (what the owner wrote is never held back); and a
  * reworded line loses only the marks the page put at its very end.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +35,13 @@ function render(): void {
   claimViewWriter(a, { agent: "t", now });
   for (let i = 0; i < 2; i++) {
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
 }
 

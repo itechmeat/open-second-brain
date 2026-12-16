@@ -8,14 +8,15 @@
 import { runHealEnrichment } from "../heal-run.ts";
 import { boardDreamPassStep } from "../../board/dream-step.ts";
 import type { BoardHost } from "../../paths/index.ts";
+import type { PulseViewOperations } from "../../pulse/view-operations.ts";
 import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
 import type { DreamHost } from "../dream-types.ts";
 
 /** The host record of a live dream pass: topic, board and view steps, and heal enrichment. */
-export function dreamPassHost(boardHost: BoardHost): DreamHost {
+export function dreamPassHost(boardHost: BoardHost, pulse: PulseViewOperations): DreamHost {
   return {
-    passSteps: [topicDreamPassStep(), boardDreamPassStep(), viewDreamPassStep()],
+    passSteps: [topicDreamPassStep(), boardDreamPassStep(), viewDreamPassStep(pulse)],
     healEnrichment: (vault, options) => runHealEnrichment(vault, options),
     boardHost,
   };

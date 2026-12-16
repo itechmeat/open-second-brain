@@ -6,6 +6,7 @@
  * end-to-end test of the subject path.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 
@@ -74,8 +75,8 @@ export function subjectAs263(
 export function render(store: StoreHandle, parent: string, now: () => number): void {
   const view = join(parent, "view");
   claimViewWriter(store, { agent: "t", now });
-  runViewPass(store, { target: view, vault: null, agent: "t", now });
-  runViewPass(store, { target: view, vault: null, agent: "t", now });
+  runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: view, vault: null, agent: "t", now });
+  runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: view, vault: null, agent: "t", now });
 }
 
 export function page(parent: string, name: string): string {

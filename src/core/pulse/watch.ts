@@ -94,7 +94,6 @@ import {
   resolveVault,
 } from "../config.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
@@ -142,7 +141,12 @@ import {
   type PulseWatchWebState,
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
-import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
+import {
+  requirePulseLaunchOperations,
+  requirePulseViewOperations,
+  type PulseLaunchOperations,
+  type PulseViewOperations,
+} from "./view-operations.ts";
 import { SHARED_SESSION_ONLY_ENV } from "../runtime/session-only-env.ts";
 
 /**
@@ -559,21 +563,26 @@ function boundPulseWatchRunLog(path: string): void {
  */
 export function spawnPulseWatch(
   store: StoreHandle,
-  configPath?: string,
+  configPath: string | undefined,
+  launch: PulseLaunchOperations,
   options: { readonly shared?: boolean } = {},
 ): number {
+  const launchOps = requirePulseLaunchOperations(launch, "spawnPulseWatch");
   const stderrLog = join(pulseWatchFiles(store).dir, PULSE_WATCH_ERRORS_FILE);
   boundPulseWatchRunLog(stderrLog);
   const env = pulseWatchSpawnEnv(process.env, {
     ...(configPath !== undefined ? { configPath } : {}),
     ...(options.shared === true ? { shared: true } : {}),
   });
-  const { pid } = spawnSelfDetached([...o2bCommand(), "brain", "pulse", "watch"], {
-    stderrLog,
-    // Appended: the error output of an earlier service is still there to read.
-    appendStderrLog: true,
-    ...(env !== null ? { env } : {}),
-  });
+  const { pid } = launchOps.spawnSelfDetached(
+    [...launchOps.o2bCommand(), "brain", "pulse", "watch"],
+    {
+      stderrLog,
+      // Appended: the error output of an earlier service is still there to read.
+      appendStderrLog: true,
+      ...(env !== null ? { env } : {}),
+    },
+  );
   return pid;
 }
 

@@ -13,6 +13,7 @@
  * admission lookup itself moves no file: a freeze marker still only in the
  * migration backup refuses an append and is not restored from inside it.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -326,7 +327,12 @@ describe("a view pass on a frozen switched machine", () => {
     claimViewWriter(store, { agent: "t" });
     const view = join(env.parent, "view");
     const pass = (): ViewPassReport =>
-      runViewPass(descriptor(env!), { target: view, vault: env!.vault, agent: "t" });
+      runViewPass(descriptor(env!), {
+        pulse: PULSE_VIEW_OPERATIONS,
+        target: view,
+        vault: env!.vault,
+        agent: "t",
+      });
     pass();
     expect(pass().status).toBe("rendered");
     const page = join(view, "about-me.md");

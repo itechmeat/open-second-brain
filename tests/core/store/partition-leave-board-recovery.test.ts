@@ -11,6 +11,7 @@
  *  4. A page present while this machine does not hold the private partition
  *     is removed by the next board command, view pass or dream gate.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -160,7 +161,11 @@ describe("a page left while the private partition is not held here goes first (c
       if (entry === "board command") {
         expect(run(e.vault, { action: "show" }).refusal?.code).toBe("needs-private");
       } else if (entry === "view pass") {
-        runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+        runAutoViewPass({
+          pulse: PULSE_VIEW_OPERATIONS,
+          trigger: "session-start",
+          configPath: e.configPath,
+        });
       } else if (entry === "dream gate") {
         openDreamOwnerStore(e.vault, e.configPath);
       } else if (entry === "dream pass") {

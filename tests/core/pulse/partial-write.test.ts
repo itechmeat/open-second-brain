@@ -8,7 +8,7 @@ import {
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pulse/web-wake.ts";
 import * as writer from "../../../src/core/store/store-write.ts";
 import { boardStore, type BoardStore } from "./fixtures/board-store.ts";

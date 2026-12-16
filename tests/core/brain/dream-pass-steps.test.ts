@@ -5,6 +5,7 @@
  * before the hand-over), and a live pass refuses before writing when the
  * host record is absent.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,11 +41,9 @@ afterEach(() => {
 
 describe("the dream pass step list", () => {
   test("the production list is topic, board and view, in that order", () => {
-    expect(dreamPassHost(BOARD_HOST).passSteps.map((step) => step.name)).toEqual([
-      "topics",
-      "board",
-      "view",
-    ]);
+    expect(
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).passSteps.map((step) => step.name),
+    ).toEqual(["topics", "board", "view"]);
   });
 
   test("runs the supplied steps in order, each on the summary of the one before", () => {

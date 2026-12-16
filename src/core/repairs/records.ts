@@ -33,7 +33,6 @@
  * invisible to an older reader, never misread.
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
 import {
   CONTENT_QUARANTINE_KIND,
   PRODUCT_AUTHORITY,
@@ -47,6 +46,7 @@ import {
   recordTarget,
   repairAuthorityRank,
   repairOf,
+  withoutQuarantined,
   withoutVoidedRepairs,
   type QuarantineState,
   type RepairAuthority,
@@ -67,6 +67,7 @@ export {
   recordTarget,
   repairAuthorityRank,
   repairOf,
+  withoutQuarantined,
   withoutVoidedRepairs,
 };
 export type { QuarantineState, RepairAuthority, RepairProvenance, RepairUndos };
@@ -87,11 +88,3 @@ export const REPAIR_RECORD_KINDS = Object.freeze([
 
 /** The agent name repair records are written under. */
 export const REPAIR_AGENT = "open-second-brain-repair";
-
-/** `records` without what the quarantine among them hides. */
-export function withoutQuarantined(records: ReadonlyArray<StoreRecord>): StoreRecord[] {
-  const quarantined = quarantinedTargets(records);
-  return quarantined.size === 0
-    ? [...records]
-    : records.filter((r) => !hiddenByQuarantine(r, quarantined));
-}

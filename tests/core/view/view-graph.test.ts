@@ -19,6 +19,7 @@
  * And the link lines are fixed: an edit of one is ignored and the next
  * render writes it again.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -156,7 +157,13 @@ function render(): void {
   claimViewWriter(a, { agent: "t", now });
   for (let i = 0; i < 2; i++) {
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
 }
 
@@ -334,12 +341,24 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   const before = sharedIds();
   writeFileSync(join(m.view("dev-a"), "hubs/alpha.md"), was.replace("## Living topics", "## Mine"));
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   expect(text("hubs/alpha.md")).toBe(was);
   expect(viewEditsSince(before)).toEqual([]);
   // An idle render at the same clock changes no byte.
   const bytes = pages().map(text);
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now: () => clock });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now: () => clock,
+  });
   expect(pages().map(text)).toEqual(bytes);
 });
 
@@ -387,7 +406,13 @@ test("an edit of a link line is ignored and the next render writes it again", ()
     original.get(week)!.replace(/Earlier week: .*\n/u, ""),
   );
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   for (const [page, was] of original) expect(text(page)).toBe(was);
   // New records by id, not by their place in the read: the shards read in
   // path order, and the edits land in `events`, before `log` and `topics`.
@@ -419,7 +444,13 @@ test("a link section deleted whole, its blank lines too, comes back byte for byt
   const before = sharedIds();
   writeFileSync(join(m.view("dev-a"), week), original.replace(section, "\n"));
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   expect(text(week)).toBe(original);
   expect(viewEditsSince(before)).toEqual([]);
 });
@@ -438,7 +469,13 @@ test("a line the user adds inside a link section is anchored to its heading, not
     ),
   );
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   const added = viewEditsSince(before);
   expect(added).toHaveLength(1);
   expect(added[0]!.body).toMatchObject({
@@ -463,14 +500,26 @@ test("a line the user adds right before a link that changes in the same pass sho
   clock += 1000;
   topicRecord(clock, "topic-rename", topic, { title: `${title} renamed` });
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   const page = text(week);
   expect(page.split("- Call the printer.").length - 1).toBe(1);
   expect(page).toContain(`- [${title} renamed](`);
   expect(page).not.toContain(`${first}\n`);
   // The next pass, with nothing edited, writes the same bytes.
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   expect(text(week)).toBe(page);
 });
 
@@ -487,11 +536,23 @@ test("a line the user adds inside a link section shows once in the pass that rea
     ),
   );
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   const page = text(topic);
   expect(page.split("The busiest week was the release.").length - 1).toBe(1);
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   expect(text(topic)).toBe(page);
 });
 
@@ -536,6 +597,12 @@ test("a week of many topics, and a decisions page of many, link the busiest few 
   // An idle render changes no byte.
   const before = pages().map((p) => [p, text(p)]);
   clock += 1000;
-  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
   expect(pages().map((p) => [p, text(p)])).toEqual(before);
 });

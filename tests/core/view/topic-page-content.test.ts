@@ -6,6 +6,7 @@
  * line for a personal topic; long text cut at a word with an ellipsis; and
  * days taken from when things happened, not from when a pass filed them.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -105,7 +106,13 @@ function render(): string {
   claimViewWriter(a, { agent: "t", now });
   for (let i = 0; i < 2; i++) {
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
   const dir = join(m.view("dev-a"), "topics");
   const [folder] = readdirSync(dir);
@@ -407,7 +414,13 @@ describe("topic page content", () => {
     const before = readPartition(partitionDir(a.root, "shared")).flatMap((s) => s.records).length;
     writeFileSync(page, text.replace(line, "- 7 rules, I counted them myself"));
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(readFileSync(page, "utf8")).toBe(text);
     const after = readPartition(partitionDir(a.root, "shared")).flatMap((s) => s.records);
     expect(
@@ -416,7 +429,13 @@ describe("topic page content", () => {
     // Deleted, it comes back too.
     writeFileSync(page, text.replace(`${line}\n`, ""));
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(readFileSync(page, "utf8")).toBe(text);
   });
 });

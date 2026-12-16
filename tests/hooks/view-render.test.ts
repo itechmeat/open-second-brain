@@ -3,6 +3,7 @@
  * human view, prints nothing and exits 0; a failure is one line in the
  * device-local hook audit, and the hook still exits 0.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,9 +69,10 @@ describe("view-render hook", () => {
     const store = openStore({ root, device: "dev-a", dirs });
     claimViewWriter(store, { agent: "t" });
     // The fresh claim's one catch-up of wait, so the hook's pass renders.
-    expect(runViewPass(store, { target: null, vault: null, agent: "t" }).status).toBe(
-      "waiting-for-claim",
-    );
+    expect(
+      runViewPass(store, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t" })
+        .status,
+    ).toBe("waiting-for-claim");
 
     const view = join(parent, "view");
     const ok = await runHook(view);
