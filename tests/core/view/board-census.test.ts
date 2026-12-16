@@ -62,9 +62,16 @@ function importsOf(file: string): string[] {
   );
 }
 
-const FAMILY_MODULES = ["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
-  (name) => `src/core/view/${name}`,
-);
+const FAMILY_MODULES = [
+  ...["board-names.ts", "board-page.ts", "board-notes.ts", "board-base.ts"].map(
+    (name) => `src/core/view/${name}`,
+  ),
+  // The names' implementation, which `board-names.ts` re-exports.
+  "src/core/brain/gates/view-board.ts",
+];
+
+/** The board family's names: the view module's path and the rules module that holds them. */
+const NAMES_MODULES = ["src/core/view/board-names.ts", "src/core/brain/gates/view-board.ts"];
 
 /** `node:fs` calls that write, rename or remove. */
 const FS_WRITES =
@@ -86,8 +93,12 @@ describe("the static census", () => {
   });
 
   test("board-names.ts is imported only by the vault guard, the intake, the family, the doctor's board check and the Obsidian opener", () => {
-    const importers = all.filter((file) =>
-      importsOf(file).includes("src/core/view/board-names.ts"),
+    // The names live in the rules module and `board-names.ts` re-exports
+    // them, so an importer of either path counts; the guard's body is the
+    // portable `gates/view-guard.ts`.
+    const importers = all.filter(
+      (file) =>
+        !NAMES_MODULES.includes(file) && importsOf(file).some((m) => NAMES_MODULES.includes(m)),
     );
     expect(importers).toEqual(
       [
@@ -95,8 +106,8 @@ describe("the static census", () => {
         "src/core/board/obsidian.ts",
         "src/core/board/provenance.ts",
         "src/core/brain/doctor/board-check.ts",
+        "src/core/brain/gates/view-guard.ts",
         "src/core/view/board-family.ts",
-        "src/core/view/vault-guard.ts",
       ].toSorted(),
     );
   });

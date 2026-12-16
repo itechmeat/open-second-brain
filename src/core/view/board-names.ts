@@ -14,5 +14,6 @@ export {
   isBoardNoteName,
   isProjectPageFileName,
   projectPageName,
+  type BoardFamilyChoice,
   type BoardFamilyNames,
 } from "../brain/gates/view-board.ts";
