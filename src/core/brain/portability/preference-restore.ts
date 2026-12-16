@@ -65,7 +65,7 @@
  * came from, which is strictly more than a `restore` op could carry.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import {
   collectPreferenceRows,
@@ -582,6 +582,7 @@ export function restorePreferences(
   rows: ReadonlyArray<unknown>,
   opts: RestorePreferencesOptions,
 ): PreferenceRestoreResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "restorePreferences");
   const agent = opts.agent?.trim() ? opts.agent.trim() : DEFAULT_RESTORE_AGENT;
   // One clock for both opt-in sinks: the edit-history entry and the audit
   // line for a single row must carry the same instant.

@@ -23,7 +23,7 @@
  * regions; the tension page itself must not be private either.
  */
 
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 import { isAbsolute, join, normalize, relative } from "node:path";
 
@@ -157,6 +157,7 @@ export async function verifyTensions(
   if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
     throw new TypeError("verifyTensions: the note walk is required");
   }
+  requirePlatformDirsEnv(opts.platformDirsEnv, "verifyTensions");
   const cfg = advisoryDecisionConfig(vault, opts);
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };

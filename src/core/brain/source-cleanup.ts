@@ -44,7 +44,7 @@
  * than intended" guarantee the dry-run report exists to make good on.
  */
 
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -859,6 +859,7 @@ export function deleteBySource(
   effects: SourceCleanupEffects,
   opts: DeleteBySourceOptions,
 ): SourceCleanupPlan {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "deleteBySource");
   const identity = exactSourceIdentity(sourceFile);
   const canonical = identity.canonical;
   const confirm = opts.confirm === true;

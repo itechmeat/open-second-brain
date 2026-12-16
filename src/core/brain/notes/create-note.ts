@@ -47,7 +47,11 @@ import { existsSync, mkdirSync } from "node:fs";
 import { loadPermissionsDocumentFor } from "../permissions/document-source.ts";
 import { dirname, join, posix, sep, win32 } from "node:path";
 
-import { resolveAgentNameWith, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  requirePlatformDirsEnv,
+  resolveAgentNameWith,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { normalizeAgentScope } from "../../graph/agent-scope.ts";
@@ -783,6 +787,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note writes");
+  requirePlatformDirsEnv(input.platformDirsEnv, "createNote");
   const { relPath, abs, originChannel } = resolveNoteTarget(
     vault,
     input.path,

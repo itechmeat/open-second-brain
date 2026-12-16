@@ -44,7 +44,7 @@
  * what the destructive-site census reads.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -644,6 +644,7 @@ export function applyNoteRevert(
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note revert");
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "applyNoteRevert");
   const plan = planNoteRevert(vault, selector, opts);
   if (plan.digest !== digest) {
     throw new NoteRevertError(

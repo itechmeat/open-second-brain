@@ -21,7 +21,7 @@
  * so the boundary then captures nothing until they read again.
  */
 
-import { pluginConfigData, type PlatformDirsEnv } from "../paths/index.ts";
+import { pluginConfigData, requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import {
   BRAIN_SESSIONS_DEFAULTS,
   BrainSettingsUnreadableError,
@@ -147,6 +147,9 @@ export function buildCaptureBoundary(
   vault: string,
   opts: BuildCaptureBoundaryOptions,
 ): CaptureBoundary {
+  // Outside the config read's catch: an omitted input is a wiring fault to
+  // refuse, never an unreadable local config that drops the exclusions.
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "buildCaptureBoundary");
   let vaultPolicy: ResolvedBrainSessionsConfig;
   try {
     vaultPolicy = resolveSessions(loadBrainConfigDetailed(vault).config);

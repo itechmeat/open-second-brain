@@ -24,7 +24,7 @@
  */
 
 import { existsSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
@@ -254,6 +254,7 @@ export function runRepairLane(
   candidates: readonly RepairCandidate[],
   opts: RepairLaneOptions,
 ): RepairReport {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "runRepairLane");
   const apply = opts.apply === true;
   if (apply && opts.confirm !== REPAIR_CONFIRM_PHRASE) {
     throw new RepairConfirmationError();

@@ -10,7 +10,11 @@ import { originFields, type RecordOrigin } from "./record-origin.ts";
 import { resolve } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentNameWith, resolveSharedNamespaceWith } from "../paths/index.ts";
+import {
+  requirePlatformDirsEnv,
+  resolveAgentNameWith,
+  resolveSharedNamespaceWith,
+} from "../paths/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { sanitiseTextField } from "../redactor.ts";
@@ -155,6 +159,7 @@ export function brainNotePrivacy(
  * — wrappers translate the error to their protocol's idiom.
  */
 export function appendBrainNote(input: AppendBrainNoteInput): AppendBrainNoteResult {
+  requirePlatformDirsEnv(input?.platformDirsEnv, "appendBrainNote");
   const sanitised = sanitiseNoteText(input.text);
   if (!sanitised) {
     throw new Error("brain_note: text is required");

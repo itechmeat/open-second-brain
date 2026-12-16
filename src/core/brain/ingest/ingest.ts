@@ -20,7 +20,7 @@
  */
 
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { createHash, type Hash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 
@@ -334,6 +334,7 @@ export function ingestSource(
   input: IngestSourceInput,
   opts: IngestSourceOptions,
 ): IngestSourceResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "ingestSource");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   // Before anything is written: an id the checkpoint store cannot use is a

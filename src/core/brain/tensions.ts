@@ -26,7 +26,7 @@
  * log / vault helpers, never the reverse.
  */
 
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { createHash } from "node:crypto";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
@@ -666,6 +666,7 @@ export function detectTensionsInVault(
   ) {
     throw new TypeError("detectTensionsInVault: the note walk and the agent resolver are required");
   }
+  requirePlatformDirsEnv(opts.platformDirsEnv, "detectTensionsInVault");
   const roots = opts.noteWalk.roots(vault, opts.platformDirsEnv, opts.paths);
   if (roots.length === 0) return { records: [], created: 0, updated: 0, scannedFiles: 0 };
 

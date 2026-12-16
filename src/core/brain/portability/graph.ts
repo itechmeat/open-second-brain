@@ -38,7 +38,7 @@ import { loadVaultMap, resolveTokens } from "./role-tokens.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { renderStub } from "../notes/stub-render.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -220,6 +220,7 @@ export function importVaultGraph(
   graph: { nodes?: ReadonlyArray<unknown> },
   opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode },
 ): GraphImportResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "importVaultGraph");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const mode: GraphImportMode = opts.mode ?? "skip";

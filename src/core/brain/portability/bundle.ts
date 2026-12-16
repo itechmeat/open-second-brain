@@ -46,7 +46,7 @@
  * nodes through `graph.rejected[]`.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import {
   collectExportRowsWithDenials,
   collectSharedExportRows,
@@ -226,6 +226,7 @@ export function importBankBundle(
     trustedRestore?: boolean;
   },
 ): BankImportResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "importBankBundle");
   if (bundle === null || typeof bundle !== "object") {
     throw new BankImportError("invalid bank bundle payload: expected an object");
   }
