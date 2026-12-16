@@ -361,7 +361,8 @@ async function planPrefilteredEnvelope(
     );
   }
   const provider =
-    opts.provider ?? makeDecisionProvider(cfg, opts.env ?? process.env, opts.protectToOwner, vault);
+    opts.provider ??
+    makeDecisionProvider(cfg, opts.env ?? opts.platformDirsEnv.env, opts.protectToOwner, vault);
   if (provider === null) {
     return miningTombstoneGate(
       vault,

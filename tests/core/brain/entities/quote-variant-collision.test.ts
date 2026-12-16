@@ -107,7 +107,11 @@ function registeredExit(): string {
 function runEntityDoctor(): DoctorIssue[] {
   const issues: DoctorIssue[] = [];
   entityRegistryCheck.run(
-    { vault, configPath: join(configHome, "config.yaml") } as never,
+    {
+      vault,
+      configPath: join(configHome, "config.yaml"),
+      platformDirsEnv: processDirsEnv(),
+    } as never,
     { issues, uncertain: [] } as never,
   );
   return issues;

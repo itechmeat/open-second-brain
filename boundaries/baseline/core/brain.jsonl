@@ -1,6 +1,5 @@
 {"rule":"C2","file":"src/core/brain/checkpoint-store.ts","count":1}
 {"rule":"C2","file":"src/core/brain/dedup-index-cache.ts","count":1}
-{"rule":"C2","file":"src/core/brain/extract-signals-prefilter.ts","count":1}
 {"rule":"C2","file":"src/core/brain/project-identity.ts","count":1}
 {"rule":"C2","file":"src/core/brain/protect.ts","count":1}
 {"rule":"C2","file":"src/core/brain/report-snapshot.ts","count":1}

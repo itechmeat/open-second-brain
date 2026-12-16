@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
+import { processDirsEnv } from "./platform-dirs.ts";
 import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
 import {
   agentNameFrom,
@@ -360,10 +361,7 @@ import { UNCONFIGURED_AGENT_NAME } from "./paths/index.ts";
  * the config file and the process environment.
  */
 export function resolveAgentName(configPath?: string): string {
-  return resolveAgentNameWith(
-    { platform: process.platform, home: homedir(), env: process.env },
-    configPath,
-  );
+  return resolveAgentNameWith(processDirsEnv(), configPath);
 }
 
 /**
@@ -378,10 +376,7 @@ export function resolveAgentName(configPath?: string): string {
  * config key (a-label-is-not-a-boundary, U5).
  */
 export function resolveSharedNamespace(configPath?: string | null): string | null {
-  return resolveSharedNamespaceWith(
-    { platform: process.platform, home: homedir(), env: process.env },
-    configPath,
-  );
+  return resolveSharedNamespaceWith(processDirsEnv(), configPath);
 }
 
 /**
