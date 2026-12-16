@@ -27,6 +27,7 @@ import { tempDirs } from "../helpers/temp-dir.ts";
 import { ideographs, lettersOutsideLatin } from "../helpers/unicode-samples.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 /** The two ways out of a hit of the question-mark rule (the pulse ask rule). */
 const WAYS =
@@ -312,7 +313,7 @@ describe("the token of a notice covers no question", () => {
     cwd = join(dir, "alpha");
     mkdirSync(cwd, { recursive: true });
     const written = pulseWrite(
-      { caller: agent },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent },
       withSpokenText({
         changes: [
           { action: "raise", kind: "notice", summary: "The release is out.", change_text: CHANGE },
@@ -367,11 +368,11 @@ describe("the token of a notice covers no question", () => {
 
   test("a question line that names only a notice the owner answered is uncovered", async () => {
     const answered = pulseWrite(
-      { caller: owner },
+      { view: PULSE_VIEW_OPERATIONS, caller: owner },
       withSpokenText({ changes: [{ action: "answer", number: "al1", text: "Thank you." }] }),
     );
     expect(answered).toMatchObject({ status: "ok" });
-    const board = pulseRead({ caller: agent }, { tokens: ["al1"] });
+    const board = pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent }, { tokens: ["al1"] });
     expect(board).toMatchObject({ status: "ok", items: [{ kind: "notice", state: "answered" }] });
     expect(await check(NOTICE_ONLY)).toBe(pulseAskText([NOTICE_ONLY], "question_mark"));
   });
@@ -393,7 +394,7 @@ describe("the token of a notice covers no question", () => {
 
   test("an ask the owner answered still covers its question", async () => {
     const answered = pulseWrite(
-      { caller: owner },
+      { view: PULSE_VIEW_OPERATIONS, caller: owner },
       withSpokenText({ changes: [{ action: "answer", number: "al3", text: "The first one." }] }),
     );
     expect(answered).toMatchObject({ status: "ok" });
@@ -481,6 +482,7 @@ describe("what the check reads", () => {
       try {
         const written = pulseWrite(
           {
+            view: PULSE_VIEW_OPERATIONS,
             caller: {
               project: repoProject("alpha"),
               agent: "agent-one",
@@ -568,6 +570,7 @@ describe("what the check reads", () => {
         // A board with an item, so its snapshot is on disk for the check.
         const written = pulseWrite(
           {
+            view: PULSE_VIEW_OPERATIONS,
             caller: {
               project: repoProject("alpha"),
               agent: "agent-one",

@@ -49,6 +49,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteAnswer, PulseWriteInput } from "../../../src/core/pulse/handler.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -622,7 +623,7 @@ describe("renames on two machines", () => {
       }
       const shown = on(b.root, b.device, () =>
         pulseWrite(
-          { caller: owner },
+          { view: PULSE_VIEW_OPERATIONS, caller: owner },
           { changes: [{ action: "answer", number: "gf5", text: "ok" }] },
         ),
       );

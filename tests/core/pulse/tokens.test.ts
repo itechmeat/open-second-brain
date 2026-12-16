@@ -39,6 +39,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseChangeInput } from "../../../src/core/pulse/outcomes.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const WORKER = join(import.meta.dir, "fixtures", "raise-worker.ts");
 const DEVICE = "dev-a";
@@ -82,7 +83,10 @@ const owner: PulseCaller = { project: null, agent: "agent-1", session: null, aut
 
 function write(caller: PulseCaller, changes: Array<Record<string, unknown>>): PulseWriteAnswer {
   return withDeviceId(DEVICE, () =>
-    pulseWrite({ caller }, withChangeText({ changes: changes as PulseChangeInput[] })),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller },
+      withChangeText({ changes: changes as PulseChangeInput[] }),
+    ),
   );
 }
 
@@ -111,7 +115,7 @@ describe("a token", () => {
   test("a raise carries the owner's language its write named, and none when it named none", () => {
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller: agent(SNB) },
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(SNB) },
         withChangeText({
           owner_language: "fr",
           changes: [{ action: "raise", kind: "notice", summary: "named" }],
@@ -181,7 +185,7 @@ describe("a token", () => {
     // Past the seven days a closed item stays on the board.
     setSystemTime(new Date(Date.now() + 8 * DAY));
     const archived = withDeviceId(DEVICE, () =>
-      pulseRead({ caller: agent(SNB) }, { tokens: ["snb3"] }),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent(SNB) }, { tokens: ["snb3"] }),
     );
     expect(archived).toMatchObject({ status: "ok", items: [{ token: "snb3", archived: true }] });
     expect(raise(SNB, "d")).toBe("snb4");

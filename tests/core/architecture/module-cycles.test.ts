@@ -207,6 +207,8 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/brain/link-graph",
   "core/topics",
   "core/commitments",
+  "core/pulse",
+  "core/surface",
   "core/store-migration",
   "core/dream",
 ];

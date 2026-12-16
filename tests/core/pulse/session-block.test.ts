@@ -46,6 +46,7 @@ import {
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { MY_APP_ID, namedBoardRecords } from "./fixtures/named-board.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /**
  * The session block of `group` for `records` at `now`, through
@@ -86,6 +87,7 @@ function blockOf(
       });
     }
     const fenced = pulseSessionBlock({
+      view: PULSE_VIEW_OPERATIONS,
       vault: null,
       workspaceDir,
       ...(options.measure !== undefined ? { measure: options.measure } : {}),
@@ -279,7 +281,7 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
           authority: "agent",
         } as const;
         const answer = pulseWrite(
-          { caller },
+          { view: PULSE_VIEW_OPERATIONS, caller },
           {
             ...withChangeText({
               changes: [
@@ -303,15 +305,29 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
         mkdirSync(join(workspaceDir, ".git"), { recursive: true });
 
         // A hook passes a lock budget: the snapshot on disk still shows the item.
-        const hook = pulseSessionBlock({ vault: null, workspaceDir, budgetMs: 250 });
+        const hook = pulseSessionBlock({
+          view: PULSE_VIEW_OPERATIONS,
+          vault: null,
+          workspaceDir,
+          budgetMs: 250,
+        });
         expect(hook).toContain("=al1 question blocked: Which database?");
         // brain_context waits the store lock wait: the fold of what was read holds nothing.
-        expect(pulseSessionBlock({ vault: null, workspaceDir })).toBe("");
+        expect(pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir })).toBe(
+          "",
+        );
 
         // With no snapshot on disk a hook has nothing to answer from.
         const handle = openStore({ root: store.root, device: "dev-a" });
         rmSync(join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_SNAPSHOT_FILE));
-        expect(pulseSessionBlock({ vault: null, workspaceDir, budgetMs: 250 })).toBe("");
+        expect(
+          pulseSessionBlock({
+            view: PULSE_VIEW_OPERATIONS,
+            vault: null,
+            workspaceDir,
+            budgetMs: 250,
+          }),
+        ).toBe("");
       });
     } finally {
       store.cleanup();
@@ -331,7 +347,7 @@ describe("pulseSessionBlock past its budget with no snapshot on disk (review of 
           authority: "agent",
         } as const;
         const answer = pulseWrite(
-          { caller },
+          { view: PULSE_VIEW_OPERATIONS, caller },
           withChangeText({
             changes: [
               { action: "raise", kind: "question", summary: "Which database?", waiting: "blocked" },
@@ -348,10 +364,17 @@ describe("pulseSessionBlock past its budget with no snapshot on disk (review of 
           { staleMs: STORE_LOCK_STALE_MS, budgetMs: 0, label: "store lock", remedy: "-" },
         );
         try {
-          expect(pulseSessionBlock({ vault: null, workspaceDir, budgetMs: 0 })).toBe("");
-          expect(pulseSessionBlock({ vault: null, workspaceDir })).toContain(
-            "=al1 question blocked: Which database?",
-          );
+          expect(
+            pulseSessionBlock({
+              view: PULSE_VIEW_OPERATIONS,
+              vault: null,
+              workspaceDir,
+              budgetMs: 0,
+            }),
+          ).toBe("");
+          expect(
+            pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+          ).toContain("=al1 question blocked: Which database?");
         } finally {
           release();
         }
@@ -570,7 +593,9 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
       off.put(closed);
       const dir = join(dirname(off.root), "alpha");
       mkdirSync(join(dir, ".git"), { recursive: true });
-      expect(pulseSessionBlock({ vault: null, workspaceDir: dir })).toBe("");
+      expect(
+        pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir: dir }),
+      ).toBe("");
     } finally {
       setSystemTime();
       off.cleanup();

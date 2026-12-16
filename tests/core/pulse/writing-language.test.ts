@@ -49,6 +49,7 @@ import {
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -88,10 +89,10 @@ const agentOf = (project: string, session: string | null = null): PulseCaller =>
 });
 
 const write = (handle: StoreHandle, caller: PulseCaller, input: PulseWriteInput) =>
-  withDeviceId(DEVICE, () => pulseWrite({ caller }, input));
+  withDeviceId(DEVICE, () => pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, input));
 
 const read = (caller: PulseCaller, input: Parameters<typeof pulseRead>[1]) =>
-  withDeviceId(DEVICE, () => pulseRead({ caller }, input));
+  withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, input));
 
 /** Every key of an answer, nested ones included. */
 function keysOf(value: unknown, into: Set<string> = new Set()): Set<string> {
@@ -253,7 +254,9 @@ describe("a pulse.language an earlier release stored is ignored", () => {
       );
       const workspaceDir = join(dirname(handle.root), "alpha");
       mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-      const block = withDeviceId(DEVICE, () => pulseSessionBlock({ vault: null, workspaceDir }));
+      const block = withDeviceId(DEVICE, () =>
+        pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+      );
       const snapshot = readPulseSnapshot(handle)!;
       return { answer, block, snapshot };
     } finally {
@@ -339,7 +342,9 @@ describe("the session block carries the one instruction and no tag", () => {
         );
         const workspaceDir = join(dirname(handle.root), "alpha");
         mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-        const block = withDeviceId(DEVICE, () => pulseSessionBlock({ vault: null, workspaceDir }));
+        const block = withDeviceId(DEVICE, () =>
+          pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+        );
         const lines = block.split("\n").slice(1, -1);
         expect(lines[0]).toStartWith("Pulse board, project ");
         expect(lines[1]).toBe(PULSE_LANGUAGE_RULE);
@@ -403,7 +408,7 @@ function documentBoard(prefix: string) {
     hold();
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller, configPath: config },
+        { view: PULSE_VIEW_OPERATIONS, caller, configPath: config },
         caller.authority === "agent" ? withChangeText(input) : input,
       ),
     );
@@ -517,6 +522,7 @@ describe("the change document carries the language each writing agent stated", (
       delete process.env[STORE_ROOT_ENV];
     }
     const stale = refreshPulse(handle, {
+      view: PULSE_VIEW_OPERATIONS,
       now: () => Date.now() + 4 * 24 * 60 * 60 * 1000,
     });
     const silence = stale.changes.project_changes.find((c) => c.op === "agent_stale");

@@ -18,6 +18,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { answerAll, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
 import { deviceHookAuditDir } from "../../src/core/view/auto-render.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -639,6 +640,7 @@ describe("the end-of-turn ask check", () => {
     mkdirSync(join(alpha, ".git"), { recursive: true });
     const written = pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           project: repoProject("alpha"),
           agent: "agent-one",
@@ -735,6 +737,7 @@ describe("the end-of-turn ask check", () => {
     expect(ASK).toContain("names no pulse item that asks the owner (a notice asks nothing)");
     const noticed = pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           project: repoProject("alpha"),
           agent: "agent-one",
@@ -881,6 +884,7 @@ describe("the end-of-turn ask check", () => {
     // The raise the board took, and the snapshot it refreshed.
     const raise = pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           project: repoProject("alpha"),
           agent: "agent-one",
@@ -1017,6 +1021,7 @@ describe("the end-of-turn ask check", () => {
   test("an ask the turn raised and the owner withdrew since covers nothing; one still open does", async () => {
     const raised = pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           project: repoProject("alpha"),
           agent: "agent-one",
@@ -1057,7 +1062,7 @@ describe("the end-of-turn ask check", () => {
     });
     // The owner withdraws it from elsewhere (the page or a terminal).
     const withdrawn = pulseWrite(
-      { caller: { project: null, session: null, authority: "human" } },
+      { view: PULSE_VIEW_OPERATIONS, caller: { project: null, session: null, authority: "human" } },
       withSpokenText({
         changes: [
           { action: "withdraw", number: "al2", change_text: "The question was withdrawn." },

@@ -25,6 +25,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { writeBoard } from "./handler.ts";
 import { settingsWriteTo } from "./project-order.ts";
 import type { PulseSeenMark } from "./seen-plan.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 
 export type { PulseSeenMark } from "./seen-plan.ts";
 
@@ -34,6 +35,8 @@ export interface PulseSeenContext {
   readonly configPath?: string;
   /** The name stamped on the close record. */
   readonly agent: string;
+  /** The view operations the board refresh renders and refreshes the page through. */
+  readonly view: PulseViewOperations;
 }
 
 /**
@@ -68,6 +71,7 @@ export function pulseMarkSeen(
   ctx: PulseSeenContext,
   mark: PulseSeenMark,
 ): PulseSeenAnswer {
+  requirePulseViewOperations(ctx.view, "pulseMarkSeen");
   if (!settingsWriteTo(store, ctx)) {
     return {
       kind: "not-on-store",
@@ -78,6 +82,7 @@ export function pulseMarkSeen(
     {
       caller: { project: null, session: null, agent: ctx.agent, authority: "human" },
       ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      view: ctx.view,
     },
     {},
     store,

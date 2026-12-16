@@ -33,6 +33,7 @@ import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { machines, raiseOn } from "../core/pulse/fixtures/machines.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -183,7 +184,7 @@ describe("the refresh with the hooks' budget while the refresh lock is held", ()
     };
     const store = openStore({ root: m!.root, device: m!.device });
     raiseOn(m!, caller, "On the board before the check");
-    refreshPulse(store, { now: Date.now });
+    refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
     // A change the next refresh would fold, appended as a synced shard brings it.
     item(m!.root, m!.device, claimSlot(m!.root, m!.device), 7, "Folded by the check");
     const disk = readPulseSnapshot(store);
@@ -191,7 +192,11 @@ describe("the refresh with the hooks' budget while the refresh lock is held", ()
     const lock = join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_REFRESH_LOCK);
     const { result, ms } = withLocalLock(lock, () => {
       const startedAt = performance.now();
-      const r = refreshPulse(store, { now: Date.now, budgetMs: PULSE_HOOK_LOCK_BUDGET_MS });
+      const r = refreshPulse(store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+        budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+      });
       return { result: r, ms: performance.now() - startedAt };
     });
     expect(result.rebuilt).toBe(false);

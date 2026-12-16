@@ -30,6 +30,7 @@ import type { TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { foldOn, machines, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -68,7 +69,9 @@ function withMachine<T>(m: Machine, fn: () => T): T {
 }
 
 function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
-  return withMachine(m, () => pulseWrite({ caller }, withChangeText(input)));
+  return withMachine(m, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 function raise(
@@ -104,7 +107,9 @@ describe("listings, board document, notifications and trigger after a move", () 
         forgetDreamOwnerCheck: () => {},
       }),
     );
-    const snapBefore = withMachine(m, () => refreshPulse(store, { now: Date.now })).snapshot;
+    const snapBefore = withMachine(m, () =>
+      refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now }),
+    ).snapshot;
     const webBefore = { ...boardForBrowser(snapBefore, { markdownPage: null }), revision: 1 };
 
     // Append the move directly so we can inspect refreshPulse().changes for the trigger document.
@@ -133,7 +138,9 @@ describe("listings, board document, notifications and trigger after a move", () 
       );
     });
 
-    const refreshed = withMachine(m, () => refreshPulse(store, { now: Date.now }));
+    const refreshed = withMachine(m, () =>
+      refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now }),
+    );
     const snapAfter = refreshed.snapshot;
 
     // 1. Trigger document: one `moved` change under beta-app, none for alpha-app.
@@ -190,18 +197,32 @@ describe("listings, board document, notifications and trigger after a move", () 
     const alphaDir = gitDir("alpha-app");
     const betaDir = gitDir("beta-app");
     const blockAlpha = withMachine(m, () =>
-      pulseSessionBlock({ vault: null, workspaceDir: alphaDir, maxChars: 4000 }),
+      pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        vault: null,
+        workspaceDir: alphaDir,
+        maxChars: 4000,
+      }),
     );
     const blockBeta = withMachine(m, () =>
-      pulseSessionBlock({ vault: null, workspaceDir: betaDir, maxChars: 4000 }),
+      pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        vault: null,
+        workspaceDir: betaDir,
+        maxChars: 4000,
+      }),
     );
     expect(blockAlpha).not.toContain("Move me to beta");
     expect(blockBeta).toContain("=ba2");
     expect(blockBeta).toContain("Move me to beta");
 
     // 5. Compact answer of pulseRead for both projects.
-    const readAlpha = withMachine(m, () => pulseRead({ caller: alpha }, { scope: "project" }));
-    const readBeta = withMachine(m, () => pulseRead({ caller: beta }, { scope: "project" }));
+    const readAlpha = withMachine(m, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: alpha }, { scope: "project" }),
+    );
+    const readBeta = withMachine(m, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: beta }, { scope: "project" }),
+    );
     expect(readAlpha.status).toBe("ok");
     expect(readBeta.status).toBe("ok");
     if (readAlpha.status === "ok" && "groups" in readAlpha) {
@@ -212,7 +233,9 @@ describe("listings, board document, notifications and trigger after a move", () 
     }
 
     // Also verify movePulseItem updates snapshot immediately.
-    const res = withMachine(m, () => movePulseItem(store, "ba2", "aa", { agent: "owner" }));
+    const res = withMachine(m, () =>
+      movePulseItem(store, "ba2", "aa", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(res).toMatchObject({ kind: "moved", previousToken: "ba2", token: "aa3" });
   });
 });

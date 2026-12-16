@@ -66,6 +66,7 @@ import {
   slotRec,
   transitionRec,
 } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -83,7 +84,8 @@ function boardOn(records: ReadonlyArray<StoreRecord>, at: number = BASELINE_AT) 
   const config = join(dirname(store.root), "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   const refresh = (now: number): PulseChanges =>
-    refreshPulse(handle, { now: () => now, configPath: config }).changes;
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: config })
+      .changes;
   putRecords(m, records);
   refresh(at);
   return { m, handle, refresh };

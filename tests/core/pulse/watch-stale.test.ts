@@ -43,6 +43,7 @@ import {
   watchedMachine,
   type Watched,
 } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -157,6 +158,7 @@ describe("the claim of a start", () => {
     const path = pulseWatchFiles(w.store).state;
     const before = { text: readFileSync(path, "utf8"), mtime: statSync(path).mtimeMs };
     const started = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
       configPath: w.config,
       clock: new TestClock(),
     });
@@ -173,6 +175,7 @@ describe("the claim of a start", () => {
       stateOf(w, spec);
       // oxlint-disable-next-line no-await-in-loop -- one machine at a time
       const started = await startPulseWatch(w.store, {
+        view: PULSE_VIEW_OPERATIONS,
         configPath: w.config,
         clock: new TestClock(),
       });
@@ -184,7 +187,11 @@ describe("the claim of a start", () => {
 
   test("a claim taken while the start runs is never written over by the start", async () => {
     const w = machine();
-    const pending = startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() });
+    const pending = startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
     // The claim is written; the start awaits its listener. Another start takes the claim now.
     stateOf(w, { instance: "the start that took over" });
     const started = await pending;
@@ -198,6 +205,7 @@ describe("the claim of a start", () => {
   test("a claim of a start that is not running is taken back: the service goes on", async () => {
     const w = machine();
     const started = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
       configPath: w.config,
       clock: new TestClock(),
     });
@@ -222,6 +230,7 @@ describe("the claim of a start", () => {
   test("a service whose claim another start took stops at its next check", async () => {
     const w = machine();
     const started = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
       configPath: w.config,
       clock: new TestClock(),
     });

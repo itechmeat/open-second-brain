@@ -625,6 +625,9 @@ function eventsOf(
   }
 }
 
+/** The refusal of a `show` action that does not render its page. */
+const SHOW_SERVED_BY_VIEW = "show is served by runTopicShowWithPage (core/view/topic-show.ts)";
+
 /** What the human view needs to render one topic's page for a `show` answer. */
 export interface TopicShowPage {
   readonly storeId: string;
@@ -681,13 +684,13 @@ export function runTopicAction(
   if (!(TOPIC_ACTIONS as ReadonlyArray<string>).includes(input.action)) {
     throw new TopicActionError(`action must be one of ${TOPIC_ACTIONS.join(", ")}`);
   }
+  // `show` carries the material for the view's page, so the view serves it.
+  if (input.action === "show") throw new TopicActionError(SHOW_SERVED_BY_VIEW);
   const now = (context.now ?? Date.now)();
   const read = readTopics(context.configPath);
   switch (input.action) {
     case "list":
       return { action: "list", topics: listJson(read.fold, input.listScope) };
-    case "show":
-      return runTopicShow(input, context).answer;
     case "review": {
       // A fold over a partial read may miss topics: no proposal is made from it.
       if (read.unreadable.length > 0) {

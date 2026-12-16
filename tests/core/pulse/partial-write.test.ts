@@ -8,6 +8,7 @@ import {
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pulse/web-wake.ts";
 import * as writer from "../../../src/core/store/store-write.ts";
 import { boardStore, type BoardStore } from "./fixtures/board-store.ts";
@@ -24,7 +25,7 @@ const caller: PulseCaller = {
   authority: "agent",
 };
 const write = (input: PulseWriteInput) =>
-  writeBoard({ caller }, withChangeText(input), board.handle).answer;
+  writeBoard({ caller, view: PULSE_VIEW_OPERATIONS }, withChangeText(input), board.handle).answer;
 const records = () => readPulseRecords(board.handle).records;
 const items = () => [...foldPulse(records(), { now: Date.now() }).items.values()];
 const storeWrite = writer.storeWrite;
@@ -167,6 +168,7 @@ test("names deferred until after a failed board append are retried, including th
   failAppend(2);
   const answer = writeBoard(
     {
+      view: PULSE_VIEW_OPERATIONS,
       caller: {
         ...caller,
         transcript: {

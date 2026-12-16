@@ -33,6 +33,7 @@ import {
   type Watched,
 } from "./fixtures/watch.ts";
 import { pageToken } from "./fixtures/web-token.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -64,7 +65,11 @@ function writerMachine(keys: Record<string, string> = {}): { w: Watched; port: n
 }
 
 async function start(w: Watched): Promise<PulseWatchService> {
-  const started = await startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() });
+  const started = await startPulseWatch(w.store, {
+    view: PULSE_VIEW_OPERATIONS,
+    configPath: w.config,
+    clock: new TestClock(),
+  });
   if (started.kind !== "started") throw new Error(`not started: ${JSON.stringify(started)}`);
   services.push(started.service);
   return started.service;
@@ -82,7 +87,7 @@ describe("the Markdown page names the bound address", () => {
     expect(header(w.page())).toContain(`\nWeb page: ${address}\n`);
     // A refresh by another caller renders the same page: the line stays.
     raiseOn(w.machine, caller, "A later item");
-    refreshPulse(w.store, { now: Date.now, configPath: w.config });
+    refreshPulse(w.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: w.config });
     expect(w.page()).toContain("A later item");
     expect(header(w.page())).toContain(`\nWeb page: ${address}\n`);
     await service.stop();
@@ -129,13 +134,23 @@ describe("the session block names the bound address", () => {
     const { w, port } = writerMachine();
     const dir = workspace();
     const before = inner(
-      pulseSessionBlock({ vault: null, workspaceDir: dir, configPath: w.config }),
+      pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        vault: null,
+        workspaceDir: dir,
+        configPath: w.config,
+      }),
     );
     expect(before).toContain("Item on the board");
     expect(before).not.toContain("Web page:");
     await start(w);
     const block = inner(
-      pulseSessionBlock({ vault: null, workspaceDir: dir, configPath: w.config }),
+      pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        vault: null,
+        workspaceDir: dir,
+        configPath: w.config,
+      }),
     );
     expect(block).toBe(`${before}\nWeb page: http://127.0.0.1:${port}/`);
     expect(block.length).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
@@ -145,11 +160,17 @@ describe("the session block names the bound address", () => {
     const { w } = writerMachine();
     const dir = workspace();
     const before = inner(
-      pulseSessionBlock({ vault: null, workspaceDir: dir, configPath: w.config }),
+      pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        vault: null,
+        workspaceDir: dir,
+        configPath: w.config,
+      }),
     );
     await start(w);
     const block = inner(
       pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
         vault: null,
         workspaceDir: dir,
         configPath: w.config,

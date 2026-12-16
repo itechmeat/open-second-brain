@@ -68,6 +68,13 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
+import type {
+  CurrentPulseSnapshot,
+  PulsePageOptions,
+  PulsePageOutcome,
+  PulseViewOperations,
+} from "../pulse/view-operations.ts";
+
 import {
   PULSE_OUTSIDE_GROUP,
   PULSE_OUTSIDE_ID,
@@ -475,9 +482,6 @@ function placePage(path: string, text: string, createFolder: boolean): void {
   }
 }
 
-/** The snapshot on disk at this moment, or `null` when there is none to render. */
-export type CurrentPulseSnapshot = () => PulseSnapshot | null;
-
 /** What {@link writeCurrentPage} found and did. */
 type PageWrite =
   /** The page holds `text`, written now or already. */
@@ -570,29 +574,7 @@ export function pulsePageLocation(store: StoreHandle, configPath?: string): stri
   return VIEW_PULSE_PAGE;
 }
 
-/** What the board's refresh made of the page. */
-export type PulsePageOutcome =
-  /** The page holds the snapshot on disk, written now or already. */
-  | "page"
-  /** Nothing was the refresh's to write: not the writer, no folder, no snapshot, a note of the person's own. */
-  | "nothing"
-  /** The page lock stayed busy past the budget: the page is left for the next refresh or pass. */
-  | "busy"
-  /** The page write hit an error, noted in the audit: the page does not hold the snapshot, and the next refresh or pass tries again. */
-  | "failed";
-
-/** What the board's refresh hands the page. */
-export interface PulsePageOptions {
-  /** Whether this device holds the view writer role, from the refresh's settings read. */
-  readonly viewWriter: boolean;
-  readonly configPath?: string;
-  /** The view folder; absent: the one the machine config at `configPath` names. */
-  readonly viewTarget?: string;
-  /** The snapshot on disk, read under the page lock. */
-  readonly current: CurrentPulseSnapshot;
-  /** How long to wait for the page lock; absent: the store's lock wait. */
-  readonly budgetMs?: number;
-}
+export type { CurrentPulseSnapshot, PulsePageOptions, PulsePageOutcome };
 
 /**
  * The page after a written rebuild of the board's snapshot with changes
@@ -672,3 +654,11 @@ export function passPulsePage(
     return null;
   }
 }
+
+/** The view operations the pulse board and its watch service receive. */
+export const PULSE_VIEW_OPERATIONS: PulseViewOperations = Object.freeze({
+  renderPage: (snapshot: PulseSnapshot) => renderPulsePage(snapshot),
+  refreshPage: refreshPulsePage,
+  pageFile: pulsePageFile,
+  pageLocation: pulsePageLocation,
+});

@@ -10,6 +10,7 @@ import { existsSync, writeFileSync } from "node:fs";
 
 import { pulseWrite } from "../../../../src/core/pulse/handler.ts";
 import { withChangeText } from "./change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
 
 const [count, label, ready, go] = process.argv.slice(2) as [string, string, string, string];
 writeFileSync(ready, "ready\n");
@@ -22,6 +23,7 @@ while (!existsSync(go)) {
 for (let i = 0; i < Number(count); i++) {
   const answer = pulseWrite(
     {
+      view: PULSE_VIEW_OPERATIONS,
       caller: {
         project: { origin: "repository", name: "alpha", key: "alpha" },
         session: null,

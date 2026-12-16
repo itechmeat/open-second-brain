@@ -27,6 +27,7 @@ import { renderPulseText } from "../../../src/core/view/pulse-render.ts";
 import { utf8Bytes } from "../../../hooks/lib/host-context-ceiling.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { at, linesRec, projectRec, raiseRec, ref } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /** Every character the rule reads as a line break. */
 const BREAKS: ReadonlyArray<readonly [string, string]> = [
@@ -132,7 +133,7 @@ describe("a record that already holds such a character is collapsed wherever it 
 
       const workspaceDir = join(dirname(board.root), "alpha");
       mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-      const block = pulseSessionBlock({ vault: null, workspaceDir });
+      const block = pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir });
       expect(block).not.toMatch(/[\v\f\r\u0085\u2028\u2029]/u);
       expect(block.split("\n").filter((l) => l.includes("Pulse =gf1"))).toHaveLength(1);
 

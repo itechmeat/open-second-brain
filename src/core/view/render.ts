@@ -71,7 +71,7 @@ import {
   takeDefaultFolderNotice,
 } from "./default-folder.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
-import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
+import { notePulsePageFailure, passPulsePage, PULSE_VIEW_OPERATIONS } from "./pulse-page.ts";
 import { matchLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
 import {
@@ -677,6 +677,7 @@ function renderBoardPage(
     const started = now();
     const board = refreshPulse(store, {
       now,
+      view: PULSE_VIEW_OPERATIONS,
       viewWriter: true,
       viewTarget: target,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),

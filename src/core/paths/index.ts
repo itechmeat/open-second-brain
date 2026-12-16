@@ -98,6 +98,7 @@ export {
   ANSWER_QUOTE_CHECK_PHASES,
   agentNameFrom,
   DEVICE_ID_ENV,
+  VIEW_TARGET_ENV,
   DEVICE_ID_RE,
   deviceIdFrom,
   isAnswerQuoteCheckMode,
@@ -139,6 +140,8 @@ export {
   readVaultPointer,
 } from "./vault-pointer.ts";
 export type { PointerProbe, VaultPointer } from "./vault-pointer.ts";
+export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
+
 export {
   isRemotelyReadable,
   isVisible,

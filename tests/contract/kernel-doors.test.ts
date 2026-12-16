@@ -49,7 +49,9 @@ interface Inventory {
  * the scope length to `core/text`, the safeguard shape to `core/integrity`,
  * and the configuration split with the visibility, agent-scope, harness,
  * session-adapter, skill-benchmark, freeze-lane, scoped-rule-axis and
- * vault-pointer facts to `core/paths`.
+ * vault-pointer facts to `core/paths`. The second part of group 6 adds the
+ * view target environment name and the device-local hook audit folder to
+ * `core/paths`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -273,6 +275,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "ANSWER_QUOTE_CHECK_MODES",
       "ANSWER_QUOTE_CHECK_PHASES",
       "agentNameFrom",
+      "DEVICE_HOOK_AUDIT_DIR",
       "DEVICE_ID_ENV",
       "DEVICE_ID_RE",
       "deviceIdFrom",
@@ -292,6 +295,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "SkillRewriteError",
       "skillRewriteModeFrom",
       "UNCONFIGURED_AGENT_NAME",
+      "VIEW_TARGET_ENV",
       "isTransportReach",
       "MAINTENANCE_LANE_REACH",
       "resolvedTransportReach",

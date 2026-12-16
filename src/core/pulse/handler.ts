@@ -126,6 +126,7 @@ import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts
 import { forgetDreamOwnerCheck } from "../brain/dream-trigger/forget.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 import { readPulseSnapshot, readSettingsRecords, refreshPulse } from "./snapshot.ts";
 import { nextToken, projectIdOf, type ProjectTake } from "./tokens.ts";
 import { isLanguageTag } from "./text-shape.ts";
@@ -177,6 +178,8 @@ export interface PulseCall {
   readonly caller: PulseCaller;
   /** The machine config the store root, the device and the agent name are read from. */
   readonly configPath?: string;
+  /** The view operations the board refresh renders and refreshes the page through. */
+  readonly view: PulseViewOperations;
   /**
    * The vault of the caller (`null`: none), against which a relayed
    * display name's privacy verdict is judged (change pulse-project-names,
@@ -406,6 +409,7 @@ interface WriteDone {
 
 /** Write to the board (design D8). No answer names a language. */
 export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteAnswer {
+  requirePulseViewOperations(call.view, "pulseWrite");
   const opened = openPulseStore(call.configPath);
   const store = opened.store;
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
@@ -414,6 +418,7 @@ export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteA
     try {
       const refreshed = refreshPulse(store, {
         now: Date.now,
+        view: call.view,
         ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
       });
       return pulseKnownIn(refreshed.snapshot);
@@ -478,6 +483,7 @@ export function writeBoard(
   store: StoreHandle,
   mark?: PulseSeenMark,
 ): PulseBoardWrite {
+  requirePulseViewOperations(call.view, "writeBoard");
   const { caller } = call;
   const callerGroup = groupOf(caller);
   const refusedWith = (answer: Refused): PulseBoardWrite => ({ answer, seen: null });
@@ -501,6 +507,7 @@ export function writeBoard(
   try {
     snapshot = refreshPulse(store, {
       now: Date.now,
+      view: call.view,
       ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
     }).snapshot;
   } catch (err) {
@@ -1163,6 +1170,7 @@ export type PulseSessionEndOutcome = "recorded" | "nothing";
  * the four-hour rule (design D11.2).
  */
 export function pulseSessionEnd(call: PulseCall): PulseSessionEndOutcome {
+  requirePulseViewOperations(call.view, "pulseSessionEnd");
   return withLockWaitCap(() => sessionEnd(call), PULSE_HOOK_LOCK_BUDGET_MS);
 }
 
@@ -1176,6 +1184,7 @@ function sessionEnd(unsettled: PulseCall): PulseSessionEndOutcome {
   const options = {
     now: Date.now,
     budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+    view: unsettled.view,
     ...(unsettled.configPath !== undefined ? { configPath: unsettled.configPath } : {}),
   };
   const refreshed = refreshPulse(store, options);
@@ -1256,6 +1265,7 @@ function namesInForce(
  * it; the pulse ask rule).
  */
 export function pulseRead(unsettled: PulseCall, input: PulseReadInput): PulseReadAnswer {
+  requirePulseViewOperations(unsettled.view, "pulseRead");
   const opened = openPulseStore(unsettled.configPath);
   if (opened.store === null) return notOnStore(opened.cause);
   const store = opened.store;
@@ -1271,6 +1281,7 @@ export function pulseRead(unsettled: PulseCall, input: PulseReadInput): PulseRea
   }
   const refreshed = refreshPulse(store, {
     now: Date.now,
+    view: unsettled.view,
     ...(unsettled.configPath !== undefined ? { configPath: unsettled.configPath } : {}),
   });
   const call = settledCall(unsettled, () => pulseKnownIn(refreshed.snapshot));

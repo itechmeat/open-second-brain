@@ -54,6 +54,7 @@ import {
   testPulseCommand,
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../core/view/pulse-page.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
@@ -390,6 +391,7 @@ export async function cmdBrainPulse(
   const call: PulseCall = {
     caller: { project: null, session: null, authority: "human" },
     configPath: defaultConfigPath(),
+    view: PULSE_VIEW_OPERATIONS,
   };
 
   if (sub === "list") {

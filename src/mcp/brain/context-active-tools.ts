@@ -54,6 +54,7 @@ import { readVaultInstructionFile } from "../../core/brain/vault-instruction-fil
 import { readPinnedContext } from "../../core/brain/pinned.ts";
 import { VaultUnexaminableError } from "../../core/vault-unexaminable.ts";
 import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../core/view/pulse-page.ts";
 import {
   contextReach,
   contextVault,
@@ -129,6 +130,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   const pulse = pulseSessionBlock({
     vault,
     workspaceDir: ctx.ruleScope?.workspaceDir ?? null,
+    view: PULSE_VIEW_OPERATIONS,
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
   });
   let activePath: string;

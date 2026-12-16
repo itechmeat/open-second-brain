@@ -29,6 +29,7 @@ import { BOARD_DEVICE, boardStore, type BoardStore } from "./fixtures/board-stor
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { at, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 let board: BoardStore;
 // A run from a child session must not refuse these writes, and must keep its role.
@@ -55,7 +56,9 @@ const owner: PulseCaller = { project: null, agent: "agent-1", session: null, aut
 
 /** A write whose changes each carry a plain change text unless they name one. */
 function write(input: PulseWriteInput, caller: PulseCaller = agent()): PulseWriteAnswer {
-  return withDeviceId(BOARD_DEVICE, () => pulseWrite({ caller }, withChangeText(input)));
+  return withDeviceId(BOARD_DEVICE, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
@@ -593,7 +596,10 @@ describe("the notice refusal is judged after the other refusals of a change", ()
     const before = count();
     const answer = refused(
       withDeviceId(BOARD_DEVICE, () =>
-        pulseWrite({ caller: agent() }, { changes: [{ action: "close", number: token }] }),
+        pulseWrite(
+          { view: PULSE_VIEW_OPERATIONS, caller: agent() },
+          { changes: [{ action: "close", number: token }] },
+        ),
       ),
     );
     expect(answer.reason).toBe("invalid");

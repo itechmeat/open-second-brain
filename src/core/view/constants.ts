@@ -19,6 +19,8 @@ import {
   VIEW_WRITER_REQUEST_KIND,
 } from "../topics/constants.ts";
 
+export { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../paths/index.ts";
+
 export {
   RESERVED_DEVICE_NAME_RE,
   VIEW_CLAIM_SEEN_FILE,
@@ -47,9 +49,6 @@ export {
  * view; `none` or `off`: no view.
  */
 export const VIEW_TARGET_CONFIG_KEY = "view_target";
-
-/** Environment variable that names the human view folder, ahead of the config key. */
-export const VIEW_TARGET_ENV = "OPEN_SECOND_BRAIN_VIEW_TARGET";
 
 /**
  * The view folder of a machine whose config names a vault and no
@@ -201,13 +200,6 @@ export const VIEW_AUTO_PASS_INTERVAL_MS = 60 * 60 * 1000;
  * bound (the session-start hook has its own, smaller budget).
  */
 export const VIEW_DREAM_BUDGET_MS = 30_000;
-
-/**
- * Device-local hook audit directory under a store's device state (design
- * D14 item 1): where fail-open paths record a failure once the store is
- * the machine's home. Never synced, never inside the vault.
- */
-export const DEVICE_HOOK_AUDIT_DIR = "hook-audit";
 
 /** The command that moves the view writer role to the machine it runs on. */
 export const VIEW_WRITER_HERE_COMMAND = "o2b view writer --here";

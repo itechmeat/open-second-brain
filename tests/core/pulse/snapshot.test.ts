@@ -87,6 +87,7 @@ import { on, streamDir } from "./fixtures/store-on.ts";
 import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const SECOND = 1000;
@@ -112,7 +113,9 @@ const caller = {
 } as const;
 
 function write(changes: ReadonlyArray<PulseChangeInput>): PulseWriteAnswer {
-  return withDeviceId(DEVICE, () => pulseWrite({ caller }, withChangeText({ changes })));
+  return withDeviceId(DEVICE, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText({ changes })),
+  );
 }
 
 function raise(summary: string): string {
@@ -144,9 +147,31 @@ const refresh = (
   now: number = Date.now(),
   h: StoreHandle = handle,
   more: { viewWriter?: true; viewTarget?: string } = {},
-) => refreshPulse(h, { now: () => now, ...more });
+) => refreshPulse(h, { view: PULSE_VIEW_OPERATIONS, now: () => now, ...more });
 
 const iso = (ms: number): string => new Date(ms).toISOString();
+
+describe("the required view operations", () => {
+  test("refreshPulse refuses a missing input before it writes the snapshot", () => {
+    expect(() =>
+      refreshPulse(handle, { now: Date.now } as unknown as Parameters<typeof refreshPulse>[1]),
+    ).toThrow(/view operations/);
+    expect(existsSync(snapshotPath())).toBe(false);
+  });
+
+  test("pulseWrite refuses a missing input before it writes a record", () => {
+    const call = { caller } as unknown as Parameters<typeof pulseWrite>[0];
+    expect(() =>
+      pulseWrite(
+        call,
+        withChangeText({
+          changes: [{ action: "raise", kind: "notice", summary: "No view operations" }],
+        }),
+      ),
+    ).toThrow(/view operations/);
+    expect(readPulseRecords(handle).records).toEqual([]);
+  });
+});
 
 /** Run `fn` as `device` on the store at `root`. */
 
@@ -157,7 +182,7 @@ function raisedOnDevB(summary: string): string {
   process.env[STORE_ROOT_ENV] = store.root;
   const answer = on(other.root, "dev-b", () =>
     pulseWrite(
-      { caller: { ...caller, agent: "agent-b" } },
+      { view: PULSE_VIEW_OPERATIONS, caller: { ...caller, agent: "agent-b" } },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
@@ -352,7 +377,11 @@ describe("the snapshot file", () => {
     );
     const savedWait = process.env[LOCK_WAIT_BUDGET_ENV];
     try {
-      const hook = refreshPulse(handle, { now: Date.now, budgetMs: 0 });
+      const hook = refreshPulse(handle, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+        budgetMs: 0,
+      });
       expect(hook.rebuilt).toBe(false);
       expect(hook.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(hook.snapshot).toEqual(onDisk());
@@ -559,7 +588,7 @@ describe("agents named like members of Object.prototype", () => {
     for (const agent of NAMES) {
       const answer = withDeviceId(DEVICE, () =>
         pulseWrite(
-          { caller: { ...caller, agent } },
+          { view: PULSE_VIEW_OPERATIONS, caller: { ...caller, agent } },
           withChangeText({
             changes: [{ action: "raise", kind: "notice", summary: `raised by ${agent}` }],
           }),
@@ -1048,7 +1077,7 @@ describe("a hook's refresh stays within its budget", () => {
     try {
       const started = Date.now();
       const result = withLongLockWait(() =>
-        refreshPulse(handle, { now: Date.now, budgetMs: BUDGET_MS }),
+        refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, budgetMs: BUDGET_MS }),
       );
       expect(Date.now() - started).toBeLessThan(BUDGET_MS + MARGIN_MS);
       expect(result.rebuilt).toBe(true);
@@ -1064,9 +1093,9 @@ describe("a hook's refresh stays within its budget", () => {
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     // The first snapshot is a baseline: the page goes with the first change.
-    refreshPulse(handle, { now: Date.now, ...asWriter });
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     deliver(raisedOnDevB("first from dev-b"));
-    refreshPulse(handle, { now: Date.now, ...asWriter });
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     expect(board()).toContain("first from dev-b");
 
     deliver(raisedOnDevB("second from dev-b"));
@@ -1074,7 +1103,12 @@ describe("a hook's refresh stays within its budget", () => {
     try {
       const started = Date.now();
       const result = withLongLockWait(() =>
-        refreshPulse(handle, { now: Date.now, ...asWriter, budgetMs: BUDGET_MS }),
+        refreshPulse(handle, {
+          view: PULSE_VIEW_OPERATIONS,
+          now: Date.now,
+          ...asWriter,
+          budgetMs: BUDGET_MS,
+        }),
       );
       expect(Date.now() - started).toBeLessThan(BUDGET_MS + MARGIN_MS);
       expect(result.rebuilt).toBe(true);
@@ -1085,7 +1119,7 @@ describe("a hook's refresh stays within its budget", () => {
       release();
     }
     // The next refresh has no change of its own to show.
-    const next = refreshPulse(handle, { now: Date.now, ...asWriter });
+    const next = refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     expect(next.changes.changes).toEqual([]);
     expect(board()).toContain("second from dev-b");
   });
@@ -1195,13 +1229,18 @@ describe("a budgeted refresh has one deadline", () => {
     const board = () => readFileSync(page, "utf8");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     raise("first");
-    refreshPulse(handle, { now: Date.now, ...asWriter });
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     writeLines("building");
     const release = hold(pageLock());
     try {
       const started = Date.now();
       const result = withLongLockWait(() =>
-        refreshPulse(handle, { now: Date.now, ...asWriter, budgetMs: DEADLINE_MS }),
+        refreshPulse(handle, {
+          view: PULSE_VIEW_OPERATIONS,
+          now: Date.now,
+          ...asWriter,
+          budgetMs: DEADLINE_MS,
+        }),
       );
       expect(Date.now() - started).toBeLessThan(DEADLINE_MS + DEADLINE_MARGIN_MS);
       expect(result.rebuilt).toBe(true);
@@ -1213,7 +1252,7 @@ describe("a budgeted refresh has one deadline", () => {
     } finally {
       release();
     }
-    refreshPulse(handle, { now: Date.now, ...asWriter });
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     expect(board()).toContain("building");
     expect(existsSync(pendingNote())).toBe(false);
   });
@@ -1223,13 +1262,18 @@ describe("a budgeted refresh has one deadline", () => {
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     raise("first");
-    refreshPulse(handle, { now: Date.now, ...asWriter });
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     writeLines("building");
     const releasePage = hold(pageLock());
     let releaseRefresh: (() => void) | null = null;
     try {
       withLongLockWait(() =>
-        refreshPulse(handle, { now: Date.now, ...asWriter, budgetMs: DEADLINE_MS }),
+        refreshPulse(handle, {
+          view: PULSE_VIEW_OPERATIONS,
+          now: Date.now,
+          ...asWriter,
+          budgetMs: DEADLINE_MS,
+        }),
       );
       expect(existsSync(pendingNote())).toBe(true);
       // A change of the lines reaches the board: the next refresh waits for the refresh lock, then for the page.
@@ -1237,7 +1281,12 @@ describe("a budgeted refresh has one deadline", () => {
       releaseRefresh = hold(refreshLock());
       const started = Date.now();
       const result = withLongLockWait(() =>
-        refreshPulse(handle, { now: Date.now, ...asWriter, budgetMs: DEADLINE_MS }),
+        refreshPulse(handle, {
+          view: PULSE_VIEW_OPERATIONS,
+          now: Date.now,
+          ...asWriter,
+          budgetMs: DEADLINE_MS,
+        }),
       );
       expect(Date.now() - started).toBeLessThan(DEADLINE_MS + DEADLINE_MARGIN_MS);
       expect(result.rebuilt).toBe(false);
@@ -1246,7 +1295,7 @@ describe("a budgeted refresh has one deadline", () => {
       releaseRefresh?.();
       releasePage();
     }
-    refreshPulse(handle, { now: Date.now, ...asWriter });
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asWriter });
     expect(board()).toContain("shipping");
     expect(existsSync(pendingNote())).toBe(false);
   });
@@ -1262,9 +1311,9 @@ describe("a page left for later", () => {
       // The role comes from the settings, as for a hook or the CLI.
       expect(claimViewWriter(handle, { agent: "t", now: Date.now }).claimed).toBe(true);
       raise("first");
-      refreshPulse(handle, { now: Date.now, ...asConfigured });
+      refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asConfigured });
       deliver(raisedOnDevB("first from dev-b"));
-      refreshPulse(handle, { now: Date.now, ...asConfigured });
+      refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asConfigured });
       expect(board()).toContain("first from dev-b");
       // A change while the page lock is held: the page is left and noted.
       deliver(raisedOnDevB("second from dev-b"));
@@ -1273,7 +1322,12 @@ describe("a page left for later", () => {
         // Folded ten seconds ahead, so the synced shard counts as settled and the next refresh has nothing to rebuild.
         const later = () => Date.now() + 10 * SECOND;
         const left = withLongLockWait(() =>
-          refreshPulse(handle, { now: later, ...asConfigured, budgetMs: BUDGET_MS }),
+          refreshPulse(handle, {
+            view: PULSE_VIEW_OPERATIONS,
+            now: later,
+            ...asConfigured,
+            budgetMs: BUDGET_MS,
+          }),
         );
         expect(left.rebuilt).toBe(true);
         expect(left.changes.changes.length).toBeGreaterThan(0);
@@ -1290,7 +1344,11 @@ describe("a page left for later", () => {
         // The mode change is a new stamp of a settings shard, which the cheap
         // check covers (design D10.3): the board is folded again with the
         // language on disk, and the page stays pending.
-        const unreadable = refreshPulse(handle, { now: Date.now, ...asConfigured });
+        const unreadable = refreshPulse(handle, {
+          view: PULSE_VIEW_OPERATIONS,
+          now: Date.now,
+          ...asConfigured,
+        });
         expect(unreadable.rebuilt).toBe(true);
         expect(unreadable.snapshot.language).toBe("en");
         expect(existsSync(pendingNote())).toBe(true);
@@ -1298,7 +1356,7 @@ describe("a page left for later", () => {
         chmodSync(shard!.path, 0o644);
       }
       expect(board()).not.toContain("second from dev-b");
-      refreshPulse(handle, { now: Date.now, ...asConfigured });
+      refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, ...asConfigured });
       expect(board()).toContain("second from dev-b");
       expect(existsSync(pendingNote())).toBe(false);
     },
@@ -1326,6 +1384,7 @@ function raiseIn(project: string | "outside", summary: string): void {
   const answer = withDeviceId(DEVICE, () =>
     pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           ...caller,
           project: project === "outside" ? "outside" : repoProject(project),

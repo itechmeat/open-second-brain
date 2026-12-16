@@ -28,6 +28,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { moveRec } from "./fixtures/burst-board.ts";
 import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { MINUTE, T0, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const HOUR = 60 * MINUTE;
@@ -50,7 +51,8 @@ function machine(records: ReadonlyArray<StoreRecord>, at: number) {
   const config = join(dirname(store.root), "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   const refresh = (now: number): PulseChanges =>
-    refreshPulse(handle, { now: () => now, configPath: config }).changes;
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: config })
+      .changes;
   putRecords(m, [
     projectRec({ at: T0 - 5 * DAY, key: "pine", id: PINE, letters: "pi" }),
     projectRec({ at: T0 - 5 * DAY + 1000, key: "quay", id: QUAY, letters: "qu" }),

@@ -37,6 +37,7 @@ import { buildPinnedBlock } from "../../src/core/agent-context/pinned-block.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
 import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
 import {
@@ -314,5 +315,9 @@ export function buildPulseBlock(options: {
   readonly configPath?: string;
   readonly measure?: (text: string) => number;
 }): string {
-  return pulseSessionBlock({ ...options, budgetMs: PULSE_HOOK_LOCK_BUDGET_MS });
+  return pulseSessionBlock({
+    ...options,
+    view: PULSE_VIEW_OPERATIONS,
+    budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+  });
 }

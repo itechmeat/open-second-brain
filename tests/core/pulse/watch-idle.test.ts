@@ -65,6 +65,7 @@ import {
   watchedMachine,
   type Watched,
 } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -121,7 +122,11 @@ async function start(w: Watched, clock: TestClock): Promise<PulseWatchService> {
     services.push(service);
     return service;
   }
-  const started = await startPulseWatch(w.store, { configPath: w.config, clock });
+  const started = await startPulseWatch(w.store, {
+    view: PULSE_VIEW_OPERATIONS,
+    configPath: w.config,
+    clock,
+  });
   if (started.kind !== "started") throw new Error(`not started: ${JSON.stringify(started)}`);
   services.push(started.service);
   return started.service;
@@ -350,7 +355,8 @@ describe.each(["own process", "shared process module"] as const)("started as the
       );
       expect(raised.status).toBe("ok");
       const boundary = Date.parse(
-        refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+        refreshPulse(a.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config })
+          .snapshot.next_change_at!,
       );
       const clock = new TestClock(boundary - 32_500);
       await start(a, clock);
@@ -376,7 +382,8 @@ describe.each(["own process", "shared process module"] as const)("started as the
         }),
       );
       const boundary = Date.parse(
-        refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+        refreshPulse(a.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config })
+          .snapshot.next_change_at!,
       );
       const clock = new TestClock(boundary - 30 * MINUTE);
       await start(a, clock);
@@ -451,8 +458,16 @@ describe("one service per store, with no heartbeat", () => {
   test("two starts at once: one service starts, the other reports it", async () => {
     const w = machine();
     const [one, two] = await Promise.all([
-      startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() }),
-      startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() }),
+      startPulseWatch(w.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        configPath: w.config,
+        clock: new TestClock(),
+      }),
+      startPulseWatch(w.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        configPath: w.config,
+        clock: new TestClock(),
+      }),
     ]);
     for (const s of [one, two]) if (s.kind === "started") services.push(s.service);
     expect([one.kind, two.kind].toSorted()).toEqual(["running", "started"]);
@@ -464,6 +479,7 @@ describe("one service per store, with no heartbeat", () => {
     await child.exited;
     otherState(w, { pid: child.pid, started: null });
     const started = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
       configPath: w.config,
       clock: new TestClock(),
     });
@@ -482,6 +498,7 @@ describe("one service per store, with no heartbeat", () => {
       try {
         expect(runningPulseWatch(w.store)?.instance).toBe("another start");
         const started = await startPulseWatch(w.store, {
+          view: PULSE_VIEW_OPERATIONS,
           configPath: w.config,
           clock: new TestClock(),
         });

@@ -27,6 +27,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { snapshotOfRecords } from "./fixtures/board-store.ts";
 import { at, DAY, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 let store: TestStore;
@@ -49,13 +50,15 @@ function write(
   input: PulseWriteInput,
   caller: PulseCaller,
 ): Extract<PulseWriteAnswer, { status: "ok" }> {
-  const answer = withDeviceId(DEVICE, () => pulseWrite({ caller }, withChangeText(input)));
+  const answer = withDeviceId(DEVICE, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
   if (answer.status !== "ok") throw new Error(JSON.stringify(answer));
   return answer;
 }
 
 function read(caller: PulseCaller, input: Parameters<typeof pulseRead>[1]): PulseReadAnswer {
-  return withDeviceId(DEVICE, () => pulseRead({ caller }, input));
+  return withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, input));
 }
 
 type Groups = {
@@ -436,7 +439,7 @@ describe("below local reach", () => {
     const answer = withPrivateWithheld(true, () =>
       withDeviceId(DEVICE, () =>
         pulseWrite(
-          { caller: remote },
+          { view: PULSE_VIEW_OPERATIONS, caller: remote },
           withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "from afar" }] }),
         ),
       ),

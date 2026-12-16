@@ -44,6 +44,7 @@ import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const stores: TestStore[] = [];
 afterEach(() => {
@@ -59,7 +60,8 @@ function machine(device: string) {
   const config = join(dirname(store.root), "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   const refresh = (now: number): PulseChanges =>
-    refreshPulse(handle, { now: () => now, configPath: config }).changes;
+    refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: config })
+      .changes;
   return { m, handle, refresh };
 }
 
@@ -154,7 +156,11 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
     // A snapshot of the board, which the delivery reads.
     const board = burstBoard();
     putRecords({ root: store.root, device: DEVICE }, board.records);
-    refreshPulse(handle, { now: () => BASELINE_AT, configPath: config });
+    refreshPulse(handle, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => BASELINE_AT,
+      configPath: config,
+    });
     const RENAME = ref(NEXT_AT);
     const at = new Date(NEXT_AT).toISOString();
     // The queue as release 2.6.2 wrote it: no project_changes, one change per item.
@@ -230,7 +236,11 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
   test("a queue an earlier release left with 41 archived changes runs no command, and the log counts them", async () => {
     const board = burstBoard();
     putRecords({ root: store.root, device: DEVICE }, board.records);
-    refreshPulse(handle, { now: () => BASELINE_AT, configPath: config });
+    refreshPulse(handle, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: () => BASELINE_AT,
+      configPath: config,
+    });
     const at = new Date(NEXT_AT).toISOString();
     // One step where the retention of 41 closed items ended, as 2.6.2 queued it.
     const changes = Array.from({ length: 41 }, (_, i) => ({
@@ -285,7 +295,10 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
     } as const;
     const write = (input: PulseWriteInput) => {
       const answer = withDeviceId(DEVICE, () =>
-        pulseWrite({ caller, configPath: config }, withChangeText(input)),
+        pulseWrite(
+          { view: PULSE_VIEW_OPERATIONS, caller, configPath: config },
+          withChangeText(input),
+        ),
       );
       if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
       return answer;
@@ -307,6 +320,7 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
     expect(sent).toBe(2);
     const closedAt = Date.parse(readPulseSnapshot(handle)!.last_change_at!);
     const later = refreshPulse(handle, {
+      view: PULSE_VIEW_OPERATIONS,
       now: () => closedAt + 8 * 24 * 60 * 60 * 1000,
       configPath: config,
     });
@@ -327,7 +341,10 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
     } as const;
     const write = (input: PulseWriteInput) => {
       const answer = withDeviceId(DEVICE, () =>
-        pulseWrite({ caller, configPath: config }, withChangeText(input)),
+        pulseWrite(
+          { view: PULSE_VIEW_OPERATIONS, caller, configPath: config },
+          withChangeText(input),
+        ),
       );
       if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
       return answer;

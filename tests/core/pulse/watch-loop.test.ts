@@ -61,6 +61,7 @@ import {
 } from "../../../src/core/pulse/outdated-marks.ts";
 import type { PulseWebBoard } from "../../../src/core/pulse/web-page.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -99,7 +100,11 @@ function writerMachine(
  */
 async function start(w: Watched, clock: TestClock): Promise<PulseWatchService> {
   leave.push(enterMachine(w));
-  const started = await startPulseWatch(w.store, { configPath: w.config, clock });
+  const started = await startPulseWatch(w.store, {
+    view: PULSE_VIEW_OPERATIONS,
+    configPath: w.config,
+    clock,
+  });
   if (started.kind !== "started") throw new Error(`not started: ${JSON.stringify(started)}`);
   services.push(started.service);
   return started.service;
@@ -237,7 +242,8 @@ describe("the loop checks at the interval and at every boundary", () => {
     );
     expect(raised.status).toBe("ok");
     const boundary = Date.parse(
-      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+      refreshPulse(a.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config })
+        .snapshot.next_change_at!,
     );
     const clock = new TestClock(boundary - 32_500);
     await start(a, clock);
@@ -264,7 +270,8 @@ describe("the loop checks at the interval and at every boundary", () => {
       },
     );
     const boundary = Date.parse(
-      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+      refreshPulse(a.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config })
+        .snapshot.next_change_at!,
     );
     const kinds = recordsOn(a.machine).map((r) => r.kind);
     const clock = new TestClock(boundary - 32_500);
@@ -285,7 +292,11 @@ describe("the loop checks at the interval and at every boundary", () => {
       { project: null, session: null, authority: "human" },
       { changes: [{ action: "close", number: token }] },
     );
-    const before = refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot;
+    const before = refreshPulse(a.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: Date.now,
+      configPath: a.config,
+    }).snapshot;
     const boundary = Date.parse(before.next_change_at!);
     // The clock holds until the stream has its first revision, so the
     // boundary cannot pass before the stream subscribes.
@@ -316,7 +327,8 @@ describe("the loop checks at the interval and at every boundary", () => {
     const a = writerMachine();
     writeOn(a.machine, caller, withChangeText({ lines: { now: "Working on the parser" } }));
     const boundary = Date.parse(
-      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+      refreshPulse(a.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config })
+        .snapshot.next_change_at!,
     );
     const clock = new TestClock(boundary - 32_500);
     await start(a, clock);
@@ -436,7 +448,7 @@ describe("a check that cannot read the board whole after its renumber (D2.2)", (
       }
       return Date.now();
     };
-    const tick = runWatchTick(a.store, { now, configPath: a.config });
+    const tick = runWatchTick(a.store, { view: PULSE_VIEW_OPERATIONS, now, configPath: a.config });
     expect(broken).toBe(true);
     expect(tick.renumbered).toBe(1);
     expect(tick.incomplete).toHaveLength(1);
@@ -454,6 +466,7 @@ describe("a state file that cannot be written", () => {
     for (let i = 0; i < 2; i += 1) {
       // oxlint-disable-next-line no-await-in-loop -- one start after the other
       const outcome = await startPulseWatch(a.store, {
+        view: PULSE_VIEW_OPERATIONS,
         configPath: a.config,
         clock: new TestClock(),
       }).then(
