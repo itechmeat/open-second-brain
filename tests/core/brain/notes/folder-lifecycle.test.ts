@@ -138,12 +138,14 @@ describe("required host inputs", () => {
   const omissions = [
     { input: "protectToOwner", refusal: /owner protection/ },
     { input: "platformDirsEnv", refusal: /platform directories/ },
+    { input: "refresh", refusal: /index refresh operations/ },
   ] as const;
   for (const { input, refusal } of omissions) {
     test(`a folder move without ${input} refuses before the move and the link rewrite`, async () => {
       note("Projects/Alpha/One.md", "body\n");
       note("Ref.md", "see [[Projects/Alpha/One]]\n");
       const full = {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -153,10 +155,7 @@ describe("required host inputs", () => {
       };
       const { [input]: _omitted, ...partial } = full;
       await expect(
-        folderLifecycle(vault, {
-          ...(partial as unknown as Parameters<typeof folderLifecycle>[1]),
-          refresh: NOTE_REFRESH_OPERATIONS,
-        }),
+        folderLifecycle(vault, partial as unknown as Parameters<typeof folderLifecycle>[1]),
       ).rejects.toThrow(refusal);
       expect(read("Projects/Alpha/One.md")).toBe("body\n");
       expect(existsSync(join(vault, "Archive"))).toBe(false);

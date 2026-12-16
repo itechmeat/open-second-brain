@@ -113,12 +113,14 @@ describe("required host inputs", () => {
   const omissions = [
     { input: "protectToOwner", refusal: /owner protection/ },
     { input: "platformDirsEnv", refusal: /platform directories/ },
+    { input: "refresh", refusal: /index refresh operations/ },
   ] as const;
   for (const { input, refusal } of omissions) {
     test(`a rename without ${input} refuses before the move and the link rewrite`, async () => {
       note("Projects/Old.md", "body\n");
       note("Projects/Ref.md", "see [[Projects/Old]]\n");
       const full = {
+        refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -130,10 +132,7 @@ describe("required host inputs", () => {
       await expect(
         noteLifecycle(
           vault,
-          {
-            ...(partial as unknown as Parameters<typeof noteLifecycle>[1]),
-            refresh: NOTE_REFRESH_OPERATIONS,
-          },
+          partial as unknown as Parameters<typeof noteLifecycle>[1],
           NOTE_LIFECYCLE_EFFECTS,
         ),
       ).rejects.toThrow(refusal);

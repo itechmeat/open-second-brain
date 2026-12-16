@@ -27,7 +27,7 @@
  */
 
 import type { RecordOrigin } from "./record-origin.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -485,6 +485,7 @@ export function applyWriteBatch(
   operations: ReadonlyArray<WriteOperation>,
   opts: ApplyWriteBatchOptions,
 ): WriteBatchResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "applyWriteBatch");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // The batch's shape is checked first: the request-ID consult hashes the

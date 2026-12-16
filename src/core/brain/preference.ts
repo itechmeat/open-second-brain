@@ -116,6 +116,7 @@ import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../graph/agent-scope.ts";
 import { normalizeAgentArgument } from "../agent-identity.ts";
 import {
+  requirePlatformDirsEnv,
   resolveAgentNameWith,
   UNCONFIGURED_AGENT_NAME,
   type PlatformDirsEnv,
@@ -484,6 +485,7 @@ export function writePreference(
   input: WritePreferenceInput,
   options: WritePreferenceOptions,
 ): WritePreferenceResult {
+  requirePlatformDirsEnv(options?.platformDirsEnv, "writePreference");
   // Vault-identity guard (context-integrity-gates, Unit J). This writer
   // reaches the tree through `preferencePath`, not `brainDirs`, so
   // `brainDirsForWrite` cannot cover it - the assertion has to sit at

@@ -29,6 +29,8 @@
 
 import { existsSync } from "node:fs";
 
+import { requirePlatformDirsEnv } from "../paths/index.ts";
+
 import { isPrivatePageFile } from "../store/dual-write-records.ts";
 
 import { computeContentHash } from "./content-hash.ts";
@@ -183,6 +185,7 @@ export function writePreferenceTxn(
   history?: EditHistoryOptions,
   audit?: PrefAuditSink,
 ): WritePreferenceResult {
+  requirePlatformDirsEnv(options?.platformDirsEnv, "writePreferenceTxn");
   const slug = validateSlug(input.slug);
   const path = preferencePathOf(vault, slug);
   // Store-only (task 2.10), and always with no vault: the lock lives in the

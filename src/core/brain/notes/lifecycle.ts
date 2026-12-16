@@ -296,6 +296,7 @@ import {
   type IndexEvidence,
   type IndexRefresh,
   type NoteRefreshOperations,
+  requireNoteRefreshOperations,
 } from "./index-refresh.ts";
 import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
 import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
@@ -896,6 +897,7 @@ export async function noteLifecycle(
   // index after the mutation landed.
   requireOwnerProtection(input.protectToOwner);
   requirePlatformDirsEnv(input.platformDirsEnv, "noteLifecycle");
+  requireNoteRefreshOperations(input.refresh, "noteLifecycle");
   if (
     typeof effects?.snapshotGate !== "function" ||
     typeof effects?.traceNoteDerivations !== "function"

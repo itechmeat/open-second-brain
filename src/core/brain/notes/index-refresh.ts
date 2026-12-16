@@ -150,3 +150,24 @@ export interface NoteRefreshOperations {
     configPath?: string,
   ) => Promise<PostWriteRefreshClaim>;
 }
+
+/**
+ * Return `ops` itself, or refuse by name when a caller omitted the index
+ * refresh operations. A write path checks them before any move or link
+ * rewrite, so an omission is refused rather than reported after the
+ * mutation landed.
+ */
+export function requireNoteRefreshOperations(
+  ops: NoteRefreshOperations | undefined,
+  consumer: string,
+): NoteRefreshOperations {
+  if (
+    typeof ops?.readIndexEvidence !== "function" ||
+    typeof ops?.claimPostWriteRefresh !== "function"
+  ) {
+    throw new TypeError(
+      `${consumer} requires the index refresh operations from host or entry code`,
+    );
+  }
+  return ops;
+}

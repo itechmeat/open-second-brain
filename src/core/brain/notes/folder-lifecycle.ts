@@ -131,7 +131,7 @@ import {
 // content-update writers do.
 import { CreateNoteError, NOTE_CONFIG_INVALID_CODE } from "./create-note.ts";
 import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
-import type { NoteRefreshOperations } from "./index-refresh.ts";
+import { type NoteRefreshOperations, requireNoteRefreshOperations } from "./index-refresh.ts";
 import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 
 // ----- What a caller may ask for --------------------------------------------
@@ -920,6 +920,7 @@ export async function folderLifecycle(
   // index after the mutation landed.
   requireOwnerProtection(input.protectToOwner);
   requirePlatformDirsEnv(input.platformDirsEnv, "folderLifecycle");
+  requireNoteRefreshOperations(input.refresh, "folderLifecycle");
 
   if (!isFolderLifecycleAction(input.action)) {
     throw new NoteLifecycleError(

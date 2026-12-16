@@ -51,7 +51,7 @@ import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { isPrivatePageFile, preferenceEvidenceRecord } from "../store/dual-write-records.ts";
 import {
@@ -379,6 +379,7 @@ export function appendApplyEvidence(
   input: AppendApplyEvidenceInput,
   opts: AppendApplyEvidenceOptions,
 ): AppendApplyEvidenceResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "appendApplyEvidence");
   if (opts.role !== undefined) {
     const verdict = checkRolePermission(opts.role, BRAIN_OPERATIONS.evidence_record);
     if (!verdict.allowed) {

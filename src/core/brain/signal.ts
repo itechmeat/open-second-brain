@@ -28,7 +28,7 @@
  */
 
 import { originFields, type RecordOrigin } from "./record-origin.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { dualWrite } from "../store/dual-write.ts";
 import {
   isPrivateFrontmatter,
@@ -377,6 +377,7 @@ export function writeSignal(
   input: WriteSignalInput,
   options: WriteSignalOptions,
 ): WriteSignalResult {
+  requirePlatformDirsEnv(options?.platformDirsEnv, "writeSignal");
   // Resolve the effective scope FIRST: an explicit non-empty per-call
   // scope wins; otherwise the configured `defaultScope` fallback applies;
   // otherwise the field is dropped so the signal stays scope-less and
