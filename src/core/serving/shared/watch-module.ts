@@ -116,11 +116,13 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
       }
     }
     const watch = await import("../../pulse/watch.ts");
+    const { PULSE_VIEW_OPERATIONS } = await import("../../view/pulse-page.ts");
     let started: Awaited<ReturnType<typeof watch.startPulseWatch>>;
     try {
       started = await watch.startPulseWatch(store, {
         configPath: opts.configPath,
         clock: opts.clock ?? watch.SYSTEM_WATCH_CLOCK,
+        view: PULSE_VIEW_OPERATIONS,
         ...(opts.startIdentity !== undefined ? { startIdentity: opts.startIdentity } : {}),
       });
     } catch (err) {

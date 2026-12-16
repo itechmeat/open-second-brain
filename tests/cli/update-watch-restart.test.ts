@@ -48,6 +48,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { enterMachine, TestClock, watchedMachine } from "../core/pulse/fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -253,7 +254,11 @@ describe("the watch state names its version", () => {
   test("a service records the version it runs in its state file", async () => {
     const w = watchedMachine(stores, mkTemp, "dev-a", { keys: { pulse_web: "off" } });
     leave.push(enterMachine(w));
-    const run = await startPulseWatch(w.store, { configPath: w.config, clock: new TestClock() });
+    const run = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
     if (run.kind !== "started") throw new Error("the service did not start");
     services.push(run.service);
     expect(readPulseWatchState(pulseWatchFiles(w.store).state)?.version).toBe(

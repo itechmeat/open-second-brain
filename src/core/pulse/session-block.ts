@@ -31,6 +31,7 @@ import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "./language-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 import { pulseFolderKeyOf, pulseGroupOf, pulseKnownIn } from "./identity.ts";
 import { PULSE_STRINGS, pulseGroupLabel, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
 import { readPulseSnapshot, pulseTurnReminderOn, refreshPulse } from "./snapshot.ts";
@@ -230,6 +231,8 @@ export interface PulseSessionInput extends PulseBlockOptions {
   readonly vault: string | null;
   readonly workspaceDir: string | null;
   readonly configPath?: string;
+  /** The view operations the board refresh renders and refreshes the page through. */
+  readonly view: PulseViewOperations;
   /**
    * How long the refresh may wait for its lock (design D5), passed by the
    * hooks; absent (`brain_context`): the store lock wait.
@@ -245,11 +248,13 @@ export interface PulseSessionInput extends PulseBlockOptions {
  * disk, and `brain_context` from the fold made in memory (design D5 step 2).
  */
 export function pulseSessionBlock(input: PulseSessionInput): string {
+  const view = requirePulseViewOperations(input.view, "pulseSessionBlock");
   try {
     const opened = openPulseStore(input.configPath);
     if (opened.store === null) return "";
     const refreshed = refreshPulse(opened.store, {
       now: Date.now,
+      view,
       ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
       ...(input.budgetMs !== undefined ? { budgetMs: input.budgetMs } : {}),
     });

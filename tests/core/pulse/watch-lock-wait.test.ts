@@ -17,6 +17,7 @@ import type { TestStore } from "../../helpers/test-store.ts";
 import { raiseOn, recordsOn } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { enterMachine, watchedMachine } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -85,7 +86,10 @@ test.each(["seen", "order"] as const)(
     leave = enterMachine(w);
     let started;
     try {
-      started = await startPulseWatch(w.store, { configPath: w.config });
+      started = await startPulseWatch(w.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        configPath: w.config,
+      });
     } finally {
       bind.mockRestore();
     }
@@ -139,7 +143,7 @@ test("a tool write still waits for the configured board lock budget", () => {
   const release = hold(join(w.store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK));
   try {
     const start = performance.now();
-    const answer = pulseWrite({ caller }, {});
+    const answer = pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, {});
     expect(performance.now() - start).toBeGreaterThanOrEqual(95);
     expect(answer).toMatchObject({ status: "refused", reason: "busy" });
     expect(recordsOn(w.machine)).toEqual([]);

@@ -62,6 +62,7 @@ import {
 import { boardStore } from "./fixtures/board-store.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -128,7 +129,11 @@ function ok(answer: PulseWriteAnswer): Extract<PulseWriteAnswer, { status: "ok" 
 /** A write on machine `m` at the next minute. */
 function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
   tick();
-  return ok(on(m.root, m.device, () => pulseWrite({ caller }, withChangeText(input))));
+  return ok(
+    on(m.root, m.device, () =>
+      pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    ),
+  );
 }
 
 /** The 2.2.0 history of the current test, made once by {@link setup}. */
@@ -163,7 +168,7 @@ function updatedWrites(a: Machine): void {
   write(a, agent, { lines: { now: "Later work" } });
   write(a, owner, { changes: [{ action: "rename", from: "al", letters: "ap" }] });
   tick();
-  on(a.root, a.device, () => pulseSessionEnd({ caller: agent }));
+  on(a.root, a.device, () => pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller: agent }));
 }
 
 /** What the 2.2.0 fold shows of the 2.2.0 items: the board a machine still on 2.2.0 keeps. */
@@ -316,7 +321,7 @@ describe("what a 2.2.0 machine writes after the update", () => {
     deliver(b, a);
     expect(renderPulsePage(snapshotOn(a, clock))).toContain(NOTICE);
     write(a, agent, { lines: { now: "Back on the updated machine" } });
-    on(a.root, a.device, () => pulseSessionEnd({ caller: agent }));
+    on(a.root, a.device, () => pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller: agent }));
     expect(renderPulsePage(snapshotOn(a, clock))).toContain(NOTICE);
     expect(renderPulsePage(snapshotOn(a, newest220 + 7 * DAY - MINUTE))).toContain(NOTICE);
     expect(renderPulsePage(snapshotOn(a, newest220 + 7 * DAY + MINUTE))).not.toContain(NOTICE);

@@ -24,6 +24,7 @@ import { parseHlc } from "../../../../src/core/store/hlc.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../../src/core/store/store-paths.ts";
 import { makeTestStore } from "../../../helpers/test-store.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
 
 /** The device the refreshing machine is. */
 export const BOARD_DEVICE = "dev-a";
@@ -80,7 +81,7 @@ export function boardStore(prefix = "o2b-pulse-board-store-"): BoardStore {
         },
       });
     },
-    refresh: (now) => refreshPulse(handle, { now: () => now }),
+    refresh: (now) => refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now }),
     cleanup: () => store.cleanup(),
   };
 }

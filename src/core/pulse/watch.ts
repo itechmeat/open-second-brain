@@ -98,7 +98,6 @@ import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
-import { pulsePageFile, pulsePageLocation, refreshPulsePage } from "../view/pulse-page.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import {
@@ -143,6 +142,7 @@ import {
   type PulseWatchWebState,
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 import { SHARED_SESSION_ONLY_ENV } from "../runtime/session-only-env.ts";
 
 /**
@@ -194,6 +194,8 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 export interface WatchTickOptions {
   /** Epoch milliseconds now. */
   readonly now: () => number;
+  /** The view operations the page refresh and render run through. */
+  readonly view: PulseViewOperations;
   readonly configPath?: string;
   /**
    * The writer role the previous check found: absent at the service's
@@ -286,9 +288,14 @@ function hasDisplaced(snapshot: PulseSnapshot): boolean {
  * renumbers to the next check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
+  const view = requirePulseViewOperations(options.view, "runWatchTick");
   const { configPath } = options;
-  const refreshOptions = { now: options.now, ...(configPath !== undefined ? { configPath } : {}) };
-  const pageFile = pulsePageFile(store, configPath);
+  const refreshOptions = {
+    now: options.now,
+    view,
+    ...(configPath !== undefined ? { configPath } : {}),
+  };
+  const pageFile = view.pageFile(store, configPath);
   const pageBefore = mtimeOf(pageFile);
   let result = refreshPulse(store, refreshOptions);
   if (result.incomplete.length > 0) {
@@ -332,7 +339,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
   const writer = pulseViewWriterRole(store);
   const handOver = writer === true && options.previousWriter !== true;
   if (writer === true && pageFile !== null && (handOver || !existsSync(pageFile))) {
-    refreshPulsePage(store, {
+    view.refreshPage(store, {
       viewWriter: true,
       current: () => readPulseSnapshot(store),
       ...(configPath !== undefined ? { configPath } : {}),
@@ -606,6 +613,8 @@ export function pulseWatchSpawnEnv(
 
 /** What {@link startPulseWatch} takes. */
 export interface PulseWatchOptions {
+  /** The view operations the watch service renders and refreshes the page through. */
+  readonly view: PulseViewOperations;
   readonly configPath?: string;
   /** The clocks and the wait; the system's when absent. */
   readonly clock?: WatchClock;
@@ -707,8 +716,9 @@ const sameHosts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean 
  */
 export async function startPulseWatch(
   store: StoreHandle,
-  options: PulseWatchOptions = {},
+  options: PulseWatchOptions,
 ): Promise<PulseWatchStart> {
+  const view = requirePulseViewOperations(options.view, "startPulseWatch");
   const { configPath } = options;
   const clock = options.clock ?? SYSTEM_WATCH_CLOCK;
   const files = pulseWatchFiles(store);
@@ -952,7 +962,7 @@ export async function startPulseWatch(
   /** The page of the writer machine rendered again from the snapshot on disk; never throws. */
   const rewritePage = (): void => {
     if (state.writer !== true) return;
-    refreshPulsePage(store, {
+    view.refreshPage(store, {
       viewWriter: true,
       current: () => readPulseSnapshot(store),
       ...(configPath !== undefined ? { configPath } : {}),
@@ -974,7 +984,7 @@ export async function startPulseWatch(
   const takeBoard = (tick: WatchTick): void => {
     if (tick.snapshot === null) return;
     if (tick.writer !== null) {
-      markdownPage = tick.writer ? pulsePageLocation(store, configPath) : null;
+      markdownPage = tick.writer ? view.pageLocation(store, configPath) : null;
     }
     const next = boardForBrowser(tick.snapshot, {
       markdownPage,
@@ -1020,6 +1030,7 @@ export async function startPulseWatch(
         {
           ...(configPath !== undefined ? { configPath } : {}),
           agent: resolveAgentName(configPath),
+          view,
         },
         mark,
       );
@@ -1072,6 +1083,7 @@ export async function startPulseWatch(
     try {
       const tick = runWatchTick(store, {
         now: () => clock.now(),
+        view,
         ...(configPath !== undefined ? { configPath } : {}),
         ...(previousWriter !== undefined ? { previousWriter } : {}),
       });

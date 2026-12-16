@@ -48,6 +48,7 @@ import {
 } from "../core/pulse/fixtures/machines.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { answerRec, closeRec, itemRec, ref, slotRec } from "../core/pulse/fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -112,7 +113,9 @@ const inMistakenFolder: PulseCaller = {
 const owner: PulseCaller = { project: null, session: null, authority: "human" };
 
 function write(caller: PulseCaller, input: PulseWriteInput) {
-  return onMachine(() => pulseWrite({ caller }, withChangeText(input)));
+  return onMachine(() =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 function raise(caller: PulseCaller, summary: string): string {
@@ -144,8 +147,12 @@ function oldGroup(key: string, summaries: ReadonlyArray<string>, device = "dev-o
 /** The Markdown page of this machine's board now. */
 const page = (): string =>
   renderPulsePage(
-    onMachine(() => refreshPulse(openStore({ root: root(), device: DEVICE }), { now: Date.now }))
-      .snapshot,
+    onMachine(() =>
+      refreshPulse(openStore({ root: root(), device: DEVICE }), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+      }),
+    ).snapshot,
   );
 const headings = (text: string): string[] =>
   text
@@ -185,7 +192,10 @@ describe("o2b brain pulse adopt", () => {
     // project and its display name, and none per item it carried (change
     // pulse-causal-scope).
     const { changes, project_changes } = onMachine(() =>
-      refreshPulse(openStore({ root: root(), device: DEVICE }), { now: Date.now }),
+      refreshPulse(openStore({ root: root(), device: DEVICE }), {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+      }),
     ).changes;
     expect(changes.filter((c) => c.op === "adopted")).toEqual([]);
     expect(
@@ -354,10 +364,11 @@ describe("what the fold makes of an owner's adoption, as the readers show it", (
       }),
     ]);
     const store = openStore({ root: m.root, device: m.device });
-    refreshPulse(store, { now: Date.now });
+    refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
     expect(ownerAdoptsOn(m, "outside")).toMatchObject({ kind: "adopted", target: "outside" });
     putRecords(m, [answerRec({ item: second, text: "Yes", at: at(6), device: "dev-c" })]);
-    const changes = refreshPulse(store, { now: Date.now }).changes.changes;
+    const changes = refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now }).changes
+      .changes;
     expect(changes.filter((c) => c.item === first)).toEqual([]);
     expect(changes.filter((c) => c.item === second).map((c) => c.op)).toEqual(["answered"]);
   });

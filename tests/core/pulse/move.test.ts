@@ -45,6 +45,7 @@ import {
   slotRec,
 } from "./fixtures/records.ts";
 import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const HOUR = 3_600_000;
@@ -82,7 +83,9 @@ function withMachine<T>(m: Machine, fn: () => T): T {
 }
 
 function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
-  return withMachine(m, () => pulseWrite({ caller }, withChangeText(input)));
+  return withMachine(m, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 function raise(
@@ -190,7 +193,9 @@ describe("moving an item between projects", () => {
     expect(b1).toBe("ba1");
 
     const store = openStore({ root: m.root, device: DEVICE });
-    const moved = withMachine(m, () => movePulseItem(store, a1, "ba", { agent: "owner" }));
+    const moved = withMachine(m, () =>
+      movePulseItem(store, a1, "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(moved).toMatchObject({
       kind: "moved",
       previousToken: "aa1",
@@ -206,7 +211,9 @@ describe("moving an item between projects", () => {
     expect(movedItem.diff.at(-1)?.op).toBe("moved");
 
     // Former token reaches the moved item through read by tokens.
-    const read = withMachine(m, () => pulseRead({ caller: beta }, { tokens: ["aa1"] }));
+    const read = withMachine(m, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: beta }, { tokens: ["aa1"] }),
+    );
     expect(read.status).toBe("ok");
     if (read.status === "ok" && "items" in read) {
       expect(read.items).toHaveLength(1);
@@ -216,7 +223,9 @@ describe("moving an item between projects", () => {
     }
 
     // Former token reaches the moved item through a reply line in the target project.
-    const snapshot = withMachine(m, () => refreshPulse(store, { now: Date.now })).snapshot;
+    const snapshot = withMachine(m, () =>
+      refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now }),
+    ).snapshot;
     const reply = renderReplyContext(
       snapshot,
       pulseReplyIndex(store, snapshot),
@@ -268,7 +277,9 @@ describe("moving an item between projects", () => {
     seedLegacyGroup(m, "legacy-zz", ["Move this one", "Keep this one"]);
 
     const store = openStore({ root: m.root, device: DEVICE });
-    const moved = withMachine(m, () => movePulseItem(store, "1", "beta-app", { agent: "owner" }));
+    const moved = withMachine(m, () =>
+      movePulseItem(store, "1", "beta-app", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(moved).toMatchObject({
       kind: "moved",
       previousToken: "1",
@@ -303,7 +314,9 @@ describe("moving an item between projects", () => {
     const a1 = raise(m, alpha, "action", "Check certificate expiry");
 
     const store = openStore({ root: m.root, device: DEVICE });
-    const toOutside = withMachine(m, () => movePulseItem(store, a1, "q", { agent: "owner" }));
+    const toOutside = withMachine(m, () =>
+      movePulseItem(store, a1, "q", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(toOutside).toMatchObject({ kind: "moved", previousToken: "aa1", token: "q1" });
 
     const fold1 = foldOn(m);
@@ -317,7 +330,9 @@ describe("moving an item between projects", () => {
     ).toBe("ok");
 
     // Second move back to alpha-app gets a new number (aa2, never reuses aa1).
-    const back = withMachine(m, () => movePulseItem(store, "q1", "aa", { agent: "owner" }));
+    const back = withMachine(m, () =>
+      movePulseItem(store, "q1", "aa", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(back).toMatchObject({ kind: "moved", previousToken: "q1", token: "aa2" });
 
     const fold2 = foldOn(m);
@@ -364,17 +379,27 @@ describe("moving an item between projects", () => {
     ).toBe("ok");
 
     const store = openStore({ root: m.root, device: DEVICE });
-    const mOpen = withMachine(m, () => movePulseItem(store, openAsk, "ba", { agent: "owner" }));
-    const mAns = withMachine(m, () => movePulseItem(store, answeredAsk, "ba", { agent: "owner" }));
-    const mClosed = withMachine(m, () => movePulseItem(store, closedAsk, "ba", { agent: "owner" }));
-    const mNotice = withMachine(m, () => movePulseItem(store, newNotice, "ba", { agent: "owner" }));
+    const mOpen = withMachine(m, () =>
+      movePulseItem(store, openAsk, "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
+    const mAns = withMachine(m, () =>
+      movePulseItem(store, answeredAsk, "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
+    const mClosed = withMachine(m, () =>
+      movePulseItem(store, closedAsk, "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
+    const mNotice = withMachine(m, () =>
+      movePulseItem(store, newNotice, "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(mOpen.kind).toBe("moved");
     expect(mAns.kind).toBe("moved");
     expect(mClosed.kind).toBe("moved");
     expect(mNotice.kind).toBe("moved");
 
     const movedNoticeToken = mNotice.kind === "moved" ? mNotice.token : "";
-    const snapshot = withMachine(m, () => refreshPulse(store, { now: Date.now })).snapshot;
+    const snapshot = withMachine(m, () =>
+      refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: Date.now }),
+    ).snapshot;
     const betaGroup = snapshot.groups.find((g) => g.project === "beta-app")!;
     expect(betaGroup.items.find((i) => i.summary === "Open question")?.state).toBe("open");
     expect(betaGroup.items.find((i) => i.summary === "Answered approval")?.state).toBe("answered");
@@ -393,7 +418,10 @@ describe("moving an item between projects", () => {
 
     // Full read by tokens shows both links with current tokens.
     const full = withMachine(m, () =>
-      pulseRead({ caller: owner }, { tokens: [movedNoticeToken, oldNotice] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: owner },
+        { tokens: [movedNoticeToken, oldNotice] },
+      ),
     );
     expect(full.status).toBe("ok");
     if (full.status === "ok" && "items" in full) {
@@ -512,9 +540,11 @@ describe("moving an item between projects", () => {
     raise(m, beta, "question", "Staying item");
 
     const store = openStore({ root: m.root, device: DEVICE });
-    expect(withMachine(m, () => movePulseItem(store, a1, "ba", { agent: "owner" })).kind).toBe(
-      "moved",
-    );
+    expect(
+      withMachine(m, () =>
+        movePulseItem(store, a1, "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+      ).kind,
+    ).toBe("moved");
 
     // 1. Frozen 2.3.0 snapshot reader accepts the snapshot on disk and sees every item.
     const snap230 = readPulseSnapshot230(store);
@@ -673,7 +703,9 @@ describe("moving an item between projects", () => {
     ]);
 
     const store = openStore({ root: m.root, device: DEVICE });
-    const res = withMachine(m, () => movePulseItem(store, "1", "ba", { agent: "owner" }));
+    const res = withMachine(m, () =>
+      movePulseItem(store, "1", "ba", { view: PULSE_VIEW_OPERATIONS, agent: "owner" }),
+    );
     expect(res.kind).toBe("archived");
     const moves = readPulseRecords(store).records.filter((r) => r.kind === PULSE_MOVE_KIND);
     expect(moves).toHaveLength(0);

@@ -20,6 +20,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { putRecords } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem, closeRec, ref } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const OUTCOMES = "../../../src/core/pulse/outcomes.ts";
 const SNAPSHOT = "../../../src/core/pulse/snapshot.ts";
@@ -85,7 +86,7 @@ describe("a switch of the configuration while a board write runs", () => {
     await switchAfter(OUTCOMES, "planChange");
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller: fromZz },
+        { view: PULSE_VIEW_OPERATIONS, caller: fromZz },
         withChangeText({
           changes: [{ action: "raise", kind: "notice", summary: "from the folder" }],
           owner_language: "en",
@@ -117,11 +118,16 @@ describe("a switch of the configuration while a board write runs", () => {
       authority: "agent",
     };
     const lines = withDeviceId(DEVICE, () =>
-      pulseWrite({ caller: inMyApp }, withChangeText({ lines: { now: "working on the host" } })),
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller: inMyApp },
+        withChangeText({ lines: { now: "working on the host" } }),
+      ),
     );
     expect(lines.status).toBe("ok");
     await switchAfter(SNAPSHOT, "refreshPulse");
-    expect(withDeviceId(DEVICE, () => pulseSessionEnd({ caller: inMyApp }))).toBe("recorded");
+    expect(
+      withDeviceId(DEVICE, () => pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller: inMyApp })),
+    ).toBe("recorded");
     expect(ofKind(a.root, "pulse-session-end")).toHaveLength(1);
     expect(records(b.root, "pulse")).toEqual([]);
   });

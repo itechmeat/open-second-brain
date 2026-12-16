@@ -21,6 +21,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { machines, putRecords, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { closeRec, itemRec, ref, slotRec } from "./fixtures/records.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const HOUR = 3_600_000;
@@ -59,7 +60,9 @@ function withMachine<T>(m: Machine, fn: () => T): T {
 }
 
 function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
-  return withMachine(m, () => pulseWrite({ caller }, withChangeText(input)));
+  return withMachine(m, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 function raise(
@@ -580,7 +583,7 @@ describe("owner_command on read by tokens (D10.2 point 3)", () => {
 
     // Beta agent reads a1 (other project), b1 (own), 2.1 (unadopted 2.2.0), 2.2 (archived).
     const read = withMachine(m, () =>
-      pulseRead({ caller: beta }, { tokens: [a1, b1, "2.1", "2.2"] }),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: beta }, { tokens: [a1, b1, "2.1", "2.2"] }),
     );
     expect(read.status).toBe("ok");
     if (read.status === "ok" && "items" in read) {
@@ -592,7 +595,9 @@ describe("owner_command on read by tokens (D10.2 point 3)", () => {
     }
 
     // Human read (o2b brain pulse show) never attaches owner_command.
-    const humanRead = withMachine(m, () => pulseRead({ caller: owner }, { tokens: [a1, "2.1"] }));
+    const humanRead = withMachine(m, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: owner }, { tokens: [a1, "2.1"] }),
+    );
     expect(humanRead.status).toBe("ok");
     if (humanRead.status === "ok" && "items" in humanRead) {
       for (const item of humanRead.items) {

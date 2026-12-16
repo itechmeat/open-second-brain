@@ -24,6 +24,7 @@ import {
   until,
   watchedMachine,
 } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -46,7 +47,11 @@ describe("a machine config that cannot be read while the service runs", () => {
     rememberFreePort(w.store);
     leave.push(enterMachine(w));
     const clock = new TestClock();
-    const started = await startPulseWatch(w.store, { configPath: w.config, clock });
+    const started = await startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock,
+    });
     if (started.kind !== "started") throw new Error("not started");
     services.push(started.service);
     let ended: unknown = null;

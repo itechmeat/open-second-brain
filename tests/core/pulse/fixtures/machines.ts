@@ -31,6 +31,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../../helpers/test-store.ts";
 import { withChangeText, withSpokenText } from "./change-text.ts";
 import { on, streamDir } from "./store-on.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
 
 /** One machine: a store and the device that writes it. */
 export interface Machine {
@@ -92,7 +93,7 @@ export function writeOnBare(
   caller: PulseCaller,
   input: PulseWriteInput,
 ): PulseWriteAnswer {
-  return on(m.root, m.device, () => pulseWrite({ caller }, input));
+  return on(m.root, m.device, () => pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, input));
 }
 
 /** Raise one notice on `m` and return its token. */
@@ -125,7 +126,10 @@ export function itemOf(fold: PulseFold, summary: string): FoldedItem {
 
 /** The snapshot `m` writes at `now`. */
 export function snapshotOn(m: Machine, now: number = Date.now()): PulseSnapshot {
-  return refreshPulse(openStore({ root: m.root, device: m.device }), { now: () => now }).snapshot;
+  return refreshPulse(openStore({ root: m.root, device: m.device }), {
+    view: PULSE_VIEW_OPERATIONS,
+    now: () => now,
+  }).snapshot;
 }
 
 /**

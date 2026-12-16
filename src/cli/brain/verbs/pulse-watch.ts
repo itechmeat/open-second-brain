@@ -34,6 +34,7 @@ import { noDesktopReason } from "../../../core/board/desktop.ts";
 import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
 import { openerProgram, openTarget } from "../../../core/board/opener.ts";
 import { openPulseStore } from "../../../core/pulse/handler.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../core/view/pulse-page.ts";
 import {
   pulseWatchStatus,
   spawnPulseWatch,
@@ -228,7 +229,11 @@ async function cmdRun(
   delete process.env[SHARED_STAND_IN_ENV];
   let start: Awaited<ReturnType<typeof startPulseWatch>>;
   try {
-    start = await startPulseWatch(opened.store, { configPath, clock: SYSTEM_WATCH_CLOCK });
+    start = await startPulseWatch(opened.store, {
+      configPath,
+      clock: SYSTEM_WATCH_CLOCK,
+      view: PULSE_VIEW_OPERATIONS,
+    });
   } catch (err) {
     fail(`pulse watch: ${err instanceof Error ? err.message : String(err)}`);
     return PULSE_WATCH_CONFIG_EXIT;

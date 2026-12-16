@@ -38,6 +38,7 @@ import {
 } from "../core/pulse/fixtures/foreign-item.ts";
 import { commandLine, writeMachineConfig } from "../core/pulse/fixtures/trigger.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -87,6 +88,7 @@ function agentWrite(group: string, input: PulseWriteInput): PulseWriteAnswer {
   return onMachine(() =>
     pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: {
           project: repoProject(group),
           agent: "agent-1",

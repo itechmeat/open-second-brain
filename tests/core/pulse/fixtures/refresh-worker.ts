@@ -10,6 +10,7 @@ import { existsSync, writeFileSync } from "node:fs";
 
 import { openPulseStore } from "../../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../../src/core/pulse/snapshot.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
 
 const [ready, go] = process.argv.slice(2) as [string, string];
 const opened = openPulseStore();
@@ -21,7 +22,7 @@ while (!existsSync(go)) {
   if (Date.now() > deadline) process.exit(2);
   Bun.sleepSync(2);
 }
-const result = refreshPulse(opened.store, { now: Date.now });
+const result = refreshPulse(opened.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
 process.stdout.write(
   `${JSON.stringify({
     rebuilt: result.rebuilt,

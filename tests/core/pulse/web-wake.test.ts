@@ -26,6 +26,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { machines, raiseOn, writeOn, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { on } from "./fixtures/store-on.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -127,7 +128,9 @@ describe("a service listens", () => {
     const [m] = machines(stores, "dev-a") as [Machine];
     writeOn(m, caller, withChangeText({ lines: { now: "Working" } }));
     const { heard } = listen(stateDirOf(m));
-    const outcome = on(m.root, m.device, () => pulseSessionEnd({ caller }));
+    const outcome = on(m.root, m.device, () =>
+      pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller }),
+    );
     expect(outcome).toBe("recorded");
     expect(await until(() => heard() >= 1)).toBe(true);
   });

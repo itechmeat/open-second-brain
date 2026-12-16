@@ -56,6 +56,7 @@ import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -206,7 +207,7 @@ describe("adoption on one machine (A15, A7)", () => {
   test("an adopted item answers to its 2.2.0 number in its new group", () => {
     raise(inFolder("notes"), "New outside note");
     const read = on(m.root, m.device, () =>
-      pulseRead({ caller: inFolder("notes") }, { tokens: ["3"] }),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: inFolder("notes") }, { tokens: ["3"] }),
     );
     if (read.status !== "ok" || !("items" in read)) throw new Error(JSON.stringify(read));
     expect(read.items.map((i) => [i.token, i.summary, i.project])).toEqual([
@@ -239,21 +240,28 @@ describe("adoption on one machine (A15, A7)", () => {
   });
 
   test("a read appends no adoption", () => {
-    on(m.root, m.device, () => pulseRead({ caller: inFolder("notes") }, {}));
+    on(m.root, m.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: inFolder("notes") }, {}),
+    );
     expect(recordsOfKind(m, PULSE_ADOPT_KIND)).toEqual([]);
   });
 
   test("an adoption with no other board change moves the items on the view writer's page", () => {
     const view = mkTemp("o2b-pulse-adoption-view-");
     const store = openStore({ root: m.root, device: m.device });
-    refreshPulse(store, { now: () => clock });
+    refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: () => clock });
     refreshPulsePage(store, {
       viewWriter: true,
       current: () => readPulseSnapshot(store),
       viewTarget: view,
     });
     const viewPage = (): string => {
-      refreshPulse(store, { now: () => clock, viewWriter: true, viewTarget: view });
+      refreshPulse(store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => clock,
+        viewWriter: true,
+        viewTarget: view,
+      });
       return readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     };
     expect(groupOfLine(viewPage(), "Plain folder note")).toBe("notes");
@@ -404,7 +412,9 @@ describe("no silent move of live 2.2.0 items into Outside projects (change pulse
 
   test("a read in the same session answers, and the session block is as before", () => {
     liveGroup();
-    const read = on(m.root, m.device, () => pulseRead({ caller: inFolder("zz") }, {}));
+    const read = on(m.root, m.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: inFolder("zz") }, {}),
+    );
     expect(read).toMatchObject({ status: "ok" });
     const groups = read.status === "ok" && "groups" in read ? read.groups : [];
     expect(groups.map((g) => g.project)).toEqual(["zz"]);

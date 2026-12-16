@@ -40,6 +40,7 @@ import { answerRec, at, itemRec, ref, slotRec } from "./fixtures/records.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteAnswer, PulseWriteInput } from "../../../src/core/pulse/handler.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -67,7 +68,9 @@ function lineOf(text: string, summary: string): string {
 function blockOn(root: string, device: string, name: string): string {
   const workspaceDir = join(dirname(root), name);
   mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-  const fenced = on(root, device, () => pulseSessionBlock({ vault: null, workspaceDir }));
+  const fenced = on(root, device, () =>
+    pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+  );
   return fenced.split("\n").slice(1, -1).join("\n");
 }
 
@@ -128,7 +131,9 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
   });
 
   test("the tool's compact board marks the displaced item, and a read by spelling lists the items in the page's order", () => {
-    const read = on(board.root, "dev-a", () => pulseRead({ caller: agentIn(ALPHA) }, {}));
+    const read = on(board.root, "dev-a", () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agentIn(ALPHA) }, {}),
+    );
     expect(read).toMatchObject({
       status: "ok",
       groups: [
@@ -144,7 +149,10 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
     // The plain number names its holder alone until the other gets a number
     // (design D2, D5); the displaced form names the other.
     const byNumber = on(board.root, "dev-a", () =>
-      pulseRead({ caller: agentIn(ALPHA) }, { tokens: ["1", "1@dev-b"] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agentIn(ALPHA) },
+        { tokens: ["1", "1@dev-b"] },
+      ),
     );
     // Open items before answered ones, as the page and the session block list them.
     expect(byNumber).toMatchObject({
@@ -216,7 +224,9 @@ describe("a token collision before and after its renumber", () => {
     expect(lineOf(blockOn(a.root, a.device, "alpha"), "on b")).toBe(
       "=al1 (number is changing) notice: on b",
     );
-    const before = on(a.root, a.device, () => pulseRead({ caller }, {}));
+    const before = on(a.root, a.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, {}),
+    );
     expect(before).toMatchObject({
       groups: [
         {
@@ -237,7 +247,9 @@ describe("a token collision before and after its renumber", () => {
     tick();
     deliver(b, a);
     expect(lineOf(blockOn(a.root, a.device, "alpha"), "on b")).toBe("=al2 (was al1) notice: on b");
-    const after = on(a.root, a.device, () => pulseRead({ caller }, {}));
+    const after = on(a.root, a.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, {}),
+    );
     expect(after).toMatchObject({
       groups: [
         {
@@ -253,7 +265,9 @@ describe("a token collision before and after its renumber", () => {
     );
     const shown = await o2bOn(a, ["show", "al2"], parent);
     expect(shown.stdout).toContain("  was al1");
-    const full = on(a.root, a.device, () => pulseRead({ caller }, { tokens: ["al2"] }));
+    const full = on(a.root, a.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { tokens: ["al2"] }),
+    );
     expect(full).toMatchObject({ items: [{ token: "al2", was: "al1" }] });
   });
 });

@@ -41,6 +41,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteAnswer, PulseWriteInput } from "../../../src/core/pulse/handler.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>
@@ -193,7 +194,10 @@ describe("within seven days of a renumber", () => {
     const c = collided();
     const before = recordsOn(c.b).length;
     const answer = on(c.b.root, c.b.device, () =>
-      pulseWrite({ caller }, withChangeText({ changes: [{ action: "close", number: "snb4" }] })),
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller },
+        withChangeText({ changes: [{ action: "close", number: "snb4" }] }),
+      ),
     );
     expect(answer).toMatchObject({
       status: "refused",
@@ -201,7 +205,9 @@ describe("within seven days of a renumber", () => {
       refusals: [{ field: "number", reason: "invalid" }],
     });
     expect(recordsOn(c.b).length).toBe(before);
-    const read = on(c.b.root, c.b.device, () => pulseRead({ caller }, { tokens: ["snb4"] }));
+    const read = on(c.b.root, c.b.device, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { tokens: ["snb4"] }),
+    );
     expect(read.status).toBe("ok");
     // Both are open notices, listed from the newest number to the oldest (change pulse-notices).
     expect("items" in read ? read.items.map((i) => [i.token, i.summary]) : null).toEqual([

@@ -48,6 +48,7 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-
 import { PULSE_REFRESH_LOCK, PULSE_STATE_DIR } from "../../src/core/pulse/constants.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";
@@ -80,7 +81,7 @@ const ask = (kind: string, summary: string): Record<string, unknown> => ({
 /** Raises an open question as `caller` on the board of the test's store. */
 function raiseAsk(caller: PulseCaller, summary: string, kind = "question"): void {
   const written = pulseWrite(
-    { caller },
+    { view: PULSE_VIEW_OPERATIONS, caller },
     withSpokenText({
       changes: [{ action: "raise", kind, summary, waiting: "blocked", change_text: CHANGE }],
     }),
@@ -259,7 +260,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     mkdirSync(cwd, { recursive: true });
     // The board's snapshot, as the prompt hook leaves it before a Stop.
     const opened = openPulseStore(config);
-    refreshPulse(opened.store!, { now: Date.now });
+    refreshPulse(opened.store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
   });
   afterEach(() => store.cleanup());
 
@@ -580,7 +581,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
   test("an ask the turn raised still covers it under its new token after its project was renamed", async () => {
     // The turn's write, as the host keeps its answer.
     const written = pulseWrite(
-      { caller: agent },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent },
       withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
     );
     expect(written).toMatchObject({ status: "ok" });
@@ -593,7 +594,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     };
     // The project is renamed before the Stop: the ask keeps its old token among its former ones.
     const renamed = pulseWrite(
-      { caller: agent },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent },
       withSpokenText({ changes: [{ action: "rename", letters: "be" }] } as never),
     );
     expect(renamed).toMatchObject({ status: "ok" });
@@ -635,7 +636,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     try {
       // The write is recorded and answers ok; its refresh finds the lock held.
       written = pulseWrite(
-        { caller: agent },
+        { view: PULSE_VIEW_OPERATIONS, caller: agent },
         withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
       );
     } finally {
@@ -758,7 +759,7 @@ describe("the real verdict function with a fake provider", () => {
     mkdirSync(cwd, { recursive: true });
     // The board's snapshot, as the prompt hook leaves it before a Stop.
     const opened = openPulseStore(config);
-    refreshPulse(opened.store!, { now: Date.now });
+    refreshPulse(opened.store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
   });
   afterEach(() => store.cleanup());
   const env = { [SESSION_ENV]: HOST_SESSION, [KEY_VAR]: FAKE_DECISION_KEY };
@@ -848,7 +849,7 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
     writeFileSync(config, configWith(vault, true));
     const cwd = join(dir, "alpha");
     mkdirSync(cwd, { recursive: true });
-    refreshPulse(openPulseStore(config).store!, { now: Date.now });
+    refreshPulse(openPulseStore(config).store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
     return { config, vault, cwd };
   }
 
@@ -971,7 +972,7 @@ describe("a stored key", () => {
       );
       const cwd = join(dir, "alpha");
       mkdirSync(cwd, { recursive: true });
-      refreshPulse(openPulseStore(config).store!, { now: Date.now });
+      refreshPulse(openPulseStore(config).store!, { view: PULSE_VIEW_OPERATIONS, now: Date.now });
       const stopWithKey = (key: string) =>
         pulseAskVerdict(
           { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },

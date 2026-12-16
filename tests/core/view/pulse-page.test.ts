@@ -109,6 +109,7 @@ import { appendForeignItem } from "../pulse/fixtures/foreign-item.ts";
 import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
 import { withChangeText } from "../pulse/fixtures/change-text.ts";
 import { repoProject } from "../pulse/fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -181,6 +182,7 @@ function raise(
   const answer = withDeviceId(options.device ?? DEVICE, () =>
     pulseWrite(
       {
+        view: PULSE_VIEW_OPERATIONS,
         caller: agent(options.group === undefined ? "alpha" : options.group),
         configPath: options.configPath ?? config,
       },
@@ -249,7 +251,10 @@ describe("the view writer writes the page", () => {
     // The other machine is not the view writer: it wrote no page.
     expect(text()).not.toContain("From the other machine");
     withDeviceId(DEVICE, () =>
-      pulseRead({ caller: agent(), configPath: config }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: config },
+        { scope: "all" },
+      ),
     );
     expect(text()).toContain("From the other machine");
   });
@@ -262,7 +267,10 @@ describe("the view writer writes the page", () => {
     raise("First, the baseline");
     raise("Second, a change");
     withDeviceId(DEVICE, () =>
-      pulseRead({ caller: agent(), configPath: config }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: config },
+        { scope: "all" },
+      ),
     );
     expect(existsSync(page())).toBe(false);
   });
@@ -301,7 +309,7 @@ describe("agent text on the page", () => {
   test("a summary, work lines and details are written as literal text", () => {
     withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller: agent(), configPath: config },
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: config },
         withChangeText({
           lines: { now: "Ship *v2* per [the plan](https://example.com/p)", recent: ["50% %%done"] },
           changes: [
@@ -331,7 +339,7 @@ describe("agent text on the page", () => {
   test("a written summary and work line that look like HTML or an image stay literal text", () => {
     withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller: agent(), configPath: config },
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: config },
         withChangeText({
           lines: { now: "Fix Promise<void> return", recent: ["![](https://example.com/p.png)"] },
           changes: [
@@ -364,7 +372,10 @@ describe("agent text on the page", () => {
         '<img src="https://attacker.example/q.png">\n![x][r]\n\n[r]: https://attacker.example/r.png',
     });
     withDeviceId(DEVICE, () =>
-      pulseRead({ caller: agent(), configPath: config }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: config },
+        { scope: "all" },
+      ),
     );
     const shown = text();
     expect(shown).toContain("attacker");
@@ -409,7 +420,10 @@ describe("the page follows the board, not the rebuild", () => {
     });
     setSystemTime(new Date(Date.now() + 5_000));
     const read = withDeviceId(DEVICE, () =>
-      pulseRead({ caller: agent(), configPath: config }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: config },
+        { scope: "all" },
+      ),
     );
     expect(read.status).toBe("ok");
     pass();

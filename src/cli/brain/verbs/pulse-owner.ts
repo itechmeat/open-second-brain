@@ -48,6 +48,7 @@ import {
   type PulseOrderContext,
 } from "../../../core/pulse/project-order.ts";
 import { readSettingsRecords } from "../../../core/pulse/snapshot.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../core/view/pulse-page.ts";
 import type { StoreHandle } from "../../../core/store/store-open.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -399,7 +400,7 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
   const w = PULSE_STRINGS;
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [rawToken, rawTarget] = positional as [string, string];
-  const done = movePulseItem(store, rawToken, rawTarget, ctx);
+  const done = movePulseItem(store, rawToken, rawTarget, { ...ctx, view: PULSE_VIEW_OPERATIONS });
   switch (done.kind) {
     case "moved": {
       if (json) {

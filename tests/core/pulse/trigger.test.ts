@@ -88,6 +88,7 @@ import {
 import { putRecords } from "./fixtures/machines.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
 import { repoProject } from "./fixtures/project.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -122,7 +123,10 @@ const caller = {
 
 function write(input: PulseWriteInput, by: PulseCaller = caller): void {
   const answer = withDeviceId(DEVICE, () =>
-    pulseWrite({ caller: by, configPath: config }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller: by, configPath: config },
+      withChangeText(input),
+    ),
   );
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
 }
@@ -158,7 +162,7 @@ const onDisk = (): PulseSnapshot =>
 const log = (): string => (existsSync(files().log) ? readFileSync(files().log, "utf8") : "");
 
 const refresh = (now: number = Date.now()) =>
-  refreshPulse(handle, { now: () => now, configPath: config });
+  refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: () => now, configPath: config });
 
 const streamDir = (root: string): string => join(partitionDir(root, "shared"), PULSE_STREAM);
 
@@ -385,7 +389,7 @@ describe("the queue", () => {
     try {
       const answer = withDeviceId("dev-b", () =>
         pulseWrite(
-          { caller: { ...caller, agent: "agent-b" } },
+          { view: PULSE_VIEW_OPERATIONS, caller: { ...caller, agent: "agent-b" } },
           withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "from dev-b" }] }),
         ),
       );
@@ -490,7 +494,7 @@ describe("a machine config that cannot be read", () => {
     try {
       const answer = withDeviceId("dev-b", () =>
         pulseWrite(
-          { caller: { ...caller, agent: "agent-b" } },
+          { view: PULSE_VIEW_OPERATIONS, caller: { ...caller, agent: "agent-b" } },
           withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "from dev-b" }] }),
         ),
       );
@@ -747,7 +751,7 @@ describe("the changes of schema 2 (design D15)", () => {
     const marked = withDeviceId(DEVICE, () =>
       pulseMarkSeen(
         handle,
-        { configPath: config, agent: "owner" },
+        { view: PULSE_VIEW_OPERATIONS, configPath: config, agent: "owner" },
         { item: notice.id, seen: notice.diff.at(-1)!.id },
       ),
     );

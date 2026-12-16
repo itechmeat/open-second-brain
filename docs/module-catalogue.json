@@ -609,7 +609,8 @@
         "core/paths",
         "core/rules",
         "core/store-engine",
-        "core/text"
+        "core/text",
+        "core/topics"
       ]
     },
     {
@@ -977,7 +978,8 @@
         "core/machine",
         "core/paths",
         "core/pulse",
-        "core/rules"
+        "core/rules",
+        "core/view"
       ]
     },
     {

@@ -52,6 +52,7 @@ import { putRecords } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem } from "./fixtures/records.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 setDefaultTimeout(60_000);
 
@@ -201,6 +202,7 @@ function seed(count: number): void {
     for (let i = 0; i < count; i++) {
       const written = pulseWrite(
         {
+          view: PULSE_VIEW_OPERATIONS,
           caller: {
             project: repoProject("alpha"),
             agent: "agent-1",
@@ -1087,7 +1089,9 @@ describe("a queue and a snapshot 2.2.0 left, the refresh first", () => {
         line_changes: [],
       })}\n`,
     );
-    onMachine(() => refreshPulse(store(), { now: Date.now, configPath: config }));
+    onMachine(() =>
+      refreshPulse(store(), { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: config }),
+    );
     const state = readState();
     if (state !== null) own(state.pid);
     await waitFor(() => commandCalls(out).length === 1);

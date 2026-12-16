@@ -38,6 +38,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { appendForeignItem, appendHeldItem } from "./fixtures/foreign-item.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
 
 const DEVICE = "dev-a";
 const mkTemp = tempDirs();
@@ -71,7 +72,9 @@ function write(
   caller: PulseCaller = agent(),
   device = DEVICE,
 ): PulseWriteAnswer {
-  return withDeviceId(device, () => pulseWrite({ caller }, withChangeText(input)));
+  return withDeviceId(device, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+  );
 }
 
 type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
@@ -165,7 +168,9 @@ describe("the store", () => {
     const answer = write({ changes: [notice("x")] });
     expect(answer).toMatchObject({ status: "refused", reason: "not-on-store", refusals: [] });
     expect(String((answer as { message: string }).message)).toContain("o2b store init");
-    expect(withDeviceId(DEVICE, () => pulseRead({ caller: agent() }, {}))).toMatchObject({
+    expect(
+      withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, {})),
+    ).toMatchObject({
       status: "refused",
       reason: "not-on-store",
     });
@@ -188,7 +193,9 @@ describe("the store", () => {
     raised(notice("shared only"));
     expect(records("shared").map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise"]);
     expect(
-      withDeviceId(DEVICE, () => pulseRead({ caller: agent() }, { scope: "all" })).status,
+      withDeviceId(DEVICE, () =>
+        pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+      ).status,
     ).toBe("ok");
   });
 });
@@ -219,7 +226,9 @@ describe("whole-call refusals", () => {
       reason: "no-group",
     });
     expect(count()).toBe(before);
-    const read = withDeviceId(DEVICE, () => pulseRead({ caller: agent(null) }, {}));
+    const read = withDeviceId(DEVICE, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent(null) }, {}),
+    );
     expect(read.status).toBe("ok");
     expect(
       (read as unknown as { groups: Array<{ project: string }> }).groups.map((g) => g.project),
@@ -249,7 +258,10 @@ describe("whole-call refusals", () => {
     expect((refused as { message: string }).message).toContain("report");
     expect(write({ lines: { now: "x" } }, owner)).toMatchObject({ reason: "child-session" });
     expect(count()).toBe(before);
-    expect(withDeviceId(DEVICE, () => pulseRead({ caller: agent() }, {})).status).toBe("ok");
+    expect(
+      withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, {}))
+        .status,
+    ).toBe("ok");
     for (const value of ["", "main", "CHILD"]) {
       process.env[SESSION_ROLE_ENV] = value;
       expect(write({ changes: [notice(`as ${value || "empty"}`)] }).status).toBe("ok");
@@ -708,16 +720,22 @@ describe("what is due", () => {
       archiveRecorded: false,
     });
     const before = count();
-    expect(onMachineB(() => pulseRead({ caller: agent() }, { scope: "all" })).status).toBe("ok");
-    expect(onMachineB(() => pulseRead({ caller: agent() }, { tokens: ["1@dev-b"] })).status).toBe(
-      "ok",
-    );
+    expect(
+      onMachineB(() =>
+        pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+      ).status,
+    ).toBe("ok");
+    expect(
+      onMachineB(() =>
+        pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { tokens: ["1@dev-b"] }),
+      ).status,
+    ).toBe("ok");
     expect(count()).toBe(before);
 
     ok(
       onMachineB(() =>
         pulseWrite(
-          { caller: agent("alpha", "agent-b") },
+          { view: PULSE_VIEW_OPERATIONS, caller: agent("alpha", "agent-b") },
           withChangeText({ lines: { now: "renumber" } }),
         ),
       ),
@@ -996,7 +1014,9 @@ describe("write steps", () => {
     expect(answer).toMatchObject({ status: "refused", reason: "incomplete-read" });
     expect((answer as { message: string }).message).toContain(shard!.rel);
     expect((answer as { message: string }).message).toContain("o2b brain doctor");
-    const read = withDeviceId(DEVICE, () => pulseRead({ caller: agent() }, { scope: "all" }));
+    const read = withDeviceId(DEVICE, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+    );
     expect(read).toMatchObject({ status: "ok", incomplete: [shard!.rel] });
   });
 
@@ -1019,7 +1039,9 @@ describe("write steps", () => {
       [],
     );
     expect(ok(write({ changes: [notice("unaffected")] })).results[0]!.outcome).toBe("recorded");
-    const read = withDeviceId(DEVICE, () => pulseRead({ caller: agent() }, { scope: "all" }));
+    const read = withDeviceId(DEVICE, () =>
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+    );
     expect(read.status).toBe("ok");
     expect("incomplete" in read).toBe(false);
   });

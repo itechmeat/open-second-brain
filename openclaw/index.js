@@ -1131,7 +1131,6 @@ var init_vault_pointer = __esm(() => {
   init_fs();
   VAULT_POINTER_MAX_BYTES = 64 * 1024;
 });
-
 // src/core/text/fenced-lines.ts
 var init_fenced_lines = () => {};
 

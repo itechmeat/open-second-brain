@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8790648 bytes
-# Maximum unpacked size: 29864289 bytes
+# Maximum packed size: 9197509 bytes
+# Maximum unpacked size: 30761199 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1566,6 +1566,7 @@ src/core/paths/agent-scope.ts
 src/core/paths/config-file.ts
 src/core/paths/config-values.ts
 src/core/paths/context.ts
+src/core/paths/device-state.ts
 src/core/paths/freeze-lane.ts
 src/core/paths/frontmatter-block.ts
 src/core/paths/harness.ts
@@ -1639,6 +1640,7 @@ src/core/pulse/tokens.ts
 src/core/pulse/trigger-run.ts
 src/core/pulse/trigger.ts
 src/core/pulse/types.ts
+src/core/pulse/view-operations.ts
 src/core/pulse/watch-state.ts
 src/core/pulse/watch-unit.ts
 src/core/pulse/watch.ts
