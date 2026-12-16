@@ -5,7 +5,7 @@
  * before the hand-over), and a live pass refuses before writing when the
  * host record is absent.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,9 @@ import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
 import { DreamHostMissingError, type DreamHost } from "../../../src/core/brain/dream-types.ts";
 import { dreamPassHost } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
+import * as queuePass from "../../../src/core/brain/dream-queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
 
 let vault: string;
 let configHome: string;
@@ -116,5 +118,47 @@ describe("the dream pass step list", () => {
     expect(() => dream(vault, { now: new Date("2026-05-14T20:00:00Z"), configPath })).toThrow(
       DreamHostMissingError,
     );
+  });
+});
+
+describe("the apply of accepted answers at the top of a live owner pass", () => {
+  const healEnrichment: DreamHost["healEnrichment"] = () => ({
+    scanned: 0,
+    enriched: 0,
+    pages: [],
+  });
+
+  /** How many times an owned live pass with `passSteps` applied the queue's accepted answers. */
+  function appliesOf(passSteps: DreamHost["passSteps"]): number {
+    const d = dreamEnv("o2b-dream-steps-apply-", { switched: true });
+    const apply = spyOn(queuePass, "applyAtPassStart");
+    try {
+      ownDream(d.e);
+      dream(d.e.vault, { now: onDay(31) }, { passSteps, healEnrichment });
+      return apply.mock.calls.length;
+    } finally {
+      apply.mockRestore();
+      d.e.cleanup();
+      setSystemTime();
+    }
+  }
+
+  test("applies them once when no step wraps the apply", () => {
+    expect(appliesOf([])).toBe(1);
+  });
+
+  test("applies them once inside every wrapping step, the last step outermost", () => {
+    const order: string[] = [];
+    const wrapping = (name: string): DreamHost["passSteps"][number] => ({
+      name,
+      beforePass: ({ applyAccepted }) => {
+        order.push(`${name} in`);
+        applyAccepted();
+        order.push(`${name} out`);
+      },
+      run: ({ summary }) => summary,
+    });
+    expect(appliesOf([wrapping("first"), wrapping("second")])).toBe(1);
+    expect(order).toEqual(["second in", "first in", "first out", "second out"]);
   });
 });
