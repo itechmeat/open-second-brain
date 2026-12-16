@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { MigrationRefusedError, runMigration } from "../../../src/core/store-migration/migrate.ts";
+import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
 import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
 import { StoreMigrationHostMissingError } from "../../../src/core/store-migration/migration-host.ts";
@@ -15,7 +15,6 @@ describe("the store migration host record", () => {
     expect(() => runMigration("/nonexistent/vault", { settleMs: 0 })).toThrow(
       StoreMigrationHostMissingError,
     );
-    expect(MigrationRefusedError).toBeDefined();
   });
 
   test("runAutoStoreMigration refuses when the host record is missing", () => {

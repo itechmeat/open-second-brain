@@ -27,14 +27,13 @@ import {
 } from "../../../../src/core/brain/dream-owner/owner.ts";
 import * as ownerModule from "../../../../src/core/brain/dream-owner/owner.ts";
 import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
-import { DREAM_STEP, runDreamStep } from "../../../helpers/dream-assembly.ts";
+import { DREAM_STEP, buildLaneTasks, runDreamStep } from "../../../helpers/dream-assembly.ts";
 import {
   applyDreamBundle,
   discardDreamBundle,
   retriageDreamBundle,
   stageDream,
 } from "../../../helpers/dream-stage.ts";
-import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
 import { LANE_TASK, runMaintenance } from "../../../../src/core/brain/maintenance/lane.ts";
 import { buildReviewCandidates } from "../../../../src/core/brain/review-candidates.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
