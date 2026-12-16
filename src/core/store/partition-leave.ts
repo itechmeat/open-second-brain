@@ -151,7 +151,9 @@ export function takeBoardHtmlLock(
  * inside `vault` (where no page is ever written) no lock is taken there.
  * The same purge removes the board's index of transcript paths a hook was
  * handed (`board/session-paths.json`) whatever comes of the page.
- * Returns `true` when it removed the page; never throws.
+ * Returns `true` when it removed the page; never throws once its view
+ * target host is given: without one it refuses by name
+ * ({@link ViewTargetHostMissingError}) before anything is read.
  */
 export function purgeLostBoardHtml(
   root: string,

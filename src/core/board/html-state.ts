@@ -585,7 +585,9 @@ function stampedRequest(stamp: HtmlStamp | null): BoardShowRequest {
  * decision inside the lock writes only while the file is still there, with
  * the stamp kept. Nothing is created where no page exists (an `open`
  * creates it). `waitMs` is what is left of the caller's budget. `null` when
- * nothing was attempted; never throws.
+ * nothing was attempted; never throws once its view target host is given:
+ * without one it refuses by name ({@link ViewTargetHostMissingError})
+ * before anything is read.
  */
 export function refreshBoardHtml(
   store: StoreHandle,
