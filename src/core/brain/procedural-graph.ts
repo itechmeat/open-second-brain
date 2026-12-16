@@ -168,8 +168,8 @@ function buildProceduralGraph(
 
 /**
  * Write a procedural projection or counter file. They are machine state
- * (`paths.ts`), never store records: the graph and the hints are
- * recomputed on each machine, and the counters tick on every use.
+ * (`state/machine-state-paths.ts`), never store records: the graph and the
+ * hints are recomputed on each machine, and the counters tick on every use.
  */
 export function writeMachineStateText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
