@@ -43,7 +43,7 @@ import { BOARD_DEVICE, boardStore, type BoardStore } from "./fixtures/board-stor
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const SEEN_EN = "Marked as seen by the owner on the page.";
 

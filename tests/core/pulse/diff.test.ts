@@ -40,7 +40,7 @@ import {
   reopenRec,
   slotRec,
 } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);

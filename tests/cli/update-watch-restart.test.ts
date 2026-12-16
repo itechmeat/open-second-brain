@@ -48,7 +48,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { enterMachine, TestClock, watchedMachine } from "../core/pulse/fixtures/watch.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

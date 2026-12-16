@@ -88,7 +88,7 @@ import {
 import { putRecords } from "./fixtures/machines.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

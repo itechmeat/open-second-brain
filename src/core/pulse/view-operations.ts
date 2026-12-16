@@ -36,6 +36,29 @@ export type PulsePageOutcome =
   /** The page write hit an error, noted in the audit: the page does not hold the snapshot, and the next refresh or pass tries again. */
   | "failed";
 
+/** What one detached launch of a pulse child takes. */
+export interface PulseLaunchOptions {
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly stderrLog?: string;
+  readonly appendStderrLog?: boolean;
+}
+
+/** A pulse child started detached, by its pid. */
+export interface PulseSpawned {
+  readonly pid: number;
+}
+
+/** The host launch operations the pulse board and its watch service receive from their callers. */
+export interface PulseLaunchOperations {
+  /** The argv prefix that runs this checkout's CLI. */
+  readonly o2bCommand: () => ReadonlyArray<string>;
+  /** Start a detached background child for `argv`; throws when it cannot start. */
+  readonly spawnSelfDetached: (
+    argv: ReadonlyArray<string>,
+    options: PulseLaunchOptions,
+  ) => PulseSpawned;
+}
+
 /** The view operations the board and its watch service receive. */
 export interface PulseViewOperations {
   /** The rendered text of the pulse page for `snapshot`. */
@@ -46,6 +69,8 @@ export interface PulseViewOperations {
   readonly pageFile: (store: StoreHandle, configPath?: string) => string | null;
   /** Where the page lies as the web page names it, or `null`. */
   readonly pageLocation: (store: StoreHandle, configPath?: string) => string | null;
+  /** The host launch operations of the board's change command and watch service. */
+  readonly launch: PulseLaunchOperations;
 }
 
 /** A required view-operations input was absent. */
@@ -56,11 +81,29 @@ export class PulseViewOperationsError extends TypeError {
   }
 }
 
+/** A required launch-operations input was absent. */
+export class PulseLaunchOperationsError extends TypeError {
+  constructor(operation: string) {
+    super(`${operation}: the pulse launch operations are required from the caller`);
+    this.name = "PulseLaunchOperationsError";
+  }
+}
+
+/** `launch`, or a named refusal before any read, write or effect. */
+export function requirePulseLaunchOperations(
+  launch: PulseLaunchOperations | undefined,
+  operation: string,
+): PulseLaunchOperations {
+  if (launch === undefined || launch === null) throw new PulseLaunchOperationsError(operation);
+  return launch;
+}
+
 /** `view`, or a named refusal before any read, write or effect. */
 export function requirePulseViewOperations(
   view: PulseViewOperations | undefined,
   operation: string,
 ): PulseViewOperations {
   if (view === undefined || view === null) throw new PulseViewOperationsError(operation);
+  requirePulseLaunchOperations(view.launch, operation);
   return view;
 }

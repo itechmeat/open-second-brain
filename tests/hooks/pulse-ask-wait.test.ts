@@ -48,7 +48,7 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-
 import { PULSE_REFRESH_LOCK, PULSE_STATE_DIR } from "../../src/core/pulse/constants.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";

@@ -93,7 +93,7 @@ import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { linesSessionRejection240 } from "./fixtures/lines-record-240-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 // ---------------------------------------------------------------------------
 // The rule

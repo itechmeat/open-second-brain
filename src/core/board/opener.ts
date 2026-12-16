@@ -34,7 +34,6 @@
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join, resolve, win32 } from "node:path";
 
-import { currentRuntime } from "../maintenance/o2b-command.ts";
 import { BOARD_OPEN_TARGET, type BoardOpenCommand } from "./machine-settings.ts";
 
 /** How long the launcher waits for the program to exit (design D11.4). */
@@ -182,10 +181,12 @@ export function openTarget(
   program: OpenerProgram,
   target: string,
   options: {
+    /** The absolute path of the runtime that runs the short launcher. */
+    readonly runtimePath: string;
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly platform?: NodeJS.Platform;
     readonly deadlineMs?: number;
-  } = {},
+  },
 ): OpenResult {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
@@ -200,7 +201,7 @@ export function openTarget(
   ];
   try {
     const run = Bun.spawnSync({
-      cmd: [currentRuntime().execPath, "-e", OPENER_LAUNCHER],
+      cmd: [options.runtimePath, "-e", OPENER_LAUNCHER],
       // The launcher runs in the root folder, where no project configuration
       // of the runtime is read; the target is an absolute path or a link.
       cwd: platform === "win32" ? resolve("\\") : "/",

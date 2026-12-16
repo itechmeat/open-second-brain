@@ -82,7 +82,7 @@ import {
 import { hookAuditDir } from "../src/core/brain/paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import {

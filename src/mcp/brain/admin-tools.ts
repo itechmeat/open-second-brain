@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { resolveSearchConfig } from "../../core/search/index.ts";
@@ -209,7 +210,7 @@ async function toolBrainMaintenance(
   const lane = buildLaneTasks({
     env: callerEnv(),
     o2bCommand,
-    dreamHost: dreamPassHost(BOARD_HOST),
+    dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
     vault: ctx.vault,
     ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
     searchConfig,

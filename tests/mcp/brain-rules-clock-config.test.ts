@@ -4,6 +4,7 @@
  * clock, and the hygiene scan counts the rules of the store its
  * configuration names, not the default one.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -61,6 +62,8 @@ test("the nightly check stamps its strike with the pass's clock", async () => {
       configPath: env.configPath,
       now: PAST,
     } as DreamOptions,
+    undefined,
+    PULSE_VIEW_OPERATIONS,
   );
   const strikes = readRuleSubjects(env.configPath)!.strikes;
   expect(strikes.map((s) => new Date(s.at).toISOString())).toEqual([PAST.toISOString()]);

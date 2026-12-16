@@ -46,7 +46,7 @@ import {
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { MY_APP_ID, namedBoardRecords } from "./fixtures/named-board.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 /**
  * The session block of `group` for `records` at `now`, through

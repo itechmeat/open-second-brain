@@ -41,6 +41,7 @@ import {
   VIEW_AUTO_PASS_INTERVAL_MS,
   VIEW_STATE_DIR,
 } from "./constants.ts";
+import { requirePulseViewOperations, type PulseViewOperations } from "../pulse/view-operations.ts";
 import { runViewPass, type ViewPassReport } from "./render.ts";
 import { resolveViewTarget } from "./target.ts";
 
@@ -60,6 +61,8 @@ export interface AutoViewOptions {
    * progress stage there.
    */
   readonly onStart?: () => void;
+  /** The pulse board's view and launch operations, supplied by host or entry code. */
+  readonly pulse: PulseViewOperations;
 }
 
 export type AutoViewResult =
@@ -102,6 +105,7 @@ function storeInUse(configPath: string | undefined): StoreHandle | null {
 
 /** One render pass for `options.trigger`; `null` when the store is not in use here. */
 export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null {
+  const pulse = requirePulseViewOperations(options.pulse, "runAutoViewPass");
   const now = options.now ?? Date.now;
   try {
     // The board's page goes when the private partition is lost, before the
@@ -145,6 +149,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       ...(target !== null ? { targetOrigin: target.origin } : {}),
       vault,
       agent,
+      pulse,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
       ...(options.now !== undefined ? { now: options.now } : {}),
       ...(budget !== undefined

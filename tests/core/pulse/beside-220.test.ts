@@ -62,7 +62,7 @@ import {
 import { boardStore } from "./fixtures/board-store.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

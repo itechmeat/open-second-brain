@@ -18,7 +18,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { answerAll, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
 import { deviceHookAuditDir } from "../../src/core/view/auto-render.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

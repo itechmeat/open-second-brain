@@ -54,7 +54,7 @@ import { readVaultInstructionFile } from "../../core/brain/vault-instruction-fil
 import { readPinnedContext } from "../../core/brain/pinned.ts";
 import { VaultUnexaminableError } from "../../core/vault-unexaminable.ts";
 import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import {
   contextReach,
   contextVault,

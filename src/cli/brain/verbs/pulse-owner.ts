@@ -48,7 +48,7 @@ import {
   type PulseOrderContext,
 } from "../../../core/pulse/project-order.ts";
 import { readSettingsRecords } from "../../../core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import type { StoreHandle } from "../../../core/store/store-open.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";

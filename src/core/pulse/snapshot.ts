@@ -1528,6 +1528,7 @@ function queueChanges(
     leftOut,
     now,
     earlier,
+    launch: options.view.launch,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
   });
 }
@@ -1594,6 +1595,7 @@ function checkQueue(
   checkPulseQueue(store, {
     now: options.now(),
     locked,
+    launch: options.view.launch,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
     ...(deadline !== undefined ? { budgetMs: remaining(deadline) } : {}),
   });

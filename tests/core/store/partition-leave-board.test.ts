@@ -6,6 +6,7 @@
  * private partition removes the page without the store"; lead brief point
  * 5).
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -273,7 +274,11 @@ describe("a lost private partition, with no store handle", () => {
         expect(res.returncode).not.toBe(0);
         expect(res.stderr).toContain("o2b store partition leave private");
       } else if (entry === "session-start") {
-        const result = runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+        const result = runAutoViewPass({
+          pulse: PULSE_VIEW_OPERATIONS,
+          trigger: "session-start",
+          configPath: e.configPath,
+        });
         expect(result?.status).toBe("error");
       } else {
         try {

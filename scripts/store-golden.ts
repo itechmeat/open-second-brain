@@ -22,6 +22,7 @@
  *   bun run scripts/store-golden.ts --check  # compare only, exit 1 on a difference
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { forgetDreamOwnerCheck } from "../src/core/brain/dream-trigger/forget.ts";
 import { setSystemTime } from "bun:test";
 import { createHash } from "node:crypto";
@@ -342,6 +343,7 @@ async function scenario(
   const viewStatuses: string[] = [];
   for (const expected of ["waiting-for-claim", "rendered"] as const) {
     const report = runViewPass(store, {
+      pulse: PULSE_VIEW_OPERATIONS,
       target: places.view,
       vault,
       agent: GOLDEN_AGENT,

@@ -19,7 +19,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pulseRead, pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { PULSE_VIEW_OPERATIONS, renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../../helpers/hook-linger.ts";
 import { homeEnv } from "../../helpers/platform.ts";

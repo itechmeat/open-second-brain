@@ -371,7 +371,7 @@ function openAnswer(
     },
     context,
     store,
-    context.boardHost.view,
+    context.boardHost,
   );
   return {
     action: request.action,

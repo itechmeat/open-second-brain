@@ -47,7 +47,7 @@ import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import { putRecords } from "./fixtures/machines.ts";
 import { answerRec, itemRec, linesRec, ref, slotRec } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

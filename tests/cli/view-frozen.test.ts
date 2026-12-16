@@ -5,6 +5,7 @@
  * `--json`) instead of failing with an unhandled error. The page keeps the
  * edit and no version is recorded as read.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -63,7 +64,13 @@ function bed(rules: number): Bed {
     });
   }
   claimViewWriter(store(), { agent: "t" });
-  const pass = () => void runViewPass(store(), { target: view, vault: e.vault, agent: "t" });
+  const pass = () =>
+    void runViewPass(store(), {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: view,
+      vault: e.vault,
+      agent: "t",
+    });
   pass();
   pass();
   return { env: e, view, store, pass };

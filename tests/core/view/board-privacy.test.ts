@@ -7,6 +7,7 @@
  * The pages never hold a card: a marker in every card's title, note and
  * project reaches no file under the vault, with the family on and off.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -112,7 +113,13 @@ function machine(prefix: string): Machine {
     clock: NOW.getTime() - 60_000,
     pass: () => {
       m.clock += 1000;
-      return runViewPass(store, { target: view, vault: e.vault, agent: "t", now: () => m.clock });
+      return runViewPass(store, {
+        pulse: PULSE_VIEW_OPERATIONS,
+        target: view,
+        vault: e.vault,
+        agent: "t",
+        now: () => m.clock,
+      });
     },
     family: () => {
       const out = new Map<string, string>();
@@ -209,7 +216,14 @@ describe("15.4 the pages never hold a card", () => {
     const view = join(e.vault, VIEW_DEFAULT_DIR);
     let clock = NOW.getTime() - 60_000;
     const now = () => (clock += 1000);
-    const pass = () => runViewPass(store, { target: view, vault: e.vault, agent: "t", now });
+    const pass = () =>
+      runViewPass(store, {
+        pulse: PULSE_VIEW_OPERATIONS,
+        target: view,
+        vault: e.vault,
+        agent: "t",
+        now,
+      });
     claimViewWriter(store, { agent: "t", now });
     pass();
     pass();
