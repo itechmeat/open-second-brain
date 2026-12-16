@@ -1195,6 +1195,7 @@ var init_view_target = __esm(() => {
   init_fs();
   init_fs();
   init_config_values();
+  init_config_file();
   VIEW_TARGET_OFF_VALUES = Object.freeze(["none", "off"]);
   ViewTargetError = class ViewTargetError extends Error {
     target;
@@ -3677,7 +3678,7 @@ function resolveViewTarget(storeRoot, configPath, vault = null) {
   const path = configPath ?? defaultConfigPath();
   return resolveViewTargetFrom({
     platform: process.platform,
-    home: homedir(),
+    home: homedir2(),
     env: process.env,
     config: discoverConfig(path).data,
     configPath: path
@@ -3687,7 +3688,7 @@ function configuredViewTargetDir(configPath) {
   const path = configPath ?? defaultConfigPath();
   return configuredViewTarget({
     platform: process.platform,
-    home: homedir(),
+    home: homedir2(),
     env: process.env,
     config: discoverConfig(path).data,
     configPath: path
