@@ -24,7 +24,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import type { RepairFixture } from "./fixtures/types.ts";
-import { records, repairRecords, repairsOn } from "./helpers.ts";
+import { records, repairLauncher, repairRecords, repairsOn } from "./helpers.ts";
 
 const FIXTURES: Record<string, RepairFixture> = {
   "leaked-test-samples": (await import("./fixtures/leaked-test-samples.ts")).fixture,
@@ -68,7 +68,9 @@ describe("an install updated from a release without content repairs", () => {
       }
 
       const spawns: string[][] = [];
-      expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("spawned");
+      expect(repairsAtStart({ launcher: repairLauncher((argv) => spawns.push([...argv])) })).toBe(
+        "spawned",
+      );
       expect(spawns).toHaveLength(1);
       const worker = runRepairWorker({ render: () => {}, budgetMs: 60_000 });
       expect(worker.status).toBe("ran");
@@ -94,7 +96,9 @@ describe("an install updated from a release without content repairs", () => {
         ),
       ).toBe(true);
       // And the next start is idle.
-      expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("idle");
+      expect(repairsAtStart({ launcher: repairLauncher((argv) => spawns.push([...argv])) })).toBe(
+        "idle",
+      );
     });
   }
 });

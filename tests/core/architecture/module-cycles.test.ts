@@ -173,7 +173,6 @@ const ORDER: ReadonlyArray<Row> = [
   "core/dream",
   "core/topics",
   "core/commitments",
-  "core/board",
   "core/pulse",
   "core/view",
   "core/surface",
@@ -209,6 +208,9 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/commitments",
   "core/pulse",
   "core/surface",
+  "core/upkeep",
+  "core/repairs",
+  "core/delivery",
   "core/store-migration",
   "core/dream",
 ];

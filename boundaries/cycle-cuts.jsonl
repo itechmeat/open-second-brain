@@ -4,7 +4,6 @@
 {"level":"module","set":"all","from":"src/core/board/dream-reads.ts","to":"src/core/runtime/host-facts.ts"}
 {"level":"module","set":"all","from":"src/core/brain/gaps/gap-loop.ts","to":"src/core/brain/recall-inject.ts"}
 {"level":"module","set":"all","from":"src/core/brain/gaps/gap-recall.ts","to":"src/core/brain/recall-inject.ts"}
-{"level":"module","set":"all","from":"src/core/brain/handoff.ts","to":"src/core/brain/sessions/types.ts"}
 {"level":"module","set":"all","from":"src/core/pulse/watch-unit.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"all","from":"src/core/search/indexer.ts","to":"src/core/brain/maintenance/journal.ts"}
 {"level":"module","set":"all","from":"src/core/search/types.ts","to":"src/core/brain/maintenance/journal.ts"}
@@ -35,12 +34,10 @@
 {"level":"module","set":"value","from":"src/core/brain/active.ts","to":"src/core/brain/compiled-digest-path.ts"}
 {"level":"module","set":"value","from":"src/core/brain/active.ts","to":"src/core/brain/provenance/trust-order.ts"}
 {"level":"module","set":"value","from":"src/core/brain/active.ts","to":"src/core/search/correction-coupling.ts"}
-{"level":"module","set":"value","from":"src/core/brain/anticipatory-cache.ts","to":"src/core/brain/session-recall.ts"}
 {"level":"module","set":"value","from":"src/core/brain/anticipatory-cache.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/apply-evidence.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/capture-boundary.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/compiled-digest-path.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/brain/dead-letter-recovery.ts","to":"src/core/brain/session-recall.ts"}
 {"level":"module","set":"value","from":"src/core/brain/decisions/open-store.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/decisions/recall.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/decisions/receipts.ts","to":"src/core/config.ts"}
@@ -96,8 +93,6 @@
 {"level":"module","set":"value","from":"src/core/brain/extract-signals.ts","to":"src/core/brain/session-recall.ts"}
 {"level":"module","set":"value","from":"src/core/brain/gaps/gap-loop.ts","to":"src/core/brain/render/activity-line.ts"}
 {"level":"module","set":"value","from":"src/core/brain/gates/durability.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/brain/handoff.ts","to":"src/core/brain/session-scope.ts"}
-{"level":"module","set":"value","from":"src/core/brain/health-baseline.ts","to":"src/core/brain/health/iso-time.ts"}
 {"level":"module","set":"value","from":"src/core/brain/idempotency-ledger.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/ingest/table-note.ts","to":"src/core/search/chunker.ts"}
 {"level":"module","set":"value","from":"src/core/brain/init-store.ts","to":"src/core/config.ts"}
@@ -120,7 +115,6 @@
 {"level":"module","set":"value","from":"src/core/brain/pack-stamp.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/pack-stamp.ts","to":"src/core/search/index.ts"}
 {"level":"module","set":"value","from":"src/core/brain/pack-stamp.ts","to":"src/core/search/store.ts"}
-{"level":"module","set":"value","from":"src/core/brain/page-lint.ts","to":"src/core/brain/temporal/citations.ts"}
 {"level":"module","set":"value","from":"src/core/brain/paths.ts","to":"src/core/brain/ledger-shards.ts"}
 {"level":"module","set":"value","from":"src/core/brain/paths.ts","to":"src/core/state/machine-state.ts"}
 {"level":"module","set":"value","from":"src/core/brain/pinned.ts","to":"src/core/platform-dirs.ts"}
@@ -168,7 +162,6 @@
 {"level":"module","set":"value","from":"src/core/repairs/requirements.ts","to":"src/core/install/semver.ts"}
 {"level":"module","set":"value","from":"src/core/repairs/start.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/repairs/start.ts","to":"src/core/install/semver.ts"}
-{"level":"module","set":"value","from":"src/core/repairs/start.ts","to":"src/core/maintenance/o2b-command.ts"}
 {"level":"module","set":"value","from":"src/core/search/brain-store/catch-up.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/search/brain-store/location.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/search/brain-store/location.ts","to":"src/core/platform-dirs.ts"}

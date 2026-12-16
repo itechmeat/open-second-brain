@@ -714,7 +714,14 @@
       "hypothesis": false,
       "units": ["core/repairs"],
       "groups": [],
-      "allow": ["core/fs", "core/paths", "core/rules", "core/store-engine", "core/topics"]
+      "allow": [
+        "core/fs",
+        "core/paths",
+        "core/rules",
+        "core/store-engine",
+        "core/store-migration",
+        "core/topics"
+      ]
     },
     {
       "name": "core/delivery",

@@ -55,7 +55,7 @@ export {
   SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
 } from "./session-adapter.ts";
-export type { SessionAdapterId } from "./session-adapter.ts";
+export type { SessionAdapterId, SessionToolCall, SessionTurn } from "./session-adapter.ts";
 export {
   SKILL_BENCHMARKS_DIR,
   SKILL_BENCHMARKS_ROOT_REL,

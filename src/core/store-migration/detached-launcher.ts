@@ -7,7 +7,8 @@
 
 /** Options of one detached spawn that the callers of this port set. */
 export interface DetachedLaunchOptions {
-  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The child's environment; absent keeps the host's live environment. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
   /** A file the child's error output goes to, truncated first. */
   readonly stderrLog?: string;
   /** Append to `stderrLog` instead of truncating it. */

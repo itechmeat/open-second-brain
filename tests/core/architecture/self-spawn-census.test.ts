@@ -38,9 +38,7 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
   "src/core/maintenance/detached-launcher.ts":
     "the detached launch port of the dream worker (`o2b dream run --claim <token>`) and of the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`)",
   "src/core/maintenance/ensure-current.ts":
-    "the automatic store migration worker, the self-heal upgrade and the self-heal reindex",
-  "src/core/repairs/start.ts":
-    "the content repair worker (`o2b brain repair run --worker`), started by a session or server start whose repair fingerprint changed",
+    "the automatic store migration worker, the self-heal upgrade, the self-heal reindex and the content repair worker (`o2b brain repair run --worker`)",
   "src/core/search/freshen.ts": "freshen on read (a background incremental index run)",
   "hooks/session-capture.ts":
     "the deferred session capture worker and the anticipatory refresh worker (`--anticipate`)",

@@ -18,7 +18,7 @@ import {
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { repairsOn } from "./helpers.ts";
+import { repairLauncher, repairsOn } from "./helpers.ts";
 
 let ts: TestStore;
 let store: StoreHandle;
@@ -85,9 +85,9 @@ test("the release line counts only the repairs that change a page", () => {
 test("a run of one rule leaves the next start idle", async () => {
   runRepairWorker({ render: () => {} });
   let spawned = 0;
-  expect(repairsAtStart({ startWorker: () => (spawned += 1) })).toBe("idle");
+  expect(repairsAtStart({ launcher: repairLauncher(() => (spawned += 1)) })).toBe("idle");
   const run = await runCli(["brain", "repair", "run", "--rule", REPAIR_RULES[0]!.id, "--json"]);
   expect(run.returncode).toBe(0);
-  expect(repairsAtStart({ startWorker: () => (spawned += 1) })).toBe("idle");
+  expect(repairsAtStart({ launcher: repairLauncher(() => (spawned += 1)) })).toBe("idle");
   expect(spawned).toBe(0);
 });

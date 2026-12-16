@@ -53,6 +53,7 @@ interface Inventory {
  * view target environment name and the device-local hook audit folder to
  * `core/paths`. The third part adds the path containment facts to `core/fs`
  * and the explicit view target and host input contracts to `core/paths`.
+ * The fourth part adds the source-citation parser to `core/text`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -114,7 +115,9 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "CLAUDE_CODE_SESSION_ENV",
       "fencedLineMask",
       "nearestName",
+      "normalizeCitationName",
       "normalizeForDedup",
+      "parseCitations",
       "ISO_DATE_ONLY_RE",
       "isValidIsoInstant",
       "parseIsoUtc",
@@ -146,7 +149,13 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "stripCode",
       "writerSessionKey",
     ],
-    types: ["FrontmatterMap", "FrontmatterValue"],
+    types: [
+      "CitationMarker",
+      "CitationParseResult",
+      "FrontmatterMap",
+      "FrontmatterValue",
+      "MalformedCitation",
+    ],
   },
   "core/integrity": {
     values: [
@@ -355,6 +364,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "ResolveNotePathOptions",
       "ScopedRuleAxis",
       "SessionAdapterId",
+      "SessionToolCall",
+      "SessionTurn",
       "InstallTargetId",
       "PluginHostId",
       "SetupHostId",

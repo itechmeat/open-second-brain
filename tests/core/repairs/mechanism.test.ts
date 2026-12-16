@@ -37,7 +37,12 @@ import {
   StoreRequirementError,
 } from "../../../src/core/repairs/requirements.ts";
 import { runRepairs, RepairContractError } from "../../../src/core/repairs/runner.ts";
-import { repairsAtStart, runRepairWorker } from "../../../src/core/repairs/start.ts";
+import {
+  repairsAtStart,
+  runRepairWorker,
+  type StartOptions,
+} from "../../../src/core/repairs/start.ts";
+import { DetachedLauncherMissingError } from "../../../src/core/store-migration/detached-launcher.ts";
 import {
   REPAIR_COSTS,
   REPAIR_KINDS,
@@ -49,7 +54,7 @@ import { appendRecords } from "../../../src/core/store/appender.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { fixture as leakFixture } from "./fixtures/leaked-test-samples.ts";
-import { append, records, repairsOn } from "./helpers.ts";
+import { append, records, repairLauncher, repairsOn } from "./helpers.ts";
 
 describe("the registry", () => {
   test("every rule declares every field, with an immutable unique id", () => {
@@ -188,12 +193,16 @@ describe("the runner", () => {
 });
 
 describe("the start check and the worker", () => {
+  test("a start without its host launcher refuses by name before any read or effect", () => {
+    expect(() => repairsAtStart({} as StartOptions)).toThrow(DetachedLauncherMissingError);
+  });
+
   test("a start with every repair off by the environment runs no rule and starts no worker", () => {
     process.env[REPAIRS_OFF_ENV] = "all";
     let spawned = false;
     mkdirSync(store.deviceStateDir, { recursive: true });
     writeFileSync(join(store.deviceStateDir, "decide-asked.json"), "{}\n");
-    expect(repairsAtStart({ startWorker: () => (spawned = true) })).toBe("all-off");
+    expect(repairsAtStart({ launcher: repairLauncher(() => (spawned = true)) })).toBe("all-off");
     expect(spawned).toBe(false);
     // The instant rule did not run, nothing was journalled or fingerprinted;
     // only the store requirements' file is kept (a gate, not a repair).
@@ -206,7 +215,9 @@ describe("the start check and the worker", () => {
     leakFixture.seed(store);
     writeFileSync(join(store.deviceStateDir, "decide-asked.json"), "{}\n");
     const spawns: string[][] = [];
-    expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("spawned");
+    expect(repairsAtStart({ launcher: repairLauncher((argv) => spawns.push([...argv])) })).toBe(
+      "spawned",
+    );
     expect(spawns[0]).toContain("--worker");
     // The instant rule ran in place.
     expect(existsSync(join(store.deviceStateDir, "decide-asked.json"))).toBe(false);
@@ -218,14 +229,16 @@ describe("the start check and the worker", () => {
         (r) => r.kind === DEVICE_RELEASE_KIND && r.body["version"] === OPEN_SECOND_BRAIN_VERSION,
       ),
     ).toBe(true);
-    expect(repairsAtStart({ startWorker: (argv) => spawns.push([...argv]) })).toBe("idle");
+    expect(repairsAtStart({ launcher: repairLauncher((argv) => spawns.push([...argv])) })).toBe(
+      "idle",
+    );
     expect(spawns).toHaveLength(1);
     // Nothing changed, but a rule's verdict changes with time alone (a
     // topic's quiet period passes): a day after the pass, a start looks again.
     expect(
       repairsAtStart({
         now: () => Date.now() + 86_400_000,
-        startWorker: (argv) => spawns.push([...argv]),
+        launcher: repairLauncher((argv) => spawns.push([...argv])),
       }),
     ).not.toBe("idle");
   });

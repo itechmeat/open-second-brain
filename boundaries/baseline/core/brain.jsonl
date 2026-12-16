@@ -28,7 +28,6 @@
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/core/brain/freshness.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/brain/generation-reports.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/brain/handoff.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/core/brain/idempotency-ledger.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/brain/log-chain.ts","target":"src/core/integrity/degradation.ts"}

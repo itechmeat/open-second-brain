@@ -10,7 +10,7 @@
  *
  * Detection and storage are untouched - the watermark only changes what
  * the reconcile surface shows. Parsing/validation of the instant lives in
- * `health/iso-time.ts`, the single source shared with the detectors.
+ * `core/text/iso-time.ts`, the single source shared with the detectors.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import { withFileLock } from "../reliability/lock.ts";
 import { brainConfigPath } from "./paths.ts";
 import { loadBrainConfig, resolveHealth } from "./policy.ts";
-import { isValidIsoInstant } from "./health/iso-time.ts";
+import { isValidIsoInstant } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { brainSettingsFromStore } from "./policy/load.ts";
 import { setBrainSetting, unsetBrainSetting } from "./policy/settings-write.ts";

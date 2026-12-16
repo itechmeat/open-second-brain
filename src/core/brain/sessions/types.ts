@@ -52,56 +52,8 @@ export {
   SESSION_ADAPTER_IDS,
   SESSION_FILE_EXTENSION,
 } from "../../paths/index.ts";
-export type { SessionAdapterId } from "../../paths/index.ts";
-
-export interface SessionToolCall {
-  /** Tool name as emitted by the runtime, e.g. `brain_feedback`. */
-  readonly name: string;
-  /** Tool input as the runtime serialised it. Validated downstream. */
-  readonly input: Record<string, unknown>;
-  /** Optional tool-use id for tool_result correlation. */
-  readonly id?: string;
-}
-
-export interface SessionTurn {
-  /** Adapter-specific stable id (UUID / sequence / synthetic). */
-  readonly turnId: string;
-  /** ISO-8601 UTC. Adapters synthesize from epoch if the field is absent. */
-  readonly timestamp: string;
-  readonly role: "user" | "assistant" | "system" | "tool" | "meta";
-  /** Flat-text view of the turn's content blocks; undefined for meta. */
-  readonly text?: string;
-  /** Tool-use blocks emitted by the agent in this turn. */
-  readonly toolCalls?: ReadonlyArray<SessionToolCall>;
-  /**
-   * Host-assigned id of the DELEGATED agent that wrote this turn.
-   *
-   * A sub-agent's transcript reuses its parent's session id, so the id is
-   * the only thing distinguishing the two; present only where the runtime
-   * records one, absent everywhere else so a flat transcript keeps the
-   * pre-delegation shape exactly.
-   */
-  readonly agentId?: string;
-  /**
-   * True when the runtime marked this turn as a delegated sidechain turn.
-   *
-   * Only `true` is carried - an absent or false flag emits no key, for the
-   * same reason the id does: an ordinary turn must stay byte-identical to
-   * what it was before the boundary was readable.
-   */
-  readonly sidechain?: boolean;
-  /**
-   * True when the runtime marked this turn's text as written by the host
-   * or a model into the user's role (a slash command's expansion, a
-   * skill's body, a compaction summary, an environment envelope), not
-   * typed by the person.
-   *
-   * Only `true` is carried, as for {@link sidechain}: an ordinary turn
-   * emits no key and keeps its shape. Set only where the format marks such
-   * a line; text a host places inside a typed turn is not told apart.
-   */
-  readonly inserted?: true;
-}
+export type { SessionAdapterId, SessionToolCall, SessionTurn } from "../../paths/index.ts";
+import type { SessionTurn } from "../../paths/index.ts";
 
 export interface SessionAdapter {
   /**

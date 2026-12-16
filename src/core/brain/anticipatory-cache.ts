@@ -33,7 +33,7 @@ import { resolveOwnerScopeDelivery } from "./preferences-collect.ts";
 import { resolveSessionLineage } from "./lineage/resolve.ts";
 import { BRAIN_ANTICIPATORY_REL } from "./path-constants.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-import { searchSessionRecall, type SessionRecallHit } from "./session-recall.ts";
+import { searchSessionRecall, type SessionRecallHit } from "./hygiene/session-recall-search.ts";
 import { loadBrainConfig } from "./policy.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
