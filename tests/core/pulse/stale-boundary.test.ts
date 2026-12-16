@@ -28,7 +28,7 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { moveRec } from "./fixtures/burst-board.ts";
 import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { MINUTE, T0, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const HOUR = 60 * MINUTE;

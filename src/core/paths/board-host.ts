@@ -43,6 +43,8 @@ export interface SessionHost {
 export interface BoardHost {
   readonly sessions: SessionHost;
   readonly view: ViewTargetHost;
+  /** The absolute path of the runtime that runs this process, for the board's opener. */
+  readonly runtimePath: string;
 }
 
 /** Raised before any read or write when a board operation got no host record. */

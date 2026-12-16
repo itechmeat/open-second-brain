@@ -27,7 +27,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { snapshotOfRecords } from "./fixtures/board-store.ts";
 import { at, DAY, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 let store: TestStore;

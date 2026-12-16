@@ -6,6 +6,7 @@
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../core/brain/dream.ts";
@@ -229,7 +230,7 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
-          healEnrichment: dreamPassHost(BOARD_HOST).healEnrichment,
+          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
           ...(onProgress ? { onProgress } : {}),
@@ -263,7 +264,7 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
-      host: dreamPassHost(BOARD_HOST),
+      host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       now,
       platformDirsEnv: processDirsEnv(),
       safeguard: toolSafeguard(ctx, OPERATION.dream),
@@ -395,7 +396,7 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -479,7 +480,7 @@ export async function toolBrainDream(
           ...(onProgress ? { onProgress } : {}),
           ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
         },
-        dreamPassHost(BOARD_HOST),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       );
     } catch (exc) {
       outcome({ threw: exc });

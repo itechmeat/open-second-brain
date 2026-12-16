@@ -23,6 +23,7 @@
  * failed or found a verification gap, 2 for a usage error.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import { describeIndexEstimate } from "../../../core/search/index-estimate.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/permissions/document.ts";
 import {
@@ -524,7 +525,11 @@ function workerLogLine(text: string): void {
 function afterSwitch(vault: string, configPath: string, log: (line: string) => void): void {
   const view = (): void => {
     try {
-      const result = runAutoViewPass({ trigger: "worker", configPath });
+      const result = runAutoViewPass({
+        pulse: PULSE_VIEW_OPERATIONS,
+        trigger: "worker",
+        configPath,
+      });
       if (result !== null) log(`the human view: ${describeAutoView(result)}`);
     } catch (err) {
       log(`the human view could not be rendered: ${String(err)}`);

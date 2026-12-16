@@ -40,7 +40,7 @@ import {
   sentenceTerminalsBeyondAscii,
   wordsOutsideLatin,
 } from "../../helpers/unicode-samples.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 /**
  * Sample texts an owner or an agent writes, built from Unicode properties:

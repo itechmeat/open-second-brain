@@ -24,6 +24,7 @@
  * declined, not attempted and broken.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import "../../../core/board/dream-operations.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../../core/brain/dream.ts";
@@ -342,7 +343,7 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
-        healEnrichment: dreamPassHost(BOARD_HOST).healEnrichment,
+        healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).healEnrichment,
         safeguard: guard(),
         ...(config !== undefined ? { configPath: config } : {}),
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
@@ -430,7 +431,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "validate" || action === "apply") {
       const runId = positional[1]!;
       const stageOpts = {
-        host: dreamPassHost(BOARD_HOST),
+        host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         ...configOpt,
@@ -582,7 +583,7 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        dreamPassHost(BOARD_HOST),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -691,7 +692,7 @@ async function brainDream(argv: string[]): Promise<number> {
           ...(gates !== null ? { gates } : {}),
           ...(config !== undefined ? { configPath: config } : {}),
         },
-        dreamPassHost(BOARD_HOST),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       );
     } catch (exc) {
       outcome({ threw: exc });

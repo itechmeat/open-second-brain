@@ -49,7 +49,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
 import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import { on } from "./fixtures/store-on.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

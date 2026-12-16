@@ -61,7 +61,7 @@ import {
 } from "../../../src/core/pulse/outdated-marks.ts";
 import type { PulseWebBoard } from "../../../src/core/pulse/web-page.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

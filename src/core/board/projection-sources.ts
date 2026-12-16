@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listObligations, obligationStemRel } from "../brain/obligations.ts";
-import { laneTarget, quarantinedTargets } from "../repairs/records.ts";
+import { laneTarget, quarantinedTargets } from "../store/repair-records.ts";
 import { laneStoreFold } from "../store/lane-fold-cache.ts";
 import { obligationsDir, pledgesDir } from "../brain/paths.ts";
 import { listPledges, pledgeRel } from "../brain/pledges.ts";

@@ -5,13 +5,40 @@
  */
 
 import * as command from "./o2b-command.ts";
+import type {
+  PulseLaunchOperations,
+  PulseLaunchOptions,
+  PulseSpawned,
+} from "../pulse/view-operations.ts";
 import type { DetachedCommandLauncher } from "../store-migration/detached-launcher.ts";
 
-export function hostDetachedLauncher(): DetachedCommandLauncher {
+/** One host launch port over `o2b-command.ts`. */
+function launchPort(): {
+  readonly command: () => ReadonlyArray<string>;
+  readonly spawnDetached: (
+    argv: ReadonlyArray<string>,
+    options: PulseLaunchOptions,
+  ) => PulseSpawned;
+} {
   return {
     command: () => command.o2bCommand(),
+    spawnDetached: (argv, options) => command.spawnSelfDetached(argv, options),
+  };
+}
+
+export function hostDetachedLauncher(): DetachedCommandLauncher {
+  const port = launchPort();
+  return {
+    command: () => port.command(),
     spawn: (argv, options) => {
-      command.spawnSelfDetached(argv, options);
+      port.spawnDetached(argv, options);
     },
   };
 }
+
+/** The host launch operations of the pulse board's change command and watch service. */
+export const HOST_PULSE_LAUNCH: PulseLaunchOperations = Object.freeze({
+  o2bCommand: () => launchPort().command(),
+  spawnSelfDetached: (argv: ReadonlyArray<string>, options: PulseLaunchOptions) =>
+    launchPort().spawnDetached(argv, options),
+});

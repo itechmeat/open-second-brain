@@ -39,7 +39,7 @@ import {
   settleForeignItem,
 } from "./fixtures/foreign-item.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 let board: BoardStore;
 let savedRole: string | undefined;

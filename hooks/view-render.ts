@@ -15,6 +15,7 @@
  * store is open), and every path exits 0.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/brain/paths.ts";
 import { resolveVault } from "../src/core/config.ts";
@@ -75,6 +76,7 @@ async function main(): Promise<void> {
       // the payload carries nothing this hook needs
     }
     const result = runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       budgetMs: Math.floor(ceilingMs / 2),
     });

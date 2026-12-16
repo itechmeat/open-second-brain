@@ -10,7 +10,7 @@ import { existsSync, writeFileSync } from "node:fs";
 
 import { pulseWrite } from "../../../../src/core/pulse/handler.ts";
 import { withChangeText } from "./change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 
 const [count, label, ready, go] = process.argv.slice(2) as [string, string, string, string];
 writeFileSync(ready, "ready\n");

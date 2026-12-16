@@ -701,6 +701,7 @@
         "core/graph",
         "core/integrity",
         "core/paths",
+        "core/pulse",
         "core/rules",
         "core/search",
         "core/snapshots",
@@ -897,12 +898,14 @@
         "core/integrity",
         "core/machine",
         "core/paths",
+        "core/pulse",
         "core/repairs",
         "core/search",
         "core/snapshots",
         "core/store-engine",
         "core/store-migration",
-        "core/text"
+        "core/text",
+        "core/view"
       ]
     },
     {
@@ -987,10 +990,10 @@
         "core/graph",
         "core/install",
         "core/machine",
+        "core/maintenance",
         "core/paths",
         "core/pulse",
-        "core/rules",
-        "core/view"
+        "core/rules"
       ]
     },
     {

@@ -52,7 +52,7 @@ import { putRecords } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem } from "./fixtures/records.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 setDefaultTimeout(60_000);
 

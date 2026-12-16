@@ -20,6 +20,7 @@
  * worker by itself (`run --worker`); a person never needs to.
  */
 
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 import { repairsOff } from "../../../core/repairs/kill-switch.ts";
 import { readBackoffs, readJournal } from "../../../core/repairs/local-state.ts";
@@ -144,7 +145,12 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
-          render: () => void runAutoViewPass({ trigger: "worker", configPath: config }),
+          render: () =>
+            void runAutoViewPass({
+              pulse: PULSE_VIEW_OPERATIONS,
+              trigger: "worker",
+              configPath: config,
+            }),
         });
         return 0;
       }
@@ -166,7 +172,12 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         vault: resolveVault(config),
         costs: ["instant", "background", "agent"],
         ...(rule !== undefined ? { only: rule } : {}),
-        render: () => void runAutoViewPass({ trigger: "worker", configPath: config }),
+        render: () =>
+          void runAutoViewPass({
+            pulse: PULSE_VIEW_OPERATIONS,
+            trigger: "worker",
+            configPath: config,
+          }),
       });
       if (worker.status !== "ran" || worker.report === undefined) {
         return fail(

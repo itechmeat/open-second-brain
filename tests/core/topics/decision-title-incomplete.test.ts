@@ -8,6 +8,7 @@
  * decisions are incomplete), the held listing (which names the shard), and
  * the planner's text. The surface falls back to what the event says.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -196,7 +197,12 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
   test("the view names no title on its decisions, history and topic pages", () => {
     const { a } = machine(loss);
     const view = join(fleet!.parent, "view");
-    const report = runViewPass(a.store(), { target: view, vault: a.vault, agent: "t" });
+    const report = runViewPass(a.store(), {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: view,
+      vault: a.vault,
+      agent: "t",
+    });
     // A shard read only in part stops the render; a pending blob does not.
     if (loss === "unreadable") {
       expect(report.status).toBe("incomplete-read");

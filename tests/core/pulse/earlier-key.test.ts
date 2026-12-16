@@ -27,7 +27,7 @@ import { MCPServer } from "../../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 let env: StoreEnv;
 beforeEach(() => {

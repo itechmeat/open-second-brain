@@ -37,118 +37,62 @@
 
 import { VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
-import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import type { CheckResult } from "../types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import { tryCreateLockFile } from "../fs-lock.ts";
 import {
+  describeSelfHealUpgradeFailure,
   describeSelfHealUpgradeLock,
   lockRecordText,
   parseLockRecord,
+  readSelfHealUpgradeFailure,
   readSelfHealUpgradeLock,
   SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
   SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
   SELF_HEAL_UPGRADE_LOCK_FILE,
   SELF_HEAL_UPGRADE_LOCK_STALE_MS,
+  SELF_HEAL_UPGRADE_MARKER_FILE,
   SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
+  SELF_HEAL_UPGRADE_NEXT_COMMAND,
   SELF_HEAL_UPGRADE_OUTCOME,
-  printable,
   selfHealUpgradeCooldownMs,
   selfHealUpgradeLockPath,
+  type SelfHealUpgradeFailure,
   type SelfHealUpgradeLockHolder,
   type SelfHealUpgradeLockRecord,
   type SelfHealUpgradeOutcome,
 } from "../store-migration/upgrade-state.ts";
 
 export {
+  describeSelfHealUpgradeFailure,
   describeSelfHealUpgradeLock,
+  readSelfHealUpgradeFailure,
   readSelfHealUpgradeLock,
   SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
   SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
   SELF_HEAL_UPGRADE_LOCK_FILE,
   SELF_HEAL_UPGRADE_LOCK_STALE_MS,
+  SELF_HEAL_UPGRADE_MARKER_FILE,
   SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
+  SELF_HEAL_UPGRADE_NEXT_COMMAND,
   SELF_HEAL_UPGRADE_OUTCOME,
   selfHealUpgradeCooldownMs,
   selfHealUpgradeLockPath,
+  type SelfHealUpgradeFailure,
   type SelfHealUpgradeLockHolder,
   type SelfHealUpgradeLockRecord,
   type SelfHealUpgradeOutcome,
 };
 
-/** Marker file name inside the per-device `.open-second-brain/` directory. */
-export const SELF_HEAL_UPGRADE_MARKER_FILE = "self-heal-upgrade.json";
-
-/** The command that shows the pending item and this record. */
-export const SELF_HEAL_UPGRADE_NEXT_COMMAND = "o2b brain upgrade --dry-run";
-
-/** One recorded failure of the automatic upgrade. */
-export interface SelfHealUpgradeFailure {
-  /** ISO-8601 instant of the last failed attempt. */
-  readonly failedAt: string;
-  /** The failure, as the upgrade reported it. */
-  readonly error: string;
-  /** Attempts in a row that failed, this one included. At least 1. */
-  readonly consecutiveFailures: number;
-  /** Vault-relative paths the failed attempt was going to rewrite. */
-  readonly pending: ReadonlyArray<string>;
-  /** ISO-8601 instant from which an automatic attempt is due again. */
-  readonly retryAfter: string;
-}
-
+/** Marker path for `vault`'s automatic upgrade failure. */
 export function selfHealUpgradeMarkerPath(vault: string): string {
   return machineStatePath(vault, DERIVED_STORE_DIR, SELF_HEAL_UPGRADE_MARKER_FILE);
-}
-
-/**
- * The recorded failure, or null when none is recorded.
- *
- * A marker that exists and cannot be read or parsed is reported as a
- * failure of its own rather than as "none": it was written because an
- * upgrade failed, and reading it back as healthy is the silence this
- * module exists to end. Its `retryAfter` is the epoch, so it never blocks
- * a retry either.
- */
-export function readSelfHealUpgradeFailure(vault: string): SelfHealUpgradeFailure | null {
-  const path = selfHealUpgradeMarkerPath(vault);
-  if (!existsSync(path)) return null;
-  try {
-    const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
-    if (typeof raw !== "object" || raw === null) throw new Error("not a JSON object");
-    const r = raw as Record<string, unknown>;
-    if (typeof r["failed_at"] !== "string" || typeof r["error"] !== "string") {
-      throw new Error("missing failed_at or error");
-    }
-    const consecutive =
-      typeof r["consecutive_failures"] === "number" && r["consecutive_failures"] >= 1
-        ? Math.floor(r["consecutive_failures"])
-        : 1;
-    const pending = Array.isArray(r["pending"])
-      ? r["pending"].filter((p): p is string => typeof p === "string")
-      : [];
-    const retryAfter =
-      typeof r["retry_after"] === "string" ? r["retry_after"] : new Date(0).toISOString();
-    return Object.freeze({
-      failedAt: r["failed_at"],
-      error: r["error"],
-      consecutiveFailures: consecutive,
-      pending: Object.freeze(pending),
-      retryAfter,
-    });
-  } catch (err) {
-    return Object.freeze({
-      failedAt: new Date(0).toISOString(),
-      error: `unreadable failure marker (${(err as Error).message ?? String(err)})`,
-      consecutiveFailures: 1,
-      pending: Object.freeze([]),
-      retryAfter: new Date(0).toISOString(),
-    });
-  }
 }
 
 /**
@@ -214,18 +158,6 @@ export function clearSelfHealUpgradeFailure(vault: string): void {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
-}
-
-/** One-line operator description of a recorded failure. */
-export function describeSelfHealUpgradeFailure(failure: SelfHealUpgradeFailure): string {
-  const pending =
-    failure.pending.length > 0 ? ` (pending: ${printable(failure.pending.join(", "))})` : "";
-  return (
-    `the automatic Brain upgrade failed at ${printable(failure.failedAt)}${pending}: ` +
-    `${printable(failure.error)}; ` +
-    `${failure.consecutiveFailures} consecutive failure(s), next automatic attempt after ` +
-    `${printable(failure.retryAfter)}`
-  );
 }
 
 /** Name of the `o2b doctor` check that reports a recorded failure. */

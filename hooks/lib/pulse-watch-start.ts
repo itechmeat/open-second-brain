@@ -112,7 +112,9 @@ export function startPulseWatchAtSessionStart(
     // Loaded only now: the service's modules are needed once per start, not on every session.
     const watch = require("../../src/core/pulse/watch.ts") as WatchModule;
     try {
-      const pid = watch.spawnPulseWatch(store, configPath);
+      const { HOST_PULSE_LAUNCH } =
+        require("../../src/core/maintenance/detached-launcher.ts") as typeof import("../../src/core/maintenance/detached-launcher.ts");
+      const pid = watch.spawnPulseWatch(store, configPath, HOST_PULSE_LAUNCH);
       watch.appendPulseWatchLog(
         store,
         `session start: started the watch service (pid ${pid})`,

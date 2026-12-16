@@ -1563,6 +1563,7 @@ src/core/maintenance/dependency-tree.ts
 src/core/maintenance/detached-launcher.ts
 src/core/maintenance/ensure-current.ts
 src/core/maintenance/o2b-command.ts
+src/core/maintenance/pulse-operations.ts
 src/core/maintenance/self-heal-reindex.ts
 src/core/maintenance/self-heal-upgrade-state.ts
 src/core/maintenance/self-heal-upgrade.ts

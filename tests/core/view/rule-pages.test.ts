@@ -7,6 +7,7 @@
  * confirmed rule once; an idle render changes no byte; edits on either
  * page reword or retire the rule.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -142,14 +143,26 @@ function render(): ViewPassReport {
   let report: ViewPassReport = { status: "no-writer" };
   for (let i = 0; i < 2; i++) {
     clock += 1000;
-    report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    report = runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
   return report;
 }
 
 function pass(): ViewPassReport {
   clock += 1000;
-  return runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  return runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
 }
 
 function page(rel: string): string {

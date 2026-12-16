@@ -30,11 +30,12 @@ import {
   sharedLibcAvailable,
 } from "../../../core/serving/index.ts";
 import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
+import { currentRuntime } from "../../../core/maintenance/o2b-command.ts";
 import { noDesktopReason } from "../../../core/board/desktop.ts";
 import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
 import { openerProgram, openTarget } from "../../../core/board/opener.ts";
 import { openPulseStore } from "../../../core/pulse/handler.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   pulseWatchStatus,
   spawnPulseWatch,
@@ -312,7 +313,7 @@ export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number>
   let status = read();
   if (!status.running) {
     try {
-      spawnPulseWatch(store, configPath);
+      spawnPulseWatch(store, configPath, PULSE_VIEW_OPERATIONS.launch);
     } catch (err) {
       return fail(
         `pulse open: the watch service could not be started: ${err instanceof Error ? err.message : String(err)}`,
@@ -366,7 +367,7 @@ export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number>
     ok(`pulse open: no desktop to open the page on (${noDesktop}); open the address in a browser`);
     return 0;
   }
-  const result = openTarget(program, target);
+  const result = openTarget(program, target, { runtimePath: currentRuntime().execPath });
   if (result.result === "opener-failed") {
     return fail(
       `pulse open: the page could not be opened with ${result.program}: ${result.reason}`,

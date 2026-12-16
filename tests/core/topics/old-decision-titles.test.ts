@@ -7,6 +7,7 @@
  * switched to the store (the pages imported by the migration) and on one
  * that has not (the pages its dual write kept in the store).
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,6 +67,7 @@ function machineWithOldDecisions(layout: Layout): Machine {
 /** One render pass of the view writer. */
 function render(a: Machine): void {
   const report = runViewPass(a.store(), {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: join(fleet!.parent, "view"),
     vault: a.vault,
     agent: "t",

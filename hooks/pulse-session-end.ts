@@ -36,7 +36,7 @@ import { pulseSessionEnd } from "../src/core/pulse/handler.ts";
 import { pulseEarlierProjectOf, pulseProjectOf } from "../src/core/pulse/identity.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";

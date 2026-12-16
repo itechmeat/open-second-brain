@@ -10,7 +10,7 @@ import { existsSync, writeFileSync } from "node:fs";
 
 import { openPulseStore } from "../../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../../src/core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 
 const [ready, go] = process.argv.slice(2) as [string, string];
 const opened = openPulseStore();

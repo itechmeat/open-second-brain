@@ -7,6 +7,7 @@
  * newest first, with older months on one page per year. Records are
  * invented; the store is a temp one.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -55,7 +56,13 @@ function render(): ViewPassReport {
   let report: ViewPassReport = { status: "no-writer" };
   for (let i = 0; i < 2; i++) {
     clock += 1000;
-    report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    report = runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
   return report;
 }
@@ -279,7 +286,13 @@ describe("decisions pages", () => {
     seedBoard();
     render();
     const before = page("decisions.md");
-    const idle = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    const idle = runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(idle.status).toBe("rendered");
     if (idle.status === "rendered") {
       expect(idle.pages.filter((p) => p.status !== "unchanged" && p.page !== "pulse.md")).toEqual(
@@ -295,9 +308,21 @@ describe("decisions pages", () => {
       .join("\n");
     writeFileSync(path, edited);
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(page("decisions.md")).not.toContain("Postgres");
     expect(page("decisions.md")).toContain("Ship the export");
     expect(readPulseRecords(a).records.length).toBe(boardBefore);
@@ -309,7 +334,13 @@ describe("decisions pages", () => {
     expect(page("decisions.md")).toContain("Edge: Inside");
     expect(existsSync(join(m.view("dev-a"), "decisions", "2026.md"))).toBe(false);
     clock = NOW + 2 * DAY;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(page("decisions.md")).not.toContain("Edge: Inside");
     expect(page("decisions.md")).toContain("No decisions in the last 90 days.");
     expect(page("decisions/2026.md")).toContain("Edge: Inside");
@@ -332,16 +363,40 @@ describe("decisions pages", () => {
       .join("\n");
     writeFileSync(path, edited);
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(page("decisions.md")).not.toContain("Gone line");
     expect(page("decisions.md")).toContain("Kept line: Reworded");
     // Past the window both move to the year page, as the owner left them.
     clock = NOW + 15 * DAY;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     clock += 1000;
-    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view("dev-a"),
+      vault: null,
+      agent: "t",
+      now,
+    });
     const year = page("decisions/2026.md");
     expect(year).not.toContain("Gone line");
     expect(year).toContain("Kept line: Reworded");

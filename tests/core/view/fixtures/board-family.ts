@@ -7,6 +7,7 @@
  * write them, and passes run on the machine's own handle with no vault,
  * as the existing view tests run them.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -89,6 +90,7 @@ export function makeBoardBed(
   const pass = (over: Partial<ViewPassOptions> = {}, store: StoreHandle = a): ViewPassReport => {
     tick();
     return runViewPass(store, {
+      pulse: PULSE_VIEW_OPERATIONS,
       target: view(store.device),
       targetOrigin: "default",
       vault: null,

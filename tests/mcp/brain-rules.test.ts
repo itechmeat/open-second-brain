@@ -8,6 +8,7 @@
  * later check holds back a person rule that names a project learned since,
  * removes its line at the next render and counts a strike.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -75,7 +76,13 @@ function render(): void {
   claimViewWriter(store, { agent: "t", now });
   for (let i = 0; i < 2; i++) {
     clock += 1000;
-    runViewPass(store, { target: view, vault: null, agent: "t", now });
+    runViewPass(store, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: view,
+      vault: null,
+      agent: "t",
+      now,
+    });
   }
 }
 

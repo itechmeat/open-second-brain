@@ -5,6 +5,7 @@
  * machine that writes the view, and a folder that holds a file of the
  * user keeps its name.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -64,6 +65,7 @@ function pass(store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   const t = target();
   return runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: t?.dir ?? null,
     ...(t !== null ? { targetOrigin: t.origin } : {}),
     vault,
@@ -76,6 +78,7 @@ function pass(store: StoreHandle = a): ViewPassReport {
 function passInto(dir: string, store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   return runViewPass(store, {
+    pulse: PULSE_VIEW_OPERATIONS,
     target: dir,
     targetOrigin: "default",
     vault,

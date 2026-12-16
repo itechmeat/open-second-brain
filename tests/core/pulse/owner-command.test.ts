@@ -21,7 +21,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { machines, putRecords, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { closeRec, itemRec, ref, slotRec } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const HOUR = 3_600_000;

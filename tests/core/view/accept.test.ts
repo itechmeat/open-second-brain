@@ -6,6 +6,7 @@
  * stores exactly that edit as the owner's records, so the next render
  * shows the page as edited. A truncated file stays refused.
  */
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,7 +44,13 @@ afterEach(() => m.cleanup());
 
 function pass(): ViewPassReport {
   clock += 1000;
-  return runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  return runViewPass(a, {
+    pulse: PULSE_VIEW_OPERATIONS,
+    target: m.view("dev-a"),
+    vault: null,
+    agent: "t",
+    now,
+  });
 }
 
 const path = () => join(m.view("dev-a"), "about-me.md");
