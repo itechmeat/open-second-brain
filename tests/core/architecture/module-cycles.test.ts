@@ -43,8 +43,11 @@
  * A change that removes an edge named in {@link EXCEPTIONS},
  * {@link HELD_BY_SHIMS} or {@link UNLISTED}, or makes a named pair stop
  * being such a proposal, deletes those lines and nothing else here, in the
- * same change. Each part of the change adds the owners it completes to
- * {@link FINISHED}.
+ * same change. The one addition is the change that removes a shim while
+ * closing edges of owners not yet complete keep a pair it held a proposal:
+ * it moves that pair from {@link HELD_BY_SHIMS} to {@link UNLISTED} when the
+ * cut list does not hold it. Each part of the change adds the owners it
+ * completes to {@link FINISHED}.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -315,6 +318,9 @@ const UNLISTED: ReadonlyArray<PairRecord> = [
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-identity.ts"),
   pair("module", "src/core/pulse/watch.ts", "src/core/runtime/process-identity.ts"),
+  // Held by the shim exceptions until group 7 removed them; each ends once the closing
+  // edges of owners not yet complete stop keeping core/store-migration in a cycle with
+  // core/machine.
   pair("module", "src/core/store-migration/auto-removal.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-alive.ts"),
   pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-identity.ts"),

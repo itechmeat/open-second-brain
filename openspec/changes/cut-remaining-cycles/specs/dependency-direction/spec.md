@@ -125,7 +125,7 @@ Every exception SHALL name its importing file, its target, its kind, the date it
 
 ### Requirement: Proposals outside the cut list are recorded
 
-Every proposal of the cycle report that the cut list does not hold SHALL be an exception, a proposal recorded as held by a relocation shim exception, or a proposal recorded as unlisted when the permanent assertion was first written. Held and unlisted proposals SHALL be recorded by level, importing file and target, the identity the cut list gives a proposal. Verification SHALL fail on a recorded held or unlisted proposal that is no longer one.
+Every proposal of the cycle report that the cut list does not hold SHALL be an exception, a proposal recorded as held by a relocation shim exception, or a proposal recorded as unlisted when the permanent assertion was first written or when the shim that held it was removed. Held and unlisted proposals SHALL be recorded by level, importing file and target, the identity the cut list gives a proposal. Verification SHALL fail on a recorded held or unlisted proposal that is no longer one.
 
 #### Scenario: A new import is held by a shim
 
@@ -149,7 +149,12 @@ Verification SHALL fail on an exception that is no longer an edge or no longer a
 #### Scenario: A shim is removed
 
 - **WHEN** the last importer of a dormant upward shim is gone and the shim is removed under R3
-- **THEN** the same change removes its exception, and the proposals it held stop being proposals
+- **THEN** the same change removes its exception, and the proposals it held stop being held proposals
+
+#### Scenario: A shim is removed before the owners that keep its held proposals are complete
+
+- **WHEN** a shim is removed while closing edges of owners not yet complete keep a pair it held a proposal
+- **THEN** the same change removes that pair from the held records, the cut list keeps it when it lists it, the unlisted records take it otherwise, and verification fails on it once it is no longer a proposal
 
 #### Scenario: A storage import of the machine module is cut
 

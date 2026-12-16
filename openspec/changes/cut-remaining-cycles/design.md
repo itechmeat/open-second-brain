@@ -261,7 +261,7 @@ No other exception is allowed. In particular, a cut that seems to need a relocat
 
 ## Decision 4. Order, groups, parts and acceptance
 
-The lane is sequential and starts after the store door merges (Decision 6). Each part starts from the merged previous one, because the parts share records and generated files. Owners go in catalogue order, so a fact moved down in one part is in place for the later ones. Group 1 comes first because the configuration split and the assertion serve every later group. Group 7 comes last and needs no later cut. No part relocates a file, so no part needs a relocation made in a later part.
+The lane is sequential and starts after the store door merges (Decision 6). Each part starts from the merged previous one, because the parts share records and generated files. Owners go in catalogue order, so a fact moved down in one part is in place for the later ones. Group 1 comes first because the configuration split and the assertion serve every later group. Group 7 comes last and needs no later cut. Because it cuts nothing, it may also run earlier, as soon as both shims qualify. The pairs its shims held then stay proposals through the closing edges of owners not yet complete: the cut list keeps the listed ones, `UNLISTED` takes the others (Decision 5), and task 7.3 closes once they are gone. No part relocates a file, so no part needs a relocation made in a later part.
 
 | Group | Importing owners | Closing edges | Importing files | Forecast at 1.6 | Forecast at 3.08 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -328,7 +328,7 @@ Group 7 removes each dormant upward shim whose condition holds. `scripts/relocat
 - `FINISHED`: the owners whose cuts are complete. At first it holds only the storage row, matched by its layer: after the third change its only closing edges lead to `core/machine`, and those are exceptions. Each part extends it.
 - `EXCEPTIONS`: the records of Decision 3.
 - `HELD_BY_SHIMS`: the proposals of the reduced graph that stop being proposals once the shim exception edges are removed from it, by level, importing file and target.
-- `UNLISTED`: the proposals the cut list does not hold that are neither exceptions nor held by shims, by level, importing file and target. In the projection these are at most the 7 unlisted closing edges outside the storage row and the 2 unlisted dropping edges.
+- `UNLISTED`: the proposals the cut list does not hold that are neither exceptions nor held by shims, by level, importing file and target. In the projection these are at most the 7 unlisted closing edges outside the storage row and the 2 unlisted dropping edges. A group 7 that runs before the owners that keep its held pairs are complete adds those of them the cut list does not hold (Decision 4).
 
 Both records use the identity the cut list gives a proposal, level and the two files (`cutIdentity` in `scripts/boundaries/cuts.ts`). One edge can be a proposal at both levels, as `src/core/search/pipeline/store-open.ts` to `src/core/maintenance/ensure-current.ts` is, so a pair alone would let a new proposal at the second level match a record of the first.
 
@@ -346,7 +346,7 @@ The assertion names what the cut list cannot hold: the order, the date and condi
 
 The pre-commit hook and the static CI job run `bun run boundaries:check` and not this test. The enforcing gate is the CI test job, which selects the test for every change under `src/` and of `docs/module-catalogue.json` because the test imports `scripts/boundaries/graph.ts`. In the first part of group 1, commit a one-line source change in a temporary worktree. Run `bun scripts/test-selection.ts select --base <base> --head <head> --out <temporary directory>/plan.json` and check that the plan selects the test.
 
-A change that removes an edge named in `EXCEPTIONS`, `HELD_BY_SHIMS` or `UNLISTED`, or makes a named pair stop being such a proposal, deletes those lines and nothing else in the test file, in the same change. This holds for the changes that end storage exceptions, for any change that ends a cycle elsewhere, and for the lane.
+A change that removes an edge named in `EXCEPTIONS`, `HELD_BY_SHIMS` or `UNLISTED`, or makes a named pair stop being such a proposal, deletes those lines and nothing else in the test file, in the same change. The one addition is the change that removes a shim while closing edges of owners not yet complete keep a pair it held a proposal: it moves that pair from `HELD_BY_SHIMS` to `UNLISTED` when the cut list does not hold it. This holds for the changes that end storage exceptions, for any change that ends a cycle elsewhere, and for the lane.
 
 `tests/core/architecture/import-cycles.test.ts` asserts that the static and deferred import graph of `src/` still has a cycle, as proof that its exclusion of deferred imports matters. The file-level cuts of groups 1 and 5 end every run-time file cycle, and that assertion then fails. The part after which `importCycles` over the deferred graph is empty on `src/` replaces it in the same part: it proves the exclusion on a synthetic graph in which a deferred import closes a loop, keeps the check that the deferred graph has more edges than the static one, and asserts that the deferred graph of `src/` has no cycle. This is the one change to an existing assertion, and the part states it as such.
 
