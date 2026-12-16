@@ -36,9 +36,9 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
   "src/core/pulse/watch.ts":
     "the pulse board's watch service (`o2b brain pulse watch`), started by `o2b brain pulse open` and by a session start when none runs for the store",
   "src/core/maintenance/detached-launcher.ts":
-    "the detached launch port of the dream worker (`o2b dream run --claim <token>`) and of the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`)",
+    "the detached launch port of the dream worker (`o2b dream run --claim <token>`), of the content repair worker (`o2b brain repair run --worker`) and of the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`)",
   "src/core/maintenance/ensure-current.ts":
-    "the automatic store migration worker, the self-heal upgrade, the self-heal reindex and the content repair worker (`o2b brain repair run --worker`)",
+    "the automatic store migration worker, the self-heal upgrade and the self-heal reindex",
   "src/core/search/freshen.ts": "freshen on read (a background incremental index run)",
   "hooks/session-capture.ts":
     "the deferred session capture worker and the anticipatory refresh worker (`--anticipate`)",
