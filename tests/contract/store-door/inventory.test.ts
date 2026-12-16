@@ -25,6 +25,9 @@ import {
 
 const mkTemp = tempDirs();
 
+/** The dormant relocation forwarder group 7 of `cut-remaining-cycles` removed from the feeds. */
+const REMOVED_FORWARDER = "src/core/state/migrate.ts";
+
 describe("the inventory of the real tree", () => {
   let facts: TreeFacts;
   let text: string;
@@ -40,9 +43,9 @@ describe("the inventory of the real tree", () => {
     expect(inventory.rows.length).toBeGreaterThan(0);
   });
 
-  test("lists the dormant relocation forwarders apart, and nothing imports them", () => {
-    expect(facts.feeds.forwarders).toEqual(["src/core/state/migrate.ts"]);
-    expect(incomingImports(REPO, facts.feeds.forwarders)).toEqual([]);
+  test("no dormant relocation forwarder remains, and nothing imports the removed one", () => {
+    expect(facts.feeds.forwarders).toEqual([]);
+    expect(incomingImports(REPO, [REMOVED_FORWARDER])).toEqual([]);
   });
 
   test("leaves out the engine and the format text leaf", () => {
