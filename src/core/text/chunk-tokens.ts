@@ -57,7 +57,7 @@ function matchesAt(re: RegExp, text: string, i: number): boolean {
  * {@link FIRST_UNSPACED_CODE_POINT} that starts at `from`: the run stops
  * at whitespace or at the first character of an unspaced script - exactly
  * the places the word walk stops, so the measured run is the same span
- * the old code counted as one "word". The spaced scripts below U+0E00
+ * the chunker's earlier word walk counted as one "word". The spaced scripts below U+0E00
  * take part, as they took part in the word they extended.
  */
 function wordRunEnd(text: string, from: number): number {
@@ -155,9 +155,10 @@ export function chunkTokenStarts(text: string): number[] {
 }
 
 /**
- * The chunker's token count of `text`, the same count every budget in this
- * module is measured with. Exported so a renderer can size a block to fit
- * one chunk without re-deriving the rules.
+ * The chunker's token count of `text`, the same count every budget of
+ * `search/chunker.ts` is measured with: a change here changes every chunk
+ * and needs a `CHUNKER_VERSION` bump there. Exported so a renderer can
+ * size a block to fit one chunk without re-deriving the rules.
  */
 export function countChunkTokens(text: string): number {
   if (text.length === 0) return 0;

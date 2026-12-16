@@ -1,19 +1,12 @@
 /**
- * The index-freshness evidence a note write reports, and the post-write
- * refresh claim it starts.
+ * The vocabulary of the index-freshness evidence a note write reports and
+ * of the post-write refresh claim it starts, and the operations a write
+ * path receives to read the one and start the other.
  *
- * This is `notes/lifecycle.ts`'s refresh half, lifted into a module of
- * its own so a SECOND write surface can claim the same detached refresh:
- * note creation and content edits go through writers that cannot import
- * the lifecycle module without a cycle (the lifecycle already imports
- * their path envelope), and the claim - the vocabulary, the evidence
- * read, the deferred search imports, the refusal reason - is one thing
- * that must not come to mean two.
- *
- * The search imports are deferred for the reason
- * `notes/lifecycle.ts` documents: the search barrel reaches back into
- * the Brain tree, and a static edge from a Brain note writer into it is
- * the shape the acyclic-import ratchet exists to keep out.
+ * The operations live in the search module (`search/post-write-refresh.ts`,
+ * `NOTE_REFRESH_OPERATIONS`); host or entry code hands them to every note
+ * write path, which checks them before it writes
+ * ({@link requireNoteRefreshOperations}).
  */
 
 import type { OwnerProtection } from "../secrets/owner-protection.ts";

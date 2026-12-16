@@ -127,10 +127,9 @@ export interface ListDanglingOptions {
  * List the vault's unresolved wikilink targets from the search index,
  * refusing rather than reporting zero when the index cannot be believed.
  *
- * The search modules are reached through a deferred import for the same
- * reason `notes/lifecycle.ts` defers them: the search barrel imports back
- * into the Brain tree, and a static edge from a Brain note writer into it
- * is the shape the acyclic-import ratchet exists to keep out.
+ * The search configuration and store are reached through deferred imports,
+ * as they were before this scan moved into the search module; the cut of
+ * the search module's own cycles decides whether they can become static.
  */
 export async function listDanglingTargets(
   vault: string,
@@ -214,10 +213,8 @@ export async function listDanglingTargets(
  * that still has a visible source stays, because that source's own text
  * already names it to this caller.
  *
- * The owner-scope view is reached through a DEFERRED import for the same
- * reason the store is: it imports the search-side frontmatter cache, and
- * a static edge from a Brain note writer into the search tree is the
- * shape the acyclic-import ratchet exists to keep out.
+ * The owner-scope view is reached through a deferred import, as it was
+ * before this scan moved into the search module.
  */
 async function visibleTargets(
   vault: string,

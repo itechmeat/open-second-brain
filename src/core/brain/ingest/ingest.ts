@@ -182,7 +182,11 @@ export interface IngestSourceOptions {
    * written neutralized, and a misconfigured value throws.
    */
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
-  /** Platform directories of the host, forwarded to the entity intake. */
+  /**
+   * Platform directories of the host: they resolve the ingest lane's write
+   * disposition (the default config path and the plugin config) and are
+   * forwarded to the entity intake.
+   */
   readonly platformDirsEnv: PlatformDirsEnv;
 }
 

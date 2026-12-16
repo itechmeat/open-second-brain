@@ -73,11 +73,7 @@ export function digestsRenderedOnDemand(
   return mode.storeOnly;
 }
 
-/**
- * The rest of the no-vault test `machineStateLocation` makes, past null: a
- * blank path or the stand-in path. A plain boolean: a caller narrows with
- * its own `vault === null ||` (the path is a string either way).
- */
+/** True when `dir` is a directory this process can read and list. */
 function listable(dir: string): boolean {
   try {
     accessSync(dir, constants.R_OK | constants.X_OK);

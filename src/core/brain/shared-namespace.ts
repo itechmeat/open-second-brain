@@ -205,8 +205,9 @@ function failureReason(exc: unknown): MirrorReport {
  * Mirror a feedback signal into the shared vault. The record is the
  * same signal with `origin_vault` attribution; slug collisions resolve
  * through the normal allocator. `configPath` is the caller's machine
- * config: the refusal checks read it. The signal writer itself resolves
- * the process's config, as the origin write did.
+ * config: the refusal checks read it. The signal writer resolves its own
+ * config from the host's platform directories in `options`, as the origin
+ * write did.
  */
 export function mirrorSignal(
   sharedVault: string,
