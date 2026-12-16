@@ -34,6 +34,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { item, quote, transcriptPath, writeClaudeTranscript } from "./fixtures/intake.ts";
 import { treeState } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 let lockedDir: string | null = null;
@@ -44,7 +45,12 @@ afterEach(() => {
   env = undefined;
 });
 
-const queue: IntakeContext = { channel: "queue", agent: "dream-agent", readable: () => true };
+const queue: IntakeContext = {
+  channel: "queue",
+  agent: "dream-agent",
+  readable: () => true,
+  boardHost: BOARD_HOST,
+};
 /** The item a source backs: a note's quote has no turn, a session's quotes its turn 0. */
 const renewFrom = (src: IntakeSource) => [
   item("Renew the house policy", [

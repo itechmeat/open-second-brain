@@ -169,7 +169,8 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
           // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-          const boardReads = (await readBoardDreamLogs(vault)) ?? undefined;
+          const boardReads =
+            (await readBoardDreamLogs(vault, { boardHost: opts.dreamHost.boardHost })) ?? undefined;
           try {
             dream(
               vault,

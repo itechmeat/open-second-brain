@@ -8,15 +8,19 @@
  * imports the board for its cleanup.
  */
 
+import type { ViewTargetHost } from "../paths/index.ts";
 import type { BoardDeparture } from "../store/partition-leave.ts";
 import { clearQuietNoticeDay } from "./quiet-notice-day.ts";
 import { clearSessionPaths } from "./session-paths.ts";
 
-/** The board's cleanup a partition's departure runs. */
-export const BOARD_DEPARTURE: BoardDeparture = Object.freeze({
-  clearSessionPaths: (
-    home: Parameters<BoardDeparture["clearSessionPaths"]>[0],
-    options?: Parameters<BoardDeparture["clearSessionPaths"]>[1],
-  ): boolean => clearSessionPaths(home, options ?? {}),
-  clearQuietNoticeDay: (storeId: string): boolean => clearQuietNoticeDay(storeId),
-});
+/** The board's cleanup a partition's departure runs, with its view target resolution. */
+export function boardDeparture(view: ViewTargetHost): BoardDeparture {
+  return Object.freeze({
+    viewTargets: view,
+    clearSessionPaths: (
+      home: Parameters<BoardDeparture["clearSessionPaths"]>[0],
+      options?: Parameters<BoardDeparture["clearSessionPaths"]>[1],
+    ): boolean => clearSessionPaths({ ...home, view }, options ?? {}),
+    clearQuietNoticeDay: (storeId: string): boolean => clearQuietNoticeDay(storeId),
+  });
+}

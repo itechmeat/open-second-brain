@@ -56,6 +56,7 @@ import {
   redactForEgress,
 } from "../../../core/egress/guard.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
+import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 import { brainVerbContext, fail, ok, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 
@@ -303,7 +304,8 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
   try {
     // Without the private partition: the refusal before the working directory is resolved (L2).
-    if (!boardHeldHere(config)) return refusedRun(boardNotHeldAnswer(action), json);
+    if (!boardHeldHere(config, BOARD_HOST.view))
+      return refusedRun(boardNotHeldAnswer(action), json);
     // The current project of this run: its working directory, resolved now (D27.5);
     // a capture resolves it itself, right before it writes (D29 I3).
     const resolved = capture
@@ -318,6 +320,7 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       project: resolved === null ? null : { ...resolved, fromServerStart: false },
       captureProject: resolved,
       configPath: config,
+      boardHost: BOARD_HOST,
       ...(capture ? { directory: process.cwd(), homeDir: homeDir() } : {}),
     };
     const typed = request as unknown as BoardActionRequest;

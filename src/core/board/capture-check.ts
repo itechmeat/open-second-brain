@@ -34,6 +34,7 @@ import {
   INTAKE_QUOTE_MISSING,
   type SessionIntakeSource,
 } from "./intake.ts";
+import type { SessionHost } from "../paths/index.ts";
 import { locateQuote } from "./provenance.ts";
 import { newCardId, validateBoardRecord, type BoardEvidenceEntry } from "./records.ts";
 import type { BoardWriteChannel } from "./write.ts";
@@ -214,11 +215,12 @@ export function checkCheckpointStep(
   item: Planned,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
+  sessions?: SessionHost,
 ): BoardEvidenceEntry | CaptureRefusal {
   if (channel !== "checkpoint" || item.kind !== "next-step" || item.quote !== item.title) {
-    return checkedQuote(item, source, channel);
+    return checkedQuote(item, source, channel, sessions);
   }
-  const own = checkCheckpointStepQuote(item.quote, source, channel);
+  const own = checkCheckpointStepQuote(item.quote, source, channel, sessions);
   return "quote" in own ? own : asRefusal(own);
 }
 
@@ -230,6 +232,7 @@ export function checkedQuote(
   item: Planned,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
+  sessions?: SessionHost,
 ): BoardEvidenceEntry | CaptureRefusal {
   const roles = QUOTE_ROLES[item.kind] ?? ["user"];
   if (source.turns === null) {
@@ -237,6 +240,7 @@ export function checkedQuote(
       { quote: item.quote, turn: null, role: roles[0]! },
       source,
       channel,
+      sessions,
     );
     return "quote" in relayed ? relayed : asRefusal(relayed);
   }
@@ -250,6 +254,7 @@ export function checkedQuote(
       { quote: item.quote, turn: turn.index, role },
       source,
       channel,
+      sessions,
     );
     if ("quote" in checked) return checked;
     if (allowed) preferred ??= checked;
@@ -258,7 +263,12 @@ export function checkedQuote(
   const refused =
     preferred ??
     fallback ??
-    checkCaptureQuote({ quote: item.quote, turn: null, role: roles[0]! }, source, channel);
+    checkCaptureQuote(
+      { quote: item.quote, turn: null, role: roles[0]! },
+      source,
+      channel,
+      sessions,
+    );
   return "quote" in refused
     ? refusal(INTAKE_QUOTE_MISSING, `brain_board: "${item.quote}" occurs in no turn`, "quote")
     : asRefusal(refused);

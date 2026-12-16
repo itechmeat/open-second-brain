@@ -81,6 +81,7 @@ import { join } from "node:path";
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
 import { abandonDirLockSync } from "../fs-lock.ts";
+import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StorePartition } from "../store/constants.ts";
 import {
@@ -141,6 +142,8 @@ const LAUNCH_FIELDS = ["html_launched_at", "vault_launched_at"] as const;
 /** One publication: the board to compute inside the lock, and the write decision. */
 export interface BoardHtmlPublish extends BoardShowRequest {
   readonly context: BoardReadContext;
+  /** The view target resolution the caller supplies. */
+  readonly view: ViewTargetHost;
   /** The machine config the view folder is resolved from; the default one when absent. */
   readonly configPath?: string;
   /**
@@ -230,8 +233,15 @@ export function boardStateRefused(
   store: StoreHandle,
   vault: string | null,
   configPath: string | undefined,
+  viewTargets: ViewTargetHost,
 ): boolean {
-  return destinationRefused(join(store.deviceStateDir, "board"), store, vault, configPath);
+  return destinationRefused(
+    join(store.deviceStateDir, "board"),
+    store,
+    vault,
+    configPath,
+    viewTargets,
+  );
 }
 
 /**
@@ -245,8 +255,9 @@ function destinationRefused(
   store: StoreHandle,
   vault: string | null,
   configPath: string | undefined,
+  viewTargets: ViewTargetHost,
 ): boolean {
-  return stateDestinationRefused(dir, store.root, vault, configPath);
+  return stateDestinationRefused(dir, store.root, vault, configPath, viewTargets);
 }
 
 type HeldRead =
@@ -398,11 +409,12 @@ export function publishBoardHtml(
   publish: BoardHtmlPublish,
   options: BoardHtmlPublishOptions = {},
 ): BoardHtmlPublication {
+  const view = requireViewTargetHost(publish.view, "publishBoardHtml");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
   if (!boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   const state = store.deviceStateDir;
   const dir = join(state, "board");
-  if (destinationRefused(dir, store, vault, publish.configPath)) {
+  if (destinationRefused(dir, store, vault, publish.configPath, view)) {
     return { refused: REFUSAL_HTML_REFUSED };
   }
   const clock = options.now ?? Date.now;
@@ -503,12 +515,17 @@ export function updateHtmlStamp(
   store: StoreHandle,
   vault: string | null,
   change: (stamp: HtmlStamp | null) => HtmlStamp | null,
-  options: { readonly waitMs?: number; readonly configPath?: string } = {},
+  options: {
+    readonly waitMs?: number;
+    readonly configPath?: string;
+    readonly view: ViewTargetHost;
+  },
 ): boolean {
+  const view = requireViewTargetHost(options.view, "updateHtmlStamp");
   if (privateWithheld() || !boardHeld(store)) return false;
   const state = store.deviceStateDir;
   const dir = join(state, "board");
-  if (destinationRefused(dir, store, vault, options.configPath)) return false;
+  if (destinationRefused(dir, store, vault, options.configPath, view)) return false;
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (process.platform !== "win32") chmodSync(dir, 0o700);
@@ -568,25 +585,32 @@ function stampedRequest(stamp: HtmlStamp | null): BoardShowRequest {
  * decision inside the lock writes only while the file is still there, with
  * the stamp kept. Nothing is created where no page exists (an `open`
  * creates it). `waitMs` is what is left of the caller's budget. `null` when
- * nothing was attempted; never throws.
+ * nothing was attempted; never throws once its view target host is given:
+ * without one it refuses by name ({@link ViewTargetHostMissingError})
+ * before anything is read.
  */
 export function refreshBoardHtml(
   store: StoreHandle,
   vault: string | null,
   nowMs: number,
-  options: BoardHtmlPublishOptions & { readonly configPath?: string } = {},
+  options: BoardHtmlPublishOptions & {
+    readonly configPath?: string;
+    readonly view: ViewTargetHost;
+  },
 ): BoardHtmlPublication | null {
+  const view = requireViewTargetHost(options.view, "refreshBoardHtml");
   try {
     if (privateWithheld() || !boardHeld(store)) return null;
     const page = boardHtmlPath(store);
     if (!existsSync(page)) return null;
-    const { configPath, ...bounds } = options;
+    const { configPath, view: _view, ...bounds } = options;
     return publishBoardHtml(
       store,
       vault,
       {
         ...stampedRequest(readHtmlStamp(store)),
         context: machineContext(nowMs),
+        view,
         ...(configPath !== undefined ? { configPath } : {}),
         // The board the stamp read inside the lock names (ruling 4).
         follow: stampedRequest,
@@ -621,8 +645,10 @@ export function showWithPage(
   store: StoreHandle,
   request: BoardShowRequest,
   context: BoardReadContext,
-  configPath?: string,
+  configPath: string | undefined,
+  viewTargets: ViewTargetHost,
 ): Readonly<Record<string, unknown>> {
+  const view = requireViewTargetHost(viewTargets, "showWithPage");
   const page = boardHtmlPath(store);
   const present = existsSync(page);
   const stamp = present ? readHtmlStamp(store) : null;
@@ -631,6 +657,7 @@ export function showWithPage(
     const published = publishBoardHtml(store, vault, {
       ...request,
       context,
+      view,
       ...(configPath !== undefined ? { configPath } : {}),
       // Only under a stamp of the show's own board (ruling 4): one that an
       // open of another board wrote meanwhile leaves its page as it is.
@@ -644,12 +671,10 @@ export function showWithPage(
   }
   const own = showBoardAnswer(vault, store, request, context).answer;
   if (present) {
-    refreshBoardHtml(
-      store,
-      vault,
-      context.now.getTime(),
-      configPath !== undefined ? { configPath } : {},
-    );
+    refreshBoardHtml(store, vault, context.now.getTime(), {
+      ...(configPath !== undefined ? { configPath } : {}),
+      view,
+    });
   }
   return own;
 }

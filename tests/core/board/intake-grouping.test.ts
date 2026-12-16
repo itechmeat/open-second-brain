@@ -28,6 +28,7 @@ import {
   writeClaudeTranscript,
 } from "./fixtures/intake.ts";
 import { writeSource } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -37,7 +38,12 @@ afterEach(() => {
   env = undefined;
 });
 
-const queue: IntakeContext = { channel: "queue", agent: "dream-agent", readable: () => true };
+const queue: IntakeContext = {
+  channel: "queue",
+  agent: "dream-agent",
+  readable: () => true,
+  boardHost: BOARD_HOST,
+};
 
 function setup(prefix: string): StoreEnv {
   env = makeStoreEnv(prefix);

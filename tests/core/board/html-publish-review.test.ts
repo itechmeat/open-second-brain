@@ -51,6 +51,7 @@ import {
   writeAlways,
 } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -251,7 +252,9 @@ describe("the page and the stamp always name one board (ruling 4)", () => {
       writeFileSync(paths.stamp, `${JSON.stringify(projectStamp)}\n`);
     });
     try {
-      expect(refreshBoardHtml(store, e.vault, Date.now())).toMatchObject({ wrote: true });
+      expect(
+        refreshBoardHtml(store, e.vault, Date.now(), { view: VIEW_TARGET_HOST }),
+      ).toMatchObject({ wrote: true });
     } finally {
       restore();
     }
@@ -260,6 +263,7 @@ describe("the page and the stamp always name one board (ruling 4)", () => {
       level: { kind: "project", key: "app" },
       slice: "board",
       context: machineContext(),
+      view: VIEW_TARGET_HOST,
       decide: () => null,
     });
     if (!("answer" in shown)) throw new Error(JSON.stringify(shown));
@@ -288,6 +292,8 @@ describe("the page and the stamp always name one board (ruling 4)", () => {
         store,
         { level: { kind: "common" }, slice: "board" },
         machineContext(),
+        undefined,
+        VIEW_TARGET_HOST,
       );
     } finally {
       restore();

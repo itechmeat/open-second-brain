@@ -44,6 +44,7 @@ import { homedir } from "node:os";
 
 import { claudeSessionRootsSettingOfProcess } from "./machine-settings.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import type { HostContext } from "../runtime/host-facts.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal } from "./action-writes.ts";
@@ -75,6 +76,8 @@ export interface ReadBoardDreamLogsOptions {
   /** The machine to ask (its home folder and environment); this process's when absent. */
   readonly host?: HostContext;
   readonly store?: StoreHandle;
+  /** The session facts and view target resolution the caller supplies. */
+  readonly boardHost: BoardHost;
 }
 
 /**
@@ -113,8 +116,9 @@ export function relayedSessions(cards: Iterable<BoardCard>): string[] {
  */
 export async function readBoardDreamLogs(
   vault: string | null,
-  options: ReadBoardDreamLogsOptions = {},
+  options: ReadBoardDreamLogsOptions,
 ): Promise<BoardDreamReads | null> {
+  const boardHost = requireBoardHost(options.boardHost, "readBoardDreamLogs");
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     if (privateWithheld()) return null;
@@ -133,7 +137,7 @@ export async function readBoardDreamLogs(
     const bound = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), BOARD_DREAM_READS_BOUND_MS);
     });
-    return await Promise.race([readLogs(vault, store, host), bound]);
+    return await Promise.race([readLogs(vault, store, host, boardHost), bound]);
   } catch {
     return null;
   } finally {
@@ -146,6 +150,7 @@ async function readLogs(
   vault: string | null,
   store: StoreHandle,
   host: HostContext,
+  boardHost: BoardHost,
 ): Promise<BoardDreamReads> {
   const local = readLocal(store);
   const wanted = relayedSessions(local.fold.cards.values()).slice(0, SESSION_LOGS_PER_PASS);
@@ -166,6 +171,7 @@ async function readLogs(
     vault,
     store,
     host,
+    boardHost,
     sessions: new Set(wanted),
     seen: new Set(Object.keys(reconciled.entries)),
     open: new Set(
@@ -188,7 +194,7 @@ async function readLogs(
     let whole = true;
     for (const path of paths) {
       // oxlint-disable-next-line no-await-in-loop -- one log at a time, bounded by the per-pass limit
-      const read = await readSessionTurns(path);
+      const read = await readSessionTurns(path, boardHost.sessions);
       if (read === null) whole = false;
       else logs.push({ adapter: read.adapter, turns: read.turns });
     }
@@ -200,7 +206,7 @@ async function readLogs(
     // At the path its bytes were read at (the real path the index's checks
     // judged, for an indexed log a root also finds), never its spelling again.
     // oxlint-disable-next-line no-await-in-loop -- one log at a time, bounded by the per-pass limit
-    const read = await readSessionTurns(log.readPath ?? log.path);
+    const read = await readSessionTurns(log.readPath ?? log.path, boardHost.sessions);
     if (read === null) continue;
     logs.push({
       path: log.path,
@@ -213,7 +219,7 @@ async function readLogs(
       turns: read.turns,
     });
   }
-  const pointed = await readOpenOfferLogs(store, queued);
+  const pointed = await readOpenOfferLogs(store, queued, boardHost);
   return {
     storeId: store.storeId,
     admitted: found.logs.length,
@@ -239,6 +245,7 @@ async function readLogs(
 async function readOpenOfferLogs(
   store: StoreHandle,
   queued: ReturnType<typeof readDreamWork>,
+  boardHost: BoardHost,
 ): Promise<{ applied: Map<string, BoardPointedLog>; read: Map<string, boolean> }> {
   const applied = new Map<string, BoardPointedLog>();
   const read = new Map<string, boolean>();
@@ -251,7 +258,7 @@ async function readOpenOfferLogs(
       if (item.body.operation !== BOARD_CANDIDATES_OPERATION) continue;
       if (item.record.device !== store.device) continue;
       // oxlint-disable-next-line no-await-in-loop -- one log at a time, bounded by the per-pass limit
-      const log = await readPointedLog(item.body.subject, item.body.payload);
+      const log = await readPointedLog(item.body.subject, item.body.payload, boardHost.sessions);
       read.set(id, log !== null);
       if (log !== null && accepted) applied.set(id, log);
     }

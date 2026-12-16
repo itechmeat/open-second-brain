@@ -67,6 +67,7 @@
 
 import { createHash } from "node:crypto";
 
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, resolveTarget, seenFor, type LocalRead } from "./action-writes.ts";
@@ -182,6 +183,8 @@ export interface CaptureContext {
   };
   readonly store?: StoreHandle;
   readonly configPath?: string;
+  /** The session facts and view target resolution the caller supplies. */
+  readonly boardHost: BoardHost;
   /**
    * The items are the checkpoint's own next steps (WP9 9.2), set by the
    * checkpoint's board step only and honoured on the `checkpoint` channel
@@ -233,6 +236,7 @@ export function captureItems(
   items: ReadonlyArray<Readonly<Record<string, unknown>>>,
   context: CaptureContext,
 ): CaptureAnswer {
+  const boardHost = requireBoardHost(context.boardHost, "captureItems");
   if (privateWithheld()) return whole(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_LINE);
   const store = captureStore(context);
   if (store === null) return whole(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
@@ -275,6 +279,7 @@ export function captureItems(
         ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
         deviceStateDir: store.deviceStateDir,
       },
+      boardHost.view,
     );
     if (generated !== null) {
       return whole(INTAKE_GENERATED_SOURCE, `brain_board: ${generated}`, "session");
@@ -367,7 +372,12 @@ class CaptureRun {
     if (bounds !== null) return this.refused(index, title, bounds);
     // The checkpoint's own step has its own path (ruling 8 on the review of WP10).
     const check = this.context.checkpointSteps === true ? checkCheckpointStep : checkedQuote;
-    const entry = check(planned, this.source, this.context.channel);
+    const entry = check(
+      planned,
+      this.source,
+      this.context.channel,
+      this.context.boardHost.sessions,
+    );
     if (!("quote" in entry) || typeof entry.quote !== "string") {
       return this.refused(index, title, entry as CaptureRefusal);
     }

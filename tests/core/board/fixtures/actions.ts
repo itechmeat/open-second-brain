@@ -13,6 +13,7 @@ import {
   type BoardActionContext,
   type BoardActionRequest,
 } from "../../../../src/core/board/actions.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { clockFilePath } from "../../../../src/core/store/clock-store.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 
@@ -33,6 +34,7 @@ export function humanContext(over: Partial<BoardActionContext> = {}): BoardActio
     now: new Date(),
     project: null,
     captureProject: null,
+    boardHost: BOARD_HOST,
     ...over,
   };
 }

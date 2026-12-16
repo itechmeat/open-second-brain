@@ -22,6 +22,7 @@ import {
 } from "../../../../src/core/brain/sessions/discover.ts";
 import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
 import { makeStoreEnv } from "../../store/fixtures/store-env.ts";
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 
 let tmp: string;
 let vault: string;
@@ -149,7 +150,7 @@ describe("the sweep against a machine config it cannot read", () => {
       const said = discoverSessions(vault).unreadable.join("\n");
       expect(said).toContain("claude_session_roots");
 
-      const reads = await readBoardDreamLogs(e.vault);
+      const reads = await readBoardDreamLogs(e.vault, { boardHost: BOARD_HOST });
       expect(reads).not.toBeNull();
       const answer = JSON.stringify(reads);
       expect(answer).not.toContain("claude_session_roots");

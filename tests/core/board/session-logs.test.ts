@@ -62,6 +62,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSessions } from "./fixtures/capture-health.ts";
 import { MARKER } from "./fixtures/capture-health.ts";
 import { claudeLine, claudeLog, metadataLine, T0, writeLog } from "./fixtures/session-logs.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -91,6 +93,7 @@ const homeOf = (e: StoreEnv, store: { storeId: string; root: string }) => ({
   storeId: store.storeId,
   storeRoot: store.root,
   vault: e.vault,
+  view: VIEW_TARGET_HOST,
 });
 
 /** This store's session lifecycle records of `ids`, as their hook events append them. */
@@ -150,7 +153,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     const imported = claudeLog(home, "s-imported", cafe, 1);
     const fresh = claudeLog(home, "s-new", cafe, 2);
     recordSessionImports(e.vault, [{ path: imported, runtime: "claude-code" }]);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.unreadable).toEqual([]);
     expect(
       found.logs.map((log) => ({
@@ -195,7 +203,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       JSON.stringify({ vault: e.vault, linked_at: null, project: "Atlas Web" }),
     );
     claudeLog(home, "s-web", web, 2);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.session, log.project, log.projectVia])).toEqual([
       ["s-home", null, null],
       ["s-web", "atlas-web", "linked"],
@@ -263,7 +276,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       const at = new Date(T0 + minute * 60_000);
       utimesSync(path, at, at);
     }
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.unreadable).toEqual([]);
     expect(
       found.logs.map((log) => ({
@@ -296,7 +314,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       "utf8",
     );
     seedSessions(e, [{ id: session, hooks: true, ago: 0, summary: false }]);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.path, log.session, log.project])).toEqual([
       [grok, session, "app"],
     ]);
@@ -306,7 +329,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     const { sb, home, store, host, e } = setup("o2b-logs-unlinked-");
     const app = sb.repo("app");
     claudeLog(home, "s-app", app, 1);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect([found.logs, found.withheld]).toEqual([[], 1]);
   });
 
@@ -322,7 +350,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       { id: "s-gone", hooks: true, ago: 0, summary: false },
     ]);
     sb.git("app", "worktree", "remove", "--force", "../app-gone");
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.path, log.project])).toEqual([
       [feature, "app"],
       [gone, null],
@@ -345,6 +378,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       2,
     );
     const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store,
       host: { home, env: {}, claudeSessionRoots: [extra] },
@@ -367,7 +401,12 @@ describe("enumerateSessionLogs (12.1)", () => {
         .map((line) => JSON.stringify(line))
         .join("\n") + "\n";
     writeFileSync(path, `\uFEFF${body}`, "utf8");
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     const row = found.logs.find((log) => log.path === path);
     expect(row?.runtime).toBe("claude-code");
     expect(row?.session).toBe("s-bom");
@@ -382,7 +421,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     mkdirSync(dirname(path), { recursive: true });
     const body = `${JSON.stringify(claudeLine("s-bom-one", cafe, `please ${MARKER} rename the button`))}\n`;
     writeFileSync(path, `\uFEFF${body}`, "utf8");
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     const row = found.logs.find((log) => log.path === path);
     expect(row?.runtime).toBe("claude-code");
     expect(row?.session).toBe("s-bom-one");
@@ -395,7 +439,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     writeVaultPointer(cafe, e.vault);
     claudeLog(home, "s-dream", cafe, 1, "open-second-brain-dream-session run-1 do the work");
     const kept = claudeLog(home, "s-kept", cafe, 2);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => log.path)).toEqual([kept]);
   });
 
@@ -406,7 +455,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     const paths = Array.from({ length: 22 }, (_, i) =>
       claudeLog(home, `s-${String(i).padStart(2, "0")}`, cafe, 22 - i),
     );
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => log.path)).toEqual(paths.toReversed().slice(0, 20));
   });
 
@@ -418,7 +472,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     const indexed = srvLog(e, srv, "s", cafe);
     index(e, store, "s", indexed);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.unreadable).toEqual([]);
     expect(found.withheld).toBe(0);
     expect(
@@ -426,7 +485,9 @@ describe("enumerateSessionLogs (12.1)", () => {
     ).toEqual([[realpathSync(indexed), "claude-code", "s", cafe, "café"]]);
     // Without the index the same log is not found at all.
     clearSessionPaths(homeOf(e, store), { lockWaitMs: 0 });
-    expect((await enumerateSessionLogs({ vault: e.vault, store, host })).logs).toEqual([]);
+    expect(
+      (await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: e.vault, store, host })).logs,
+    ).toEqual([]);
   });
 
   test("a machine config that cannot be read offers no log through the index: where the view folder lies is unknown", async () => {
@@ -436,7 +497,9 @@ describe("enumerateSessionLogs (12.1)", () => {
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     const indexed = srvLog(e, srv, "s", cafe);
     index(e, store, "s", indexed);
-    expect((await enumerateSessionLogs({ vault: e.vault, store, host })).logs).toHaveLength(1);
+    expect(
+      (await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: e.vault, store, host })).logs,
+    ).toHaveLength(1);
     // The view folder the environment names holds the log; the machine config is a folder.
     const previous = process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"];
     process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"] = join(e.parent, "srv");
@@ -446,7 +509,13 @@ describe("enumerateSessionLogs (12.1)", () => {
     });
     const configPath = join(e.parent, "config-folder");
     mkdirSync(configPath, { recursive: true });
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host, configPath });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+      configPath,
+    });
     expect(found.logs).toEqual([]);
     expect(found.unreadable).toEqual([]);
   });
@@ -457,7 +526,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     writeVaultPointer(cafe, e.vault);
     const underRoot = claudeLog(home, "s-both", cafe, 1);
     index(e, store, "s-both", underRoot);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.path, log.runtime])).toEqual([[underRoot, "claude-code"]]);
     expect(found.withheld).toBe(0);
     expect(found.unreadable).toEqual([]);
@@ -493,7 +567,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       2,
     );
     index(e, store, "codex-session-1", codexCopy);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs).toEqual([]);
     expect(found.unreadable).toEqual([]);
     expect(found.withheld).toBe(0);
@@ -553,7 +632,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     }
     // This store recorded every one of these sessions: only the checks of the file reject.
     lifecycleRecords(e, "rel", "misnamed", "swapped", "link", "far", "invault", "folder", "fifo");
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(found.logs.map((log) => [log.path, log.session])).toEqual([
       [realpathSync(good), "good"],
     ]);
@@ -589,14 +673,24 @@ describe("enumerateSessionLogs (12.1)", () => {
         }),
       ).toBe(true);
     }
-    const before = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const before = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(before.logs).toEqual([]);
     // The root's log is withheld as any unlinked log; the other workspace's is not even found.
     expect(before.withheld).toBe(1);
     expect(before.unreadable).toEqual([]);
     // Once this store holds a lifecycle record of each session, both are offered.
     lifecycleRecords(e, "victim", "s-root");
-    const after = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const after = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     expect(after.logs.map((log) => [log.session, log.runtime]).toSorted()).toEqual([
       ["s-root", "claude-code"],
       ["victim", "claude-code"],
@@ -607,9 +701,11 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("with no vault, an indexed log under the default root is admitted though its folder is linked nowhere, once the store recorded its session", async () => {
     const { e, home, store, host } = setup("o2b-logs-indexed-novault-");
     const underRoot = claudeLog(home, "s-novault", join(home, "unlinked", "app"), 1);
-    expect((await enumerateSessionLogs({ vault: null, store, host })).withheld).toBe(1);
+    expect(
+      (await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: null, store, host })).withheld,
+    ).toBe(1);
     index(e, store, "s-novault", underRoot);
-    const found = await enumerateSessionLogs({ vault: null, store, host });
+    const found = await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: null, store, host });
     expect(found.logs.map((log) => log.path)).toEqual([underRoot]);
     expect(found.withheld).toBe(0);
   });
@@ -651,7 +747,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       "one-twin": { path: join(twin, "one.jsonl"), at: AT },
     });
     lifecycleRecords(e, "one-again", "one-twin");
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     // Each file once, under one spelling or the other.
     expect(found.logs.map((log) => realpathSync(log.path)).toSorted()).toEqual(
       [one, two, underRoot].map((path) => realpathSync(path)).toSorted(),
@@ -661,7 +762,13 @@ describe("enumerateSessionLogs (12.1)", () => {
     // The file the default root finds is taken under the root's spelling.
     expect(found.logs.map((log) => log.path)).toContain(underRoot);
     // One slot per file: the oldest two of three files, not two spellings of one.
-    const limited = await enumerateSessionLogs({ vault: e.vault, store, host, limit: 2 });
+    const limited = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+      limit: 2,
+    });
     expect(limited.logs.map((log) => realpathSync(log.path)).toSorted()).toEqual(
       [realpathSync(one), realpathSync(two)].toSorted(),
     );
@@ -700,7 +807,12 @@ describe("enumerateSessionLogs (12.1)", () => {
     // the reader of the first line up to a megabyte never opens the secret.
     const firstLines = spyOn(regularFile, "readRegularHead");
     restores.push(() => firstLines.mockRestore());
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const found = await enumerateSessionLogs({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+    });
     // The entry is the file its path reaches, and that file is judged.
     expect(found.logs.map((log) => [realpathSync(log.path), log.session])).toEqual([
       [realpathSync(climbed), "climbed"],
@@ -757,7 +869,12 @@ describe("enumerateSessionLogs (12.1)", () => {
         },
       );
       restores.push(() => check.mockRestore());
-      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      const found = await enumerateSessionLogs({
+        boardHost: BOARD_HOST,
+        vault: e.vault,
+        store,
+        host,
+      });
       expect(retargeted).toBe(true);
       // The link now names the other log, and nothing read follows it there.
       expect(readFileSync(join(link, "p", "s.jsonl"), "utf8")).toBe(readFileSync(swapped, "utf8"));
@@ -766,7 +883,7 @@ describe("enumerateSessionLogs (12.1)", () => {
         [realpathSync(judged), "s", bytes.length, createHash("sha256").update(bytes).digest("hex")],
       ]);
       // The turns the dream reads for the log's offer are the judged file's.
-      const turns = await readSessionTurns(found.logs[0]!.path);
+      const turns = await readSessionTurns(found.logs[0]!.path, BOARD_HOST.sessions);
       expect(turns?.turns.map((turn) => turn.text)).toEqual(["the judged transcript's turn"]);
     },
   );
@@ -812,7 +929,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       );
       restores.push(() => check.mockRestore());
       const bytes = readFileSync(judged);
-      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      const found = await enumerateSessionLogs({
+        boardHost: BOARD_HOST,
+        vault: e.vault,
+        store,
+        host,
+      });
       expect(retargeted).toBe(true);
       expect(found.logs.map((log) => [log.path, log.session, log.size, log.hash])).toEqual([
         [spelled, "s", bytes.length, createHash("sha256").update(bytes).digest("hex")],
@@ -821,7 +943,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       fs.unlinkSync(link);
       symlinkSync(join(srv, "a"), link);
       retargeted = false;
-      const reads = await readBoardDreamLogs(e.vault, { host, store });
+      const reads = await readBoardDreamLogs(e.vault, { host, store, boardHost: BOARD_HOST });
       expect(retargeted).toBe(true);
       expect(
         reads?.logs?.map((log) => [log.path, log.size, log.turns.map((turn) => turn.text)]),
@@ -844,11 +966,18 @@ describe("enumerateSessionLogs (12.1)", () => {
       const host = { home, env: {}, claudeSessionRoots: [join(real, "projects")] };
       recordSessionImports(e.vault, [{ path: log, runtime: "claude-code" }]);
       expect(
-        (await enumerateSessionLogs({ vault: e.vault, store, host })).logs.map((l) => l.path),
+        (
+          await enumerateSessionLogs({ boardHost: BOARD_HOST, vault: e.vault, store, host })
+        ).logs.map((l) => l.path),
       ).toEqual([log]);
       // A sibling profile folder now names the same folder, and wins the spelling.
       symlinkSync(real, join(home, ".claude-work"));
-      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      const found = await enumerateSessionLogs({
+        boardHost: BOARD_HOST,
+        vault: e.vault,
+        store,
+        host,
+      });
       expect(found.logs.map((l) => l.path)).toEqual([
         join(home, ".claude-work", "projects", "-p", "s-old.jsonl"),
       ]);
@@ -868,7 +997,12 @@ describe("enumerateSessionLogs (12.1)", () => {
       const root = join(home, ".claude", "projects");
       chmodSync(root, 0o000);
       locked.push(root);
-      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      const found = await enumerateSessionLogs({
+        boardHost: BOARD_HOST,
+        vault: e.vault,
+        store,
+        host,
+      });
       expect(found.logs).toEqual([]);
       expect(found.unreadable.length).toBe(1);
       expect(found.unreadable[0]).toStartWith(root);

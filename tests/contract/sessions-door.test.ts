@@ -33,8 +33,18 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./discover.ts": {
-    values: ["discoverSessions", "discoveryGap", "recordSessionImports", "runtimeForPath"],
+    values: [
+      "discoverSessions",
+      "discoveryGap",
+      "readSessionLedger",
+      "recordSessionImports",
+      "runtimeForPath",
+    ],
     types: ["RuntimeCoverage", "SessionDiscovery", "SessionImportRecord"],
+  },
+  "./dream-transcript.ts": {
+    values: ["isDreamSessionTranscript"],
+    types: [],
   },
   "./mining-census.ts": {
     values: ["buildMiningCensus", "minedTurnMaterial"],
@@ -53,7 +63,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./validate-feedback.ts": { values: ["validateBrainFeedbackInput"], types: [] },
 };
 
-const VALUE_COUNT = 17;
+const VALUE_COUNT = 19;
 const TYPE_COUNT = 7;
 
 /** A name that only tests use; the door keeps it private. */
@@ -152,7 +162,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/sessions", () => {
-  test("the inventory holds 17 values and 7 types", () => {
+  test("the inventory holds 19 values and 7 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 

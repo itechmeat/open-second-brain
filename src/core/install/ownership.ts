@@ -472,7 +472,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "a folder inside the store is refused. Edits made to a page become human records in the " +
       "store, except pulse.md, the pulse board's read-only page, whose edits are " +
       "overwritten and never read.",
-    sources: ["src/core/view/target.ts"],
+    sources: ["src/core/paths/view-target.ts"],
   },
   {
     id: "brain_store_device_state",

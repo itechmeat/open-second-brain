@@ -55,6 +55,7 @@ import {
 import { writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -246,7 +247,7 @@ describe("the reads stay out of the front door and never fail the pass (14.0)", 
     restores.push(() => spy.mockRestore());
     jest.useFakeTimers();
     restores.push(() => jest.useRealTimers());
-    const pending = readBoardDreamLogs(d.e.vault);
+    const pending = readBoardDreamLogs(d.e.vault, { boardHost: BOARD_HOST });
     jest.advanceTimersByTime(BOARD_DREAM_READS_BOUND_MS - 1);
     let settled = false;
     void pending.then(() => (settled = true));

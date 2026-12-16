@@ -30,6 +30,7 @@ import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
 import { dream } from "../../core/brain/dream.ts";
 import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../../core/brain/dream-owner/gate.ts";
 import { adoptClaim, releaseClaim } from "../../core/brain/dream-trigger/claim.ts";
@@ -435,7 +436,7 @@ async function runOnePass(
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
         });
   // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-  const boardReads = (await readBoardDreamLogs(vault)) ?? undefined;
+  const boardReads = (await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined;
   const safeguard = runSafeguard ?? createSafeguard({ operation: OPERATION.dream, timeoutMs });
   const agentAnswered = closedQuestions?.agent?.answered ?? 0;
   const report = {
@@ -465,7 +466,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(),
+        dreamPassHost(BOARD_HOST),
       ),
     );
   } catch (err) {

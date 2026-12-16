@@ -27,17 +27,10 @@
 {"level":"module","set":"value","from":"src/core/board/opener.ts","to":"src/core/maintenance/o2b-command.ts"}
 {"level":"module","set":"value","from":"src/core/board/project-resolver.ts","to":"src/core/brain/git/reader.ts"}
 {"level":"module","set":"value","from":"src/core/board/projection-sources.ts","to":"src/core/repairs/records.ts"}
-{"level":"module","set":"value","from":"src/core/board/provenance.ts","to":"src/core/brain/sessions/registry.ts"}
-{"level":"module","set":"value","from":"src/core/board/provenance.ts","to":"src/core/view/target.ts"}
 {"level":"module","set":"value","from":"src/core/board/read.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/board/route-completion.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/board/session-logs.ts","to":"src/core/brain/sessions/discover.ts"}
-{"level":"module","set":"value","from":"src/core/board/session-logs.ts","to":"src/core/brain/sessions/dream-transcript.ts"}
-{"level":"module","set":"value","from":"src/core/board/session-logs.ts","to":"src/core/brain/sessions/registry.ts"}
 {"level":"module","set":"value","from":"src/core/board/session-logs.ts","to":"src/core/runtime/host-facts.ts"}
 {"level":"module","set":"value","from":"src/core/board/show.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/board/show.ts","to":"src/core/view/target.ts"}
-{"level":"module","set":"value","from":"src/core/board/state-destination.ts","to":"src/core/view/target.ts"}
 {"level":"module","set":"value","from":"src/core/board/write.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/active.ts","to":"src/core/brain/compiled-digest-path.ts"}
 {"level":"module","set":"value","from":"src/core/brain/active.ts","to":"src/core/brain/provenance/trust-order.ts"}

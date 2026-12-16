@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BOARD_HTML_REFRESH_MIN_MS, boardHtmlPath } from "../board/html-paths.ts";
-import { readDeviceId, resolveAgentName, resolveVault } from "../config.ts";
+import { readDeviceId, resolveAgentName, resolveVault, VIEW_TARGET_HOST } from "../config.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
@@ -109,6 +109,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
     purgeLostBoardHtml(
       resolveConfiguredStoreRoot(options.configPath).root,
       resolveVault(options.configPath),
+      VIEW_TARGET_HOST,
     );
     const store = storeInUse(options.configPath);
     if (store === null) return null;
@@ -168,6 +169,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       refreshBoardHtml(store, vault, now(), {
         ...(left !== undefined ? { waitMs: left, deadlineMs: started + budget!, now } : {}),
         ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+        view: VIEW_TARGET_HOST,
       });
     }
     return report;

@@ -51,7 +51,8 @@ interface Inventory {
  * session-adapter, skill-benchmark, freeze-lane, scoped-rule-axis and
  * vault-pointer facts to `core/paths`. The second part of group 6 adds the
  * view target environment name and the device-local hook audit folder to
- * `core/paths`.
+ * `core/paths`. The third part adds the path containment facts to `core/fs`
+ * and the explicit view target and host input contracts to `core/paths`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -79,6 +80,9 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "pathPresent",
       "unexaminablePath",
       "BRAIN_ROOT_REL",
+      "isPathInside",
+      "isPathInsideResolved",
+      "resolveLinks",
       "hashRegularFile",
       "hashRegularPrefix",
       "isOwnDirectory",
@@ -296,6 +300,18 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "skillRewriteModeFrom",
       "UNCONFIGURED_AGENT_NAME",
       "VIEW_TARGET_ENV",
+      "configuredViewTarget",
+      "resolveViewTargetFrom",
+      "VIEW_DEFAULT_DIR",
+      "VIEW_TARGET_CONFIG_KEY",
+      "VIEW_TARGET_OFF_VALUES",
+      "ViewTargetError",
+      "BoardHostMissingError",
+      "requireBoardHost",
+      "requireSessionHost",
+      "requireViewTargetHost",
+      "SessionHostMissingError",
+      "ViewTargetHostMissingError",
       "isTransportReach",
       "MAINTENANCE_LANE_REACH",
       "resolvedTransportReach",
@@ -352,6 +368,15 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "TransportReach",
       "PointerProbe",
       "VaultPointer",
+      "ViewTarget",
+      "ViewTargetHost",
+      "ViewTargetOrigin",
+      "ViewTargetSource",
+      "BoardHost",
+      "SessionAdapterView",
+      "SessionHost",
+      "SessionLedgerView",
+      "SessionTurnView",
     ],
   },
 };

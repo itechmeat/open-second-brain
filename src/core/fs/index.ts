@@ -28,6 +28,7 @@ export {
 } from "./unexaminable.ts";
 export type { DirectoryLook } from "./unexaminable.ts";
 export { BRAIN_ROOT_REL } from "./vault-layout.ts";
+export { isPathInside, isPathInsideResolved, resolveLinks } from "./path-inside.ts";
 export {
   hashRegularFile,
   hashRegularPrefix,

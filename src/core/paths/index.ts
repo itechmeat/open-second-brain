@@ -141,6 +141,35 @@ export {
 } from "./vault-pointer.ts";
 export type { PointerProbe, VaultPointer } from "./vault-pointer.ts";
 export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
+export {
+  configuredViewTarget,
+  resolveViewTargetFrom,
+  VIEW_DEFAULT_DIR,
+  VIEW_TARGET_CONFIG_KEY,
+  VIEW_TARGET_OFF_VALUES,
+  ViewTargetError,
+} from "./view-target.ts";
+export type {
+  ViewTarget,
+  ViewTargetHost,
+  ViewTargetOrigin,
+  ViewTargetSource,
+} from "./view-target.ts";
+export {
+  BoardHostMissingError,
+  requireBoardHost,
+  requireSessionHost,
+  requireViewTargetHost,
+  SessionHostMissingError,
+  ViewTargetHostMissingError,
+} from "./board-host.ts";
+export type {
+  BoardHost,
+  SessionAdapterView,
+  SessionHost,
+  SessionLedgerView,
+  SessionTurnView,
+} from "./board-host.ts";
 
 export {
   isRemotelyReadable,

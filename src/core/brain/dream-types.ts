@@ -11,6 +11,7 @@
  */
 
 import type { TopicPlanningReport } from "../dream/topic-plan-types.ts";
+import type { BoardHost } from "../paths/index.ts";
 import type { DreamQueue } from "./dream-queue/queue.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
@@ -455,6 +456,7 @@ export interface DreamPassStep {
 export interface DreamHost {
   readonly passSteps: ReadonlyArray<DreamPassStep>;
   readonly healEnrichment: DreamHealEnrichment;
+  readonly boardHost: BoardHost;
 }
 
 /** Raised before any write when a heal-enrichment step got no operation. */

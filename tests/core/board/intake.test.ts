@@ -47,6 +47,7 @@ import {
   type FixtureTurn,
 } from "./fixtures/intake.ts";
 import { boardRecords, treeState } from "./fixtures/projection.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -61,7 +62,13 @@ function setup(prefix: string, partitions?: ReadonlyArray<"shared" | "private">)
 
 /** The dream's apply: a queue operation, model authority. */
 function queueContext(over: Partial<IntakeContext> = {}): IntakeContext {
-  return { channel: "queue", agent: "dream-agent", readable: () => true, ...over };
+  return {
+    channel: "queue",
+    agent: "dream-agent",
+    readable: () => true,
+    boardHost: BOARD_HOST,
+    ...over,
+  };
 }
 
 /** The turns of the session `s-1` most tests cite. */
@@ -300,7 +307,7 @@ describe("source verification (8.2a)", () => {
       { role: "assistant", text: "I will write the migration notes by Friday." },
     ];
     const path = writeHermesTranscript(transcriptPath(e.parent, "h-1"), turns);
-    const read = await readSessionTurns(path);
+    const read = await readSessionTurns(path, BOARD_HOST.sessions);
     expect(read?.adapter).toBe("hermes");
     expect(read?.turns.map((t) => [t.index, t.role])).toEqual([
       [0, "user"],

@@ -30,6 +30,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { item, quote } from "../board/fixtures/intake.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SRC = join(ROOT, "src");
@@ -171,7 +172,7 @@ function expectGenerated(e: StoreEnv, note: string): void {
     e.vault,
     { kind: "note", note },
     [item("App step", [quote("App step", null, "user")])],
-    { channel: "queue", agent: "dream-agent", readable: () => true },
+    { channel: "queue", agent: "dream-agent", readable: () => true, boardHost: BOARD_HOST },
   );
   expect(answer.refused?.reason).toBe(INTAKE_GENERATED_SOURCE);
 }

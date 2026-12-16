@@ -272,7 +272,13 @@ export function dream(
     const owner = recheckDreamOwner(gate);
     // The dream work queue lives only here: a live pass on the owner's
     // device of a brain served from the store (dream-queue/pass.ts).
-    const queue = openQueuePass(vault, gate.store, owner, opts);
+    const queue = openQueuePass(
+      vault,
+      gate.store,
+      owner,
+      opts,
+      requireDreamHost(passHost ?? undefined).boardHost,
+    );
     return withModelWork(
       withOwnerTag(
         dreamPass(vault, opts, owner, queue, gate.store, passHost),

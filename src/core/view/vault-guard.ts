@@ -45,7 +45,18 @@ import { isRetiringPageShape } from "./page-path.ts";
 import { configuredViewTargetDir } from "./target.ts";
 import { viewFolderInVaultFrom } from "../board/state-destination.ts";
 
-export { viewFolderInVault } from "../board/state-destination.ts";
+/**
+ * The configured view folder as a forward-slash path relative to `vault`
+ * (`""` for the vault root), or `null` when no view folder is configured,
+ * it lies outside the vault, or the machine config cannot be read.
+ */
+export function viewFolderInVault(vault: string, configPath?: string): string | null {
+  try {
+    return viewFolderInVaultFrom(vault, configuredViewTargetDir(configPath));
+  } catch {
+    return null;
+  }
+}
 
 const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map((page) =>
   page.slice(0, -VIEW_PAGE_EXT.length),

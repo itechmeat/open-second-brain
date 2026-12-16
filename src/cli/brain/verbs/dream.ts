@@ -69,6 +69,7 @@ import {
 } from "../../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
 import { dreamPassHost } from "../../../core/brain/maintenance/dream-pass-steps.ts";
+import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
@@ -341,7 +342,7 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
-        healEnrichment: dreamPassHost().healEnrichment,
+        healEnrichment: dreamPassHost(BOARD_HOST).healEnrichment,
         safeguard: guard(),
         ...(config !== undefined ? { configPath: config } : {}),
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
@@ -428,7 +429,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "validate" || action === "apply") {
       const runId = positional[1]!;
       const stageOpts = {
-        host: dreamPassHost(),
+        host: dreamPassHost(BOARD_HOST),
         now: now ?? new Date(),
         ...configOpt,
         safeguard: guard(),
@@ -577,7 +578,7 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        dreamPassHost(),
+        dreamPassHost(BOARD_HOST),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -656,7 +657,9 @@ async function brainDream(argv: string[]): Promise<number> {
   try {
     const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault)) ?? undefined);
+    const boardReads = dryRun
+      ? undefined
+      : ((await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -682,7 +685,7 @@ async function brainDream(argv: string[]): Promise<number> {
           ...(gates !== null ? { gates } : {}),
           ...(config !== undefined ? { configPath: config } : {}),
         },
-        dreamPassHost(),
+        dreamPassHost(BOARD_HOST),
       );
     } catch (exc) {
       outcome({ threw: exc });

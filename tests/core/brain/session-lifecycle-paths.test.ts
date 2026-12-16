@@ -30,6 +30,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 
@@ -57,7 +58,7 @@ function switchedEnv(prefix: string) {
     e,
     store,
     storeId: store.storeId,
-    home: { storeId: store.storeId, storeRoot: store.root, vault: e.vault },
+    home: { storeId: store.storeId, storeRoot: store.root, vault: e.vault, view: VIEW_TARGET_HOST },
   };
 }
 
@@ -156,6 +157,7 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
           storeId: handle(shared.storeRoot).storeId,
           storeRoot: shared.storeRoot,
           vault: shared.vault,
+          view: VIEW_TARGET_HOST,
         }).sessions,
       ),
     ).toEqual([]);
