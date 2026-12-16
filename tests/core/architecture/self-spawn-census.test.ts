@@ -36,7 +36,13 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
   "src/core/pulse/watch.ts":
     "the pulse board's watch service (`o2b brain pulse watch`), started by `o2b brain pulse open` and by a session start when none runs for the store",
   "src/core/maintenance/detached-launcher.ts":
-    "the detached launch port of the dream worker (`o2b dream run --claim <token>`), of the content repair worker (`o2b brain repair run --worker`) and of the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`)",
+    "the host detached-launch port: the command prefix and the detached start its callers use",
+  "src/core/brain/dream-trigger/due.ts":
+    "the dream worker (`o2b dream run --claim <token>`), started through the detached-launch port by the day check",
+  "src/core/repairs/start.ts":
+    "the content repair worker (`o2b brain repair run --worker`), started through the detached-launch port by a session or server start",
+  "src/core/store-migration/auto-removal.ts":
+    "the automatic removal of the legacy tree (`o2b brain migrate-store --auto-remove-legacy`), started through the detached-launch port",
   "src/core/maintenance/ensure-current.ts":
     "the automatic store migration worker, the self-heal upgrade and the self-heal reindex",
   "src/core/search/freshen.ts": "freshen on read (a background incremental index run)",
@@ -75,10 +81,15 @@ function text(file: string): string {
   return readFileSync(join(REPO, file), "utf8");
 }
 
-/** A self-command is built here. */
-const BUILDS_SELF_COMMAND = /\b(?:o2bCommand|selfCommand)\(/;
-/** A process is spawned here other than through the helper. */
-const RAW_SPAWN = /\bBun\.spawn(?:Sync)?\(|\b(?:spawn|spawnSync|execFile|execFileSync|fork)\(/;
+/** A self-command is built here, by the helper or through a port receiver. */
+const BUILDS_SELF_COMMAND = /\b(?:o2bCommand|selfCommand)\(|(?:[\w$)\]])\??\.command\(\)/;
+/**
+ * A process is spawned here other than through the helper or a port
+ * receiver: a member call (`port.spawn(`) is the port, a bare call or a
+ * child_process import is raw.
+ */
+const RAW_SPAWN =
+  /\bBun\.spawn(?:Sync)?\(|(?<![\w$)\]]\??\.)\b(?:spawn|spawnSync|execFile|execFileSync|fork)\(|["'](?:node:)?child_process["']/;
 
 describe("the self-spawn census", () => {
   test("the files that build a self-command are exactly the listed sites", () => {
@@ -102,6 +113,28 @@ describe("the self-spawn census", () => {
     expect(offenders).toEqual([]);
   });
 
+  test("a member spawn call is not a raw spawn, a bare one is", () => {
+    expect(RAW_SPAWN.test("launcher.spawn(argv, options);")).toBe(false);
+    expect(RAW_SPAWN.test("port.spawn(argv, options);")).toBe(false);
+    expect(RAW_SPAWN.test("deps.detached.spawn(argv, options);")).toBe(false);
+    expect(RAW_SPAWN.test("deps.launcher?.spawn(argv, options);")).toBe(false);
+    expect(RAW_SPAWN.test("getLauncher().spawn(argv, options);")).toBe(false);
+    expect(RAW_SPAWN.test("spawn(argv, options);")).toBe(true);
+    expect(RAW_SPAWN.test("execFile(argv[0], argv.slice(1));")).toBe(true);
+  });
+
+  test("the build pattern recognizes the launcher command on any receiver", () => {
+    expect(BUILDS_SELF_COMMAND.test("const command = launcher.command();")).toBe(true);
+    expect(BUILDS_SELF_COMMAND.test("const command = port.command();")).toBe(true);
+    expect(BUILDS_SELF_COMMAND.test("const command = deps.detached.command();")).toBe(true);
+    expect(BUILDS_SELF_COMMAND.test("const command = deps.launcher?.command();")).toBe(true);
+    expect(BUILDS_SELF_COMMAND.test("const command = getLauncher().command();")).toBe(true);
+    // A spread of a local `command` function is not the launcher port's method.
+    expect(BUILDS_SELF_COMMAND.test("const run = { ...command(name, flags) };")).toBe(false);
+    // A command builder that takes arguments is not the port's method.
+    expect(BUILDS_SELF_COMMAND.test('program.command("init")')).toBe(false);
+  });
+
   test("the census pattern catches every spawn spelling", () => {
     for (const call of [
       "Bun.spawn([",
@@ -111,6 +144,8 @@ describe("the self-spawn census", () => {
       "execFile(cmd",
       "execFileSync(cmd",
       "fork(path",
+      'import { spawn } from "node:child_process";',
+      'const cp = require("child_process");',
     ]) {
       expect(RAW_SPAWN.test(call)).toBe(true);
     }

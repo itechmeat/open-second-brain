@@ -1111,18 +1111,27 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     starts: ["automatic store migration worker log", "dependency bootstrap of a self-spawn"],
   },
   "src/core/search/freshen.ts": { calls: 1, starts: ["freshen-on-read search index"] },
-  // The host detached-launch port starts the dream worker (change
-  // dream-session-trigger), the content repair worker (`src/core/repairs/start.ts`)
-  // and the automatic removal of the legacy tree (release 2.0.1,
-  // `store-migration/auto-removal.ts`).
-  "src/core/maintenance/detached-launcher.ts": {
+  // The day check starts the dream worker (change dream-session-trigger)
+  // through the host detached-launch port.
+  "src/core/brain/dream-trigger/due.ts": {
     calls: 1,
-    starts: [
-      "dream worker (dream run --claim)",
-      "content repair worker (brain repair run --worker)",
-      "automatic removal of the legacy tree (migrate-store --auto-remove-legacy)",
-    ],
+    starts: ["dream worker (dream run --claim)"],
   },
+  // A session or server start whose repair fingerprint changed starts the
+  // content repair worker through the host detached-launch port.
+  "src/core/repairs/start.ts": {
+    calls: 1,
+    starts: ["content repair worker (brain repair run --worker)"],
+  },
+  // The automatic removal of the legacy tree (release 2.0.1) starts through
+  // the host detached-launch port.
+  "src/core/store-migration/auto-removal.ts": {
+    calls: 1,
+    starts: ["automatic removal of the legacy tree (migrate-store --auto-remove-legacy)"],
+  },
+  // The host detached-launch port: one call of the self-spawn helper serves
+  // the three callers above, which own the workers they start.
+  "src/core/maintenance/detached-launcher.ts": { calls: 1, starts: [] },
   // Starts the dream agent's session in a process group of its own, awaited
   // and ended at its deadline (change dream-launched-agent).
   "src/core/process/run-program.ts": {
