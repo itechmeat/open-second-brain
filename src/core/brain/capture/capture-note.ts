@@ -67,9 +67,9 @@ import {
   capturesDir,
   capturesProcessedDir,
   captureStagingPath,
-  captureWatermarkPath,
   vaultRelative,
 } from "../paths.ts";
+import { captureWatermarkPath } from "../../state/machine-state-paths.ts";
 import { declaredPageTypes } from "../schema-pack.ts";
 import { MARKDOWN_MARKER_GRAMMAR } from "../inline.ts";
 import {

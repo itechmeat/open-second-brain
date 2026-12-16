@@ -4888,26 +4888,10 @@ var init_path_safety = __esm(() => {
   };
 });
 
-// src/core/vault-unexaminable.ts
-var init_vault_unexaminable = __esm(() => {
-  init_fs();
-  init_fs();
-});
-
 // src/core/fs-stamp.ts
 var init_fs_stamp2 = __esm(() => {
   init_fs_stamp();
 });
-
-// src/core/store/compare.ts
-function compareCodeUnits(a, b) {
-  if (a === b)
-    return 0;
-  return a < b ? -1 : 1;
-}
-
-// src/core/integrity/content-hash.ts
-var init_content_hash = () => {};
 
 // src/core/integrity/degradation.ts
 function requireNonBlank(field, value) {
@@ -4966,26 +4950,6 @@ var init_degradation = __esm(() => {
   WHITESPACE_RUN_RE = /\s+/g;
 });
 
-// src/core/integrity/digest.ts
-import { createHash as createHash2 } from "node:crypto";
-function sha256Hex(input) {
-  return createHash2(DIGEST_ALGORITHM).update(input).digest("hex");
-}
-function canonicalJson(value) {
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
-  }
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value).filter(([, child]) => child !== undefined).toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`);
-    return `{${entries.join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
-var DIGEST_ALGORITHM = "sha256", FILE_DIGEST_CHUNK_BYTES;
-var init_digest = __esm(() => {
-  FILE_DIGEST_CHUNK_BYTES = 1024 * 1024;
-});
-
 // src/core/integrity/stamp.ts
 function tokenOf(tokens, field) {
   const value = tokens[field];
@@ -5031,6 +4995,42 @@ var init_stamp = __esm(() => {
     fail: "fail"
   });
   WHITESPACE_RUN_RE2 = /\s+/g;
+});
+
+// src/core/vault-unexaminable.ts
+var init_vault_unexaminable = __esm(() => {
+  init_fs();
+  init_fs();
+});
+
+// src/core/store/compare.ts
+function compareCodeUnits(a, b) {
+  if (a === b)
+    return 0;
+  return a < b ? -1 : 1;
+}
+
+// src/core/integrity/content-hash.ts
+var init_content_hash = () => {};
+
+// src/core/integrity/digest.ts
+import { createHash as createHash2 } from "node:crypto";
+function sha256Hex(input) {
+  return createHash2(DIGEST_ALGORITHM).update(input).digest("hex");
+}
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value).filter(([, child]) => child !== undefined).toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`);
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+var DIGEST_ALGORITHM = "sha256", FILE_DIGEST_CHUNK_BYTES;
+var init_digest = __esm(() => {
+  FILE_DIGEST_CHUNK_BYTES = 1024 * 1024;
 });
 
 // src/core/integrity/swept-read.ts
@@ -11364,7 +11364,6 @@ var WINDOWS_RESERVED_BASENAME_RE, FOLD_PATH_CASE;
 var init_paths2 = __esm(() => {
   init_fs_atomic();
   init_path_safety();
-  init_machine_state();
   init_ledger_shards();
   init_path_constants();
   init_vault_identity();

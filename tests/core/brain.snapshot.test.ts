@@ -24,7 +24,8 @@ import {
   SNAPSHOT_ENTRY_SKIP_REASON,
   tarPathArg,
 } from "../../src/core/brain/snapshot.ts";
-import { brainDirs, snapshotPath } from "../../src/core/brain/paths.ts";
+import { brainDirs } from "../../src/core/brain/paths.ts";
+import { snapshotPath } from "../../src/core/state/machine-state-paths.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import {

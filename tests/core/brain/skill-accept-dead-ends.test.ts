@@ -23,10 +23,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import {
-  skillAcceptJournalPath,
-  skillProposalAcceptedPath,
-} from "../../../src/core/brain/paths.ts";
+import { skillProposalAcceptedPath } from "../../../src/core/brain/paths.ts";
+import { skillAcceptJournalPath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   acceptSkillProposal,
   discardUnreadableSkillAcceptJournals,

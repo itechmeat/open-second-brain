@@ -29,20 +29,16 @@ import { basename as pathBasename, dirname, join, posix, resolve, sep } from "no
 
 import { isFileAlreadyExists } from "../fs-atomic.ts";
 import { ensureInsideVault, vaultRelative } from "../path-safety.ts";
-import { machineStatePath } from "../state/machine-state.ts";
 import type { DegradationNotice } from "../integrity/degradation.ts";
 import { resolveAppendShardId, shardedFileName } from "./ledger-shards.ts";
 import {
-  BRAIN_ARTIFACTS_REL,
   BRAIN_ACTIVE_FILE,
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_ATTENTION_REL,
   BRAIN_BASES_REL,
   BRAIN_CAPTURES_PROCESSED_REL,
   BRAIN_CAPTURES_REL,
-  BRAIN_CLAIM_GRAPH_FILE,
   BRAIN_CONFIG_FILE,
-  BRAIN_CROSS_TOPIC_LEDGER_FILE,
   BRAIN_DECISIONS_REL,
   BRAIN_DISTILLATIONS_REL,
   BRAIN_ENTITIES_REL,
@@ -52,7 +48,6 @@ import {
   BRAIN_LOG_REL,
   BRAIN_MANUAL_FILE,
   BRAIN_OBLIGATIONS_REL,
-  BRAIN_PAYLOADS_REL,
   BRAIN_PENDING_REL,
   BRAIN_PINNED_FILE,
   BRAIN_PLEDGES_REL,
@@ -62,9 +57,7 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_REPORTS_REL,
   BRAIN_RETIRED_REL,
-  BRAIN_ROLLUP_LEDGER_FILE,
   BRAIN_ROOT_REL,
-  BRAIN_SKILL_ACCEPT_JOURNAL_REL,
   BRAIN_SKILL_PROPOSALS_ACCEPTED_REL,
   BRAIN_SKILL_PROPOSALS_PENDING_REL,
   BRAIN_SKILL_PROPOSALS_REJECTED_REL,
@@ -75,10 +68,7 @@ import {
   BRAIN_STATE_REL,
   BRAIN_TENSIONS_REL,
   BRAIN_THESES_REL,
-  BRAIN_WRITE_IMAGES_REL,
-  DERIVED_STORE_DIR,
   JSONL_LEDGER_EXT,
-  HOOK_AUDIT_DIR,
 } from "./path-constants.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import {
@@ -100,41 +90,6 @@ export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 // builders that guard on it. Re-exported wholesale: every constant this
 // module used to declare is still reachable from this path.
 export * from "./path-constants.ts";
-
-/**
- * The runtime hooks' audit root: `<vault>/.open-second-brain/hook-audit`,
- * or the same path under the device-local state once this machine is
- * switched (`state/machine-state.ts`, design D14 item 1).
- *
- * Outside `Brain/` deliberately - it is derived operational evidence, not
- * an authored artifact - and therefore not guarded by
- * {@link assertVaultIdentityForWrite}: the hooks append to it on a
- * fail-open path where a throw would cost the operator their prompt.
- */
-export function hookAuditDir(vault: string): string {
-  return machineStatePath(vault, DERIVED_STORE_DIR, HOOK_AUDIT_DIR);
-}
-
-// The machine-state builders below name a vault-relative location and
-// resolve it through `machineStatePath`: the vault on an unswitched
-// machine, the device-local state once switched (design D14 items 6, 9,
-// 11 and 13). Derived graph JSON, watermarks, artifacts, payloads, write
-// images and snapshots are device-local; machines need not agree on them.
-
-/** Path of the persisted claim-graph projection: `Brain/claim-graph.json`. */
-export function claimGraphPath(vault: string): string {
-  return machineStatePath(vault, BRAIN_ROOT_REL, BRAIN_CLAIM_GRAPH_FILE);
-}
-
-/** Path of the rollup-ladder ledger: `Brain/rollup-ladder.json`. */
-export function rollupLedgerPath(vault: string | null): string {
-  return machineStatePath(vault, BRAIN_ROOT_REL, BRAIN_ROLLUP_LEDGER_FILE);
-}
-
-/** Path of the cross-topic rule ledger: `Brain/cross-topic-rules.json` (t_642bc2b8). */
-export function crossTopicLedgerPath(vault: string | null): string {
-  return machineStatePath(vault, BRAIN_ROOT_REL, BRAIN_CROSS_TOPIC_LEDGER_FILE);
-}
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -453,59 +408,6 @@ export function brainStateDir(vault: string): string {
   return ensureInsideVault(join(vault, BRAIN_STATE_REL), vault);
 }
 
-/**
- * Content-addressed before-image store: `Brain/.state/write-images/`
- * (who-wrote-what, Task A).
- *
- * Holds the raw bytes each note write replaced, keyed by their sha256, so
- * a recorded write can be undone from the content it displaced rather
- * than from a whole-tree archive. Inside `Brain/`, so the snapshot region
- * already covers it.
- */
-export function writeImagesDir(vault: string): string {
-  return machineStatePath(vault, BRAIN_WRITE_IMAGES_REL);
-}
-
-/**
- * One before-image: `Brain/.state/write-images/<sha256>`.
- *
- * The digest is validated rather than trusted, because it reaches this
- * builder from a log payload an operator may have hand-edited and a
- * separator smuggled through it would be a traversal out of the store.
- */
-export function writeImagePath(vault: string, sha256: string): string {
-  if (!SHA256_HEX_RE.test(sha256)) {
-    throw new Error(
-      `writeImagePath: invalid before-image digest ${JSON.stringify(sha256)} - ` +
-        "expected 64 lowercase hexadecimal characters",
-    );
-  }
-  return join(writeImagesDir(vault), sha256);
-}
-
-/** The payload registry's store: `Brain/.payloads/`. */
-export function payloadsDir(vault: string): string {
-  return machineStatePath(vault, BRAIN_PAYLOADS_REL);
-}
-
-/**
- * One externalized payload: `Brain/.payloads/<sha256>.txt`.
- *
- * The digest is validated rather than trusted: it reaches this builder
- * from a payload ref (`osb-payload://` or `o2b-payload://`) a caller typed or a row an operator may
- * have hand-edited, and a separator smuggled through it would be a
- * traversal out of the store.
- */
-export function payloadPath(vault: string, sha256: string): string {
-  if (!SHA256_HEX_RE.test(sha256)) {
-    throw new Error(
-      `payloadPath: invalid payload digest ${JSON.stringify(sha256)} - ` +
-        "expected 64 lowercase hexadecimal characters",
-    );
-  }
-  return join(payloadsDir(vault), `${sha256}.txt`);
-}
-
 /** A single exact-state aspect page: `Brain/state/<aspect>.md` (t_b0c9d0a3). */
 export function exactStatePath(vault: string, aspect: string): string {
   const s = validateSlug(aspect);
@@ -636,27 +538,6 @@ export function skillProposalRejectedPath(vault: string, slug: string): string {
   return ensureInsideVault(join(vault, BRAIN_SKILL_PROPOSALS_REJECTED_REL, `prop-${s}.md`), vault);
 }
 
-/** Accept-journal path: `Brain/skill-proposals/accept-journal/<slug>.json`. */
-export function skillAcceptJournalPath(vault: string, slug: string): string {
-  const s = validateSlug(slug);
-  return machineStatePath(vault, BRAIN_SKILL_ACCEPT_JOURNAL_REL, `${s}.json`);
-}
-
-/**
- * Prior-content copy for an in-flight rewrite accept:
- * `Brain/skill-proposals/accept-journal/<slug>.prior.md`.
- *
- * A scored rewrite OVERWRITES an incumbent SKILL.md, so the accept
- * sequence captures the incumbent bytes here before the overwrite and
- * the rollback restores content from it, not just existence. It is a
- * repair artifact like the marker beside it and is removed when the
- * journal is cleared.
- */
-export function skillAcceptPriorContentPath(vault: string, slug: string): string {
-  const s = validateSlug(slug);
-  return machineStatePath(vault, BRAIN_SKILL_ACCEPT_JOURNAL_REL, `${s}.prior.md`);
-}
-
 /** Per-skill benchmark task set: `Brain/skill-benchmarks/<skill>/tasks.json`. */
 export function skillBenchmarkTasksPath(vault: string, skillName: string): string {
   assertBenchmarkSkillName(skillName);
@@ -707,25 +588,6 @@ export function procedurePath(vault: string, slug: string): string {
 /** Procedural-memory index path: `Brain/procedural-memory/index.json`. */
 export function proceduralMemoryIndexPath(vault: string): string {
   return ensureInsideVault(join(vault, BRAIN_PROCEDURAL_MEMORY_REL, "index.json"), vault);
-}
-
-/**
- * Procedural-memory usage counters: `Brain/procedural-memory/usage.jsonl`,
- * machine state (device-local once switched). They tick on every use, so a
- * synced record per tick would grow the store without bound (task 3.10).
- */
-export function proceduralMemoryUsagePath(vault: string): string {
-  return machineStatePath(vault, BRAIN_PROCEDURAL_MEMORY_REL, "usage.jsonl");
-}
-
-/** Procedural graph projection: `Brain/procedural-memory/graph.json`, machine state. */
-export function proceduralGraphPath(vault: string): string {
-  return machineStatePath(vault, BRAIN_PROCEDURAL_MEMORY_REL, "graph.json");
-}
-
-/** Prospective recall hints: `Brain/procedural-memory/hints.json`, machine state. */
-export function proceduralHintsPath(vault: string): string {
-  return machineStatePath(vault, BRAIN_PROCEDURAL_MEMORY_REL, "hints.json");
 }
 
 /** Declarative attention-flows directory: `Brain/attention/flows/`. */
@@ -796,11 +658,6 @@ export function tensionPath(vault: string, slug: string): string {
   return ensureInsideVault(join(vault, BRAIN_TENSIONS_REL, `tension-${s}.md`), vault);
 }
 
-/** Proposal scan watermark path: `Brain/procedural-memory/proposal-watermark.json`. */
-export function proposalWatermarkPath(vault: string): string {
-  return machineStatePath(vault, BRAIN_PROCEDURAL_MEMORY_REL, "proposal-watermark.json");
-}
-
 /** Shard stem of the recurrence support ledger under `Brain/log/`. */
 export const RECURRENCE_LEDGER_STEM = "recurrence-support";
 
@@ -860,15 +717,6 @@ export function captureStagingPath(vault: string, id: string): string {
 /** An archived capture page: `Brain/captures/processed/<id>.md` (seam 1). */
 export function captureArchivePath(vault: string, id: string): string {
   return ensureInsideVault(join(capturesProcessedDir(vault), `${validateSlug(id)}.md`), vault);
-}
-
-/**
- * Catchup watermark sidecar: `Brain/captures/.catchup-watermark.json` (seam
- * 1). Dot-file so the vault walker never indexes it; records the id of the
- * last capture acknowledged by a `/catchup` reply.
- */
-export function captureWatermarkPath(vault: string): string {
-  return machineStatePath(vault, BRAIN_CAPTURES_REL, ".catchup-watermark.json");
 }
 
 /**
@@ -1017,11 +865,6 @@ export const PREF_AUDIT_EXT = "jsonl";
  */
 export const PREF_AUDIT_STEM = "device";
 
-/** Snapshots directory: `Brain/.snapshots/`. */
-export function snapshotsDir(vault: string): string {
-  return machineStatePath(vault, BRAIN_SNAPSHOTS_REL);
-}
-
 /**
  * Filename suffix of the Markdown-tree archive. The extension stays
  * `.zst` even when the host only has gzip: the restore probes the magic
@@ -1042,50 +885,9 @@ export const SNAPSHOT_ARCHIVE_SUFFIX = ".tar.zst";
  */
 export const SNAPSHOT_STORE_ARCHIVE_SUFFIX = ".store.sqlite.zst";
 
-/** Snapshot archive path: `Brain/.snapshots/<run_id>.tar.zst`. */
-export function snapshotPath(vault: string, runId: string): string {
-  const id = validateRunId(runId);
-  return join(snapshotsDir(vault), `${id}${SNAPSHOT_ARCHIVE_SUFFIX}`);
-}
-
-/**
- * Derived-store archive path:
- * `Brain/.snapshots/<run_id>.store.sqlite.zst`.
- *
- * Built through the same run-id validation and vault containment as
- * {@link snapshotPath}, because it is written into the same directory
- * from the same caller-supplied id and deserves no weaker guard.
- */
-export function snapshotStorePath(vault: string, runId: string): string {
-  const id = validateRunId(runId);
-  return join(snapshotsDir(vault), `${id}${SNAPSHOT_STORE_ARCHIVE_SUFFIX}`);
-}
-
-/** Artifacts root: `Brain/.artifacts/`. */
-export function brainArtifactsDir(vault: string): string {
-  return machineStatePath(vault, BRAIN_ARTIFACTS_REL);
-}
-
 /** Knowledge-gap task notes root: `Brain/gap-tasks/` (A3 / t_67d38036). */
 export function brainGapTasksDir(vault: string): string {
   return ensureInsideVault(join(vault, BRAIN_GAP_TASKS_REL), vault);
-}
-
-/** Per-run artifact directory: `Brain/.artifacts/<run_id>/`. */
-export function artifactRunDir(vault: string, runId: string): string {
-  const id = validateRunId(runId);
-  return join(brainArtifactsDir(vault), id);
-}
-
-/**
- * Single artifact path: `Brain/.artifacts/<run_id>/<artifact_id>.json`.
- * Both ids go through {@link validateRunId} (the same filesystem-safety
- * contract: no separators, no traversal, no Windows reservation), so a
- * malicious `artifact_id` from an MCP argument cannot escape the run dir.
- */
-export function artifactPath(vault: string, runId: string, artifactId: string): string {
-  const aid = validateRunId(artifactId);
-  return join(artifactRunDir(vault, runId), `${aid}.json`);
 }
 
 // ----- Validators -----------------------------------------------------------

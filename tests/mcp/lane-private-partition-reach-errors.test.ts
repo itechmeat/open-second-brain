@@ -10,7 +10,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { proceduralGraphPath, proceduralMemoryIndexPath } from "../../src/core/brain/paths.ts";
+import { proceduralMemoryIndexPath } from "../../src/core/brain/paths.ts";
+import { proceduralGraphPath } from "../../src/core/state/machine-state-paths.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { SIGNAL_KIND } from "../../src/core/store/constants.ts";

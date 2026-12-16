@@ -63,7 +63,7 @@ import {
   type RerankProviderProfile,
 } from "../../../src/core/search/rerank/registry.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
-import { proceduralMemoryUsagePath } from "../../../src/core/brain/paths.ts";
+import { proceduralMemoryUsagePath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   listProceduralMemory,
   markProceduralMemoryUsed,

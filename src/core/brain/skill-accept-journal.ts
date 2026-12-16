@@ -86,11 +86,11 @@ import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { SKILL_FILE_NAME } from "../surface/skills.ts";
 import { requireNextStep } from "./next-step.ts";
+import { BRAIN_SKILL_ACCEPT_JOURNAL_REL } from "./paths.ts";
 import {
-  BRAIN_SKILL_ACCEPT_JOURNAL_REL,
   skillAcceptJournalPath,
   skillAcceptPriorContentPath,
-} from "./paths.ts";
+} from "../state/machine-state-paths.ts";
 import { assertLaneWrite } from "../store/lane-pages.ts";
 import { defaultSkillsDir } from "../surface/skills-dir.ts";
 

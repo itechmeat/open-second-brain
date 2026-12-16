@@ -42,27 +42,29 @@ import { chmodSync, existsSync, mkdirSync, statSync, symlinkSync, writeFileSync 
 import { dirname, join, resolve, sep } from "node:path";
 
 import {
-  brainArtifactsDir,
   brainDirs,
+  dreamRunsDir,
+  prefAuditDir,
+  proceduralRecurrencePath,
+  queryDemandLogPath,
+  brainStateDir,
+  captureDecisionLogPath,
+} from "../../../src/core/brain/paths.ts";
+import {
+  brainArtifactsDir,
   claimGraphPath,
   crossTopicLedgerPath,
-  dreamRunsDir,
   hookAuditDir,
-  prefAuditDir,
   proceduralGraphPath,
   proceduralHintsPath,
   proceduralMemoryUsagePath,
-  proceduralRecurrencePath,
   proposalWatermarkPath,
-  queryDemandLogPath,
   rollupLedgerPath,
   skillAcceptJournalPath,
   snapshotsDir,
-  brainStateDir,
-  captureDecisionLogPath,
   captureWatermarkPath,
   writeImagesDir,
-} from "../../../src/core/brain/paths.ts";
+} from "../../../src/core/state/machine-state-paths.ts";
 import { deadLetterDir } from "../../../src/core/brain/dead-letter.ts";
 import {
   attestationsDir,

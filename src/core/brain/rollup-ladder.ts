@@ -25,7 +25,7 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
 import { linkCandidateSchemaHint, type LinkCandidateManifest } from "./notes/link-candidates.ts";
 import type { BrainConfig } from "./types.ts";
-import { rollupLedgerPath } from "./paths.ts";
+import { rollupLedgerPath } from "../state/machine-state-paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 /** New facts since the last rollup that trigger a fact -> rollup step. */

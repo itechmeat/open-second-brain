@@ -63,7 +63,7 @@ import { decisionTokenImpactSource } from "../src/core/decision-model/contract.t
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { emitGatedTelemetry } from "../src/core/brain/continuity/emit.ts";
 
-import { hookAuditDir } from "../src/core/brain/paths.ts";
+import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { brainConfigExists, loadBrainConfig } from "../src/core/brain/policy/load.ts";
 import type { RecallSliceSpec } from "../src/core/brain/types.ts";
 import {

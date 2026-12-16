@@ -46,7 +46,8 @@ import {
   readManifestSidecar,
   SNAPSHOT_STORE_EXCLUSION,
 } from "../../../src/core/brain/manifest.ts";
-import { brainDirs, snapshotPath, snapshotStorePath } from "../../../src/core/brain/paths.ts";
+import { brainDirs } from "../../../src/core/brain/paths.ts";
+import { snapshotPath, snapshotStorePath } from "../../../src/core/state/machine-state-paths.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { BRAIN_ARTIFACTS_DIR } from "../../../src/core/brain/path-constants.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";

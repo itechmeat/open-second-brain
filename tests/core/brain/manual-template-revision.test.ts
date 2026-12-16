@@ -22,7 +22,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { brainManualPath, snapshotsDir } from "../../../src/core/brain/paths.ts";
+import { brainManualPath } from "../../../src/core/brain/paths.ts";
+import { snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   BRAIN_MANUAL_TEMPLATE_PATH,
   BRAIN_MANUAL_TEMPLATE_REVISION,

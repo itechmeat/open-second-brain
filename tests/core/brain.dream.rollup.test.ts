@@ -17,7 +17,7 @@ import { writePreference } from "../../src/core/brain/preference.ts";
 import { writeSignal } from "../../src/core/brain/signal.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { rollupLedgerPath } from "../../src/core/brain/paths.ts";
+import { rollupLedgerPath } from "../../src/core/state/machine-state-paths.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 

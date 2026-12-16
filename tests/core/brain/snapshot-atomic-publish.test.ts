@@ -31,7 +31,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
-import { snapshotPath, snapshotsDir } from "../../../src/core/brain/paths.ts";
+import { snapshotPath, snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   createSnapshot,
   listSnapshots,

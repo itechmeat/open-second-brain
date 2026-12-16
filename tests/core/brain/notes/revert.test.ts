@@ -50,7 +50,7 @@ import {
   applyNoteRevert,
   planNoteRevert,
 } from "../../../../src/core/brain/notes/revert.ts";
-import { writeImagePath } from "../../../../src/core/brain/paths.ts";
+import { writeImagePath } from "../../../../src/core/state/machine-state-paths.ts";
 import { listSnapshots } from "../../../../src/core/brain/snapshot.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";

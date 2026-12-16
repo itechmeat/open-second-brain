@@ -69,12 +69,8 @@ import {
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
 import { loadSnapshotRetentionSafe } from "../../../src/core/brain/policy.ts";
 import { BrainConfigError } from "../../../src/core/brain/policy/errors.ts";
-import {
-  brainConfigPath,
-  brainDirs,
-  snapshotPath,
-  snapshotStorePath,
-} from "../../../src/core/brain/paths.ts";
+import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
+import { snapshotPath, snapshotStorePath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   RECOVERABILITY_BLOCKER,
   RECOVERABILITY_STATE,

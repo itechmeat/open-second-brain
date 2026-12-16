@@ -16,7 +16,8 @@ import {
   rebuildProceduralGraph,
   writeMachineStateText,
 } from "./procedural-graph.ts";
-import { proceduralMemoryIndexPath, proceduralMemoryUsagePath } from "./paths.ts";
+import { proceduralMemoryIndexPath } from "./paths.ts";
+import { proceduralMemoryUsagePath } from "../state/machine-state-paths.ts";
 import type { ProceduralEntryKind, ProceduralMemoryEntry, ProceduralOutcome } from "./types.ts";
 import {
   assertLaneWrite,
@@ -278,8 +279,9 @@ export function recordProceduralOutcome(
 
 /**
  * Record one tick of `target`'s counters: only the usage file changes, a
- * file of machine state (`paths.ts`). The index, the graph and the hints
- * hold no counter, so a tick appends no store record (task 3.10).
+ * file of machine state (`state/machine-state-paths.ts`). The index, the
+ * graph and the hints hold no counter, so a tick appends no store record
+ * (task 3.10).
  */
 function writeUsageTick(
   vault: string,
@@ -344,8 +346,9 @@ const PROJECTION_OPAQUE = opaqueFields("lastUsedAt", "usedCount", "successCount"
  * Write the index with `write`, then rebuild the graph and hints, as ONE
  * operation: one privacy verdict over the entries every one of these
  * projections is derived from (an entry naming a private page makes them
- * all private). The graph and the hints are machine state (`paths.ts`), so
- * the verdict reaches the index only, the one store record here.
+ * all private). The graph and the hints are machine state
+ * (`state/machine-state-paths.ts`), so the verdict reaches the index only,
+ * the one store record here.
  */
 function writeProjections(
   vault: string,

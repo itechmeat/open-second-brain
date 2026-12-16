@@ -56,7 +56,7 @@ export interface AuditRecord {
 
 /**
  * The directory name of the hook audit trail (`hookAuditDir` in
- * `brain/paths.ts`), whose rows are written from hooks only.
+ * `state/machine-state-paths.ts`), whose rows are written from hooks only.
  */
 const HOOK_AUDIT_TRAIL = "hook-audit";
 

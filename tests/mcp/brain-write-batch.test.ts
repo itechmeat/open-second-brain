@@ -33,7 +33,7 @@ import { tmpdir } from "node:os";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
-import { writeImagesDir } from "../../src/core/brain/paths.ts";
+import { writeImagesDir } from "../../src/core/state/machine-state-paths.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
-import { payloadsDir } from "../../src/core/brain/paths.ts";
+import { payloadsDir } from "../../src/core/state/machine-state-paths.ts";
 import { PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";

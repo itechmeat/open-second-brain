@@ -6,12 +6,12 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
 import {
-  proceduralGraphPath,
   proceduralMemoryIndexPath,
   skillProposalAcceptedPath,
   skillProposalPendingPath,
   skillProposalRejectedPath,
 } from "./paths.ts";
+import { proceduralGraphPath } from "../state/machine-state-paths.ts";
 import type { ProceduralMemoryEntry } from "./types.ts";
 import {
   assertLaneWrite,
@@ -168,8 +168,8 @@ function buildProceduralGraph(
 
 /**
  * Write a procedural projection or counter file. They are machine state
- * (`paths.ts`), never store records: the graph and the hints are
- * recomputed on each machine, and the counters tick on every use.
+ * (`state/machine-state-paths.ts`), never store records: the graph and the
+ * hints are recomputed on each machine, and the counters tick on every use.
  */
 export function writeMachineStateText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });

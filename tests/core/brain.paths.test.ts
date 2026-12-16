@@ -19,12 +19,11 @@ import {
   retiredPath,
   retiredPathOf,
   signalPath,
-  snapshotPath,
-  snapshotsDir,
   validateIsoDate,
   validateRunId,
   validateSlug,
 } from "../../src/core/brain/paths.ts";
+import { snapshotPath, snapshotsDir } from "../../src/core/state/machine-state-paths.ts";
 import { freshVaultStateRoot } from "../../src/core/state/layout.ts";
 
 let tmp: string;

@@ -26,7 +26,8 @@ import { join } from "node:path";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { brainDirs, payloadPath, payloadsDir } from "../../../src/core/brain/paths.ts";
+import { brainDirs } from "../../../src/core/brain/paths.ts";
+import { payloadPath, payloadsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,

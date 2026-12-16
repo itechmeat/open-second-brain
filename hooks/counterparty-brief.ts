@@ -48,7 +48,7 @@ import {
   buildCounterpartyBrief,
   renderCounterpartyBrief,
 } from "../src/core/brain/counterparty-brief.ts";
-import { hookAuditDir } from "../src/core/brain/paths.ts";
+import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import {
   isRealSessionId,
   readBriefDelivered,

@@ -1,4 +1,4 @@
-import { proceduralHintsPath } from "./paths.ts";
+import { proceduralHintsPath } from "../state/machine-state-paths.ts";
 import {
   readProceduralState,
   readProceduralGraph,

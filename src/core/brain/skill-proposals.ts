@@ -46,16 +46,18 @@ import { acquireLockSync, type LockHandle } from "./sync-lockfile.ts";
 import {
   BRAIN_SKILL_PROPOSALS_REL,
   procedurePath,
-  proposalWatermarkPath,
   SHA256_HEX_RE,
-  skillAcceptJournalPath,
-  skillAcceptPriorContentPath,
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
   skillProposalAcceptedPath,
   skillProposalPendingPath,
   skillProposalRejectedPath,
 } from "./paths.ts";
+import {
+  proposalWatermarkPath,
+  skillAcceptJournalPath,
+  skillAcceptPriorContentPath,
+} from "../state/machine-state-paths.ts";
 import { JSONL_LEDGER_EXT, resolveAppendShardId, shardedFileName } from "./ledger-shards.ts";
 import {
   appendContinuityRecord,

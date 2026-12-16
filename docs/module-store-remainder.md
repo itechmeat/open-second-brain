@@ -36,6 +36,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/reliability/probe.ts | domain | * | core/brain/doctor | unit-declared:core/brain/doctor | Probe report shape the doctor owns |
 | src/core/state/layout-names.ts | portable | * | core/store-engine | file-gone | Directory and journal names of the state layout that storage owns |
 | src/core/state/layout.ts | portable | * | core/store-engine | file-gone | State layout decided without settling; reads configuration and the state base and keeps a layout cache |
+| src/core/state/machine-state-paths.ts | portable | * | core/store-engine | file-gone | Path builders of machine-local Brain state that storage resolves through machine-state.ts |
 | src/core/state/machine-state.ts | portable | * | core/store-engine | file-gone | Settles machine state locations with owner protection through the runtime; keeps a location cache |
 | src/core/state/state-moves.ts | portable | * | core/store-engine | file-gone | Adoption and seeding moves whose only production caller is machine-state.ts |
 | src/core/state/surfaces.ts | portable | * | core/store-engine | file-gone | Inventory of durable state surfaces inside a vault, measured on request |

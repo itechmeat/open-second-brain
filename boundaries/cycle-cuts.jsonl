@@ -75,7 +75,6 @@
 {"level":"module","set":"value","from":"src/core/brain/maintenance/reindex-task.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/no-vault.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/paths.ts","to":"src/core/brain/ledger-shards.ts"}
-{"level":"module","set":"value","from":"src/core/brain/paths.ts","to":"src/core/state/machine-state.ts"}
 {"level":"module","set":"value","from":"src/core/brain/pinned.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/policy/settings-source.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/project-identity.ts","to":"src/core/store/store-paths.ts"}

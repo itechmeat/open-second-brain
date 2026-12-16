@@ -52,7 +52,8 @@ import {
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
 } from "./gates/recoverability.ts";
-import { collisionCandidateName, snapshotPath, validateRunId } from "./paths.ts";
+import { collisionCandidateName, validateRunId } from "./paths.ts";
+import { snapshotPath } from "../state/machine-state-paths.ts";
 import {
   BrainSnapshotError,
   createSnapshot,

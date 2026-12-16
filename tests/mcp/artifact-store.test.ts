@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ArtifactStore } from "../../src/mcp/artifact-store.ts";
-import { brainArtifactsDir } from "../../src/core/brain/paths.ts";
+import { brainArtifactsDir } from "../../src/core/state/machine-state-paths.ts";
 
 let tmp: string;
 let vault: string;

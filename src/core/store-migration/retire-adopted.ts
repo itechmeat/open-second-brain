@@ -32,7 +32,7 @@ import {
   proceduralGraphPath,
   proceduralHintsPath,
   proceduralMemoryUsagePath,
-} from "../brain/paths.ts";
+} from "../state/machine-state-paths.ts";
 import { readProceduralState } from "../brain/procedural-graph.ts";
 
 /** The lane of the procedural memory files. */

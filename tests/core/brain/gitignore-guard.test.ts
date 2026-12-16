@@ -432,6 +432,10 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "names the attestation file paths under the secrets directory; paths only, writes nothing",
   ],
   [
+    "core/state/machine-state-paths.ts",
+    "composes the hook-audit root under the store from the constant, beside the machine-state path builders",
+  ],
+  [
     "core/state/machine-state.ts",
     "names the derived-store tree the machine-state resolver maps into device-local state",
   ],
@@ -479,7 +483,6 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ["core/brain/maintenance/journal.ts", "maintenance journals under the store"],
   ["core/brain/maintenance/lease.ts", "maintenance lease sqlite under the store"],
   ["core/brain/path-constants.ts", "owns the directory name itself"],
-  ["core/brain/paths.ts", "composes the hook-audit root under the store from the constant"],
   [
     "core/brain/protect.ts",
     "protect manifest under the store, spelled as the private MANIFEST_DIR beside its join",

@@ -20,9 +20,9 @@ import {
   BRAIN_RESTORE_STAGING_PREFIX,
   BRAIN_ROOT_REL,
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES,
-  snapshotsDir,
   validateRunId,
 } from "./paths.ts";
+import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { productTransientKind } from "./snapshot-transient.ts";
 import { isoSecond } from "./time.ts";
 import { isBrainSnapshotReason, type BrainSnapshotReason } from "./types.ts";

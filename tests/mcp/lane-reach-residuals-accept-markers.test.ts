@@ -13,11 +13,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import {
-  skillAcceptJournalPath,
-  skillProposalAcceptedPath,
-  skillProposalPendingPath,
-} from "../../src/core/brain/paths.ts";
+import { skillProposalAcceptedPath, skillProposalPendingPath } from "../../src/core/brain/paths.ts";
+import { skillAcceptJournalPath } from "../../src/core/state/machine-state-paths.ts";
 import { writeSkillAcceptJournal } from "../../src/core/brain/skill-accept-journal.ts";
 import {
   laneEntryInPrivate,

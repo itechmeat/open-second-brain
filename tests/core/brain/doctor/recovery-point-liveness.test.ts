@@ -47,7 +47,8 @@ import {
 } from "../../../../src/core/brain/doctor/recovery-point-liveness.ts";
 import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { SNAPSHOT_ARCHIVE_SUFFIX, snapshotsDir } from "../../../../src/core/brain/paths.ts";
+import { SNAPSHOT_ARCHIVE_SUFFIX } from "../../../../src/core/brain/paths.ts";
+import { snapshotsDir } from "../../../../src/core/state/machine-state-paths.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { lexCode } from "../../../helpers/source-lexer.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";

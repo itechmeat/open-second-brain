@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { hookAuditDir } from "../../src/core/brain/paths.ts";
+import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import {
   isRecallInjectFault,
   RECALL_INJECT_FAULT,

@@ -69,7 +69,7 @@ import {
   type SnapshotEntrySkip,
   type SnapshotInfo,
 } from "../snapshot.ts";
-import { snapshotsDir } from "../paths.ts";
+import { snapshotsDir } from "../../state/machine-state-paths.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
