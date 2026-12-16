@@ -640,7 +640,7 @@ export function applyDreamBundle(
       ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),
       ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
     },
-    opts.host,
+    host,
   );
 
   return withStagedOwnerLock(gate, () => {

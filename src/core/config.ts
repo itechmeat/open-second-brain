@@ -20,9 +20,7 @@ import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
 import {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
-  agentNameFrom,
   configuredViewTarget,
-  sharedNamespaceFrom,
   DEVICE_ID_ENV,
   deviceIdFrom,
   discoverConfigAt,
