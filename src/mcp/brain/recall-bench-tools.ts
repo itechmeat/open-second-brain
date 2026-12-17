@@ -27,7 +27,8 @@ import {
 } from "../../core/brain/recall-telemetry.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput } from "../tool-contract.ts";
 import { privateWithheld } from "../../core/store/caller-reach.ts";
 import { requestRefView } from "./reach-events.ts";

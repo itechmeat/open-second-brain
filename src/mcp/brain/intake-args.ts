@@ -13,7 +13,8 @@
  * No `as` casts: every field is narrowed with a typeof/Array.isArray guard.
  */
 
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type {
   ExtractionIntake,
   IntakeEntity,

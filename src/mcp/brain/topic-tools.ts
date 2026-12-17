@@ -28,7 +28,8 @@ import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
 import { topicRefusalCode, TopicWriteError } from "../../core/topics/write.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 
 const TOOL = "brain_topic";

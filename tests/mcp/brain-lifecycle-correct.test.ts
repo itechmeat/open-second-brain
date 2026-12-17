@@ -15,7 +15,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { parseFrontmatter } from "../../src/core/vault.ts";
 import { appendClaimEvent, readClaimEvents } from "../../src/core/brain/truth/store.ts";
 import {

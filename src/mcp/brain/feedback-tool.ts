@@ -50,7 +50,8 @@ import {
   mirrorSignal,
   resolveSharedNamespace,
 } from "../../core/brain/shared-namespace.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
   WRITE_REFUSAL_CODES,

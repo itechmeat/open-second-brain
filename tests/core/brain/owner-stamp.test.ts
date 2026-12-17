@@ -31,7 +31,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { deriveFact } from "../../../src/core/brain/derived-fact.ts";
 import { mergePreferences } from "../../../src/core/brain/merge.ts";

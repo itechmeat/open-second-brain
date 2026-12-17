@@ -29,7 +29,8 @@ import {
 } from "../../src/core/brain/trust/untrusted-provenance.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { brainPageTexts } from "../helpers/brain-pages.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

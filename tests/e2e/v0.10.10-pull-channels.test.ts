@@ -22,7 +22,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

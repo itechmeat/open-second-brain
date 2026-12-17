@@ -31,7 +31,8 @@ import { REVIEW_LANE } from "../../src/core/brain/write-gate.ts";
 import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";
 import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

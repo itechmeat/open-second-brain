@@ -23,7 +23,8 @@ import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
 import { RECEIPT_VERIFY_VERDICT } from "../../src/core/brain/context-receipts-verify.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { MCPServerRuntimeOptions } from "../../src/mcp/server.ts";
 

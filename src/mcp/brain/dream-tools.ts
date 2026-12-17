@@ -46,7 +46,8 @@ import {
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceBool, coerceIsoDate, unknownOperationError } from "../coerce.ts";
 import { enforceCountGuard, readCountGuardArgs, toolSafeguard } from "./shared.ts";

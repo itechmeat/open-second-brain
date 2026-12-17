@@ -44,9 +44,10 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { PROGRESS_META_KEY, PROGRESS_NOTIFICATION_METHOD } from "../../src/mcp/progress.ts";
-import type { JsonRpcNotification } from "../../src/mcp/protocol.ts";
+import type { JsonRpcNotification } from "../../src/core/serving/index.ts";
 import { PROGRESS_SCHEMA } from "../../src/core/brain/progress.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 

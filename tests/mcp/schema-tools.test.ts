@@ -14,9 +14,11 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { SCHEMA_TOOLS } from "../../src/mcp/schema-tools.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { toPosix } from "../../src/core/path-safety.ts";
 
 /** Schema tokens used by the cases below. */

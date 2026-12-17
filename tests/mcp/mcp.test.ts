@@ -4,13 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  JSONRPC_VERSION,
-  MCPServer,
-  PROTOCOL_VERSION,
-  SERVER_NAME,
-  SERVER_VERSION,
-} from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
 import { slugify } from "../../src/core/vault.ts";
 import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";

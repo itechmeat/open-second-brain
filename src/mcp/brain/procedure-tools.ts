@@ -38,7 +38,8 @@ import {
   listRecurrenceEntries,
   purgeRecurrenceSource,
 } from "../../core/brain/recurrence.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";

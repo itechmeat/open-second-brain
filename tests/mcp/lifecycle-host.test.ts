@@ -18,7 +18,8 @@ import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { writeFrontmatter } from "../../src/core/vault.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import {
   makeMigrationBench,
   type MigrationBench,

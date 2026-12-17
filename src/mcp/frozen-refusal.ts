@@ -36,7 +36,8 @@ import { BRAIN_LOG_EVENT_KIND } from "../core/brain/types.ts";
 import { isoSecond } from "../core/brain/time.ts";
 import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 
 /** The refusal token, named in the message and carried in `data`. */
 export const VAULT_FROZEN_REFUSAL = "vault_frozen";

@@ -24,7 +24,8 @@ import {
   RECEIPT_ITEM_SCOPED_RULES,
 } from "../../src/core/brain/context-receipts.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import type { MCPServerRuntimeOptions } from "../../src/mcp/server.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

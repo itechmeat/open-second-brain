@@ -42,7 +42,8 @@ import {
 import { type ModelWindowSource, type ResolvedModelWindow } from "../../core/brain/model-window.ts";
 import { ownerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { resolveOwnerScopeDelivery } from "../../core/brain/preferences-collect.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/brain/reach-view.ts";

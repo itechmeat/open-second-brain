@@ -16,7 +16,8 @@ import { buildSchemaReport, type SchemaReportFinding } from "../core/brain/schem
 import { reachView } from "../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../core/search/index.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { coerceBool, coerceStr } from "./coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "./tool-contract.ts";

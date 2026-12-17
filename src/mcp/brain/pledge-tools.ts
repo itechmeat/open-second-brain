@@ -43,7 +43,8 @@ import {
   ENTITY_STATUS_SCOPE,
   entityStatusInScope,
 } from "../../core/brain/entities/status-scope.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, coerceStrList, unknownOperationError } from "../coerce.ts";

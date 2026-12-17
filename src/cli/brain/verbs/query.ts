@@ -24,7 +24,7 @@ import {
   BrainNotFoundError,
   type QueryByTopicOptions,
 } from "../../../core/brain/query.ts";
-import { parseIsoUtc } from "../../../core/brain/health/iso-time.ts";
+import { parseIsoUtc } from "../../../core/text/index.ts";
 import {
   brainVerbContext,
   fail,

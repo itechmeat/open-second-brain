@@ -16,7 +16,8 @@ import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 import { emitIngestDedupReport } from "../../src/core/brain/dedup-telemetry.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";

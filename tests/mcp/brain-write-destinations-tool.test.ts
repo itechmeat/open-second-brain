@@ -17,7 +17,8 @@ import { WRITE_DESTINATION_COVERAGE_NOTE } from "../../src/core/brain/notes/writ
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

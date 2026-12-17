@@ -26,7 +26,8 @@ import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
 import { APP_DIR_NAME } from "../../../../src/core/platform-dirs.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 
 const KEYS = [

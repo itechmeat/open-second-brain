@@ -40,7 +40,8 @@ import {
 } from "../core/surface/skills.ts";
 import { coerceInt, coerceStr } from "./coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { contextVault, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "./tool-error-codes.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";

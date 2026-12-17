@@ -22,7 +22,8 @@ import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { DANGLING_LINK_DEFINITION } from "../../src/core/search/link-ratchet.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { HYGIENE_TOOLS, LINK_INTEGRITY_REACH_REASON } from "../../src/mcp/brain/hygiene-tools.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 

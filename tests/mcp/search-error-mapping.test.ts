@@ -19,7 +19,8 @@ import {
   IndexBuildingError,
   IndexBuildStartFailedError,
 } from "../../src/core/search/build-progress.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

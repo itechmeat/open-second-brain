@@ -34,7 +34,8 @@ import {
   IdempotencyKeyError,
   IdempotencyPayloadMismatchError,
 } from "../../core/brain/idempotency-ledger.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { noteWriteResult, parseFrontmatterArg, writeBatchErrorToMcp } from "./notes-tools.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";

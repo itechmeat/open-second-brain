@@ -79,8 +79,9 @@ import {
   TOOL_DESCRIPTION_MAX,
 } from "../../src/mcp/registry-guard.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
-import { INVALID_PARAMS } from "../../src/mcp/protocol.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { lexSource } from "../helpers/source-lexer.ts";

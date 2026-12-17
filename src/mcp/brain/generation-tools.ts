@@ -30,7 +30,8 @@ import {
 import { isCanonicalUtcTimestamp } from "../../core/brain/continuity/store.ts";
 import type { ContinuitySourceRef } from "../../core/brain/continuity/types.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";

@@ -30,7 +30,8 @@ import {
 import { parseSkillBenchmarkTasks } from "../../src/core/brain/skill-rewrite-tasks.ts";
 import { skillBenchmarkSpecPath, skillBenchmarkTasksPath } from "../../src/core/brain/paths.ts";
 import { PROCEDURE_TOOLS } from "../../src/mcp/brain/procedure-tools.ts";
-import { MCPError, INVALID_PARAMS } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

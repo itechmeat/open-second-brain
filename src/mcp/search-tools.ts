@@ -60,7 +60,8 @@ import {
 import { corpusVerdictAtReach, probeRetrievalCorpus } from "../core/search/pipeline/outcome.ts";
 import { deliveryView, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
 import { LOCAL_ORIGIN } from "../core/brain/portability/origins.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ToolErrorCode } from "./tool-error-codes.ts";
 import { contextReach, contextVault, reindexStartInput } from "./tool-contract.ts";
 import type { ServerContext, ToolDefinition } from "./tool-contract.ts";

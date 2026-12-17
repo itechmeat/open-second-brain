@@ -28,8 +28,10 @@ import { PassThrough } from "node:stream";
 
 import { serveStdio, STDIO_READ_CONCURRENCY } from "../../src/core/serving/stdio.ts";
 import { RequestDrain } from "../../src/core/serving/drain.ts";
-import { MCPServer, type JsonRpcRequest, type JsonRpcResponse } from "../../src/mcp/server.ts";
-import { INTERNAL_ERROR, JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+import { type JsonRpcRequest, type JsonRpcResponse } from "../../src/core/serving/index.ts";
+import { PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
+import { INTERNAL_ERROR, JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 

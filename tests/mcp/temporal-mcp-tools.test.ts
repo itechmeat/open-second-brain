@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MCPServer } from "../../src/mcp/server.ts";
-import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
+import { PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 function makeVault(): string {
   const dir = mkdtempSync(join(tmpdir(), "o2b-temporal-mcp-"));

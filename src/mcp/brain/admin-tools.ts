@@ -43,7 +43,8 @@ import {
 } from "../../core/brain/maintenance/lane.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { coerceInt, coerceStrList, unknownOperationError } from "../coerce.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";

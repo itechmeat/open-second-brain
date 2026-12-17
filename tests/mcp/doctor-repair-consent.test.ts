@@ -20,7 +20,8 @@ import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
-import { JSONRPC_VERSION, MCPServer } from "../../src/mcp/index.ts";
+import { MCPServer } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 
 const bases: string[] = [];

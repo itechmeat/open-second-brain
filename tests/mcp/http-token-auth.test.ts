@@ -26,7 +26,7 @@ import {
   type RequestIdentity,
 } from "../../src/core/serving/http.ts";
 import type { IncomingMessage } from "node:http";
-import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";

@@ -51,7 +51,8 @@ import {
 } from "../../core/brain/write-path-advisory.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, coerceStringOptional } from "../coerce.ts";
 import { readableAtContextReach } from "./reach-readable.ts";

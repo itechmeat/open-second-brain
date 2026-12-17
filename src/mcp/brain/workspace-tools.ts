@@ -43,7 +43,8 @@ import {
 } from "../../core/brain/intentions.ts";
 import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
 import { resolveSessionScope } from "../../core/brain/session-scope.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";

@@ -33,7 +33,8 @@ import {
   EMBEDDING_VEC_VERSION_STATE_KEY,
   Store,
 } from "../../src/core/search/store.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { startFakeHttp, type FakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

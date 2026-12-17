@@ -27,7 +27,8 @@ import { BRAIN_ROLES } from "../../core/brain/trust/role.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/types.ts";
 import { appendBrainNote } from "../../core/brain/note.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import {

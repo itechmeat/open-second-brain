@@ -45,7 +45,7 @@ import {
   revokeAgentToken,
 } from "../../src/core/brain/secrets/token-store.ts";
 import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
-import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 // The payload-refusal test below needs buildPayload to throw a PayloadError
 // AFTER the mint, on demand and portably (the real builder refuses only on

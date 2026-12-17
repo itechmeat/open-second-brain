@@ -13,7 +13,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { FAKE_DECISION_KEY } from "./fake-credentials.ts";
 import type { FakeSystemOne } from "./fake-decision-provider.ts";
 

@@ -6,7 +6,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { MCPError, METHOD_NOT_FOUND } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { METHOD_NOT_FOUND } from "../../src/core/serving/index.ts";
 import { dispatchByView } from "../../src/mcp/brain/shared.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

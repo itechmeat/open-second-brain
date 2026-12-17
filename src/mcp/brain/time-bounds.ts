@@ -15,7 +15,8 @@
 
 import { parseTimeBounds, type TimeBounds } from "../../core/search/time-range.ts";
 import { SearchError } from "../../core/search/types.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { searchErrorData } from "../search-tools.ts";
 
 /**

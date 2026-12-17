@@ -15,7 +15,8 @@ import { freezeVault, unfreezeVault } from "../../src/core/brain/freeze.ts";
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { setSecret } from "../../src/core/brain/secrets/store.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MAINTENANCE_RUN_LOCAL_ONLY } from "../../src/mcp/brain/admin-tools.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

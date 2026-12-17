@@ -17,11 +17,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import {
-  MCPServer,
-  type JsonRpcResponse,
-  type MCPServerRuntimeOptions,
-} from "../../src/mcp/server.ts";
+import { MCPServer, type MCPServerRuntimeOptions } from "../../src/mcp/server.ts";
+import { type JsonRpcResponse } from "../../src/core/serving/index.ts";
 import { withToolCall } from "./in-process-cli.ts";
 
 export interface McpHarnessOptions {

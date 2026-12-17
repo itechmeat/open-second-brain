@@ -18,7 +18,8 @@ import { WRITE_BINDING_REFUSED_CODE } from "../../core/write-binding/index.ts";
 import { isFrontmatterKey } from "../../core/vault.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, type JsonRpcErrorCode, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS, type JsonRpcErrorCode } from "../../core/serving/index.ts";
 
 /**
  * The two vocabularies a refused write speaks, and the bridge between

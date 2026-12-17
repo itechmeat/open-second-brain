@@ -29,7 +29,8 @@ import { homedir, tmpdir } from "node:os";
 import { Writable } from "node:stream";
 import { join, sep } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import {
   WIRING_MAX_PROJECTS,
@@ -37,7 +38,7 @@ import {
   WIRING_VIEWS,
   hostWiringEntry,
 } from "../../src/mcp/wiring-tools.ts";
-import { INVALID_PARAMS } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { foldHostHome } from "../../src/core/runtime/vault-path-field.ts";
 import {
   projectsRegistryPath,

@@ -15,7 +15,8 @@ import { BOARD_SETTINGS } from "../../src/core/board/constants.ts";
 import { BOARD_LOCAL_REACH_ONLY } from "../../src/mcp/brain/board-tools.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import {
   brainTreeDigest,
   partitionRecords,

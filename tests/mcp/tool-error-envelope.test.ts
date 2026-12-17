@@ -18,12 +18,8 @@ import { join } from "node:path";
 
 import { SafeguardTimeoutError } from "../../src/core/brain/safeguard.ts";
 import { PROGRESS_META_KEY } from "../../src/mcp/progress.ts";
-import {
-  INVALID_PARAMS,
-  JSONRPC_VERSION,
-  MCPError,
-  MCPErrorDataArrayError,
-} from "../../src/mcp/protocol.ts";
+import { MCPError, MCPErrorDataArrayError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS, JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
 import { TOOL_ERROR_META_KEY, TOOL_ERROR_SCHEMA } from "../../src/mcp/tool-error-codes.ts";

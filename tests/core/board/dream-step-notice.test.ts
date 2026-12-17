@@ -20,7 +20,8 @@ import {
   type BrainLogEntry,
 } from "../../../src/core/brain/log.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runBoardHook } from "../../hooks/fixtures/board-hook.ts";
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";

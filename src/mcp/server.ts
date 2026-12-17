@@ -5,7 +5,6 @@
  */
 
 import type {
-  JsonRpcErrorBody,
   JsonRpcErrorData,
   JsonRpcRequest,
   JsonRpcResponse,
@@ -49,18 +48,16 @@ import { assertNoCallerSuppliedReach } from "./reach-refusal.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { configuredVaultMissing, servedVault, type ServedVault } from "../core/store/store-only.ts";
 import { buildInstructions } from "./instructions.ts";
+import { MCPError, PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION } from "./protocol.ts";
 import {
   INTERNAL_ERROR,
   INVALID_PARAMS,
   INVALID_REQUEST,
   JSONRPC_VERSION,
-  MCPError,
   METHOD_NOT_FOUND,
-  PROTOCOL_VERSION,
-  SERVER_NAME,
-  SERVER_VERSION,
-} from "./protocol.ts";
-import type { JsonRpcErrorCode, JsonRpcNotification, MCPErrorData } from "./protocol.ts";
+} from "../core/serving/index.ts";
+import type { MCPErrorData } from "./protocol.ts";
+import type { JsonRpcErrorCode, JsonRpcNotification } from "../core/serving/index.ts";
 import {
   codeForError,
   errorDetailFor,
@@ -202,20 +199,6 @@ export interface MCPServerRuntimeOptions {
    */
   readonly reach?: TransportReach;
 }
-
-/**
- * The JSON-RPC frame shapes and the per-request identity are declared
- * below both entry units (`core/serving/json-rpc.ts`,
- * `core/serving/transport-contract.ts`), where the transports read them;
- * MCP code keeps reading them here under the same names.
- */
-export type {
-  JsonRpcErrorBody,
-  JsonRpcErrorData,
-  JsonRpcRequest,
-  JsonRpcResponse,
-  RequestIdentity,
-};
 
 /** The refusal a vault-adapter tool gives on a server with no vault. */
 function vaultRequired(tool: string | undefined): MCPError {
@@ -1147,9 +1130,9 @@ function redactedErrorMessage(raw: string, vault: string | null, reach: Transpor
   );
 }
 
-// Re-exports so callers that previously imported these names from
-// `open_second_brain.mcp` keep working.
-export { PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION, JSONRPC_VERSION };
+// Re-exports so callers that previously imported the MCP identity names
+// from `open_second_brain.mcp` keep working.
+export { PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION };
 
 /**
  * The MCP operations a transport is given (`core/serving/transport-contract.ts`):

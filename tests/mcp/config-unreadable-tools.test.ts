@@ -26,7 +26,8 @@ import { join } from "node:path";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { brainConfigUnreadableReport } from "../../src/core/brain/policy.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 /** Parses as YAML, fails validation, in a block neither tool reads. */
 const BROKEN_CONFIG = `schema_version: 1\ndream:\n  candidate_threshold: 0\n`;

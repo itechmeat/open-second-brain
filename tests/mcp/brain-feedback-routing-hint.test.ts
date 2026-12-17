@@ -20,7 +20,8 @@ import { resolveNextStep } from "../../src/core/brain/next-step.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { CAPTURE_ROUTING_HINT_CODE } from "../../src/core/brain/write-advisory.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 let tmp: string;
 let vault: string;

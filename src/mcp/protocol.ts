@@ -7,30 +7,11 @@
  */
 
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
-import {
-  INTERNAL_ERROR,
-  INVALID_PARAMS,
-  INVALID_REQUEST,
-  JSONRPC_VERSION,
-  METHOD_NOT_FOUND,
-  PARSE_ERROR,
-  type JsonRpcErrorCode,
-  type JsonRpcNotification,
-} from "../core/serving/index.ts";
+import type { JsonRpcErrorCode } from "../core/serving/index.ts";
 
-// The JSON-RPC facts live below both entry units (`core/serving/json-rpc.ts`)
-// so a transport frames without loading this module; MCP code keeps
-// reading them here, beside the error class and the server identity.
-export {
-  INTERNAL_ERROR,
-  INVALID_PARAMS,
-  INVALID_REQUEST,
-  JSONRPC_VERSION,
-  METHOD_NOT_FOUND,
-  PARSE_ERROR,
-};
-export type { JsonRpcErrorCode, JsonRpcNotification };
-
+// The JSON-RPC facts live in the serving unit's door
+// (`core/serving/json-rpc.ts`); MCP code reads them there. This file keeps
+// only the MCP-owned error class and the MCP server identity.
 export const PROTOCOL_VERSION = "2025-06-18";
 export const SERVER_NAME = "open-second-brain";
 export const SERVER_VERSION: string = OPEN_SECOND_BRAIN_VERSION;

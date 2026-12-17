@@ -13,7 +13,8 @@ import {
   InvalidExpirationTargetError,
   setExpiration,
 } from "../../core/brain/expiration-set.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { type ServerContext } from "../tool-contract.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { codeForError } from "../tool-error-codes.ts";
