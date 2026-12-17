@@ -20,6 +20,7 @@ import {
   IndexBuildStartingError,
 } from "../../../src/core/search/build-progress.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { openReadOrSelfHeal } from "../../../src/core/search/pipeline/store-open.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type {
   ReindexChildConfigRequest,
@@ -206,4 +207,33 @@ test("a search reaching the background build without an input fails before any c
   expect((refusal as SearchError).code).toBe("INVALID_INPUT");
   expect(String(refusal)).toContain("backgroundBuild");
   expect(spawnedCount(made.vault)).toBe(0);
+});
+
+test("an input that lacks the child resolution fails by name before any child starts", async () => {
+  const { env: made, config } = prepare("o2b-bg-input-member-");
+  const hostInput = hostReindexStartInput();
+  let started = 0;
+  const { resolveChildConfig: _omitted, ...rest } = hostInput;
+  const partial = {
+    ...rest,
+    startReindex: async (...args: Parameters<ReindexStartInput["startReindex"]>) => {
+      started += 1;
+      await hostInput.startReindex(...args);
+    },
+  } as unknown as ReindexStartInput;
+
+  const refusal = await openReadOrSelfHeal(config, {
+    serveBuilding: true,
+    backgroundBuild: partial,
+  }).then(
+    () => null,
+    (e: unknown) => e,
+  );
+
+  expect(refusal).toBeInstanceOf(SearchError);
+  expect((refusal as SearchError).code).toBe("INVALID_INPUT");
+  expect(String(refusal)).toContain("backgroundBuild.resolveChildConfig");
+  expect(started).toBe(0);
+  expect(spawnedCount(made.vault)).toBe(0);
+  expect(existsSync(config.dbPath)).toBe(false);
 });

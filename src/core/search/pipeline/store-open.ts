@@ -339,6 +339,37 @@ const SELF_HEALABLE_CODES: ReadonlySet<SearchErrorCode> = new Set<SearchErrorCod
   "INDEX_UNREADABLE",
 ]);
 
+/** What a refusal of a missing background-build input says after its subject. */
+const BACKGROUND_BUILD_REQUIRED = "is required to start the background index build";
+
+/** The members of the reindex-start input the background build calls. */
+const BACKGROUND_BUILD_MEMBERS = [
+  "startReindex",
+  "defaultConfigPath",
+  "resolveChildConfig",
+] as const;
+
+/**
+ * The reindex-start input of a background build, refused by name before
+ * any start when it or a member the build calls is missing. A missing
+ * member must not reach the `catch` around the child resolution, which
+ * keeps the build in the search only for a resolution that throws.
+ */
+function requireBackgroundBuildInput(input: ReindexStartInput | undefined): ReindexStartInput {
+  if (input === undefined) {
+    throw new SearchError("INVALID_INPUT", `backgroundBuild ${BACKGROUND_BUILD_REQUIRED}`);
+  }
+  for (const member of BACKGROUND_BUILD_MEMBERS) {
+    if (typeof input[member] !== "function") {
+      throw new SearchError(
+        "INVALID_INPUT",
+        `backgroundBuild.${member} ${BACKGROUND_BUILD_REQUIRED}`,
+      );
+    }
+  }
+  return input;
+}
+
 /**
  * Open the index for reading, self-healing a stale, absent, or unreadable
  * index. After a plugin upgrade the on-disk index can be a different schema
@@ -387,13 +418,10 @@ export async function openReadOrSelfHeal(
     // its own process, and answers from what it has indexed so far.
     let backgrounded = false;
     if (build === null && opts.serveBuilding === true) {
-      if (opts.backgroundBuild === undefined) {
-        throw new SearchError(
-          "INVALID_INPUT",
-          "backgroundBuild is required to start the background index build",
-        );
-      }
-      const built = await startBackgroundBuild(config, opts.backgroundBuild);
+      const built = await startBackgroundBuild(
+        config,
+        requireBackgroundBuildInput(opts.backgroundBuild),
+      );
       backgrounded = built !== null;
       if (built === true) {
         // What the store gained since the build read it (this start's own
