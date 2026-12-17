@@ -92,7 +92,7 @@ const STANDING_INSTRUCTION_CATEGORY = "standing_instruction";
 
 /**
  * The delivery operations the benchmark drives, supplied by host or entry
- * code so this search-module file imports no later domain module.
+ * code so the bench phases import no later domain module.
  */
 export interface BenchHost {
   readonly listAttentionFlows: (

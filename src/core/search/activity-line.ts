@@ -42,7 +42,7 @@ export interface ActivityItem {
 /**
  * Render one activity line as a Markdown bullet: `- [marker] text · age`.
  * The age is omitted (no trailing `· `) when the timestamp is empty or
- * unparseable, matching {@link relativeAge}'s empty-string contract.
+ * unparseable, matching {@link relativeAgeAt}'s empty-string contract.
  */
 export function renderActivityLine(item: ActivityItem, now: Date): string {
   const age = relativeAgeAt({ nowMs: now.getTime() }, item.timestamp);

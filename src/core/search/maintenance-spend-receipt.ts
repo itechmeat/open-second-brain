@@ -8,10 +8,10 @@ import type { EmbeddingPriceSource } from "./embeddings/pricing.ts";
 
 /**
  * What one model-spending pass spent, as the cost kernel priced it
- * before the provider was called. Lives beside the journal entry it
- * persists on, because the row is the audit unit the lane renders - and
- * journal.ts is the lower layer both the lane and its surfaces already
- * read, so the shape cannot grow a second definition.
+ * before the provider was called. The journal row persists it as the
+ * audit unit the lane renders; this file is its single definition, below
+ * both the upkeep journal, which re-exports it, and the search indexer,
+ * so the shape cannot grow a second definition.
  */
 export interface MaintenanceSpendReceipt {
   /** The model the pass named; null when the config leaves it unset. */

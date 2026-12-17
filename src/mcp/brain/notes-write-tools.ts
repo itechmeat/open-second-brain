@@ -65,18 +65,18 @@ import {
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
 
-/**
- * Read the occupied-target policy. An unrecognised value is refused
- * rather than falling back to the default: a caller that asked for a
- * disposition this tool does not have must not be told its write
- * succeeded under a different one.
- */
 /** Starts the detached stale-index refresh through the host launch module. */
 async function spawnFreshen(args: string[]): Promise<void> {
   const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
   spawnFreshenChild(args);
 }
 
+/**
+ * Read the occupied-target policy. An unrecognised value is refused
+ * rather than falling back to the default: a caller that asked for a
+ * disposition this tool does not have must not be told its write
+ * succeeded under a different one.
+ */
 export function coerceIfExists(args: Record<string, unknown>): CreateNoteIfExists | undefined {
   const raw = coerceStringOptional(args, "if_exists", 16);
   if (raw === undefined) return undefined;

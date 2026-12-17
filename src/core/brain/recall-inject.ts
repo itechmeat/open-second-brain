@@ -21,7 +21,6 @@
 import { deriveRecallHint, type RecallHintInput } from "../search/recall-hint.ts";
 import { searchAcrossVaults } from "../search/cross-vault.ts";
 import type { ReindexStartInput } from "../search/types.ts";
-import type { SurfacingGateReason } from "../search/surfacing-gate.ts";
 import {
   computeSurfacingKey,
   SURFACING_ADMISSION_FLOORS,
