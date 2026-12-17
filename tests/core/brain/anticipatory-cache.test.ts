@@ -683,8 +683,8 @@ describe("owner scope in the cache key", () => {
 
   test("the hook-written path and the scoped read path are the same file", () => {
     const hookPath = anticipatoryCachePath(vault, defaultConfigPath(), "root-1");
-    expect(anticipatoryCachePath(vault, "root-1", "agent-a")).toBe(hookPath);
-    expect(anticipatoryCachePath(vault, "root-1", "agent-b")).toBe(hookPath);
+    expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", "agent-a")).toBe(hookPath);
+    expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", "agent-b")).toBe(hookPath);
   });
 
   test("a second scoped read does not rebuild what the first one already had", () => {

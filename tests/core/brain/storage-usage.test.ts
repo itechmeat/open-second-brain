@@ -329,10 +329,7 @@ describe("the configured store location", () => {
       const configPath = join(configHome, "config.yaml");
       writeFileSync(configPath, `vault: ${vault}\nsearch_db_path: ${movedDb}\n`, "utf8");
 
-      const admission = evaluateIngestAdmission(vault, defaultConfigPath(), {
-        now: NOW,
-        configPath,
-      });
+      const admission = evaluateIngestAdmission(vault, configPath, { now: NOW });
       expect(admission.decision?.decision).toBe("skip");
 
       const sample = sampleStorageUsage(vault, { now: NOW, configPath });

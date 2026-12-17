@@ -150,7 +150,8 @@ describe.skipIf(process.platform === "win32")("publishing a zstd snapshot", () =
       runner,
       [
         `import { createSnapshot } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/brain/snapshot.ts"))};`,
-        `createSnapshot(${JSON.stringify(vault)}, ${JSON.stringify(RUN_ID)}, { reason: "upgrade" });`,
+        `import { defaultConfigPath } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/config.ts"))};`,
+        `createSnapshot(${JSON.stringify(vault)}, ${JSON.stringify(RUN_ID)}, { reason: "upgrade" }, defaultConfigPath());`,
         "",
       ].join("\n"),
     );

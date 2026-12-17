@@ -297,8 +297,8 @@ test("an ownerless preference is visible under every scope", () => {
 test("the anticipatory cache path is distinct per owner scope under `fail`", () => {
   setGate(GATE_MODE.fail);
   const none = anticipatoryCachePath(vault, defaultConfigPath(), "root-1");
-  const a = anticipatoryCachePath(vault, "root-1", OWNER_A);
-  const b = anticipatoryCachePath(vault, "root-1", OWNER_B);
+  const a = anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_A);
+  const b = anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_B);
 
   expect(new Set([none, a, b]).size).toBe(3);
   // An absent scope keeps the legacy path so warm caches are not orphaned.
@@ -316,8 +316,8 @@ for (const mode of [null, GATE_MODE.off, GATE_MODE.warn]) {
   test(`the anticipatory cache path ignores the requested scope under ${mode ?? "an absent gate"}`, () => {
     setGate(mode);
     const none = anticipatoryCachePath(vault, defaultConfigPath(), "root-1");
-    expect(anticipatoryCachePath(vault, "root-1", OWNER_A)).toBe(none);
-    expect(anticipatoryCachePath(vault, "root-1", OWNER_B)).toBe(none);
+    expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_A)).toBe(none);
+    expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_B)).toBe(none);
   });
 }
 

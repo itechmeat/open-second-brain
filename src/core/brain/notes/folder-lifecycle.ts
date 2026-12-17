@@ -222,6 +222,7 @@ export interface FolderLifecycleInput {
   /**
    * The config file the post-write refresh resolves the search config
    * through - the caller's `--config` (or the MCP server's config path).
+   * Absent, the required `configPath` is used.
    */
   readonly refreshConfigPath?: string;
   /**
@@ -1350,7 +1351,7 @@ export async function folderLifecycle(
   const index: IndexEvidence = await input.refresh.readIndexEvidence(
     vault,
     apply,
-    input.configPath,
+    input.refreshConfigPath ?? input.configPath,
     input.protectToOwner,
     input.platformDirsEnv,
   );
@@ -1367,7 +1368,7 @@ export async function folderLifecycle(
       input.protectToOwner,
       input.platformDirsEnv,
       input.refreshSpawn,
-      input.configPath,
+      input.refreshConfigPath ?? input.configPath,
       input.now,
     );
     refresh = claim.refresh;

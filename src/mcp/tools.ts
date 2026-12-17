@@ -345,9 +345,8 @@ async function toolVaultHealth(
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: ctx.configPath ?? defaultConfigPath(),
     },
-    defaultConfigPath(),
+    ctx.configPath ?? defaultConfigPath(),
   ).map((n) => ({
     code: n.code,
     severity: n.severity,

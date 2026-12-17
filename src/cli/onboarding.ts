@@ -238,10 +238,9 @@ export function buildOnboardingChecklist(
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
-    defaultConfigPath(),
+    opts.configPath ?? defaultConfigPath(),
   );
 
   // Measured by the same function the install verb's close calls, so the

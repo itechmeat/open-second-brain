@@ -19,6 +19,7 @@ import type {
 import { DEFAULT_FTS_TOKENIZE } from "../../src/core/search/schema.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 
 export function createTempVault(prefix: string): {
   vault: string;
@@ -70,6 +71,8 @@ function fixtureTrustGateMode(
 export function makeConfig(opts: {
   vault: string;
   dbPath: string;
+  /** Machine config path the resolved shape carries; defaults to the host default. */
+  configPath?: string;
   /**
    * Optional terse shortcut: when provided, each string is classified
    * into a `VaultPathRule` (kind `path` if it contains `/`, else
@@ -161,6 +164,7 @@ export function makeConfig(opts: {
     platformDirsEnv: processDirsEnv(),
     vault: opts.vault,
     dbPath: opts.dbPath,
+    configPath: opts.configPath ?? defaultConfigPath(),
     scopeRules,
     chunkSize: 800,
     chunkOverlap: 100,

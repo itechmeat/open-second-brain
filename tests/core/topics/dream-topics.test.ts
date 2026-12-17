@@ -101,7 +101,10 @@ describe("topic planning in a dream pass", () => {
     expect(report?.status).toBe("planned");
     if (report?.status !== "planned") return;
     expect(report.created.map((c) => [c.title, c.undo])).toEqual([
-      ["Release notes list", `o2b topic undo ${report.created[0]!.record}`],
+      [
+        "Release notes list",
+        `o2b topic undo ${report.created[0]!.record} --config ${defaultConfigPath()}`,
+      ],
     ]);
     expect(first.topics?.summary).toContain("1 topic(s) created");
     expect(readdirSync(join(env.view, "topics"))).toHaveLength(1);

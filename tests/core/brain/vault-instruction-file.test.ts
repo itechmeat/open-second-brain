@@ -73,26 +73,26 @@ describe("readVaultInstructionFile - default name", () => {
 describe("readVaultInstructionFile - configurable name", () => {
   test("reads GUIDE.md when caller passes name override", () => {
     writeFileSync(join(vault, "GUIDE.md"), "# Custom\n");
-    const r = readVaultInstructionFile(vault, "GUIDE.md");
+    const r = readVaultInstructionFile(vault, defaultConfigPath(), "GUIDE.md");
     expect(r).not.toBeNull();
     expect(r!.path).toBe("GUIDE.md");
   });
 
   test("returns null for an override pointing at a nonexistent file", () => {
-    const r = readVaultInstructionFile(vault, "MISSING.md");
+    const r = readVaultInstructionFile(vault, defaultConfigPath(), "MISSING.md");
     expect(r).toBeNull();
   });
 
   test("rejects absolute-path override with an error", () => {
-    expect(() => readVaultInstructionFile(vault, "/etc/passwd")).toThrow();
+    expect(() => readVaultInstructionFile(vault, defaultConfigPath(), "/etc/passwd")).toThrow();
   });
 
   test("rejects relative path with .. traversal", () => {
-    expect(() => readVaultInstructionFile(vault, "../leak.md")).toThrow();
+    expect(() => readVaultInstructionFile(vault, defaultConfigPath(), "../leak.md")).toThrow();
   });
 
   test("rejects empty override", () => {
-    expect(() => readVaultInstructionFile(vault, "")).toThrow();
+    expect(() => readVaultInstructionFile(vault, defaultConfigPath(), "")).toThrow();
   });
 });
 

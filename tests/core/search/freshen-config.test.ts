@@ -74,7 +74,7 @@ test("background embeddings are opt-in", () => {
   expect(resolve('search_freshen_embeddings: "true"\n').freshen?.embeddings).toBe(true);
 });
 
-test("a config resolved without a file carries no config path", () => {
+test("a config resolved without an existing file still carries the config path", () => {
   expect(
     resolveSearchConfig({
       configPath: defaultConfigPath(),
@@ -82,5 +82,5 @@ test("a config resolved without a file carries no config path", () => {
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
     }).freshen?.configPath,
-  ).toBeNull();
+  ).toBe(defaultConfigPath());
 });

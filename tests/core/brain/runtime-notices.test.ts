@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,7 +56,7 @@ test("a healthy, indexed, lexical-only vault yields no notices", () => {
         configPath,
         env: {},
       },
-      defaultConfigPath(),
+      configPath,
     ),
   ).toEqual([]);
 });
@@ -81,7 +80,7 @@ test("semantic enabled without a resolvable key yields a degraded notice", () =>
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   const codes = notices.map((n) => n.code);
   expect(codes).toContain("semantic_degraded");
@@ -100,7 +99,7 @@ test("a missing search index yields an index notice", () => {
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   expect(notices.map((n) => n.code)).toContain("search_index_missing");
 });
@@ -118,7 +117,7 @@ test.skipIf(CHMOD_CANNOT_DENY)("a read-only vault yields a read-only notice", ()
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   expect(notices.map((n) => n.code)).toContain("vault_read_only");
 });
@@ -134,7 +133,7 @@ test("the opt-out env suppresses all notices", () => {
       configPath,
       env: { OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false" },
     },
-    defaultConfigPath(),
+    configPath,
   );
   expect(notices).toEqual([]);
 });
@@ -162,7 +161,7 @@ test("an initialized vault with no identity marker yields a marker notice", () =
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   ).map((n) => n.code);
   expect(codes).toContain("vault_marker_absent");
 });
@@ -180,7 +179,7 @@ test("a vault with no Brain tree yields no marker notice", () => {
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   ).map((n) => n.code);
   expect(codes).not.toContain("vault_marker_absent");
 });
@@ -198,7 +197,7 @@ test("a marked vault yields no marker notice", () => {
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   ).map((n) => n.code);
   expect(codes).not.toContain("vault_marker_absent");
 });
@@ -217,7 +216,7 @@ test("an unreadable _brain.yaml is named rather than silently defaulted", () => 
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   ).map((n) => n.code);
   expect(codes).toContain("brain_config_unreadable");
 });
@@ -255,7 +254,7 @@ test("a registered notice code carries its command as a structured field", () =>
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   const missing = notices.find((n) => n.code === "search_index_missing");
   expect(missing).toBeDefined();
@@ -278,7 +277,7 @@ test("a notice code with no registered exit carries no command and invents none"
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   // Both conditions are ambiguous by construction (see the comments at
   // each notice site), so neither may acquire a command to look uniform.
@@ -300,7 +299,7 @@ test("no notice embeds its command in prose", () => {
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   // Both prose-carrying conditions hold at once: no index, and semantic
   // enabled with no key.
@@ -324,7 +323,7 @@ test("the rendered block still names the command, byte-identically", () => {
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   expect(notices.map((n) => n.code)).toEqual(["semantic_degraded"]);
   expect(renderRuntimeNotices(notices)).toBe(HISTORICAL_SEMANTIC_BLOCK);
@@ -348,7 +347,7 @@ test("the index notice describes the self-healing read path, not a dead end", ()
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   );
   const missing = notices.find((n) => n.code === "search_index_missing")!;
   // `openReadOrSelfHeal` builds the index and retries, so the old claim
@@ -375,7 +374,7 @@ test("a readable _brain.yaml yields no config notice", () => {
       configPath,
       env: {},
     },
-    defaultConfigPath(),
+    configPath,
   ).map((n) => n.code);
   expect(codes).not.toContain("brain_config_unreadable");
 });
@@ -398,7 +397,7 @@ test("an index the first build is still building names the build and how far it 
         configPath,
         env: {},
       },
-      defaultConfigPath(),
+      configPath,
     );
     expect(notices.map((n) => n.code)).toEqual(["search_index_building"]);
     const [building] = notices;
@@ -423,7 +422,7 @@ test("an index the first build is still building names the build and how far it 
         configPath,
         env: {},
       },
-      defaultConfigPath(),
+      configPath,
     ).map((n) => n.code),
   ).toEqual(["search_index_missing"]);
 });

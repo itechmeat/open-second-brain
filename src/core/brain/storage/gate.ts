@@ -177,8 +177,6 @@ export function evaluateCapacityGate(
 export interface EvaluateIngestAdmissionOptions {
   /** Wall clock for the fresh census; defaults to the current time. */
   readonly now?: Date;
-  /** The explicit machine-config file; see {@link EvaluateCapacityGateOptions.configPath}. */
-  readonly configPath?: string;
 }
 
 /** One admission evaluation: a gate decision, or the refusal that replaces one. */

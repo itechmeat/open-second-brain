@@ -488,8 +488,8 @@ export interface NoteLifecycleInput {
    * The config file the post-write refresh resolves the search config
    * through - the caller's `--config` (or the MCP server's config path),
    * so the claim reads the same index and spawns the child with the same
-   * freshen settings the rest of the invocation used. Absent, the config
-   * resolves from the environment alone.
+   * freshen settings the rest of the invocation used. Absent, the
+   * required `configPath` is used.
    */
   readonly refreshConfigPath?: string;
   /**
@@ -1092,7 +1092,7 @@ export async function noteLifecycle(
       const index = await input.refresh.readIndexEvidence(
         vault,
         true,
-        input.configPath,
+        input.refreshConfigPath ?? input.configPath,
         input.protectToOwner,
         input.platformDirsEnv,
       );
@@ -1102,7 +1102,7 @@ export async function noteLifecycle(
         input.protectToOwner,
         input.platformDirsEnv,
         input.refreshSpawn,
-        input.configPath,
+        input.refreshConfigPath ?? input.configPath,
         input.now,
       );
       return finish(
@@ -1204,7 +1204,7 @@ export async function noteLifecycle(
   const index = await input.refresh.readIndexEvidence(
     vault,
     apply,
-    input.configPath,
+    input.refreshConfigPath ?? input.configPath,
     input.protectToOwner,
     input.platformDirsEnv,
   );
@@ -1220,7 +1220,7 @@ export async function noteLifecycle(
         input.protectToOwner,
         input.platformDirsEnv,
         input.refreshSpawn,
-        input.configPath,
+        input.refreshConfigPath ?? input.configPath,
         input.now,
       )
     : { refresh: INDEX_REFRESH.notClaimed, refreshReason: null };
