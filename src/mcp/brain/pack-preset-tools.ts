@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The preset and anticipatory tools of the pack family (task 3.19):
  * `brain_context_presets`, `brain_pre_compress_pack`,
@@ -160,22 +161,26 @@ export async function toolBrainPreCompressPack(
   const telemetry = telemetryOptionsFromArgs("brain_pre_compress_pack", args, "mcp");
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
-  const pack = buildPreCompressPack(ctx.vault, {
-    topK,
-    // A preference the caller cannot read at its reach is absent from the
-    // head and from the top-K walk alike; a caller from whom nothing can
-    // be withheld is handed no filter.
-    ...(readable !== undefined ? { readable } : {}),
-    restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
-    ...(agentScope !== undefined ? { agentScope } : {}),
-    ...(effMaxCharsPerMemory !== undefined ? { maxCharsPerMemory: effMaxCharsPerMemory } : {}),
-    ...(effMaxTotalChars !== undefined ? { maxTotalChars: effMaxTotalChars } : {}),
-    ...(configuredDegradation(ctx.vault) !== undefined
-      ? { degradation: configuredDegradation(ctx.vault)! }
-      : {}),
-    ...(receipt !== undefined ? { receipt } : {}),
-    ...(telemetry !== undefined ? { telemetry } : {}),
-  });
+  const pack = buildPreCompressPack(
+    ctx.vault,
+    {
+      topK,
+      // A preference the caller cannot read at its reach is absent from the
+      // head and from the top-K walk alike; a caller from whom nothing can
+      // be withheld is handed no filter.
+      ...(readable !== undefined ? { readable } : {}),
+      restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
+      ...(agentScope !== undefined ? { agentScope } : {}),
+      ...(effMaxCharsPerMemory !== undefined ? { maxCharsPerMemory: effMaxCharsPerMemory } : {}),
+      ...(effMaxTotalChars !== undefined ? { maxTotalChars: effMaxTotalChars } : {}),
+      ...(configuredDegradation(ctx.vault) !== undefined
+        ? { degradation: configuredDegradation(ctx.vault)! }
+        : {}),
+      ...(receipt !== undefined ? { receipt } : {}),
+      ...(telemetry !== undefined ? { telemetry } : {}),
+    },
+    defaultConfigPath(),
+  );
   return {
     vault_path: vaultPathField(ctx),
     text: pack.text,
@@ -242,7 +247,7 @@ export async function toolBrainAnticipatoryContext(
   let ttlSeconds: number | undefined;
   let maxTokens: number | undefined;
   try {
-    const anticipatory = loadBrainConfig(ctx.vault).anticipatory;
+    const anticipatory = loadBrainConfig(ctx.vault, defaultConfigPath()).anticipatory;
     ttlSeconds = anticipatory?.ttl_seconds;
     maxTokens = anticipatory?.max_tokens;
   } catch {
@@ -260,40 +265,52 @@ export async function toolBrainAnticipatoryContext(
     // A refresh takes the caller's signal exactly as the cached path does;
     // a plain read has no cached signal to reuse here.
     const signal = coerceBool(args, "refresh") === true ? coerceStr(args, "signal_text") : null;
-    const result = buildReaderAnticipatoryContext(ctx.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      sessionId,
-      now,
-      visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)),
-      ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
-      ...(maxTokens !== undefined ? { maxTokens } : {}),
-      ...(typeof signal === "string" ? { signalText: signal } : {}),
-    });
+    const result = buildReaderAnticipatoryContext(
+      ctx.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        sessionId,
+        now,
+        visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)),
+        ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
+        ...(maxTokens !== undefined ? { maxTokens } : {}),
+        ...(typeof signal === "string" ? { signalText: signal } : {}),
+      },
+      defaultConfigPath(),
+    );
     return anticipatoryAnswer(result);
   }
   if (coerceBool(args, "refresh") === true) {
     const signal = coerceStr(args, "signal_text");
-    refreshAnticipatoryCache(ctx.vault, {
+    refreshAnticipatoryCache(
+      ctx.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        sessionId,
+        ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
+        ...(typeof signal === "string" && signal.trim() !== "" ? { signalText: signal } : {}),
+        now,
+        ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+        ...(maxTokens !== undefined ? { maxTokens } : {}),
+      },
+      defaultConfigPath(),
+    );
+  }
+  const result = readAnticipatoryContext(
+    ctx.vault,
+    {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       sessionId,
-      ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
-      ...(typeof signal === "string" && signal.trim() !== "" ? { signalText: signal } : {}),
       now,
+      ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
       ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
       ...(maxTokens !== undefined ? { maxTokens } : {}),
-    });
-  }
-  const result = readAnticipatoryContext(ctx.vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    sessionId,
-    now,
-    ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
-    ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
-    ...(maxTokens !== undefined ? { maxTokens } : {}),
-  });
+    },
+    defaultConfigPath(),
+  );
   return anticipatoryAnswer(result);
 }
 

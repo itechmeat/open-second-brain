@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The session start hook on a store-only machine reads the store log once
  * (the dream digest notice, the active and the lessons digests share one
@@ -93,7 +94,7 @@ function storeOnlyWithEvidence(): StoreEnv {
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent" },
+      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
     );
     appendApplyEvidence(
       e.vault,

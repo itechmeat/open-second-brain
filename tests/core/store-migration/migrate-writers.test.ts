@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Several writer processes with writes in flight when the migration
  * starts (task 2.3): the freeze stops them, the settle period and the
@@ -49,7 +50,7 @@ test("writes in flight when the migration starts are drained and none is lost", 
   );
   try {
     await waitFor(() => ready.every((path) => existsSync(path)), 60_000);
-    const result = runMigration(bench.vault, { settleMs: 500 });
+    const result = runMigration(bench.vault, { settleMs: 500, configPath: defaultConfigPath() });
     expect(result.ok).toBe(true);
     const codes = await Promise.all(children.map((c) => c.exited));
     const outputs = out.map((path) => readFileSync(path, "utf8"));

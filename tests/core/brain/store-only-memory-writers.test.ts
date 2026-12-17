@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The memory event writers once switched (task 2.10, design D14 items 1
  * and 5): signals, their lifecycle, preferences, retires, pins, pinned
@@ -156,7 +157,7 @@ describe("signals once switched", () => {
       platformDirsEnv: processDirsEnv(),
       vault: env.vault,
       healEnrichment: (v, o) => runHealEnrichment(v, o),
-      cfg: loadBrainConfig(env.vault),
+      cfg: loadBrainConfig(env.vault, defaultConfigPath()),
       window: makeTestDreamWindow(env.vault, NOW),
       plan,
       refresh: { confirmed: new Set(), updated: new Map(), bandDrops: [], outcomeRegressions: [] },
@@ -164,6 +165,7 @@ describe("signals once switched", () => {
       wikilinkToRun: "[[Brain/log/2026-11-06]]",
       healEnrichEnabled: false,
       workrun: null,
+      configPath: defaultConfigPath(),
     });
     expect(result.moved).toEqual([a.id]);
     expect(result.archived).toEqual([b.id]);
@@ -183,9 +185,13 @@ describe("preferences once switched", () => {
     writePreference(env.vault, prefInput("tabs"), {
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     expect(() =>
-      writePreference(env!.vault, prefInput("tabs"), { platformDirsEnv: processDirsEnv() }),
+      writePreference(env!.vault, prefInput("tabs"), {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(/exists/);
     expect(loadPreference(env.vault, "tabs")?.principle).toBe("principle tabs");
 
@@ -195,12 +201,14 @@ describe("preferences once switched", () => {
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     expect(records(env, "preference-set")).toHaveLength(sets);
     writePreference(env.vault, prefInput("tabs", { principle: "changed" }), {
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     expect(loadPreference(env.vault, "tabs")?.principle).toBe("changed");
 
@@ -225,11 +233,13 @@ describe("preferences once switched", () => {
     writePreferenceTxn(env.vault, prefInput("txn"), [], {
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     writePreferenceTxn(env.vault, prefInput("txn", { principle: "second" }), [], {
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(loadPreference(env.vault, "txn")).toMatchObject({ principle: "second", revision: 2 });
@@ -240,10 +250,17 @@ describe("preferences once switched", () => {
     writePreference(env.vault, prefInput("pinme"), {
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     const before = brainOutsideLog(env.vault);
-    expect(setPinned(env.vault, "pref-pinme", true, { now: NOW }).changed).toBe(true);
-    expect(setPinned(env.vault, "pref-pinme", true, { now: NOW }).changed).toBe(false);
+    expect(
+      setPinned(env.vault, "pref-pinme", true, { now: NOW, configPath: defaultConfigPath() })
+        .changed,
+    ).toBe(true);
+    expect(
+      setPinned(env.vault, "pref-pinme", true, { now: NOW, configPath: defaultConfigPath() })
+        .changed,
+    ).toBe(false);
     appendApplyEvidence(
       env.vault,
       {
@@ -270,12 +287,16 @@ describe("a preference private by its partition alone", () => {
       writePreference(env!.vault, prefInput("hush"), {
         platformDirsEnv: processDirsEnv(),
         authority: "agent",
+        configPath: defaultConfigPath(),
       }),
     );
     const shared = () =>
       records(env!).filter((r) => JSON.stringify(r).includes("hush") && sharedIds(env!).has(r.id));
     expect(shared()).toEqual([]);
-    expect(setPinned(env.vault, "pref-hush", true, { now: NOW }).changed).toBe(true);
+    expect(
+      setPinned(env.vault, "pref-hush", true, { now: NOW, configPath: defaultConfigPath() })
+        .changed,
+    ).toBe(true);
     expect(shared()).toEqual([]);
     const [entry] = readPreferences({ vault: env.vault }, preferencePageProse);
     expect(entry?.fields["pinned"]).toBe(true);
@@ -325,6 +346,7 @@ describe("unswitched machines keep the legacy tree", () => {
     env = makeStoreEnv("o2b-wp1-legacy-");
     writePreference(env.vault, prefInput("typed", { confidence_value: 0.5, pinned: false }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     moveToRetired(env.vault, preferencePath(env.vault, "typed"), "stale-no-evidence", {
       now: NOW,

@@ -45,7 +45,11 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
     try {
-      dreamSummary = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
+      dreamSummary = dream(vault, {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        dryRun: true,
+      });
     } catch (err) {
       // Surface the failure rather than silently producing a partial
       // dashboard. stderr keeps the human-readable text channel
@@ -60,15 +64,19 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     storePagesIn,
     maintenance: OPERATOR_SUMMARY_MAINTENANCE,
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-      }),
+      runDoctor(
+        target,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+        },
+        defaultConfigPath(),
+      ),
     ...(dreamSummary ? { dreamSummary } : {}),
     ...(topActionsN !== undefined ? { topActionsN } : {}),
   });

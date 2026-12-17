@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Document-dedup detector (storage lifecycle, Lane 4 task 4.1).
  *
@@ -80,7 +81,11 @@ function writeSourcePage(slug: string, opts: SourcePageOptions): string {
 }
 
 function detect(): ReturnType<typeof detectDocumentDedup> {
-  return detectDocumentDedup(vault, { now: new Date(0) });
+  return detectDocumentDedup(
+    vault,
+    { now: new Date(0), configPath: defaultConfigPath() },
+    { configPath: defaultConfigPath() },
+  );
 }
 
 describe("detectDocumentDedup", () => {
@@ -271,10 +276,15 @@ describe("detectDocumentDedup", () => {
   test("a member the caller cannot read is treated as absent", () => {
     writeSourcePage("visible", { body: NEAR_A, createdAt: "2026-01-01T00:00:00Z" });
     const hidden = writeSourcePage("hidden", { body: NEAR_B, createdAt: "2026-01-02T00:00:00Z" });
-    const findings = detectDocumentDedup(vault, {
-      now: new Date(0),
-      readable: (rel) => rel !== hidden,
-    });
+    const findings = detectDocumentDedup(
+      vault,
+      {
+        now: new Date(0),
+        readable: (rel) => rel !== hidden,
+        configPath: defaultConfigPath(),
+      },
+      { configPath: defaultConfigPath() },
+    );
     expect(findings).toHaveLength(0);
   });
 
@@ -343,7 +353,11 @@ describe("detectDocumentDedup", () => {
 
   test("every member with a direct pair still retires through the pipeline", () => {
     const { a, b } = seedChain();
-    const report = runHygieneScan(vault, { detectors: ["document-dedup"], now: new Date(0) });
+    const report = runHygieneScan(vault, {
+      detectors: ["document-dedup"],
+      now: new Date(0),
+      configPath: defaultConfigPath(),
+    });
     const retire = report.findings.find((f) => f.proposed_action === "retire")!;
     const plan = buildHygienePlan(report, { ids: [retire.id] });
     expect(plan.selected).toHaveLength(1);
@@ -358,6 +372,7 @@ describe("detectDocumentDedup", () => {
       resolveDeviceId,
       agent: "tester",
       now: new Date(0),
+      configPath: defaultConfigPath(),
     }).then((result) => {
       expect(result.errors).toEqual([]);
       expect(result.applied).toHaveLength(1);
@@ -378,12 +393,16 @@ describe("document-dedup registration", () => {
     writeSourcePage("scan-a", { body: NEAR_A, createdAt: "2026-01-01T00:00:00Z" });
     writeSourcePage("scan-b", { body: NEAR_B, createdAt: "2026-01-02T00:00:00Z" });
 
-    const defaultSweep = runHygieneScan(vault, { now: new Date(0) });
+    const defaultSweep = runHygieneScan(vault, {
+      now: new Date(0),
+      configPath: defaultConfigPath(),
+    });
     expect(defaultSweep.counts["document-dedup"]).toBeUndefined();
 
     const explicit = runHygieneScan(vault, {
       detectors: ["document-dedup"],
       now: new Date(0),
+      configPath: defaultConfigPath(),
     });
     expect(explicit.errors).toHaveLength(0);
     expect(explicit.counts["document-dedup"]).toBe(1);
@@ -410,11 +429,15 @@ describe("detectSemanticDocumentDedup", () => {
       [NEAR_B]: [0.999, 0.0447, 0],
       [UNRELATED]: [0, 1, 0],
     });
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(1);
     const finding = result.findings[0]!;
@@ -435,11 +458,15 @@ describe("detectSemanticDocumentDedup", () => {
       embed: () => Promise.reject(new Error("provider down")),
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider: broken,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider: broken,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("lexical");
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]!.evidence["method"]).toBe("lexical");
@@ -462,11 +489,15 @@ describe("detectSemanticDocumentDedup", () => {
       embed: () => Promise.reject(new Error("provider down")),
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider: broken,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider: broken,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("lexical");
     const notices = result.findings.filter(
       (f) => (f.evidence as Record<string, unknown>)["candidate_cap_reached"] === true,
@@ -475,11 +506,15 @@ describe("detectSemanticDocumentDedup", () => {
   });
 
   test("no usable provider means the lexical layer", async () => {
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider: null,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider: null,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("lexical");
     expect(result.findings).toHaveLength(0);
   });
@@ -496,12 +531,16 @@ describe("detectSemanticDocumentDedup", () => {
       [NEAR_B]: [0.999, 0.0447, 0],
     });
 
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider,
-      readable: (rel) => rel !== hidden,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+        readable: (rel) => rel !== hidden,
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(1);
@@ -524,11 +563,15 @@ describe("detectSemanticDocumentDedup", () => {
       [NEAR_B]: [1, 0, 0],
     });
 
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(0);
@@ -548,11 +591,15 @@ describe("detectSemanticDocumentDedup", () => {
       ping: () => Promise.resolve({ ok: true as const, dimension: 3 }),
     };
 
-    const result = await detectSemanticDocumentDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider: ragged,
-    });
+    const result = await detectSemanticDocumentDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider: ragged,
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.method).toBe("lexical");
     // The fallback still finds the lexical pair - it just never calls

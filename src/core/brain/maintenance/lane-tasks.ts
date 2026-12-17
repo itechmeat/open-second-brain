@@ -60,7 +60,7 @@ export interface LaneTaskBuildOptions {
   /** The host steps and heal operation the live dream task hands the pass. */
   readonly dreamHost: DreamHost;
   readonly vault: string;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Environment record the dream claim grace resolves against. Required. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly searchConfig: ResolvedSearchConfig;
@@ -113,7 +113,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
   // task and receipts what the phase priced.
   const reindex = createLaneReindex({
     vault,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.configPath,
     searchConfig,
     now,
     forceCost: opts.forceCost,
@@ -136,7 +136,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
         try {
           assertDreamOwner(vault, {
             live: true,
-            ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+            configPath: opts.configPath,
           });
         } catch (exc) {
           if (exc instanceof DreamNotOwnerError) throw new MaintenanceTaskSkipped(exc.message);
@@ -145,7 +145,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
         // The wall clock the day record is kept on (change
         // `dream-session-trigger`, design D4).
         const startedAt = new Date();
-        const configOpt = opts.configPath !== undefined ? { configPath: opts.configPath } : {};
+        const configOpt = { configPath: opts.configPath };
         const deadlineMs = decideBudgetWithin(safeguard.timeoutMs, 0);
         // The trigger's claim for the whole live run (front door, pass and
         // outcome), so a session's day check does not start a second one. A
@@ -165,7 +165,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
                   platformDirsEnv: opts.platformDirsEnv,
                   boardHost: opts.dreamHost.boardHost,
                   o2bCommand: opts.o2bCommand,
-                  ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+                  configPath: opts.configPath,
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
@@ -178,7 +178,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
               {
                 now,
                 platformDirsEnv: opts.platformDirsEnv,
-                ...configOpt,
+                configPath: opts.configPath,
                 ...(closedQuestions !== undefined ? { closedQuestions } : {}),
                 ...(boardReads !== undefined ? { boardReads } : {}),
                 safeguard,
@@ -190,7 +190,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
             recordDreamOutcome(vault, {
               protectToOwner: opts.protectToOwner,
               platformDirsEnv: opts.platformDirsEnv,
-              ...configOpt,
+              configPath: opts.configPath,
               startedAt,
               result: { threw: exc },
               by: "lane",
@@ -201,7 +201,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
           recordDreamOutcome(vault, {
             protectToOwner: opts.protectToOwner,
             platformDirsEnv: opts.platformDirsEnv,
-            ...configOpt,
+            configPath: opts.configPath,
             startedAt,
             result: { returned: true },
             by: "lane",

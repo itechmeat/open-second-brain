@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain storage` - the vault's storage report.
  *
@@ -46,7 +47,7 @@ export async function cmdBrainStorage(argv: string[]): Promise<number> {
 
   let report: StorageReport | StorageReportRefusal;
   try {
-    report = buildStorageReport({ vault, reach: TRANSPORT_REACH.local });
+    report = buildStorageReport({ vault, reach: TRANSPORT_REACH.local }, defaultConfigPath());
   } catch (exc) {
     return failWith("build the storage report", exc);
   }

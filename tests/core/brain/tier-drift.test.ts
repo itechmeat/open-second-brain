@@ -167,16 +167,20 @@ test("the doctor counts only the drift rows on pages the caller may read", async
   writePref("pref-tabs");
   await indexVault(config);
   const driftWarnings = (readable?: (rel: string) => boolean) =>
-    runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      dbPath,
-      ...(readable !== undefined ? { readable } : {}),
-    }).warnings.filter((w) => w.code === TIER_DRIFT_CODE);
+    runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        dbPath,
+        ...(readable !== undefined ? { readable } : {}),
+      },
+      defaultConfigPath(),
+    ).warnings.filter((w) => w.code === TIER_DRIFT_CODE);
   expect(driftWarnings()).toHaveLength(1);
   expect(driftWarnings((rel) => rel === "Brain/preferences/pref-spaces.md")).toHaveLength(1);
   // A caller that may not read the drifted page is told nothing about it.

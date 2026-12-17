@@ -218,15 +218,20 @@ describe("suggestNoteLabels", () => {
       choice: options.find((o) => o.includes("none"))!,
       p: 0.99,
     }));
-    const out = await suggestNoteLabels(vault, NOTE, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack: parseSchemaPack(`${SCHEMA}\n`),
-      dimensions: ["priority"],
-      config: enforce(),
-      provider,
-    });
+    const out = await suggestNoteLabels(
+      vault,
+      NOTE,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack: parseSchemaPack(`${SCHEMA}\n`),
+        dimensions: ["priority"],
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.available && out.dimensions.map((d) => [d.dimension, d.suggestion])).toEqual([
       ["priority", null],
     ]);
@@ -237,14 +242,19 @@ describe("suggestNoteLabels", () => {
   test("a private note is refused with a clear error and nothing is sent", async () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
     await expect(
-      suggestNoteLabels(vault, "notes/secret.md", {
-        configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        pack: parseSchemaPack(`${SCHEMA}\n`),
-        config: enforce(),
-        provider,
-      }),
+      suggestNoteLabels(
+        vault,
+        "notes/secret.md",
+        {
+          configPath: defaultConfigPath(),
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          pack: parseSchemaPack(`${SCHEMA}\n`),
+          config: enforce(),
+          provider,
+        },
+        defaultConfigPath(),
+      ),
     ).rejects.toThrow(LabelSuggestPrivateNoteError);
     expect(provider.requests).toHaveLength(0);
     expect(listDecisionModelCalls(vault)).toHaveLength(0);
@@ -254,14 +264,19 @@ describe("suggestNoteLabels", () => {
     const many = Array.from({ length: 255 }, (_, i) => `    - big=v${i}`);
     const pack = parseSchemaPack(`${SCHEMA}\n${many.join("\n")}\n`);
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
-    const out = await suggestNoteLabels(vault, NOTE, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack,
-      config: enforce(),
-      provider,
-    });
+    const out = await suggestNoteLabels(
+      vault,
+      NOTE,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack,
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.available && out.skipped).toEqual([{ dimension: "big", reason: "too_many_values" }]);
     expect(out.available && out.dimensions.map((d) => d.dimension).toSorted()).toEqual([
       "area",
@@ -273,14 +288,19 @@ describe("suggestNoteLabels", () => {
     const many = Array.from({ length: 52 }, (_, i) => `    - big=v${i}`);
     const pack = parseSchemaPack(`${SCHEMA}\n${many.join("\n")}\n`);
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
-    const out = await suggestNoteLabels(vault, NOTE, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack,
-      config: { ...enforce(), maxChoiceOptions: 52 },
-      provider,
-    });
+    const out = await suggestNoteLabels(
+      vault,
+      NOTE,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack,
+        config: { ...enforce(), maxChoiceOptions: 52 },
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.available && out.skipped).toEqual([{ dimension: "big", reason: "too_many_values" }]);
     expect(provider.requests).toHaveLength(1);
   });
@@ -290,15 +310,20 @@ describe("suggestNoteLabels", () => {
     const provider = new FakeChoiceProvider((_id, options) =>
       options.includes("_none") ? { choice: "none", p: 0.9 } : undefined,
     );
-    const out = await suggestNoteLabels(vault, NOTE, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack,
-      dimensions: ["status"],
-      config: enforce(),
-      provider,
-    });
+    const out = await suggestNoteLabels(
+      vault,
+      NOTE,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack,
+        dimensions: ["status"],
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     if (!out.available) throw new Error("expected available");
     const status = out.dimensions[0]!;
     expect(status.suggestion).toBe("none");
@@ -309,14 +334,19 @@ describe("suggestNoteLabels", () => {
   for (const reason of ["timeout", "network", "http_503", "invalid_reply"] as const) {
     test(`a ${reason} failure answers available: false with the reason, nothing written`, async () => {
       const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }), { fail: reason });
-      const out = await suggestNoteLabels(vault, NOTE, {
-        configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        pack: parseSchemaPack(`${SCHEMA}\n`),
-        config: enforce(),
-        provider,
-      });
+      const out = await suggestNoteLabels(
+        vault,
+        NOTE,
+        {
+          configPath: defaultConfigPath(),
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          pack: parseSchemaPack(`${SCHEMA}\n`),
+          config: enforce(),
+          provider,
+        },
+        defaultConfigPath(),
+      );
       expect(out).toMatchObject({ available: false, reason });
       expect(listDecisionModelCalls(vault).map((r) => r.payload["outcome"])).toEqual([reason]);
     });
@@ -324,14 +354,19 @@ describe("suggestNoteLabels", () => {
 
   test("a state over max_state_tokens degrades with budget and sends nothing", async () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
-    const out = await suggestNoteLabels(vault, NOTE, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack: parseSchemaPack(`${SCHEMA}\n`),
-      config: { ...enforce(), maxStateTokens: 20 },
-      provider,
-    });
+    const out = await suggestNoteLabels(
+      vault,
+      NOTE,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack: parseSchemaPack(`${SCHEMA}\n`),
+        config: { ...enforce(), maxStateTokens: 20 },
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out).toMatchObject({ available: false, reason: "budget" });
     expect(provider.requests).toHaveLength(0);
     expect(listDecisionModelCalls(vault).map((r) => r.payload["outcome"])).toEqual(["budget"]);

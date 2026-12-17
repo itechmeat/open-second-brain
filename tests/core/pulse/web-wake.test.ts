@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The wake channel of the watch service (design D13, "Revision and live
  * update"; spec `pulse-watch` "A local board write wakes the service";
@@ -129,7 +130,7 @@ describe("a service listens", () => {
     writeOn(m, caller, withChangeText({ lines: { now: "Working" } }));
     const { heard } = listen(stateDirOf(m));
     const outcome = on(m.root, m.device, () =>
-      pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller }),
+      pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }),
     );
     expect(outcome).toBe("recorded");
     expect(await until(() => heard() >= 1)).toBe(true);

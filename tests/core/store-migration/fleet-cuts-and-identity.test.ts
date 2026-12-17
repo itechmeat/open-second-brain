@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What lets two machines that share only their vault agree (patch 2.0.1):
  *
@@ -63,6 +64,7 @@ function start(m: VaultMachine, stopAt?: string): ReturnType<typeof runAutoStore
             },
           },
         }),
+    configPath: defaultConfigPath(),
   });
 }
 

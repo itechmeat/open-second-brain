@@ -59,17 +59,21 @@ describe("routeExtractedFacts durability gate", () => {
       { family: "quantity", text: "load 500ms render 200ms", line: 2 }, // transient
     ];
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts,
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-1",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts,
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-1",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.created).toBe(1);
     expect(result.deduped).toBe(0);
@@ -96,17 +100,21 @@ describe("routeExtractedFacts durability gate", () => {
     const dedup = new Map<string, DedupIndexEntry>([
       [factDedupHash(transient), { id: "sig-existing", path: "Brain/inbox/sig-existing.md" }],
     ]);
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [transient],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-2",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [transient],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-2",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.deduped).toBe(1);
     expect(result.durabilityRejected).toBe(0);
@@ -116,18 +124,22 @@ describe("routeExtractedFacts durability gate", () => {
 
   test("an operator-supplied denylist regex extends the gate", () => {
     const denylist = compileDurabilityDenylist("^scratch:");
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "url", text: "scratch: https://throwaway.dev", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-3",
-      dedup: new Map(),
-      durabilityDenylist: denylist,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "url", text: "scratch: https://throwaway.dev", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-3",
+        dedup: new Map(),
+        durabilityDenylist: denylist,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(0);
     expect(result.durabilityRejected).toBe(1);
     const skip = readLogDay(vault, "2026-07-18").entries.find(
@@ -157,20 +169,24 @@ describe("routeExtractedFacts durability gate", () => {
   });
 
   test("all-durable facts leave durabilityRejected at zero", () => {
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [
-        { family: "email", text: "ada@example.com", line: 1 },
-        { family: "url", text: "https://techmeat.dev/blog", line: 2 },
-      ],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-4",
-      dedup: new Map(),
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [
+          { family: "email", text: "ada@example.com", line: 1 },
+          { family: "url", text: "https://techmeat.dev/blog", line: 2 },
+        ],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-4",
+        dedup: new Map(),
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(2);
     expect(result.durabilityRejected).toBe(0);
   });
@@ -180,21 +196,25 @@ describe("routeExtractedFacts durability gate", () => {
     // gate: with `guardrails.ambient_writeback: false` nothing is classified,
     // so even a transient fact is never durability-counted or skip-logged -
     // the whole capture is withheld under one `ambient-withheld` event.
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [
-        { family: "quantity", text: "load 500ms render 200ms", line: 1 }, // transient
-        { family: "url", text: "https://techmeat.dev", line: 2 }, // durable
-      ],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-5",
-      dedup: new Map(),
-      ambientWriteback: false,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [
+          { family: "quantity", text: "load 500ms render 200ms", line: 1 }, // transient
+          { family: "url", text: "https://techmeat.dev", line: 2 }, // durable
+        ],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-5",
+        dedup: new Map(),
+        ambientWriteback: false,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(0);
     expect(result.durabilityRejected).toBe(0);
     expect(result.ambientWithheld).toBe(2);

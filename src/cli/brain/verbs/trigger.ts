@@ -121,15 +121,19 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
         now,
         cooldownDays,
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-          }),
+          runDoctor(
+            target,
+            {
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+            },
+            defaultConfigPath(),
+          ),
       });
       if (json) {
         okJson({

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b search rerank-eval` - the operator entry point for the rerank eval
  * gate (issue #213, Part 2).
@@ -235,12 +236,15 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
   const decisionModel =
     kindFlag === "decision-model"
       ? (cfg.rerank.decisionModel ??
-        resolveDecisionModelConfig({
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          config: discoverConfig(resolveConfigPath(flags)).data,
-          vault: cfg.vault,
-        }))
+        resolveDecisionModelConfig(
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            config: discoverConfig(resolveConfigPath(flags)).data,
+            vault: cfg.vault,
+          },
+          defaultConfigPath(),
+        ))
       : undefined;
 
   const started = new Date().toISOString();

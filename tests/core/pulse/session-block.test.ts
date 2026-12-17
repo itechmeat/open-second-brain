@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The session start block of the pulse board (design D11; spec
  * `pulse-session` "The session start context carries the group's
@@ -281,7 +282,7 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
           authority: "agent",
         } as const;
         const answer = pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller },
+          { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
           {
             ...withChangeText({
               changes: [
@@ -347,7 +348,7 @@ describe("pulseSessionBlock past its budget with no snapshot on disk (review of 
           authority: "agent",
         } as const;
         const answer = pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller },
+          { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
           withChangeText({
             changes: [
               { action: "raise", kind: "question", summary: "Which database?", waiting: "blocked" },

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
  * pipeline (continuity-hygiene-freshness suite; kanban t_698db8f7,
@@ -72,7 +73,6 @@ import { toolPath } from "./device-path.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
-import { defaultConfigPath } from "../../core/config.ts";
 
 /**
  * The prose of one error row in a scan, refresh or apply payload, stated
@@ -101,7 +101,7 @@ function coerceStringArray(args: Record<string, unknown>, key: string): string[]
 
 function resolverCmdFromConfig(vault: string): string | undefined {
   try {
-    return loadBrainConfig(vault).hygiene?.resolver_cmd;
+    return loadBrainConfig(vault, defaultConfigPath()).hygiene?.resolver_cmd;
   } catch {
     return undefined; // a broken config never blocks a read-only scan
   }
@@ -118,9 +118,7 @@ function scanWithResolver(
     now,
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
-    ...(ctx.configPath !== null && ctx.configPath !== undefined
-      ? { configPath: ctx.configPath }
-      : {}),
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const resolverCmd = resolverCmdFromConfig(vault);
   if (resolverCmd === undefined) return report;
@@ -211,7 +209,7 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
-        ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+        configPath: ctx.configPath ?? defaultConfigPath(),
       }),
     );
   } catch (e) {
@@ -313,7 +311,9 @@ async function toolBrainHygiene(
     // absent: it is neither planned, named nor re-derived or archived, so
     // the plan and the result read as in a vault without it.
     const readable = readableAtContextReachOrUndefined(ctx);
-    const fullPlan = planRecompile(ctx.vault);
+    const fullPlan = planRecompile(ctx.vault, {
+      configPath: ctx.configPath ?? defaultConfigPath(),
+    });
     const plan =
       readable === undefined
         ? fullPlan
@@ -338,7 +338,11 @@ async function toolBrainHygiene(
               // A manual entry is only reported: it writes nothing.
               if (entry.kind === "manual") return true;
               try {
-                assertRecompileEntryAtReach(ctx.vault, entry, ctx.configPath ?? undefined);
+                assertRecompileEntryAtReach(
+                  ctx.vault,
+                  entry,
+                  ctx.configPath ?? defaultConfigPath(),
+                );
                 return true;
               } catch (err) {
                 if (!(err instanceof LaneEntryWithheldError)) throw err;
@@ -349,6 +353,7 @@ async function toolBrainHygiene(
           ),
         });
     const result = await executeRecompile(ctx.vault, runnable, {
+      configPath: ctx.configPath ?? defaultConfigPath(),
       dryRun,
       agent: resolveAgentName(ctx.configPath ?? undefined),
       now,
@@ -407,7 +412,7 @@ async function toolBrainHygiene(
   // the rule here rather than threading it through four detector
   // signatures also means a detector added later inherits it.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const findings = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
@@ -417,11 +422,16 @@ async function toolBrainHygiene(
     // Optional decision-model verdicts on the visible dedup findings
     // (use `dedup`). Off: null and the listing below is unchanged. The
     // verdicts are advisory output only; `apply` never sees them.
-    const annotated = await annotateDedupFindings(ctx.vault, findings, {
-      configPath: ctx.configPath ?? defaultConfigPath(),
-      protectToOwner: ctx.protectToOwner,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const annotated = await annotateDedupFindings(
+      ctx.vault,
+      findings,
+      {
+        configPath: ctx.configPath ?? defaultConfigPath(),
+        protectToOwner: ctx.protectToOwner,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     // `counts` is recomputed from the visible findings: a count over the
     // unfiltered set would report how many findings were withheld.
     return {
@@ -456,6 +466,7 @@ async function toolBrainHygiene(
   // Each action is judged on its own members below local reach
   // (`members-at-reach.ts`): a refused action is one entry of `errors`.
   const result = await applyHygienePlan(ctx.vault, plan, {
+    configPath: ctx.configPath ?? defaultConfigPath(),
     dryRun,
     platformDirsEnv: processDirsEnv(),
     agent: resolveAgentName(ctx.configPath ?? undefined),

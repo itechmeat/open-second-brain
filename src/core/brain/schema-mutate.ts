@@ -147,6 +147,8 @@ export interface SchemaMutationHost {
 
 export interface ApplySchemaMutationsOptions {
   readonly actor: string;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** The host reads and the deny consult (required; see {@link SchemaMutationHost}). */
   readonly host: SchemaMutationHost;
   readonly now?: Date;
@@ -295,6 +297,7 @@ export async function applySchemaMutations(
   const now = opts.now ?? new Date();
   if (storeOnly) {
     return await applySchemaMutationsToStore(vault, mutations, {
+      configPath: opts.configPath,
       actor: opts.actor,
       now,
       ...(opts.reason !== undefined ? { reason: opts.reason } : {}),

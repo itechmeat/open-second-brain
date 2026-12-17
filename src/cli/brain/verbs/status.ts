@@ -30,17 +30,21 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
     snapshot = await buildOperatorSnapshot(vault, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      ...(config ? { configPath: config } : {}),
+      configPath: config,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-        }),
+        runDoctor(
+          target,
+          {
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+          },
+          config,
+        ),
     });
   } catch (exc) {
     return fail(`status failed: ${(exc as Error).message ?? exc}`);

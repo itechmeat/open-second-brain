@@ -280,15 +280,19 @@ function builds(operation: string): boolean {
 export async function runDecisionExecutor(
   queue: DreamQueue,
   options: DecisionExecutorOptions,
+  configPath: string,
 ): Promise<DecisionExecutorResult> {
   const clock = options.clock ?? Date.now;
-  const cfg = resolveDecisionModelConfig({
-    env: options.env ?? process.env,
-    config: discoverConfig(options.configPath).data,
-    vault: queue.vault ?? resolveVault(options.configPath),
-    protectToOwner: options.protectToOwner,
-    platformDirsEnv: options.platformDirsEnv,
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      env: options.env ?? process.env,
+      config: discoverConfig(options.configPath).data,
+      vault: queue.vault ?? resolveVault(options.configPath),
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
+    },
+    configPath,
+  );
   if (cfg.status !== "active") return { status: "not-configured" };
   const run = options.run ?? randomUUID();
   const asked = Object.fromEntries(

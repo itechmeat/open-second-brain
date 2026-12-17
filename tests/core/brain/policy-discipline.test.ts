@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +16,7 @@ function vaultWith(yaml: string): string {
 describe("discipline_report config", () => {
   test("missing section → discipline_report undefined", () => {
     const v = vaultWith("schema_version: 1\n");
-    const cfg = loadBrainConfig(v);
+    const cfg = loadBrainConfig(v, defaultConfigPath());
     expect(cfg.discipline_report).toBeUndefined();
     rmSync(v, { recursive: true });
   });
@@ -31,7 +32,7 @@ describe("discipline_report config", () => {
         "  known_agents:\n" +
         "    - '@claude-vps-agent'\n",
     );
-    const cfg = loadBrainConfig(v);
+    const cfg = loadBrainConfig(v, defaultConfigPath());
     expect(cfg.discipline_report).toEqual({
       enabled: true,
       timezone: "Europe/Belgrade",

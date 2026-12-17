@@ -147,6 +147,7 @@ export interface ListDanglingOptions {
 export async function listDanglingTargets(
   vault: string,
   opts: ListDanglingOptions,
+  configPath: string,
 ): Promise<DanglingScanResult> {
   const limit = Math.max(0, Math.floor(opts.limit ?? DANGLING_SCAN_DEFAULT_LIMIT));
   const { existsSync } = await import("node:fs");
@@ -158,6 +159,7 @@ export async function listDanglingTargets(
   try {
     config = resolveSearchConfig({
       vault,
+      configPath,
       protectToOwner: opts.protectToOwner,
       platformDirsEnv: opts.platformDirsEnv,
     });

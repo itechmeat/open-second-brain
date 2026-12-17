@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * External conflict resolution over the command bridge
  * (continuity-hygiene-freshness suite, Task 10; kanban t_db375a60).
@@ -57,7 +58,11 @@ afterEach(() => {
 });
 
 function conflictFindings() {
-  return runHygieneScan(vault, { detectors: ["conflicts"], now: NOW }).findings;
+  return runHygieneScan(vault, {
+    detectors: ["conflicts"],
+    now: NOW,
+    configPath: defaultConfigPath(),
+  }).findings;
 }
 
 /** Write a resolver script answering every conflict with one action. */

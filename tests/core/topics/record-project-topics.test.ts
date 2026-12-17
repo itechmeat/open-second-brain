@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Records carry the project they were written in (design D17, "What
  * planning reads"). A note, a signal and a decision written through the
@@ -128,7 +129,7 @@ test("on a machine not yet switched the project rides the legacy day file and pa
     agent: "solo",
     origin,
   });
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const found = topicCandidates(a.records(), new Set()).filter((c) => c.text.includes(SUBJECT));
   expect(found.map((c) => [c.project, c.session])).toEqual([
     ["release-tool", "s-42"],
@@ -161,6 +162,7 @@ test("records that name no project, from two sessions, form a topic with no proj
   const block = buildStoreStatusBlock(
     { vault: a.vault, configPath: null },
     { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
   ) as {
     topics: { created: number; unassigned: number; without_project: number };
   };

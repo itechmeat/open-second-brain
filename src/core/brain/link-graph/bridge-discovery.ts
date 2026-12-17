@@ -323,6 +323,7 @@ function noteId(relPath: string): string {
  */
 export function acceptBridge(
   vault: string,
+  configPath: string,
   source: string,
   target: string,
   opts: { readonly pack?: SchemaPack } = {},
@@ -336,7 +337,7 @@ export function acceptBridge(
   const [meta, body] = parseFrontmatter(sourceAbs);
   const targetBase = noteId(target);
   const targetFull = target.replace(/\.md$/u, "");
-  const ambiguous = countBasenameMatches(vault, targetBase, target) > 1;
+  const ambiguous = countBasenameMatches(vault, targetBase, target, configPath) > 1;
   const link = `[[${ambiguous ? targetFull : targetBase}]]`;
 
   const current = meta["related"];
@@ -405,10 +406,15 @@ export function acceptBridge(
  * out-of-scope target still gets it accepted - that edge predates the
  * scope filter and is unchanged by it.
  */
-function countBasenameMatches(vault: string, base: string, target: string): number {
+function countBasenameMatches(
+  vault: string,
+  base: string,
+  target: string,
+  configPath: string,
+): number {
   // Resolved once, above the loop: one existsSync + YAML load per
   // accept, which is per operator action.
-  const rules = resolveVaultScope(vault).rules;
+  const rules = resolveVaultScope(vault, configPath).rules;
   const targetRel = toPosix(target);
   let count = 0;
   for (const page of listVaultPages(vault, { reach: MAINTENANCE_LANE_REACH })) {

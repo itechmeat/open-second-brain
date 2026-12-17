@@ -565,13 +565,19 @@ describe("the extractor freezes its payload into the letter", () => {
       ],
     };
     expect(() =>
-      commitExtractedSignals(v, ENVELOPE.reference, payload, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: "tester",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      commitExtractedSignals(
+        v,
+        ENVELOPE.reference,
+        payload,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/failed to write extracted signal/);
     const letters = listDeadLetters(v);
     expect(letters).toHaveLength(1);

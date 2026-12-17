@@ -27,7 +27,7 @@ import type { SettingAuthority } from "./settings-names.ts";
 /** What a commit needs of a settings write: `BrainSettingsWriteContext` of the writer. */
 export interface SettingsCommitContext {
   readonly vault: string | null;
-  readonly configPath?: string;
+  readonly configPath: string;
   readonly authority: SettingAuthority;
   readonly agent: string;
   /**
@@ -107,7 +107,7 @@ export function storeCommit(
         })),
       {
         vault: ctx.vault,
-        ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+        configPath: ctx.configPath,
         ...(ctx.store !== undefined ? { store: ctx.store } : {}),
         ...(ctx.readFrom !== undefined ? { readFrom: ctx.readFrom } : {}),
       },

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The one memory fixture of the store-only readers (task 2.10). Twin
  * fixtures for the memory readers: one unswitched
@@ -130,6 +131,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
   writePreference(vault, pref("tabs", "confirmed", { scope: "coding" }), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   // A near duplicate of `tabs` (same topic and scope), for the merge detector.
   writePreference(
@@ -139,19 +141,22 @@ export function writeMemoryFixture(env: StoreEnv): void {
       scope: "coding",
       principle: "Principle of tabs too",
     }),
-    { platformDirsEnv: processDirsEnv(), authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
   );
   writePreference(vault, pref("spaces", "quarantine"), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   writePreference(vault, pref("drafty", "unconfirmed"), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   writePreference(vault, pref("oldrule", "confirmed"), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   moveToRetired(vault, preferencePath(vault, "oldrule"), "stale-no-evidence", {
     now: FIXTURE_NOW,
@@ -194,7 +199,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
     platformDirsEnv: processDirsEnv(),
     vault,
     healEnrichment: (v, o) => runHealEnrichment(v, o),
-    cfg: loadBrainConfig(vault),
+    cfg: loadBrainConfig(vault, defaultConfigPath()),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
     plan,
     refresh: { confirmed: new Set(), updated: new Map(), bandDrops: [], outcomeRegressions: [] },
@@ -202,6 +207,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
     wikilinkToRun: "[[Brain/log/2026-11-06]]",
     healEnrichEnabled: false,
     workrun: null,
+    configPath: defaultConfigPath(),
   });
   writeOperatorRecords(vault);
   writePinnedContext(vault, FIXTURE.pinned);
@@ -209,8 +215,8 @@ export function writeMemoryFixture(env: StoreEnv): void {
   // What the dream pass ends with: the compiled digests, written to the
   // vault on an unswitched machine and to the device-local cache once
   // switched.
-  regenerateActive(vault, { now: FIXTURE_NOW });
-  regenerateLessons(vault, { now: FIXTURE_NOW });
+  regenerateActive(vault, { now: FIXTURE_NOW, configPath: defaultConfigPath() });
+  regenerateLessons(vault, defaultConfigPath(), { now: FIXTURE_NOW });
 }
 
 /**
@@ -294,7 +300,7 @@ function writeOperatorRecords(vault: string): void {
     platformDirsEnv: processDirsEnv(),
     vault,
     healEnrichment: (v, o) => runHealEnrichment(v, o),
-    cfg: loadBrainConfig(vault),
+    cfg: loadBrainConfig(vault, defaultConfigPath()),
     window: makeTestDreamWindow(vault, FIXTURE_NOW),
     plan,
     refresh: { confirmed: new Set(), updated: new Map(), bandDrops: [], outcomeRegressions: [] },
@@ -302,10 +308,12 @@ function writeOperatorRecords(vault: string): void {
     wikilinkToRun: "[[Brain/log/2026-11-06]]",
     healEnrichEnabled: false,
     workrun: null,
+    configPath: defaultConfigPath(),
   });
   writePreference(vault, operatorPreference("naming", { scope: "writing" }), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   // Prose the fields do not render: a writer's guidance, and an imported
   // page whose body carries its memory text and a link.
@@ -315,11 +323,12 @@ function writeOperatorRecords(vault: string): void {
       ...operatorPreference("notes"),
       howToApply: "Prefer short words when naming the flamingo helpers.",
     },
-    { platformDirsEnv: processDirsEnv(), authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
   );
   writePreference(vault, operatorPreference("imported"), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   const existing = existingPreferencePageText(vault, "imported", (path) =>
     readFileSync(path, "utf8"),
@@ -345,11 +354,12 @@ function writeOperatorRecords(vault: string): void {
       confirmed_at: "2026-11-02T00:00:00Z",
       content_hash: computeContentHash("an earlier principle", undefined),
     }),
-    { platformDirsEnv: processDirsEnv(), authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
   );
   writePreference(vault, operatorPreference("gone"), {
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
+    configPath: defaultConfigPath(),
   });
   moveToRetired(vault, preferencePath(vault, "gone"), "stale-no-evidence", {
     now: FIXTURE_NOW,

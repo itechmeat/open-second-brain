@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A second process for the display name tests: it waits for the go file,
  * names the project of `<key>` `<name>` through the board's writer, and
@@ -28,5 +29,6 @@ const written = writePulseProjectName(opened.store, key, name, {
   vault: null,
   agent: "owner",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 process.stdout.write(`${JSON.stringify(written)}\n`);

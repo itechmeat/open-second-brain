@@ -99,7 +99,11 @@ describe("a page filed under the id of the file beside it", () => {
     lane = makeLaneEnv("store");
     const { vault } = lane;
     imported(lane, "y.yaml", "Brain/entities/y.yaml.md", { kind: "note" }, "Only a page.\n");
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-11-15T12:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-11-15T12:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     expect(readLanePage(vault, join(vault, "Brain", "entities", "y.yaml.md"))?.body).toBe(
       "Only a page.\n",
     );
@@ -178,14 +182,18 @@ describe("a pass that could not read every shard", () => {
 });
 
 function misfiled(vault: string) {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  }).warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  ).warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
 }
 
 describe("a page mis-filed after a finished pass", () => {
@@ -236,14 +244,18 @@ describe("the doctor before a migration", () => {
     for (const folder of ["My Notes", "my-notes", "brain", "Lone Folder"]) {
       mkdirSync(join(lane.vault, "Brain", folder), { recursive: true });
     }
-    const finding = runDoctor(lane.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    }).warnings.find((w) => w.code === LANE_FOLDER_UNIMPORTABLE_CODE);
+    const finding = runDoctor(
+      lane.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    ).warnings.find((w) => w.code === LANE_FOLDER_UNIMPORTABLE_CODE);
     expect(finding?.message).toContain("My Notes (lane my-notes, also my-notes)");
     expect(finding?.message).toContain("brain (its name is no lane of its own)");
     expect(finding?.message).not.toContain("Lone Folder");
@@ -330,15 +342,19 @@ describe("the doctor below local reach", () => {
     });
     mkdirSync(join(lane.vault, "Brain", "My Notes"), { recursive: true });
     mkdirSync(join(lane.vault, "Brain", "my-notes"), { recursive: true });
-    const result = runDoctor(lane.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      reach: TRANSPORT_REACH.remote,
-    });
+    const result = runDoctor(
+      lane.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        reach: TRANSPORT_REACH.remote,
+      },
+      defaultConfigPath(),
+    );
     const text = JSON.stringify(result);
     expect(text).toContain("entities/a.json");
     expect(text).not.toContain("secret");
@@ -349,14 +365,18 @@ describe("the doctor below local reach", () => {
     expect((result.uncertain ?? []).map((u) => u.code)).toContain(LANE_FOLDER_UNIMPORTABLE_CODE);
     // Locally both are named.
     const local = JSON.stringify(
-      runDoctor(lane.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        lane.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     );
     expect(local).toContain("entities/secret.json");
     expect(local).toContain("My Notes");
@@ -437,15 +457,19 @@ describe("the doctor for a caller who may not read a page", () => {
     lane = makeLaneEnv("store");
     imported(lane, "a.json", "Brain/entities/a.json.md", { kind: "note" }, "Open.\n");
     imported(lane, "b.json", "Brain/entities/b.json.md", { kind: "note" }, "Hidden.\n");
-    const result = runDoctor(lane.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      readable: (rel) => !rel.startsWith("Brain/entities/b.json"),
-    });
+    const result = runDoctor(
+      lane.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        readable: (rel) => !rel.startsWith("Brain/entities/b.json"),
+      },
+      defaultConfigPath(),
+    );
     const finding = result.warnings.find((w) => w.code === LANE_ID_MISFILED_CODE);
     expect(finding?.message).toContain("entities/a.json");
     expect(finding?.message).toStartWith("1 lane page(s)");

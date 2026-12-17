@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain tiers <check|restore|accept>` (t_3f92d3f1): the staged
  * repair surface for identity-tier frontmatter hand-edits the index
@@ -51,7 +52,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
-    configPath: config ?? undefined,
+    configPath: config ?? defaultConfigPath(),
   });
   const field = (flags["field"] as string | undefined)?.trim();
 

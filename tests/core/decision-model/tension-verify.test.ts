@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `brain_tension verify` (issue #213, Part 5, use `tension`) through the
  * MCP tool, the real config resolution, the `systemone` adapter and a
@@ -34,7 +35,6 @@ import {
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 

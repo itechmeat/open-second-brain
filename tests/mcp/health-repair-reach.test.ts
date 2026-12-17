@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_health` and the `brain_doctor` repair branch answer at the
  * caller's reach.
@@ -88,7 +89,7 @@ function confirmed(
       status: BRAIN_PREFERENCE_STATUS.confirmed,
       evidenced_by: evidence.map((id) => `[[${id}]]`),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

@@ -153,29 +153,37 @@ describe("a machine whose tree left by sync", () => {
     const { b } = treeLeftOnBoth();
 
     const found = (
-      runDoctor(b.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).uncertain ?? []
+      runDoctor(
+        b.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
     ).find((u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE);
     expect(found?.message).toContain(".open-second-brain/brain.sqlite (300 KB)");
     expect(found?.message).toContain(".open-second-brain/inject-cache");
     expect(found?.message).toContain("o2b brain migrate-store --remove-legacy");
     // A caller below local reach gets the count and the size, no names.
     const withheld = (
-      runDoctor(b.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        withholdsPrivate: true,
-      }).uncertain ?? []
+      runDoctor(
+        b.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          withholdsPrivate: true,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
     ).find((u) => u.code === LEGACY_LOCAL_FILES_LEFT_CODE);
     expect(withheld?.message).toContain("2 entries");
     expect(withheld?.message).not.toContain("brain.sqlite");
@@ -205,14 +213,18 @@ describe("a machine whose tree left by sync", () => {
     expect(text).toContain("retired by hand: dev-c");
     expect(
       (
-        runDoctor(b.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }).uncertain ?? []
+        runDoctor(
+          b.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ).uncertain ?? []
       ).map((u) => u.code),
     ).not.toContain(LEGACY_LOCAL_FILES_LEFT_CODE);
   });

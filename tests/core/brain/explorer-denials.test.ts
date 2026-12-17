@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `collectExplorerDenials` (§14 explorer, shared-lane
  * withholding report).
@@ -63,16 +64,28 @@ function stampMarker(relPath: string, line: string): void {
 
 describe("collectExplorerDenials", () => {
   test("an unmarked vault denies nothing", () => {
-    writePreference(vault, basePref("plain"), { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, basePref("plain"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(collectExplorerDenials(vault)).toEqual([]);
   });
 
   test("reserved preference and retired nodes are one sorted list, each with its key", () => {
-    writePreference(vault, basePref("open"), { platformDirsEnv: processDirsEnv() });
-    writePreference(vault, basePref("reserved"), { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, basePref("open"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
+    writePreference(vault, basePref("reserved"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     stampMarker("Brain/preferences/pref-reserved.md", "access: private");
 
-    writePreference(vault, basePref("old"), { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, basePref("old"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const deadPath = join(vault, "Brain", "preferences", "pref-old.md");
     moveToRetired(vault, deadPath, BRAIN_RETIRED_REASON.staleNoEvidence, {
       now: new Date("2026-05-10T00:00:00Z"),
@@ -90,13 +103,17 @@ describe("collectExplorerDenials", () => {
   test("the formal reserved token denies under its own key", () => {
     writePreference(vault, basePref("formal", { visibility: ["private"] }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const denied = collectExplorerDenials(vault);
     expect(denied).toEqual([{ id: "pref-formal", reason: "visibility", denied_by: "visibility" }]);
   });
 
   test("an unparsable file denies nothing - the export refuses on it first", () => {
-    writePreference(vault, basePref("good"), { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, basePref("good"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     writeFileSync(join(vault, "Brain", "preferences", "pref-broken.md"), "no frontmatter here\n");
     expect(collectExplorerDenials(vault)).toEqual([]);
   });

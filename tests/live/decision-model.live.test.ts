@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Live check of the decision-model route against a real provider.
  *
@@ -30,18 +31,21 @@ const vault = mkdtempSync(join(tmpdir(), "o2b-dm-live-"));
 afterAll(() => rmSync(vault, { recursive: true, force: true }));
 
 function config(uses: string) {
-  return resolveDecisionModelConfig({
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    config: {
-      decision_model_enabled: "true",
-      decision_model_provider: process.env["O2B_LIVE_DECISION_PROVIDER"] ?? "typesafe",
-      decision_model_env_key: process.env["O2B_LIVE_DECISION_ENV_KEY"] ?? "TYPESAFE_API_KEY",
-      decision_model_uses: uses,
-      decision_model_timeout_ms: "10000",
+  return resolveDecisionModelConfig(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      config: {
+        decision_model_enabled: "true",
+        decision_model_provider: process.env["O2B_LIVE_DECISION_PROVIDER"] ?? "typesafe",
+        decision_model_env_key: process.env["O2B_LIVE_DECISION_ENV_KEY"] ?? "TYPESAFE_API_KEY",
+        decision_model_uses: uses,
+        decision_model_timeout_ms: "10000",
+      },
+      vault,
     },
-    vault,
-  });
+    defaultConfigPath(),
+  );
 }
 
 function hit(id: number, content: string): BrainSearchResult {

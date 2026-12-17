@@ -346,7 +346,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     });
     // Ctrl-C reaches the lane between tasks: `runMaintenance` awaits each
     // one, so a signal delivered during a task is dispatched before the
@@ -389,7 +389,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         o2bCommand,
         dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
         vault,
-        ...(config ? { configPath: config } : {}),
+        configPath: config,
         searchConfig,
         protectToOwner: searchConfig.ownerProtection,
         platformDirsEnv: searchConfig.platformDirsEnv,
@@ -426,16 +426,19 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         return MAINTENANCE_EXIT.usage;
       }
       const retryTasks = requested as LaneTaskId[];
-      result = await runMaintenance(vault, {
-        now,
-        holder,
-        force: flags["force"] === true,
-        ...(window !== undefined ? { window } : {}),
-        busy: { minutes: busyMinutes, threshold: busyThreshold },
-        ...(retryTasks.length > 0 ? { retryTasks } : {}),
-        ...(config ? { configPath: config } : {}),
-        tasks: lane.tasks,
-      });
+      result = await runMaintenance(
+        vault,
+        {
+          now,
+          holder,
+          force: flags["force"] === true,
+          ...(window !== undefined ? { window } : {}),
+          busy: { minutes: busyMinutes, threshold: busyThreshold },
+          ...(retryTasks.length > 0 ? { retryTasks } : {}),
+          tasks: lane.tasks,
+        },
+        config,
+      );
 
       // The run-level spend block: the banner this run announced and the
       // receipt its reindex pass returned, both absent when nothing spent.

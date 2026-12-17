@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Hygiene below local reach is judged per action (change
  * `lane-reach-residuals`, package 14, design R11; the modified requirement
@@ -217,9 +218,11 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
     seed: (e) => {
       writePreference(e.vault, pref("zqhyg-keep", "Prefer the zqhyg way"), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
       writePreference(e.vault, pref("zqhyg-drop", `Prefer the zqhyg way ${REGION}`), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
       expect(storePreferenceEntry("zqhyg-drop", e.env.configPath)?.private).toBe(true);
       return finding("merge", ["pref-zqhyg-keep", "pref-zqhyg-drop"]);
@@ -249,6 +252,7 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
       // would rewrite that link.
       writePreference(e.vault, pref("zqhyg-linker", `See [[zqhyg-copy]] ${REGION}`), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
       expect(storePreferenceEntry("zqhyg-linker", e.env.configPath)?.private).toBe(true);
       return finding("retire", [copy, canonical], { canonical });

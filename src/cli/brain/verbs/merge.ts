@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { mergePreferences, BrainMergeError } from "../../../core/brain/merge.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import {
@@ -30,6 +31,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
   let plan;
   try {
     plan = mergePreferences(vault, keepId, dropId, {
+      configPath: defaultConfigPath(),
       now: new Date(),
       agentName: agent,
       dryRun: true,
@@ -82,6 +84,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
 
   try {
     mergePreferences(vault, keepId, dropId, {
+      configPath: defaultConfigPath(),
       now: new Date(),
       agentName: agent,
       bypassEntityGuard: force,

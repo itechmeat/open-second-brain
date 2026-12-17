@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * v0.10.16: `DigestJson` gains optional `trust_verdict` plus
  * `uncertain_count` and `quarantined_count`. Atom commit asserts the
@@ -28,7 +29,7 @@ afterEach(() => {
 
 describe("DigestJson trust-layer atoms", () => {
   test("clean vault: trust_verdict absent, counts zero", () => {
-    const result = renderDigest(vault, { storePagesIn, format: "json" });
+    const result = renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
     const payload = JSON.parse(result.content) as DigestJson;
     expect(payload.trust_verdict).toBeUndefined();
     expect(payload.uncertain_count).toBe(0);
@@ -36,7 +37,7 @@ describe("DigestJson trust-layer atoms", () => {
   });
 
   test("markdown digest still renders without trust fields", () => {
-    const result = renderDigest(vault, { storePagesIn, format: "markdown" });
+    const result = renderDigest(vault, { storePagesIn, format: "markdown" }, defaultConfigPath());
     expect(typeof result.content).toBe("string");
     // No `## Trust` section appears when no trust input was provided.
     expect(result.content).not.toContain("## Trust");

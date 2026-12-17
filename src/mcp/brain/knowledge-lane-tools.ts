@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The lane and synthesis tools of the knowledge family (task 3.19):
  * foresight, bridges, clusters, the MOC audit, deep synthesis,
@@ -76,7 +77,7 @@ export function laneVisible(ctx: ServerContext, vault: string): (rel: string) =>
   // rule must be asked of it too - the same composed view every sibling
   // reader applies.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, ctx.agentName),
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
     reachView(vault, contextReach(ctx)),
   );
   return (rel) => view.visible(rel);
@@ -214,7 +215,7 @@ export async function toolBrainBridges(
       assertLaneWriteAtReach(
         ctx.vault,
         [dismissedBridgesPath(ctx.vault)],
-        ctx.configPath ?? undefined,
+        ctx.configPath ?? defaultConfigPath(),
       );
       return {
         dismissed: bridgePairKey(source, target),
@@ -223,7 +224,11 @@ export async function toolBrainBridges(
     }
     try {
       const pack = loadSchemaPack(ctx.vault);
-      return { ...acceptBridge(ctx.vault, source, target, { pack }), source, target };
+      return {
+        ...acceptBridge(ctx.vault, ctx.configPath ?? defaultConfigPath(), source, target, { pack }),
+        source,
+        target,
+      };
     } catch (exc) {
       const message = (exc as Error).message ?? String(exc);
       if (/outside the vault|does not exist|link constraint/.test(message)) {
@@ -262,7 +267,7 @@ export async function toolBrainBridges(
       return { exists: false, proposals: 0 };
     }
     const view = everyArtifactRefView(
-      gatedOwnerScopeView(vault, ctx.agentName),
+      gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
       reachView(vault, contextReach(ctx)),
     );
     const visible = (rows ?? []).filter((row) => view.row(row.source, row.target)).length;
@@ -289,7 +294,7 @@ export async function toolBrainBridges(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   if (!existsSync(searchConfig.dbPath)) {
     return { vec_available: false, proposals: [], reason: "index not built" };
@@ -338,7 +343,7 @@ export async function toolBrainBridges(
     // page is withheld whole under `integrity.owner_scope_delivery: fail`,
     // exactly as the reach rule withholds one end below local reach.
     const view = everyArtifactRefView(
-      gatedOwnerScopeView(ctx.vault, ctx.agentName),
+      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
       reachView(ctx.vault, contextReach(ctx)),
     );
     return {
@@ -404,7 +409,7 @@ export async function toolBrainClusters(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   if (!existsSync(searchConfig.dbPath)) {
     return { communities: [], reason: "index not built" };
@@ -467,7 +472,7 @@ export async function toolBrainClusters(
     // clustering the visible half of a link graph would produce different
     // communities per caller and write them over each other.
     const view = everyArtifactRefView(
-      gatedOwnerScopeView(ctx.vault, ctx.agentName),
+      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
       reachView(ctx.vault, contextReach(ctx)),
     );
     const visible = view.keep(communities, (c) => c.members.map((m) => m.path));
@@ -529,7 +534,8 @@ export async function toolBrainMocAudit(
     // describe cluster members; unscoped they described another owner's
     // (a-label-is-not-a-boundary, U3, recon C4).
     const report = auditMoc(ctx.vault, targetId, {
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
       readable: readableAtContextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     });
@@ -567,7 +573,7 @@ export async function toolBrainDeepSynthesis(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const agentScope = coerceAgentScope(ctx, args, false);
   const report = await deepSynthesis(searchConfig, topic, {
@@ -631,7 +637,7 @@ export async function toolBrainDiarize(
       // candidates exactly as an absent one.
       {
         now: new Date(),
-        ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
+        ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
         readable: readableAtContextReach(ctx),
       },
     );
@@ -676,17 +682,21 @@ export function toolBrainIdeaDiscovery(
   // sentence spells one out, so an unscoped ranking named another owner's
   // notes (a-label-is-not-a-boundary, U3). Filtered BEFORE the trigger
   // pass so a hidden artifact cannot be enqueued either.
-  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName);
+  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
   // A page the caller may not read at its reach is left out of the walk
   // itself, before the ranking and the cap, so the list is the one a vault
   // without that page would give.
   const ideas = view.keep(
-    discoverIdeas(ctx.vault, {
-      now,
-      cap,
-      include: readableAtContextReach(ctx),
-      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-    }),
+    discoverIdeas(
+      ctx.vault,
+      {
+        now,
+        cap,
+        include: readableAtContextReach(ctx),
+        withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      },
+      defaultConfigPath(),
+    ),
     (i) => i.sourceArtifacts,
   );
   let triggersCreated: number | undefined;

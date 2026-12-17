@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The write guard and the one-operation shape of record-lane writers on a
  * store-only machine: every writer of one lane family passes the same
@@ -292,9 +293,9 @@ describe("the profile page on a store-only machine", () => {
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent" },
+      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
     );
-    const result = writeProfileDoc(vault, { now: NOW });
+    const result = writeProfileDoc(vault, { now: NOW }, defaultConfigPath());
     expect(result.path).toBe(PROFILE_STORE_NAME);
     expect(result.markerPath).toBeNull();
     const profile = (partition: "shared" | "private") =>

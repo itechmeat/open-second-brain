@@ -402,6 +402,7 @@ export function classifyDeadLetter(
   vault: string,
   record: DeadLetterRecord,
   opts: { readonly platformDirsEnv: PlatformDirsEnv },
+  configPath: string,
 ): DeadLetterClassification {
   if (!isDeadLetterLane(record.lane)) {
     return Object.freeze({
@@ -476,7 +477,11 @@ export function classifyDeadLetter(
     });
   }
 
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: opts.platformDirsEnv },
+    configPath,
+  );
   const decision = boundary.sessionDecision(record.reference);
   if (decision !== "capture") {
     return Object.freeze({
@@ -626,8 +631,9 @@ export function planRecovery(
   vault: string,
   record: DeadLetterRecord,
   opts: PlanRecoveryOptions,
+  configPath: string,
 ): DeadLetterRecoveryPlan {
-  const classification = classifyDeadLetter(vault, record, opts);
+  const classification = classifyDeadLetter(vault, record, opts, configPath);
   if (classification.category !== DEAD_LETTER_RECOVERY_CATEGORY.recover) {
     // Worded without assuming why: a resolved or not_recoverable v2
     // letter still carries its frozen payload, so "carries no payload"
@@ -709,8 +715,9 @@ export function applyRecovery(
   vault: string,
   record: DeadLetterRecord,
   opts: ApplyRecoveryOptions,
+  configPath: string,
 ): CommitExtractedSignalsResult {
-  const classification = classifyDeadLetter(vault, record, opts);
+  const classification = classifyDeadLetter(vault, record, opts, configPath);
   if (classification.category !== DEAD_LETTER_RECOVERY_CATEGORY.recover) {
     throw new DeadLetterRecoveryError(
       `dead letter ${record.id} cannot be recovered by re-running a payload: classified ` +
@@ -755,5 +762,6 @@ export function applyRecovery(
       env: opts.env,
       platformDirsEnv: opts.platformDirsEnv,
     },
+    configPath,
   );
 }

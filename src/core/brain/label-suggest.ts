@@ -168,10 +168,11 @@ export async function suggestNoteLabels(
   vault: string,
   relPath: string,
   opts: SuggestNoteLabelsOptions,
+  configPath: string,
 ): Promise<LabelSuggestResult> {
   const abs = resolveNotePath(vault, relPath);
   const [meta, body] = parseFrontmatter(abs);
-  const cfg = advisoryDecisionConfig(vault, opts);
+  const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "labels")) {
     return { available: false, reason: "decision_model_off", path: relPath };
   }

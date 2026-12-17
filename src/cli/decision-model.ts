@@ -110,13 +110,16 @@ async function checkVerb(argv: ReadonlyArray<string>): Promise<number> {
     );
   }
   const { config, vault } = resolveTargets(flags);
-  const report = await buildDecisionModelCheck({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    config,
-    vault,
-    ping: flags["ping"] === true,
-  });
+  const report = await buildDecisionModelCheck(
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config,
+      vault,
+      ping: flags["ping"] === true,
+    },
+    defaultConfigPath(),
+  );
   if (flags["json"] === true) {
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
   } else {
@@ -156,13 +159,16 @@ function reportVerb(argv: ReadonlyArray<string>): number {
     reads: REPORT_READS,
     ...(since !== undefined ? { since } : {}),
     ...(use !== undefined ? { use } : {}),
-    config: resolveDecisionModelConfig({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config,
-      vault,
-      secretsVault: vault ?? undefined,
-    }),
+    config: resolveDecisionModelConfig(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config,
+        vault,
+        secretsVault: vault ?? undefined,
+      },
+      defaultConfigPath(),
+    ),
   });
   if (flags["json"] === true) {
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
@@ -228,13 +234,16 @@ async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
   const { config, vault } = resolveTargets(flags);
   // The same resolution the check verb reports: an inactive config is a
   // refusal naming the surface that explains it, not a half-run.
-  const cfg = resolveDecisionModelConfig({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    config,
-    vault,
-    secretsVault: vault ?? undefined,
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config,
+      vault,
+      secretsVault: vault ?? undefined,
+    },
+    defaultConfigPath(),
+  );
   if (cfg.status !== "active") {
     throw new CliError(
       `decision-model eval run needs an active config (status ${cfg.status}); ` +

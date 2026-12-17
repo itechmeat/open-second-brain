@@ -105,22 +105,26 @@ function capture(
   linkDerivedEntityIds?: ReadonlyArray<string>,
 ) {
   const dedup = new Map<string, DedupIndexEntry>();
-  return routeExtractedFacts(vault, {
-    host: FACT_ROUTE_HOST,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    facts,
-    agent: "claude-dev-agent",
-    now: NOW,
-    sessionRef: "session#turn-1",
-    dedup,
-    ambientWriteback: true,
-    ambientTtlDays: 0,
-    writeApprovalEnabled: false,
-    durabilityDenylist: [],
-    ...(linkDerivedEntityIds !== undefined ? { linkDerivedEntityIds } : {}),
-    platformDirsEnv: processDirsEnv(),
-  });
+  return routeExtractedFacts(
+    vault,
+    {
+      host: FACT_ROUTE_HOST,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      facts,
+      agent: "claude-dev-agent",
+      now: NOW,
+      sessionRef: "session#turn-1",
+      dedup,
+      ambientWriteback: true,
+      ambientTtlDays: 0,
+      writeApprovalEnabled: false,
+      durabilityDenylist: [],
+      ...(linkDerivedEntityIds !== undefined ? { linkDerivedEntityIds } : {}),
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
 }
 
 function inboxSignalBodies(): string[] {
@@ -210,23 +214,27 @@ describe("routeExtractedFacts link-derived attachment (F4/C2)", () => {
   test("a dry run stays a rehearsal: link-derived ids forecast nothing and write nothing", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Ada Lovelace");
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: "the review concluded with five follow-ups", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-2",
-      dedup,
-      dryRun: true,
-      ambientWriteback: true,
-      ambientTtlDays: 0,
-      writeApprovalEnabled: false,
-      durabilityDenylist: [],
-      linkDerivedEntityIds: ["ent-people-ada-lovelace"],
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: "the review concluded with five follow-ups", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-2",
+        dedup,
+        dryRun: true,
+        ambientWriteback: true,
+        ambientTtlDays: 0,
+        writeApprovalEnabled: false,
+        durabilityDenylist: [],
+        linkDerivedEntityIds: ["ent-people-ada-lovelace"],
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result).toEqual({
       created: 0,
       withheld: 1,

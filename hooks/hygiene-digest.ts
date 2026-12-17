@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * Stop hook: surfaces pending Brain hygiene findings as ONE line,
  * once per change, behind the opt-in `hygiene_digest_enabled` flag
@@ -170,7 +171,7 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
   // device-local state once store-only (nothing written into the vault).
   const { machineStateRoot } = await import("../src/core/state/machine-state.ts");
 
-  const report = runHygieneScan(vault, { now: new Date() });
+  const report = runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() });
   // The dangling-link measurement must never fail the digest: resolving
   // the search config itself can throw (a bad `search_chunk_size` env or
   // config value), and an index that cannot be measured is unmeasured.
@@ -180,6 +181,7 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
   try {
     const measurement = await measureFromIndex(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

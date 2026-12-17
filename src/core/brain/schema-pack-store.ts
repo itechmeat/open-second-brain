@@ -242,7 +242,7 @@ function fieldsOfSchemaBlock(schemaBlock: string): Record<string, ReadonlyArray<
 
 export interface SchemaPackStoreWrite {
   readonly vault: string | null;
-  readonly configPath?: string;
+  readonly configPath: string;
   readonly authority: SettingAuthority;
   readonly agent: string;
   /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
@@ -309,7 +309,7 @@ export function writeSchemaPackToStore(
       authority: ctx.authority,
       agent: ctx.agent,
       forgetDreamOwnerCheck: ctx.forgetDreamOwnerCheck,
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath,
     },
     changes,
   );

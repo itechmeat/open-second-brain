@@ -28,7 +28,7 @@ export async function cmdBrainIdeas(argv: string[]): Promise<number> {
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const now = new Date();
-    const ideas = discoverIdeas(vault, { now, cap });
+    const ideas = discoverIdeas(vault, { now, cap }, defaultConfigPath());
 
     let enqueued = 0;
     if (flags["triggers"] === true) {

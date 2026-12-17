@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Report metrics of the advisory uses (issue #213, Parts 5 and 6):
  * verdict bands joined to later operator actions, and label suggestion
@@ -26,7 +27,6 @@ import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
 let vault: string;
@@ -163,40 +163,60 @@ describe("buildLabelsReport", () => {
       vault,
       uses: { ...activeDecisionConfig().uses, rerank: "off", labels: "enforce" },
     });
-    await suggestNoteLabels(vault, "notes/a.md", {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack: PACK,
-      config,
-      provider,
-    });
-    await suggestNoteLabels(vault, "notes/b.md", {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      pack: PACK,
-      config,
-      provider,
-    });
+    await suggestNoteLabels(
+      vault,
+      "notes/a.md",
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack: PACK,
+        config,
+        provider,
+      },
+      defaultConfigPath(),
+    );
+    await suggestNoteLabels(
+      vault,
+      "notes/b.md",
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        pack: PACK,
+        config,
+        provider,
+      },
+      defaultConfigPath(),
+    );
     const now = new Date("2026-06-01T00:00:00Z");
     // a: priority accepted, area overridden; b: nothing assigned.
-    assignNoteLabel(vault, "notes/a.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "t",
-      now,
-      platformDirsEnv: processDirsEnv(),
-    });
-    assignNoteLabel(vault, "notes/a.md", {
-      dimension: "area",
-      value: "home",
-      pack: PACK,
-      agent: "t",
-      now,
-      platformDirsEnv: processDirsEnv(),
-    });
+    assignNoteLabel(
+      vault,
+      "notes/a.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "t",
+        now,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
+    assignNoteLabel(
+      vault,
+      "notes/a.md",
+      {
+        dimension: "area",
+        value: "home",
+        pack: PACK,
+        agent: "t",
+        now,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     const report = buildLabelsReport(vault);
     expect(report.suggestions).toBe(4);
     const enforce = report.by_mode.find((m) => m.mode === "enforce")!;

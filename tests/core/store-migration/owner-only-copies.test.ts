@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The migration copies secrets, signing keys and the rest of the
  * backup-class and device-local surfaces into the device-local state
@@ -37,7 +38,7 @@ describe("owner-only migration copies", () => {
     const secrets = join(a.vault, ".open-second-brain", "secrets");
     chmodSync(secrets, 0o755);
     chmodSync(join(secrets, "keyfile"), 0o644);
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
 
     const dir = migrationDir(a.store());
     const copies = [...modesBelow(join(dir, "backup", "files")), ...modesBelow(join(dir, "local"))];

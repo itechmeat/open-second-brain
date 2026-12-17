@@ -40,6 +40,8 @@ export type { CitationMarker, CitationParseResult, MalformedCitation } from "../
 const MAX_FILE_SIZE_BYTES = 1_048_576;
 
 export interface ScanCitationsOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Agent identity stamped on every promoted event. */
@@ -147,7 +149,7 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
   let promoted = 0;
   let deduped = 0;
 
-  const roots = resolveNoteRoots(vault, opts.platformDirsEnv, opts.paths);
+  const roots = resolveNoteRoots(vault, opts.configPath, opts.platformDirsEnv, opts.paths);
   if (roots.length === 0) {
     return freezeResult({
       scanned,
@@ -160,7 +162,7 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
     });
   }
 
-  const rules = buildNoteWalkRules(vault, opts.exclude);
+  const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);
   const dedup = new DedupIndex(vault);
 
   for (const file of walkMarkdownFiles(vault, roots, rules, {

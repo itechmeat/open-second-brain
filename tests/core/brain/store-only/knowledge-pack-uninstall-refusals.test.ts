@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A confirmed knowledge-pack uninstall deletes only what it can account
  * for. Two ways it reported or did more than it could:
@@ -63,7 +64,7 @@ function teamPack(parent: string): string {
       confirmed_at: "2026-11-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
   const packDir = join(parent, "pack");
@@ -89,10 +90,15 @@ test.skipIf(IS_WINDOWS)(
     env = makeStoreEnv("o2b-kpack-undetermined-", { legacyTree: false, dualWrite: false });
     const { vault } = env;
     const pack = readKnowledgePack(teamPack(env.parent));
-    installKnowledgePack(vault, pack, {
-      platformDirsEnv: processDirsEnv(),
-      now: new Date("2026-11-02T00:00:00Z"),
-    });
+    installKnowledgePack(
+      vault,
+      pack,
+      {
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-11-02T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const listed = listInstalledKnowledgePacks(vault);
     const staged = listed[0]!.entries.filter((e) => e.kind === "page").map((e) => e.path);
     expect(staged).toHaveLength(1);
@@ -122,10 +128,15 @@ test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not delet
   env = makeStoreEnv("o2b-kpack-refused-");
   const { vault } = env;
   const pack = readKnowledgePack(teamPack(env.parent));
-  installKnowledgePack(vault, pack, {
-    platformDirsEnv: processDirsEnv(),
-    now: new Date("2026-11-02T00:00:00Z"),
-  });
+  installKnowledgePack(
+    vault,
+    pack,
+    {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-11-02T00:00:00Z"),
+    },
+    defaultConfigPath(),
+  );
   // The stamped rule's file is replaced by a link to a copy outside the
   // vault: the scan reads it through the link, the removal refuses it.
   const rule = join(brainDirs(vault).preferences, "pref-team-rule.md");

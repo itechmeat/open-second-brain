@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain freeze` / `o2b brain unfreeze` (who-wrote-what, Task C).
  *
@@ -100,7 +101,7 @@ test("rollback is refused by name while frozen, with no exemption for recovery",
   // is no exemption for the restore path - and no code implementing one:
   // `restoreSnapshot` passes the same guard every other writer does.
   const runId = "dream-2026-09-10-080000";
-  createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.dream });
+  createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.dream }, defaultConfigPath());
   await runCli(["brain", "freeze", "--vault", vault, "--reason", "migrating"]);
 
   // `--force-rollback` clears the drift confirmation the freeze itself

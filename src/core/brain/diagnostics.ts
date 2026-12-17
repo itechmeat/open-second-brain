@@ -49,7 +49,7 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName, defaultConfigPath } from "../config.ts";
+import { resolveAgentName } from "../config.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { vaultRelative } from "../path-safety.ts";
@@ -533,6 +533,8 @@ export const REPAIR_FIXER_CODES: ReadonlySet<string> = Object.freeze(
 
 export interface PlanRepairOptions {
   readonly protectToOwner: OwnerProtection;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
   /**
@@ -589,6 +591,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       opts.protectToOwner,
       opts.platformDirsEnv,
       opts.readIndexStamp,
+      opts.configPath,
     );
 
   const fixes: RepairItem[] = [];
@@ -631,20 +634,25 @@ function collectDoctorIssues(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
+  configPath: string,
 ): ReadonlyArray<DoctorIssue> {
-  const doctor = runDoctor(vault, {
-    configPath: defaultConfigPath(),
-    env,
-    ...(readable !== undefined ? { readable } : {}),
-    ...(dbPath !== undefined ? { dbPath } : {}),
-    withholdsPrivate,
-    // The repair reads the findings' codes, counts and referenced pages,
-    // never their wording, and the gate mode is read for wording alone.
-    readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
-    protectToOwner,
-    platformDirsEnv,
-    readIndexStamp,
-  });
+  const doctor = runDoctor(
+    vault,
+    {
+      configPath,
+      env,
+      ...(readable !== undefined ? { readable } : {}),
+      ...(dbPath !== undefined ? { dbPath } : {}),
+      withholdsPrivate,
+      // The repair reads the findings' codes, counts and referenced pages,
+      // never their wording, and the gate mode is read for wording alone.
+      readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
+      protectToOwner,
+      platformDirsEnv,
+      readIndexStamp,
+    },
+    configPath,
+  );
   return [...doctor.errors, ...doctor.warnings];
 }
 
@@ -709,8 +717,11 @@ export interface ApplyRepairOptions {
   readonly now?: Date;
   /** Agent identity recorded on each event. Resolver default when blank. */
   readonly agent?: string;
-  /** Config path for the agent-name resolver. */
-  readonly configPath?: string;
+  /**
+   * The machine config path host or entry code resolved: the agent-name
+   * resolver, the settings reads and the doctor pass all read it.
+   */
+  readonly configPath: string;
   /** Environment record the doctor pass resolves its runtime gates against. Required. */
   readonly env: Readonly<Record<string, string | undefined>>;
   /**
@@ -792,12 +803,14 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        configPath: opts.configPath,
       })
     : planRepair(vault, {
         env: opts.env,
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
         readIndexStamp: opts.readIndexStamp,
+        configPath: opts.configPath,
         issues: view.keep(
           collectDoctorIssues(
             vault,
@@ -808,6 +821,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.protectToOwner,
             opts.platformDirsEnv,
             opts.readIndexStamp,
+            opts.configPath,
           ),
           (i) => doctorIssueRefs(vault, i),
         ),

@@ -82,15 +82,19 @@ function seedLeftovers(): { tombstonedPath: string; corruptPath: string; collidi
 }
 
 function finding(now: Date = NOW) {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now,
-  }).warnings.find((w) => w.code === CODE);
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    },
+    defaultConfigPath(),
+  ).warnings.find((w) => w.code === CODE);
 }
 
 describe("inbox-archivable counts what the pass archives", () => {
@@ -98,8 +102,12 @@ describe("inbox-archivable counts what the pass archives", () => {
     seedLeftovers();
     sig("plain-old", STALE);
     const planned =
-      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true })
-        .archived_signals ?? [];
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        dryRun: true,
+        configPath: defaultConfigPath(),
+      }).archived_signals ?? [];
     expect(planned.length).toBe(1);
     const w = finding();
     expect(w).toBeDefined();
@@ -109,7 +117,7 @@ describe("inbox-archivable counts what the pass archives", () => {
   test("clears after a pass although tombstoned, corrupt and colliding files remain", () => {
     const left = seedLeftovers();
     sig("plain-old", STALE);
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() });
     expect(existsSync(left.tombstonedPath)).toBe(true);
     expect(existsSync(left.corruptPath)).toBe(true);
     expect(existsSync(left.collidingPath)).toBe(true);
@@ -127,7 +135,11 @@ describe("archive name collisions", () => {
       tombstoned(readFileSync(colliding.path, "utf8")),
     );
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(summary.changed).toBe(false);
     expect(summary.warnings.some((w) => w.code === ARCHIVE_NAME_COLLISION_CODE)).toBe(true);
@@ -140,7 +152,12 @@ describe("archive name collisions", () => {
     mkdirSync(dirs.archived, { recursive: true });
     atomicWriteFileSync(join(dirs.archived, `${colliding.id}.md`), "---\ntopic: broken\n---\n");
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(summary.warnings.some((w) => w.code === ARCHIVE_NAME_COLLISION_CODE)).toBe(true);
   });
@@ -152,7 +169,11 @@ describe("a future --now does not archive against a clock that has not come", ()
     const recent = sig("recent", createdAt);
     const future = new Date(Date.now() + 60 * DAY_MS);
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: future });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: future,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(existsSync(recent.path)).toBe(true);
     expect(finding(future)).toBeUndefined();
@@ -163,7 +184,11 @@ describe("a future --now does not archive against a clock that has not come", ()
     const old = sig("old", createdAt);
     const future = new Date(Date.now() + 60 * DAY_MS);
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: future });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: future,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.archived_signals ?? []).toEqual([old.id]);
   });
 });

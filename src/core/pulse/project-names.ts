@@ -51,7 +51,7 @@ export { pulseProjectNamesOf } from "./project-name-read.ts";
 /** Who writes a name: the owner, through the settings commit (design D5). */
 export interface PulseNameContext {
   readonly vault: string | null;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The name stamped on the settings record. */
   readonly agent: string;
   /** Forget the dream day check's cached look; forwarded to the settings write. Required. */

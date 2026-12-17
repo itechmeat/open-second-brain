@@ -69,14 +69,18 @@ function plant(dir: string, stem: string): string {
 }
 
 function conflictFindings(): ReadonlyArray<{ message: string; path?: string }> {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  }).warnings.filter((i) => i.code === "sync-conflict-log");
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  ).warnings.filter((i) => i.code === "sync-conflict-log");
 }
 
 describe("sync-conflict sweep across every ledger directory", () => {

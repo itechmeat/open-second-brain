@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What the preference collector's refusals SAY, and who they refuse
  * (a-label-is-not-a-boundary review, C5 + C6).
@@ -65,7 +66,7 @@ function seed(vault: string, slug: string, topic = "writing"): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -156,6 +157,7 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
+      configPath: defaultConfigPath(),
     });
 
     // The rows the caller actually asked for are on disk.
@@ -175,6 +177,7 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     const result = restorePreferences(dest, collectExportRows(src), {
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
+      configPath: defaultConfigPath(),
     });
 
     expect(result.topicScanUnreadable).toEqual([]);
@@ -192,6 +195,7 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     const result = restorePreferences(dest, collectExportRows(src), {
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Lesson-promotion counts through the EXISTING status plumbing
  * (t_1e952e43, task C3).
@@ -72,7 +73,7 @@ function seedPreference(slug: string, principle: string = PRINCIPLE): void {
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: "high",
     } as Parameters<typeof writePreference>[1],
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

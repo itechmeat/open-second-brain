@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `verifyTensions` on a store-only machine: the tension page is a store
  * record with no file behind it, so its visibility is read from the
@@ -18,7 +19,6 @@ import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 

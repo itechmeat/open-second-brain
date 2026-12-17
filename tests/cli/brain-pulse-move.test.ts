@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain pulse move <token> <project> [--json]` (change pulse-notices,
  * design D10.1): moves one item to another project (or Outside projects),
@@ -86,7 +87,10 @@ const inProject = (name: string): PulseCaller => ({
 
 function write(caller: PulseCaller, input: PulseWriteInput) {
   return onMachine(() =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 

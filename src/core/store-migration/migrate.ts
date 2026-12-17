@@ -241,7 +241,7 @@ export interface MigrationOptions {
   /** The host operations of the switch and the automatic worker; required. */
   readonly host?: StoreMigrationHost;
   readonly resume?: boolean;
-  readonly configPath?: string;
+  readonly configPath: string;
   readonly agent?: string;
   /**
    * The settle wait after the gate closes, in ms (default
@@ -734,7 +734,7 @@ function sameRunState(a: MigrationState | null, b: MigrationState | null): boole
 }
 
 /** Run (or resume) the migration of `vault` on this machine. */
-export function runMigration(vault: string, options: MigrationOptions = {}): MigrationResult {
+export function runMigration(vault: string, options: MigrationOptions): MigrationResult {
   const host = requireMigrationHost(options.host);
   let store = openMigrationStore(vault, options.configPath);
   let checked: BeforeGate;
@@ -849,7 +849,7 @@ export function runMigration(vault: string, options: MigrationOptions = {}): Mig
     options.hooks?.atStep?.(MIGRATION_STEP.gateClosed);
     const catalogue = migrationCatalogue(vault);
     if (!state.backed_up) {
-      const snapshot = backupStep(() => takeMigrationSnapshot(vault, dir));
+      const snapshot = backupStep(() => takeMigrationSnapshot(vault, options.configPath, dir));
       backup = backupStep(() => takeMigrationBackups(vault, catalogue, dir, snapshot));
       save({ backed_up: true });
     }

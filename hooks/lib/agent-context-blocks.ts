@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The hook-side glue of the session start digest's topic and pinned
  * blocks (task 4.2, design D10 `head_select`, D20): reads the topics at
@@ -233,12 +234,15 @@ async function buildHeads(
     // A decision step that fails (an unreadable config, a rejected
     // request) keeps the deterministic order: the heads still show.
     try {
-      const config = resolveDecisionModelConfig({
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        config: discoverConfig(options.configPath).data,
-        vault: options.vault,
-      });
+      const config = resolveDecisionModelConfig(
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: discoverConfig(options.configPath).data,
+          vault: options.vault,
+        },
+        defaultConfigPath(),
+      );
       const select = runHeadSelect({
         protectToOwner: restrictToOwner,
         config,

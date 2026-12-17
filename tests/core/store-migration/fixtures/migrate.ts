@@ -10,6 +10,7 @@ import type {
   MigrationStep,
 } from "../../../../src/core/store-migration/migrate.ts";
 import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 
 export const {
   MIGRATION_STEP,
@@ -24,9 +25,13 @@ export const {
 export type { MigrationHooks, MigrationOptions, MigrationResult, MigrationStep };
 export function runMigration(
   vault: string,
-  options: Omit<MigrationOptions, "host"> & { host?: MigrationOptions["host"] } = {},
+  options: Partial<Omit<MigrationOptions, "host">> & { host?: MigrationOptions["host"] } = {},
 ): MigrationResult {
-  return real.runMigration(vault, { ...options, host: options.host ?? storeMigrationHost() });
+  return real.runMigration(vault, {
+    ...options,
+    configPath: options.configPath ?? defaultConfigPath(),
+    host: options.host ?? storeMigrationHost(),
+  } as MigrationOptions);
 }
 export function finishInterruptedSwitch(
   vault: string,

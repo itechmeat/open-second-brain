@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Issue #149 - the force-confirmed cold start (no-dead-ends, task 22).
  *
@@ -190,7 +191,7 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
         evidenced_by: [],
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       vault,
@@ -204,7 +205,7 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(
       parsePreference(join(vault, "Brain", "preferences", "pref-value-absent.md")).confidence_value,
@@ -213,7 +214,7 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
 
   test("the pre-compress pack ranks the zero above the absent value", () => {
     seedPair();
-    const pack = buildPreCompressPack(vault, { topK: 5 });
+    const pack = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath());
     const ids = pack.items.map((item) => item.id);
     expect(ids.indexOf("pref-zero-valued")).toBeLessThan(ids.indexOf("pref-value-absent"));
     expect(ids.indexOf("pref-zero-valued")).toBe(0);
@@ -221,10 +222,14 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
 
   test("the morning brief ranks the zero above the absent value", () => {
     seedPair();
-    const brief = buildMorningBrief(vault, {
-      now: new Date("2026-02-01T00:00:00Z"),
-      topK: 5,
-    });
+    const brief = buildMorningBrief(
+      vault,
+      {
+        now: new Date("2026-02-01T00:00:00Z"),
+        topK: 5,
+      },
+      defaultConfigPath(),
+    );
     const ids = brief.preferences.map((p) => p.id);
     expect(ids.indexOf("pref-zero-valued")).toBeLessThan(ids.indexOf("pref-value-absent"));
     expect(ids.indexOf("pref-zero-valued")).toBe(0);
@@ -247,7 +252,7 @@ describe("the detector names the exit", () => {
         evidenced_by: [],
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
 

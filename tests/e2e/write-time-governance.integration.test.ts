@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Write-Time Integrity & Governance Suite - end-to-end integration
  * over one vault: ontology declaration through schema mutations
@@ -79,7 +80,7 @@ test("the suite composes end to end on one vault", async () => {
         description: "reading status, e.g. queued or finished",
       },
     ],
-    { host: SCHEMA_MUTATION_HOST, actor: "e2e", now: NOW },
+    { host: SCHEMA_MUTATION_HOST, actor: "e2e", now: NOW, configPath: defaultConfigPath() },
   );
   const pack = loadSchemaPack(vault);
   expect(pack.labels["priority"]).toEqual(["low", "high"]);
@@ -97,14 +98,19 @@ test("the suite composes end to end on one vault", async () => {
   );
 
   // -- 3. Labels: validated assignment, filterable recall ----------------
-  assignNoteLabel(vault, "notes-a.md", {
-    dimension: "priority",
-    value: "high",
-    pack,
-    agent: "e2e",
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  assignNoteLabel(
+    vault,
+    "notes-a.md",
+    {
+      dimension: "priority",
+      value: "high",
+      pack,
+      agent: "e2e",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
 
   const dbPath = join(vault, ".open-second-brain", "brain.sqlite");
   const config = makeConfig({ vault, dbPath });
@@ -127,13 +133,23 @@ test("the suite composes end to end on one vault", async () => {
 
   // -- 5. Attributes: the error teaches the vocabulary -------------------
   expect(() =>
-    assignNoteAttribute(vault, "notes-a.md", { field: "rating", value: "5", pack }),
+    assignNoteAttribute(
+      vault,
+      "notes-a.md",
+      { field: "rating", value: "5", pack },
+      defaultConfigPath(),
+    ),
   ).toThrow(AttributeVocabularyError);
-  const attr = assignNoteAttribute(vault, "notes-a.md", {
-    field: "status",
-    value: "queued",
-    pack,
-  });
+  const attr = assignNoteAttribute(
+    vault,
+    "notes-a.md",
+    {
+      field: "status",
+      value: "queued",
+      pack,
+    },
+    defaultConfigPath(),
+  );
   expect(attr.attributes).toEqual(["status=queued"]);
 
   // -- 6. Tier drift: hand-edit the join key, detect, restore ------------
@@ -189,18 +205,22 @@ test("the suite composes end to end on one vault", async () => {
   expect(storeRaw).not.toContain("tok-e2e-secret-31337");
 
   // -- 8. Maintenance lane: gated, leased, journaled ----------------------
-  const lane = await runMaintenance(vault, {
-    now: NOW,
-    holder: "e2e@1",
-    tasks: [
-      {
-        name: "reindex",
-        run: async () => {
-          await indexVault(config);
+  const lane = await runMaintenance(
+    vault,
+    {
+      now: NOW,
+      holder: "e2e@1",
+      tasks: [
+        {
+          name: "reindex",
+          run: async () => {
+            await indexVault(config);
+          },
         },
-      },
-    ],
-  });
+      ],
+    },
+    defaultConfigPath(),
+  );
   expect(lane.verdict).toBe("run");
   expect(lane.tasks[0]!.ok).toBe(true);
   expect(listJournal(vault).some((e) => e.task === "reindex" && e.ok === true)).toBe(true);

@@ -140,15 +140,17 @@ export interface HubPagePool {
   readonly thresholds: ReturnType<typeof resolveHubThresholds>;
 }
 
-export function loadHubPagePool(vault: string): HubPagePool {
-  return { pages: loadPages(vault), thresholds: resolveHubThresholds(vault) };
+export function loadHubPagePool(vault: string, configPath: string): HubPagePool {
+  return { pages: loadPages(vault), thresholds: resolveHubThresholds(vault, configPath) };
 }
 
 export function selectHubCandidate(
   vault: string,
+  configPath: string,
   routedRelPath: string,
-  pool: HubPagePool = loadHubPagePool(vault),
+  pool?: HubPagePool,
 ): HubSelection {
+  const resolvedPool = pool ?? loadHubPagePool(vault, configPath);
   const routedRel = canonicalNotePath(routedRelPath);
   let routedAbs: string;
   try {
@@ -166,10 +168,11 @@ export function selectHubCandidate(
   const bucketDisplay = displayScopeBucket(routedScope);
 
   const hubs: string[] = [];
-  for (const page of pool.pages) {
+  for (const page of resolvedPool.pages) {
     if (page.rel === routedRel) continue;
     if (compositeScopeKey(scopeFromFrontmatter(page.meta)) !== routedBucket) continue;
-    if (!isHubBody(page.body, pool.thresholds, { selfTarget: selfTargetFor(page.rel) })) continue;
+    if (!isHubBody(page.body, resolvedPool.thresholds, { selfTarget: selfTargetFor(page.rel) }))
+      continue;
     hubs.push(page.rel);
   }
 
@@ -411,11 +414,12 @@ export type IdeaHubStager = (vault: string, target: string) => number;
  * is loaded once, on the first idea the drain routes, and reused for
  * every later idea of the same drain.
  */
-export function createIdeaHubStager(): IdeaHubStager {
+export function createIdeaHubStager(configPath: string): IdeaHubStager {
   let hubPool: HubPagePool | undefined;
   return (vault, target) => {
-    hubPool ??= loadHubPagePool(vault);
-    return stageHubSelection(vault, selectHubCandidate(vault, target, hubPool)).skippedCorrupt;
+    hubPool ??= loadHubPagePool(vault, configPath);
+    return stageHubSelection(vault, selectHubCandidate(vault, configPath, target, hubPool))
+      .skippedCorrupt;
   };
 }
 

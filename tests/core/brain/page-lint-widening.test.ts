@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The keyword-index widening collector for the write-receipt
  * near-duplicate hint. It pulls BM25 candidates from the existing search
@@ -55,6 +56,7 @@ function writeNote(rel: string, body: string, frontmatter = "title: T"): string 
 
 async function indexed() {
   const config = resolveSearchConfig({
+    configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -105,6 +107,7 @@ describe("collectWideningCandidates", () => {
 
   test("a missing index is a named status with no candidates", async () => {
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -120,6 +123,7 @@ describe("collectWideningCandidates", () => {
 
   test("an index that is there but will not open names a different failure", async () => {
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

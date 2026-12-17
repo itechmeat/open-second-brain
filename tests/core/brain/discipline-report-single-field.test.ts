@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `discipline_report` is set one field at a time.
  *
@@ -58,6 +59,7 @@ const human = (vault: string | null) => ({
   authority: "human" as const,
   agent: "t",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 describe("the settings writer", () => {
@@ -81,7 +83,7 @@ describe("the settings writer", () => {
     const first = setBrainSetting(human(env.vault), "discipline_report.enabled", true);
     expect(first).toMatchObject({ value: true, changed: true, mode: "legacy" });
     setBrainSetting(human(env.vault), "discipline_report.known_agents", ["claude"]);
-    expect(loadBrainConfig(env.vault).discipline_report).toEqual({
+    expect(loadBrainConfig(env.vault, defaultConfigPath()).discipline_report).toEqual({
       enabled: true,
       timezone: "UTC",
       watched_paths: [],
@@ -97,7 +99,7 @@ describe("the settings writer", () => {
       const read = () =>
         mode === "store"
           ? readBrainSettingsFromStore({ configPath: env!.configPath }).config.discipline_report
-          : loadBrainConfig(env!.vault).discipline_report;
+          : loadBrainConfig(env!.vault, defaultConfigPath()).discipline_report;
       const before = read();
       expect(() =>
         setBrainSetting(human(env!.vault), "discipline_report.watched_paths", 42),

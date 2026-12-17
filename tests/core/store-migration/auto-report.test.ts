@@ -107,15 +107,19 @@ describe("autoMigrationReport", () => {
             seen = {
               report: autoMigrationReport({ vault: bench.vault, now: claimedAt }),
               doctor: JSON.stringify(
-                runDoctor(bench.vault, {
-                  protectToOwner: restrictToOwner,
-                  platformDirsEnv: processDirsEnv(),
-                  readIndexStamp: attestationIndexStamp,
-                  configPath: defaultConfigPath(),
-                  env: process.env,
-                  readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-                  now: claimedAt,
-                }),
+                runDoctor(
+                  bench.vault,
+                  {
+                    protectToOwner: restrictToOwner,
+                    platformDirsEnv: processDirsEnv(),
+                    readIndexStamp: attestationIndexStamp,
+                    configPath: defaultConfigPath(),
+                    env: process.env,
+                    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+                    now: claimedAt,
+                  },
+                  defaultConfigPath(),
+                ),
               ),
             };
           } finally {
@@ -123,6 +127,7 @@ describe("autoMigrationReport", () => {
           }
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(result.ok).toBe(true);
     const { report: r, doctor } = seen!;
@@ -206,21 +211,26 @@ function stopAfterSwitch(step: string): void {
         if (at === step) throw new Error(`fault injection: ${step}`);
       },
     },
+    configPath: defaultConfigPath(),
   });
   expect(r.outcome).toBe("failed");
   forgetMachineStateCache();
 }
 
 const doctorFindings = () => {
-  const result = runDoctor(bench.vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: NOW,
-  });
+  const result = runDoctor(
+    bench.vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   return [...result.warnings, ...(result.uncertain ?? [])];
 };
 
@@ -250,15 +260,19 @@ describe("a switched machine whose vault is not bound", () => {
         manualCommand: "o2b brain migrate-store",
         now: NOW,
       });
-      const warning = runDoctor(bench.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: NOW,
-      }).warnings.find((w) => w.code === STORE_MIGRATION_FAILED_CODE);
+      const warning = runDoctor(
+        bench.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: NOW,
+        },
+        defaultConfigPath(),
+      ).warnings.find((w) => w.code === STORE_MIGRATION_FAILED_CODE);
       expect([step, warning?.message.includes("the disk is full")]).toEqual([step, true]);
       bench.cleanup();
       bench = makeMigrationBench("o2b-auto-report-");

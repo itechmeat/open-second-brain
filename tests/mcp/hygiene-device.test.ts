@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The hygiene tool supplies the device id of the claim ledger
  * (`HygieneApplyOptions.resolveDeviceId`): the claim a resolved supersede
@@ -46,7 +47,11 @@ test("brain_hygiene apply appends the resolved claim to this device's claim shar
       seed,
     );
   }
-  const finding = runHygieneScan(vault, { detectors: ["conflicts"], now: new Date() }).findings[0]!;
+  const finding = runHygieneScan(vault, {
+    detectors: ["conflicts"],
+    now: new Date(),
+    configPath: defaultConfigPath(),
+  }).findings[0]!;
   const verdicts = {
     verdicts: { [finding.id]: { action: "supersede", winner_value: "Lisbon", rationale: "later" } },
   };

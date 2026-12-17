@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain design-note <topic>` (t_c87644b4): the one-shot sibling of
  * `o2b brain panel`.
@@ -79,7 +80,11 @@ export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
       const report = planDesignNote(vault, topic, {
         now: new Date(),
         reads: DESIGN_NOTE_READS,
-        ownerScope: gatedOwnerScopeView(vault, resolveBrainAgent(flags, config)).scope,
+        ownerScope: gatedOwnerScopeView(
+          vault,
+          resolveBrainAgent(flags, config),
+          defaultConfigPath(),
+        ).scope,
       });
       const g = report.grounding;
       if (asJson) {

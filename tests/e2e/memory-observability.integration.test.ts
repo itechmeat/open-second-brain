@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Memory Observability Suite end-to-end flow (epic t_d75dc6a2).
  *
@@ -50,13 +51,17 @@ test("telemetry -> schema-stamped records -> ATOF/ATIF export -> bench report", 
     join(vault, "Brain", "preferences", "pref-e2e.md"),
     "---\nid: pref-e2e\ntopic: e2e\nstatus: confirmed\nprinciple: Keep e2e flows deterministic\ncreated_at: 2026-06-01T10:00:00\n---\n\nKeep e2e flows deterministic\n",
   );
-  const report = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 500,
-    receipt: { host: "e2e", trigger: "context_pack", sessionId: "e2e-session" },
-    telemetry: { host: "e2e", channel: RECALL_CHANNEL.cli, sessionId: "e2e-session" },
-  });
+  const report = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 500,
+      receipt: { host: "e2e", trigger: "context_pack", sessionId: "e2e-session" },
+      telemetry: { host: "e2e", channel: RECALL_CHANNEL.cli, sessionId: "e2e-session" },
+    },
+    defaultConfigPath(),
+  );
   expect(report.receiptId).toBeDefined();
   expect(report.telemetryId).toBeDefined();
 

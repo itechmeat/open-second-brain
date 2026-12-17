@@ -55,14 +55,18 @@ function seedRemovedSignal(e: StoreEnv): void {
 describe("doctor without a legacy tree", () => {
   test("no vault and a store: clean", () => {
     env = makeStoreEnv("o2b-doctor-novault-store-", { legacyTree: false, configureVault: false });
-    const result = runDoctor(null, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      null,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(codes(result)).toEqual([]);
     expect(result.trust_verdict).toBe("clean");
   });
@@ -87,14 +91,18 @@ describe("doctor without a legacy tree", () => {
     // The store check (store-check.ts) ran: its removal backlog finding is here.
     expect(
       codes(
-        runDoctor(null, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          null,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual(["store-removed-awaiting-compaction"]);
   });
@@ -105,14 +113,18 @@ describe("doctor without a legacy tree", () => {
       configureVault: false,
       partitions: [],
     });
-    const result = runDoctor(null, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      null,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(codes(result)).toEqual(["brain-root-absent"]);
     expect(result.warnings[0]!.message).toContain("o2b init");
     expect(result.warnings[0]!.path).toBe(env.storeRoot);
@@ -123,14 +135,18 @@ describe("doctor without a legacy tree", () => {
     bindVaultToStore(env.vault, { configPath: env.configPath });
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual([]);
   });
@@ -139,14 +155,18 @@ describe("doctor without a legacy tree", () => {
     // The Unit J case: a legacy machine whose vault root resolved wrong,
     // with a store that phase 1 dual write created.
     env = makeStoreEnv("o2b-doctor-misresolved-", { legacyTree: false });
-    const result = runDoctor(env.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      env.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(codes(result)).toEqual(["brain-root-absent"]);
     expect(result.warnings[0]!.message).toContain("o2b init --vault");
   });
@@ -162,14 +182,18 @@ describe("doctor without a legacy tree", () => {
     });
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual([]);
   });
@@ -187,14 +211,18 @@ describe("doctor without a legacy tree", () => {
     seedRemovedSignal(env);
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual(["store-removed-awaiting-compaction"]);
   });
@@ -214,14 +242,18 @@ describe("doctor without a legacy tree", () => {
       seedRemovedSignal({ ...env, storeRoot: root });
       expect(
         codes(
-          runDoctor(null, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            null,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
         ),
       ).toEqual(["store-removed-awaiting-compaction"]);
     } finally {
@@ -233,14 +265,18 @@ describe("doctor without a legacy tree", () => {
     env = makeStoreEnv("o2b-doctor-fresh-none-", { legacyTree: false, partitions: [] });
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual(["brain-root-absent"]);
   });
@@ -255,14 +291,18 @@ describe("doctor without a legacy tree", () => {
       body: { authority: "human", device: "dev-a" },
     });
     rmSync(brainConfigPath(env.vault));
-    const result = runDoctor(env.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      env.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(codes(result)).not.toContain("config-missing");
     expect(codes(result)).not.toContain("config-invalid");
   });
@@ -283,26 +323,34 @@ describe("doctor without a legacy tree", () => {
     writeFileSync(explicit, `vault: ${env.vault}\ndevice_id: dev-a\n`);
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toContain("config-missing");
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: explicit,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: explicit,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).not.toContain("config-missing");
   });
@@ -312,14 +360,18 @@ describe("doctor without a legacy tree", () => {
     rmSync(join(env.vault, "Brain", "_brain.yaml"));
     expect(
       codes(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toContain("config-missing");
   });

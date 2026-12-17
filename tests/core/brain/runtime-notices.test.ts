@@ -48,12 +48,15 @@ test("a healthy, indexed, lexical-only vault yields no notices", () => {
   writeConfig("");
   seedIndex();
   expect(
-    collectRuntimeNotices(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
+    collectRuntimeNotices(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+      },
       configPath,
-      env: {},
-    }),
+    ),
   ).toEqual([]);
 });
 
@@ -68,12 +71,15 @@ test("semantic enabled without a resolvable key yields a degraded notice", () =>
     ].join("\n"),
   );
   seedIndex();
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   const codes = notices.map((n) => n.code);
   expect(codes).toContain("semantic_degraded");
   const degraded = notices.find((n) => n.code === "semantic_degraded")!;
@@ -83,12 +89,15 @@ test("semantic enabled without a resolvable key yields a degraded notice", () =>
 
 test("a missing search index yields an index notice", () => {
   writeConfig("");
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   expect(notices.map((n) => n.code)).toContain("search_index_missing");
 });
 
@@ -97,24 +106,30 @@ test.skipIf(CHMOD_CANNOT_DENY)("a read-only vault yields a read-only notice", ()
   writeConfig("");
   seedIndex();
   chmodSync(vault, 0o500);
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   expect(notices.map((n) => n.code)).toContain("vault_read_only");
 });
 
 test("the opt-out env suppresses all notices", () => {
   writeConfig("");
   // Index missing would normally fire; the opt-out silences everything.
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: { OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false" },
+    },
     configPath,
-    env: { OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false" },
-  });
+  );
   expect(notices).toEqual([]);
 });
 
@@ -133,12 +148,15 @@ test("an initialized vault with no identity marker yields a marker notice", () =
   writeConfig("");
   seedIndex();
   mkdirSync(join(vault, "Brain"), { recursive: true });
-  const codes = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const codes = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  }).map((n) => n.code);
+  ).map((n) => n.code);
   expect(codes).toContain("vault_marker_absent");
 });
 
@@ -147,12 +165,15 @@ test("a vault with no Brain tree yields no marker notice", () => {
   // about - and `o2b brain init` must not be nagged at before it runs.
   writeConfig("");
   seedIndex();
-  const codes = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const codes = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  }).map((n) => n.code);
+  ).map((n) => n.code);
   expect(codes).not.toContain("vault_marker_absent");
 });
 
@@ -161,12 +182,15 @@ test("a marked vault yields no marker notice", () => {
   seedIndex();
   mkdirSync(join(vault, "Brain"), { recursive: true });
   writeVaultIdentity(vault);
-  const codes = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const codes = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  }).map((n) => n.code);
+  ).map((n) => n.code);
   expect(codes).not.toContain("vault_marker_absent");
 });
 
@@ -176,12 +200,15 @@ test("an unreadable _brain.yaml is named rather than silently defaulted", () => 
   mkdirSync(join(vault, "Brain"), { recursive: true });
   writeVaultIdentity(vault);
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 9\n", "utf8");
-  const codes = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const codes = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  }).map((n) => n.code);
+  ).map((n) => n.code);
   expect(codes).toContain("brain_config_unreadable");
 });
 
@@ -210,12 +237,15 @@ const HISTORICAL_SEMANTIC_BLOCK =
 
 test("a registered notice code carries its command as a structured field", () => {
   writeConfig("");
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   const missing = notices.find((n) => n.code === "search_index_missing");
   expect(missing).toBeDefined();
   expect(missing![NEXT_COMMAND_KEY]).toBe(
@@ -229,12 +259,15 @@ test("a notice code with no registered exit carries no command and invents none"
   seedIndex();
   mkdirSync(join(vault, "Brain"), { recursive: true });
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 9\n", "utf8");
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   // Both conditions are ambiguous by construction (see the comments at
   // each notice site), so neither may acquire a command to look uniform.
   for (const code of ["vault_marker_absent", "brain_config_unreadable"]) {
@@ -247,12 +280,15 @@ test("a notice code with no registered exit carries no command and invents none"
 
 test("no notice embeds its command in prose", () => {
   writeConfig(SEMANTIC_DEGRADED_CONFIG);
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   // Both prose-carrying conditions hold at once: no index, and semantic
   // enabled with no key.
   expect(notices.map((n) => n.code).toSorted()).toEqual([
@@ -267,12 +303,15 @@ test("no notice embeds its command in prose", () => {
 test("the rendered block still names the command, byte-identically", () => {
   writeConfig(SEMANTIC_DEGRADED_CONFIG);
   seedIndex();
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   expect(notices.map((n) => n.code)).toEqual(["semantic_degraded"]);
   expect(renderRuntimeNotices(notices)).toBe(HISTORICAL_SEMANTIC_BLOCK);
 });
@@ -287,12 +326,15 @@ test("a notice with no registered command renders with no command tail", () => {
 
 test("the index notice describes the self-healing read path, not a dead end", () => {
   writeConfig("");
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  });
+  );
   const missing = notices.find((n) => n.code === "search_index_missing")!;
   // `openReadOrSelfHeal` builds the index and retries, so the old claim
   // that recall returns nothing describes a world self-heal removed.
@@ -310,12 +352,15 @@ test("a readable _brain.yaml yields no config notice", () => {
   mkdirSync(join(vault, "Brain"), { recursive: true });
   writeVaultIdentity(vault);
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n", "utf8");
-  const codes = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  const codes = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+    },
     configPath,
-    env: {},
-  }).map((n) => n.code);
+  ).map((n) => n.code);
   expect(codes).not.toContain("brain_config_unreadable");
 });
 
@@ -329,12 +374,15 @@ test("an index the first build is still building names the build and how far it 
     recorder.ready();
     recorder.storeBegins();
     recorder.store(500, 1000, 1234);
-    const notices = collectRuntimeNotices(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
+    const notices = collectRuntimeNotices(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+      },
       configPath,
-      env: {},
-    });
+    );
     expect(notices.map((n) => n.code)).toEqual(["search_index_building"]);
     const [building] = notices;
     expect(building!.message).toBe(
@@ -350,11 +398,14 @@ test("an index the first build is still building names the build and how far it 
   }
   // With the build gone the old notice is back.
   expect(
-    collectRuntimeNotices(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
+    collectRuntimeNotices(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+      },
       configPath,
-      env: {},
-    }).map((n) => n.code),
+    ).map((n) => n.code),
   ).toEqual(["search_index_missing"]);
 });

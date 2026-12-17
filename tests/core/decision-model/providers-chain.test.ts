@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The ordered provider chain (`decision_model_providers`, issue #264):
  * resolution and validation of the list, the fallback in `runDecision`
@@ -77,13 +78,16 @@ const QUESTIONS = () => ({ rel_0: { type: "noul" as const, instructions: "releva
 
 describe("decision_model_providers resolution", () => {
   test("the list resolves in order; the first entry reads the global endpoint keys", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig(),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.provider).toBe("compatible");
     expect(cfg.baseUrl).toBe("http://127.0.0.1:8080");
@@ -98,94 +102,115 @@ describe("decision_model_providers resolution", () => {
   });
 
   test("a single decision_model_provider resolves as a one-entry chain", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "typesafe",
-        decision_model_uses: "rerank:shadow",
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "typesafe",
+          decision_model_uses: "rerank:shadow",
+        },
+        vault: null,
       },
-      vault: null,
-    });
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.providers?.map((p) => p.name)).toEqual(["typesafe"]);
     expect(cfg.providers?.[0]?.baseUrl).toBe("https://api.typesafe.ai");
   });
 
   test("the list wins over decision_model_provider, with a note naming both", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig({ decision_model_provider: "openrouter" }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig({ decision_model_provider: "openrouter" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.providers?.map((p) => p.name)).toEqual(["compatible", "typesafe"]);
     expect(cfg.notes.join()).toContain("decision_model_provider");
     expect(cfg.notes.join()).toContain("decision_model_providers");
   });
 
   test("an unknown preset and a duplicate are errors naming the new key", () => {
-    const unknown = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig({ decision_model_providers: "compatible,somewhere" }),
-      vault: null,
-    });
+    const unknown = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig({ decision_model_providers: "compatible,somewhere" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(unknown.status).toBe("invalid");
     expect(unknown.errors.join()).toContain("decision_model_providers");
     expect(unknown.errors.join()).toContain("'somewhere'");
-    const duplicate = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig({ decision_model_providers: "typesafe,typesafe" }),
-      vault: null,
-    });
+    const duplicate = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig({ decision_model_providers: "typesafe,typesafe" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(duplicate.status).toBe("invalid");
     expect(duplicate.errors.join()).toContain("more than once");
   });
 
   test("an empty list is an error naming the key", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig({ decision_model_providers: " , " }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig({ decision_model_providers: " , " }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.errors.join()).toContain("decision_model_providers");
   });
 
   test("a later entry without any endpoint is an error naming its per-entry key", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig({ decision_model_providers: "typesafe,compatible" }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig({ decision_model_providers: "typesafe,compatible" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.errors.join()).toContain("decision_model_providers_compatible_base_url");
   });
 
   test("per-entry endpoint keys configure a later slot", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig({
-        decision_model_providers: "typesafe,compatible",
-        decision_model_providers_compatible_base_url: "http://127.0.0.1:9",
-        decision_model_providers_compatible_id: "second-local-model",
-        decision_model_providers_compatible_env_key: FALLBACK_KEY_VAR,
-      }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig({
+          decision_model_providers: "typesafe,compatible",
+          decision_model_providers_compatible_base_url: "http://127.0.0.1:9",
+          decision_model_providers_compatible_id: "second-local-model",
+          decision_model_providers_compatible_env_key: FALLBACK_KEY_VAR,
+        }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     const second = cfg.providers?.[1];
     expect(second?.baseUrl).toBe("http://127.0.0.1:9");
@@ -194,21 +219,27 @@ describe("decision_model_providers resolution", () => {
   });
 
   test("no_key only when no entry is configured; a keyed later entry keeps the feature on", () => {
-    const none = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: {},
-      config: chainConfig(),
-      vault: null,
-    });
+    const none = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: {},
+        config: chainConfig(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(none.status).toBe("no_key");
-    const secondHasKey = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
-      config: chainConfig(),
-      vault: null,
-    });
+    const secondHasKey = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
+        config: chainConfig(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(secondHasKey.status).toBe("active");
     expect(secondHasKey.notes.join()).toContain("'compatible'");
     expect(secondHasKey.notes.join()).toContain(KEY_VAR);
@@ -216,14 +247,17 @@ describe("decision_model_providers resolution", () => {
   });
 
   test("enforce is held per entry: the baseline fallback enforces where an unknown model cannot", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: CHAIN_ENV,
-      config: chainConfig(),
-      vault: null,
-      thresholdsPath: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: CHAIN_ENV,
+        config: chainConfig(),
+        vault: null,
+        thresholdsPath: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     const first = cfg.providers?.[0];
     const second = cfg.providers?.[1];
@@ -245,19 +279,22 @@ describe("chain fallback in runDecision", () => {
     const vault = tempVault();
     const server = await startFakeSystemOne();
     try {
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: CHAIN_ENV,
-        config: chainConfig({
-          decision_model_base_url: "http://127.0.0.1:1",
-          decision_model_providers_typesafe_base_url: server.url,
-          decision_model_providers_typesafe_id: "fake-model-1.0",
-          decision_model_providers_typesafe_env_key: "TYPESAFE_API_KEY",
-          decision_model_uses: "rerank:shadow",
-        }),
-        vault,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: CHAIN_ENV,
+          config: chainConfig({
+            decision_model_base_url: "http://127.0.0.1:1",
+            decision_model_providers_typesafe_base_url: server.url,
+            decision_model_providers_typesafe_id: "fake-model-1.0",
+            decision_model_providers_typesafe_env_key: "TYPESAFE_API_KEY",
+            decision_model_uses: "rerank:shadow",
+          }),
+          vault,
+        },
+        defaultConfigPath(),
+      );
       expect(cfg.status).toBe("active");
       const result = await runDecision("rerank", build, QUESTIONS, {
         protectToOwner: restrictToOwner,
@@ -291,19 +328,22 @@ describe("chain fallback in runDecision", () => {
     const fast = await startFakeSystemOne();
     hang.setReply(() => ({ hang: true }));
     try {
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: CHAIN_ENV,
-        config: chainConfig({
-          decision_model_base_url: hang.url,
-          decision_model_providers_typesafe_base_url: fast.url,
-          decision_model_providers_typesafe_id: "fake-model-1.0",
-          decision_model_uses: "rerank:shadow",
-          decision_model_timeout_ms: "500",
-        }),
-        vault,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: CHAIN_ENV,
+          config: chainConfig({
+            decision_model_base_url: hang.url,
+            decision_model_providers_typesafe_base_url: fast.url,
+            decision_model_providers_typesafe_id: "fake-model-1.0",
+            decision_model_uses: "rerank:shadow",
+            decision_model_timeout_ms: "500",
+          }),
+          vault,
+        },
+        defaultConfigPath(),
+      );
       const started = Date.now();
       const result = await runDecision("rerank", build, QUESTIONS, {
         protectToOwner: restrictToOwner,
@@ -334,18 +374,21 @@ describe("chain fallback in runDecision", () => {
     const fast = await startFakeSystemOne();
     hang.setReply(() => ({ hang: true }));
     try {
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: CHAIN_ENV,
-        config: chainConfig({
-          decision_model_base_url: hang.url,
-          decision_model_providers_typesafe_base_url: fast.url,
-          decision_model_providers_typesafe_id: "fake-model-1.0",
-          decision_model_uses: "rerank:shadow",
-        }),
-        vault,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: CHAIN_ENV,
+          config: chainConfig({
+            decision_model_base_url: hang.url,
+            decision_model_providers_typesafe_base_url: fast.url,
+            decision_model_providers_typesafe_id: "fake-model-1.0",
+            decision_model_uses: "rerank:shadow",
+          }),
+          vault,
+        },
+        defaultConfigPath(),
+      );
       // Room for one attempt only: an even split would give each entry
       // less than the floor. The first entry gets the whole budget, and
       // once it hangs through it nothing is left for the second.
@@ -374,18 +417,21 @@ describe("chain fallback in runDecision", () => {
     const next = await startFakeSystemOne();
     refusing.setReply(() => ({ status: 401 }));
     try {
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: CHAIN_ENV,
-        config: chainConfig({
-          decision_model_base_url: refusing.url,
-          decision_model_providers_typesafe_base_url: next.url,
-          decision_model_providers_typesafe_id: "fake-model-1.0",
-          decision_model_uses: "rerank:shadow",
-        }),
-        vault,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: CHAIN_ENV,
+          config: chainConfig({
+            decision_model_base_url: refusing.url,
+            decision_model_providers_typesafe_base_url: next.url,
+            decision_model_providers_typesafe_id: "fake-model-1.0",
+            decision_model_uses: "rerank:shadow",
+          }),
+          vault,
+        },
+        defaultConfigPath(),
+      );
       const result = await runDecision("rerank", build, QUESTIONS, {
         protectToOwner: restrictToOwner,
         config: cfg,
@@ -404,21 +450,24 @@ describe("chain fallback in runDecision", () => {
     const vault = tempVault();
     const server = await startFakeSystemOne();
     try {
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
-        config: chainConfig({
-          decision_model_providers: "compatible,typesafe",
-          decision_model_base_url: server.url,
-          decision_model_id: "fake-model-1.0",
-          // No local key: the compatible entry is not configured.
-          decision_model_providers_typesafe_base_url: server.url,
-          decision_model_providers_typesafe_id: "jev-1.13.0",
-          decision_model_uses: "rerank:shadow",
-        }),
-        vault,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
+          config: chainConfig({
+            decision_model_providers: "compatible,typesafe",
+            decision_model_base_url: server.url,
+            decision_model_id: "fake-model-1.0",
+            // No local key: the compatible entry is not configured.
+            decision_model_providers_typesafe_base_url: server.url,
+            decision_model_providers_typesafe_id: "jev-1.13.0",
+            decision_model_uses: "rerank:shadow",
+          }),
+          vault,
+        },
+        defaultConfigPath(),
+      );
       expect(cfg.status).toBe("active");
       const result = await runDecision("rerank", build, QUESTIONS, {
         protectToOwner: restrictToOwner,
@@ -437,13 +486,16 @@ describe("chain fallback in runDecision", () => {
 
 describe("check with a chain", () => {
   test("the report lists the order and per-entry key state without any request", async () => {
-    const report = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: chainConfig(),
-      vault: null,
-      env: CHAIN_ENV,
-    });
+    const report = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: chainConfig(),
+        vault: null,
+        env: CHAIN_ENV,
+      },
+      defaultConfigPath(),
+    );
     expect(report.provider_order.map((p) => p.name)).toEqual(["compatible", "typesafe"]);
     expect(report.provider_order[0]?.configured).toBe(true);
     expect(report.provider_order[0]?.ping).toBeUndefined();
@@ -460,19 +512,22 @@ describe("check with a chain", () => {
     await dead.close();
     const live = await startFakeSystemOne();
     try {
-      const report = await buildDecisionModelCheck({
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        config: chainConfig({
-          decision_model_base_url: deadUrl,
-          decision_model_providers_typesafe_base_url: live.url,
-          decision_model_providers_typesafe_id: "fake-model-1.0",
-          decision_model_uses: "rerank:shadow",
-        }),
-        vault,
-        env: CHAIN_ENV,
-        ping: true,
-      });
+      const report = await buildDecisionModelCheck(
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: chainConfig({
+            decision_model_base_url: deadUrl,
+            decision_model_providers_typesafe_base_url: live.url,
+            decision_model_providers_typesafe_id: "fake-model-1.0",
+            decision_model_uses: "rerank:shadow",
+          }),
+          vault,
+          env: CHAIN_ENV,
+          ping: true,
+        },
+        defaultConfigPath(),
+      );
       expect(report.ping?.ok).toBe(false);
       expect(report.provider_order[0]?.ping?.ok).toBe(false);
       expect(report.provider_order[1]?.ping?.ok).toBe(true);
@@ -491,19 +546,22 @@ describe("check with a chain", () => {
     const dead = await startFakeSystemOne();
     const deadUrl = dead.url;
     await dead.close();
-    const report = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: chainConfig({
-        decision_model_base_url: deadUrl,
-        decision_model_providers_typesafe_base_url: deadUrl,
-        decision_model_providers_typesafe_id: "fake-model-1.0",
-        decision_model_uses: "rerank:shadow",
-      }),
-      vault: null,
-      env: CHAIN_ENV,
-      ping: true,
-    });
+    const report = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: chainConfig({
+          decision_model_base_url: deadUrl,
+          decision_model_providers_typesafe_base_url: deadUrl,
+          decision_model_providers_typesafe_id: "fake-model-1.0",
+          decision_model_uses: "rerank:shadow",
+        }),
+        vault: null,
+        env: CHAIN_ENV,
+        ping: true,
+      },
+      defaultConfigPath(),
+    );
     expect(decisionModelCheckExitCode(report)).toBe(1);
   });
 });

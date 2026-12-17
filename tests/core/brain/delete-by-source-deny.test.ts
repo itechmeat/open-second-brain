@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Deny-consulted evidence for the destructive cleanup lane (PR #247
  * review M3 residual).
@@ -19,7 +20,6 @@
  * refusal.
  */
 
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -258,6 +258,7 @@ describe("the schema-mutation lane owes the same consult", () => {
         actor: "codex",
         subject: SUBJECT,
         now: NOW,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(WriteRefusedError);
     // The pack is untouched and no audit record was written for an apply
@@ -278,6 +279,7 @@ describe("the schema-mutation lane owes the same consult", () => {
         actor: "codex",
         subject: SUBJECT,
         now: NOW,
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected WriteRefusedError");
     } catch (err) {
@@ -301,6 +303,7 @@ describe("the schema-mutation lane owes the same consult", () => {
       actor: "codex",
       subject: SUBJECT,
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(result.applied).toBe(1);
     expect(result.pack.declarations.page_types).toContain("dossier");
@@ -312,6 +315,7 @@ describe("the schema-mutation lane owes the same consult", () => {
       actor: "codex",
       subject: SUBJECT,
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(result.applied).toBe(1);
     expect(result.pack.declarations.page_types).toContain("dossier");

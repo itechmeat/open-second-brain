@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A preference the dream pass drafts keeps the strictest visibility of the
  * records it is drafted from.
@@ -117,14 +118,19 @@ function seedPreference(vault: string, slug: string): string {
       last_evidence_at: "2026-06-01T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   return path;
 }
 
 /** Run a real pass and return the visibility tokens of the one drafted preference. */
 function draftedVisibility(vault: string): ReadonlyArray<string> {
-  const report = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "claude" });
+  const report = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    agentName: "claude",
+    configPath: defaultConfigPath(),
+  });
   expect(report.new_unconfirmed).toHaveLength(1);
   const id = report.new_unconfirmed[0]!;
   const path = preferencePath(vault, id.slice("pref-".length));
@@ -162,6 +168,7 @@ describe("a drafted preference keeps its sources' strictest visibility", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       agentName: "claude",
+      configPath: defaultConfigPath(),
     });
     const path = preferencePath(vault, report.new_unconfirmed[0]!.slice("pref-".length));
     expect(readFileSync(path, "utf8")).not.toContain("visibility");

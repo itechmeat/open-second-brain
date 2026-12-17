@@ -213,14 +213,18 @@ describe("bootstrapBrain --starter", () => {
     );
     expect(starterEntries).toHaveLength(18);
 
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(doctor.errors).toEqual([]);
     // The starter must not raise lint warnings — drift would surface as
     // broken-backlinks, low-evidence-confirmed, etc.
@@ -234,7 +238,12 @@ describe("bootstrapBrain --starter", () => {
     // dream then reads it as of the same day the history ends on.
     const now = new Date("2026-05-17T12:00:00Z");
     bootstrapBrain(vault, { configPath: config, starter: true, now });
-    const result = dream(vault, { platformDirsEnv: processDirsEnv(), now, dryRun: true });
+    const result = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(result.changed).toBe(false);
   });
 
@@ -266,15 +275,19 @@ describe("bootstrapBrain --starter", () => {
     // clock in here would rebuild the time bomb this test exists to
     // prove gone: the fixture would age past the freshness window and
     // the assertion would fail on a date rather than on a regression.
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now,
+      },
+      defaultConfigPath(),
+    );
     expect(doctor.errors).toEqual([]);
     expect(doctor.warnings).toEqual([]);
   });

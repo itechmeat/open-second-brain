@@ -53,10 +53,10 @@ function switchedVault(): StoreEnv {
 describe("settings readers on a switched vault", () => {
   test("the storage gate reads the cap from the store", () => {
     env = switchedVault();
-    expect(loadGateStorageConfig(env.vault).cap_bytes).toBeNull();
+    expect(loadGateStorageConfig(env.vault, defaultConfigPath()).cap_bytes).toBeNull();
     // `storage` is a device block: the machine config holds it.
     appendFileSync(env.configPath, "brain_storage_cap_bytes: 5000000\n");
-    expect(loadGateStorageConfig(env.vault).cap_bytes).toBe(5_000_000);
+    expect(loadGateStorageConfig(env.vault, defaultConfigPath()).cap_bytes).toBe(5_000_000);
   });
 
   test("the storage gate validates only the storage block, as it does on a legacy vault", () => {
@@ -70,7 +70,7 @@ describe("settings readers on a switched vault", () => {
       agent: "operator",
       body: { authority: "human", key: "brain.health.materialize_max_age_days", value: "invalid" },
     });
-    expect(loadGateStorageConfig(env.vault).cap_bytes).toBe(5_000_000);
+    expect(loadGateStorageConfig(env.vault, defaultConfigPath()).cap_bytes).toBe(5_000_000);
   });
 
   test("a machine config the gate cannot read refuses without naming its path", () => {
@@ -80,7 +80,7 @@ describe("settings readers on a switched vault", () => {
     mkdirSync(env.configPath);
     let message = "";
     try {
-      loadGateStorageConfig(env.vault);
+      loadGateStorageConfig(env.vault, defaultConfigPath());
     } catch (err) {
       expect(err).toBeInstanceOf(StorageGateConfigError);
       message = (err as Error).message;
@@ -93,7 +93,7 @@ describe("settings readers on a switched vault", () => {
   test("a storage block that does not validate refuses by name", () => {
     env = switchedVault();
     appendFileSync(env.configPath, "brain_storage_cap_bytes: -3\n");
-    expect(() => loadGateStorageConfig(env!.vault)).toThrow(/storage/);
+    expect(() => loadGateStorageConfig(env!.vault, defaultConfigPath())).toThrow(/storage/);
   });
 
   test("the discipline report runs when the store enables it", () => {
@@ -115,16 +115,20 @@ describe("settings readers on a switched vault", () => {
         body: { authority: "human", key: `brain.discipline_report.${field}`, value },
       });
     }
-    const report = runDisciplineReport({ vault: env.vault, now: new Date() });
+    const report = runDisciplineReport({
+      vault: env.vault,
+      now: new Date(),
+      configPath: defaultConfigPath(),
+    });
     expect(report.status).not.toBe("disabled");
   });
 
   test("the health baseline is set and cleared as a store setting, with no Brain/ written", async () => {
     env = switchedVault();
-    await writeHealthBaseline(env.vault, "2026-11-01");
-    expect(readHealthBaseline(env.vault)).toBe("2026-11-01");
-    await writeHealthBaseline(env.vault, null);
-    expect(readHealthBaseline(env.vault)).toBeNull();
+    await writeHealthBaseline(env.vault, defaultConfigPath(), "2026-11-01");
+    expect(readHealthBaseline(env.vault, defaultConfigPath())).toBe("2026-11-01");
+    await writeHealthBaseline(env.vault, defaultConfigPath(), null);
+    expect(readHealthBaseline(env.vault, defaultConfigPath())).toBeNull();
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
   });
 
@@ -134,15 +138,20 @@ describe("settings readers on a switched vault", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
+      configPath: defaultConfigPath(),
     });
     expect(snap.problems.map((p) => p.detail)).not.toContain(
       "Brain config `_brain.yaml` is missing",
@@ -151,7 +160,7 @@ describe("settings readers on a switched vault", () => {
 
   test("the watchdog neither reports the legacy config missing nor recreates Brain/", () => {
     env = switchedVault();
-    const result = runBrainWatchdog(env.vault, { remediate: true });
+    const result = runBrainWatchdog(env.vault, defaultConfigPath(), { remediate: true });
     const config = result.report.checks.find((c) => c.name === "brain-config");
     expect(config?.status).toBe("ok");
     expect(result.report.checks.some((c) => c.name.startsWith("dir:Brain"))).toBe(false);

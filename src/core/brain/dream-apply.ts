@@ -81,6 +81,8 @@ const DAY_MS = 24 * 3600 * 1000;
 const DEFAULT_DREAM_AGENT = "dream";
 
 export interface DreamApplyInput {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly vault: string | null;
   /** Platform directories of the host, forwarded to preference writes. */
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -253,7 +255,12 @@ function writePreferences(
           : {}),
       },
       [],
-      { overwrite: false, authority: DREAM_AUTHORITY, platformDirsEnv: input.platformDirsEnv },
+      {
+        overwrite: false,
+        authority: DREAM_AUTHORITY,
+        platformDirsEnv: input.platformDirsEnv,
+        configPath: input.configPath,
+      },
       historyOpts,
     );
   }
@@ -295,7 +302,12 @@ function writePreferences(
           : {}),
       },
       [],
-      { overwrite: false, authority: DREAM_AUTHORITY, platformDirsEnv: input.platformDirsEnv },
+      {
+        overwrite: false,
+        authority: DREAM_AUTHORITY,
+        platformDirsEnv: input.platformDirsEnv,
+        configPath: input.configPath,
+      },
       historyOpts,
     );
   }
@@ -357,7 +369,12 @@ function writePreferences(
         lenientScopeTags: true,
       },
       [],
-      { overwrite: true, authority: DREAM_AUTHORITY, platformDirsEnv: input.platformDirsEnv },
+      {
+        overwrite: true,
+        authority: DREAM_AUTHORITY,
+        platformDirsEnv: input.platformDirsEnv,
+        configPath: input.configPath,
+      },
       historyOpts,
     );
     receipts.of(update.slug);

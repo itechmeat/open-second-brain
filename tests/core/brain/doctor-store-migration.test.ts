@@ -80,15 +80,19 @@ afterEach(() => {
 });
 
 function doctor(): ReturnType<typeof runDoctor> {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: new Date(NOW),
-  });
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(NOW),
+    },
+    defaultConfigPath(),
+  );
 }
 
 function findings(code: string) {

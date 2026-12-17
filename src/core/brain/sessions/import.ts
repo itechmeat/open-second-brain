@@ -566,7 +566,11 @@ export async function importSession(
   // Capture boundary (Memory Integrity Suite): classify the session
   // FIRST. An ignored file imports nothing; a stateless file is
   // scanned read-only (no signals, no recall records, no facts).
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: opts.platformDirsEnv },
+    opts.configPath,
+  );
   // A dream session's transcript (its first user message is the session
   // line) is never captured, whatever the patterns say.
   const boundaryDecision = (await isDreamSessionTranscript(absPath, adapter.id as SessionAdapterId))
@@ -705,18 +709,22 @@ export async function importSession(
     // Facts from USER turns only (the HANDOFF carve-out's conservative
     // core: bare assistant output is never auto-extracted).
     if (mayWrite && turn.text && turn.role === "user") {
-      const routed = routeExtractedFacts(vault, {
-        host: FACT_ROUTE_HOST,
-        platformDirsEnv: opts.platformDirsEnv,
-        facts: extractFacts(turn.text),
-        agent: agentLabelForTurn(turn, opts.agent),
-        now,
-        sessionRef: `${sessionKey}#${turn.turnId}`,
-        dedup,
-        configPath: opts.configPath,
-        env: opts.env,
-        ...(opts.dryRun === true ? { dryRun: true } : {}),
-      });
+      const routed = routeExtractedFacts(
+        vault,
+        {
+          host: FACT_ROUTE_HOST,
+          platformDirsEnv: opts.platformDirsEnv,
+          facts: extractFacts(turn.text),
+          agent: agentLabelForTurn(turn, opts.agent),
+          now,
+          sessionRef: `${sessionKey}#${turn.turnId}`,
+          dedup,
+          configPath: opts.configPath,
+          env: opts.env,
+          ...(opts.dryRun === true ? { dryRun: true } : {}),
+        },
+        opts.configPath,
+      );
       factsExtracted += routed.created;
       factsWithheld += routed.withheld;
       factsDeduped += routed.deduped;
@@ -859,6 +867,7 @@ export async function importSession(
           ? { summaryGroupSize: opts.recallSummaryGroupSize }
           : {}),
         ...(lineage.source !== "flat" ? { lineage } : {}),
+        configPath: opts.configPath,
       });
       recallTurnsImported = recalled.rawTurns.length;
       recallSummaryNodes = recalled.summaryNodes.length;

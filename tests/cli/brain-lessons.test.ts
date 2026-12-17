@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Tests for `o2b brain lessons` (t_1e952e43, task C2).
  *
@@ -87,7 +88,7 @@ function seedPreferredLesson(
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: overrides.confidence ?? "high",
     } as Parameters<typeof writePreference>[1],
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   appendLogEvent(
     vault,

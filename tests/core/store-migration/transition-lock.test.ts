@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A session killed during the transition import leaves the import lock
  * and its scratch file behind. The lock is judged by its holder's process,
@@ -23,7 +24,7 @@ beforeEach(() => {
 afterEach(() => bench.cleanup());
 
 test("an import killed while it held the lock is taken over at once, and its scratch removed", () => {
-  expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const store = bench.store();
   const dir = migrationDir(store);
   // A session takes the import lock and is killed: it never releases it.

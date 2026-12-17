@@ -432,14 +432,14 @@ export interface LiveServerHandle {
 }
 
 /**
- * Additive options for the live server. `configPath` reaches the
- * operator snapshot's search-index and profile lookups; a caller that
- * passes nothing behaves exactly as before.
+ * Options for the live server. `configPath`, resolved by entry code,
+ * reaches the operator snapshot's settings, search-index and profile
+ * lookups.
  */
 export interface LiveServerOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The doctor pass of the snapshot route, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
 }
@@ -477,7 +477,7 @@ export function buildLiveServer(
     doctorPass: options.doctorPass,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
-    ...(configPath === undefined ? {} : { configPath }),
+    configPath,
   };
   const server = Bun.serve({
     hostname: "127.0.0.1",

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The schema pack on a store-only machine (design D14 item 3, task 2.11):
  * `schema_apply_mutations` / `o2b brain schema apply` write the pack as
@@ -84,6 +85,7 @@ describe("schema apply on a store-only machine", () => {
     const result = await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], {
       host: SCHEMA_MUTATION_HOST,
       actor: "test",
+      configPath: defaultConfigPath(),
     });
     expect(result.audit_path).toBe(SCHEMA_AUDIT_STORE_NAME);
     expect(brainTreeDigest(env.vault)).toBe(before);
@@ -118,11 +120,12 @@ describe("schema apply on a store-only machine", () => {
     await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], {
       host: SCHEMA_MUTATION_HOST,
       actor: "t",
+      configPath: defaultConfigPath(),
     });
     await applySchemaAdminMutations(
       env.vault,
       [{ op: "remove_alias", token: "paper", alias: "article" }],
-      { host: SCHEMA_MUTATION_HOST, actor: "t" },
+      { host: SCHEMA_MUTATION_HOST, actor: "t", configPath: defaultConfigPath() },
     );
     const last = schemaRecords(env).at(-1)!;
     expect(last.kind).toBe(SETTING_ENTRY_KIND);
@@ -194,12 +197,18 @@ describe("the content-write gates on a store-only machine", () => {
     freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     try {
       await expect(
-        applySchemaAdminMutations(vault, [ADD_PAPER], { host: SCHEMA_MUTATION_HOST, actor: "t" }),
+        applySchemaAdminMutations(vault, [ADD_PAPER], {
+          host: SCHEMA_MUTATION_HOST,
+          actor: "t",
+          configPath: defaultConfigPath(),
+        }),
       ).rejects.toThrow(VaultFrozenError);
       expect(() =>
-        setBrainSetting({ ...settings, forgetDreamOwnerCheck: () => {} }, "schema.page_types", [
-          "paper",
-        ]),
+        setBrainSetting(
+          { configPath: defaultConfigPath(), ...settings, forgetDreamOwnerCheck: () => {} },
+          "schema.page_types",
+          ["paper"],
+        ),
       ).toThrow(VaultFrozenError);
     } finally {
       unfreezeVault(vault, { agent: "agent" });
@@ -212,6 +221,7 @@ describe("the content-write gates on a store-only machine", () => {
       await applySchemaAdminMutations(vault, [ADD_PAPER], {
         host: SCHEMA_MUTATION_HOST,
         actor: "t",
+        configPath: defaultConfigPath(),
       });
     } finally {
       releaseMigrationGate(vault, "run-schema-gates");
@@ -234,6 +244,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
       host: SCHEMA_MUTATION_HOST,
       actor: "t",
       reason: "operator note about the paper type",
+      configPath: defaultConfigPath(),
     });
     // The reason stays where audit rows always went, off the shared row.
     expect(JSON.stringify(ledgerRows(env.storeRoot, "shared", "reliability-audit"))).not.toContain(
@@ -257,6 +268,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
       actor: "t",
       // A preference the store cannot resolve is judged private (fail closed).
       reason: "[[pref-hidden]]",
+      configPath: defaultConfigPath(),
     });
     const shared = JSON.stringify(ledgerRows(env.storeRoot, "shared", "reliability-audit"));
     expect(shared).toContain("pack_digest");
@@ -276,6 +288,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
       host: SCHEMA_MUTATION_HOST,
       actor: "t",
       reason: "for <private>the board</private>",
+      configPath: defaultConfigPath(),
     });
     const shared = JSON.stringify(ledgerRows(env.storeRoot, "shared", "reliability-audit"));
     expect(shared).toContain("pack_digest");
@@ -291,6 +304,7 @@ describe("schema apply on an unswitched machine", () => {
     const result = await applySchemaAdminMutations(env.vault, [ADD_PAPER], {
       host: SCHEMA_MUTATION_HOST,
       actor: "t",
+      configPath: defaultConfigPath(),
     });
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).toContain("    - paper");
     expect(result.audit_path).toContain("schema-mutations");

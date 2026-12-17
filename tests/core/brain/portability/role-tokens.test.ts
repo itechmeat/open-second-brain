@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Vault-map role-token resolution (Vault portability suite, Feature 3).
  *
@@ -67,30 +68,38 @@ describe("resolveTokens", () => {
 
 describe("loadVaultMap", () => {
   test("returns built-in defaults when no map file exists", () => {
-    const map = loadVaultMap(vault, processDirsEnv());
+    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
     expect(map["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("merges overrides over defaults", () => {
     writeMap("inbox: Zettelkasten/Inbox\nprojects: Work/Projects\n");
-    const map = loadVaultMap(vault, processDirsEnv());
+    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
     expect(map["inbox"]).toBe("Zettelkasten/Inbox");
     expect(map["projects"]).toBe("Work/Projects");
     expect(map["areas"]).toBe(DEFAULT_ROLE_TOKENS["areas"]!);
   });
   test("rejects a traversal value and falls back to the default", () => {
     writeMap("inbox: ../../etc\n");
-    expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
+    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe(
+      DEFAULT_ROLE_TOKENS["inbox"]!,
+    );
   });
   test("rejects an absolute value and falls back to the default", () => {
     writeMap("inbox: /etc/passwd\n");
-    expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
+    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe(
+      DEFAULT_ROLE_TOKENS["inbox"]!,
+    );
   });
   test("allows a folder name containing spaces", () => {
     writeMap("daily-notes: Daily Notes\n");
-    expect(loadVaultMap(vault, processDirsEnv())["daily-notes"]).toBe("Daily Notes");
+    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["daily-notes"]).toBe(
+      "Daily Notes",
+    );
   });
   test("is deterministic", () => {
     writeMap("inbox: A\n");
-    expect(loadVaultMap(vault, processDirsEnv())).toEqual(loadVaultMap(vault, processDirsEnv()));
+    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())).toEqual(
+      loadVaultMap(vault, processDirsEnv(), defaultConfigPath()),
+    );
   });
 });

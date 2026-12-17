@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A machine that has switched to the store writes no byte under `Brain/`
  * (design D14 item 1, task 2.10): `brain upgrade` refuses there, and the
@@ -45,8 +46,12 @@ describe("upgrade on a switched machine", () => {
     writeFileSync(brainManualPath(env.vault), "hand edited\n");
     switchDevice(env);
     const before = digestVaultTree(join(env.vault, "Brain"));
-    expect(() => applyUpgrade(env!.vault)).toThrow(BrainUpgradeError);
-    expect(() => applyUpgrade(env!.vault)).toThrow(BrainUpgradeStoreOnlyError);
+    expect(() => applyUpgrade(env!.vault, { configPath: defaultConfigPath() })).toThrow(
+      BrainUpgradeError,
+    );
+    expect(() => applyUpgrade(env!.vault, { configPath: defaultConfigPath() })).toThrow(
+      BrainUpgradeStoreOnlyError,
+    );
     expect(upgradeBlockedByStore(env.vault)).toBe(true);
     expect(digestVaultTree(join(env.vault, "Brain"))).toEqual(before);
   });
@@ -89,14 +94,18 @@ describe("upgrade on a switched machine", () => {
 
   test("a vault with no legacy tree is refused and gets no Brain/ tree", () => {
     env = makeStoreEnv("o2b-upgrade-notree-", { legacyTree: false });
-    expect(() => applyUpgrade(env!.vault)).toThrow(BrainUpgradeStoreOnlyError);
+    expect(() => applyUpgrade(env!.vault, { configPath: defaultConfigPath() })).toThrow(
+      BrainUpgradeStoreOnlyError,
+    );
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
   });
 
   test("an unswitched machine still upgrades", () => {
     env = makeStoreEnv("o2b-upgrade-legacy-");
     writeFileSync(brainManualPath(env.vault), "hand edited\n");
-    expect(applyUpgrade(env.vault).files_updated.length).toBeGreaterThan(0);
+    expect(
+      applyUpgrade(env.vault, { configPath: defaultConfigPath() }).files_updated.length,
+    ).toBeGreaterThan(0);
   });
 
   test("session-start maintenance skips the managed-file upgrade", async () => {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The recall-quality tools (task 3.19): `brain_benchmark`, `brain_tune`
  * and `brain_recall_telemetry`, answered through the telemetry filters
@@ -66,7 +67,7 @@ function callerVisibleTelemetry(
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   const refs = everyArtifactRefView(
     requestRefView(ctx),
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
   );
   if (local && refs.filtersNothing) return records;
   const hiddenRef = (ref: unknown): boolean =>
@@ -127,7 +128,7 @@ export async function toolBrainBenchmark(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const now = new Date();
   const report = await runRecallBenchmark(searchConfig, dataset, {
@@ -182,7 +183,7 @@ export async function toolBrainTune(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   if (op === "status") {
     return {
@@ -316,7 +317,7 @@ export async function toolBrainRecallTelemetry(
     // rule: a total that still counted it would leak its number.
     const refs = everyArtifactRefView(
       requestRefView(ctx),
-      gatedOwnerScopeView(ctx.vault, ctx.agentName),
+      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     );
     const rates = [...observedReuseRates(ctx.vault).entries()];
     const artifacts = (refs.filtersNothing ? rates : rates.filter(([key]) => refs.visible(key)))
@@ -384,9 +385,9 @@ export async function toolBrainRecallTelemetry(
     // analytics rule). A local caller filters nothing, by construction.
     const refs = everyArtifactRefView(
       requestRefView(ctx),
-      gatedOwnerScopeView(ctx.vault, ctx.agentName),
+      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     );
-    const report = computeDeadWeight(ctx.vault, {
+    const report = computeDeadWeight(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
       ...(filter.since !== undefined ? { since: filter.since } : {}),
       ...(filter.until !== undefined ? { until: filter.until } : {}),
       ...(filter.limit !== undefined

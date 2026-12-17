@@ -45,14 +45,14 @@ import { USE_REPORTS, type ReportReads } from "./reports/index.ts";
  * `decision_model:` block (for example `enabled: true`, which a vault may
  * not set). Empty when there is no vault or no such warning.
  */
-export function vaultDecisionModelWarnings(vault: string | null): string[] {
+export function vaultDecisionModelWarnings(vault: string | null, configPath: string): string[] {
   if (vault === null) return [];
   // Lazy, as in the config resolver: the policy loader is large.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const policy = require("../brain/policy.ts") as typeof import("../brain/policy.ts");
   try {
     return policy
-      .loadBrainConfigDetailed(vault)
+      .loadBrainConfigDetailed(vault, configPath)
       .warnings.map((w) => w.message)
       .filter((m) => m.startsWith("decision_model"));
   } catch {
@@ -359,6 +359,7 @@ function hintFor(cfg: ResolvedDecisionModelConfig): string | null {
 
 export async function buildDecisionModelCheck(
   opts: DecisionModelCheckOptions,
+  configPath: string,
 ): Promise<DecisionModelCheckReport> {
   const env = opts.env ?? process.env;
   // The vault's own custody store backs a `$secret:` reference in the key
@@ -366,15 +367,18 @@ export async function buildDecisionModelCheck(
   // it could not resolve, deferring the failure to the use site - and the
   // ping below built a provider whose Bearer key was the raw `$secret:`
   // literal.
-  const cfg = resolveDecisionModelConfig({
-    env,
-    config: opts.config,
-    vault: opts.vault,
-    protectToOwner: opts.protectToOwner,
-    platformDirsEnv: opts.platformDirsEnv,
-    secretsVault: opts.vault ?? undefined,
-    ...(opts.thresholdsPath !== undefined ? { thresholdsPath: opts.thresholdsPath } : {}),
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      env,
+      config: opts.config,
+      vault: opts.vault,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+      secretsVault: opts.vault ?? undefined,
+      ...(opts.thresholdsPath !== undefined ? { thresholdsPath: opts.thresholdsPath } : {}),
+    },
+    configPath,
+  );
   const warnings: string[] = [];
   const notes: string[] = [];
   const sendsData = DECISION_MODEL_USES.some((use) => cfg.uses[use] !== "off");
@@ -387,7 +391,7 @@ export async function buildDecisionModelCheck(
   if (!cfg.enabled && DECISION_MODEL_USES.some((use) => cfg.configuredUses[use] !== "off")) {
     warnings.push("decision_model_enabled is not true, so every use listed above runs off");
   }
-  for (const w of vaultDecisionModelWarnings(opts.vault)) warnings.push(`vault: ${w}`);
+  for (const w of vaultDecisionModelWarnings(opts.vault, configPath)) warnings.push(`vault: ${w}`);
   if (cfg.enabled && !sendsData) {
     warnings.push("no use is in shadow or enforce, so nothing is ever sent");
   }

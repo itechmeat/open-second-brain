@@ -437,7 +437,8 @@ export class NoteLifecycleError extends Error {
 }
 
 export interface NoteLifecycleInput {
-  /** The post-write index operations, supplied by host or entry code. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** The post-write index operations, supplied by host or entry code. */;
   readonly refresh: NoteRefreshOperations;
   readonly action: NoteLifecycleAction;
   /** Vault-relative path of the subject note; must end in `.md`. */
@@ -487,8 +488,8 @@ export interface NoteLifecycleInput {
    * The config file the post-write refresh resolves the search config
    * through - the caller's `--config` (or the MCP server's config path),
    * so the claim reads the same index and spawns the child with the same
-   * freshen settings the rest of the invocation used. Absent, the config
-   * resolves from the environment alone.
+   * freshen settings the rest of the invocation used. Absent, the
+   * required `configPath` is used.
    */
   readonly refreshConfigPath?: string;
   /**
@@ -636,7 +637,12 @@ function resolveDestination(
         `${source.relPath} is already under ${NOTE_ARCHIVE_ROOT}/`,
       );
     }
-    return resolveNoteTarget(vault, posix.join(NOTE_ARCHIVE_ROOT, source.relPath), platformDirsEnv);
+    return resolveNoteTarget(
+      vault,
+      posix.join(NOTE_ARCHIVE_ROOT, source.relPath),
+      platformDirsEnv,
+      input.configPath,
+    );
   }
 
   if (input.to === undefined) {
@@ -645,7 +651,7 @@ function resolveDestination(
       `${action} requires a destination path ('to')`,
     );
   }
-  const destination = resolveNoteTarget(vault, input.to, platformDirsEnv);
+  const destination = resolveNoteTarget(vault, input.to, platformDirsEnv, input.configPath);
   if (destination.relPath === source.relPath) {
     throw new NoteLifecycleError(
       "destination_unchanged",
@@ -924,7 +930,7 @@ export async function noteLifecycle(
         `'${action}' is a folder action and runs in the folder lifecycle`,
     );
   }
-  const source = resolveNoteTarget(vault, input.path, input.platformDirsEnv);
+  const source = resolveNoteTarget(vault, input.path, input.platformDirsEnv, input.configPath);
   // `isFile`, not merely `exists`: a DIRECTORY named `Notes.md` is a
   // perfectly legal thing for a vault to contain, and checking existence
   // alone let it through to `readFileSync`, which raised a bare `EISDIR`
@@ -969,6 +975,7 @@ export async function noteLifecycle(
   // decision is made from.
   const probe = retargetWikilinks(
     vault,
+    input.configPath,
     spellingsOf(source.relPath).map((from) => ({ from })),
     { root: VAULT_ROOT_REL, apply: false },
   );
@@ -993,6 +1000,7 @@ export async function noteLifecycle(
     repairs.length > 0
       ? retargetWikilinks(
           vault,
+          input.configPath,
           repairs.map((r) => ({ from: r.from })),
           { root: VAULT_ROOT_REL, apply: false },
         ).matched
@@ -1084,7 +1092,7 @@ export async function noteLifecycle(
       const index = await input.refresh.readIndexEvidence(
         vault,
         true,
-        input.refreshConfigPath,
+        input.refreshConfigPath ?? input.configPath,
         input.protectToOwner,
         input.platformDirsEnv,
       );
@@ -1094,8 +1102,8 @@ export async function noteLifecycle(
         input.protectToOwner,
         input.platformDirsEnv,
         input.refreshSpawn,
+        input.refreshConfigPath ?? input.configPath,
         input.now,
-        input.refreshConfigPath,
       );
       return finish(
         action,
@@ -1144,13 +1152,13 @@ export async function noteLifecycle(
     // output. Both passes obey the same never-rewrite scope.
     const repairPass =
       repairs.length > 0
-        ? retargetWikilinks(vault, repairs, {
+        ? retargetWikilinks(vault, input.configPath, repairs, {
             root: VAULT_ROOT_REL,
             apply: true,
             neverRewrite: APPEND_ONLY_REL,
           })
         : null;
-    const mainPass = retargetWikilinks(vault, mainRetargets, {
+    const mainPass = retargetWikilinks(vault, input.configPath, mainRetargets, {
       root: VAULT_ROOT_REL,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,
@@ -1196,7 +1204,7 @@ export async function noteLifecycle(
   const index = await input.refresh.readIndexEvidence(
     vault,
     apply,
-    input.refreshConfigPath,
+    input.refreshConfigPath ?? input.configPath,
     input.protectToOwner,
     input.platformDirsEnv,
   );
@@ -1212,8 +1220,8 @@ export async function noteLifecycle(
         input.protectToOwner,
         input.platformDirsEnv,
         input.refreshSpawn,
+        input.refreshConfigPath ?? input.configPath,
         input.now,
-        input.refreshConfigPath,
       )
     : { refresh: INDEX_REFRESH.notClaimed, refreshReason: null };
 

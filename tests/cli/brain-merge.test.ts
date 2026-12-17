@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * CLI tests for `o2b brain merge`.
  *
@@ -66,7 +67,7 @@ function makePref(slug: string, overrides: Record<string, unknown> = {}): void {
       pinned: false,
       ...overrides,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -155,7 +156,7 @@ describe("o2b brain merge — happy paths", () => {
     await bootstrap();
     makePref("keep");
     makePref("drop");
-    const digestPath = regenerateActive(vault).path;
+    const digestPath = regenerateActive(vault, { configPath: defaultConfigPath() }).path;
     expect(readFileSync(digestPath, "utf8")).toContain("## Confirmed (2)");
     const r = await runCli(
       ["brain", "merge", "pref-keep", "pref-drop", "--vault", vault, "--force"],

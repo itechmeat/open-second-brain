@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * What the distillation quarantine is actually worth on a default install.
  *
@@ -114,6 +115,7 @@ describe("the quarantine is real, and it is opt-in", () => {
   test("the resolved default leaves the retrieval trust gate off", () => {
     expect(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: tmp,
@@ -168,6 +170,7 @@ describe("no surface claims more than that", () => {
     // than shipping a description that has quietly become understated.
     expect(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: tmp,

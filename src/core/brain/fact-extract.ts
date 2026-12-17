@@ -470,7 +470,11 @@ function unionAnchors(
  * value proposition is about. Runs ONLY on text that already passed
  * the capture boundary; both seams pin that order with tests.
  */
-export function routeExtractedFacts(vault: string, input: RouteFactsInput): RouteFactsResult {
+export function routeExtractedFacts(
+  vault: string,
+  input: RouteFactsInput,
+  configPath: string,
+): RouteFactsResult {
   if (
     typeof input.host?.classifyDurability !== "function" ||
     typeof input.host.resolveDurabilityDenylist !== "function" ||
@@ -515,7 +519,7 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
   let ambientWriteback = input.ambientWriteback ?? true;
   let ambientTtlDays = input.ambientTtlDays ?? 0;
   if (input.ambientWriteback === undefined || input.ambientTtlDays === undefined) {
-    const guardrails = loadGuardrailsConfigSafe(vault);
+    const guardrails = loadGuardrailsConfigSafe(vault, configPath);
     if (input.ambientWriteback === undefined) ambientWriteback = guardrails.ambient_writeback;
     if (input.ambientTtlDays === undefined) ambientTtlDays = guardrails.ambient_ttl_days;
   }

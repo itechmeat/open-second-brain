@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain entity <set|get|list|relate|archive|merge>` - canonical entity
  * registry verbs (Memory Integrity Suite). Writes stay on the CLI;
@@ -246,7 +247,8 @@ function entityPrune(argv: string[]): number {
       confirm,
       includeAdvisory,
       now: new Date(),
-      withDestructiveSnapshot,
+      withDestructiveSnapshot: (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
     });
     if (flags["json"]) {
       okJson({
@@ -608,7 +610,8 @@ async function runEntityMerge(
 
   try {
     const result = applyEntityMerge(vault, refs, {
-      withDestructiveSnapshot,
+      withDestructiveSnapshot: (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
       expectHash,
       bypassEntityGuard: force,
       now: new Date(),

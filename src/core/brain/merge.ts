@@ -79,7 +79,8 @@ export class BrainMergeError extends Error {
 }
 
 export interface MergeOptions {
-  /** Platform directories of the host, for the agent-identity read. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** Platform directories of the host, for the agent-identity read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Wall clock for the run. Defaults to `new Date()`. */
   readonly now?: Date;
@@ -320,6 +321,7 @@ export function mergePreferences(
     {
       overwrite: true,
       platformDirsEnv: opts.platformDirsEnv,
+      configPath: opts.configPath,
     },
   );
 
@@ -445,7 +447,8 @@ export function mergePreferences(
   //    their next session start.
   // The digest is a page of the legacy tree; a store-only machine renders
   // it on demand (design D14 item 7).
-  if (!preferencesStoreOnly(vault)) regenerateActiveQuiet(vault, { now });
+  if (!preferencesStoreOnly(vault))
+    regenerateActiveQuiet(vault, { configPath: opts.configPath, now });
 
   return plan;
 }

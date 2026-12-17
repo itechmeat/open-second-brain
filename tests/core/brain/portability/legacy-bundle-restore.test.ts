@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The defect: every bank bundle taken before the trial window entered the
  * export projection failed to restore, and the verb exited 1.
@@ -91,7 +92,7 @@ function seedConfirmed(slug: string, topic = "writing"): void {
       applied_count: 4,
       violated_count: 1,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -104,6 +105,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);
@@ -127,6 +129,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.derived.length).toBe(1);
@@ -144,6 +147,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);
@@ -164,6 +168,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);
@@ -184,6 +189,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);
@@ -204,13 +210,14 @@ describe("what genuinely cannot be reconstructed is still refused", () => {
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const rows = collectExportRows(src).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual([]);
@@ -224,6 +231,7 @@ describe("what genuinely cannot be reconstructed is still refused", () => {
   test("a structurally malformed row still fails as malformed, not as a missing window", () => {
     const result = restorePreferences(dest, [{ id: "pref-x", topic: "t" }], {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(result.failed.length).toBe(1);
     expect(result.failed[0]!.reason).toBe(PREFERENCE_RESTORE_FAILURE.malformedRow);
@@ -246,7 +254,7 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         evidenced_by: ["[[sig-2026-05-01-local]]"],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     seedConfirmed("imported-rule", "Api-Key");
     const rows = collectExportRows(src);
@@ -254,6 +262,7 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-imported-rule"]);
@@ -277,6 +286,7 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored.length).toBe(2);
@@ -297,12 +307,13 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         evidenced_by: ["[[sig-2026-05-01-local]]"],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     seedConfirmed("imported-rule", "writing");
 
     const result = restorePreferences(dest, collectExportRows(src), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-imported-rule"]);
@@ -322,7 +333,7 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         evidenced_by: ["[[sig-2026-05-01-local]]"],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       src,
@@ -335,13 +346,14 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const rows = collectExportRows(src).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual([]);
@@ -368,6 +380,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-alpha-rule"]);
@@ -389,7 +402,11 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
       pinned: true,
     }));
 
-    restorePreferences(dest, rows, { platformDirsEnv: processDirsEnv(), now: () => RESTORE_NOW });
+    restorePreferences(dest, rows, {
+      platformDirsEnv: processDirsEnv(),
+      now: () => RESTORE_NOW,
+      configPath: defaultConfigPath(),
+    });
 
     const written = parsePreference(preferencePath(dest, "alpha-rule"));
     expect(written.confidence).toBe("low");
@@ -408,6 +425,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       now: () => RESTORE_NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.demotedToUnconfirmed).toEqual([]);
@@ -431,7 +449,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const rows = collectExportRows(src).map((row) => ({
       ...row,
@@ -442,6 +460,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
     const result = restorePreferences(dest, rows, {
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.restored).toEqual(["pref-trial-rule"]);
@@ -466,12 +485,13 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const result = restorePreferences(dest, collectExportRows(src), {
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       now: () => RESTORE_NOW,
+      configPath: defaultConfigPath(),
     });
     expect(result.demotedToUnconfirmed).toEqual([]);
     expect(parsePreference(preferencePath(dest, "trial-rule")).unconfirmed_until).toBe(

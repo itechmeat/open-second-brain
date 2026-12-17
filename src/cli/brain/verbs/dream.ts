@@ -290,7 +290,7 @@ async function brainDream(argv: string[]): Promise<number> {
   const verbContext = brainVerbContext(flags, { vault: "optional" });
   const { config, vault } = verbContext;
   const vaultFor = (what: string): string => requireBrainVaultFor(verbContext, what);
-  const configOpt = config !== undefined ? { configPath: config } : {};
+  const configOpt = { configPath: config };
 
   const agentFlag = flags["agent"];
   let agent: string;
@@ -345,7 +345,7 @@ async function brainDream(argv: string[]): Promise<number> {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
         healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).healEnrichment,
         safeguard: guard(),
-        ...(config !== undefined ? { configPath: config } : {}),
+        configPath: config,
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
       });
     } catch (exc) {
@@ -509,7 +509,7 @@ async function brainDream(argv: string[]): Promise<number> {
 
     if (action === "discard") {
       const runId = positional[1]!;
-      const removed = discardDreamBundle(vaultFor(`dream ${action}`), runId, configOpt);
+      const removed = discardDreamBundle(vaultFor(`dream ${action}`), config, runId);
       if (asJson) okJson({ run_id: runId, removed });
       else ok(removed ? `discarded ${runId}` : `no staged bundle named ${runId}`);
       return 0;
@@ -575,6 +575,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const preview = dream(
         vault,
         {
+          configPath: defaultConfigPath(),
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
           dryRun: true,
@@ -635,7 +636,7 @@ async function brainDream(argv: string[]): Promise<number> {
     platformDirsEnv: processDirsEnv(),
     boardHost: BOARD_HOST,
     o2bCommand,
-    ...(config !== undefined ? { configPath: config } : {}),
+    configPath: config,
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
   };
@@ -671,7 +672,7 @@ async function brainDream(argv: string[]): Promise<number> {
       recordDreamOutcome(vault, {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
-        ...(config !== undefined ? { configPath: config } : {}),
+        configPath: config,
         startedAt,
         result,
         by: "cli",
@@ -690,7 +691,7 @@ async function brainDream(argv: string[]): Promise<number> {
           safeguard: guard(),
           ...(sink !== undefined ? { onProgress: sink } : {}),
           ...(gates !== null ? { gates } : {}),
-          ...(config !== undefined ? { configPath: config } : {}),
+          configPath: config,
         },
         dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       );

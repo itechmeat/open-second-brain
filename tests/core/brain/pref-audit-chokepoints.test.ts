@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Audit capture at the mutation chokepoints (Brain lifecycle suite,
  * Feature 1, Task 2). `writePreferenceTxn`, `moveToRetired`, and
@@ -59,7 +60,7 @@ describe("writePreferenceTxn audit sink", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false },
+      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
       undefined,
       audit("dream", "promoted from cluster"),
     );
@@ -77,7 +78,7 @@ describe("writePreferenceTxn audit sink", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false },
+      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
       undefined,
       audit(),
     );
@@ -88,7 +89,7 @@ describe("writePreferenceTxn audit sink", () => {
         confirmed_at: "2026-05-29T12:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: true },
+      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
       undefined,
       audit(),
     );
@@ -104,7 +105,7 @@ describe("writePreferenceTxn audit sink", () => {
         confirmed_at: "2026-05-29T12:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false },
+      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
       undefined,
       audit(),
     );
@@ -117,7 +118,7 @@ describe("writePreferenceTxn audit sink", () => {
         applied_count: 5,
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: true },
+      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
       undefined,
       audit(),
     );
@@ -129,6 +130,7 @@ describe("writePreferenceTxn audit sink", () => {
     writePreferenceTxn(vault, baseInput(), [], {
       platformDirsEnv: processDirsEnv(),
       overwrite: false,
+      configPath: defaultConfigPath(),
     });
     const { records } = readPrefAudit(vault, "pref-foo");
     expect(records).toHaveLength(0);
@@ -144,7 +146,7 @@ describe("moveToRetired audit sink", () => {
         confirmed_at: "2026-05-29T12:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false },
+      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
       undefined,
       audit(),
     );
@@ -174,7 +176,7 @@ describe("mergePreferences audit", () => {
           evidenced_by: [`[[sig-2026-05-29-${slug}]]`],
         }),
         [],
-        { platformDirsEnv: processDirsEnv(), overwrite: false },
+        { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
         undefined,
         audit(),
       );
@@ -183,6 +185,7 @@ describe("mergePreferences audit", () => {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-31T09:00:00Z"),
       agentName: "operator",
+      configPath: defaultConfigPath(),
     });
     const keep = readPrefAudit(vault, "pref-keep");
     const drop = readPrefAudit(vault, "pref-drop");

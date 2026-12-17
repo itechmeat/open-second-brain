@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,7 +51,10 @@ function basePref(
 
 describe("preference memory semantics frontmatter", () => {
   test("writePreference omits semantics metadata unless supplied", () => {
-    const res = writePreference(vault, basePref("legacy"), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(vault, basePref("legacy"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const text = readFileSync(res.path, "utf8");
 
     expect(text).not.toContain("memory_layer:");
@@ -68,7 +72,7 @@ describe("preference memory semantics frontmatter", () => {
         depends_on: ["[[pref-base]]"],
         refines: ["[[pref-draft]]"],
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const text = readFileSync(res.path, "utf8");
 
@@ -88,7 +92,7 @@ describe("preference memory semantics frontmatter", () => {
         refines: ["[[pref-draft]]"],
         contradicts: ["[[pref-old]]"],
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const parsed = parsePreference(res.path);
@@ -137,7 +141,7 @@ describe("preference memory semantics frontmatter", () => {
         basePref("bad-branch", {
           memory_branch: "../research",
         } as Partial<WritePreferenceInput>),
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       ),
     ).toThrow("memory_branch");
   });
@@ -150,7 +154,7 @@ describe("preference memory semantics frontmatter", () => {
         memory_branch: "experiment",
         depends_on: ["[[pref-base]]"],
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const retired = moveToRetired(vault, res.path, BRAIN_RETIRED_REASON.userRejected, {

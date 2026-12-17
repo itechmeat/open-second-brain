@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The rollup ladder's model step is queued (design D7, spec "The rollup
  * ladder's model step is queued", "The queue needs the brain store",
@@ -69,7 +70,7 @@ function seed(slug: string): void {
       last_evidence_at: "2026-11-10T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

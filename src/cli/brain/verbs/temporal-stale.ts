@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../../core/brain/temporal/stale-watch.ts";
 import { loadTemporalConfigSafe } from "../../../core/brain/policy.ts";
@@ -17,7 +18,7 @@ export async function cmdBrainStale(argv: string[]): Promise<number> {
   });
   const { vault } = brainVerbContext(flags);
 
-  const cfg = loadTemporalConfigSafe(vault);
+  const cfg = loadTemporalConfigSafe(vault, defaultConfigPath());
   const index = buildTimelineIndex(vault, {});
   const report = findStaleEntries(index, vault, cfg);
 

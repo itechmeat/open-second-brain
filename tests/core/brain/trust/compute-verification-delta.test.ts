@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -66,7 +67,7 @@ describe("computeVerificationDelta", () => {
         last_evidence_at: "2026-05-22T00:00:00Z",
         confidence: "high",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-test-rule"] }));
@@ -94,7 +95,7 @@ describe("computeVerificationDelta", () => {
         last_evidence_at: null,
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-no-evidence"] }));
@@ -126,7 +127,7 @@ describe("computeVerificationDelta", () => {
         last_evidence_at: "2026-05-22T00:00:00Z",
         confidence: "high",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       vault,
@@ -144,7 +145,7 @@ describe("computeVerificationDelta", () => {
         last_evidence_at: null,
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const r = computeVerificationDelta(
@@ -172,7 +173,7 @@ describe("computeVerificationDelta - regression + path contract", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-z]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-claim-mismatch"] }));
     expect(r.summary.drift).toBe(1);
@@ -195,7 +196,7 @@ describe("computeVerificationDelta - regression + path contract", () => {
         applied_count: 1,
         last_evidence_at: "2026-05-22T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const r = computeVerificationDelta(vault, emptyDream({ confirmed: ["pref-path-shape"] }));
     const path = r.entries[0]?.path ?? "";

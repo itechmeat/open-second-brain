@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The schema apply on a switched vault whose legacy `Brain/` tree was
  * removed writes its settings records as the agent the entry resolves:
@@ -33,7 +34,7 @@ afterEach(() => {
 
 function switchedBench(prefix: string): MigrationBench {
   const b = makeMigrationBench(prefix);
-  expect(runMigration(b.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(b.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(b.vault, { force: true }).removed).toBe(true);
   savedAgent = process.env["VAULT_AGENT_NAME"];
   process.env["VAULT_AGENT_NAME"] = AGENT;

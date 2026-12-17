@@ -344,15 +344,19 @@ describe("doctor on a machine whose fail-open writes did not land", () => {
     appendLogEvent(env.vault, note("lost"), { failOpen: true });
     // The doctor reads a vault with a legacy tree; the counter is device-local.
     mkdirSync(join(env.vault, "Brain"), { recursive: true });
-    const report = runDoctor(env.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(TS),
-    });
+    const report = runDoctor(
+      env.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(TS),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_WRITE_FAIL_OPEN_CODE);
     expect(finding?.message).toContain("fail-open brain store write(s)");
     expect(finding?.message).toContain("o2b store init");

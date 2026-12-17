@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The owner's order of the projects (change pulse-project-order, design
  * D1 and D2; spec `pulse-board` "The owner's order of the projects is a
@@ -67,7 +68,7 @@ const callerOf = (project: string | "outside") =>
 function raise(project: string, summary: string): void {
   const answer = withDeviceId(DEVICE, () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: callerOf(project) },
+      { view: PULSE_VIEW_OPERATIONS, caller: callerOf(project), configPath: defaultConfigPath() },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
@@ -95,6 +96,7 @@ const settingsCtx = (authority: "human" | "agent") => ({
   authority,
   agent: "owner",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 const namesOf = (
@@ -202,6 +204,7 @@ describe("every reader follows the order", () => {
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     const snapshot = refreshed();
     expect(snapshot.project_order).toEqual([ids["gamma"]!, "outside", ids["alpha"]!]);
@@ -216,7 +219,10 @@ describe("every reader follows the order", () => {
     expect(web.groups.map((x) => x.name)).toEqual(["gamma", "Outside projects", "alpha", "beta"]);
 
     const read = withDeviceId(DEVICE, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: callerOf("alpha") }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: callerOf("alpha"), configPath: defaultConfigPath() },
+        { scope: "all" },
+      ),
     );
     expect(read.status).toBe("ok");
     if (read.status === "ok" && "groups" in read) {
@@ -237,6 +243,7 @@ describe("every reader follows the order", () => {
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     const snapshot = refreshed();
     const headings = renderPulsePage(snapshot)
@@ -256,6 +263,7 @@ describe("every reader follows the order", () => {
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     expect(written).toEqual({ kind: "saved", order: [ids["beta"]!] });
     raise("delta", "first of delta");
@@ -271,7 +279,12 @@ describe("every reader follows the order", () => {
   test("a list that keeps no known id writes nothing", () => {
     threeProjects();
     expect(
-      orderAs(["unknown-id"], { vault: null, agent: "owner", forgetDreamOwnerCheck: () => {} }),
+      orderAs(["unknown-id"], {
+        vault: null,
+        agent: "owner",
+        forgetDreamOwnerCheck: () => {},
+        configPath: defaultConfigPath(),
+      }),
     ).toEqual({
       kind: "empty",
     });
@@ -285,6 +298,7 @@ describe("every reader follows the order", () => {
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     const written = refreshed();
     expect(written.project_order).toEqual(["outside", ids["gamma"]!]);
@@ -311,6 +325,7 @@ describe("every reader follows the order", () => {
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     const records = readStreamRecords(store.root, "shared", { stream: "settings" }).records;
     // 2.3.0 knows no rule for the key: it keeps the value as it is and rejects nothing.
@@ -377,6 +392,7 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     expect(written.kind).toBe("incomplete");
     expect(readStreamRecords(store.root, "shared", { stream: "settings" }).records).toEqual([]);
@@ -390,6 +406,7 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
         vault: null,
         agent: "owner",
         forgetDreamOwnerCheck: () => {},
+        configPath: defaultConfigPath(),
       });
       expect(written.kind).toBe("other-store");
       for (const root of [store.root, other.root]) {
@@ -416,6 +433,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     expect(written).toEqual({ kind: "saved", order: ["old:notes", "outside", ids["alpha"]!] });
     const snapshot = refreshed();
@@ -438,6 +456,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     raise("notes", "first write of the notes project");
     expect(namesOf(refreshed().groups)).toEqual([
@@ -456,11 +475,16 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
       vault: null,
       agent: "owner",
       forgetDreamOwnerCheck: () => {},
+      configPath: defaultConfigPath(),
     });
     // A write of project alpha from the folder whose 2.2.0 key is notes adopts the group into alpha.
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { view: PULSE_VIEW_OPERATIONS, caller: { ...callerOf("alpha"), folderKey: "notes" } },
+        {
+          view: PULSE_VIEW_OPERATIONS,
+          caller: { ...callerOf("alpha"), folderKey: "notes" },
+          configPath: defaultConfigPath(),
+        },
         withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "adopts notes" }] }),
       ),
     );

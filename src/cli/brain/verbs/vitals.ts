@@ -35,11 +35,11 @@ export async function cmdBrainVitals(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const { vault } = brainVerbContext(flags);
+  const { vault, config } = brainVerbContext(flags);
 
   try {
     const report = computeVaultVitals(vault, {
-      semanticHealth: computeSemanticHealth,
+      semanticHealth: (target) => computeSemanticHealth(target, config),
       ...(orphanThreshold !== undefined ? { orphanThreshold } : {}),
     });
 

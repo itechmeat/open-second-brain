@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The schema report's log event-kind usage on a switched vault with no
  * `Brain/` tree. The log is `log-event` records of the store there; the
@@ -55,7 +56,7 @@ test("log event kinds are counted from the store on a vault with no Brain/", () 
   }
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
-  const report = buildSchemaReport(env.vault, SCHEMA_REPORT_READS);
+  const report = buildSchemaReport(env.vault, SCHEMA_REPORT_READS, defaultConfigPath());
   expect(report.usage.log_event_kinds).toContainEqual({ token: "note", count: 2 });
   expect(report.findings.filter((f) => f.kind === "unreadable-artifact")).toEqual([]);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
@@ -77,9 +78,11 @@ test("a caller below local reach is not counted the private partition's log even
     },
     { storePrivate: true },
   );
-  const local = buildSchemaReport(env.vault, SCHEMA_REPORT_READS).usage.log_event_kinds;
+  const local = buildSchemaReport(env.vault, SCHEMA_REPORT_READS, defaultConfigPath()).usage
+    .log_event_kinds;
   expect(local).toContainEqual({ token: "pin", count: 1 });
-  const remote = withPrivateWithheld(true, () => buildSchemaReport(env!.vault, SCHEMA_REPORT_READS))
-    .usage.log_event_kinds;
+  const remote = withPrivateWithheld(true, () =>
+    buildSchemaReport(env!.vault, SCHEMA_REPORT_READS, defaultConfigPath()),
+  ).usage.log_event_kinds;
   expect(remote).toEqual([{ token: "note", count: 1 }]);
 });

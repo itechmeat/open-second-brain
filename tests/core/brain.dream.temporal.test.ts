@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Temporal extraction wired into dream promotion (Brain lifecycle
  * suite, Feature 5). When a promoted cluster's source signal carries a
@@ -60,7 +61,11 @@ describe("dream temporal extraction on promotion", () => {
     seed("temporal-topic", "t2", "2026-05-21", "Rule expires P30D");
     seed("temporal-topic", "t3", "2026-05-22", "Rule expires P30D");
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.new_unconfirmed).toContain("pref-temporal-topic");
 
     const pref = parsePreference(preferencePath(vault, "temporal-topic"));
@@ -73,7 +78,7 @@ describe("dream temporal extraction on promotion", () => {
     seed("plain-topic", "p2", "2026-05-21", "Prefer the plain approach");
     seed("plain-topic", "p3", "2026-05-22", "Prefer the plain approach");
 
-    dream(vault, { platformDirsEnv: processDirsEnv(), now });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now, configPath: defaultConfigPath() });
     const pref = parsePreference(preferencePath(vault, "plain-topic"));
     expect(pref.valid_from).toBeUndefined();
     expect(pref.valid_until).toBeUndefined();

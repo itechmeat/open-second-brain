@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Administration: label vocabulary, frontmatter tier guard, secret custody, and the quiet-window maintenance lane.
  *
@@ -191,7 +192,7 @@ async function toolBrainMaintenance(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   // Same per-task deadlines as the CLI lane (t_06784b8d): one fresh
   // cooperative safeguard per task, budget resolved per-op -> global
@@ -212,7 +213,7 @@ async function toolBrainMaintenance(
     o2bCommand,
     dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
     vault: ctx.vault,
-    ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath ?? defaultConfigPath(),
     searchConfig,
     protectToOwner: searchConfig.ownerProtection,
     platformDirsEnv: searchConfig.platformDirsEnv,
@@ -243,18 +244,21 @@ async function toolBrainMaintenance(
     );
   }
   const retryTasks = requestedRetries as LaneTaskId[];
-  const result = await runMaintenance(ctx.vault, {
-    now,
-    holder: `${agent}@${process.pid}`,
-    force: args["force"] === true,
-    busy,
-    ...(retryTasks.length > 0 ? { retryTasks } : {}),
-    ...(window !== undefined ? { window } : {}),
+  const result = await runMaintenance(
+    ctx.vault,
+    {
+      now,
+      holder: `${agent}@${process.pid}`,
+      force: args["force"] === true,
+      busy,
+      ...(retryTasks.length > 0 ? { retryTasks } : {}),
+      ...(window !== undefined ? { window } : {}),
+      tasks: lane.tasks,
+    },
     // The server's own config file, so the capacity gate measures the
     // store a search_db_path in it names.
-    ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-    tasks: lane.tasks,
-  });
+    ctx.configPath ?? defaultConfigPath(),
+  );
   // The run-level spend block, the CLI JSON payload's shape.
   const spend = lane.reindex.spendBlock(result.tasks);
   // The relink pass's report: the preview on the default arm, the changes

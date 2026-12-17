@@ -71,7 +71,11 @@ const REQUIRED_DIRS: ReadonlyArray<{
   { rel: BRAIN_LOG_REL, pathKey: "log" },
 ];
 
-export function runBrainWatchdog(vault: string, opts: WatchdogOptions = {}): BrainWatchdogResult {
+export function runBrainWatchdog(
+  vault: string,
+  configPath: string,
+  opts: WatchdogOptions = {},
+): BrainWatchdogResult {
   const now = opts.now ?? new Date();
   const checks: ProbeCheck[] = [];
   const remediationPlan: WatchdogRemediation[] = [];
@@ -85,15 +89,15 @@ export function runBrainWatchdog(vault: string, opts: WatchdogOptions = {}): Bra
   // settings are store records and its memory folders are store folds.
   // Probing (or "remediating") the tree there would report a false
   // critical and recreate a legacy folder the store-only detection reads.
-  if (brainSettingsFromStore(vault)) {
+  if (brainSettingsFromStore(vault, configPath)) {
     checks.push({
       name: "brain-config",
       status: "ok",
       message: "the brain settings and memory live in the brain store",
     });
   } else {
-    const configPath = brainConfigPath(vault);
-    const configKind = pathKind(configPath);
+    const vaultConfigPath = brainConfigPath(vault);
+    const configKind = pathKind(vaultConfigPath);
     if (configKind === "file") {
       checks.push({
         name: "brain-config",

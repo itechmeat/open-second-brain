@@ -75,11 +75,15 @@ export function claimEventsReport(
     readonly limit: number;
   },
   ledgers: ContextPackLedgerReads,
+  configPath: string,
 ): Record<string, unknown> {
   requireContextPackLedgerReads(ledgers);
   const entityFilter =
     query.entity !== undefined && query.entity.trim() !== "" ? query.entity : undefined;
-  const view = everyArtifactRefView(gatedOwnerScopeView(vault, agentName), reachView(vault, reach));
+  const view = everyArtifactRefView(
+    gatedOwnerScopeView(vault, agentName, configPath),
+    reachView(vault, reach),
+  );
   const matched = matchClaimEvents(readClaimEvents(vault).events, {
     ...(entityFilter !== undefined ? { entity: entityFilter } : {}),
     sinceMs: query.sinceMs,

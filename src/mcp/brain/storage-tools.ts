@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_storage`: the storage report as a tool. The report itself - one
  * measured-or-refused answer shared with `o2b brain storage` - is built by
@@ -15,11 +16,10 @@ async function toolBrainStorage(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const format = coerceFormat(args);
-  const report = buildStorageReport({
-    vault: ctx.vault,
-    reach: contextReach(ctx),
-    ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-  });
+  const report = buildStorageReport(
+    { vault: ctx.vault, reach: contextReach(ctx) },
+    ctx.configPath ?? defaultConfigPath(),
+  );
   return { format, ...report };
 }
 

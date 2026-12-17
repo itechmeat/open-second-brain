@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Census: the brain store's reserved vault folder (`STORE_VAULT_DIR`,
  * `.open-second-brain-store/`) is hidden from every note tool, walker,
@@ -74,13 +75,15 @@ describe("nothing the product walks enters the store folder", () => {
   });
 
   test("the search scope, with the defaults and with an operator's own ignore list", () => {
-    expect(leaks(walkVaultScopePaths(vault, resolveVaultScope(vault)))).toEqual([]);
+    expect(
+      leaks(walkVaultScopePaths(vault, resolveVaultScope(vault, defaultConfigPath()))),
+    ).toEqual([]);
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(
       join(vault, "Brain", "_brain.yaml"),
       "schema_version: 1\nvault:\n  ignore_paths:\n    - Private\n",
     );
-    const scope = resolveVaultScope(vault);
+    const scope = resolveVaultScope(vault, defaultConfigPath());
     expect(scope.ignorePaths).toContain(STORE_VAULT_DIR);
     expect(matchRules(`${STORE_VAULT_DIR}/shared/x.md`, scope.rules.ignore).matched).toBe(true);
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain diarize <entity>` (t_28ba3fc4): assemble a subject profile
  * for one registry entity - the document set, a deterministic
@@ -39,7 +40,11 @@ export async function cmdBrainDiarize(argv: string[]): Promise<number> {
       // artifact ids, and this verb reads the same tree.
       {
         now: new Date(),
-        ownerScope: gatedOwnerScopeView(vault, resolveBrainAgent(flags, config)).scope,
+        ownerScope: gatedOwnerScopeView(
+          vault,
+          resolveBrainAgent(flags, config),
+          defaultConfigPath(),
+        ).scope,
       },
     );
     if (flags["json"] === true) {

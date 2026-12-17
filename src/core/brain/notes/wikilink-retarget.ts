@@ -350,6 +350,7 @@ function markdownFilesUnder(vault: string, dir: string, rules: VaultScopeRules):
  */
 export function retargetWikilinks(
   vault: string,
+  configPath: string,
   retargets: ReadonlyArray<WikilinkRetarget>,
   opts: RetargetWikilinksOptions = {},
 ): WikilinkRetargetReport {
@@ -374,10 +375,10 @@ export function retargetWikilinks(
   // rewritten instead, each as the fields the rewrite changes.
   // A counting pass reads the same side the applying pass writes, so its
   // blast radius matches; only the writes are gated on `apply`.
-  const storeOnly = preferencesStoreOnly(vault);
+  const storeOnly = preferencesStoreOnly(vault, configPath);
   if (!existsSync(abs) && !storeOnly) return empty;
 
-  const rules = resolveVaultScope(vault).rules;
+  const rules = resolveVaultScope(vault, configPath).rules;
   const neverRewrite = opts.neverRewrite ?? [];
   const readable = opts.readable;
   const ordered = [...retargets].toSorted((a, b) => b.from.length - a.from.length);
@@ -484,6 +485,7 @@ export function retargetWikilinks(
  */
 export function basenameCollides(
   vault: string,
+  configPath: string,
   basename: string,
   excludeRel: string,
   opts: Pick<RetargetWikilinksOptions, "root"> = {},
@@ -491,7 +493,7 @@ export function basenameCollides(
   const root = opts.root === undefined ? BRAIN_ROOT_REL : opts.root;
   const abs = root === "" ? vault : join(vault, root);
   if (!existsSync(abs)) return false;
-  const rules = resolveVaultScope(vault).rules;
+  const rules = resolveVaultScope(vault, configPath).rules;
   for (const file of markdownFilesUnder(vault, abs, rules)) {
     if (file.rel === excludeRel) continue;
     const name = file.rel.split("/").at(-1) ?? "";

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A run whose maps with one entry per legacy item or store record moved
  * to its scratch file (change migration-memory-peak: the journal, the
@@ -144,7 +145,11 @@ test("a spilled run killed half way resumes once, and the scratch it left is rem
   // The killed run's scratch file is still there.
   expect(scratchLeft(b).some((name) => name.endsWith(".sqlite"))).toBe(true);
 
-  const result = runMigration(b.vault, { ...SPILLED, resume: true });
+  const result = runMigration(b.vault, {
+    ...SPILLED,
+    resume: true,
+    configPath: defaultConfigPath(),
+  });
   expect(result.ok).toBe(true);
   expect(result.gaps).toEqual([]);
   expect(imported(b).map(([key]) => key)).toEqual(keys);
@@ -162,7 +167,7 @@ test("a resumed run that keeps its maps in memory still removes the scratch a ki
   resetFreezeMarkerCache();
   expect(scratchLeft(b).some((name) => name.endsWith(".sqlite"))).toBe(true);
   // The default threshold: the small vault's maps never move to disk.
-  const result = runMigration(b.vault, { ...FAST, resume: true });
+  const result = runMigration(b.vault, { ...FAST, resume: true, configPath: defaultConfigPath() });
   expect(result.ok).toBe(true);
   expect(scratchLeft(b)).toEqual([]);
 });

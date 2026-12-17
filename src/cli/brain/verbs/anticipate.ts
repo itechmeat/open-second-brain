@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain anticipate` - inspect or refresh the anticipatory
  * context cache (continuity-hygiene-freshness suite).
@@ -35,7 +36,7 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   let ttlSeconds: number | undefined;
   let maxTokens: number | undefined;
   try {
-    const anticipatory = loadBrainConfig(vault).anticipatory;
+    const anticipatory = loadBrainConfig(vault, defaultConfigPath()).anticipatory;
     ttlSeconds = anticipatory?.ttl_seconds;
     maxTokens = anticipatory?.max_tokens;
   } catch {
@@ -44,15 +45,19 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   const now = new Date();
   if (flags["refresh"]) {
     const signal = flags["signal"] as string | undefined;
-    refreshAnticipatoryCache(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      sessionId,
-      ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
-      now,
-      ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
-      ...(maxTokens !== undefined ? { maxTokens } : {}),
-    });
+    refreshAnticipatoryCache(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        sessionId,
+        ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
+        now,
+        ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+        ...(maxTokens !== undefined ? { maxTokens } : {}),
+      },
+      defaultConfigPath(),
+    );
   }
   // The live-bundle fallback builds a context pack, which reads the
   // guardrail block and raises on a `_brain.yaml` the operator wrote and
@@ -61,14 +66,18 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   // on the same path already reports `<verb> failed: <cause>`.
   let result;
   try {
-    result = readAnticipatoryContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      sessionId,
-      now,
-      ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
-      ...(maxTokens !== undefined ? { maxTokens } : {}),
-    });
+    result = readAnticipatoryContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        sessionId,
+        now,
+        ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+        ...(maxTokens !== undefined ? { maxTokens } : {}),
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return fail(`anticipate failed: ${(exc as Error).message ?? exc}`);
   }

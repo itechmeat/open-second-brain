@@ -848,9 +848,18 @@ function collectCandidates(
 export function packContext(
   vault: string,
   opts: ContextPackOptions & { readonly stamp: PackStampOptions },
+  configPath: string,
 ): ContextPackReport & { readonly stamp: ContextPackStamp };
-export function packContext(vault: string, opts: ContextPackOptions): ContextPackReport;
-export function packContext(vault: string, opts: ContextPackOptions): ContextPackReport {
+export function packContext(
+  vault: string,
+  opts: ContextPackOptions,
+  configPath: string,
+): ContextPackReport;
+export function packContext(
+  vault: string,
+  opts: ContextPackOptions,
+  configPath: string,
+): ContextPackReport {
   const startedAtMs = Date.now();
   const semanticRelevance = semanticRelevanceFor(opts);
   if (!Number.isFinite(opts.maxTokens) || opts.maxTokens <= 0) {
@@ -887,13 +896,13 @@ export function packContext(vault: string, opts: ContextPackOptions): ContextPac
   // Opt-in language-agnostic prompt-injection containment (Unit 1).
   // Default off, so the surfaced bodies are byte-identical to the legacy
   // blocklist guard unless the vault enables the flag.
-  const delimitUntrusted = loadGuardrailsConfigSafe(vault).untrusted_source_delimiting;
+  const delimitUntrusted = loadGuardrailsConfigSafe(vault, configPath).untrusted_source_delimiting;
   // Belief lifecycle suite (A4, t_d9365884): prefer supersedes-chain tips.
   // A superseded ancestor is dropped in favour of its live tip so a chain
   // of replacements injects only the current belief; `includeHistorical`
   // keeps the whole chain (explicit flag, never inferred). A vault with no
   // supersession chains passes through byte-identically.
-  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope);
+  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath);
   const collected = collectCandidates(vault, delimitUntrusted, ownerScope);
   // Serve-with-correction coupling (truth-correctable-time-aware,
   // contract item 3): a candidate the chain-tip preference would keep -

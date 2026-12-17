@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The slug a rule derived from a topic files under meets the rule an older
  * release filed under the Latin-only slug, wherever the rule lives: a page
@@ -44,7 +45,7 @@ function storeOldRule(vault: string | null, topic = TOPIC) {
       confirmed_at: "2026-11-02T00:00:00Z",
       evidenced_by: ["[[sig-x]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

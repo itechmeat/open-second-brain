@@ -83,18 +83,22 @@ describe("emitGatedTelemetry", () => {
 describe("no-consumer regression: gated surfaces stay silent with gates off", () => {
   test("packContext without receipt/telemetry options writes nothing to continuity", () => {
     writePref("alpha", "Always alpha");
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 500,
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 500,
+      },
+      defaultConfigPath(),
+    );
     expect(report.items.length).toBe(1);
     expect(existsSync(continuityDir())).toBe(false);
   });
 
   test("buildPreCompressPack without receipt/telemetry options writes nothing to continuity", () => {
     writePref("beta", "Always beta");
-    const pack = buildPreCompressPack(vault, { topK: 3 });
+    const pack = buildPreCompressPack(vault, { topK: 3 }, defaultConfigPath());
     expect(pack.items.length).toBeGreaterThanOrEqual(0);
     expect(existsSync(continuityDir())).toBe(false);
   });
@@ -120,13 +124,17 @@ describe("fail-open: a broken continuity store never fails the primary operation
   test("packContext with telemetry requested still returns a pack, without telemetryId", () => {
     writePref("gamma", "Always gamma");
     blockContinuityWrites();
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 500,
-      telemetry: { host: "test", channel: RECALL_CHANNEL.cli },
-      receipt: { host: "test", trigger: "context_pack" },
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 500,
+        telemetry: { host: "test", channel: RECALL_CHANNEL.cli },
+        receipt: { host: "test", trigger: "context_pack" },
+      },
+      defaultConfigPath(),
+    );
     expect(report.items.length).toBe(1);
     expect(report.telemetryId).toBeUndefined();
     expect(report.receiptId).toBeUndefined();
@@ -135,10 +143,14 @@ describe("fail-open: a broken continuity store never fails the primary operation
   test("buildPreCompressPack with telemetry requested still returns a pack", () => {
     writePref("delta", "Always delta");
     blockContinuityWrites();
-    const pack = buildPreCompressPack(vault, {
-      topK: 3,
-      telemetry: { host: "test", channel: RECALL_CHANNEL.cli },
-    });
+    const pack = buildPreCompressPack(
+      vault,
+      {
+        topK: 3,
+        telemetry: { host: "test", channel: RECALL_CHANNEL.cli },
+      },
+      defaultConfigPath(),
+    );
     expect(pack.text.length).toBeGreaterThanOrEqual(0);
     expect(pack.telemetryId).toBeUndefined();
   });

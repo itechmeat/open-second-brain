@@ -39,7 +39,7 @@ import {
 } from "./errors.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
-import { readBrainSettingsFromStore } from "./settings-source.ts";
+import { readBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { BRAIN_STORAGE_DEFAULTS, resolveStorage } from "./blocks/storage.ts";
 import { BRAIN_MOST_APPLIED_DEFAULTS, resolveMostApplied } from "./blocks/active.ts";
@@ -71,26 +71,31 @@ export interface LoadBrainConfigResult {
  *
  * Unknown top-level keys are reported as warnings, not errors.
  */
-export function loadBrainConfig(vault: string | null): BrainConfig {
-  return loadBrainConfigDetailed(vault).config;
+export function loadBrainConfig(vault: string | null, configPath: string): BrainConfig {
+  return loadBrainConfigDetailed(vault, configPath).config;
 }
 
 /**
  * Whether the settings of `vault` come from the store rather than its
  * `_brain.yaml`: with no vault, or on a store-only machine.
  */
-export function brainSettingsFromStore(vault: string | null, configPath?: string): boolean {
+export function brainSettingsFromStore(vault: string | null, configPath: string): boolean {
+  const resolvedConfigPath = requireConfigPath(configPath, "brainSettingsFromStore");
   if (vault === null || vault.trim() === "") return true;
-  return isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) });
+  return isStoreOnly({ vault, configPath: resolvedConfigPath });
 }
 
 /**
  * Same as {@link loadBrainConfig} but also returns parser warnings (for
  * the future `o2b brain doctor` integration).
  */
-export function loadBrainConfigDetailed(vault: string | null): LoadBrainConfigResult {
-  if (vault === null || brainSettingsFromStore(vault)) {
-    const read = readBrainSettingsFromStore();
+export function loadBrainConfigDetailed(
+  vault: string | null,
+  configPath: string,
+): LoadBrainConfigResult {
+  const resolvedConfigPath = requireConfigPath(configPath, "loadBrainConfigDetailed");
+  if (vault === null || brainSettingsFromStore(vault, resolvedConfigPath)) {
+    const read = readBrainSettingsFromStore({ configPath: resolvedConfigPath });
     return { config: read.config, warnings: read.warnings, path: read.source };
   }
   const path = brainConfigPath(vault);
@@ -137,8 +142,9 @@ export function loadBrainConfigDetailed(vault: string | null): LoadBrainConfigRe
  * be opened is present, and its contents are not the defaults. Settings
  * read from the store are always present (see the module docblock).
  */
-export function brainConfigExists(vault: string | null): boolean {
-  if (vault === null || brainSettingsFromStore(vault)) return true;
+export function brainConfigExists(vault: string | null, configPath: string): boolean {
+  const resolvedConfigPath = requireConfigPath(configPath, "brainConfigExists");
+  if (vault === null || brainSettingsFromStore(vault, resolvedConfigPath)) return true;
   return existsSync(brainConfigPath(vault));
 }
 
@@ -164,10 +170,10 @@ export function brainConfigExists(vault: string | null): boolean {
 function makeAbsentTolerantLoader<T>(
   resolveFn: (config: BrainConfig) => T,
   fallback: T,
-): (vault: string | null) => T {
-  return (vault: string | null): T => {
-    if (!brainConfigExists(vault)) return fallback;
-    return resolveFn(loadBrainConfig(vault));
+): (vault: string | null, configPath: string) => T {
+  return (vault: string | null, configPath: string): T => {
+    if (!brainConfigExists(vault, configPath)) return fallback;
+    return resolveFn(loadBrainConfig(vault, configPath));
   };
 }
 
@@ -367,10 +373,11 @@ export const loadActiveMostAppliedSafe = makeAbsentTolerantLoader(
  * runtime-notice channel reports it; `loadIntegrityConfigSafe` uses the
  * same distinction to choose its fallback.
  */
-export function brainConfigReadFailure(vault: string | null): string | null {
-  if (!brainConfigExists(vault)) return null;
+export function brainConfigReadFailure(vault: string | null, configPath: string): string | null {
+  const resolvedConfigPath = requireConfigPath(configPath, "brainConfigReadFailure");
+  if (!brainConfigExists(vault, resolvedConfigPath)) return null;
   try {
-    loadBrainConfig(vault);
+    loadBrainConfig(vault, resolvedConfigPath);
     return null;
   } catch (err) {
     return err instanceof Error ? err.message : String(err);
@@ -394,10 +401,14 @@ export function brainConfigReadFailure(vault: string | null): string | null {
  * `DIAGNOSTIC_SIGNALS` - see the notice that raises it. The cause the
  * parser gave IS the actionable part, so it is quoted verbatim.
  */
-export function brainConfigUnreadableReport(vault: string | null): string | null {
-  const failure = brainConfigReadFailure(vault);
+export function brainConfigUnreadableReport(
+  vault: string | null,
+  configPath: string,
+): string | null {
+  const resolvedConfigPath = requireConfigPath(configPath, "brainConfigUnreadableReport");
+  const failure = brainConfigReadFailure(vault, resolvedConfigPath);
   if (failure === null) return null;
-  const fromStore = vault === null || brainSettingsFromStore(vault);
+  const fromStore = vault === null || brainSettingsFromStore(vault, resolvedConfigPath);
   const what = fromStore ? "The brain settings" : "Brain/_brain.yaml";
   // Store-backed settings have no file to fix: the value is corrected
   // through the settings verb, or in the machine config for a device key.
@@ -434,11 +445,17 @@ export function brainConfigUnreadableReport(vault: string | null): string | null
  * what makes that safe - the unreadable config cannot loosen a gate, it
  * can only close one.
  */
-export function loadIntegrityConfigSafe(vault: string | null): ResolvedBrainIntegrityConfig {
+export function loadIntegrityConfigSafe(
+  vault: string | null,
+  configPath: string,
+): ResolvedBrainIntegrityConfig {
+  const resolvedConfigPath = requireConfigPath(configPath, "loadIntegrityConfigSafe");
   try {
-    return resolveIntegrity(loadBrainConfig(vault));
+    return resolveIntegrity(loadBrainConfig(vault, resolvedConfigPath));
   } catch {
-    return brainConfigExists(vault) ? BRAIN_INTEGRITY_STRICT_FALLBACK : BRAIN_INTEGRITY_DEFAULTS;
+    return brainConfigExists(vault, resolvedConfigPath)
+      ? BRAIN_INTEGRITY_STRICT_FALLBACK
+      : BRAIN_INTEGRITY_DEFAULTS;
   }
 }
 

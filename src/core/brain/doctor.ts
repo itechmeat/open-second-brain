@@ -429,14 +429,20 @@ function runDoctorWithoutVault(opts: RunDoctorOptions): RunDoctorResult {
   });
 }
 
-export function runDoctor(vault: string | null, opts: RunDoctorOptions): RunDoctorResult {
+export function runDoctor(
+  vault: string | null,
+  opts: RunDoctorOptions,
+  configPath: string,
+): RunDoctorResult {
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
   // trusts only what this same pass verified and that is unchanged
   // (`verified-prefixes.ts`). Nothing is read from or written to disk.
   return withoutSeenRecording(() =>
-    withVerifiedOnce(() => withMissingVaultEntry(runDoctorPass(vault, opts), vault, opts)),
+    withVerifiedOnce(() =>
+      withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+    ),
   );
 }
 
@@ -473,7 +479,11 @@ function withMissingVaultEntry(
   return Object.freeze({ ...result, warnings: Object.freeze([entry, ...result.warnings]) });
 }
 
-function runDoctorPass(vault: string | null, opts: RunDoctorOptions): RunDoctorResult {
+function runDoctorPass(
+  vault: string | null,
+  opts: RunDoctorOptions,
+  configPath: string,
+): RunDoctorResult {
   if (vault === null) return runDoctorWithoutVault(opts);
   // Probed before `brainDirs`, whose path check would throw on a Brain/
   // it cannot look into: the doctor reports that as its finding.
@@ -507,7 +517,7 @@ function runDoctorPass(vault: string | null, opts: RunDoctorOptions): RunDoctorR
   // the tree is an archive until `--remove-legacy` takes it out, so the
   // pass reads the store, not the tree.
   if (root.kind === "present" && legacyTreeIsArchive(vault, opts.configPath)) {
-    return runArchivedTreePass(vault, opts);
+    return runArchivedTreePass(vault, opts, configPath);
   }
   // A vault with no `Brain/` on a machine whose brain is the store is the
   // normal store-only shape, not a mis-resolved root: the brain is in the
@@ -561,7 +571,7 @@ function runDoctorPass(vault: string | null, opts: RunDoctorOptions): RunDoctorR
     issues: [],
     uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
   };
-  const ctx = resolveContext(vault, opts, findings.uncertain);
+  const ctx = resolveContext(vault, opts, findings.uncertain, configPath);
   for (const check of doctorChecks(opts.installationChecks ?? installationChecks())) {
     if (!check.failSoft) {
       check.run(ctx, findings);
@@ -713,14 +723,18 @@ function archiveVaultChecks(installation: InstallationChecks): ReadonlyArray<Doc
  * made this pass several times slower and larger than the same pass after
  * the removal.
  */
-function runArchivedTreePass(vault: string, opts: RunDoctorOptions): RunDoctorResult {
+function runArchivedTreePass(
+  vault: string,
+  opts: RunDoctorOptions,
+  configPath: string,
+): RunDoctorResult {
   const findings: DoctorFindings = {
     issues: [],
     uncertain: uncertainStream(uncertainAdmission(vault, opts.readable)),
   };
   let config;
   try {
-    config = loadBrainConfigDetailed(vault).config;
+    config = loadBrainConfigDetailed(vault, configPath).config;
   } catch {
     config = undefined;
   }
@@ -876,10 +890,11 @@ function resolveContext(
   vault: string,
   opts: RunDoctorOptions,
   uncertain: DoctorUncertainEntry[],
+  configPath: string,
 ): DoctorCheckContext {
   let config;
   try {
-    config = loadBrainConfigDetailed(vault).config;
+    config = loadBrainConfigDetailed(vault, configPath).config;
   } catch {
     config = undefined;
   }

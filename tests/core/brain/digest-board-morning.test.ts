@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet questions in the morning brief, only under the option
  * `includePrivateBoard` at local reach, and in none of the brief's other
@@ -51,9 +52,13 @@ describe("the morning brief (12.3)", () => {
   test("without includePrivateBoard no board item; with it at local reach the questions", () => {
     const { d, ids } = quietBoard("o2b-morning-board-option-");
     const now = new Date();
-    const without = buildMorningBrief(d.e.vault, { now, topK: 10 });
+    const without = buildMorningBrief(d.e.vault, { now, topK: 10 }, defaultConfigPath());
     expect(holdsBoard(JSON.stringify(without), ids)).toEqual([]);
-    const withBoard = buildMorningBrief(d.e.vault, { now, topK: 10, includePrivateBoard: true });
+    const withBoard = buildMorningBrief(
+      d.e.vault,
+      { now, topK: 10, includePrivateBoard: true },
+      defaultConfigPath(),
+    );
     for (const id of ids) expect(withBoard.text).toContain(`o2b brain board ack ${id}`);
     expect(withBoard.board?.map((q) => q.identity)).toEqual(ids);
   });
@@ -71,10 +76,10 @@ describe("the morning brief (12.3)", () => {
   test("the profile document and idea discovery hold no card title, identity or count", () => {
     const { d, ids } = quietBoard("o2b-morning-board-callers-");
     const now = new Date();
-    const profile = buildProfileDoc(d.e.vault, { now });
+    const profile = buildProfileDoc(d.e.vault, { now }, defaultConfigPath());
     expect(holdsBoard(JSON.stringify(profile), ids)).toEqual([]);
     for (const withholdsPrivate of [false, true]) {
-      const ideas = discoverIdeas(d.e.vault, { now, withholdsPrivate });
+      const ideas = discoverIdeas(d.e.vault, { now, withholdsPrivate }, defaultConfigPath());
       expect(holdsBoard(JSON.stringify(ideas), ids)).toEqual([]);
     }
   });

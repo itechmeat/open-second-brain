@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A signal page's lifecycle state on a legacy machine is its folder: the
  * legacy reader (`read/signals.ts`) and every legacy mover put a consumed
@@ -49,7 +50,7 @@ test("a signal page keeps the state its folder gave it across the migration", ()
   expect(before.get("sig-hand-archived")).toBe("archived");
   expect(before.get("sig-still-active")).toBe("active");
 
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
   const after = stateOf();

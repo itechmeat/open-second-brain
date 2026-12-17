@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Where the search index lives (design D5, task 1.8): in the store's
  * device-local state when a store is in use, one file per vault, and at
@@ -136,6 +137,7 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -147,6 +149,7 @@ describe("resolveSearchConfig", () => {
   test("without a store the config carries none and the index stays in the vault", () => {
     process.env[STORE_ROOT_ENV] = fx.root;
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -163,6 +166,7 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     const known = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -172,6 +176,7 @@ describe("resolveSearchConfig", () => {
     // A sync tool mid-rewrite of store.json.
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -189,6 +194,7 @@ describe("resolveSearchConfig", () => {
     process.env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"];
     process.env["LOCALAPPDATA"] = env["LOCALAPPDATA"];
     const retired = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -201,6 +207,7 @@ describe("resolveSearchConfig", () => {
     writeFileSync(join(moved, "shared", STORE_IDENTITY_FILE), "{");
     process.env[STORE_ROOT_ENV] = moved;
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -218,6 +225,7 @@ describe("resolveSearchConfig", () => {
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     expect(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: fx.vault,
@@ -230,6 +238,7 @@ describe("resolveSearchConfig", () => {
     fx.open(LOCAL_DEVICE); // initialised on this machine: both partitions listed
     expect(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: fx.vault,
@@ -237,6 +246,7 @@ describe("resolveSearchConfig", () => {
     ).toEqual(["shared", "private"]);
     rmSync(join(fx.root, "private", STORE_IDENTITY_FILE));
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,
@@ -250,6 +260,7 @@ describe("resolveSearchConfig", () => {
     writeFileSync(join(fx.root, "shared", STORE_IDENTITY_FILE), "{");
     process.env[STORE_ROOT_ENV] = fx.root;
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: fx.vault,

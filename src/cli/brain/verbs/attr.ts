@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain attr <path> <field>=<value> | --remove <field> | --show`
  * (t_f5633190): per-type attribute fields. The note's own frontmatter
@@ -61,7 +62,7 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
 
     const pack = loadSchemaPack(vault);
     if (remove !== undefined) {
-      const result = removeNoteAttribute(vault, relPath, { field: remove });
+      const result = removeNoteAttribute(vault, relPath, { field: remove }, defaultConfigPath());
       if (asJson) okJson({ ...result });
       else if (result.removed) ok(`attribute removed: ${remove}`);
       else ok(`attribute not present: ${remove}`);
@@ -73,11 +74,16 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
       process.stderr.write(`brain attr: assignment must be <field>=<value>\n${USAGE}\n`);
       return 2;
     }
-    const result = assignNoteAttribute(vault, relPath, {
-      field: assignment!.slice(0, eq),
-      value: assignment!.slice(eq + 1),
-      pack,
-    });
+    const result = assignNoteAttribute(
+      vault,
+      relPath,
+      {
+        field: assignment!.slice(0, eq),
+        value: assignment!.slice(eq + 1),
+        pack,
+      },
+      defaultConfigPath(),
+    );
     if (asJson) okJson({ ...result });
     else {
       ok(`attributes: ${result.attributes.join(", ")}${result.changed ? "" : " (unchanged)"}`);

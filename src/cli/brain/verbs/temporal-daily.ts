@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildDailyBrief } from "../../../core/brain/temporal/daily-brief.ts";
 import { loadTemporalConfigSafe } from "../../../core/brain/policy.ts";
@@ -20,7 +21,7 @@ export async function cmdBrainDaily(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const date = resolveDateArg(flags["date"]);
-  const cfg = loadTemporalConfigSafe(vault);
+  const cfg = loadTemporalConfigSafe(vault, defaultConfigPath());
   const index = buildTimelineIndex(vault, {});
   let brief;
   try {

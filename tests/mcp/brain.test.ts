@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * MCP integration tests for the six Brain tools.
  *
@@ -486,7 +487,7 @@ describe("brain_apply_evidence", () => {
         confirmed_at: null,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
 
@@ -572,7 +573,7 @@ describe("brain_brief view=digest", () => {
         applied_count: 1,
         scope: "process",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const server = makeServer();
     await initialize(server);
@@ -607,7 +608,7 @@ describe("brain_brief view=digest", () => {
         applied_count: 1,
         scope: "process",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const server = makeServer();
     await initialize(server);
@@ -655,7 +656,7 @@ describe("brain_query", () => {
         confirmed_at: null,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
 
@@ -910,7 +911,7 @@ describe("brain_backlinks", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       vault,
@@ -923,7 +924,7 @@ describe("brain_backlinks", () => {
         status: "unconfirmed",
         evidenced_by: ["[[pref-tgt]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const r = (await call(server, "brain_backlinks", { id: "pref-tgt" })) as any;

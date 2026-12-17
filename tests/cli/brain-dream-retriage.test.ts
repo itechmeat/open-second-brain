@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain dream retriage <run-id>` (salience-lifecycle-enrichment,
  * unit 1, t_de8a0b2d).
@@ -87,7 +88,7 @@ beforeEach(() => {
         last_evidence_at: "2026-05-30T00:00:00Z",
         confidence_value: loud ? 0.8 : 0,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
   for (const day of ["2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30"]) {

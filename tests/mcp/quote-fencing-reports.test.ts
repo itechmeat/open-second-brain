@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Report-shaped delivery binding (delivery-trust, lane A).
  *
@@ -140,7 +141,7 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   writePreference(
     vault,
@@ -161,7 +162,7 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   stamp("Brain/preferences/pref-agented.md", "origin_channel: mcp-tool\n");
 
@@ -201,7 +202,7 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   // The scanner walks page BODIES (frontmatter stripped), so the
   // mention rides the body, not the frontmatter principle.
@@ -307,7 +308,7 @@ describe("brain_query preference payload at remote reach", () => {
         confidence: BRAIN_CONFIDENCE.low,
         confidence_value: null,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     stamp("Brain/preferences/pref-reserved.md", `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n`);
     const withheld = await callError("brain_query", TRANSPORT_REACH.remote, {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * brain_health MCP tool (F6 surface): returns the semantic-health
  * report (contradiction / concept-gap / stale-claim domains + verdict)
@@ -130,7 +131,7 @@ describe("brain_health MCP tool", () => {
           status: BRAIN_PREFERENCE_STATUS.confirmed,
           evidenced_by: [`[[${ev}]]`],
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
       );
     }
     const server = new MCPServer({ vault, configPath });
@@ -159,7 +160,7 @@ describe("brain_health MCP tool", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
       );
     }
     writeFileSync(
@@ -197,7 +198,7 @@ describe("brain_health MCP tool", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
       );
     }
 

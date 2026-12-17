@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A restore changes nothing live until every step that can fail has run.
  *
@@ -48,7 +49,7 @@ import {
   StoreLockToken,
   storePlacement,
 } from "../../../src/core/brain/snapshot.ts";
-import { restoreSnapshotWithRecoveryPoint } from "../../../src/core/brain/snapshot-gate.ts";
+import { restoreSnapshotWithRecoveryPoint } from "../../helpers/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
@@ -117,7 +118,7 @@ afterEach(() => {
  * a new file the archive never held, and a table only the live store has.
  */
 function snapshotThenDiverge(): void {
-  createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+  createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
   diverge();
 }
 
@@ -499,7 +500,7 @@ describe("a restore staging directory left under Brain/", () => {
     mkdirSync(join(leftover, "incoming"), { recursive: true });
     writeFileSync(join(leftover, "incoming", "half.md"), "half-written\n");
 
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     expect(readFileSync(manifestSidecarPath(vault, RUN_ID), "utf8")).not.toContain(
       ".restore-staging-",
     );
@@ -524,7 +525,7 @@ describe("a successful restore", () => {
     // Read before the snapshot: `createSnapshot` logs itself after the
     // archive is written, so the tree afterwards holds one entry more.
     const snapshotTree = treeOf(dirs.brain);
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     diverge();
     const artifacts = join(dirs.brain, BRAIN_ARTIFACTS_DIR);
     mkdirSync(artifacts, { recursive: true });
@@ -567,7 +568,7 @@ describe("a successful restore", () => {
   test.skipIf(process.platform === "win32")("keeps an in-tree relative symlink", () => {
     const dirs = brainDirs(vault);
     symlinkSync("pref-foo.md", join(dirs.preferences, "alias.md"));
-    createSnapshot(vault, RUN_ID, { reason: DREAM });
+    createSnapshot(vault, RUN_ID, { reason: DREAM }, defaultConfigPath());
     rmSync(join(dirs.preferences, "alias.md"));
 
     restoreSnapshot(vault, RUN_ID);
@@ -585,7 +586,7 @@ describe("a successful restore", () => {
       // staged link resolves only once its target is staged too.
       writeFileSync(join(vault, "Brain", "zz-target.md"), "target\n");
       symlinkSync("zz-target.md", join(vault, "Brain", "aa-link.md"));
-      createSnapshot(vault, RUN_ID, { reason: DREAM });
+      createSnapshot(vault, RUN_ID, { reason: DREAM }, defaultConfigPath());
       rmSync(join(vault, "Brain", "aa-link.md"));
       rmSync(join(vault, "Brain", "zz-target.md"));
 
@@ -827,7 +828,12 @@ describe("the gated restore holds the store lock from the recovery point through
     let message = "";
     try {
       message = refusal(() =>
-        createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }),
+        createSnapshot(
+          vault,
+          RUN_ID,
+          { reason: DREAM, derivedStore: COVERED },
+          defaultConfigPath(),
+        ),
       );
     } finally {
       spy.mockRestore();
@@ -935,10 +941,13 @@ function addTable(path: string, name: string): void {
 describe("the recovery point archives exactly the store the restore replaces", () => {
   test("with a derivedStorePath override, the recovery point holds the override store", () => {
     const store = overrideStore();
-    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store }, defaultConfigPath());
     addTable(store.derivedStorePath, "override_marker");
 
-    const res = restoreSnapshotWithRecoveryPoint(vault, RUN_ID, store);
+    const res = restoreSnapshotWithRecoveryPoint(vault, RUN_ID, {
+      ...store,
+      configPath: defaultConfigPath(),
+    });
 
     expect(tablesOf(store.derivedStorePath)).not.toContain("override_marker");
     const recorded = JSON.parse(
@@ -953,7 +962,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
   });
 
   test("a committed restore whose recovery point holds the replaced store leaves no .bak copy", () => {
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     addTable(dbPath, "late_marker");
 
     const res = restoreSnapshotWithRecoveryPoint(vault, RUN_ID);
@@ -968,7 +977,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
 
   for (const damage of ["missing", "altered"] as const) {
     test(`a recovery point whose store archive is ${damage} keeps the replaced store at .bak`, () => {
-      createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+      createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
       addTable(dbPath, "late_marker");
       const snapshots = brainDirs(vault).snapshots;
       const ownArchive = `${RUN_ID}.store.sqlite.zst`;
@@ -998,7 +1007,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
   }
 
   test("a restore without a recovery point keeps the replaced store at .bak", () => {
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     addTable(dbPath, "late_marker");
 
     restoreSnapshot(vault, RUN_ID);
@@ -1009,11 +1018,12 @@ describe("the recovery point archives exactly the store the restore replaces", (
   test("a store the restore replaces is archived even when the policy leaves it out", () => {
     // The snapshot covered the store; the restore runs under the default
     // policy, which would leave the store out of an ordinary snapshot.
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     addTable(dbPath, "late_marker");
 
     const res = restoreSnapshotWithRecoveryPoint(vault, RUN_ID, {
       derivedStore: { include: false, maxBytes: COVERED.maxBytes },
+      configPath: defaultConfigPath(),
     });
 
     expect(tablesOf(dbPath)).not.toContain("late_marker");
@@ -1026,7 +1036,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
   });
 
   test("an absent live store does not block the restore that recreates it", () => {
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     for (const suffix of ["", "-wal", "-shm"]) rmSync(dbPath + suffix, { force: true });
 
     restoreSnapshotWithRecoveryPoint(vault, RUN_ID);
@@ -1036,7 +1046,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
   });
 
   test("a condemned live store is healed by the restore, not preserved by refusing it", () => {
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     for (const suffix of ["-wal", "-shm"]) rmSync(dbPath + suffix, { force: true });
     writeFileSync(dbPath, "this is not a database");
 
@@ -1047,7 +1057,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
 
   test("with coverage on by the vault's policy, an absent live store is recreated", () => {
     coverStoreByPolicy();
-    createSnapshot(vault, RUN_ID, { reason: DREAM });
+    createSnapshot(vault, RUN_ID, { reason: DREAM }, defaultConfigPath());
     const archived = tablesOf(dbPath);
     for (const suffix of ["", "-wal", "-shm"]) rmSync(dbPath + suffix, { force: true });
 
@@ -1062,7 +1072,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
 
   test("with coverage on by the vault's policy, a condemned live store is healed", () => {
     coverStoreByPolicy();
-    createSnapshot(vault, RUN_ID, { reason: DREAM });
+    createSnapshot(vault, RUN_ID, { reason: DREAM }, defaultConfigPath());
     const archived = tablesOf(dbPath);
     for (const suffix of ["-wal", "-shm"]) rmSync(dbPath + suffix, { force: true });
     writeFileSync(dbPath, "this is not a database");
@@ -1077,18 +1087,23 @@ describe("the recovery point archives exactly the store the restore replaces", (
   });
 
   test("a recovery point that left the replaced store out refuses the swap", () => {
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     addTable(dbPath, "late_marker");
     const storeBefore = sha256Hex(readFileSync(dbPath));
 
     expect(() =>
       restoreSnapshot(vault, RUN_ID, {
         beforeDiscard: ({ heldStoreLock }) => {
-          const point = createSnapshot(vault, "manual-no-store", {
-            reason: BRAIN_SNAPSHOT_REASON.manual,
-            derivedStore: { include: false, maxBytes: COVERED.maxBytes },
-            ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-          });
+          const point = createSnapshot(
+            vault,
+            "manual-no-store",
+            {
+              reason: BRAIN_SNAPSHOT_REASON.manual,
+              derivedStore: { include: false, maxBytes: COVERED.maxBytes },
+              ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+            },
+            defaultConfigPath(),
+          );
           return { runId: "manual-no-store", path: point.path };
         },
       }),
@@ -1099,7 +1114,7 @@ describe("the recovery point archives exactly the store the restore replaces", (
 
   test("a recovery point of another store refuses the swap before anything is touched", () => {
     const store = overrideStore();
-    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store }, defaultConfigPath());
     addTable(store.derivedStorePath, "override_marker");
     // Read after the recovery point lands: its log lines are the only
     // change to the tree the refused restore may leave.
@@ -1111,10 +1126,15 @@ describe("the recovery point archives exactly the store the restore replaces", (
         ...store,
         beforeDiscard: () => {
           // Resolves its own source: the configured store, not the override.
-          const point = createSnapshot(vault, "manual-wrong-store", {
-            reason: BRAIN_SNAPSHOT_REASON.manual,
-            derivedStore: COVERED,
-          });
+          const point = createSnapshot(
+            vault,
+            "manual-wrong-store",
+            {
+              reason: BRAIN_SNAPSHOT_REASON.manual,
+              derivedStore: COVERED,
+            },
+            defaultConfigPath(),
+          );
           brainBefore = treeOf(brainDirs(vault).brain);
           return { runId: "manual-wrong-store", path: point.path };
         },
@@ -1145,33 +1165,53 @@ describe("createSnapshot skips its own store lock only for the restore's live to
         // The old hint: a string naming the locked path. The restore still
         // holds the lock, so the snapshot's own acquire refuses.
         expect(() =>
-          createSnapshot(vault, "dream-string-hint", {
-            reason: DREAM,
-            heldStoreLock: dbPath as unknown as StoreLockToken,
-          }),
+          createSnapshot(
+            vault,
+            "dream-string-hint",
+            {
+              reason: DREAM,
+              heldStoreLock: dbPath as unknown as StoreLockToken,
+            },
+            defaultConfigPath(),
+          ),
         ).toThrow(LOCKED);
         // Objects that look like a token without being minted by the restore.
         expect(() =>
-          createSnapshot(vault, "dream-look-alike", {
-            reason: DREAM,
-            heldStoreLock: { path: dbPath } as unknown as StoreLockToken,
-          }),
+          createSnapshot(
+            vault,
+            "dream-look-alike",
+            {
+              reason: DREAM,
+              heldStoreLock: { path: dbPath } as unknown as StoreLockToken,
+            },
+            defaultConfigPath(),
+          ),
         ).toThrow(LOCKED);
         expect(() =>
-          createSnapshot(vault, "dream-prototype-forgery", {
-            reason: DREAM,
-            heldStoreLock: Object.create(StoreLockToken.prototype) as StoreLockToken,
-          }),
+          createSnapshot(
+            vault,
+            "dream-prototype-forgery",
+            {
+              reason: DREAM,
+              heldStoreLock: Object.create(StoreLockToken.prototype) as StoreLockToken,
+            },
+            defaultConfigPath(),
+          ),
         ).toThrow(LOCKED);
         // A token cannot be constructed without the module-private mint.
         expect(() => new StoreLockToken(Symbol("store-lock-token-mint"), dbPath)).toThrow(
           TypeError,
         );
 
-        const point = createSnapshot(vault, "manual-under-token", {
-          reason: BRAIN_SNAPSHOT_REASON.manual,
-          ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-        });
+        const point = createSnapshot(
+          vault,
+          "manual-under-token",
+          {
+            reason: BRAIN_SNAPSHOT_REASON.manual,
+            ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+          },
+          defaultConfigPath(),
+        );
         expect(point.derived_store.included).toBe(true);
         return { runId: "manual-under-token", path: point.path };
       },
@@ -1192,10 +1232,15 @@ describe("createSnapshot skips its own store lock only for the restore's live to
     restoreSnapshot(vault, RUN_ID, {
       beforeDiscard: ({ heldStoreLock }) => {
         kept = heldStoreLock;
-        const point = createSnapshot(vault, "manual-before-keep", {
-          reason: BRAIN_SNAPSHOT_REASON.manual,
-          ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-        });
+        const point = createSnapshot(
+          vault,
+          "manual-before-keep",
+          {
+            reason: BRAIN_SNAPSHOT_REASON.manual,
+            ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+          },
+          defaultConfigPath(),
+        );
         return { runId: "manual-before-keep", path: point.path };
       },
     });
@@ -1206,7 +1251,12 @@ describe("createSnapshot skips its own store lock only for the restore's live to
     const release = acquireWriterLockSync(dbPath);
     try {
       expect(() =>
-        createSnapshot(vault, "dream-released-token", { reason: DREAM, heldStoreLock: kept! }),
+        createSnapshot(
+          vault,
+          "dream-released-token",
+          { reason: DREAM, heldStoreLock: kept! },
+          defaultConfigPath(),
+        ),
       ).toThrow(LOCKED);
     } finally {
       release();
@@ -1215,7 +1265,7 @@ describe("createSnapshot skips its own store lock only for the restore's live to
 
   test("a token whose path getter is shadowed does not skip another store's lock", () => {
     const store = overrideStore();
-    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store }, defaultConfigPath());
 
     restoreSnapshot(vault, RUN_ID, {
       ...store,
@@ -1227,20 +1277,30 @@ describe("createSnapshot skips its own store lock only for the restore's live to
         const release = acquireWriterLockSync(dbPath);
         try {
           expect(() =>
-            createSnapshot(vault, "dream-shadowed-token", {
-              reason: DREAM,
-              derivedStore: COVERED,
-              ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-            }),
+            createSnapshot(
+              vault,
+              "dream-shadowed-token",
+              {
+                reason: DREAM,
+                derivedStore: COVERED,
+                ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+              },
+              defaultConfigPath(),
+            ),
           ).toThrow(LOCKED);
         } finally {
           release();
         }
-        const point = createSnapshot(vault, "manual-shadow-point", {
-          reason: BRAIN_SNAPSHOT_REASON.manual,
-          ...store,
-          ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-        });
+        const point = createSnapshot(
+          vault,
+          "manual-shadow-point",
+          {
+            reason: BRAIN_SNAPSHOT_REASON.manual,
+            ...store,
+            ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+          },
+          defaultConfigPath(),
+        );
         return { runId: "manual-shadow-point", path: point.path };
       },
     });
@@ -1248,7 +1308,7 @@ describe("createSnapshot skips its own store lock only for the restore's live to
 
   test("a live token on another store does not skip the lock of this one", () => {
     const store = overrideStore();
-    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, ...store }, defaultConfigPath());
     addTable(store.derivedStorePath, "override_marker");
 
     restoreSnapshot(vault, RUN_ID, {
@@ -1260,20 +1320,30 @@ describe("createSnapshot skips its own store lock only for the restore's live to
         const release = acquireWriterLockSync(dbPath);
         try {
           expect(() =>
-            createSnapshot(vault, "dream-other-store-token", {
-              reason: DREAM,
-              derivedStore: COVERED,
-              ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-            }),
+            createSnapshot(
+              vault,
+              "dream-other-store-token",
+              {
+                reason: DREAM,
+                derivedStore: COVERED,
+                ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+              },
+              defaultConfigPath(),
+            ),
           ).toThrow(LOCKED);
         } finally {
           release();
         }
-        const point = createSnapshot(vault, "manual-override-point", {
-          reason: BRAIN_SNAPSHOT_REASON.manual,
-          ...store,
-          ...(heldStoreLock !== null ? { heldStoreLock } : {}),
-        });
+        const point = createSnapshot(
+          vault,
+          "manual-override-point",
+          {
+            reason: BRAIN_SNAPSHOT_REASON.manual,
+            ...store,
+            ...(heldStoreLock !== null ? { heldStoreLock } : {}),
+          },
+          defaultConfigPath(),
+        );
         return { runId: "manual-override-point", path: point.path };
       },
     });
@@ -1302,12 +1372,20 @@ describe("a derived store that lives inside Brain/", () => {
   test("directly under Brain/, it is restored by the store swap and kept out of the tree swap", () => {
     const brain = brainDirs(vault).brain;
     const derivedStorePath = storeAt(join(brain, "index.sqlite"));
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStorePath, derivedStore: COVERED });
+    createSnapshot(
+      vault,
+      RUN_ID,
+      { reason: DREAM, derivedStorePath, derivedStore: COVERED },
+      defaultConfigPath(),
+    );
     const archived = tablesOf(derivedStorePath);
     writeFileSync(join(brain, "post-snapshot-marker.md"), "# only in the live tree\n");
     addTable(derivedStorePath, "late_marker");
 
-    const res = restoreSnapshotWithRecoveryPoint(vault, RUN_ID, { derivedStorePath });
+    const res = restoreSnapshotWithRecoveryPoint(vault, RUN_ID, {
+      derivedStorePath,
+      configPath: defaultConfigPath(),
+    });
 
     expect(res.derived_store.replaced).toBe(true);
     expect(tablesOf(derivedStorePath)).toEqual(archived);
@@ -1333,11 +1411,16 @@ describe("a derived store that lives inside Brain/", () => {
     const derivedStorePath = storeAt(join(brain, "index.sqlite"));
     // The Brain archive still holds a raw copy of the store as a top-level
     // entry; the store record says the store was left out.
-    createSnapshot(vault, RUN_ID, {
-      reason: DREAM,
-      derivedStorePath,
-      derivedStore: { include: false, maxBytes: COVERED.maxBytes },
-    });
+    createSnapshot(
+      vault,
+      RUN_ID,
+      {
+        reason: DREAM,
+        derivedStorePath,
+        derivedStore: { include: false, maxBytes: COVERED.maxBytes },
+      },
+      defaultConfigPath(),
+    );
     addTable(derivedStorePath, "late_marker");
     const storeBefore = sha256Hex(readFileSync(derivedStorePath));
 
@@ -1355,7 +1438,12 @@ describe("a derived store that lives inside Brain/", () => {
     mkdirSync(join(brain, "index.sqlite-assets"));
     writeFileSync(join(brain, "index.sqlite-assets", "a.md"), "# snapshot asset\n");
     writeFileSync(join(brain, "index.sqlite.notes.md"), "# only in the snapshot\n");
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStorePath, derivedStore: COVERED });
+    createSnapshot(
+      vault,
+      RUN_ID,
+      { reason: DREAM, derivedStorePath, derivedStore: COVERED },
+      defaultConfigPath(),
+    );
     writeFileSync(join(brain, "index.sqlite-notes.md"), "# changed after the snapshot\n");
     writeFileSync(join(brain, "index.sqlite-assets", "b.md"), "# added after the snapshot\n");
     rmSync(join(brain, "index.sqlite.notes.md"));
@@ -1381,14 +1469,17 @@ describe("a derived store that lives inside Brain/", () => {
 
   test("a store path that is the Brain/ directory itself is refused before anything is touched", () => {
     const brain = brainDirs(vault).brain;
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED });
+    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStore: COVERED }, defaultConfigPath());
     writeFileSync(join(brain, "post-snapshot-marker.md"), "# only in the live tree\n");
     const brainBefore = treeOf(brain);
     const snapshotsBefore = readdirSync(brainDirs(vault).snapshots).toSorted();
 
     let threw: unknown = null;
     try {
-      restoreSnapshotWithRecoveryPoint(vault, RUN_ID, { derivedStorePath: brain });
+      restoreSnapshotWithRecoveryPoint(vault, RUN_ID, {
+        derivedStorePath: brain,
+        configPath: defaultConfigPath(),
+      });
     } catch (err) {
       threw = err;
     }
@@ -1404,7 +1495,12 @@ describe("a derived store that lives inside Brain/", () => {
   test("nested inside a Brain/ directory, the restore refuses before anything is touched", () => {
     const brain = brainDirs(vault).brain;
     const derivedStorePath = storeAt(join(brain, "data", "index.sqlite"));
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStorePath, derivedStore: COVERED });
+    createSnapshot(
+      vault,
+      RUN_ID,
+      { reason: DREAM, derivedStorePath, derivedStore: COVERED },
+      defaultConfigPath(),
+    );
     writeFileSync(join(brain, "post-snapshot-marker.md"), "# only in the live tree\n");
     addTable(derivedStorePath, "late_marker");
     const brainBefore = treeOf(brain);
@@ -1412,7 +1508,10 @@ describe("a derived store that lives inside Brain/", () => {
 
     let threw: unknown = null;
     try {
-      restoreSnapshotWithRecoveryPoint(vault, RUN_ID, { derivedStorePath });
+      restoreSnapshotWithRecoveryPoint(vault, RUN_ID, {
+        derivedStorePath,
+        configPath: defaultConfigPath(),
+      });
     } catch (err) {
       threw = err;
     }
@@ -1557,11 +1656,16 @@ describe("the store target is one directory entry for the placement and the swap
       const brain = brainDirs(vault).brain;
       const external = storeAt(join(root, "external", "index.sqlite"));
       // The snapshot predates the link: its store sat outside Brain/.
-      createSnapshot(vault, RUN_ID, {
-        reason: DREAM,
-        derivedStorePath: external,
-        derivedStore: COVERED,
-      });
+      createSnapshot(
+        vault,
+        RUN_ID,
+        {
+          reason: DREAM,
+          derivedStorePath: external,
+          derivedStore: COVERED,
+        },
+        defaultConfigPath(),
+      );
       const archived = tablesOf(external);
       addTable(external, "late_marker");
       const link = join(brain, "index.sqlite");
@@ -1620,7 +1724,12 @@ describe("the outgoing store's rollback journal moves with it", () => {
   test("a store directly under Brain/: the journal does not stay beside the replacement", () => {
     const brain = brainDirs(vault).brain;
     const derivedStorePath = storeAt(join(brain, "index.sqlite"));
-    createSnapshot(vault, RUN_ID, { reason: DREAM, derivedStorePath, derivedStore: COVERED });
+    createSnapshot(
+      vault,
+      RUN_ID,
+      { reason: DREAM, derivedStorePath, derivedStore: COVERED },
+      defaultConfigPath(),
+    );
     const archived = tablesOf(derivedStorePath);
     addTable(derivedStorePath, "late_marker");
     writeFileSync(`${derivedStorePath}-journal`, HOT_JOURNAL);

@@ -208,7 +208,7 @@ export interface AutoMigrationRun {
 export interface RunAutoStoreMigrationOptions {
   /** The host operations the migration calls; required before any write. */
   readonly host?: StoreMigrationHost;
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The lock claim a parent made and handed over (`--auto <token>`).
    * Absent, the attempt claims the lock itself.
@@ -284,7 +284,7 @@ interface Attempt {
  */
 export function runAutoStoreMigration(
   vault: string,
-  opts: RunAutoStoreMigrationOptions = {},
+  opts: RunAutoStoreMigrationOptions,
 ): AutoMigrationRun {
   const host = requireMigrationHost(opts.host);
   try {
@@ -301,7 +301,9 @@ function start(vault: string, given: RunAutoStoreMigrationOptions): AutoMigratio
   // A worker started with no claim of its own claims the lock itself.
   const opts: RunAutoStoreMigrationOptions =
     given.lockToken === AUTO_MIGRATION_SELF_CLAIM
-      ? Object.fromEntries(Object.entries(given).filter(([key]) => key !== "lockToken"))
+      ? (Object.fromEntries(
+          Object.entries(given).filter(([key]) => key !== "lockToken"),
+        ) as RunAutoStoreMigrationOptions)
       : given;
   const now = opts.now ?? new Date();
   if (opts.lockToken !== undefined) {
@@ -317,7 +319,7 @@ function start(vault: string, given: RunAutoStoreMigrationOptions): AutoMigratio
     now,
     host: requireMigrationHost(opts.host),
     opts: { ...opts, asker: given.asker ?? (given.lockToken !== undefined ? "worker" : "update") },
-    cfg: opts.configPath !== undefined ? { configPath: opts.configPath } : {},
+    cfg: { configPath: opts.configPath },
     progress: opts.progress ?? (() => {}),
     started: performance.now(),
   };
@@ -877,6 +879,7 @@ function attemptOnLegacy(
     a.progress("running the migration");
     const outcome = migrateStore(vault, {
       host: a.host,
+      configPath: a.opts.configPath,
       resume: true,
       // A device switched meanwhile refuses: the transition import of this
       // vault is the operator's (`MigrationSwitchedError`, below).

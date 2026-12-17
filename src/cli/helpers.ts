@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * Shared CLI utilities used across subcommand modules.
  */

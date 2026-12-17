@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -187,7 +188,7 @@ describe("patchWikilinks", () => {
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, `${"`".repeat(256 * 1024)}\nsee [[pref-old]]\n`);
     const started = performance.now();
-    const touched = patchWikilinks(vault, "pref-old", "pref-new");
+    const touched = patchWikilinks(vault, defaultConfigPath(), "pref-old", "pref-new");
     expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
     expect(touched).toBe(1);
     expect(readFileSync(log, "utf8")).toContain("[[pref-new]]");
@@ -196,7 +197,7 @@ describe("patchWikilinks", () => {
   test("rewrites plain [[oldTarget]] references", () => {
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "see [[pref-old]] for context\n");
-    const touched = patchWikilinks(vault, "pref-old", "pref-new");
+    const touched = patchWikilinks(vault, defaultConfigPath(), "pref-old", "pref-new");
     expect(touched).toBe(1);
     expect(readFileSync(log, "utf8")).toContain("[[pref-new]]");
   });
@@ -204,7 +205,7 @@ describe("patchWikilinks", () => {
   test("rewrites aliased and anchored wikilinks", () => {
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "[[pref-old|the rule]] and [[pref-old#section]] and [[pref-old]]\n");
-    const touched = patchWikilinks(vault, "pref-old", "pref-new");
+    const touched = patchWikilinks(vault, defaultConfigPath(), "pref-old", "pref-new");
     expect(touched).toBe(1);
     const content = readFileSync(log, "utf8");
     expect(content).toContain("[[pref-new|the rule]]");
@@ -216,14 +217,14 @@ describe("patchWikilinks", () => {
   test("does not rewrite when nothing matches", () => {
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "nothing relevant here\n");
-    const touched = patchWikilinks(vault, "pref-old", "pref-new");
+    const touched = patchWikilinks(vault, defaultConfigPath(), "pref-old", "pref-new");
     expect(touched).toBe(0);
   });
 
   test("identity rewrite is a no-op", () => {
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "[[pref-x]]\n");
-    const touched = patchWikilinks(vault, "pref-x", "pref-x");
+    const touched = patchWikilinks(vault, defaultConfigPath(), "pref-x", "pref-x");
     expect(touched).toBe(0);
   });
 
@@ -235,7 +236,7 @@ describe("patchWikilinks", () => {
     // future regex rewrite cannot regress the case.
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "matches [[pref-old]] and skips [[pref-old-extra]] and [[pref-older]]\n");
-    const touched = patchWikilinks(vault, "pref-old", "pref-new");
+    const touched = patchWikilinks(vault, defaultConfigPath(), "pref-old", "pref-new");
     expect(touched).toBe(1);
     const content = readFileSync(log, "utf8");
     expect(content).toContain("[[pref-new]]");
@@ -260,7 +261,7 @@ describe("mergePage", () => {
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "applied [[pref-new]] today\n");
 
-    const res = mergePage(vault, "pref-new", "pref-old");
+    const res = mergePage(vault, "pref-new", "pref-old", defaultConfigPath());
     expect(res.canonical).toBe("pref-old");
     expect(res.secondary).toBe("pref-new");
     expect(res.wikilinksUpdated).toBe(1);
@@ -285,9 +286,9 @@ describe("mergePage", () => {
     });
     const log = join(vault, "Brain", "log", "2026-05-25.md");
     writeFileSync(log, "[[pref-dup]]\n");
-    const first = mergePage(vault, "pref-dup", "pref-canon");
+    const first = mergePage(vault, "pref-dup", "pref-canon", defaultConfigPath());
     expect(first.wikilinksUpdated).toBe(1);
-    const second = mergePage(vault, "pref-dup", "pref-canon");
+    const second = mergePage(vault, "pref-dup", "pref-canon", defaultConfigPath());
     expect(second.wikilinksUpdated).toBe(0);
   });
 
@@ -300,10 +301,12 @@ describe("mergePage", () => {
     // refuses it whoever asks.
     writePref("a", { topic: "x", principle: "y" });
     writePref("b", { topic: "x", principle: "y" });
-    mergePage(vault, "pref-b", "pref-a");
+    mergePage(vault, "pref-b", "pref-a", defaultConfigPath());
     const aPath = join(vault, "Brain", "preferences", "pref-a.md");
     const before = readFileSync(aPath, "utf8");
-    expect(() => mergePage(vault, "pref-a", "pref-b")).toThrow(MergeChainError);
+    expect(() => mergePage(vault, "pref-a", "pref-b", defaultConfigPath())).toThrow(
+      MergeChainError,
+    );
     expect(readFileSync(aPath, "utf8")).toBe(before);
   });
 });

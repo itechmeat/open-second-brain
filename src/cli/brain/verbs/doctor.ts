@@ -150,7 +150,7 @@ function doctorDbPath(vault: string | null, config: string | null): string | und
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     }).dbPath;
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return undefined;
@@ -256,7 +256,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               vault,
-              configPath: config ?? undefined,
+              configPath: config ?? defaultConfigPath(),
             }).dbPath,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
@@ -290,7 +290,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,
-          configPath: config ?? undefined,
+          configPath: config ?? defaultConfigPath(),
         }).dbPath,
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
@@ -303,21 +303,25 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = runDoctor(vault, {
-      env: process.env,
-      strict: Boolean(flags["strict"]),
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      dbPath: doctorDbPath(vault, config),
-      // Checks that read a config gate (the recall-channel coverage check reads
-      // whether prompt-side recall injection is enabled) must read the SAME
-      // config this invocation was pointed at. Letting them fall through to
-      // default discovery would make `--config other.yaml` diagnose one file
-      // and report on another.
-      configPath: config ?? defaultConfigPath(),
-    });
+    result = runDoctor(
+      vault,
+      {
+        env: process.env,
+        strict: Boolean(flags["strict"]),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        dbPath: doctorDbPath(vault, config),
+        // Checks that read a config gate (the recall-channel coverage check reads
+        // whether prompt-side recall injection is enabled) must read the SAME
+        // config this invocation was pointed at. Letting them fall through to
+        // default discovery would make `--config other.yaml` diagnose one file
+        // and report on another.
+        configPath: config ?? defaultConfigPath(),
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return fail(`doctor failed: ${(exc as Error).message ?? exc}`);
   }
@@ -394,11 +398,16 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(vault, result.warnings, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          configPath: config,
-        });
+      : await annotateEntityAliasIssues(
+          vault,
+          result.warnings,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            configPath: config,
+          },
+          defaultConfigPath(),
+        );
   const warnings = aliasVerdicts === null ? result.warnings : aliasVerdicts.map((a) => a.item);
   const warningExtra = new Map<DoctorIssue, ReturnType<typeof verdictFields>>();
   const warningLine = new Map<DoctorIssue, string>();
@@ -491,7 +500,9 @@ function runRemediate(
 ): number {
   let stepCap = 20;
   try {
-    stepCap = resolveHealth(loadBrainConfigDetailed(vault).config).remediation_step_cap;
+    stepCap = resolveHealth(
+      loadBrainConfigDetailed(vault, defaultConfigPath()).config,
+    ).remediation_step_cap;
   } catch {
     /* fall back to default cap */
   }

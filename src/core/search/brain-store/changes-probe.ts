@@ -32,7 +32,7 @@ export interface BuildBrainChangesOptions {
   /** The vault, or `null` with none: the index is then keyed by the store id (D14). */
   readonly vault: string | null;
   readonly reach: TransportReach;
-  readonly configPath?: string;
+  readonly configPath: string;
   readonly since?: string;
   readonly limit?: number;
 }
@@ -48,7 +48,7 @@ export async function buildBrainChanges(opts: BuildBrainChangesOptions): Promise
   }
   const config = resolveSearchConfig({
     vault: opts.vault,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.configPath,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_brief view=operator` answers its doctor, digest, top-action and
  * trust-verdict fields at the caller's reach.
@@ -77,7 +78,7 @@ function withheldTwin(vault: string, slug: string): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const abs =
     typeof path === "string" ? path : join(vault, "Brain", "preferences", `pref-${slug}.md`);

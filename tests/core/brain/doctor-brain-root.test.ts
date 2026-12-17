@@ -31,14 +31,18 @@ afterEach(() => {
 
 describe("runDoctor on a root with no Brain layer", () => {
   test("names the condition instead of reporting clean", () => {
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(result.trust_verdict).not.toBe("clean");
     expect(result.warnings.map((w) => w.code)).toContain("brain-root-absent");
     const warning = result.warnings.find((w) => w.code === "brain-root-absent")!;
@@ -48,14 +52,18 @@ describe("runDoctor on a root with no Brain layer", () => {
 
   test("still never throws", () => {
     expect(() =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     ).not.toThrow();
   });
 
@@ -63,14 +71,18 @@ describe("runDoctor on a root with no Brain layer", () => {
     mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
     mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
     mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(result.warnings.map((w) => w.code)).not.toContain("brain-root-absent");
   });
 });

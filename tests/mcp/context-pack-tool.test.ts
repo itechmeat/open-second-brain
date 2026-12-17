@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * MCP integration coverage for the `brain_context_pack` tool added
  * in v0.10.15. Verifies registration in the full tool scope plus
@@ -1446,7 +1447,7 @@ describe("brain_pre_compress_pack tool — derived caps", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       vault,
@@ -1465,7 +1466,7 @@ describe("brain_pre_compress_pack tool — derived caps", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.8,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
 

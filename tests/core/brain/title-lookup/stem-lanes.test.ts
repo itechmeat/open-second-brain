@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The lanes whose page name carries a title slug inside a longer stem, as
  * one table per lane group:
@@ -172,11 +173,23 @@ const DAY = "2026-07-10";
 
 /** Answer every persona step of a panel session, then its synthesis. */
 function finishPanel(sessionId: string) {
-  let env = submitToPanelSession(vault, { sessionId, text: "Feasible.", now: NOW.toISOString() });
+  let env = submitToPanelSession(
+    vault,
+    { sessionId, text: "Feasible.", now: NOW.toISOString() },
+    defaultConfigPath(),
+  );
   for (let i = 0; i < 8 && env.step !== "synthesis"; i++) {
-    env = submitToPanelSession(vault, { sessionId, text: "Sound.", now: NOW.toISOString() });
+    env = submitToPanelSession(
+      vault,
+      { sessionId, text: "Sound.", now: NOW.toISOString() },
+      defaultConfigPath(),
+    );
   }
-  return submitToPanelSession(vault, { sessionId, text: "Ship it.", now: NOW.toISOString() });
+  return submitToPanelSession(
+    vault,
+    { sessionId, text: "Ship it.", now: NOW.toISOString() },
+    defaultConfigPath(),
+  );
 }
 
 describe("panels: two sessions of one topic and day across an upgrade", () => {

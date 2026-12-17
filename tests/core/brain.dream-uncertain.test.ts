@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * v0.10.16: `DreamRunSummary` gains `uncertain` and `quarantined`
  * arrays. This atom commit only asserts both fields are present and
@@ -28,20 +29,30 @@ afterEach(() => {
 
 describe("DreamRunSummary uncertain + quarantined atoms", () => {
   test("no-op run returns both arrays empty", () => {
-    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(res.changed).toBe(false);
     expect(res.uncertain).toEqual([]);
     expect(res.quarantined).toEqual([]);
   });
 
   test("dry-run no-op also has empty atoms", () => {
-    const res = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(res.uncertain).toEqual([]);
     expect(res.quarantined).toEqual([]);
   });
 
   test("frozen result and nested arrays cannot mutate", () => {
-    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(Object.isFrozen(res)).toBe(true);
     expect(Object.isFrozen(res.uncertain)).toBe(true);
     expect(Object.isFrozen(res.quarantined)).toBe(true);

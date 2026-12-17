@@ -52,7 +52,7 @@ export async function cmdBrainRollback(argv: string[]): Promise<number> {
     "force-rollback": { type: "boolean" },
     json: { type: "boolean" },
   });
-  const { vault } = brainVerbContext(flags, { vault: "store" });
+  const { vault, config } = brainVerbContext(flags, { vault: "store" });
   const forceRollback = Boolean(flags["force-rollback"]);
 
   // The usage check precedes the listing so a missing argument is still a
@@ -207,7 +207,7 @@ export async function cmdBrainRollback(argv: string[]): Promise<number> {
     // rollback is about to discard - before the first entry is removed.
     // An operator who picked the wrong run id used to have no way back
     // from behind the strongest confirmation ladder in the codebase.
-    result = restoreSnapshotWithRecoveryPoint(vault, runId);
+    result = restoreSnapshotWithRecoveryPoint(vault, runId, { configPath: config });
   } catch (exc) {
     return fail(`rollback failed: ${(exc as Error).message ?? exc}`);
   }

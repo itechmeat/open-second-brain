@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The evidence and observation tools (task 3.19): `brain_apply_evidence`,
  * `brain_observed_use` and `brain_note`, the three record writers of the
@@ -215,7 +216,7 @@ export async function toolBrainNote(
       topicPlan = planNoteTopic(
         topicName,
         origin.project ?? null,
-        ctx.configPath ?? undefined,
+        ctx.configPath ?? defaultConfigPath(),
         vault,
       );
     } catch (err) {

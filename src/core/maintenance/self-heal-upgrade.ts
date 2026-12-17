@@ -30,6 +30,7 @@
 import { GATE_HOLDER, MigrationInProgressError, migrationGateRefusal } from "../migration-gate.ts";
 import { existsSync } from "node:fs";
 
+import { defaultConfigPath } from "../config.ts";
 import { appendMetric } from "../brain/metrics.ts";
 import { brainConfigPath } from "../brain/paths.ts";
 import { applyUpgrade, BrainUpgradeStoreOnlyError, planUpgrade } from "../brain/upgrade.ts";
@@ -167,7 +168,7 @@ function attempt(vault: string, now: Date, configPath: string | undefined): Self
   const started = performance.now();
   let pending: string[] = [];
   try {
-    const plan = planUpgrade(vault);
+    const plan = planUpgrade(vault, configPath ?? defaultConfigPath());
     if (plan.errors > 0) return run(SELF_HEAL_UPGRADE_OUTCOME.planErrors);
     if (plan.pending === 0) {
       clearSelfHealUpgradeFailure(vault);
@@ -180,7 +181,7 @@ function attempt(vault: string, now: Date, configPath: string | undefined): Self
     const applied = applyUpgrade(vault, {
       plan,
       now,
-      ...(configPath !== undefined ? { configPath } : {}),
+      configPath: configPath ?? defaultConfigPath(),
     });
     // The metrics row creates its directory: a vault removed during the
     // rewrite would come back for it.

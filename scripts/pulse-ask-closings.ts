@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * Measure the `pulse_ask` decision use over the closing lines of
  * `tests/hooks/fixtures/pulse-ask-closings.ts` with the decision model of
@@ -51,7 +52,7 @@ const configPath = option("--config", "");
 const minRecall = Number(option("--min-recall", "1"));
 const maxFalsePositives = Number(option("--max-fp", "0.05"));
 
-const config = configPath === "" ? undefined : configPath;
+const config = configPath === "" ? defaultConfigPath() : configPath;
 const vaultOption = option("--vault", "");
 const vault = vaultOption === "" ? resolveVault(config) : vaultOption;
 if (vault !== null && lookAtDirectory(vault) !== "present") {

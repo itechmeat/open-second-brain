@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The four-failure-mode conformance suite (t_72d6eb23).
  *
@@ -156,6 +157,7 @@ describe("the harness holds its own determinism", () => {
       process.env["OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER"] = "openai-compat";
       expect(
         resolveSearchConfig({
+          configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault: runsDir,
@@ -188,6 +190,7 @@ describe("metric 1: proactive know-to-ask, with the anti-gaming term", () => {
     const loaded = fixture();
     materializeBenchVault(loaded, vault);
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

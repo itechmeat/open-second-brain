@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain hygiene` - scan / apply over the hygiene findings
  * pipeline (continuity-hygiene-freshness suite).
@@ -42,16 +43,16 @@ function parseDetectors(raw: string | undefined): HygieneDetectorId[] | undefine
 function scanReport(
   vault: string,
   detectors: HygieneDetectorId[] | undefined,
-  configPath?: string,
+  configPath: string,
 ): HygieneScanReport {
   const report = runHygieneScan(vault, {
     ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
     now: new Date(),
-    ...(configPath !== undefined ? { configPath } : {}),
+    configPath,
   });
   let resolverCmd: string | undefined;
   try {
-    resolverCmd = loadBrainConfig(vault).hygiene?.resolver_cmd;
+    resolverCmd = loadBrainConfig(vault, configPath).hygiene?.resolver_cmd;
   } catch {
     resolverCmd = undefined;
   }
@@ -106,11 +107,16 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
     const verdictLines = new Map<string, string>();
     // Optional decision-model verdicts on dedup findings (use `dedup`);
     // null while the use is off, and the output below is unchanged.
-    const annotated = await annotateDedupFindings(vault, report.findings, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: config,
-    });
+    const annotated = await annotateDedupFindings(
+      vault,
+      report.findings,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: config,
+      },
+      defaultConfigPath(),
+    );
     if (annotated !== null) {
       const findings = annotated.map((a) => ({ ...a.item, ...verdictFields(a) }));
       if (flags["json"]) {
@@ -185,6 +191,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   let result;
   try {
     result = await applyHygienePlan(vault, plan, {
+      configPath: config,
       dryRun: Boolean(flags["dry-run"]),
       platformDirsEnv: processDirsEnv(),
       agent: resolveBrainAgent(flags, config),

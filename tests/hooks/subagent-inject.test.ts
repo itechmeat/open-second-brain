@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The subagent context carrier (context-injection-pipeline, A2):
  * delivers the operator's context payload into a delegated sub-agent.
@@ -490,10 +491,14 @@ describe("subagent-inject hook", () => {
     // The same notices the session-start preamble carries, in the same
     // place: after the rules lanes, ahead of nothing (no active.md here).
     const noticesBlock = renderRuntimeNotices(
-      collectRuntimeNotices(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      collectRuntimeNotices(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     );
     expect(noticesBlock).not.toBe("");
     expect(out.additionalContext).toBe(

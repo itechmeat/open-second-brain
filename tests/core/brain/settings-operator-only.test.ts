@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Settings that hold a safety or privacy boundary (the integrity gates,
  * the agent's note read scope, the vault and capture boundaries, the
@@ -64,12 +65,14 @@ const agent = (vault: string) => ({
   authority: "agent" as const,
   agent: "a",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 const human = (vault: string) => ({
   vault,
   authority: "human" as const,
   agent: "o",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 describe("operator-only settings", () => {

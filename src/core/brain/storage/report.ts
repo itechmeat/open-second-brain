@@ -83,8 +83,6 @@ export interface BuildStorageReportOptions {
   readonly vault: string;
   /** How far the caller had to reach; the census answers at local reach only. */
   readonly reach: TransportReach;
-  /** The explicit machine-config file the census resolves the store from. */
-  readonly configPath?: string;
 }
 
 /**
@@ -95,7 +93,11 @@ export interface BuildStorageReportOptions {
  * forecast against, and answering as an unbounded empty vault would be
  * the misleading default this subsystem refuses to invent.
  */
-export function buildStorageReport(opts: BuildStorageReportOptions): StorageReportView {
+export function buildStorageReport(
+  opts: BuildStorageReportOptions,
+  /** The machine config the cap and the census resolve from. */
+  configPath: string,
+): StorageReportView {
   if (opts.reach !== TRANSPORT_REACH.local) {
     return {
       measured: false,
@@ -103,14 +105,11 @@ export function buildStorageReport(opts: BuildStorageReportOptions): StorageRepo
       detail: "storage usage is measured over the whole vault and is reported at local reach only",
     };
   }
-  const storage = resolveStorage(loadBrainConfigDetailed(opts.vault).config);
+  const storage = resolveStorage(loadBrainConfigDetailed(opts.vault, configPath).config);
   // One census, three uses: the reading, the forecast's fresh truth,
   // and the sample. Fail-soft by the sampler's contract - an append
   // failure is carried on the report, not swallowed.
-  const sample = sampleStorageUsage(
-    opts.vault,
-    opts.configPath !== undefined ? { configPath: opts.configPath } : {},
-  );
+  const sample = sampleStorageUsage(opts.vault, { configPath });
   const forecast = forecastStorageUsage(opts.vault, {
     capBytes: storage.cap_bytes,
     latestUsage: sample.usage,

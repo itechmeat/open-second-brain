@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The compiled digest pages and remote search.
  *
@@ -90,7 +91,7 @@ async function fixture(reserved = true): Promise<Fixture> {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   if (reserved) {
     const abs = join(vault, PRIVATE_PATH);
@@ -100,7 +101,7 @@ async function fixture(reserved = true): Promise<Fixture> {
   }
   mkdirSync(join(vault, "Notes"), { recursive: true });
   writeFileSync(join(vault, OPEN_PATH), `# Open\n\nThis page mentions ${OPEN_MARKER}.\n`);
-  regenerateActive(vault);
+  regenerateActive(vault, { configPath: defaultConfigPath() });
   await indexVault(
     resolveSearchConfig({
       protectToOwner: restrictToOwner,

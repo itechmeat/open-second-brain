@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Adoption of the groups 2.2.0 wrote (design D4.3, D5, D7.2; spec
  * `pulse-board` "A 2.2.0 group is adopted by the first write from its
@@ -207,7 +208,10 @@ describe("adoption on one machine (A15, A7)", () => {
   test("an adopted item answers to its 2.2.0 number in its new group", () => {
     raise(inFolder("notes"), "New outside note");
     const read = on(m.root, m.device, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: inFolder("notes") }, { tokens: ["3"] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: inFolder("notes"), configPath: defaultConfigPath() },
+        { tokens: ["3"] },
+      ),
     );
     if (read.status !== "ok" || !("items" in read)) throw new Error(JSON.stringify(read));
     expect(read.items.map((i) => [i.token, i.summary, i.project])).toEqual([
@@ -241,7 +245,10 @@ describe("adoption on one machine (A15, A7)", () => {
 
   test("a read appends no adoption", () => {
     on(m.root, m.device, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: inFolder("notes") }, {}),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: inFolder("notes"), configPath: defaultConfigPath() },
+        {},
+      ),
     );
     expect(recordsOfKind(m, PULSE_ADOPT_KIND)).toEqual([]);
   });
@@ -413,7 +420,10 @@ describe("no silent move of live 2.2.0 items into Outside projects (change pulse
   test("a read in the same session answers, and the session block is as before", () => {
     liveGroup();
     const read = on(m.root, m.device, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: inFolder("zz") }, {}),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: inFolder("zz"), configPath: defaultConfigPath() },
+        {},
+      ),
     );
     expect(read).toMatchObject({ status: "ok" });
     const groups = read.status === "ok" && "groups" in read ? read.groups : [];

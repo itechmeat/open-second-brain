@@ -209,14 +209,18 @@ describe("a name already taken", () => {
     writeFileSync(join(view, "board.md"), "mine\n");
     writeFileSync(join(view, "o2b-board.md"), "also mine\n");
     expect(DIAGNOSTIC_SIGNALS.get(BOARD_NAME_TAKEN_CODE)?.nextCommand).toBe("o2b view render");
-    const local = runDoctor(e.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      configPath: e.configPath,
-    });
+    const local = runDoctor(
+      e.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        configPath: e.configPath,
+      },
+      defaultConfigPath(),
+    );
     const all = [...local.warnings, ...local.errors, ...(local.uncertain ?? [])];
     expect(all.filter((f) => f.code === BOARD_NAME_TAKEN_CODE).length).toBe(1);
     const server = new MCPServer(

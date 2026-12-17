@@ -177,7 +177,7 @@ export interface PulseCaller {
 export interface PulseCall {
   readonly caller: PulseCaller;
   /** The machine config the store root, the device and the agent name are read from. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The view operations the board refresh renders and refreshes the page through. */
   readonly view: PulseViewOperations;
   /**
@@ -419,7 +419,7 @@ export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteA
       const refreshed = refreshPulse(store, {
         now: Date.now,
         view: call.view,
-        ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+        configPath: call.configPath,
       });
       return pulseKnownIn(refreshed.snapshot);
     } catch {
@@ -508,7 +508,7 @@ export function writeBoard(
     snapshot = refreshPulse(store, {
       now: Date.now,
       view: call.view,
-      ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+      configPath: call.configPath,
     }).snapshot;
   } catch (err) {
     boardError =
@@ -646,7 +646,7 @@ function writeLocked(
   // last one holds.
   const names = {
     vault: call.vault ?? null,
-    ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+    configPath: call.configPath,
     agent,
     forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(call.configPath),
   };
@@ -928,7 +928,7 @@ const storeOf = (
   configPath: string | undefined,
 ): { readonly store: StoreHandle; readonly configPath?: string } => ({
   store,
-  ...(configPath !== undefined ? { configPath } : {}),
+  configPath,
 });
 
 /**

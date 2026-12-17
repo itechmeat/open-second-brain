@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Topic-key folding in the dream pass's consolidation path (D2).
  *
@@ -164,7 +165,7 @@ function seedPreference(vault: string, slug: string, topic: string): void {
       last_evidence_at: "2026-06-01T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -183,6 +184,7 @@ function planOf(vault: string) {
     now: NOW,
     dryRun: true,
     agentName: "claude",
+    configPath: defaultConfigPath(),
   });
 }
 
@@ -429,7 +431,12 @@ describe("a corpus with no folding variants", () => {
     setCandidateThreshold(vault, 1);
     seed(vault, { topic: "deploy-cadence", slug: "only" });
 
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "claude" });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "claude",
+      configPath: defaultConfigPath(),
+    });
 
     expect(readReport(vault)).toBe(GOLDEN_PROMOTE);
   });
@@ -440,7 +447,12 @@ describe("a corpus with no folding variants", () => {
     seedPreference(vault, "deploy-cadence", "deploy-cadence");
     seed(vault, { topic: "deploy-cadence", slug: "only" });
 
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: "claude" });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      agentName: "claude",
+      configPath: defaultConfigPath(),
+    });
 
     expect(readReport(vault)).toBe(GOLDEN_REBUT);
   });

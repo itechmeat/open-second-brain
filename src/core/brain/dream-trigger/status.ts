@@ -44,23 +44,22 @@ export interface DreamDayStatus {
 /** The state of the day for `vault` on this machine. */
 export function dreamDayStatus(
   vault: string | null,
+  configPath: string,
   options: {
-    readonly configPath?: string;
     readonly now?: number;
     readonly env?: Readonly<Record<string, string | undefined>>;
   } = {},
 ): DreamDayStatus {
   const env = options.env ?? process.env;
   const today = isoDate(new Date(options.now ?? Date.now()));
-  const configOpt = options.configPath !== undefined ? { configPath: options.configPath } : {};
-  const owner = dreamOwnerStatus(vault, { ...configOpt, look: false });
+  const owner = dreamOwnerStatus(vault, { look: false }, configPath);
   let setting: boolean | null = null;
-  const opened = openDreamOwnerStore(vault, options.configPath);
+  const opened = openDreamOwnerStore(vault, configPath);
   if (opened.store !== null && opened.store.partitions.has("shared")) {
     setting = readDreamAuto(opened.store.root);
   }
   const machineOff = dreamAutoOffByEnv(env);
-  const { storeRoot, recordPath } = dreamTriggerLocation(discoverConfig(options.configPath), env);
+  const { storeRoot, recordPath } = dreamTriggerLocation(discoverConfig(configPath), env);
   const record = readDreamTriggerRecord(recordPath, storeRoot);
   return {
     auto: { on: !machineOff && setting !== false, setting, machineOff },

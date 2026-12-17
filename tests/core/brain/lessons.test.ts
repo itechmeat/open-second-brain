@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `src/core/brain/lessons.ts` (t_62363378).
  *
@@ -251,7 +252,7 @@ describe("regenerateLessons", () => {
       agent: "tester",
       now: new Date("2026-05-18T00:00:00Z"),
     });
-    const result = regenerateLessons(vault, { now: NOW });
+    const result = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
     expect(result.changed).toBe(true);
     expect(result.counts.avoid).toBe(1);
     expect(result.counts.total).toBe(1);
@@ -269,14 +270,14 @@ describe("regenerateLessons", () => {
       agent: "tester",
       now: new Date("2026-05-18T00:00:00Z"),
     });
-    const first = regenerateLessons(vault, { now: NOW });
+    const first = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
     expect(first.changed).toBe(true);
-    const second = regenerateLessons(vault, { now: NOW });
+    const second = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
     expect(second.changed).toBe(false);
   });
 
   test("empty corpus renders a placeholder body", () => {
-    const result = regenerateLessons(vault, { now: NOW });
+    const result = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
     expect(result.counts.total).toBe(0);
     const body = require("node:fs").readFileSync(result.path, "utf8") as string;
     expect(body).toContain("No lessons yet");

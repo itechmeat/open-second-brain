@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Removals on a store-only machine (task 3.12, design D19 item 1): the
  * cascade of `remove_link_type` reaches the field lists the store holds,
@@ -56,6 +57,7 @@ async function apply(m: Machine, mutations: SchemaMutation[]): Promise<void> {
     actor: m.device,
     now,
     authority: "human",
+    configPath: defaultConfigPath(),
   });
 }
 

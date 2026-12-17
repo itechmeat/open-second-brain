@@ -53,15 +53,19 @@ function sig(topic: string, createdAt: string): void {
 }
 
 function finding() {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: NOW,
-  }).warnings.find((w) => w.code === CODE);
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    },
+    defaultConfigPath(),
+  ).warnings.find((w) => w.code === CODE);
 }
 
 describe("inbox-archivable", () => {
@@ -84,7 +88,7 @@ describe("inbox-archivable", () => {
   test("is silent after the dream pass archived them", () => {
     sig("old-one", "2026-05-01T10:00:00Z");
     expect(finding()).toBeDefined();
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() });
     expect(finding()).toBeUndefined();
   });
 

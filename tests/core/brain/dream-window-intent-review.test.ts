@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
@@ -37,11 +38,15 @@ describe("dream window intent review", () => {
     );
 
     const window = createWindowContext(new Date(), scanBrain(fixture.vault));
-    const report = buildIntentReview(fixture.vault, {
-      now: window.instant,
-      signals: window.signals.signals,
-      readable: (path) => path.startsWith("Brain/inbox/"),
-    });
+    const report = buildIntentReview(
+      fixture.vault,
+      {
+        now: window.instant,
+        signals: window.signals.signals,
+        readable: (path) => path.startsWith("Brain/inbox/"),
+      },
+      defaultConfigPath(),
+    );
 
     expect(report.reviews.map((review) => review.topic)).toEqual(["readable-topic"]);
   });

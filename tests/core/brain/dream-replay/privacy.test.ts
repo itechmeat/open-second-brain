@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Records of the replay never carry private content into `shared`
  * (FORMAT.md "Partitions"): a window that reads private signals or
@@ -93,6 +94,7 @@ function passOverLatePrivate(stopBetween: boolean): { f: DreamReplayFixture; ids
   dream(f.vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+    configPath: defaultConfigPath(),
   });
   const ids = privateBacklog(f, 1);
   const day4 = new Date(`${dateOf(4)}T23:00:00.000Z`);
@@ -112,14 +114,18 @@ function passOverLatePrivate(stopBetween: boolean): { f: DreamReplayFixture; ids
       },
     );
     try {
-      expect(() => dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day4 })).toThrow(
-        "stopped between the admission records",
-      );
+      expect(() =>
+        dream(f.vault, {
+          platformDirsEnv: processDirsEnv(),
+          now: day4,
+          configPath: defaultConfigPath(),
+        }),
+      ).toThrow("stopped between the admission records");
     } finally {
       spy.mockRestore();
     }
   }
-  dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day4 });
+  dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day4, configPath: defaultConfigPath() });
   return { f, ids };
 }
 
@@ -132,6 +138,7 @@ describe("dream replay: private inputs stay out of shared", () => {
     dream(f.vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+      configPath: defaultConfigPath(),
     });
     const text = sharedText(f);
     expect(text).not.toContain("clinic proxy");
@@ -155,11 +162,13 @@ describe("dream replay: private inputs stay out of shared", () => {
     dream(f.vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+      configPath: defaultConfigPath(),
     });
     const ids = privateBacklog(f, 1);
     dream(f.vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date(`${dateOf(4)}T23:00:00.000Z`),
+      configPath: defaultConfigPath(),
     });
     const text = sharedText(f);
     for (const id of ids) expect(text).not.toContain(id);
@@ -186,6 +195,7 @@ describe("dream replay: private inputs stay out of shared", () => {
     dream(f.vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date(`${dateOf(3)}T23:00:00.000Z`),
+      configPath: defaultConfigPath(),
     });
     // Another device admitted and covered day 4 with a late private record;
     // its private part is still on its way here.
@@ -243,11 +253,19 @@ describe("dream replay: private inputs stay out of shared", () => {
       replayRecords(f, "shared")
         .filter((r) => r.kind === DREAM_ADMISSION_KIND)
         .map((r) => r.body["day"]);
-    const waiting = dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day5 });
+    const waiting = dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: day5,
+      configPath: defaultConfigPath(),
+    });
     expect(waiting.warnings.map((w) => w.code)).toContain("dream-replay-waiting-sync");
     expect(days()).not.toContain(dateOf(5));
     renameSync(aside, join(dir, shard!));
-    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: day5 });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: day5,
+      configPath: defaultConfigPath(),
+    });
     expect(days()).toContain(dateOf(5));
     expect(f.replayState().effective.get("sig-late-private")).toBe(late[0]!.at);
   });
@@ -258,7 +276,7 @@ describe("dream replay: private inputs stay out of shared", () => {
     f.cover(dateOf(2));
     const ids = privateBacklog(f, 1);
     const now = new Date(`${dateOf(3)}T23:00:00.000Z`);
-    const cfg = loadBrainConfig(f.vault);
+    const cfg = loadBrainConfig(f.vault, defaultConfigPath());
     // The pass's store is named only by the config it is given; the
     // default config names a store root that holds nothing.
     const passConfig = join(f.parent, "pass-config.yaml");

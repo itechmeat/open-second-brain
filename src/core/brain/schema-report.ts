@@ -158,9 +158,10 @@ export function requireSchemaReportReads(reads: SchemaReportReads | undefined): 
 export function buildSchemaReport(
   vault: string,
   memoryReads: SchemaReportReads,
+  configPath: string,
 ): BrainSchemaReport {
   const reads = requireSchemaReportReads(memoryReads);
-  const cfg = loadBrainConfig(vault);
+  const cfg = loadBrainConfig(vault, configPath);
   const vocabulary = resolveSchemaVocabulary(cfg.schema);
   const usageMaps = emptyUsageMaps();
   const findings: SchemaReportFinding[] = [];

@@ -28,7 +28,7 @@ import { withoutReferenceJudging } from "../../../../src/core/store/reference-pr
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
-import { withDestructiveSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "../../../helpers/snapshot-gate.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {

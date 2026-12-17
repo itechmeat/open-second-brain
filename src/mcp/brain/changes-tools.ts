@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_changes`: the change probe over the brain store (design D5, task
  * 1.9). One builder serves both front doors, this tool and
@@ -37,7 +38,7 @@ async function toolBrainChanges(
       protectToOwner: restrictToOwner,
       vault: contextVault(ctx),
       reach: contextReach(ctx),
-      ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath ?? defaultConfigPath(),
       ...(since !== undefined ? { since } : {}),
       limit,
     });

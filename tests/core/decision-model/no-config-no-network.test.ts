@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Without decision-model configuration nothing reaches the network
  * (issue #213, Part 1). The surfaces the later uses will attach to - search
@@ -80,10 +81,15 @@ async function exerciseSurfaces(): Promise<void> {
     ],
     createdAt: "2026-09-01T09:00:00.000Z",
   });
-  planExtractSignals(vault, "sess-1", {
-    now: new Date("2026-09-01T10:00:00Z"),
-    platformDirsEnv: processDirsEnv(),
-  });
+  planExtractSignals(
+    vault,
+    "sess-1",
+    {
+      now: new Date("2026-09-01T10:00:00Z"),
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
 }
 
 test("no decision config: zero network calls across the surfaces", async () => {

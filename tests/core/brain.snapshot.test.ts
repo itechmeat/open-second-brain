@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -83,7 +84,12 @@ describe("createSnapshot", () => {
     // into the new archive.
     writeFileSync(join(dirs.snapshots, "sentinel.tar.zst"), "X");
 
-    const res = createSnapshot(vault, "dream-2026-05-14-070000", { reason: DREAM });
+    const res = createSnapshot(
+      vault,
+      "dream-2026-05-14-070000",
+      { reason: DREAM },
+      defaultConfigPath(),
+    );
     expect(existsSync(res.path)).toBe(true);
 
     // Extract into a fresh tmp and inspect.
@@ -110,7 +116,7 @@ describe("createSnapshot", () => {
     const runId = "dream-explicit-archive";
     process.env["TAPE"] = defaultArchive;
     try {
-      const snapshot = createSnapshot(vault, runId, { reason: DREAM });
+      const snapshot = createSnapshot(vault, runId, { reason: DREAM }, defaultConfigPath());
       expect(existsSync(defaultArchive)).toBe(false);
 
       const extracted = join(configHome, "extracted");
@@ -126,11 +132,13 @@ describe("createSnapshot", () => {
   });
 
   test("rejects invalid run_id", () => {
-    expect(() => createSnapshot(vault, "../escape", { reason: DREAM })).toThrow();
+    expect(() =>
+      createSnapshot(vault, "../escape", { reason: DREAM }, defaultConfigPath()),
+    ).toThrow();
   });
 
   test("writes sidecar manifest alongside the archive (§22 + §5-tail)", () => {
-    createSnapshot(vault, "dream-with-manifest", { reason: DREAM });
+    createSnapshot(vault, "dream-with-manifest", { reason: DREAM }, defaultConfigPath());
     const sidecar = manifestSidecarPath(vault, "dream-with-manifest");
     expect(existsSync(sidecar)).toBe(true);
     const m = readManifestSidecar(vault, "dream-with-manifest");
@@ -149,19 +157,19 @@ describe("createSnapshot", () => {
 
 describe("listSnapshots", () => {
   test("returns archives in newest-first order by mtime", () => {
-    createSnapshot(vault, "dream-2026-05-14-070000", { reason: DREAM });
+    createSnapshot(vault, "dream-2026-05-14-070000", { reason: DREAM }, defaultConfigPath());
     // Force an older mtime on the first archive so the ordering is
     // unambiguous regardless of how fast the test runs.
     const a = snapshotPath(vault, "dream-2026-05-14-070000");
     const oldT = new Date("2026-05-13T00:00:00Z");
     utimesSync(a, oldT, oldT);
 
-    createSnapshot(vault, "dream-2026-05-14-080000", { reason: DREAM });
+    createSnapshot(vault, "dream-2026-05-14-080000", { reason: DREAM }, defaultConfigPath());
     const b = snapshotPath(vault, "dream-2026-05-14-080000");
     const midT = new Date("2026-05-14T00:00:00Z");
     utimesSync(b, midT, midT);
 
-    createSnapshot(vault, "dream-2026-05-14-090000", { reason: DREAM });
+    createSnapshot(vault, "dream-2026-05-14-090000", { reason: DREAM }, defaultConfigPath());
     const c = snapshotPath(vault, "dream-2026-05-14-090000");
     const newT = new Date("2026-05-15T00:00:00Z");
     utimesSync(c, newT, newT);
@@ -189,7 +197,7 @@ describe("listSnapshots", () => {
     // The failure the swallow hid: a populated history in which nothing
     // survives both filters used to answer exactly like a vault that had
     // never taken a recovery point.
-    createSnapshot(vault, "dream-readable", { reason: DREAM });
+    createSnapshot(vault, "dream-readable", { reason: DREAM }, defaultConfigPath());
     const dir = brainDirs(vault).snapshots;
     symlinkSync(join(dir, "nowhere.tar.zst"), join(dir, "dream-dangling.tar.zst"));
 
@@ -212,7 +220,7 @@ describe("listSnapshots", () => {
   });
 
   test("a file that is not an archive is skipped silently, because it is not one", () => {
-    createSnapshot(vault, "dream-readable", { reason: DREAM });
+    createSnapshot(vault, "dream-readable", { reason: DREAM }, defaultConfigPath());
     writeFileSync(join(brainDirs(vault).snapshots, "README.txt"), "mine");
     // The sidecar manifest createSnapshot just wrote is in this directory
     // too, and neither it nor the note is a recovery point that could not
@@ -227,7 +235,7 @@ describe("listSnapshots", () => {
       // An empty history and a history nobody could enumerate are
       // different answers, and `[]` for both is what let `snapshot log`
       // print "no snapshots available" over a directory it never read.
-      createSnapshot(vault, "dream-unreadable-dir", { reason: DREAM });
+      createSnapshot(vault, "dream-unreadable-dir", { reason: DREAM }, defaultConfigPath());
       const snapshots = brainDirs(vault).snapshots;
       chmodSync(snapshots, 0o000);
       try {
@@ -247,13 +255,13 @@ describe("listSnapshots", () => {
   );
 
   test("manifest_path populated when sidecar present, null otherwise", () => {
-    createSnapshot(vault, "dream-with-sidecar", { reason: DREAM });
+    createSnapshot(vault, "dream-with-sidecar", { reason: DREAM }, defaultConfigPath());
     // Simulate a legacy snapshot: drop the sidecar that
     // createSnapshot just wrote so only the archive remains.
     const sidecar = manifestSidecarPath(vault, "dream-with-sidecar");
     expect(existsSync(sidecar)).toBe(true);
 
-    createSnapshot(vault, "dream-legacy", { reason: DREAM });
+    createSnapshot(vault, "dream-legacy", { reason: DREAM }, defaultConfigPath());
     rmSync(manifestSidecarPath(vault, "dream-legacy"), { force: true });
 
     const list = listSnapshots(vault).snapshots;
@@ -275,7 +283,7 @@ describe("pruneSnapshots", () => {
     ];
     for (let i = 0; i < labels.length; i++) {
       const runId = `dream-${labels[i]}-000000`;
-      createSnapshot(vault, runId, { reason: DREAM });
+      createSnapshot(vault, runId, { reason: DREAM }, defaultConfigPath());
       const p = snapshotPath(vault, runId);
       const t = new Date(ts[i]!);
       utimesSync(p, t, t);
@@ -296,7 +304,7 @@ describe("pruneSnapshots", () => {
   });
 
   test("noop when fewer files than retention_count", () => {
-    createSnapshot(vault, "dream-only", { reason: DREAM });
+    createSnapshot(vault, "dream-only", { reason: DREAM }, defaultConfigPath());
     const res = pruneSnapshots(vault, 10);
     expect(res.deleted).toEqual([]);
     expect(listSnapshots(vault).snapshots).toHaveLength(1);
@@ -307,7 +315,7 @@ describe("pruneSnapshots", () => {
     const ts = ["2026-05-10T00:00:00Z", "2026-05-11T00:00:00Z", "2026-05-12T00:00:00Z"];
     for (let i = 0; i < labels.length; i++) {
       const runId = `dream-prune-${labels[i]}`;
-      createSnapshot(vault, runId, { reason: DREAM });
+      createSnapshot(vault, runId, { reason: DREAM }, defaultConfigPath());
       const p = snapshotPath(vault, runId);
       const t = new Date(ts[i]!);
       utimesSync(p, t, t);
@@ -326,13 +334,13 @@ describe("pruneSnapshots", () => {
   });
 
   test("legacy archive without sidecar still prunes cleanly", () => {
-    createSnapshot(vault, "dream-legacy-prune-old", { reason: DREAM });
+    createSnapshot(vault, "dream-legacy-prune-old", { reason: DREAM }, defaultConfigPath());
     rmSync(manifestSidecarPath(vault, "dream-legacy-prune-old"), { force: true });
     const old = snapshotPath(vault, "dream-legacy-prune-old");
     const t = new Date("2026-05-09T00:00:00Z");
     utimesSync(old, t, t);
 
-    createSnapshot(vault, "dream-legacy-prune-new", { reason: DREAM });
+    createSnapshot(vault, "dream-legacy-prune-new", { reason: DREAM }, defaultConfigPath());
     const res = pruneSnapshots(vault, 1);
     expect(res.deleted).toContain(old);
     expect(existsSync(old)).toBe(false);
@@ -348,7 +356,7 @@ describe("restoreSnapshot — round-trip integrity", () => {
     const stateAPref = readFileSync(prefPath, "utf8");
     const stateASig = readFileSync(sigPath, "utf8");
 
-    const snap = createSnapshot(vault, "dream-stateA", { reason: DREAM });
+    const snap = createSnapshot(vault, "dream-stateA", { reason: DREAM }, defaultConfigPath());
     expect(existsSync(snap.path)).toBe(true);
 
     // Mutate to state B: rewrite a pref, delete a signal, add a new
@@ -358,7 +366,7 @@ describe("restoreSnapshot — round-trip integrity", () => {
     rmSync(sigPath);
     writeFileSync(join(dirs.inbox, "sig-newer.md"), "newer-content");
     // Create another snapshot — restoring stateA must NOT erase it.
-    const newer = createSnapshot(vault, "dream-stateB", { reason: DREAM });
+    const newer = createSnapshot(vault, "dream-stateB", { reason: DREAM }, defaultConfigPath());
     expect(existsSync(newer.path)).toBe(true);
 
     const res = restoreSnapshot(vault, "dream-stateA");
@@ -385,9 +393,9 @@ describe("snapshot tooling absent", () => {
     const originalPath = process.env["PATH"];
     process.env["PATH"] = "/nonexistent-path-for-test";
     try {
-      expect(() => createSnapshot(vault, "dream-no-tools", { reason: DREAM })).toThrow(
-        BrainSnapshotToolingMissingError,
-      );
+      expect(() =>
+        createSnapshot(vault, "dream-no-tools", { reason: DREAM }, defaultConfigPath()),
+      ).toThrow(BrainSnapshotToolingMissingError);
     } finally {
       process.env["PATH"] = originalPath;
     }

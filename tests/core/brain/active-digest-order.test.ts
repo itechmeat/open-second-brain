@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The order of the confirmed rules in the session digest
  * (`active.ts`): rules about the owner as a person first, then
@@ -56,7 +57,7 @@ test("person rules first, then the newest at equal confidence, never the slug", 
   await rule(T + 7_200_000, "m-newer", { about: "environment" });
   await rule(T + 60_000, "z-person", { about: "person", facet: "tone" });
   setSystemTime();
-  const body = renderActive(env.vault).body;
+  const body = renderActive(env.vault, { configPath: defaultConfigPath() }).body;
   const ids = [...body.matchAll(/^- `(pref-[a-z-]+)`/gmu)].map((m) => m[1]);
   expect(ids).toEqual(["pref-z-person", "pref-m-newer", "pref-b-older", "pref-a-first"]);
 });
@@ -77,9 +78,12 @@ test("a reader below local reach is ordered by shared records only", async () =>
     },
   ]);
   const ids = (withholdsPrivate: boolean) =>
-    [...renderActive(env.vault, { withholdsPrivate }).body.matchAll(/^- `(pref-[a-z-]+)`/gmu)].map(
-      (m) => m[1],
-    );
+    [
+      ...renderActive(env.vault, {
+        withholdsPrivate,
+        configPath: defaultConfigPath(),
+      }).body.matchAll(/^- `(pref-[a-z-]+)`/gmu),
+    ].map((m) => m[1]);
   expect(ids(false)[0]).toBe("pref-b-second");
   expect(ids(true)).toEqual(["pref-a-first", "pref-b-second"]);
 });
@@ -100,7 +104,7 @@ test("the digest order reads no stream beyond what the digest read before it", a
   for (const name of readdirSync(store.deviceStateDir)) {
     if (name.startsWith("seen-shards")) rmSync(join(store.deviceStateDir, name), { force: true });
   }
-  activeDigestPathForRead(env.vault);
+  activeDigestPathForRead(env.vault, { configPath: defaultConfigPath() });
   const ledger = readdirSync(store.deviceStateDir)
     .filter((n) => n.startsWith("seen-shards"))
     .map((n) => readFileSync(join(store.deviceStateDir, n), "utf8"))

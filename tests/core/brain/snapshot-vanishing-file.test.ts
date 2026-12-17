@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What a Brain snapshot leaves out, and a file that vanishes while it runs.
  *
@@ -107,7 +108,7 @@ describe("what a snapshot leaves out", () => {
     writeFileSync(join(brain, "draft.tmp"), "a draft\n");
     writeFileSync(join(brain, "empty.md.lock"), "");
 
-    const archive = createSnapshot(vault, "dream-user", DREAM).path;
+    const archive = createSnapshot(vault, "dream-user", DREAM, defaultConfigPath()).path;
     const out = join(root, "restored");
     mkdirSync(out);
     extractSnapshotArchive(archive, out);
@@ -135,7 +136,7 @@ describe("what a snapshot leaves out", () => {
     mkdirSync(join(brain, "triggers"), { recursive: true });
     const release = lockfile.lockSync(join(brain, "triggers"), { realpath: false });
     try {
-      const listed = members(createSnapshot(vault, "dream-locks", DREAM).path);
+      const listed = members(createSnapshot(vault, "dream-locks", DREAM, defaultConfigPath()).path);
 
       expect(listed).toContain("Brain/metrics/self_heal_reindex.dev.jsonl");
       expect(listed.filter((m) => m.endsWith(".lock") || m.endsWith(".tmp"))).toEqual([]);

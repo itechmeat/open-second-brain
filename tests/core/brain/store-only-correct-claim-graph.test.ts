@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The correction sweep on a switched vault whose legacy `Brain/` tree was
  * removed builds its claim graph from the store's memory pages: the
@@ -40,7 +41,7 @@ function switchedBench(prefix: string): MigrationBench {
   const b = makeMigrationBench(prefix);
   pref(b.vault, "pref-old", 'superseded_by: "[[pref-new]]"\n');
   pref(b.vault, "pref-new", "");
-  expect(runMigration(b.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(b.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(b.vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(b.vault, "Brain", "preferences"))).toBe(false);
   return b;

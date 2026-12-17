@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Threshold profiles hold for every use, not only rerank: `enforce` on a
  * profile without tuned thresholds (`laya`, `openjev`, `llm-emulation`)
@@ -74,14 +75,17 @@ const HELD = DECISION_MODEL_USES.filter(
 describe("enforce on an untuned threshold profile runs as shadow for every use", () => {
   for (const profile of Object.keys(PROFILES)) {
     test(profile, async () => {
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: ENV,
-        config: config(profile),
-        vault,
-        thresholdsPath: null,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: ENV,
+          config: config(profile),
+          vault,
+          thresholdsPath: null,
+        },
+        defaultConfigPath(),
+      );
       expect(cfg.status).toBe("active");
       expect(cfg.thresholdProfile).toBe(profile);
       // `pulse_ask` keeps its enforce: its one threshold is fixed, not tuned.
@@ -120,13 +124,16 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
   }
 
   test("check lists every use and names each shadow-only one", async () => {
-    const report = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: config("laya"),
-      vault,
-      env: ENV,
-    });
+    const report = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: config("laya"),
+        vault,
+        env: ENV,
+      },
+      defaultConfigPath(),
+    );
     expect(report.shadow_only_uses).toEqual(HELD);
     const text = renderDecisionModelCheck(report);
     const usesLine = text.split("\n").find((line) => line.startsWith("  uses: ")) ?? "";

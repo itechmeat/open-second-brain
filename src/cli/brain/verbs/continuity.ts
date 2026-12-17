@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain continuity export` (Memory Observability Suite,
  * t_51959aeb): read-only trajectory export of the continuity store as
@@ -283,22 +284,32 @@ function promoteContinuity(argv: string[]): number {
   const vault = brainVerbContext(flags).vault;
   const asJson = flags["json"] === true;
   try {
-    const res = promoteHostMemory({
-      vault,
-      mode,
-      resolveAgent: () => resolveAgentName(),
-      loadManifest: loadPromotionsManifest,
-      saveManifest: savePromotionsManifest,
-      preferencesStoreOnly,
-      preferencePresence,
-      resolvedOwnerFor: (vault, path, explicit, configPath) =>
-        resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
-      existingPreferencePageText,
-      writePreferencePageText,
-      takeSnapshot,
-      ...(month !== undefined ? { month } : {}),
-      ...(approvalDigest !== undefined ? { approvalDigest } : {}),
-    });
+    const res = promoteHostMemory(
+      {
+        vault,
+        mode,
+        resolveAgent: () => resolveAgentName(),
+        loadManifest: loadPromotionsManifest,
+        saveManifest: savePromotionsManifest,
+        preferencesStoreOnly,
+        preferencePresence,
+        resolvedOwnerFor: (vault, path, explicit, configPath) =>
+          resolvedOwnerFor(
+            vault,
+            path,
+            explicit,
+            configPath ?? defaultConfigPath(),
+            processDirsEnv(),
+          ),
+        existingPreferencePageText,
+        writePreferencePageText,
+        takeSnapshot: (target, reason, opts) =>
+          takeSnapshot(target, reason, { ...opts, configPath: defaultConfigPath() }),
+        ...(month !== undefined ? { month } : {}),
+        ...(approvalDigest !== undefined ? { approvalDigest } : {}),
+      },
+      defaultConfigPath(),
+    );
     if (asJson) process.stdout.write(`${renderPromoteJson(month, res)}\n`);
     else if (mode === "dry-run") printPromotePlan(res);
     else {

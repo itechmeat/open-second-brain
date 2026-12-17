@@ -219,10 +219,14 @@ function foldRecords(
  * Fold the dead-weight report for `vault`. Read-only: no emit, no write,
  * no clock - the window is the matched records' own span.
  */
-export function computeDeadWeight(vault: string, opts: DeadWeightOptions = {}): DeadWeightReport {
+export function computeDeadWeight(
+  vault: string,
+  configPath: string,
+  opts: DeadWeightOptions = {},
+): DeadWeightReport {
   // The walk counts every extension; recall surfaces pages, so the
   // denominator is the included `.md` population.
-  const walked = walkVaultScopePaths(vault, resolveVaultScope(vault)).filter((p) =>
+  const walked = walkVaultScopePaths(vault, resolveVaultScope(vault, configPath)).filter((p) =>
     p.endsWith(".md"),
   );
   const include = opts.includePath;

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * v0.10.16: brain_apply_evidence integrates check-role-permission. The
  * applier role may record evidence; writer and dreamer roles are
@@ -39,7 +40,7 @@ beforeEach(() => {
       last_evidence_at: "2026-05-22T00:00:00Z",
       confidence: "low",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 });
 

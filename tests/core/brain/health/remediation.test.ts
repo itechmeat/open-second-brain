@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Dependency-ordered remediation planner + executor (F5).
  *
@@ -49,7 +50,7 @@ function writeDriftedPref(slug: string): void {
       evidenced_by: [],
       content_hash: "0000000000000000000000000000000000000000000000000000000000000000",
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
 }
 

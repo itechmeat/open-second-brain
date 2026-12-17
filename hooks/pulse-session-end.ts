@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * SessionEnd hook: the end of a session's work lines on the pulse board.
  *
@@ -99,6 +100,7 @@ async function main(): Promise<void> {
           authority: "agent",
         },
         view: PULSE_VIEW_OPERATIONS,
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       audit(vault, "pulse_session_end", {

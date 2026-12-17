@@ -160,6 +160,7 @@ async function cmdStatus(argv: string[]): Promise<number> {
         configPath: (flags["config"] as string | undefined) ?? null,
       },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      (flags["config"] as string | undefined) ?? defaultConfigPath(),
     );
   } catch (exc) {
     store = { error: exc instanceof Error ? exc.message : String(exc) };
@@ -661,6 +662,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     };
     try {
       readiness = await runReadinessProbes({
+        configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault,

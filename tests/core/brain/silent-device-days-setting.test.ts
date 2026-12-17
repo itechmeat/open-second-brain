@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `migration.silent_device_days` (change stale-device-retirement, design
  * D4): a store-native shared setting, an integer from 0 to 3650 with the
@@ -61,7 +62,13 @@ describe("the setting through the settings writer", () => {
     env = makeStoreEnv("o2b-silent-days-");
     switchDevice(env.storeRoot);
     const result = setBrainSetting(
-      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "t" },
+      {
+        configPath: defaultConfigPath(),
+        forgetDreamOwnerCheck: () => {},
+        vault: env.vault,
+        authority: "human",
+        agent: "t",
+      },
       SETTING_SILENT_DEVICE_DAYS,
       0,
     );
@@ -72,7 +79,12 @@ describe("the setting through the settings writer", () => {
         SETTING_SILENT_DEVICE_DAYS,
       ),
     ).toBe(0);
-    expect(getBrainSetting({ vault: env.vault }, SETTING_SILENT_DEVICE_DAYS)).toMatchObject({
+    expect(
+      getBrainSetting(
+        { configPath: defaultConfigPath(), vault: env.vault },
+        SETTING_SILENT_DEVICE_DAYS,
+      ),
+    ).toMatchObject({
       set: true,
       value: 0,
     });
@@ -84,7 +96,13 @@ describe("the setting through the settings writer", () => {
     let error: unknown = null;
     try {
       setBrainSetting(
-        { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "agent", agent: "t" },
+        {
+          configPath: defaultConfigPath(),
+          forgetDreamOwnerCheck: () => {},
+          vault: env.vault,
+          authority: "agent",
+          agent: "t",
+        },
         SETTING_SILENT_DEVICE_DAYS,
         1,
       );
@@ -101,7 +119,13 @@ describe("the setting through the settings writer", () => {
     let error: unknown = null;
     try {
       setBrainSetting(
-        { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "t" },
+        {
+          configPath: defaultConfigPath(),
+          forgetDreamOwnerCheck: () => {},
+          vault: env.vault,
+          authority: "human",
+          agent: "t",
+        },
         SETTING_SILENT_DEVICE_DAYS,
         -5,
       );

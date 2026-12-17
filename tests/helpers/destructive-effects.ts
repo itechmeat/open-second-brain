@@ -5,7 +5,7 @@
  * read of the unreachable store, as the entries supply them.
  */
 
-import { withDestructiveSnapshot } from "../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "./snapshot-gate.ts";
 import { traceNoteDerivations } from "../../src/core/brain/source-cleanup.ts";
 import { storeUnreachable } from "../../src/core/brain/governance/store-unreachable.ts";
 import type {

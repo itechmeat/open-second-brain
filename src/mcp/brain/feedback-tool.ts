@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_feedback` (task 3.19): the preference- and signal-feedback
  * capture lane, with the forced-confirmation gate, the write-refusal
@@ -340,7 +341,7 @@ export async function toolBrainFeedback(
   const slug = deriveSlug(
     vault,
     topic,
-    ctx.configPath ?? undefined,
+    ctx.configPath ?? defaultConfigPath(),
     readableAtContextReachOrUndefined(ctx),
   );
   // The slug is the topic's identity. Below local reach it is also looked
@@ -396,7 +397,7 @@ export async function toolBrainFeedback(
   // only when the call passes no explicit scope. Compute one effective
   // scope so the signal, its mirror, and any force-confirmed preference
   // all land on the same scope.
-  const defaultScope = loadFeedbackDefaultScopeSafe(vault);
+  const defaultScope = loadFeedbackDefaultScopeSafe(vault, defaultConfigPath());
   const effectiveScope = resolveEffectiveScope(scope, defaultScope);
   const writeOpts = {
     platformDirsEnv: processDirsEnv(),
@@ -513,7 +514,7 @@ export async function toolBrainFeedback(
         // (write-side-trust, Task 7) so the gate and the stamp answer for
         // the token's agent.
         {
-          ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+          configPath: ctx.configPath ?? defaultConfigPath(),
           ...(identity !== undefined ? { subject: identity } : {}),
           platformDirsEnv: processDirsEnv(),
         },

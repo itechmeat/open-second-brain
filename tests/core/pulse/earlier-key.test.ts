@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Upgrading keeps every pulse group where it was (change topics-by-project,
  * review of pull request 418): a store written by the release before the
@@ -75,7 +76,7 @@ function raiseAsBefore(project: PulseProjectIdentity, summary: string): void {
   const caller: PulseCaller = { project, agent: "agent-1", session: null, authority: "agent" };
   const answer = withDeviceId("dev-a", () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller },
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
       withChangeText({
         changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
       }),

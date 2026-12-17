@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The private-data guard of the topic and agent-context uses (design
  * D10, "Private data stays local"): a hosted provider entry never
@@ -50,13 +51,16 @@ afterEach(() => {
 });
 
 describe("providerKeepsDataLocal", () => {
-  const cfg = resolveDecisionModelConfig({
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    env: ENV,
-    config: config(),
-    vault: null,
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: ENV,
+      config: config(),
+      vault: null,
+    },
+    defaultConfigPath(),
+  );
 
   test("a loopback entry keeps data local", () => {
     const entry = {
@@ -95,21 +99,24 @@ describe("isLoopbackUrl at the edges", () => {
     const local = await startFakeSystemOne();
     try {
       local.setReply(() => ({ status: 302, headers: { location: `${target.url}/v1/systemone` } }));
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: ENV,
-        config: {
-          decision_model_enabled: "true",
-          decision_model_provider: "compatible",
-          decision_model_base_url: local.url,
-          decision_model_id: "local-model",
-          decision_model_env_key: KEY_VAR,
-          decision_model_uses: "rerank:shadow",
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: ENV,
+          config: {
+            decision_model_enabled: "true",
+            decision_model_provider: "compatible",
+            decision_model_base_url: local.url,
+            decision_model_id: "local-model",
+            decision_model_env_key: KEY_VAR,
+            decision_model_uses: "rerank:shadow",
+          },
+          vault: null,
+          thresholdsPath: null,
         },
-        vault: null,
-        thresholdsPath: null,
-      });
+        defaultConfigPath(),
+      );
       const result = await runDecision(
         "rerank",
         () => ({
@@ -133,68 +140,86 @@ describe("isLoopbackUrl at the edges", () => {
 
 describe("mayShareRecord", () => {
   test("a record that is not private may always be sent", () => {
-    const hosted = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config(),
-      vault: null,
-    });
+    const hosted = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(mayShareRecord(hosted, "topic_route", false)).toBe(true);
-    const loopback = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: {},
-      config: { decision_model_enabled: "true", decision_model_provider: "laya" },
-      vault: null,
-    });
+    const loopback = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: {},
+        config: { decision_model_enabled: "true", decision_model_provider: "laya" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(mayShareRecord(loopback, "topic_route", false)).toBe(true);
   });
 
   test("a private record goes only to a chain that is local end to end", () => {
-    const loopback = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: {},
-      config: { decision_model_enabled: "true", decision_model_provider: "laya" },
-      vault: null,
-    });
+    const loopback = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: {},
+        config: { decision_model_enabled: "true", decision_model_provider: "laya" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(mayShareRecord(loopback, "topic_route", true)).toBe(true);
-    const hosted = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config(),
-      vault: null,
-    });
+    const hosted = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(mayShareRecord(hosted, "topic_route", true)).toBe(false);
   });
 
   test("a mixed chain counts as hosted", () => {
-    const mixed = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config({
-        decision_model_providers: "typesafe,laya",
-      }),
-      vault: null,
-    });
+    const mixed = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config({
+          decision_model_providers: "typesafe,laya",
+        }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(resolvedProviderEntries(mixed).length).toBe(2);
     expect(mayShareRecord(mixed, "topic_route", true)).toBe(false);
   });
 
   test("the opt-in arms one use at a time", () => {
-    const opted = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config({
-        decision_model_uses: "topic_route:shadow,neighbour_relevant:shadow",
-        decision_model_private_uses: "topic_route",
-      }),
-      vault: null,
-    });
+    const opted = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config({
+          decision_model_uses: "topic_route:shadow,neighbour_relevant:shadow",
+          decision_model_private_uses: "topic_route",
+        }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(mayShareRecord(opted, "topic_route", true)).toBe(true);
     expect(mayShareRecord(opted, "neighbour_relevant", true)).toBe(false);
   });
@@ -209,13 +234,16 @@ describe("shareableHeadFields", () => {
   };
 
   test("a private head field of a shared topic stays home with a hosted chain", () => {
-    const hosted = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config(),
-      vault: null,
-    });
+    const hosted = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(shareableHeadFields(hosted, "topic_route", head)).toEqual({
       title: "",
       description: "Shard compaction",
@@ -224,61 +252,76 @@ describe("shareableHeadFields", () => {
   });
 
   test("the opt-in lets the private field go", () => {
-    const opted = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config({ decision_model_private_uses: "topic_route" }),
-      vault: null,
-    });
+    const opted = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config({ decision_model_private_uses: "topic_route" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(shareableHeadFields(opted, "topic_route", head).title).toBe("Halcyon acquisition");
   });
 });
 
 describe("decision_model_private_uses parsing", () => {
   test("a valid list resolves into privateHostedUses", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config({ decision_model_private_uses: "topic_route,neighbour_relevant" }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config({ decision_model_private_uses: "topic_route,neighbour_relevant" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.privateHostedUses).toEqual(["topic_route", "neighbour_relevant"]);
   });
 
   test("absent means empty", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config(),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.privateHostedUses ?? []).toEqual([]);
   });
 
   test("an unknown use makes the config invalid, naming the key", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: config({ decision_model_private_uses: "topic_route,rerank" }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: config({ decision_model_private_uses: "topic_route,rerank" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.errors.join("\n")).toContain("decision_model_private_uses");
     expect(cfg.errors.join("\n")).toContain("rerank");
   });
 
   test("the environment override wins over the machine config", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { ...ENV, OPEN_SECOND_BRAIN_DECISION_MODEL_PRIVATE_USES: "event_kind" },
-      config: config({ decision_model_private_uses: "topic_route" }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { ...ENV, OPEN_SECOND_BRAIN_DECISION_MODEL_PRIVATE_USES: "event_kind" },
+        config: config({ decision_model_private_uses: "topic_route" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.privateHostedUses).toEqual(["event_kind"]);
   });
 });

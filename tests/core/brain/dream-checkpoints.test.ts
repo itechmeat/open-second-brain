@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dream tells the truth about its own progress (no-dead-ends, Unit E).
  *
@@ -219,7 +220,13 @@ describe("dream workrun checkpoints are truthful", () => {
       // run dies with the mutation loops half-run.
       chmodSync(prefs, 0o555);
       try {
-        expect(() => dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW })).toThrow();
+        expect(() =>
+          dream(vault, {
+            platformDirsEnv: processDirsEnv(),
+            now: NOW,
+            configPath: defaultConfigPath(),
+          }),
+        ).toThrow();
       } finally {
         chmodSync(prefs, 0o700);
       }
@@ -245,7 +252,7 @@ describe("dream workrun checkpoints are truthful", () => {
 
   test("a complete run records every phase, reconcile after its audit events", () => {
     seedPromotion();
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() });
     expect(workrunPhases()).toEqual([
       "started",
       "cluster_complete",
@@ -286,7 +293,12 @@ describe("dream safeguard checkpoints", () => {
     // the sum below true of an unguarded scan too.
     expect(scan).toBeGreaterThan(0);
     const { guard, calls } = countingGuard(null);
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      safeguard: guard,
+      configPath: defaultConfigPath(),
+    });
     expect(calls()).toBe(5 + scan);
   });
 
@@ -295,7 +307,12 @@ describe("dream safeguard checkpoints", () => {
     // The pass's fifth own checkpoint, counted from the scan's last one.
     const { guard } = countingGuard(scanCheckpoints() + 5);
     expect(() =>
-      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard }),
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        safeguard: guard,
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(SafeguardTimeoutError);
     const phases = workrunPhases();
     // The tail is covered: every mutation landed, the journal recorded it,
@@ -308,7 +325,12 @@ describe("dream safeguard checkpoints", () => {
   test("a no-op run checkpoints once at entry, plus the scan it contains", () => {
     const scan = scanCheckpoints();
     const { guard, calls } = countingGuard(null);
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      safeguard: guard,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.changed).toBe(false);
     expect(calls()).toBe(1 + scan);
   });
@@ -318,7 +340,7 @@ describe("dream safeguard checkpoints", () => {
     // holds months of log days and hundreds of preferences, and before
     // they were guarded the pass checked its deadline only around them.
     seedPromotion();
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() });
     const days = logDayReader(vault).dates.length;
     const prefs = scanBrain(vault).preferences.length;
     // Non-vacuous: the first pass left a preference and a log day.
@@ -326,7 +348,12 @@ describe("dream safeguard checkpoints", () => {
     expect(prefs).toBeGreaterThan(0);
     const scan = scanCheckpoints();
     const { guard, calls } = countingGuard(null);
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      safeguard: guard,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.changed).toBe(false);
     expect(calls()).toBe(1 + scan + days + prefs);
   });
@@ -364,6 +391,7 @@ describe("dream safeguard checkpoints", () => {
       now: NOW,
       safeguard: guard,
       gates: { heal_enrich: true },
+      configPath: defaultConfigPath(),
     });
     expect(calls()).toBe(5 + scan + heal);
   });
@@ -398,7 +426,7 @@ describe("the mutation stage does not absorb a safeguard stop", () => {
       platformDirsEnv: processDirsEnv(),
       vault,
       healEnrichment: (v, o) => runHealEnrichment(v, o),
-      cfg: loadBrainConfig(vault),
+      cfg: loadBrainConfig(vault, defaultConfigPath()),
       window: makeTestDreamWindow(vault, NOW, () => safeguard.checkpoint()),
       plan: emptyPlan(),
       refresh: emptyRefresh(),
@@ -407,6 +435,7 @@ describe("the mutation stage does not absorb a safeguard stop", () => {
       healEnrichEnabled: true,
       safeguard,
       workrun: null,
+      configPath: defaultConfigPath(),
     });
   }
 
@@ -437,7 +466,12 @@ describe("dream per-run gate override", () => {
     const cfgPath = join(vault, "Brain", "_brain.yaml");
     const cfgBefore = readFileSync(cfgPath);
 
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, gates: { heal_enrich: true } });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      gates: { heal_enrich: true },
+      configPath: defaultConfigPath(),
+    });
 
     expect(readFileSync(refPath, "utf8")).toContain("[[Acme]]");
     // The stored configuration is byte-identical: the override never
@@ -459,6 +493,7 @@ describe("dream per-run gate override", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       gates: { heal_enrich: false },
+      configPath: defaultConfigPath(),
     });
 
     expect(summary.changed).toBe(true);
@@ -469,7 +504,11 @@ describe("dream per-run gate override", () => {
   test("an omitted override leaves the run byte-identical to the config path", () => {
     const { refPath } = makeNotes();
     seedPromotion();
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const digest = treeDigest(vault);
     const untouched = readFileSync(refPath, "utf8");
 
@@ -487,6 +526,7 @@ describe("dream per-run gate override", () => {
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         gates: { heal_enrich: false },
+        configPath: defaultConfigPath(),
       });
 
       expect(treeDigest(twin)).toBe(digest);

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dual-written ledger rows that name pages (idempotency receipts,
  * recurrence events, continuity turns, verifier rejections) follow the
@@ -96,7 +97,7 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): void
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -165,10 +166,12 @@ describe("idempotency receipts", () => {
     applyWriteBatch(vault, [evidence("pref-hush")], {
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-hush",
+      configPath: defaultConfigPath(),
     });
     applyWriteBatch(vault, [evidence("pref-open")], {
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-open",
+      configPath: defaultConfigPath(),
     });
     expect(receiptKeys("shared")).toEqual(["batch-open"]);
     expect(receiptKeys("private")).toEqual(["batch-hush"]);
@@ -199,6 +202,7 @@ describe("idempotency receipts", () => {
     applyWriteBatch(vault, [{ kind: "append_log_line", input: { text: "pref-hush" } }], {
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-log",
+      configPath: defaultConfigPath(),
     });
     // The log writer routes the event to private; the receipt follows it.
     expect(logEvents("private").length).toBe(1);
@@ -223,7 +227,11 @@ describe("idempotency receipts", () => {
           },
         },
       ],
-      { platformDirsEnv: processDirsEnv(), requestId: "batch-secret-artifact" },
+      {
+        platformDirsEnv: processDirsEnv(),
+        requestId: "batch-secret-artifact",
+        configPath: defaultConfigPath(),
+      },
     );
     expect(logEvents("shared")).toEqual([]);
     expect(logEvents("private").length).toBe(1);
@@ -252,7 +260,11 @@ describe("idempotency receipts", () => {
           input: { pref_id: "pref-open", artifact: "[[x]]", result: "violated", agent: "claude" },
         },
       ],
-      { platformDirsEnv: processDirsEnv(), requestId: "ret-unused" },
+      {
+        platformDirsEnv: processDirsEnv(),
+        requestId: "ret-unused",
+        configPath: defaultConfigPath(),
+      },
     );
     expect(receiptKeys("shared")).toEqual(["pref-unused", "ret-unused"]);
     expect(ledgerRows("private", "idempotency")).toEqual([]);

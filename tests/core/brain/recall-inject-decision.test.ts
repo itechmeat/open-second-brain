@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The recall-inject decision-model filter (issue #213, Part 9) over the
  * pure decision core, with an in-process fake provider. The real hook
@@ -181,36 +182,45 @@ describe("recall_inject off: no filter, no request, no field", () => {
     const cases: Array<ResolvedDecisionModelConfig | null> = [
       null,
       // 1. no key, no decision config
-      resolveDecisionModelConfig({ ...host(), env: {}, config: {}, vault }),
+      resolveDecisionModelConfig({ ...host(), env: {}, config: {}, vault }, defaultConfigPath()),
       // 2. key set, feature not enabled
-      resolveDecisionModelConfig({ ...host(), env, config: base, vault }),
+      resolveDecisionModelConfig({ ...host(), env, config: base, vault }, defaultConfigPath()),
       // 3. enabled, key variable not set
-      resolveDecisionModelConfig({
-        ...host(),
-        env: {},
-        config: { ...base, decision_model_enabled: "true" },
-        vault,
-      }),
+      resolveDecisionModelConfig(
+        {
+          ...host(),
+          env: {},
+          config: { ...base, decision_model_enabled: "true" },
+          vault,
+        },
+        defaultConfigPath(),
+      ),
       // enabled with a key, but the use is off
-      resolveDecisionModelConfig({
-        ...host(),
-        env,
-        config: { ...base, decision_model_enabled: "true", decision_model_uses: "rerank:shadow" },
-        vault,
-        vaultOptOut: () => false,
-      }),
+      resolveDecisionModelConfig(
+        {
+          ...host(),
+          env,
+          config: { ...base, decision_model_enabled: "true", decision_model_uses: "rerank:shadow" },
+          vault,
+          vaultOptOut: () => false,
+        },
+        defaultConfigPath(),
+      ),
     ];
     for (const cfg of cases) {
       expect(filterFor({ config: cfg, vault })).toBeNull();
     }
     // 4. enabled AND the key: a filter exists.
-    const active = resolveDecisionModelConfig({
-      ...host(),
-      env,
-      config: { ...base, decision_model_enabled: "true" },
-      vault,
-      vaultOptOut: () => false,
-    });
+    const active = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env,
+        config: { ...base, decision_model_enabled: "true" },
+        vault,
+        vaultOptOut: () => false,
+      },
+      defaultConfigPath(),
+    );
     expect(active.status).toBe("active");
     expect(filterFor({ config: active, vault })?.mode).toBe("enforce");
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `o2b search set-aside`: a parked index leaves its parked name as the
  * whole SQLite file set it is, into a folder of its own, and nothing is

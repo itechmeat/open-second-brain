@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Whole-vault (bank) export/import (Brain Portability & Interop suite,
  * Unit A). `exportBankBundle` composes the existing exporters into one
@@ -69,10 +70,15 @@ describe("importBankBundle", () => {
 
     const dest = mkdtempSync(join(tmpdir(), "o2b-bank-dest-"));
     try {
-      const result = importBankBundle(dest, bundle, {
-        platformDirsEnv: processDirsEnv(),
-        mode: "skip",
-      });
+      const result = importBankBundle(
+        dest,
+        bundle,
+        {
+          platformDirsEnv: processDirsEnv(),
+          mode: "skip",
+        },
+        defaultConfigPath(),
+      );
       expect(result.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
       expect(result.graph.created).toContain("Notes/Alpha.md");
       expect(existsSync(join(dest, "Notes/Alpha.md"))).toBe(true);
@@ -86,10 +92,15 @@ describe("importBankBundle", () => {
     const bundle = exportBankBundle(vault);
     const dest = mkdtempSync(join(tmpdir(), "o2b-bank-dest2-"));
     try {
-      const result = importBankBundle(dest, bundle, {
-        platformDirsEnv: processDirsEnv(),
-        mode: "skip",
-      });
+      const result = importBankBundle(
+        dest,
+        bundle,
+        {
+          platformDirsEnv: processDirsEnv(),
+          mode: "skip",
+        },
+        defaultConfigPath(),
+      );
       expect(result.pagesCarried).toBe(bundle.pages.length);
       expect(result.preferences.carried).toBe(bundle.preferences.length);
       expect(result.preferences.fieldsNotRestored.length).toBeGreaterThan(0);
@@ -103,7 +114,12 @@ describe("importBankBundle", () => {
     note("Notes/Alpha.md", "---\ntitle: Alpha\n---\nx\n");
     const bundle = exportBankBundle(vault);
     // skip leaves an existing page untouched.
-    const r1 = importBankBundle(vault, bundle, { platformDirsEnv: processDirsEnv(), mode: "skip" });
+    const r1 = importBankBundle(
+      vault,
+      bundle,
+      { platformDirsEnv: processDirsEnv(), mode: "skip" },
+      defaultConfigPath(),
+    );
     expect(r1.graph.skipped).toContain("Notes/Alpha.md");
   });
 
@@ -113,16 +129,27 @@ describe("importBankBundle", () => {
         vault,
         { schema: "999", graph: { nodes: [] } },
         { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
   });
 
   test("rejects a null or scalar payload with the typed error, not a raw throw", () => {
     expect(() =>
-      importBankBundle(vault, null as never, { platformDirsEnv: processDirsEnv() }),
+      importBankBundle(
+        vault,
+        null as never,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ),
     ).toThrow(BankImportError);
     expect(() =>
-      importBankBundle(vault, 42 as never, { platformDirsEnv: processDirsEnv() }),
+      importBankBundle(
+        vault,
+        42 as never,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ),
     ).toThrow(BankImportError);
   });
 
@@ -134,6 +161,7 @@ describe("importBankBundle", () => {
         graph: { nodes: "not-an-array" as never },
       },
       { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     expect(result.graph.created).toEqual([]);
     expect(result.graph.rejected).toEqual([]);
@@ -144,10 +172,15 @@ describe("importBankBundle", () => {
       schema: BANK_BUNDLE_SCHEMA_VERSION,
       graph: { nodes: [{ path: 42 }, { path: "Notes/Ok.md", title: "Ok" }] },
     };
-    const result = importBankBundle(vault, bundle, {
-      platformDirsEnv: processDirsEnv(),
-      mode: "skip",
-    });
+    const result = importBankBundle(
+      vault,
+      bundle,
+      {
+        platformDirsEnv: processDirsEnv(),
+        mode: "skip",
+      },
+      defaultConfigPath(),
+    );
     expect(result.graph.rejected.length).toBe(1);
     expect(result.graph.created).toContain("Notes/Ok.md");
   });

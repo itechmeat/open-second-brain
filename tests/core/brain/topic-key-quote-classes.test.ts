@@ -235,7 +235,7 @@ function seedPreference(vault: string, slug: string, topic: string): void {
       last_evidence_at: "2026-06-01T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -261,6 +261,7 @@ function contentionsOf(vault: string) {
     now: NOW,
     dryRun: true,
     agentName: "claude",
+    configPath: defaultConfigPath(),
   }).warnings.filter((w) => w.code === "topic-key-contention");
 }
 
@@ -335,15 +336,19 @@ describe("o2b brain doctor can find the pair the warning names", () => {
   });
 
   function collisionIssues() {
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     return [...report.warnings, ...report.errors].filter((i) => i.code === "topic-key-collision");
   }
 

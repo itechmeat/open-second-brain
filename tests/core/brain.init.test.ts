@@ -579,14 +579,18 @@ describe("bootstrapBrain — gitignore guard degradation (warn-and-continue)", (
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     writeFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "bytes", "utf8");
 
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const rows = report.warnings.filter((i) => i.code === GIT_TRACKED_DERIVED_STATE_CODE);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.message).toContain(GITIGNORE_GUARD_IGNORE_LINE);

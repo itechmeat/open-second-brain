@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Controlled-vocabulary labels (t_7a41f42d): the schema pack declares
  * label dimensions with allowed values; assignment is fail-closed
@@ -94,22 +95,32 @@ describe("assignNoteLabel / removeNoteLabel", () => {
   });
 
   test("assignment writes a sorted labels array and preserves body and keys", () => {
-    const result = assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "sensitivity",
-      value: "private",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
-    assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "sensitivity",
+        value: "private",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
+    assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.labels).toEqual(["sensitivity/private"]);
     const [fm, body] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
     expect(fm["labels"]).toEqual(["priority/high", "sensitivity/private"]);
@@ -118,44 +129,64 @@ describe("assignNoteLabel / removeNoteLabel", () => {
   });
 
   test("one value per dimension - reassignment replaces, idempotent repeat", () => {
-    assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "low",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
-    const replaced = assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        value: "low",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
+    const replaced = assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(replaced.labels).toEqual(["priority/high"]);
-    const again = assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const again = assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(again.labels).toEqual(["priority/high"]);
     expect(again.changed).toBe(false);
   });
 
   test("assignment registers a canonical label entity for clustering", () => {
-    assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     const entities = listEntities(vault, { category: "label" });
     expect(entities).toHaveLength(1);
     expect(entities[0]!.name).toBe("priority/high");
@@ -163,14 +194,19 @@ describe("assignNoteLabel / removeNoteLabel", () => {
 
   test("invalid assignment never touches the file", () => {
     expect(() =>
-      assignNoteLabel(vault, "Notes/rollout.md", {
-        dimension: "priority",
-        value: "urgent",
-        pack: PACK,
-        agent: "tester",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      assignNoteLabel(
+        vault,
+        "Notes/rollout.md",
+        {
+          dimension: "priority",
+          value: "urgent",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(LabelVocabularyError);
     const [fm] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
     expect(fm["labels"]).toBeUndefined();
@@ -178,73 +214,113 @@ describe("assignNoteLabel / removeNoteLabel", () => {
 
   test("a missing note fails with a clear error", () => {
     expect(() =>
-      assignNoteLabel(vault, "Notes/ghost.md", {
+      assignNoteLabel(
+        vault,
+        "Notes/ghost.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
+    ).toThrow(/does not exist/);
+  });
+
+  test("removal drops one dimension and reports whether it was present", () => {
+    assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
         dimension: "priority",
         value: "high",
         pack: PACK,
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
-      }),
-    ).toThrow(/does not exist/);
-  });
-
-  test("removal drops one dimension and reports whether it was present", () => {
-    assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
-    assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "sensitivity",
-      value: "public",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
-    const removed = removeNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      pack: PACK,
-    });
+      },
+      defaultConfigPath(),
+    );
+    assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "sensitivity",
+        value: "public",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
+    const removed = removeNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        pack: PACK,
+      },
+      defaultConfigPath(),
+    );
     expect(removed.removed).toBe(true);
     expect(removed.labels).toEqual(["sensitivity/public"]);
-    const again = removeNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      pack: PACK,
-    });
+    const again = removeNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
+        dimension: "priority",
+        pack: PACK,
+      },
+      defaultConfigPath(),
+    );
     expect(again.removed).toBe(false);
     const [fm] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
     expect(fm["labels"]).toEqual(["sensitivity/public"]);
   });
 
   test("removing the last label drops the labels key entirely", () => {
-    assignNoteLabel(vault, "Notes/rollout.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
-    removeNoteLabel(vault, "Notes/rollout.md", { dimension: "priority", pack: PACK });
-    const [fm] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
-    expect(fm["labels"]).toBeUndefined();
-  });
-
-  test("path traversal outside the vault is refused", () => {
-    expect(() =>
-      assignNoteLabel(vault, "../outside.md", {
+    assignNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      {
         dimension: "priority",
         value: "high",
         pack: PACK,
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
-      }),
+      },
+      defaultConfigPath(),
+    );
+    removeNoteLabel(
+      vault,
+      "Notes/rollout.md",
+      { dimension: "priority", pack: PACK },
+      defaultConfigPath(),
+    );
+    const [fm] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
+    expect(fm["labels"]).toBeUndefined();
+  });
+
+  test("path traversal outside the vault is refused", () => {
+    expect(() =>
+      assignNoteLabel(
+        vault,
+        "../outside.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/outside the vault/);
   });
 
@@ -256,17 +332,27 @@ describe("assignNoteLabel / removeNoteLabel", () => {
     const configPath = join(vault, "Brain", "_brain.yaml");
     writeFileSync(configPath, "schema_version: 1\n", "utf8");
     expect(() =>
-      assignNoteLabel(vault, "Brain/_brain.yaml", {
-        dimension: "priority",
-        value: "high",
-        pack: PACK,
-        agent: "tester",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      assignNoteLabel(
+        vault,
+        "Brain/_brain.yaml",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/config/);
     expect(() =>
-      removeNoteLabel(vault, "Brain/_brain.yaml", { dimension: "priority", pack: PACK }),
+      removeNoteLabel(
+        vault,
+        "Brain/_brain.yaml",
+        { dimension: "priority", pack: PACK },
+        defaultConfigPath(),
+      ),
     ).toThrow(/config/);
     expect(readFileSync(configPath, "utf8")).toBe("schema_version: 1\n");
   });
@@ -296,12 +382,12 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       };
-      expect(() => assignNoteLabel(vault, rel, opts)).toThrow(
+      expect(() => assignNoteLabel(vault, rel, opts, defaultConfigPath())).toThrow(
         /Brain machinery|not a Markdown note/,
       );
-      expect(() => removeNoteLabel(vault, rel, { dimension: "priority", pack: PACK })).toThrow(
-        /Brain machinery|not a Markdown note/,
-      );
+      expect(() =>
+        removeNoteLabel(vault, rel, { dimension: "priority", pack: PACK }, defaultConfigPath()),
+      ).toThrow(/Brain machinery|not a Markdown note/);
     }
     for (const [rel, content] of Object.entries(targets)) {
       if (content !== "") expect(readFileSync(join(vault, rel), "utf8")).toBe(content);
@@ -309,14 +395,19 @@ describe("assignNoteLabel / removeNoteLabel", () => {
     // The Brain page lanes hold notes, and stay labelable.
     mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
     writeFileSync(join(vault, "Brain", "sources", "src-paper.md"), "---\ntitle: P\n---\nb\n");
-    const ok = assignNoteLabel(vault, "Brain/sources/src-paper.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "t",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const ok = assignNoteLabel(
+      vault,
+      "Brain/sources/src-paper.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "t",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(ok.labels).toEqual(["priority/high"]);
   });
 
@@ -335,14 +426,19 @@ describe("assignNoteLabel / removeNoteLabel", () => {
       );
       mkdirSync(join(vault, "Projects", "Active"), { recursive: true });
       writeFileSync(join(vault, "Projects", "Active", "plan.md"), "---\ntitle: P\n---\nb\n");
-      const ok = assignNoteLabel(vault, "Projects\\Active\\plan.md", {
-        dimension: "priority",
-        value: "high",
-        pack: PACK,
-        agent: "t",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      });
+      const ok = assignNoteLabel(
+        vault,
+        "Projects\\Active\\plan.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "t",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      );
       expect(ok.labels).toEqual(["priority/high"]);
     },
   );
@@ -356,14 +452,19 @@ describe("assignNoteLabel / removeNoteLabel", () => {
       mkdirSync(join(vault, "Notes"), { recursive: true });
       symlinkSync(pref, join(vault, "Notes", "alias.md"));
       expect(() =>
-        assignNoteLabel(vault, "Notes/alias.md", {
-          dimension: "priority",
-          value: "high",
-          pack: PACK,
-          agent: "t",
-          now: NOW,
-          platformDirsEnv: processDirsEnv(),
-        }),
+        assignNoteLabel(
+          vault,
+          "Notes/alias.md",
+          {
+            dimension: "priority",
+            value: "high",
+            pack: PACK,
+            agent: "t",
+            now: NOW,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        ),
       ).toThrow(/resolves to Brain\/preferences\/pref-x\.md/);
       expect(readFileSync(pref, "utf8")).toBe("---\nid: pref-x\n---\nbody\n");
     },
@@ -383,28 +484,38 @@ describe("assignNoteLabel / removeNoteLabel", () => {
       "utf8",
     );
     expect(() =>
-      assignNoteLabel(vault, "Notes/rollout.md", {
-        dimension: "priority",
-        value: "high",
-        pack: PACK,
-        agent: "tester",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      assignNoteLabel(
+        vault,
+        "Notes/rollout.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/write binding/i);
     const [fm] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
     expect(fm["labels"]).toBeUndefined();
     // Inside the declared prefix the same write succeeds.
     mkdirSync(join(vault, "Projects"), { recursive: true });
     writeFileSync(join(vault, "Projects", "plan.md"), "---\ntitle: Plan\n---\nbody\n", "utf8");
-    const ok = assignNoteLabel(vault, "Projects/plan.md", {
-      dimension: "priority",
-      value: "high",
-      pack: PACK,
-      agent: "tester",
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const ok = assignNoteLabel(
+      vault,
+      "Projects/plan.md",
+      {
+        dimension: "priority",
+        value: "high",
+        pack: PACK,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(ok.changed).toBe(true);
   });
 });

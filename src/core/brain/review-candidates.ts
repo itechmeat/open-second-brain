@@ -122,7 +122,8 @@ export interface ReviewCandidatesReport {
 }
 
 export interface BuildReviewCandidatesOptions {
-  /** Platform directories of the host, forwarded to the dream pass. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** Platform directories of the host, forwarded to the dream pass. */;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Wall clock for the underlying dream pass. */
   readonly now?: Date;
@@ -189,10 +190,12 @@ function listInboxSignalRefs(vault: string | null): Array<{ id: string; relPath:
 export async function buildReviewCandidates(
   vault: string | null,
   opts: BuildReviewCandidatesOptions,
+  configPath: string,
 ): Promise<ReviewCandidatesReport> {
   const siblingsEnabled = opts.retireSiblingsEnabled ?? resolveNearDuplicateRetireSiblingsEnabled();
   let scannedPreferences: ReadonlyArray<PreferenceRecord> = [];
   const summary = dream(vault, {
+    configPath: opts.configPath,
     dryRun: true,
     platformDirsEnv: opts.platformDirsEnv,
     retireSiblingsEnabled: siblingsEnabled,
@@ -217,7 +220,7 @@ export async function buildReviewCandidates(
   }
 
   const siblings = siblingsEnabled
-    ? await projectRetireSiblings(vault, summary, scannedPreferences, opts)
+    ? await projectRetireSiblings(vault, summary, scannedPreferences, opts, configPath)
     : { siblings: [] };
 
   return Object.freeze({
@@ -290,6 +293,7 @@ async function projectRetireSiblings(
   summary: DreamRunSummary,
   preferences: ReadonlyArray<PreferenceRecord>,
   opts: BuildReviewCandidatesOptions,
+  configPath: string,
 ): Promise<RetireSiblingProjection> {
   const lexical = summary.retire_siblings ?? [];
   const triggered = summary.retired.filter((r) => RETIRE_SIBLING_TRIGGER_REASONS.has(r.reason));
@@ -301,7 +305,7 @@ async function projectRetireSiblings(
   // The dry run gates nothing, so the retires the confirmed-evidence gate
   // will hold back are dropped here, as the dream summary drops their
   // lexical siblings.
-  const gateThreshold = loadBrainConfig(vault).retire.confirmed_evidence_min_threshold;
+  const gateThreshold = loadBrainConfig(vault, configPath).retire.confirmed_evidence_min_threshold;
   const byId = new Map(scanned.map((p) => [p.id, p] as const));
   const retiringIds = triggered
     .map((r) => ({ id: `pref-${r.id.replace(/^ret-/, "")}`, reason: r.reason }))

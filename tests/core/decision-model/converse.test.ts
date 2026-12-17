@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `converse`: the Converse-protocol (Bedrock-style) mapping, both ways,
  * against the loopback fake server. The contract suite already runs the
@@ -413,13 +414,16 @@ describe("converse records and the daily cost gate", () => {
         { usage: { inputTokens: 1000, outputTokens: 200 } },
       ),
     );
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: routeConfig(extra),
-      vault,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: routeConfig(extra),
+        vault,
+      },
+      defaultConfigPath(),
+    );
     const result = await runDecision(
       "rerank",
       () => ({ kind: "ok", state: { text: "alpha" }, candidateCount: 1, context: null }),
@@ -445,13 +449,16 @@ describe("converse records and the daily cost gate", () => {
   test("the output price is read here too: it needs both prices, then both count", async () => {
     // Converse is chat-shaped: an input price alone stays unknown, and the
     // note names the output setting the route is waiting on.
-    const inputOnly = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: routeConfig({ decision_model_input_price_usd_per_mtok: "1" }),
-      vault,
-    });
+    const inputOnly = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: routeConfig({ decision_model_input_price_usd_per_mtok: "1" }),
+        vault,
+      },
+      defaultConfigPath(),
+    );
     expect(inputOnly.inputPriceUsdPerMtok).toBeNull();
     expect(inputOnly.outputPriceUsdPerMtok).toBeNull();
     expect(inputOnly.notes.join("\n")).toContain("decision_model_output_price_usd_per_mtok");

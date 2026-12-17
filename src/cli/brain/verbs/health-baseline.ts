@@ -39,9 +39,9 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
 
   if (sub === "get") {
-    const { vault } = brainVerbContext(flags);
+    const { vault, config } = brainVerbContext(flags);
     try {
-      const baseline = readHealthBaseline(vault);
+      const baseline = readHealthBaseline(vault, config);
       if (json) okJson(baseline === null ? { present: false } : { present: true, baseline });
       else ok(baseline === null ? "no health baseline set" : baseline);
       return 0;
@@ -61,7 +61,7 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
     }
     const { vault, config } = brainVerbContext(flags);
     try {
-      await writeHealthBaseline(vault, value, resolveBrainAgent(flags, config));
+      await writeHealthBaseline(vault, config, value, resolveBrainAgent(flags, config));
       if (json) okJson({ baseline: value });
       else ok(`health baseline set to ${value}`);
       return 0;
@@ -73,8 +73,8 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
   if (sub === "clear") {
     const { vault, config } = brainVerbContext(flags);
     try {
-      const existed = readHealthBaseline(vault) !== null;
-      await writeHealthBaseline(vault, null, resolveBrainAgent(flags, config));
+      const existed = readHealthBaseline(vault, config) !== null;
+      await writeHealthBaseline(vault, config, null, resolveBrainAgent(flags, config));
       if (json) okJson({ cleared: existed });
       else ok(existed ? "health baseline cleared" : "no health baseline set");
       return 0;

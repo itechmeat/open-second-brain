@@ -126,7 +126,7 @@ export interface TombstoneInput {
   /** Wall clock for the timestamps. Defaults to `new Date()`. */
   readonly now?: Date;
   /** Config path for `resolveAgentName`. Optional. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The vault-relative paths the caller may read. A target it may not
    * read is refused as a missing one, before anything is written. Absent,
@@ -175,7 +175,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
   try {
     target = resolveMemoryTarget(input.vault, input.path, {
       ...(input.readable !== undefined ? { readable: input.readable } : {}),
-      ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
+      configPath: input.configPath,
     });
   } catch (err) {
     throw new TombstoneError(
@@ -272,7 +272,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
           rationale: reason,
           reasonCode: supersededBy !== null ? "supersede" : "tombstone",
           ...(supersededBy !== null ? { alternatives: [priorStatus] } : {}),
-          ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
+          configPath: input.configPath,
         }),
       );
     } catch {
@@ -296,7 +296,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
     // Once switched the digests render on demand from the store, so there
     // is nothing to refresh (`legacyOnly`).
     if (target.kind === "preference") {
-      regenerateActiveQuiet(input.vault, { now, legacyOnly: true });
+      regenerateActiveQuiet(input.vault, { configPath: input.configPath, now, legacyOnly: true });
     }
   }
 }
@@ -313,7 +313,7 @@ export interface SupersedeInput {
   readonly reason?: string;
   readonly agent?: string;
   readonly now?: Date;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The vault-relative paths the caller may read; see {@link TombstoneInput.readable}. */
   readonly readable?: (rel: string) => boolean;
 }
@@ -335,7 +335,7 @@ export function supersede(input: SupersedeInput): TombstoneResult {
     supersededBy: successor,
     ...(input.agent !== undefined ? { agent: input.agent } : {}),
     ...(input.now !== undefined ? { now: input.now } : {}),
-    ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
+    configPath: input.configPath,
     ...(input.readable !== undefined ? { readable: input.readable } : {}),
   });
 }

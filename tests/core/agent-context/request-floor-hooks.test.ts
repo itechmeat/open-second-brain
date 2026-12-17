@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The minimum request time in the hook uses (design D20): `head_select`
  * and `neighbour_relevant` start no request when less than
@@ -41,24 +42,27 @@ function config(uses: string, hookBudgetMs?: number) {
   const vault = mkdtempSync(join(tmpdir(), "o2b-floor-hooks-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   dirs.push(vault);
-  return resolveDecisionModelConfig({
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    env: { O2B_TEST_FLOOR_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
-    config: {
-      decision_model_enabled: "true",
-      decision_model_provider: "compatible",
-      decision_model_base_url: "https://decide.invalid/v1",
-      decision_model_id: "floor-model",
-      decision_model_env_key: "O2B_TEST_FLOOR_KEY",
-      decision_model_uses: uses,
-      ...(hookBudgetMs !== undefined
-        ? { decision_model_hook_budget_ms: String(hookBudgetMs) }
-        : {}),
+  return resolveDecisionModelConfig(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: { O2B_TEST_FLOOR_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
+      config: {
+        decision_model_enabled: "true",
+        decision_model_provider: "compatible",
+        decision_model_base_url: "https://decide.invalid/v1",
+        decision_model_id: "floor-model",
+        decision_model_env_key: "O2B_TEST_FLOOR_KEY",
+        decision_model_uses: uses,
+        ...(hookBudgetMs !== undefined
+          ? { decision_model_hook_budget_ms: String(hookBudgetMs) }
+          : {}),
+      },
+      vault,
+      thresholdsPath: null,
     },
-    vault,
-    thresholdsPath: null,
-  });
+    defaultConfigPath(),
+  );
 }
 
 /**
@@ -76,24 +80,27 @@ async function hangingChain(uses: string) {
     O2B_TEST_FLOOR_KEY: FAKE_DECISION_KEY,
     O2B_TEST_FLOOR_SECOND_KEY: FAKE_DECISION_KEY,
   } as NodeJS.ProcessEnv;
-  const cfg = resolveDecisionModelConfig({
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    env,
-    config: {
-      decision_model_enabled: "true",
-      decision_model_providers: "compatible,typesafe",
-      decision_model_base_url: hang.url,
-      decision_model_id: "floor-model",
-      decision_model_env_key: "O2B_TEST_FLOOR_KEY",
-      decision_model_providers_typesafe_base_url: fast.url,
-      decision_model_providers_typesafe_id: "floor-fallback",
-      decision_model_providers_typesafe_env_key: "O2B_TEST_FLOOR_SECOND_KEY",
-      decision_model_uses: uses,
+  const cfg = resolveDecisionModelConfig(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env,
+      config: {
+        decision_model_enabled: "true",
+        decision_model_providers: "compatible,typesafe",
+        decision_model_base_url: hang.url,
+        decision_model_id: "floor-model",
+        decision_model_env_key: "O2B_TEST_FLOOR_KEY",
+        decision_model_providers_typesafe_base_url: fast.url,
+        decision_model_providers_typesafe_id: "floor-fallback",
+        decision_model_providers_typesafe_env_key: "O2B_TEST_FLOOR_SECOND_KEY",
+        decision_model_uses: uses,
+      },
+      vault,
+      thresholdsPath: null,
     },
-    vault,
-    thresholdsPath: null,
-  });
+    defaultConfigPath(),
+  );
   return { cfg, env, vault, hang, fast };
 }
 

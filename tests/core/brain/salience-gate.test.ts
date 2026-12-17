@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Deterministic salience gate over the dream rollup fold set
  * (salience-lifecycle-enrichment, unit 1, t_de8a0b2d).
@@ -214,7 +215,7 @@ function seedPreference(slug: string, applied: number, violated: number): string
       violated_count: violated,
       last_evidence_at: "2026-05-25T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   ).path;
 }
 

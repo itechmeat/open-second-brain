@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Brain Integrity Suite (v0.12.0) destructive-from-confirmed gate.
  *
@@ -166,6 +167,7 @@ describe("dream() gated_retires field", () => {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-27T12:00:00Z"),
       dryRun: true,
+      configPath: defaultConfigPath(),
     });
     expect(Array.isArray(summary.gated_retires)).toBe(true);
     expect(summary.gated_retires).toEqual([]);

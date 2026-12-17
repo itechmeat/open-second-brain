@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The operator summary's digest counts on a switched vault whose legacy
  * `Brain/` tree was removed: the command and the tool both supply the
@@ -69,7 +70,7 @@ test("the summary command and the operator brief count the store's preferences",
   const before = await cliDigest(vault);
   expect(before.preference_count).toBeGreaterThan(0);
 
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain", "preferences"))).toBe(false);
 

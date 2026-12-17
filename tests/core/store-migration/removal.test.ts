@@ -98,14 +98,18 @@ function retire(machine: Machine, device: string): void {
 }
 
 function doctorWarningCodes(vault: string): string[] {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  }).warnings.map((w) => w.code);
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  ).warnings.map((w) => w.code);
 }
 
 describe("removing the legacy tree", () => {
@@ -126,14 +130,18 @@ describe("removing the legacy tree", () => {
     });
     expect(existsSync(join(a.vault, "Brain"))).toBe(true);
 
-    const result = runDoctor(a.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      a.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-b, dev-c still write the legacy Brain/ tree");
     expect(result.warnings.map((w) => w.code)).not.toContain(LEGACY_DEVICES_PENDING_CODE);
@@ -153,14 +161,18 @@ describe("removing the legacy tree", () => {
       `${JSON.stringify({ ts: "2026-11-03T10:00:00Z", event_type: "note", text: "late" })}\n`,
     );
     const pending = (
-      runDoctor(a.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).uncertain ?? []
+      runDoctor(
+        a.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
     ).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-d");
   });
@@ -257,14 +269,18 @@ describe("removing the legacy tree", () => {
       join(a.vault, "Brain", "preferences", "pref-stale.md"),
       '---\nid: pref-stale\nagent: "@stale-agent"\n---\n',
     );
-    const result = runDoctor(a.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      a.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const back = result.warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);
     expect(back?.message).toContain("@stale-agent");
   });
@@ -634,26 +650,34 @@ describe("two first machines", () => {
     expect(runMigration(b.vault, FAST).role).toBe("first");
     fleet.syncStore("dev-b", "dev-a");
     a.use();
-    const warning = runDoctor(a.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    }).warnings.find((w) => w.code === MIGRATION_DONE_TWICE_CODE);
-    expect(warning?.message).toContain("dev-a and dev-b");
-    fleet.syncStore("dev-a", "dev-b");
-    b.use();
-    expect(
-      runDoctor(b.vault, {
+    const warning = runDoctor(
+      a.vault,
+      {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings.map((w) => w.code),
+      },
+      defaultConfigPath(),
+    ).warnings.find((w) => w.code === MIGRATION_DONE_TWICE_CODE);
+    expect(warning?.message).toContain("dev-a and dev-b");
+    fleet.syncStore("dev-a", "dev-b");
+    b.use();
+    expect(
+      runDoctor(
+        b.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings.map((w) => w.code),
     ).toContain(MIGRATION_DONE_TWICE_CODE);
   });
 
@@ -667,14 +691,18 @@ describe("two first machines", () => {
     b.use();
     expect(runMigration(b.vault, FAST).ok).toBe(true);
     expect(
-      runDoctor(b.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings.map((w) => w.code),
+      runDoctor(
+        b.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings.map((w) => w.code),
     ).not.toContain(MIGRATION_DONE_TWICE_CODE);
   });
 });

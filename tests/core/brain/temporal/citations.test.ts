@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Task Q1 (t_a3d1adb0): inline `[Source: <name>, YYYY-MM-DD]` citation
  * promotion into the temporal timeline as dated provenance events.
@@ -116,7 +117,11 @@ describe("normalizeCitationName", () => {
 describe("scanCitations promotion", () => {
   test("a well-formed marker becomes a dated provenance event on the timeline", () => {
     writeMd("Notes/a.md", "Claim. [Source: Origin of Species, 1859-11-24]\n");
-    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    const res = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
     expect(res.found).toBe(1);
     expect(res.promoted).toBe(1);
     expect(res.deduped).toBe(0);
@@ -130,8 +135,16 @@ describe("scanCitations promotion", () => {
 
   test("re-scanning does not duplicate (dedup on normalized name + date)", () => {
     writeMd("Notes/a.md", "[Source: Origin of Species, 1859-11-24]\n");
-    scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
-    const second = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
+    const second = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
     expect(second.promoted).toBe(0);
     expect(second.deduped).toBe(1);
     expect(sourceCitationEvents(tmp)).toHaveLength(1);
@@ -140,7 +153,11 @@ describe("scanCitations promotion", () => {
   test("normalized-name variants dedup against an already-logged event", () => {
     writeMd("Notes/a.md", "[Source: Origin of Species, 1859-11-24]\n");
     writeMd("Notes/b.md", "[Source:   origin  of   species , 1859-11-24]\n");
-    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    const res = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
     expect(res.found).toBe(2);
     expect(res.promoted).toBe(1);
     expect(res.deduped).toBe(1);
@@ -149,7 +166,11 @@ describe("scanCitations promotion", () => {
 
   test("malformed markers are reported explicitly and skipped", () => {
     writeMd("Notes/a.md", "[Source: Bad, 2026-13-40]\n[Source: NoComma 2026-01-01]\n");
-    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    const res = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
     expect(res.promoted).toBe(0);
     expect(res.malformed).toBe(2);
     expect(res.malformedMarkers).toHaveLength(2);
@@ -158,7 +179,11 @@ describe("scanCitations promotion", () => {
 
   test("notes without markers produce no events", () => {
     writeMd("Notes/a.md", "No provenance markers at all.\n");
-    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    const res = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
     expect(res.found).toBe(0);
     expect(res.promoted).toBe(0);
     expect(sourceCitationEvents(tmp)).toHaveLength(0);
@@ -170,6 +195,7 @@ describe("scanCitations promotion", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       dryRun: true,
+      configPath: defaultConfigPath(),
     });
     expect(res.promoted).toBe(1);
     expect(sourceCitationEvents(tmp)).toHaveLength(0);
@@ -177,7 +203,11 @@ describe("scanCitations promotion", () => {
 
   test("distinct dates for one source promote separate events", () => {
     writeMd("Notes/a.md", "[Source: Journal, 2020-01-01]\n[Source: Journal, 2021-01-01]\n");
-    const res = scanCitations(tmp, { platformDirsEnv: processDirsEnv(), agent: "tester" });
+    const res = scanCitations(tmp, {
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      configPath: defaultConfigPath(),
+    });
     expect(res.promoted).toBe(2);
     expect(sourceCitationEvents(tmp)).toHaveLength(2);
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The session lifecycle keeps the transcript path its hook was handed
  * (change session-log-profiles, design D5): in the device-local index of
@@ -8,7 +9,6 @@
  * runs every test with the un-sharded legacy device id.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

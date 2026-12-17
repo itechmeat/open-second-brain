@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * One-read-per-ledger provenance hydration (answer-trust repair M3).
  *
@@ -138,6 +139,7 @@ describe("provenance hydration reads each ledger once per report", () => {
         limit: 200,
       },
       LEDGERS,
+      defaultConfigPath(),
     );
     counting = false;
     // The hydration is real - every sampled row carries its receipt -
@@ -182,6 +184,7 @@ describe("provenance hydration reads each ledger once per report", () => {
         limit: 200,
       },
       LEDGERS,
+      defaultConfigPath(),
     );
     counting = false;
     expect(body["total"]).toBe(1);

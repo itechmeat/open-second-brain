@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -57,7 +58,11 @@ test("dream retires a low-recall superseded ancestor faster than a live memory",
   writeConfirmedPref("ancestor", { superseded_by: "[[pref-tip]]" });
   writeConfirmedPref("live");
 
-  dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-01T12:00:00Z") });
+  dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: new Date("2026-06-01T12:00:00Z"),
+    configPath: defaultConfigPath(),
+  });
 
   // The superseded ancestor retired on the accelerated window.
   expect(existsSync(join(vault, "Brain", "preferences", "pref-ancestor.md"))).toBe(false);

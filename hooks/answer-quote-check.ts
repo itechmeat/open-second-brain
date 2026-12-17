@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * Stop hook: answer-time quote verification (answer-trust wave, Lane A).
  *
@@ -1164,7 +1165,7 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
   // the shared settings records on one that has (its `Brain/` tree may be
   // gone after `--remove-legacy`).
   const modes: Readonly<Record<AnswerQuoteCheckPhase, AnswerQuoteCheckMode>> =
-    resolveAnswerQuoteCheckModes(vault);
+    resolveAnswerQuoteCheckModes(vault, defaultConfigPath());
   // Every phase `off` reports nothing and enforces nothing, so the run
   // pays no ledger read at all: the injection ledgers - whose member
   // strings are prose that gets path-scanned - stay unopened.

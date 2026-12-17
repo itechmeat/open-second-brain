@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Multi-phase dream pipeline (Brain lifecycle suite, Feature 2).
  *
@@ -73,6 +74,7 @@ describe("dream multi-phase pipeline", () => {
     const summary = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-23T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(summary.changed).toBe(true);
     expect(summary.phases.map((p) => p.phase)).toEqual([
@@ -90,7 +92,11 @@ describe("dream multi-phase pipeline", () => {
     seed("phase-topic-a", "2026-05-20");
     seed("phase-topic-b", "2026-05-21");
     seed("phase-topic-c", "2026-05-22");
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-23T12:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-23T12:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     const phases = workrunPhases();
     // Emission order is execution order, not DREAM_PHASE_ORDER
     // (no-dead-ends, Unit E). `reconcile_complete` trails the mutation
@@ -112,6 +118,7 @@ describe("dream multi-phase pipeline", () => {
     const summary = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-23T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(summary.changed).toBe(false);
     expect(summary.phases).toEqual([]);

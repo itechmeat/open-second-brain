@@ -123,7 +123,7 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
   ) {
     throw new CliError("--catch-up needs a number of minutes, above 0 and at most 1440");
   }
-  const configPath = flags["config"] as string | undefined;
+  const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const json = flags["json"] === true;
   const token = flags["claim"] as string | undefined;
   if (token !== undefined && token.trim() === "") throw new CliError("--claim needs a token");
@@ -131,7 +131,7 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
   if (noVault && flags["vault"] !== undefined) {
     throw new CliError("--vault and --no-vault cannot be given together");
   }
-  const configOpt = configPath !== undefined ? { configPath } : {};
+  const configOpt = { configPath };
 
   // The worker proves its claim before anything else and writes its pid
   // into it, so no check judges it lost while it lives: a stale or
@@ -217,7 +217,7 @@ export interface WorkerEndingContext {
   readonly token: string;
   /** The vault the pass runs on, read when an ending is recorded. */
   readonly vault: () => string | null;
-  readonly configOpt: { readonly configPath?: string };
+  readonly configOpt: { readonly configPath: string };
   /** The start of the pass an ending belongs to, read when it is recorded. */
   readonly startedAt: () => Date;
   /** Ends the process (default `process.exit`). */
@@ -336,7 +336,7 @@ function recorded(recording: DreamOutcomeRecording): DreamTriggerRecord | null {
  */
 async function runCatchUp(
   vault: string | null,
-  configOpt: { readonly configPath?: string },
+  configOpt: { readonly configPath: string },
   json: boolean,
   by: "worker" | "cli",
   budgetMs: number,
@@ -370,7 +370,7 @@ async function runCatchUp(
 
 async function runPass(
   vault: string | null,
-  configOpt: { readonly configPath?: string },
+  configOpt: { readonly configPath: string },
   json: boolean,
   by: "worker" | "cli",
 ): Promise<PassRun> {
@@ -380,7 +380,7 @@ async function runPass(
 /** One pass; with `catchUpLeftMs`, the model work gets that much (a catch-up pass). */
 async function runOnePass(
   vault: string | null,
-  configOpt: { readonly configPath?: string },
+  configOpt: { readonly configPath: string },
   json: boolean,
   by: "worker" | "cli",
   catchUpLeftMs: number | undefined,

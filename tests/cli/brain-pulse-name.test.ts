@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain pulse name` (change pulse-project-names, design D2 and D7;
  * spec `pulse-board` "The owner names a project from a terminal"): the
@@ -73,6 +74,7 @@ function raise(folder: string, summary: string): void {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),

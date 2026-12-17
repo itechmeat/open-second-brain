@@ -29,9 +29,12 @@ import { readBrainSettingsFromStore } from "./policy/settings-source.ts";
 export type AnswerQuoteCheckModes = Readonly<Record<AnswerQuoteCheckPhase, AnswerQuoteCheckMode>>;
 
 /** Every phase's mode for `vault`; throws when the settings in force cannot be read. */
-export function resolveAnswerQuoteCheckModes(vault: string): AnswerQuoteCheckModes {
-  if (brainSettingsFromStore(vault)) {
-    const block = readBrainSettingsFromStore().config.quote_check ?? {};
+export function resolveAnswerQuoteCheckModes(
+  vault: string,
+  configPath: string,
+): AnswerQuoteCheckModes {
+  if (brainSettingsFromStore(vault, configPath)) {
+    const block = readBrainSettingsFromStore({ configPath }).config.quote_check ?? {};
     const out = {} as Record<AnswerQuoteCheckPhase, AnswerQuoteCheckMode>;
     for (const phase of ANSWER_QUOTE_CHECK_PHASES) {
       out[phase] = block[phase] ?? ANSWER_QUOTE_CHECK_DEFAULT;

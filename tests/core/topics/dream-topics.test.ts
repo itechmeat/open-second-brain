@@ -1,3 +1,5 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
+import { shellWord } from "../../../src/core/shell-quote.ts";
 /**
  * The dream pass runs topic planning before its render (task 3.4): on the
  * view writer the summary lists the topic it created with the command
@@ -87,16 +89,23 @@ describe("topic planning in a dream pass", () => {
     seedCluster(store);
     // The first pass after the claim only waits, in planning and in the
     // render; the second plans, and its render writes the page.
-    expect(dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report.status).toBe(
-      "waiting-for-claim",
-    );
+    expect(
+      dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }).topics
+        ?.report.status,
+    ).toBe("waiting-for-claim");
     answerClosedQuestions(store);
-    const first = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const first = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const report = first.topics?.report;
     expect(report?.status).toBe("planned");
     if (report?.status !== "planned") return;
     expect(report.created.map((c) => [c.title, c.undo])).toEqual([
-      ["Release notes list", `o2b topic undo ${report.created[0]!.record}`],
+      [
+        "Release notes list",
+        `o2b topic undo ${report.created[0]!.record} --config ${shellWord(defaultConfigPath())}`,
+      ],
     ]);
     expect(first.topics?.summary).toContain("1 topic(s) created");
     expect(readdirSync(join(env.view, "topics"))).toHaveLength(1);
@@ -105,7 +114,11 @@ describe("topic planning in a dream pass", () => {
   test("planning-applied answers count in model_work", () => {
     seedCluster(store);
     answerClosedQuestions(store);
-    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
+    const stub = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     const pass = {
       queue: dreamQueueOn(store, { vault: null, writer: "test" }),
       produced: 0,
@@ -113,7 +126,12 @@ describe("topic planning in a dream pass", () => {
       abstained: 0,
       warnings: [],
     };
-    const out = withTopicPass(stub, { platformDirsEnv: processDirsEnv() }, undefined, pass);
+    const out = withTopicPass(
+      stub,
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      undefined,
+      pass,
+    );
     expect(withModelWork(out, pass).model_work?.applied).toBe(1);
   });
 
@@ -134,10 +152,14 @@ describe("topic planning in a dream pass", () => {
 
   test("the progress stream reports the topic and view steps before it finishes", () => {
     seedCluster(store);
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     answerClosedQuestions(store);
     const events: ProgressEvent[] = [];
-    dream(vault, { platformDirsEnv: processDirsEnv(), onProgress: (e) => events.push(e) });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      onProgress: (e) => events.push(e),
+      configPath: defaultConfigPath(),
+    });
     const started = events.filter((e) => e.kind === PROGRESS_KIND.started).map((e) => e.stage);
     // On a large store these two steps are most of the pass; a stream that
     // finished before them read as a pass that hung.
@@ -147,7 +169,7 @@ describe("topic planning in a dream pass", () => {
 
   test("a deadline that passes at the topic step ends the stream stopped, not finished", () => {
     seedCluster(store);
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     answerClosedQuestions(store);
     const events: ProgressEvent[] = [];
     let inTopics = false;
@@ -165,6 +187,7 @@ describe("topic planning in a dream pass", () => {
         events.push(e);
         if (e.kind === PROGRESS_KIND.started && e.stage === "topics") inTopics = true;
       },
+      configPath: defaultConfigPath(),
     });
     expect(out.topics).toBeUndefined();
     const last = events.at(-1);
@@ -192,7 +215,7 @@ describe("topic planning in a dream pass", () => {
         );
       }
     }
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     answerClosedQuestions(store);
     let assignBatches = 0;
     const real = appender.appendRecords;
@@ -205,7 +228,8 @@ describe("topic planning in a dream pass", () => {
     });
     let report;
     try {
-      report = dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report;
+      report = dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() })
+        .topics?.report;
     } finally {
       spy.mockRestore();
     }
@@ -217,9 +241,13 @@ describe("topic planning in a dream pass", () => {
 
   test("a pass whose deadline has passed plans no topic", () => {
     seedCluster(store);
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     answerClosedQuestions(store);
-    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
+    const stub = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     const expired = {
       operation: "dream",
       timeoutMs: 1,
@@ -227,7 +255,11 @@ describe("topic planning in a dream pass", () => {
         throw new Error("deadline passed");
       },
     };
-    const out = withTopicPass(stub, { safeguard: expired, platformDirsEnv: processDirsEnv() });
+    const out = withTopicPass(stub, {
+      safeguard: expired,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(out.topics).toBeUndefined();
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
     expect(records.some((r) => r.kind === "topic-create")).toBe(false);
@@ -235,9 +267,13 @@ describe("topic planning in a dream pass", () => {
 
   test("a pass whose deadline passes while it waits for the planning lock writes no topic", () => {
     seedCluster(store);
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     answerClosedQuestions(store);
-    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
+    const stub = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     let asked = 0;
     const expiring = {
       operation: "dream",
@@ -248,7 +284,11 @@ describe("topic planning in a dream pass", () => {
         if (asked > 1) throw new Error("deadline passed");
       },
     };
-    const out = withTopicPass(stub, { safeguard: expiring, platformDirsEnv: processDirsEnv() });
+    const out = withTopicPass(stub, {
+      safeguard: expiring,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(asked).toBe(2);
     expect(out.topics?.report.status).toBe("deferred");
     expect(out.changed).toBe(stub.changed);
@@ -272,15 +312,22 @@ describe("topic planning in a dream pass", () => {
       },
       { now: () => AUTO_NOW - 5_000 },
     );
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     // The model answered the note's readability question: keep it.
     const answered = answerClosedQuestions(store, (item) =>
       item.operation === "human-readable" ? { p: 0.9 } : null,
     );
-    const stub = dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true });
+    const stub = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(stub.changed).not.toBe(true);
     // A kept note's verdict is a write of its own: the note is settled.
-    const out = withTopicPass(stub, { platformDirsEnv: processDirsEnv() });
+    const out = withTopicPass(stub, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(out.topics?.report.status).toBe("planned");
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
     // One verdict per note answered (the fixture's store holds notes of its own).
@@ -291,16 +338,27 @@ describe("topic planning in a dream pass", () => {
 
   test("the pass plans on the run's own clock: a topic quiet by that date is offered", () => {
     seedCluster(store);
-    dream(vault, { platformDirsEnv: processDirsEnv() }); // the claim's wait
+    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
     answerClosedQuestions(store);
-    const first = dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report;
+    const first = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    }).topics?.report;
     if (first?.status !== "planned") throw new Error(String(first?.status));
     const topic = first.created[0]!.topic;
     const later = new Date(Date.now() + 40 * 86_400_000);
-    const out = withTopicPass(dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true }), {
-      now: later,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const out = withTopicPass(
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        dryRun: true,
+        configPath: defaultConfigPath(),
+      }),
+      {
+        now: later,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
+    );
     const report = out.topics?.report;
     if (report?.status !== "planned") throw new Error(String(report?.status));
     expect(report.quiet.map((q) => q.topic)).toEqual([topic]);

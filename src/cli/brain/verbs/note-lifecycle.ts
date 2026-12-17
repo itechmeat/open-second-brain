@@ -326,6 +326,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
         );
       }
       const res = await folderLifecycle(vault, {
+        configPath: config,
         refresh: NOTE_REFRESH_OPERATIONS,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -348,6 +349,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
     const res = await noteLifecycle(
       vault,
       {
+        configPath: config,
         refresh: NOTE_REFRESH_OPERATIONS,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -367,7 +369,11 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
         // reads and the child spawns with.
         refreshConfigPath: config,
       },
-      { snapshotGate: withDestructiveSnapshot, traceNoteDerivations },
+      {
+        snapshotGate: (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: config }),
+        traceNoteDerivations,
+      },
     );
     if (flags["json"] === true) okJson(renderJson(res));
     else ok(renderText(res));

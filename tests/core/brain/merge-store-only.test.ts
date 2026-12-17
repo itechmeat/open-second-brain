@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `mergePreferences` on a machine switched to the brain store (task 2.10,
  * design D14 item 1): both sides are read from the store's fold, the keep
@@ -57,9 +58,11 @@ function pref(slug: string, signal: string): WritePreferenceInput {
 function seedPair(): void {
   writePreference(env.vault, pref("keep", "[[sig-2026-05-01-keep]]"), {
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   writePreference(env.vault, pref("drop", "[[sig-2026-05-01-drop]]"), {
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   for (const [id, times] of [
     ["pref-keep", 2],
@@ -89,6 +92,7 @@ describe("mergePreferences on a switched machine", () => {
     const plan = mergePreferences(env.vault, "pref-keep", "pref-drop", {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     // Both sides were read from the fold.
     expect(plan.applied_sum).toBe(5);
@@ -115,6 +119,7 @@ describe("mergePreferences on a switched machine", () => {
     mergePreferences(env.vault, "pref-keep", "pref-drop", {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(loadPreference(env.vault, "keep")?.applied_count).toBe(5);
   });

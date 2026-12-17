@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What a run decided before it held the migration gate is read again once
  * it holds it. Another run can change it in between: switch the device,
@@ -68,6 +69,7 @@ describe("a device switched by another run between the check and the gate", () =
               doneRun = runStateOf(migrationDir(bench.store()))!.run_id;
             },
           },
+          configPath: defaultConfigPath(),
         });
       expect(run).toThrow(automatic ? MigrationSwitchedError : MigrationRefusedError);
       expect(switchedAt).toBeGreaterThan(0);

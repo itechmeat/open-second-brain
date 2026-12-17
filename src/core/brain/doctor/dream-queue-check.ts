@@ -58,13 +58,17 @@ export const DREAM_DRAFTS_WAITING_CODE = "dream-drafts-waiting";
 export const dreamQueueCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = queueStatus(ctx.vault, {
-      protectToOwner: ctx.protectToOwner,
-      platformDirsEnv: ctx.platformDirsEnv,
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
-      now: ctx.now.getTime(),
-      withholdPrivate: ctx.withholdsPrivate === true,
-    });
+    const status = queueStatus(
+      ctx.vault,
+      {
+        protectToOwner: ctx.protectToOwner,
+        platformDirsEnv: ctx.platformDirsEnv,
+        ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+        now: ctx.now.getTime(),
+        withholdPrivate: ctx.withholdsPrivate === true,
+      },
+      ctx.configPath,
+    );
     if (!status.available) return;
     for (const parked of status.parked) {
       out.issues.push({
@@ -85,12 +89,16 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
           `(more than ${DREAM_WORK_BACKLOG_MS / 3_600_000} h); list them with \`${DREAM_QUEUE_COMMAND}\``,
       });
     }
-    const waiting = waitingByOperation(status, {
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
-      now: ctx.now.getTime(),
-      protectToOwner: ctx.protectToOwner,
-      platformDirsEnv: ctx.platformDirsEnv,
-    });
+    const waiting = waitingByOperation(
+      status,
+      {
+        ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+        now: ctx.now.getTime(),
+        protectToOwner: ctx.protectToOwner,
+        platformDirsEnv: ctx.platformDirsEnv,
+      },
+      ctx.configPath,
+    );
     let agentWork = 0;
     for (const group of waiting) {
       agentWork += (group.reasons["no-agent"] ?? 0) + (group.reasons["no-model"] ?? 0);

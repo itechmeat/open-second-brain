@@ -32,7 +32,7 @@
 
 import { readFileSync, statSync } from "node:fs";
 
-import { defaultConfigPath, discoverConfig } from "../../config.ts";
+import { discoverConfigAt } from "../../paths/index.ts";
 import { stampKey } from "../../fs-stamp.ts";
 import { foldSettings } from "../../store/fold-settings.ts";
 
@@ -51,10 +51,22 @@ import {
 import { BRAIN_YAML_KEYS, brainConfigKey, brainKeyHome } from "./settings-keys.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
 
+/**
+ * The machine config path host or entry code hands to this reader, checked
+ * before any read so an omitted input refuses by name instead of falling
+ * back to process state.
+ */
+export function requireConfigPath(configPath: unknown, consumer: string): string {
+  if (typeof configPath !== "string") {
+    throw new TypeError(`${consumer} requires the config path from host or entry code`);
+  }
+  return configPath;
+}
+
 /** Where a store-backed settings read comes from. */
 export interface BrainSettingsSourceOptions {
   /** The machine config the store root and device lines come from. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The store to read (default: the configured store; `null` for none). */
   readonly store?: StoreInspection | null;
 }
@@ -206,8 +218,8 @@ function deviceValue(raw: string): unknown {
  * parser strips quotes, which would turn the JSON string `"5"` into the
  * number 5.
  */
-function deviceBrainSettings(configPath: string | undefined): Record<string, unknown> {
-  const found = discoverConfig(configPath);
+function deviceBrainSettings(configPath: string): Record<string, unknown> {
+  const found = discoverConfigAt(configPath);
   if (!found.exists) return {};
   const out: Record<string, unknown> = {};
   for (const rawLine of readFileSync(found.path, "utf8").split(/\r?\n/)) {
@@ -267,7 +279,7 @@ function fingerprintOf(store: StoreInspection | null, configPath: string): strin
  * {@link BrainSettingsUnreadableError}, as an unseen settings shard does,
  * so capture closes instead of answering the defaults.
  */
-function settingsStore(configPath: string | undefined): StoreInspection | null {
+function settingsStore(configPath: string): StoreInspection | null {
   try {
     return protectionStore(configPath, { needShared: true });
   } catch (err) {
@@ -287,30 +299,23 @@ function settingsStore(configPath: string | undefined): StoreInspection | null {
  * as an unreadable `_brain.yaml` does: settings that exist and are not in
  * force are never answered with the defaults.
  */
-export function readBrainSettingsFromStore(
-  options: BrainSettingsSourceOptions = {},
-): BrainSettingsRead {
-  const store = options.store !== undefined ? options.store : settingsStore(options.configPath);
-  let configPath: string;
-  try {
-    configPath = options.configPath ?? defaultConfigPath();
-  } catch {
-    configPath = "";
+export function readBrainSettingsFromStore(options: BrainSettingsSourceOptions): BrainSettingsRead {
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("readBrainSettingsFromStore requires options from host or entry code");
   }
+  const configPath = requireConfigPath(options.configPath, "readBrainSettingsFromStore");
+  const store = options.store !== undefined ? options.store : settingsStore(configPath);
   const key = `${store?.root ?? ""}\u0000${configPath}`;
   const fingerprint = fingerprintOf(store, configPath);
   const hit = cache.get(key);
   if (hit !== undefined && hit.fingerprint === fingerprint) return hit.read;
-  const read = readUncached(store, options.configPath);
+  const read = readUncached(store, configPath);
   cache.set(key, { fingerprint, read });
   return read;
 }
 
-function readUncached(
-  store: StoreInspection | null,
-  configPathOption: string | undefined,
-): BrainSettingsRead {
-  const merged = mergedRawSettings(store, configPathOption);
+function readUncached(store: StoreInspection | null, configPath: string): BrainSettingsRead {
+  const merged = mergedRawSettings(store, configPath);
   const { config, warnings } = validateBrainConfigDetailed(merged, STORE_SETTINGS_SOURCE);
   // Cached and handed to every caller: frozen, so no caller can change
   // what the next read in this process answers.
@@ -336,19 +341,23 @@ function deepFreeze<T>(value: T): T {
  * against exactly this, so a value it accepts is one this reader accepts.
  */
 export function readRawBrainSettingsFromStore(
-  options: BrainSettingsSourceOptions = {},
+  options: BrainSettingsSourceOptions,
 ): Record<string, unknown> {
-  const store = options.store !== undefined ? options.store : settingsStore(options.configPath);
-  return mergedRawSettings(store, options.configPath);
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("readRawBrainSettingsFromStore requires options from host or entry code");
+  }
+  const configPath = requireConfigPath(options.configPath, "readRawBrainSettingsFromStore");
+  const store = options.store !== undefined ? options.store : settingsStore(configPath);
+  return mergedRawSettings(store, configPath);
 }
 
 function mergedRawSettings(
   store: StoreInspection | null,
-  configPathOption: string | undefined,
+  configPath: string,
 ): Record<string, unknown> {
   let device: Record<string, unknown>;
   try {
-    device = deviceBrainSettings(configPathOption);
+    device = deviceBrainSettings(configPath);
   } catch (err) {
     throw new MachineConfigUnreadableError(err);
   }

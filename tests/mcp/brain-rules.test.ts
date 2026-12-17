@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Whom a rule is about, end to end on a store-only machine with invented
  * data: a rule stated as about the person that names a known project, or
@@ -352,7 +353,11 @@ describe("the doctor and the hygiene report", () => {
     ruleSubjectsCheck.run({ configPath: env.configPath, now: new Date() } as never, out as never);
     expect(out.issues.map((i) => i.code)).toEqual(["rules-strikes"]);
     expect(out.issues[0]!.message).toContain("agent agent-a has 1 strike(s)");
-    const report = runHygieneScan(env.vault, { now: new Date(), detectors: ["tags"] });
+    const report = runHygieneScan(env.vault, {
+      now: new Date(),
+      detectors: ["tags"],
+      configPath: defaultConfigPath(),
+    });
     expect(report.rule_subjects).toEqual({
       unclassified: 1,
       held_back: 0,

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The maintenance lane's capacity gate (storage lifecycle, Lane 2): the
  * FIFTH gate, ordered after host pressure, active only when the vault's
@@ -216,18 +217,22 @@ describe("evaluateGates: the capacity gate", () => {
 describe("the capacity gate through the lane", () => {
   test("a critical vault skips with its own verdict and journals the tier", async () => {
     configureCap(CRITICAL_CAP_BYTES);
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [
-        {
-          name: "dream",
-          run: async () => {
-            throw new Error("the capacity gate should have refused before this ran");
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [
+          {
+            name: "dream",
+            run: async () => {
+              throw new Error("the capacity gate should have refused before this ran");
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.skippedCapacity);
     expect(result.tasks).toEqual([]);
     const row = journalRows(MAINTENANCE_VERDICT.skippedCapacity)[0];
@@ -243,11 +248,15 @@ describe("the capacity gate through the lane", () => {
   test("the sample is taken before the skip returns", async () => {
     configureCap(CRITICAL_CAP_BYTES);
     const before = samples();
-    await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     // Exactly one: the skip's own sample, not one per task or per gate.
     expect(samples()).toBe(before + 1);
   });
@@ -260,11 +269,15 @@ describe("the capacity gate through the lane", () => {
     // never two.
     configureCap(ROOMY_CAP_BYTES);
     const before = samples();
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.run);
     expect(samples()).toBe(before + 1);
     const recorded = listMetrics(vault, { surface: STORAGE_USAGE_SURFACE });
@@ -275,11 +288,15 @@ describe("the capacity gate through the lane", () => {
     // No cap configured: the gate never measured, so there is no census
     // to record and the lane must not invent one with a second walk.
     const before = samples();
-    await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(samples()).toBe(before);
   });
 
@@ -310,12 +327,16 @@ describe("the capacity gate through the lane", () => {
       },
     };
     const before = samples();
-    await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      readCapacity: () => census,
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        readCapacity: () => census,
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     const recorded = listMetrics(vault, { surface: STORAGE_USAGE_SURFACE });
     expect(recorded).toHaveLength(before + 1);
     expect(recorded[0]!.payload["total_bytes"]).toBe(777);
@@ -323,11 +344,15 @@ describe("the capacity gate through the lane", () => {
 
   test("a capacity-skipped run never touches the lease", async () => {
     configureCap(CRITICAL_CAP_BYTES);
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.skippedCapacity);
     // The fifth gate's order, pinned on disk: the capacity gate decides
     // BEFORE the lease is acquired, so a skipped run never even creates
@@ -342,11 +367,15 @@ describe("the capacity gate through the lane", () => {
   test("a sub-critical vault runs", async () => {
     configureCap(ROOMY_CAP_BYTES);
     const before = samples();
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.run);
     expect(result.tasks[0]?.ok).toBe(true);
     // The gate evaluated, so the census was recorded (the sample-every-
@@ -364,11 +393,15 @@ describe("the capacity gate through the lane", () => {
     // refusal.
     configureCap(30_000);
     const ran: string[] = [];
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.skippedCapacity);
     expect(ran).toEqual([]);
     expect(result.capacity?.tier).toBe(STORAGE_FORECAST_TIER.warn);
@@ -391,11 +424,15 @@ describe("the capacity gate through the lane", () => {
     appendFileSync(brainConfigPath(vault), "  pause_percent: 15\n");
     mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
     writeFileSync(join(vault, "Brain", "sources", "AA-page.md"), "x".repeat(20_000), "utf8");
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.skippedCapacity);
     expect(result.capacity?.tier).toBe(STORAGE_FORECAST_TIER.ok);
     expect(result.capacity?.pause_percent).toBe(15);
@@ -407,7 +444,7 @@ describe("the capacity gate through the lane", () => {
     // pauses the lane (the test above) does not refuse an interactive
     // write - evaluateIngestAdmission carries no pause line.
     configureCap(30_000);
-    const admission = evaluateIngestAdmission(vault, { now: NOW });
+    const admission = evaluateIngestAdmission(vault, defaultConfigPath(), { now: NOW });
     expect(admission.decision).not.toBeNull();
     expect(admission.decision!.tier).toBe(STORAGE_FORECAST_TIER.warn);
     expect(admission.decision!.decision).toBe("run");
@@ -415,11 +452,15 @@ describe("the capacity gate through the lane", () => {
 
   test("a vault without a cap never measures", async () => {
     const before = samples();
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.run);
     expect(samples()).toBe(before);
     expect(journalRows(MAINTENANCE_VERDICT.skippedCapacity)).toEqual([]);
@@ -428,13 +469,17 @@ describe("the capacity gate through the lane", () => {
   test("an unmeasurable store journals a notice on its own line and still runs", async () => {
     configureCap(CRITICAL_CAP_BYTES);
     const ran: string[] = [];
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      readCapacity: () =>
-        gateDecision(STORAGE_FORECAST_TIER.unmeasurable, false, "test-unreadable"),
-      tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        readCapacity: () =>
+          gateDecision(STORAGE_FORECAST_TIER.unmeasurable, false, "test-unreadable"),
+        tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.run);
     expect(ran).toEqual(["dream"]);
 
@@ -452,23 +497,31 @@ describe("the capacity gate through the lane", () => {
 
   test("--force bypasses the capacity gate, and the lease is never bypassed", async () => {
     configureCap(CRITICAL_CAP_BYTES);
-    const forced = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      force: true,
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const forced = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        force: true,
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(forced.verdict).toBe(MAINTENANCE_VERDICT.run);
     expect(forced.tasks[0]?.ok).toBe(true);
     expect(journalRows(MAINTENANCE_VERDICT.skippedCapacity)).toEqual([]);
 
     acquireLease(vault, { holder: "other-worker", ttlMs: 600_000, now: NOW });
-    const held = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      force: true,
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const held = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        force: true,
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(held.verdict).toBe(MAINTENANCE_VERDICT.skippedLease);
     expect(currentLease(vault, { now: NOW })?.holder).toBe("other-worker");
   });

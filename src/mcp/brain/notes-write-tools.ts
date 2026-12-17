@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The note write tools (`brain_create_note`, `brain_update_note`,
  * `brain_append_note`) with the single-write runner, the audit and
@@ -109,6 +110,7 @@ export async function toolBrainCreateNote(
 
   try {
     const res = createNote(ctx.vault, {
+      configPath: ctx.configPath ?? defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       path,
       ...(frontmatter !== undefined ? { frontmatter } : {}),
@@ -159,8 +161,7 @@ export async function toolBrainCreateNote(
           ctx.protectToOwner,
           processDirsEnv(),
           spawnFreshen,
-          undefined,
-          ctx.configPath ?? undefined,
+          ctx.configPath ?? defaultConfigPath(),
         )
       : null;
     return await noteWriteResult(ctx, res.created ? [res.path] : [], {
@@ -290,8 +291,7 @@ export async function toolBrainUpdateNote(
         ctx.protectToOwner,
         processDirsEnv(),
         spawnFreshen,
-        undefined,
-        ctx.configPath ?? undefined,
+        ctx.configPath ?? defaultConfigPath(),
       )
     : null;
   return noteWriteResult(ctx, result.updated ? [result.path] : [], {
@@ -330,8 +330,7 @@ export async function toolBrainAppendNote(
         ctx.protectToOwner,
         processDirsEnv(),
         spawnFreshen,
-        undefined,
-        ctx.configPath ?? undefined,
+        ctx.configPath ?? defaultConfigPath(),
       )
     : null;
   return noteWriteResult(ctx, result.appended ? [result.path] : [], {
@@ -422,7 +421,7 @@ export function runSingleWrite<K extends SingleNoteOperation["kind"]>(
     batch = applyWriteBatch(ctx.vault, [op], {
       platformDirsEnv: processDirsEnv(),
       readable: readableAtContextReach(ctx),
-      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath ?? defaultConfigPath(),
       ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
     });
   } catch (err) {
@@ -505,7 +504,7 @@ export async function widenNearDuplicates(
   pages: ReadonlyArray<string>,
   readable: ReadableRef,
 ): Promise<WideningResult | undefined> {
-  const configPath = ctx.configPath ?? undefined;
+  const configPath = ctx.configPath ?? defaultConfigPath();
   if (!resolveNearDuplicateWriteWideningEnabled(configPath)) return undefined;
   let config: ResolvedSearchConfig;
   try {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Every hook on a machine with no vault (design D14, task 2.10): a hook
  * does the store-side part of its job and skips the vault part. Each one
@@ -161,7 +162,7 @@ describe("hooks with no vault", () => {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const cwd = join(env.parent, "work");
     mkdirSync(cwd, { recursive: true });
@@ -486,7 +487,7 @@ describe("hooks with no vault", () => {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const cwd = join(env.parent, "work");
     mkdirSync(cwd, { recursive: true });

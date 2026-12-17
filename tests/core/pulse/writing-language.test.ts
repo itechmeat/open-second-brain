@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The pulse board has no language (change pulse-writing-language): the
  * only prose on it is what agents write, in the language each speaks with
@@ -89,10 +90,14 @@ const agentOf = (project: string, session: string | null = null): PulseCaller =>
 });
 
 const write = (handle: StoreHandle, caller: PulseCaller, input: PulseWriteInput) =>
-  withDeviceId(DEVICE, () => pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, input));
+  withDeviceId(DEVICE, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, input),
+  );
 
 const read = (caller: PulseCaller, input: Parameters<typeof pulseRead>[1]) =>
-  withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, input));
+  withDeviceId(DEVICE, () =>
+    pulseRead({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, input),
+  );
 
 /** Every key of an answer, nested ones included. */
 function keysOf(value: unknown, into: Set<string> = new Set()): Set<string> {

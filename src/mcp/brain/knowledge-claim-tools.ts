@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The claim-ledger surface of the knowledge family (task 3.19):
  * `brain_claims` over the entity claim ledger, with the graph
@@ -88,7 +89,7 @@ export function toolBrainClaims(
   // At the caller's reach a row is asked over every record it names: its
   // page, its id under the pref- and ret- spellings, and the records that
   // superseded or contest it.
-  const owner = gatedOwnerScopeView(ctx.vault, ctx.agentName);
+  const owner = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
   const reach = reachView(ctx.vault, contextReach(ctx));
   // The delivery binding (delivery-trust, lane A): one reach resolution
   // and one frontmatter cache for every principle this tool returns.

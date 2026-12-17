@@ -69,13 +69,16 @@ function seedLegacy(): void {
 }
 
 const migrationNotices = (oneTime = false) =>
-  collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: {},
+      oneTime,
+    },
     configPath,
-    env: {},
-    oneTime,
-  }).filter((n) => n.code.startsWith("store_migration"));
+  ).filter((n) => n.code.startsWith("store_migration"));
 
 describe("one line of the update a day at session start", () => {
   test("a session start shows it once a day; status shows it every time", () => {
@@ -101,13 +104,16 @@ describe("one line of the update a day at session start", () => {
     seedLegacy();
     recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
     recordAutoMigrationWaiting(vault, { missing: [], firstMachines: ["dev-b"] }, NOW);
-    const first = collectRuntimeNotices(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
+    const first = collectRuntimeNotices(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+        oneTime: true,
+      },
       configPath,
-      env: {},
-      oneTime: true,
-    });
+    );
     const update = first.filter((n) => n.code.startsWith("store_"));
     expect(update.map((n) => n.code)).toEqual(["store_migration_done"]);
   });

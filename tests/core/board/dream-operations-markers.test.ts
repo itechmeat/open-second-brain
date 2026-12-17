@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What a queue item holds of a session and of the board (change task-board,
  * WP14, Part C point 1; moved out of `dream-operations.test.ts` and
@@ -68,6 +69,7 @@ describe("what a queue item holds of a session and of the board (Part C point 1)
       first = dream(e.d.e.vault, {
         platformDirsEnv: processDirsEnv(),
         boardReads: await readsOf(e.d),
+        configPath: defaultConfigPath(),
       });
       await answerWith(e, [
         {
@@ -78,6 +80,7 @@ describe("what a queue item holds of a session and of the board (Part C point 1)
       second = dream(e.d.e.vault, {
         platformDirsEnv: processDirsEnv(),
         boardReads: await readsOf(e.d),
+        configPath: defaultConfigPath(),
       });
     } finally {
       capture.mockRestore();

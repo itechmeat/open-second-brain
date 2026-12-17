@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Whole-document surfaces at remote reach (delivery-trust, lane A).
  *
@@ -118,7 +119,7 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   writePreference(
     vault,
@@ -137,7 +138,7 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   stamp("Brain/preferences/pref-agented.md", "origin_channel: mcp-tool\n");
   // One dead-end, so the lessons corpus carries a stored-record lesson
@@ -149,8 +150,8 @@ beforeEach(() => {
     agent: "agent-a",
     now: new Date("2026-05-03T00:00:00Z"),
   });
-  regenerateActive(vault);
-  regenerateLessons(vault);
+  regenerateActive(vault, { configPath: defaultConfigPath() });
+  regenerateLessons(vault, defaultConfigPath());
   appendLogEvent(
     vault,
     {
@@ -259,7 +260,7 @@ describe("o2b:// resource readers", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.8,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     stamp("Brain/preferences/pref-cliobjection.md", "origin_channel: cli\n");
     writeSignal(
@@ -352,7 +353,7 @@ describe("o2b:// resource readers", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.8,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://digest/latest");
     const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://digest/latest");

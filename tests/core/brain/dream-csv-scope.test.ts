@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A stored comma-separated scope survives the dream refresh (issue #253).
  *
@@ -52,7 +53,7 @@ function storedPreference(scope: string, scopeTag: string): string {
       evidenced_by: [],
       scope: "alpha",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   writeFileSync(
     path,
@@ -72,6 +73,7 @@ function refresh(): void {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-10-02T12:00:00Z"),
     agentName: "csv-agent",
+    configPath: defaultConfigPath(),
   });
 }
 

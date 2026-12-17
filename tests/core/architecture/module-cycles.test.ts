@@ -203,6 +203,7 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/integrity",
   "core/egress",
   STORAGE_ROW,
+  "core/brain/policy",
   "core/machine",
   "cli",
   "core/brain/secrets",

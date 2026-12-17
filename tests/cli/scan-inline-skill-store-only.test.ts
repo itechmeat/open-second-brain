@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain scan-inline` hands the inline scan the pending skill proposal
  * queue. On a switched machine it must be the real one: the dry run
@@ -29,7 +30,7 @@ afterEach(() => {
 test("a skill marker is previewed, then drafted as a pending proposal, on a switched machine", async () => {
   bench = makeMigrationBench("o2b-scan-inline-skill-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
   mkdirSync(join(vault, "notes"), { recursive: true });

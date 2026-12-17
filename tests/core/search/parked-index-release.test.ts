@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The step that releases a kept parked index, followed: a rebuild the
  * step names must actually release the file it names.

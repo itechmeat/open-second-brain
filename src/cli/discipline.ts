@@ -29,7 +29,7 @@ export async function disciplineReportVerb(args: string[], defaultVault: string)
       i++;
     }
   }
-  const res = runDisciplineReport({ vault });
+  const res = runDisciplineReport({ configPath: defaultConfigPath(), vault });
   if (res.status === "disabled") {
     process.stderr.write(
       "o2b discipline report: discipline_report disabled in Brain/_brain.yaml\n",

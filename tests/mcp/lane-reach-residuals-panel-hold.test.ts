@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A private same-topic panel holds the day at commit (change
  * `lane-reach-residuals`, package 9, design R8): one panel per topic and
@@ -81,11 +82,15 @@ function openAndAnswer(e: LaneEnv, remote: boolean, target?: string): string {
       ...(target !== undefined ? { targetPath: target } : {}),
     });
     const id = opened.session_id;
-    const answered = submitToPanelSession(e.vault, {
-      sessionId: id,
-      text: "zqhold persona answer",
-      now: NOW,
-    });
+    const answered = submitToPanelSession(
+      e.vault,
+      {
+        sessionId: id,
+        text: "zqhold persona answer",
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     expect(answered.status).toBe("needs-llm-step");
     return id;
   });
@@ -95,7 +100,11 @@ function openAndAnswer(e: LaneEnv, remote: boolean, target?: string): string {
 function synthesis(e: LaneEnv, remote: boolean, id: string): string {
   return outcome(() =>
     withPrivateWithheld(remote, () =>
-      submitToPanelSession(e.vault, { sessionId: id, text: "zqhold synthesis", now: LATER }),
+      submitToPanelSession(
+        e.vault,
+        { sessionId: id, text: "zqhold synthesis", now: LATER },
+        defaultConfigPath(),
+      ),
     ),
   );
 }

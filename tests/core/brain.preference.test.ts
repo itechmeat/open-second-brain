@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,7 +55,10 @@ function basePrefInput(overrides: Partial<WritePreferenceInput> = {}): WritePref
 
 describe("writePreference + parsePreference", () => {
   test("parses an unconfirmed preference correctly", () => {
-    const res = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(res.id).toBe("pref-no-internal-abbrev");
 
     const parsed = parsePreference(res.path);
@@ -85,7 +89,7 @@ describe("writePreference + parsePreference", () => {
         last_evidence_at: "2026-05-20T09:10:00Z",
         confidence: "medium",
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const parsed = parsePreference(res.path);
     expect(parsed.status).toBe("confirmed");
@@ -133,6 +137,7 @@ describe("writePreference + parsePreference", () => {
   test("respects pinned: true when explicitly set", () => {
     const res = writePreference(tmp, basePrefInput({ pinned: true }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const parsed = parsePreference(res.path);
     expect(parsed.pinned).toBe(true);
@@ -141,7 +146,10 @@ describe("writePreference + parsePreference", () => {
 
 describe("moveToRetired", () => {
   test("creates a retired file, removes the preference, and stamps retire metadata", () => {
-    const written = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const written = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(existsSync(written.path)).toBe(true);
 
     const now = new Date("2026-08-12T05:00:00Z");
@@ -175,7 +183,10 @@ describe("moveToRetired", () => {
   });
 
   test("optional superseded_by is captured in the retired frontmatter", () => {
-    const written = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const written = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const now = new Date("2026-08-12T05:00:00Z");
     const result = moveToRetired(tmp, written.path, "rebutted", {
       now,
@@ -187,7 +198,10 @@ describe("moveToRetired", () => {
   });
 
   test("adds the prior pref-<slug> id as an alias so historical [[pref-X]] wikilinks resolve", () => {
-    const written = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const written = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const now = new Date("2026-08-12T05:00:00Z");
     const result = moveToRetired(tmp, written.path, "stale-no-evidence", {
       now,
@@ -205,7 +219,7 @@ describe("moveToRetired", () => {
         ...basePrefInput(),
         aliases: ["my-friendly-name", "abbrev-rule"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const now = new Date("2026-08-12T05:00:00Z");
     const result = moveToRetired(tmp, written.path, "stale-no-evidence", {
@@ -424,7 +438,10 @@ describe("parseRetired Group C frontmatter (§24)", () => {
 
 describe("writePreference emits _-prefixed Group C fields (§24)", () => {
   test("emits '_status:' instead of 'status:'", () => {
-    const res = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const raw = readFileSync(res.path, "utf8");
     expect(raw).toMatch(/^_status: unconfirmed$/m);
     expect(raw).not.toMatch(/^status: /m);
@@ -434,7 +451,7 @@ describe("writePreference emits _-prefixed Group C fields (§24)", () => {
     const res = writePreference(
       tmp,
       basePrefInput({ status: "confirmed", applied_count: 4, violated_count: 1 }),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const raw = readFileSync(res.path, "utf8");
     expect(raw).toMatch(/^_applied_count: 4$/m);
@@ -452,7 +469,7 @@ describe("writePreference emits _-prefixed Group C fields (§24)", () => {
         last_evidence_at: "2026-05-20T10:00:00Z",
         confidence: "medium",
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const raw = readFileSync(res.path, "utf8");
     expect(raw).toMatch(/^_confirmed_at: "?2026-05-15T10:00:00Z"?$/m);
@@ -461,7 +478,10 @@ describe("writePreference emits _-prefixed Group C fields (§24)", () => {
   });
 
   test("emits '_evidenced_by:' instead of 'evidenced_by:'", () => {
-    const res = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const raw = readFileSync(res.path, "utf8");
     expect(raw).toMatch(/^_evidenced_by: \[/m);
     expect(raw).not.toMatch(/^evidenced_by: /m);
@@ -475,7 +495,7 @@ describe("writePreference emits _-prefixed Group C fields (§24)", () => {
         confirmed_at: "2026-05-15T10:00:00Z",
         applied_count: 7,
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const parsed = parsePreference(res.path);
     expect(parsed.status).toBe("confirmed");
@@ -486,6 +506,7 @@ describe("writePreference emits _-prefixed Group C fields (§24)", () => {
   test("identity fields ('topic', 'principle', 'pinned', 'tags') stay un-prefixed", () => {
     const res = writePreference(tmp, basePrefInput({ pinned: true }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const raw = readFileSync(res.path, "utf8");
     expect(raw).toMatch(/^topic: /m);
@@ -503,6 +524,7 @@ describe("moveToRetired carries _-prefixed shape forward (§24)", () => {
   test("retired file uses new shape for Group C fields", () => {
     const written = writePreference(tmp, basePrefInput({ status: "confirmed", applied_count: 3 }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const result = moveToRetired(tmp, written.path, "stale-no-evidence", {
       now: new Date("2026-08-12T05:00:00Z"),
@@ -522,6 +544,7 @@ describe("writePreference — tag syntax (t_11ee559f)", () => {
   test("a spaced topic yields the slugified tag; the topic field stays as typed", () => {
     const res = writePreference(tmp, basePrefInput({ topic: "foo bar", slug: "spaced-topic" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const parsed = parsePreference(res.path);
     expect(parsed.topic).toBe("foo bar");
@@ -536,6 +559,7 @@ describe("writePreference — tag syntax (t_11ee559f)", () => {
     try {
       writePreference(tmp, basePrefInput({ topic: "42", slug: "numeric-topic" }), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       thrown = err;
@@ -549,6 +573,7 @@ describe("writePreference — tag syntax (t_11ee559f)", () => {
     try {
       writePreference(tmp, basePrefInput({ extraTags: ["not a tag"] }), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       thrown = err;
@@ -562,12 +587,16 @@ describe("writePreference — tag syntax (t_11ee559f)", () => {
     expect(() =>
       writePreference(tmp, basePrefInput({ scope: "two words" }), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(TagSyntaxError);
   });
 
   test("clean inputs keep the incumbent tags line byte-for-byte", () => {
-    const res = writePreference(tmp, basePrefInput(), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(tmp, basePrefInput(), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const raw = readFileSync(res.path, "utf8");
     expect(raw).toContain(
       "tags: [brain, brain/preference, brain/topic/no-internal-abbrev, brain/scope/writing]",

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Slug-collisions hygiene detector (search/diagnostics/vault-hygiene
  * wave; kanban t_7bad7ad8).
@@ -165,7 +166,7 @@ describe("slug-collisions scan integration", () => {
   test("the default sweep includes slug-collisions", () => {
     writeNote("Brain/captures/topic.md");
     writeNote("Brain/captures/topic-2.md");
-    const report = runHygieneScan(vault, { now: NOW });
+    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
     expect(report.detectors_run).toContain("slug-collisions");
     expect(report.counts["slug-collisions"]).toBe(1);
     const finding = report.findings.find((f) => f.detector === "slug-collisions");
@@ -176,7 +177,11 @@ describe("slug-collisions scan integration", () => {
   test("an explicit subset runs slug-collisions alone", () => {
     writeNote("Brain/captures/topic.md");
     writeNote("Brain/captures/topic-2.md");
-    const report = runHygieneScan(vault, { detectors: ["slug-collisions"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["slug-collisions"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).toEqual(["slug-collisions"]);
     expect(report.findings).toHaveLength(1);
   });

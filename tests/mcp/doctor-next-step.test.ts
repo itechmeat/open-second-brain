@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_doctor` names its exits over MCP (no-dead-ends, task 4).
  *
@@ -98,7 +99,7 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-does-not-exist]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const payload = await callDoctor();
     const hit = issues(payload, "warnings").find((w) => w.code === "broken-wikilink");
@@ -118,7 +119,7 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
     writeFileSync(
@@ -144,7 +145,7 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
     writeFileSync(

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Projects (design D1, D4; spec `pulse-board` "An item is named by a
  * token", "A project is an association or a repository, and everything
@@ -183,7 +184,7 @@ const agent = (project: PulseProject): PulseCaller => ({
 function raise(project: PulseProject, summary: string): void {
   const answer = withDeviceId("dev-a", () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: agent(project) },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent(project), configPath: defaultConfigPath() },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );

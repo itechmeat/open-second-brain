@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The reindex-start input of a search: the background build a first
  * search starts goes through the members it carries (the reindex start,

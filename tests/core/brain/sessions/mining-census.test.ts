@@ -116,7 +116,11 @@ function minedMaterial(sessionId: string): ReadonlyArray<{
   readonly text: string;
   readonly timestamp: string;
 }> {
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: processDirsEnv() });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   return listSessionRawTurns(vault, sessionId)
     .filter((turn) => turn.role === "user")
     .filter((turn) => !boundary.suppressMessage(turn.text))
@@ -131,10 +135,15 @@ function minedMaterial(sessionId: string): ReadonlyArray<{
  * commit actually writes.
  */
 function mineBarren(sessionId: string): void {
-  const plan = planExtractSignals(vault, sessionId, {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const plan = planExtractSignals(
+    vault,
+    sessionId,
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   commitExtractedSignals(
     vault,
     sessionId,
@@ -147,6 +156,7 @@ function mineBarren(sessionId: string): void {
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
 }
 
@@ -156,10 +166,15 @@ function mineBarren(sessionId: string): void {
  * writes - no seeded hand-crafted ledger state.
  */
 function mineYield(sessionId: string): void {
-  const plan = planExtractSignals(vault, sessionId, {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const plan = planExtractSignals(
+    vault,
+    sessionId,
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   commitExtractedSignals(
     vault,
     sessionId,
@@ -181,12 +196,16 @@ function mineYield(sessionId: string): void {
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
 }
 
 describe("buildMiningCensus", () => {
   test("a vault that imported nothing reports zero everywhere", () => {
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.imported).toBe(0);
     expect(census.distilled).toBe(0);
     expect(census.knownNothingNew).toBe(0);
@@ -197,7 +216,10 @@ describe("buildMiningCensus", () => {
 
   test("an imported, never-mined session is undistilled", async () => {
     await importOne(writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]));
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.imported).toBe(1);
     expect(census.undistilled).toBe(1);
     expect(census.distilled).toBe(0);
@@ -210,7 +232,10 @@ describe("buildMiningCensus", () => {
   test("a mined session with accepted yield on current content is distilled", async () => {
     await importOne(writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]));
     mineYield("alpha.jsonl");
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.distilled).toBe(1);
     expect(census.undistilled).toBe(0);
     expect(census.knownNothingNew).toBe(0);
@@ -219,7 +244,10 @@ describe("buildMiningCensus", () => {
   test("a mined session that yielded nothing accepted is known-nothing-new, not undistilled", async () => {
     await importOne(writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]));
     mineBarren("alpha.jsonl");
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.knownNothingNew).toBe(1);
     expect(census.undistilled).toBe(0);
     expect(census.distilled).toBe(0);
@@ -229,7 +257,12 @@ describe("buildMiningCensus", () => {
     const path = writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]);
     await importOne(path);
     mineYield("alpha.jsonl");
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() }).distilled).toBe(1);
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }).distilled,
+    ).toBe(1);
 
     // A second turn lands in the same log (an edit, or a resume), and the
     // session is re-imported: the mined material grows, the recorded hash
@@ -252,7 +285,10 @@ describe("buildMiningCensus", () => {
     await importOne(path);
     expect(minedMaterial("alpha.jsonl").length).toBe(2);
 
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.undistilled).toBe(1);
     expect(census.distilled).toBe(0);
   });
@@ -265,7 +301,10 @@ describe("buildMiningCensus", () => {
     );
     const path = writeSession("blocked-one.jsonl", [{ role: "user", text: "ship the parser" }]);
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.imported).toBe(1);
     expect(census.refused).toBe(1);
     expect(census.undistilled).toBe(0);
@@ -274,7 +313,10 @@ describe("buildMiningCensus", () => {
   test("a ledger entry whose session has no imported turns is excluded", async () => {
     const path = writeSession("never-imported.jsonl", [{ role: "user", text: "ship the parser" }]);
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.imported).toBe(1);
     expect(census.refused).toBe(1);
     expect(census.undistilled).toBe(0);
@@ -284,7 +326,10 @@ describe("buildMiningCensus", () => {
     await importOne(
       writeSession("assistant-only.jsonl", [{ role: "assistant", text: "build done" }]),
     );
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.refused).toBe(1);
     expect(census.undistilled).toBe(0);
   });
@@ -316,7 +361,12 @@ describe("buildMiningCensus", () => {
       readFileSync(join(vault, DERIVED_STORE_DIR, "session-mining-ledger.json"), "utf8"),
     ) as { entries: Record<string, { minedContentHash: string }> };
     expect(ledger.entries["alpha.jsonl"]?.minedContentHash).toBe(reduced);
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() }).distilled).toBe(1);
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }).distilled,
+    ).toBe(1);
   });
 
   test("the join keys on the portable basename, not the absolute path", async () => {
@@ -324,7 +374,12 @@ describe("buildMiningCensus", () => {
       writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]),
     );
     mineYield("alpha.jsonl");
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() }).distilled).toBe(1);
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }).distilled,
+    ).toBe(1);
 
     // The log moves (a rotated store, another machine's layout): the import
     // ledger re-records it under the new absolute path, and the vanished
@@ -336,7 +391,10 @@ describe("buildMiningCensus", () => {
     renameSync(first, moved);
     recordSessionImports(vault, [{ path: moved, runtime: SESSION_RUNTIME_ID.claudeCode }]);
 
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.imported).toBe(1);
     expect(census.distilled).toBe(1);
   });
@@ -358,13 +416,23 @@ describe("buildMiningCensus", () => {
     recordSessionImports(vault, [
       { path, runtime: SESSION_RUNTIME_ID.claudeCode, sessionId: "pinned-session" },
     ]);
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() })).toMatchObject({
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+    ).toMatchObject({
       undistilled: 1,
       refused: 0,
     });
 
     mineYield("pinned-session");
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() })).toMatchObject({
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+    ).toMatchObject({
       distilled: 1,
       undistilled: 0,
       refused: 0,
@@ -381,7 +449,10 @@ describe("buildMiningCensus", () => {
     // entry proves the rows split rather than merge.
     recordSessionImports(vault, [{ path: beta, runtime: SESSION_RUNTIME_ID.codex }]);
 
-    const census = buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+    const census = buildMiningCensus(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(census.imported).toBe(2);
     expect(census.undistilled).toBe(1);
     expect(census.distilled).toBe(1);
@@ -397,9 +468,12 @@ describe("buildMiningCensus", () => {
     const dir = join(vault, DERIVED_STORE_DIR);
     mkdirSync(dir, { recursive: true });
     writeFileSync(sessionMiningLedgerPath(vault), "{ this is not json", "utf8");
-    expect(() => buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() })).toThrow(
-      /session mining ledger is corrupted JSON/,
-    );
+    expect(() =>
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+    ).toThrow(/session mining ledger is corrupted JSON/);
   });
 
   test("an unknown mining-record schema version refuses by name", () => {
@@ -410,18 +484,24 @@ describe("buildMiningCensus", () => {
       JSON.stringify({ schema_version: 99, entries: {} }),
       "utf8",
     );
-    expect(() => buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() })).toThrow(
-      /schema_version 99 not supported/,
-    );
+    expect(() =>
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+    ).toThrow(/schema_version 99 not supported/);
   });
 
   test("a corrupt import ledger refuses by name", () => {
     const dir = join(vault, DERIVED_STORE_DIR);
     mkdirSync(dir, { recursive: true });
     writeFileSync(sessionLedgerPath(vault), "{ this is not json", "utf8");
-    expect(() => buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() })).toThrow(
-      /session import ledger is corrupted JSON/,
-    );
+    expect(() =>
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+    ).toThrow(/session import ledger is corrupted JSON/);
   });
 
   test("the census reads the continuity store a fixed number of times, whatever the backlog size", () => {
@@ -463,7 +543,10 @@ describe("buildMiningCensus", () => {
     const storeReads = (): number => {
       const spy = spyOn(continuityStore, "listContinuityRecords");
       try {
-        buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() });
+        buildMiningCensus(vault, {
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        });
         return spy.mock.calls.length;
       } finally {
         spy.mockRestore();
@@ -475,10 +558,20 @@ describe("buildMiningCensus", () => {
     // A census that stopped reading the store would pass the equality
     // below vacuously at zero.
     expect(small).toBeGreaterThan(0);
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() }).undistilled).toBe(3);
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }).undistilled,
+    ).toBe(3);
     seed(300, 3);
     const large = storeReads();
-    expect(buildMiningCensus(vault, { platformDirsEnv: processDirsEnv() }).undistilled).toBe(303);
+    expect(
+      buildMiningCensus(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }).undistilled,
+    ).toBe(303);
     expect(large).toBe(small);
   });
 });

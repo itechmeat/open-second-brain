@@ -19,7 +19,11 @@ import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
 import { countQuestionResults } from "../../../src/core/bench/guards.ts";
 import { loadLongMemEvalFixture } from "../../../src/core/bench/longmemeval.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
-import { benchSearchConfig, runMemoryBench } from "../../../src/core/bench/phases.ts";
+import {
+  benchMachineConfigPath,
+  benchSearchConfig,
+  runMemoryBench,
+} from "../../../src/core/bench/phases.ts";
 import { completeBenchPhase, createBenchRun } from "../../../src/core/bench/run-store.ts";
 import {
   BENCH_REPORT_SCHEMA,
@@ -146,6 +150,30 @@ describe("runMemoryBench", () => {
       processDirsEnv(),
     );
     expect(config.semantic.enabled).toBe(false);
+  });
+
+  test("the bench config reads no machine config", () => {
+    // A key in the process's machine config must not reach the disposable
+    // bench vault: the run resolves against a config path it never writes.
+    const machineConfig = join(runsDir, "machine.yaml");
+    writeFileSync(machineConfig, "search_chunk_size: 7\n");
+    const saved = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = machineConfig;
+    try {
+      const vault = join(runsDir, "run", "vault");
+      const config = benchSearchConfig(
+        vault,
+        DEFAULT_BENCH_KNOB_PIN,
+        restrictToOwner,
+        processDirsEnv(),
+      );
+      expect(config.configPath).toBe(benchMachineConfigPath(vault));
+      expect(existsSync(benchMachineConfigPath(vault))).toBe(false);
+      expect(config.chunkSize).not.toBe(7);
+    } finally {
+      if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+      else process.env["OPEN_SECOND_BRAIN_CONFIG"] = saved;
+    }
   });
 
   test("full pipeline produces a diffable report with separate metric families", async () => {

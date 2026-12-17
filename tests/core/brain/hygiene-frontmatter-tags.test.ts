@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Frontmatter-tags hygiene detector (trust-surface-hardening wave;
  * kanban t_11ee559f, doctor half).
@@ -144,7 +145,11 @@ describe("frontmatter-tags detector - read-only and shared rule", () => {
     writeNote("Brain/notes/a.md", "tags: [bad tag, ok]");
     const before = treeEntries(vault);
     findings();
-    runHygieneScan(vault, { detectors: ["frontmatter-tags"], now: NOW });
+    runHygieneScan(vault, {
+      detectors: ["frontmatter-tags"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(treeEntries(vault)).toEqual(before);
   });
 
@@ -171,7 +176,7 @@ describe("frontmatter-tags detector - read-only and shared rule", () => {
 describe("frontmatter-tags scan integration", () => {
   test("the default sweep skips the detector (opt-in like tags)", () => {
     writeNote("Brain/notes/a.md", "tags: [bad tag]");
-    const report = runHygieneScan(vault, { now: NOW });
+    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
     expect(report.detectors_run).not.toContain("frontmatter-tags");
     expect(report.counts["frontmatter-tags"]).toBeUndefined();
     expect(report.findings.find((f) => f.detector === "frontmatter-tags")).toBeUndefined();
@@ -179,7 +184,11 @@ describe("frontmatter-tags scan integration", () => {
 
   test("an explicit subset runs the detector alone", () => {
     writeNote("Brain/notes/a.md", "tags: [bad tag]");
-    const report = runHygieneScan(vault, { detectors: ["frontmatter-tags"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["frontmatter-tags"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).toEqual(["frontmatter-tags"]);
     expect(report.counts["frontmatter-tags"]).toBe(1);
     expect(report.errors).toHaveLength(0);

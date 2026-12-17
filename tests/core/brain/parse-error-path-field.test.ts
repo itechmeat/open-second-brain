@@ -285,14 +285,18 @@ describe("the doctor reports the path once, as a field", () => {
   test("preference-missing-field names the file in `path` and not in `message`", () => {
     const path = seedPreferenceMissingField();
     const issue = finding(
-      runDoctor(tmp, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).errors,
+      runDoctor(
+        tmp,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).errors,
       "preference-missing-field",
     );
     expect(issue.path).toBe(path);
@@ -303,14 +307,18 @@ describe("the doctor reports the path once, as a field", () => {
   test("preference-invalid names the file in `path` and not in `message`", () => {
     const path = seedPreferenceInvalid();
     const issue = finding(
-      runDoctor(tmp, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).errors,
+      runDoctor(
+        tmp,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).errors,
       "preference-invalid",
     );
     expect(issue.path).toBe(path);
@@ -320,14 +328,18 @@ describe("the doctor reports the path once, as a field", () => {
   test("retired-missing-field names the file in `path` and not in `message`", () => {
     const path = seedRetiredMissingField();
     const issue = finding(
-      runDoctor(tmp, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).errors,
+      runDoctor(
+        tmp,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).errors,
       "retired-missing-field",
     );
     expect(issue.path).toBe(path);
@@ -338,14 +350,18 @@ describe("the doctor reports the path once, as a field", () => {
   test("retired-invalid names the file in `path` and not in `message`", () => {
     const path = seedRetiredInvalid();
     const issue = finding(
-      runDoctor(tmp, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).errors,
+      runDoctor(
+        tmp,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).errors,
       "retired-invalid",
     );
     expect(issue.path).toBe(path);
@@ -355,14 +371,18 @@ describe("the doctor reports the path once, as a field", () => {
   test("status-folder-mismatch names the file in `path` and not in `message`", () => {
     const path = seedStatusFolderMismatch();
     const issue = finding(
-      runDoctor(tmp, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings,
+      runDoctor(
+        tmp,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings,
       "status-folder-mismatch",
     );
     expect(issue.path).toBe(path);
@@ -378,14 +398,18 @@ describe("the doctor reports the path once, as a field", () => {
     seedPreferenceInvalid();
     seedRetiredMissingField();
     seedRetiredInvalid();
-    const codes = runDoctor(tmp, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    })
+    const codes = runDoctor(
+      tmp,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    )
       .errors.map((e) => e.code)
       .toSorted();
     expect(codes).toEqual([

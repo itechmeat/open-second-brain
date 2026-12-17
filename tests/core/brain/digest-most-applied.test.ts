@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `brain_digest` v0.10.11 — `most_applied` block in Markdown + JSON.
  *
@@ -69,13 +70,17 @@ function seedApplied(stamp: string, prefRef: string): void {
 
 describe("digest most_applied block — defaults", () => {
   test("JSON contains the block at defaults (30d / 10) even when empty", () => {
-    const result = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      now: new Date("2026-05-20T12:00:00Z"),
-      since: new Date("2026-05-19T12:00:00Z"),
-      until: new Date("2026-05-20T12:00:00Z"),
-    });
+    const result = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        now: new Date("2026-05-20T12:00:00Z"),
+        since: new Date("2026-05-19T12:00:00Z"),
+        until: new Date("2026-05-20T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const parsed = JSON.parse(result.content);
     expect(parsed.most_applied).toBeDefined();
     expect(parsed.most_applied.window_days).toBe(30);
@@ -84,26 +89,34 @@ describe("digest most_applied block — defaults", () => {
   });
 
   test("Markdown omits the section when window has no applied events", () => {
-    const result = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      now: new Date("2026-05-20T12:00:00Z"),
-      since: new Date("2026-05-19T12:00:00Z"),
-      until: new Date("2026-05-20T12:00:00Z"),
-    });
+    const result = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        now: new Date("2026-05-20T12:00:00Z"),
+        since: new Date("2026-05-19T12:00:00Z"),
+        until: new Date("2026-05-20T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(result.content).not.toContain("## Most-applied");
   });
 
   test("JSON entries populated when applied events exist in window", () => {
     seedApplied("2026-05-15T10:00:00Z", "[[pref-a]]");
     seedApplied("2026-05-15T11:00:00Z", "[[pref-a]]");
-    const result = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      now: new Date("2026-05-20T12:00:00Z"),
-      since: new Date("2026-05-19T12:00:00Z"),
-      until: new Date("2026-05-20T12:00:00Z"),
-    });
+    const result = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        now: new Date("2026-05-20T12:00:00Z"),
+        since: new Date("2026-05-19T12:00:00Z"),
+        until: new Date("2026-05-20T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const parsed = JSON.parse(result.content);
     expect(parsed.most_applied.entries.length).toBe(1);
     expect(parsed.most_applied.entries[0].id).toBe("pref-a");
@@ -112,13 +125,17 @@ describe("digest most_applied block — defaults", () => {
 
   test("Markdown renders the section with the default window in the header", () => {
     seedApplied("2026-05-15T10:00:00Z", "[[pref-a]]");
-    const result = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      now: new Date("2026-05-20T12:00:00Z"),
-      since: new Date("2026-05-19T12:00:00Z"),
-      until: new Date("2026-05-20T12:00:00Z"),
-    });
+    const result = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        now: new Date("2026-05-20T12:00:00Z"),
+        since: new Date("2026-05-19T12:00:00Z"),
+        until: new Date("2026-05-20T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(result.content).toContain("## Most-applied (30d)");
   });
 });
@@ -132,13 +149,17 @@ describe("digest most_applied block — custom config", () => {
         "  most_applied_limit: 3\n",
     );
     seedApplied("2026-05-19T10:00:00Z", "[[pref-a]]"); // within 7d
-    const result = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      now: new Date("2026-05-20T12:00:00Z"),
-      since: new Date("2026-05-19T12:00:00Z"),
-      until: new Date("2026-05-20T12:00:00Z"),
-    });
+    const result = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        now: new Date("2026-05-20T12:00:00Z"),
+        since: new Date("2026-05-19T12:00:00Z"),
+        until: new Date("2026-05-20T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const parsed = JSON.parse(result.content);
     expect(parsed.most_applied.window_days).toBe(7);
     expect(parsed.most_applied.limit).toBe(3);
@@ -152,13 +173,17 @@ describe("digest most_applied block — custom config", () => {
         "  most_applied_limit: 5\n",
     );
     seedApplied("2026-05-19T10:00:00Z", "[[pref-a]]");
-    const result = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      now: new Date("2026-05-20T12:00:00Z"),
-      since: new Date("2026-05-19T12:00:00Z"),
-      until: new Date("2026-05-20T12:00:00Z"),
-    });
+    const result = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        now: new Date("2026-05-20T12:00:00Z"),
+        since: new Date("2026-05-19T12:00:00Z"),
+        until: new Date("2026-05-20T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(result.content).toContain("## Most-applied (14d)");
   });
 
@@ -173,13 +198,17 @@ describe("digest most_applied block — custom config", () => {
   test("malformed _brain.yaml raises rather than re-windowing the digest", () => {
     writeBrainYaml("this is not yaml\nschema_version: nope\n");
     expect(() =>
-      renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        now: new Date("2026-05-20T12:00:00Z"),
-        since: new Date("2026-05-19T12:00:00Z"),
-        until: new Date("2026-05-20T12:00:00Z"),
-      }),
+      renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          now: new Date("2026-05-20T12:00:00Z"),
+          since: new Date("2026-05-19T12:00:00Z"),
+          until: new Date("2026-05-20T12:00:00Z"),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(BrainConfigError);
   });
 });

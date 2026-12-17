@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A page the caller may not read at its reach answers exactly as an
  * absent page would.
@@ -180,7 +181,7 @@ function armRollup(vault: string): void {
       last_evidence_at: null,
       confidence_value: 0,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -198,6 +199,7 @@ async function dreamCandidates(dropSecret: boolean, reach?: "local"): Promise<st
     platformDirsEnv: processDirsEnv(),
     dryRun: true,
     readable: readableAtContextReach(ctx),
+    configPath: defaultConfigPath(),
   });
   expect(summary.rollups).toHaveLength(1);
   return JSON.stringify(summary.rollups[0]!.envelope.link_candidates);

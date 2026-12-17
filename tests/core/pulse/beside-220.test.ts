@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * An updated machine beside a machine still on 2.2.0 (design D12; spec
  * `pulse-board` "Updated machines write no 2.2.0 record kind", spec
@@ -131,7 +132,10 @@ function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
   tick();
   return ok(
     on(m.root, m.device, () =>
-      pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+      pulseWrite(
+        { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+        withChangeText(input),
+      ),
     ),
   );
 }
@@ -168,7 +172,13 @@ function updatedWrites(a: Machine): void {
   write(a, agent, { lines: { now: "Later work" } });
   write(a, owner, { changes: [{ action: "rename", from: "al", letters: "ap" }] });
   tick();
-  on(a.root, a.device, () => pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller: agent }));
+  on(a.root, a.device, () =>
+    pulseSessionEnd({
+      view: PULSE_VIEW_OPERATIONS,
+      caller: agent,
+      configPath: defaultConfigPath(),
+    }),
+  );
 }
 
 /** What the 2.2.0 fold shows of the 2.2.0 items: the board a machine still on 2.2.0 keeps. */
@@ -321,7 +331,13 @@ describe("what a 2.2.0 machine writes after the update", () => {
     deliver(b, a);
     expect(renderPulsePage(snapshotOn(a, clock))).toContain(NOTICE);
     write(a, agent, { lines: { now: "Back on the updated machine" } });
-    on(a.root, a.device, () => pulseSessionEnd({ view: PULSE_VIEW_OPERATIONS, caller: agent }));
+    on(a.root, a.device, () =>
+      pulseSessionEnd({
+        view: PULSE_VIEW_OPERATIONS,
+        caller: agent,
+        configPath: defaultConfigPath(),
+      }),
+    );
     expect(renderPulsePage(snapshotOn(a, clock))).toContain(NOTICE);
     expect(renderPulsePage(snapshotOn(a, newest220 + 7 * DAY - MINUTE))).toContain(NOTICE);
     expect(renderPulsePage(snapshotOn(a, newest220 + 7 * DAY + MINUTE))).not.toContain(NOTICE);

@@ -51,7 +51,7 @@ function confirmPref(slug: string, principle: string, scope?: string): void {
       evidenced_by: ["[[sig-2026-07-18-seed]]"],
       ...(scope !== undefined ? { scope } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -156,17 +156,21 @@ describe("adviseIncomingFeedback", () => {
     // but routeExtractedFacts must NOT compute the advisory - it attaches
     // to the operator-facing feedback path only.
     confirmPref("url", "https://techmeat.dev", "coding");
-    routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "url", text: "https://techmeat.dev", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "s#1",
-      dedup: new Map<string, DedupIndexEntry>(),
-      platformDirsEnv: processDirsEnv(),
-    });
+    routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "url", text: "https://techmeat.dev", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "s#1",
+        dedup: new Map<string, DedupIndexEntry>(),
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     const advisoryEvents = readAllLogEntries(vault).filter(
       (e) => e.eventType === BRAIN_LOG_EVENT_KIND.writeConflictAdvisory,
     );

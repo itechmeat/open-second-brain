@@ -65,14 +65,18 @@ afterEach(() => {
 
 /** The one planted-structure-rows warning of a run, if any. */
 function plantedWarning(v: string) {
-  return runDoctor(v, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  }).warnings.find((w) => w.code === PLANTED_STRUCTURE_ROWS_CODE);
+  return runDoctor(
+    v,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  ).warnings.find((w) => w.code === PLANTED_STRUCTURE_ROWS_CODE);
 }
 
 /** A DoctorCheckContext over `v`, with an optional readability predicate. */

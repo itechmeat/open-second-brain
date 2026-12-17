@@ -64,7 +64,7 @@ function seedPreference(
       evidenced_by: [],
       ...fields,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -76,14 +76,18 @@ describe("broken-wikilink carries its field and target", () => {
   test("an evidence pointer with no file exposes both without prose parsing", () => {
     seedPreference("dead-evidence", { evidenced_by: ["[[sig-does-not-exist]]"] });
 
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const hits = findAll(report.warnings, "broken-wikilink");
     expect(hits.length).toBe(1);
     const hit = hits[0]!;
@@ -102,14 +106,18 @@ describe("broken-wikilink carries its field and target", () => {
     seedPreference("dead-supersedes", { supersedes: "[[pref-never-existed]]" });
 
     const hits = findAll(
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings,
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings,
       "broken-wikilink",
     );
     expect(hits.length).toBe(1);
@@ -121,14 +129,18 @@ describe("broken-wikilink carries its field and target", () => {
 
   test("an issue of another code carries none of the new keys", () => {
     seedPreference("clean", {});
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     for (const issue of [...report.errors, ...report.warnings]) {
       if (issue.code === "broken-wikilink" || issue.code === "broken-backlinks") continue;
       expect(Object.hasOwn(issue, "field")).toBe(false);
@@ -151,14 +163,18 @@ describe("broken-backlinks carries its target and its sources", () => {
     seedBodyReference("src-b", "pref-vanished");
 
     const hits = findAll(
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings,
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings,
       "broken-backlinks",
     );
     expect(hits.length).toBe(1);
@@ -177,14 +193,18 @@ describe("broken-backlinks carries its target and its sources", () => {
     seedBodyReference("src-a", "pref-vanished");
 
     const hit = findAll(
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings,
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings,
       "broken-backlinks",
     )[0]!;
     // A repair driver's whole input, derived from fields only.

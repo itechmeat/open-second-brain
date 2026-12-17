@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain vitals` CLI surface: aggregate governance scorecard over
  * confirmed `Brain/preferences/` (domain diversity, connectivity
@@ -45,7 +46,7 @@ function pref(
       last_evidence_at: "2026-05-22T00:00:00Z",
       confidence: "low",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

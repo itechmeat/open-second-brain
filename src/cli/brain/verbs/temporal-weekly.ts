@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../../core/brain/temporal/weekly-brief.ts";
@@ -26,7 +27,7 @@ export async function cmdBrainWeekly(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const weekEnd = resolveWeekEndArg(flags["week-end"]);
-  const cfg = loadTemporalConfigSafe(vault);
+  const cfg = loadTemporalConfigSafe(vault, defaultConfigPath());
   const index = buildTimelineIndex(vault, {});
   let synth;
   try {

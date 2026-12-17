@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * MCP tool registry. Each planned module registers the tools it owns in
  * its own file under `./registrations/`, by name, with the original
@@ -154,7 +155,7 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   // Safe to call on a vault that has no Brain layer yet — returns
   // `present: false` with zero counts.
   const brain = vaultExists
-    ? computeBrainStatus(ctx.vault, {
+    ? computeBrainStatus(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
         withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       })
     : unexaminable;
@@ -183,7 +184,7 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   let vault: Record<string, unknown> | UnresolvedField | null = unexaminable;
   if (vaultExists) {
     try {
-      const scope = resolveVaultScope(ctx.vault);
+      const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
       const walk = walkVaultScope(ctx.vault, scope);
       vault = {
         ignore_source: scope.source,
@@ -233,6 +234,7 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
       buildStoreStatusBlock(
         { vault: vaultExists ? served : null, configPath: ctx.configPath },
         { protectToOwner: ctx.protectToOwner, platformDirsEnv: processDirsEnv() },
+        ctx.configPath ?? defaultConfigPath(),
       ),
     ),
   };
@@ -338,11 +340,14 @@ async function toolVaultHealth(
   // one, so a machine consumer reads the exit as a field instead of parsing
   // it back out of `message`; a condition with no registered exit
   // contributes no key at all.
-  const notices = collectRuntimeNotices(ctx.vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    configPath: ctx.configPath ?? undefined,
-  }).map((n) => ({
+  const notices = collectRuntimeNotices(
+    ctx.vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+    },
+    ctx.configPath ?? defaultConfigPath(),
+  ).map((n) => ({
     code: n.code,
     severity: n.severity,
     message: n.message,

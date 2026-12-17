@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
@@ -71,12 +72,17 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = importBankBundle(vault, bundle, {
-      platformDirsEnv: processDirsEnv(),
-      mode: mode as GraphImportMode,
-      agent,
-      ...(flags["trusted-restore"] === true ? { trustedRestore: true } : {}),
-    });
+    result = importBankBundle(
+      vault,
+      bundle,
+      {
+        platformDirsEnv: processDirsEnv(),
+        mode: mode as GraphImportMode,
+        agent,
+        ...(flags["trusted-restore"] === true ? { trustedRestore: true } : {}),
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     if (exc instanceof BankImportError) return fail(`bank-import: ${exc.message}`);
     return fail(`bank-import failed: ${(exc as Error).message ?? exc}`);

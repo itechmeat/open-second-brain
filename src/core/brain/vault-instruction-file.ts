@@ -46,9 +46,10 @@ export interface VaultInstructionEntry {
  */
 export function readVaultInstructionFile(
   vault: string,
+  configPath: string,
   name?: string,
 ): VaultInstructionEntry | null {
-  const resolvedName = resolveName(vault, name);
+  const resolvedName = resolveName(vault, configPath, name);
   if (isAbsolute(resolvedName)) {
     throw new Error(
       `vault_instruction_file must be vault-relative, got absolute path: ${resolvedName}`,
@@ -97,10 +98,10 @@ export function readVaultInstructionFile(
   });
 }
 
-function resolveName(vault: string, override?: string): string {
+function resolveName(vault: string, configPath: string, override?: string): string {
   if (override !== undefined) return override.trim();
   try {
-    const cfg = loadBrainConfig(vault);
+    const cfg = loadBrainConfig(vault, configPath);
     return resolveLinkGraph(cfg).vault_instruction_file;
   } catch {
     return "VAULT.md";

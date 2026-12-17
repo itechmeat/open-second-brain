@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { buildIntentReview } from "../../../core/brain/intent-review.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
@@ -16,7 +17,7 @@ export async function cmdBrainIntentReview(argv: string[]): Promise<number> {
   });
   const { vault } = brainVerbContext(flags);
   const now = parseNow(flags["now"]);
-  const report = buildIntentReview(vault, { now: now ?? new Date() });
+  const report = buildIntentReview(vault, { now: now ?? new Date() }, defaultConfigPath());
 
   if (flags["json"]) {
     // no-dead-ends, phase 3: the exit was computed on the human path and

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Test helper of the closed questions: produce the questions of a
  * fixture store, let the decision model executor answer them with an
@@ -27,15 +28,19 @@ export async function ask(
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
   });
-  return runDecisionExecutor(f.queue, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    until: Number.POSITIVE_INFINITY,
-    clock: f.still,
-    configPath: f.configPath,
-    ...(provider !== undefined ? { provider } : {}),
-    env: { ...f.env(uses), ...extraEnv },
-  });
+  return runDecisionExecutor(
+    f.queue,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      until: Number.POSITIVE_INFINITY,
+      clock: f.still,
+      configPath: f.configPath,
+      ...(provider !== undefined ? { provider } : {}),
+      env: { ...f.env(uses), ...extraEnv },
+    },
+    defaultConfigPath(),
+  );
 }
 
 /** One topic planning pass on the fixture device. */

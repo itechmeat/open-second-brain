@@ -175,6 +175,8 @@ export function isFolderLifecycleAction(value: unknown): value is FolderLifecycl
 // ----- Inputs, results, refusals --------------------------------------------
 
 export interface FolderLifecycleInput {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** The post-write index operations, supplied by host or entry code. */
   readonly refresh: NoteRefreshOperations;
   /** `move-folder` or `rename-folder`; every other action is refused. */
@@ -220,6 +222,7 @@ export interface FolderLifecycleInput {
   /**
    * The config file the post-write refresh resolves the search config
    * through - the caller's `--config` (or the MCP server's config path).
+   * Absent, the required `configPath` is used.
    */
   readonly refreshConfigPath?: string;
   /**
@@ -390,6 +393,7 @@ function scopeRefusal(scope: VaultScope, inspected: InspectResult): string {
  */
 function resolveFolderTarget(
   vault: string,
+  configPath: string,
   path: string,
   platformDirsEnv: PlatformDirsEnv,
   opts: { readonly allowVaultRoot?: boolean } = {},
@@ -399,7 +403,7 @@ function resolveFolderTarget(
   }
   assertHostPathSeparators(path);
 
-  const scope = withConfigFault(() => resolveVaultScope(vault));
+  const scope = withConfigFault(() => resolveVaultScope(vault, configPath));
   let inspected;
   try {
     inspected = inspectPath(path, scope, vault);
@@ -462,7 +466,7 @@ function resolveFolderTarget(
   if (inspected.excluded) {
     throw new CreateNoteError("excluded", `${scopeRefusal(scope, inspected)}: ${relPath}`);
   }
-  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath));
+  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath, configPath));
   if (refusal !== null) {
     throw new CreateNoteError("write_binding", refusal.message);
   }
@@ -665,9 +669,15 @@ function resolveFolderDestination(
       : { relPath: real, abs: ensureInsideVault(join(vault, real), vault) };
   };
   if (action === FOLDER_LIFECYCLE_ACTION.moveFolder) {
-    const destinationDirectory = resolveFolderTarget(vault, input.to, input.platformDirsEnv, {
-      allowVaultRoot: true,
-    });
+    const destinationDirectory = resolveFolderTarget(
+      vault,
+      input.configPath,
+      input.to,
+      input.platformDirsEnv,
+      {
+        allowVaultRoot: true,
+      },
+    );
     const destinationReal = realSpelling(vault, destinationDirectory.relPath);
     // A destination directory inside the source's own subtree nests the
     // tree inside itself: every planned path stays a strict descendant of
@@ -714,6 +724,7 @@ function resolveFolderDestination(
     const destination = landing(
       resolveFolderTarget(
         vault,
+        input.configPath,
         posix.join(destinationDirectory.relPath, folderBasename(source.relPath)),
         input.platformDirsEnv,
       ),
@@ -741,6 +752,7 @@ function resolveFolderDestination(
   const destination = landing(
     resolveFolderTarget(
       vault,
+      input.configPath,
       posix.join(folderParent(source.relPath), input.to),
       input.platformDirsEnv,
     ),
@@ -930,7 +942,7 @@ export async function folderLifecycle(
     );
   }
   const action = input.action;
-  const source = resolveFolderTarget(vault, input.path, input.platformDirsEnv);
+  const source = resolveFolderTarget(vault, input.configPath, input.path, input.platformDirsEnv);
   // A folder that holds the view folder moves the view's pages with it.
   const holdsView = viewFolderRefusalWith(
     vault,
@@ -961,7 +973,10 @@ export async function folderLifecycle(
   // the post-move population the minimal spellings are computed against,
   // and the filesScanned denominator - one walk, so no two of those can
   // see different vaults.
-  const walk = retargetWikilinks(vault, [], { root: VAULT_ROOT_REL, apply: false });
+  const walk = retargetWikilinks(vault, input.configPath, [], {
+    root: VAULT_ROOT_REL,
+    apply: false,
+  });
   const vaultFiles = walk.files;
   // The move set is the walked files whose REAL LOCATION is inside the
   // source's real path, carried under that real spelling. The walk lists
@@ -1103,6 +1118,7 @@ export async function folderLifecycle(
 
   const probe = retargetWikilinks(
     vault,
+    input.configPath,
     plannedPairs.map((pair) => ({ from: pair.from })),
     { root: VAULT_ROOT_REL, apply: false },
   );
@@ -1307,7 +1323,7 @@ export async function folderLifecycle(
       moved.some((entry) => entry.from === move.fromRel),
     );
     appliedPairs = pairsFor(movedPlanned);
-    const pass = retargetWikilinks(vault, appliedPairs, {
+    const pass = retargetWikilinks(vault, input.configPath, appliedPairs, {
       root: VAULT_ROOT_REL,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,
@@ -1335,7 +1351,7 @@ export async function folderLifecycle(
   const index: IndexEvidence = await input.refresh.readIndexEvidence(
     vault,
     apply,
-    input.refreshConfigPath,
+    input.refreshConfigPath ?? input.configPath,
     input.protectToOwner,
     input.platformDirsEnv,
   );
@@ -1352,8 +1368,8 @@ export async function folderLifecycle(
       input.protectToOwner,
       input.platformDirsEnv,
       input.refreshSpawn,
+      input.refreshConfigPath ?? input.configPath,
       input.now,
-      input.refreshConfigPath,
     );
     refresh = claim.refresh;
     refreshReason = claim.refreshReason;

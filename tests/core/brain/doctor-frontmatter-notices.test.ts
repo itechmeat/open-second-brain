@@ -61,14 +61,18 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "ok.md"),
       "---\ntitle: Fine\ntopic: ok\ntags:\n  - brain\n  - brain/note\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(uncertainCodes(result.uncertain)).toEqual([MIGRATION_AVAILABLE_CODE]);
   });
 
@@ -77,14 +81,18 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "odd.md"),
       "---\ntitle: Odd\ntopic: odd\n-foo\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const entries = result.uncertain ?? [];
     expect(entries.length).toBeGreaterThan(0);
     const hit = entries.find((e) => (e.path ?? "").endsWith("odd.md"));
@@ -98,14 +106,18 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "odd.md"),
       "---\ntitle: Odd\ntopic: odd\n-foo\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     for (const issue of [...result.warnings, ...result.errors]) {
       expect(issue.code).not.toBe(DEGRADATION_CODE.frontmatterLineDropped);
     }
@@ -116,14 +128,18 @@ describe("runDoctor frontmatter notices", () => {
       join(vault, "Brain", "notes", "block.md"),
       "---\ntitle: Block\ntopic: block\ntags:\n  - brain\n  - brain/signal\n---\n\nBody.\n",
     );
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(uncertainCodes(result.uncertain)).toEqual([MIGRATION_AVAILABLE_CODE]);
   });
 
@@ -132,14 +148,18 @@ describe("runDoctor frontmatter notices", () => {
     // parse it, and the doctor must still return a result.
     mkdirSync(join(vault, "Brain", "notes", "dir.md"));
     expect(() =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     ).not.toThrow();
   });
 });

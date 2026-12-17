@@ -157,6 +157,7 @@ export interface SubmitPanelStepInput {
 export function submitToPanelSession(
   vault: string,
   input: SubmitPanelStepInput,
+  configPath: string,
 ): WriteSessionEnvelope {
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
@@ -227,6 +228,7 @@ export function submitToPanelSession(
       }),
       note,
       now,
+      configPath,
     );
   }
 
@@ -254,6 +256,8 @@ export function submitToPanelSession(
 }
 
 export interface DispatchSubmitInput {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly sessionId: string;
   readonly text: string;
   readonly now?: string;
@@ -270,14 +274,22 @@ export function dispatchSubmit(vault: string, input: DispatchSubmitInput): Write
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind === "panel") {
-    return submitToPanelSession(vault, {
-      sessionId: input.sessionId,
-      text: input.text,
-      now,
-      promptPrefixMetric: input.promptPrefixMetric,
-    });
+    return submitToPanelSession(
+      vault,
+      {
+        sessionId: input.sessionId,
+        text: input.text,
+        now,
+        promptPrefixMetric: input.promptPrefixMetric,
+      },
+      input.configPath,
+    );
   }
-  return submitToSession(vault, { sessionId: input.sessionId, artifact: input.text, now });
+  return submitToSession(
+    vault,
+    { sessionId: input.sessionId, artifact: input.text, now },
+    input.configPath,
+  );
 }
 
 // ----- internals -------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Two machines that raised offline in one project (design D1, D2 steps 1
  * and 2, D4; spec `pulse-board` "Items raised at the same time in one
@@ -36,7 +37,7 @@ const caller = { project: repoProject("alpha"), session: null, authority: "agent
 function raise(root: string, device: string, summary: string): string {
   const answer = on(root, device, () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller },
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
@@ -118,9 +119,12 @@ describe("two machines that raised offline in one project", () => {
     // A read and a refresh on dev-b append nothing.
     const before = shardBytes(b.root, "dev-b");
     on(b.root, "dev-b", () => {
-      expect(pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { scope: "all" }).status).toBe(
-        "ok",
-      );
+      expect(
+        pulseRead(
+          { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+          { scope: "all" },
+        ).status,
+      ).toBe("ok");
       refreshPulse(openStore({ root: b.root, device: "dev-b" }), {
         view: PULSE_VIEW_OPERATIONS,
         now: Date.now,

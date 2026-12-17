@@ -44,7 +44,7 @@ import { brainConfigPath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { parseBrainYaml } from "../yaml-parse.ts";
 import { BrainConfigError } from "./errors.ts";
-import { readRawBrainSettingsFromStore } from "./settings-source.ts";
+import { readRawBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";
 import {
   BrainSettingError,
   defaultOf,
@@ -88,7 +88,8 @@ export {
 export interface BrainSettingsReadContext {
   /** The vault (`null`: none configured, which reads the store). */
   readonly vault: string | null;
-  readonly configPath?: string;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /**
    * The store a caller opened and checked (the pulse board's owner
    * settings): the settings are read from it and written to it, and the
@@ -151,10 +152,11 @@ export interface BrainSettingWrite {
 }
 
 function modeOf(ctx: BrainSettingsReadContext): BrainSettingsMode {
+  requireConfigPath(ctx.configPath, "brain settings");
   if (ctx.vault === null) return "store";
   const mode = storeOnlyMode({
     vault: ctx.vault,
-    ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath,
   });
   return mode.storeOnly ? "store" : "legacy";
 }
@@ -177,6 +179,7 @@ interface SharedRead {
 }
 
 function sharedRead(ctx: BrainSettingsReadContext): SharedRead {
+  requireConfigPath(ctx.configPath, "brain settings");
   let store: StoreInspection | null;
   if (ctx.store !== undefined) return sharedReadOf(ctx.store);
   try {
@@ -210,7 +213,7 @@ function commitFrom(ctx: BrainSettingsWriteContext, read: SharedRead): SettingsC
 /** The raw settings a candidate is validated against: those of the store the decision was read from. */
 function rawSettingsOf(ctx: BrainSettingsReadContext, read: SharedRead): Record<string, unknown> {
   return readRawBrainSettingsFromStore({
-    ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath,
     ...(read.store !== undefined ? { store: read.store } : {}),
   });
 }
@@ -756,6 +759,7 @@ function write(
   target: SettingTarget,
   value: unknown,
 ): BrainSettingWrite {
+  requireConfigPath(ctx.configPath, "brain settings");
   refuseOperatorOnly(target, ctx.authority);
   const removing = value === REMOVE_KEY;
   const native = target.native !== undefined;

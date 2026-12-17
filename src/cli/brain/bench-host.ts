@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The delivery operations the memory benchmark drives, built by entry code
  * (`benchHost`) so the bench phases in `core/bench` import no later domain
@@ -15,7 +16,7 @@ export function benchHost(): BenchHost {
   return {
     listAttentionFlows,
     evaluateAttentionFlow,
-    packContext: (vault, opts) => packContext(vault, opts),
+    packContext: (vault, opts) => packContext(vault, opts, defaultConfigPath()),
     extractPreCompactRecords,
     decideRecallInject: (prompt, retriever, options) =>
       decideRecallInject(prompt, retriever, options),

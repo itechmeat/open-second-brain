@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * One read of the store's schema records per apply (task 3.12, design D19
  * item 1): the pack an apply starts from, the records that decide it and
@@ -142,6 +143,7 @@ describe("an entry another device adds while an apply runs", () => {
           )}`,
         );
       },
+      configPath: defaultConfigPath(),
     });
     const removals = schemaEntries(e.storeRoot).filter((r) => r.body["present"] === false);
     expect(removals).toEqual([]);
@@ -158,6 +160,7 @@ describe("an entry another device adds while an apply runs", () => {
         actor: "operator-ann",
         now: tick(),
         authority: "human",
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toMatchObject({ code: "unattested_schema_records", records: [peer] });
   });
@@ -180,6 +183,7 @@ describe("a record under a schema list key that holds no list", () => {
       actor: "operator-ann",
       now: tick(),
       authority: "human",
+      configPath: defaultConfigPath(),
     });
     peerRecord(env, SETTING_SET_KIND, {
       authority: "human",
@@ -207,7 +211,11 @@ describe("a record under a schema list key that holds no list", () => {
     env = importedStore("o2b-schema-scalar-write-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "ann" };
     expect(() =>
-      setBrainSetting({ ...ctx, forgetDreamOwnerCheck: () => {} }, "schema.page_types", "oops"),
+      setBrainSetting(
+        { configPath: defaultConfigPath(), ...ctx, forgetDreamOwnerCheck: () => {} },
+        "schema.page_types",
+        "oops",
+      ),
     ).toThrow(BrainSettingError);
     expect(loadSchemaPack(env.vault).declarations.page_types).toEqual(["paper", "memo"]);
     env.cleanup();
@@ -216,7 +224,12 @@ describe("a record under a schema list key that holds no list", () => {
     writeFileSync(brainConfigPath(env.vault), config);
     expect(() =>
       setBrainSetting(
-        { forgetDreamOwnerCheck: () => {}, ...ctx, vault: env!.vault },
+        {
+          configPath: defaultConfigPath(),
+          forgetDreamOwnerCheck: () => {},
+          ...ctx,
+          vault: env!.vault,
+        },
         "schema.page_types",
         "oops",
       ),
@@ -251,6 +264,7 @@ describe("an empty batch with --adopt-unattested on an unswitched machine", () =
         now: tick(),
         authority: "human",
         adoptUnattested: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow("store-only machine");
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).toBe(config);
@@ -266,6 +280,7 @@ describe("a record no apply wrote that leaves the pack as it was", () => {
       actor: "operator-ann",
       now: tick(),
       authority: "human",
+      configPath: defaultConfigPath(),
     });
     expect(assessSchemaPackIntegrity(env.vault).status).toBe("ok");
     const before = computeSchemaPackDigest(loadSchemaPack(env.vault));
@@ -286,6 +301,7 @@ describe("a record no apply wrote that leaves the pack as it was", () => {
         actor: "operator-ann",
         now: tick(),
         authority: "human",
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toMatchObject({ code: "unattested_schema_records", records: [forged] });
   });
@@ -329,6 +345,7 @@ describe("a repair of a dangling keyed entry", () => {
           )}`,
         );
       },
+      configPath: defaultConfigPath(),
     });
     expect(loadSchemaPack(e.vault).prefixes).toEqual({ p: "paper" });
   });
@@ -348,6 +365,7 @@ describe("a repair of a dangling keyed entry", () => {
       now: tick(),
       authority: "human",
       adoptUnattested: true,
+      configPath: defaultConfigPath(),
     });
     // Only now does sync deliver the peer's replacement, stamped before the
     // repair (half a second after `p=ghost`), so the repair never saw it:
@@ -397,6 +415,7 @@ describe("an imported compound attribute key with spaces around its dot", () => 
       actor: "operator-ann",
       now: tick(),
       authority: "human",
+      configPath: defaultConfigPath(),
     });
 
     expect(schemaEntries(e.storeRoot).filter((r) => r.body["present"] === false)).toEqual([]);
@@ -417,6 +436,7 @@ describe("an adoption-only apply on a store-only machine", () => {
       authority: "human",
       adoptUnattested: true,
       next: (current) => current,
+      configPath: defaultConfigPath(),
     });
     expect(schemaEntries(env.storeRoot)).toHaveLength(entries);
     expect(readStoreSchemaPack().fields["prefixes"]).toEqual(["p=ghost"]);

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The keyword-lane top-score pin, measured rather than asserted.
  *
@@ -76,6 +77,7 @@ describe("keyword-lane top score", () => {
     // nothing. The fixture is then held to the same values, so a drifted
     // fixture cannot make the measurement below describe another vault.
     const resolved = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

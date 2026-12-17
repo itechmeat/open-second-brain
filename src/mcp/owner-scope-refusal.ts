@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * Why a caller-supplied owner scope is REFUSED instead of honoured.
  *
@@ -112,7 +113,8 @@ export function refuseOwnerScopeRequest(
   vault: string,
   request: OwnerScopeRequest,
 ): OwnerScopeRefusalOutcome | null {
-  if (loadIntegrityConfigSafe(vault).owner_scope_delivery !== GATE_MODE.fail) return null;
+  if (loadIntegrityConfigSafe(vault, defaultConfigPath()).owner_scope_delivery !== GATE_MODE.fail)
+    return null;
 
   const requested = normalizeAgentScope(request.requested);
   if (requested === null) return null;

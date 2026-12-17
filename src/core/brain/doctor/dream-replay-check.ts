@@ -107,7 +107,7 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
     }
     let current: string | null = null;
     try {
-      current = policyDigest(loadBrainConfig(ctx.vault));
+      current = policyDigest(loadBrainConfig(ctx.vault, ctx.configPath));
     } catch {
       current = null;
     }

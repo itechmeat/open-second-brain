@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain forget-source <source>` (C6 / t_edde2198): find and surgically
  * remove everything derived from one EXACT source file.
@@ -57,7 +58,11 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
     const preview = deleteBySource(
       vault,
       sourceFile,
-      { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+      {
+        snapshotGate: (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+        storeUnreachable,
+      },
       {
         confirm: false,
         includeOriginals,
@@ -80,7 +85,14 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
       ? deleteBySource(
           vault,
           sourceFile,
-          { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+          {
+            snapshotGate: (vault, reason, op, opts) =>
+              withDestructiveSnapshot(vault, reason, op, {
+                ...opts,
+                configPath: defaultConfigPath(),
+              }),
+            storeUnreachable,
+          },
           { confirm: true, includeOriginals, now, platformDirsEnv: processDirsEnv() },
         )
       : preview;

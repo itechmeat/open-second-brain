@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `notes/note-walk.ts` - the shared note-space walker that
  * `scanInline`, the open-loops scanner, and the note-title resolver all
@@ -48,7 +49,7 @@ function writeMd(rel: string, content = "hello\n"): void {
 }
 
 function relPaths(vaultRoot: string, roots: ReadonlyArray<string>): string[] {
-  const rules = buildNoteWalkRules(vaultRoot);
+  const rules = buildNoteWalkRules(vaultRoot, defaultConfigPath());
   return [...walkMarkdownFiles(vaultRoot, roots, rules)].map((f) => f.relPath).toSorted();
 }
 
@@ -62,22 +63,29 @@ describe("normalisePrefix", () => {
 describe("resolveNoteRoots", () => {
   test("explicit paths override notes.read_paths", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n");
-    expect(resolveNoteRoots(vault, processDirsEnv(), ["Journal"])).toEqual(["Journal"]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), ["Journal"])).toEqual([
+      "Journal",
+    ]);
   });
 
   test("falls back to notes.read_paths when no explicit paths", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n    - Journal\n");
-    expect(resolveNoteRoots(vault, processDirsEnv())).toEqual(["Daily", "Journal"]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toEqual([
+      "Daily",
+      "Journal",
+    ]);
   });
 
   test("blank explicit entries are dropped so config still wins", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n");
-    expect(resolveNoteRoots(vault, processDirsEnv(), ["  "])).toEqual(["Daily"]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), ["  "])).toEqual([
+      "Daily",
+    ]);
   });
 
   test("no configured read paths yields an empty root list", () => {
     writeConfig("");
-    expect(resolveNoteRoots(vault, processDirsEnv())).toEqual([]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toEqual([]);
   });
 });
 
@@ -128,7 +136,7 @@ describe("walkMarkdownFiles", () => {
   test("size cap reports and skips oversize files, leaving smaller ones", () => {
     writeMd("Daily/small.md", "tiny\n");
     writeMd("Daily/big.md", "x".repeat(2048));
-    const rules = buildNoteWalkRules(vault);
+    const rules = buildNoteWalkRules(vault, defaultConfigPath());
     const oversize: string[] = [];
     const yielded = [
       ...walkMarkdownFiles(vault, ["Daily"], rules, {
@@ -142,7 +150,7 @@ describe("walkMarkdownFiles", () => {
 
   test("provides absolute and vault-relative paths for each file", () => {
     writeMd("Daily/a.md");
-    const rules = buildNoteWalkRules(vault);
+    const rules = buildNoteWalkRules(vault, defaultConfigPath());
     const [file] = [...walkMarkdownFiles(vault, ["Daily"], rules)];
     expect(file?.relPath).toBe("Daily/a.md");
     expect(file?.absPath).toBe(join(vault, "Daily", "a.md"));

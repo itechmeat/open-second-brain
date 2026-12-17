@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * createNote authoring modes (provenance-at-the-boundary, Unit C):
  * `ifExists: "skip"`, `strict` pre-write validation, and template-mode
@@ -187,7 +188,11 @@ function writtenNote(path: string): string {
 
 describe("createNote - the new options are byte-identical when absent", () => {
   test("with none of the options set the written bytes are the pre-feature golden", () => {
-    const res = createNote(vault, { platformDirsEnv: processDirsEnv(), ...BASELINE_INPUT });
+    const res = createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      ...BASELINE_INPUT,
+      configPath: defaultConfigPath(),
+    });
     expect(res.outcome).toBe("created");
     // Byte for byte on disk...
     expect(writtenNote(BASELINE_INPUT.path)).toBe(GOLDEN_BASELINE_NOTE);
@@ -208,6 +213,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
       strict: undefined,
       template: undefined,
       templateVariables: undefined,
+      configPath: defaultConfigPath(),
     });
     expect(writtenNote(BASELINE_INPUT.path)).toBe(GOLDEN_BASELINE_NOTE);
   });
@@ -220,6 +226,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Bare.md",
       content: "just a body",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(true);
     // The whole file, not a substring: an empty frontmatter block is part
@@ -232,12 +239,14 @@ describe("createNote - the new options are byte-identical when absent", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Once.md",
       content: "first",
+      configPath: defaultConfigPath(),
     });
     try {
       createNote(vault, {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Once.md",
         content: "second",
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -252,6 +261,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/New.md",
       content: "x",
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("created");
     expect(res.created).toBe(true);
@@ -272,12 +282,14 @@ describe('createNote - ifExists: "skip"', () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "original",
+      configPath: defaultConfigPath(),
     });
     const res: CreateNoteResult = createNote(vault, {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "replacement",
       ifExists: "skip",
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("skipped");
     expect(res.created).toBe(false);
@@ -293,6 +305,7 @@ describe('createNote - ifExists: "skip"', () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "original",
+      configPath: defaultConfigPath(),
     });
     expect(listNoteWrites(vault).writes).toHaveLength(1);
     createNote(vault, {
@@ -300,6 +313,7 @@ describe('createNote - ifExists: "skip"', () => {
       path: "Notes/Dup.md",
       content: "replacement",
       ifExists: "skip",
+      configPath: defaultConfigPath(),
     });
     expect(listNoteWrites(vault).writes).toHaveLength(1);
   });
@@ -309,6 +323,7 @@ describe('createNote - ifExists: "skip"', () => {
       platformDirsEnv: processDirsEnv(),
       path: "A/B/C/Deep.md",
       content: "original",
+      configPath: defaultConfigPath(),
     });
     const before = snapshotTree(vault);
     const res = createNote(vault, {
@@ -316,6 +331,7 @@ describe('createNote - ifExists: "skip"', () => {
       path: "A/B/C/Deep.md",
       content: "replacement",
       ifExists: "skip",
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("skipped");
     expect(snapshotTree(vault)).toEqual([...before]);
@@ -327,6 +343,7 @@ describe('createNote - ifExists: "skip"', () => {
       path: "Notes/Fresh.md",
       content: "x",
       ifExists: "skip",
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("created");
     expect(res.created).toBe(true);
@@ -334,13 +351,19 @@ describe('createNote - ifExists: "skip"', () => {
   });
 
   test("an explicit refuse behaves exactly like the default", () => {
-    createNote(vault, { platformDirsEnv: processDirsEnv(), path: "Notes/R.md", content: "first" });
+    createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "Notes/R.md",
+      content: "first",
+      configPath: defaultConfigPath(),
+    });
     expect(() =>
       createNote(vault, {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/R.md",
         content: "second",
         ifExists: "refuse",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
   });
@@ -351,6 +374,7 @@ describe('createNote - ifExists: "skip"', () => {
         platformDirsEnv: processDirsEnv(),
         path: "../escape.md",
         ifExists: "skip",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
   });
@@ -364,6 +388,7 @@ describe("createNote - strict pre-write validation", () => {
       frontmatter: { title: "Good", type: "note" },
       content: "Body.",
       strict: true,
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("created");
   });
@@ -375,6 +400,7 @@ describe("createNote - strict pre-write validation", () => {
         path: "Notes/Bad.md",
         content: "body only",
         strict: true,
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -394,6 +420,7 @@ describe("createNote - strict pre-write validation", () => {
         frontmatter: { title: "C" },
         content: `a${CONTROL_CHAR}b`,
         strict: true,
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -412,6 +439,7 @@ describe("createNote - strict pre-write validation", () => {
         frontmatter: { title: "T", type: "not-a-declared-page-type" },
         content: "body",
         strict: true,
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -433,6 +461,7 @@ describe("createNote - strict pre-write validation", () => {
         templateVariables: { body: CONTROL_CHAR },
         strict: true,
         frontmatter: { title: "T" },
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -452,6 +481,7 @@ describe("createNote - template mode", () => {
       frontmatter: { title: "R" },
       template: "# {{title}}\n{{#draft}}(draft){{/draft}}\n{{#tags}}- {{.}}\n{{/tags}}{{ typo }}",
       templateVariables: { title: "R", draft: true, tags: ["a", "b"] },
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("created");
     const md = readFileSync(join(vault, "Notes/Rendered.md"), "utf8");
@@ -467,6 +497,7 @@ describe("createNote - template mode", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Lit.md",
       template: "plain body",
+      configPath: defaultConfigPath(),
     });
     expect(readFileSync(join(vault, "Notes/Lit.md"), "utf8")).toContain("plain body");
   });
@@ -478,6 +509,7 @@ describe("createNote - template mode", () => {
         path: "Notes/Both.md",
         content: "a",
         template: "b",
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -493,6 +525,7 @@ describe("createNote - template mode", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Orphan.md",
         templateVariables: { a: "b" },
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
     expect(existsSync(join(vault, "Notes/Orphan.md"))).toBe(false);
@@ -505,6 +538,7 @@ describe("createNote - template mode", () => {
         path: "Notes/Broken.md",
         template: "{{#a}}x",
         templateVariables: {},
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -525,7 +559,7 @@ describe("write_batch keeps refusing an existing target", () => {
           { kind: "create_note", path: "Notes/Fresh.md", content: "x" },
           { kind: "create_note", path: "Notes/Taken.md", content: "y" },
         ],
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -550,7 +584,7 @@ describe("write_batch keeps refusing an existing target", () => {
       applyWriteBatch(
         vault,
         [withSkip as unknown as Parameters<typeof applyWriteBatch>[1][number]],
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       ),
     ).toThrow(WriteBatchError);
     expect(readFileSync(join(vault, "Notes/Taken.md"), "utf8")).toBe("original");

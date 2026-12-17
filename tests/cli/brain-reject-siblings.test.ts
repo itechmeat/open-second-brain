@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain reject` lists retire siblings (near-duplicate defense, A6).
  *
@@ -63,7 +64,7 @@ function seed(slug: string, topic: string, principle: string): void {
       last_evidence_at: "2026-06-02T00:00:00Z",
       confidence: "low",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

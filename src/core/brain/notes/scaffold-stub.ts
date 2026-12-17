@@ -94,7 +94,7 @@ export interface ScaffoldStubInput {
    * for the note-write record (who-wrote-what, Task A). A stub is a note
    * like any other and is attributed like one.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The vault-relative paths the caller may read at its reach. A source
    * it may not read is refused exactly as a missing one, and a refusal
@@ -148,11 +148,12 @@ function assertMissing(
   target: string,
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): void {
   const shown = (rel: string): boolean => readable === undefined || readable(rel);
   let resolved: string | null = null;
   try {
-    resolved = resolveNoteTitle(vault, target, platformDirsEnv);
+    resolved = resolveNoteTitle(vault, target, platformDirsEnv, configPath);
   } catch (err) {
     if (err instanceof NoteTitleResolutionError) {
       if (err.code === "ambiguous") {
@@ -240,7 +241,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
   if (target.length === 0) {
     throw new ScaffoldStubError("empty_target", "scaffold target must not be empty");
   }
-  assertMissing(vault, target, input.readable, input.platformDirsEnv);
+  assertMissing(vault, target, input.readable, input.platformDirsEnv, input.configPath);
 
   const path = input.path ?? `${target}${MARKDOWN_SUFFIX}`;
   const sources = Object.freeze([...(input.sources ?? [])].toSorted());
@@ -264,6 +265,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
   }
 
   const created = createNote(vault, {
+    configPath: input.configPath,
     path,
     frontmatter,
     content: body,

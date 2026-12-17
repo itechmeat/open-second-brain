@@ -78,19 +78,23 @@ function seedDeadEvidence(slug: string, target: string): void {
       status: "unconfirmed",
       evidenced_by: [`[[${target}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
 function doctorIssues(): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(tmp, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  });
+  const report = runDoctor(
+    tmp,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  );
   return [...report.errors, ...report.warnings];
 }
 
@@ -106,6 +110,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
         protectToOwner: restrictToOwner,
         env: process.env,
         issues: doctorIssues(),
+        configPath: defaultConfigPath(),
       }),
     ).toEqual(
       planRepair(tmp, {
@@ -113,6 +118,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
         env: process.env,
+        configPath: defaultConfigPath(),
       }),
     );
   });
@@ -128,6 +134,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       protectToOwner: restrictToOwner,
       env: process.env,
       issues: withoutWalGap,
+      configPath: defaultConfigPath(),
     });
 
     // The dangling workrun is still on disk. A planner that re-scanned
@@ -149,6 +156,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
         env: process.env,
+        configPath: defaultConfigPath(),
       }).fixes,
     ).toEqual([]);
     const fromCaptured = planRepair(tmp, {
@@ -157,6 +165,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       protectToOwner: restrictToOwner,
       env: process.env,
       issues: captured,
+      configPath: defaultConfigPath(),
     }).fixes;
     expect(fromCaptured).toHaveLength(1);
     expect(fromCaptured[0]!.code).toBe(REPAIR_CODE.walGap);
@@ -174,6 +183,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       protectToOwner: restrictToOwner,
       env: process.env,
       issues,
+      configPath: defaultConfigPath(),
     });
     expect(plan.fixes).toEqual([]);
     expect(plan.unfixable).toHaveLength(1);
@@ -194,6 +204,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
         protectToOwner: restrictToOwner,
         env: process.env,
         issues,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(MalformedDoctorFindingError);
   });
@@ -215,6 +226,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
         protectToOwner: restrictToOwner,
         env: process.env,
         issues,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(MalformedDoctorFindingError);
   });
@@ -234,7 +246,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
         evidenced_by: ["[[sig-gone]]"],
         supersedes: "[[pref-gone]]",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const fixes = planRepair(tmp, {
@@ -242,6 +254,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
       env: process.env,
+      configPath: defaultConfigPath(),
     }).fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference);
     const evidence = fixes.find((f) => f.target.includes("sig-gone"))!;
     const structural = fixes.find((f) => f.target.includes("pref-gone"))!;
@@ -269,7 +282,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
         status: "unconfirmed",
         evidenced_by: ["[[src/some/code.ts]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(
       planRepair(tmp, {
@@ -277,6 +290,7 @@ describe("plans for the existing fixable classes are unchanged", () => {
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
         env: process.env,
+        configPath: defaultConfigPath(),
       }).fixes.filter((f) => f.code === REPAIR_CODE.orphanedReference),
     ).toEqual([]);
   });

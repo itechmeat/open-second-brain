@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * U7: `o2b brain snapshot log`.
  *
@@ -76,7 +77,7 @@ const SEEDED = Object.freeze([
 function seedSnapshots(): void {
   const now = Date.now();
   for (const s of SEEDED) {
-    createSnapshot(vault, s.runId, { reason: s.reason });
+    createSnapshot(vault, s.runId, { reason: s.reason }, defaultConfigPath());
     const when = new Date(now - s.minutes * 60_000);
     utimesSync(snapshotPath(vault, s.runId), when, when);
   }
@@ -228,7 +229,12 @@ describe("brain snapshot log", () => {
   );
 
   test("a snapshot with no sidecar reports an unknown reason, not its run-id prefix", async () => {
-    createSnapshot(vault, "dream-unstamped", { reason: BRAIN_SNAPSHOT_REASON.dream });
+    createSnapshot(
+      vault,
+      "dream-unstamped",
+      { reason: BRAIN_SNAPSHOT_REASON.dream },
+      defaultConfigPath(),
+    );
     rmSync(manifestSidecarPath(vault, "dream-unstamped"), { force: true });
     const r = await snapshotLog("--json");
     expect(r.returncode).toBe(0);
@@ -306,7 +312,12 @@ describe("brain rollback --list carries the reason", () => {
   );
 
   test("an unstamped snapshot lists as unknown rather than as its prefix", async () => {
-    createSnapshot(vault, "dream-unstamped", { reason: BRAIN_SNAPSHOT_REASON.dream });
+    createSnapshot(
+      vault,
+      "dream-unstamped",
+      { reason: BRAIN_SNAPSHOT_REASON.dream },
+      defaultConfigPath(),
+    );
     rmSync(manifestSidecarPath(vault, "dream-unstamped"), { force: true });
     const r = await runCli(["brain", "rollback", "--list", "--vault", vault], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Owner-scope isolation regression matrix (context-integrity-gates,
  * Unit A / Task 8).
@@ -187,7 +188,7 @@ function makePref(
       ...(owner !== undefined ? { owner } : {}),
       ...overrides,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -311,7 +312,7 @@ for (const surface of GATED_CALLS) {
  */
 test("brain_context scopes what it returns without narrowing active.md", async () => {
   setGate(GATE_MODE.fail);
-  regenerateActive(vault);
+  regenerateActive(vault, { configPath: defaultConfigPath() });
   const activePath = brainActivePath(vault);
   const before = readFileSync(activePath, "utf8");
   expect(before).toContain("owned-by-a");
@@ -400,7 +401,7 @@ test("brain_search_expand refuses another owner's chunk as if it were absent", a
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const hit = (
     await search(config, { backgroundBuild: hostReindexStartInput(), query: QUERY, limit: 20 })
@@ -728,7 +729,7 @@ async function seedTwoOwnerFixture(): Promise<void> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: ctx.configPath ?? undefined,
+      configPath: ctx.configPath ?? defaultConfigPath(),
     }),
     {
       force: true,
@@ -858,9 +859,10 @@ test("brain_hygiene apply cannot execute a finding the same caller's scan withhe
   await seedTwoOwnerFixture();
   setGate(GATE_MODE.fail);
 
-  const hidden = runHygieneScan(vault, { now: new Date() }).findings.filter((f) =>
-    f.targets.some((t) => t.includes(CROSS_OWNER_MARKER)),
-  );
+  const hidden = runHygieneScan(vault, {
+    now: new Date(),
+    configPath: defaultConfigPath(),
+  }).findings.filter((f) => f.targets.some((t) => t.includes(CROSS_OWNER_MARKER)));
   expect(hidden.length, "the fixture must produce findings over owner-A artifacts").toBeGreaterThan(
     0,
   );
@@ -892,9 +894,10 @@ test("a withheld hygiene finding id answers exactly as an id nobody issued", asy
   await seedTwoOwnerFixture();
   setGate(GATE_MODE.fail);
 
-  const hiddenId = runHygieneScan(vault, { now: new Date() }).findings.find((f) =>
-    f.targets.some((t) => t.includes(CROSS_OWNER_MARKER)),
-  )!.id;
+  const hiddenId = runHygieneScan(vault, {
+    now: new Date(),
+    configPath: defaultConfigPath(),
+  }).findings.find((f) => f.targets.some((t) => t.includes(CROSS_OWNER_MARKER)))!.id;
   const inventedId = "dedup:000000000000";
 
   const withheld = JSON.parse(

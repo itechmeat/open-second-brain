@@ -742,22 +742,30 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     changeByte(path, "event 3", "event X");
     const before = verifiedPrefixStats();
     const reports = withVerifiedOnce(() => [
-      runDoctor(env!.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
-      runDoctor(env!.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        env!.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
+      runDoctor(
+        env!.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     ]);
     const inScope = verifiedPrefixStats();
     for (const report of reports) {
@@ -769,24 +777,32 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // The corrupt shard is never remembered: each of the three passes
     // verified its 10 lines again, inside the scope and out of it.
     expect(inScope.verifiedLines - before.verifiedLines).toBeGreaterThanOrEqual(20);
-    runDoctor(env.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    runDoctor(
+      env.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(
       JSON.stringify(
-        runDoctor(env.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          env.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toBe(JSON.stringify(reports[0]));
     expect(verifiedPrefixStats().verifiedLines - inScope.verifiedLines).toBeGreaterThanOrEqual(20);
@@ -803,7 +819,33 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
-          runDoctor(target, {
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
+        configPath: defaultConfigPath(),
+      }),
+    );
+    // Every build is one scope, and one snapshot reads the log shard more
+    // than once, so each build verifies the store once and trusts the rest.
+    const plainStart = counts();
+    const outside = await buildOperatorSnapshot(env.vault, {
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      doctorPass: (target, options) =>
+        runDoctor(
+          target,
+          {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -811,25 +853,9 @@ describe("the process-local scope (withVerifiedOnce)", () => {
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
-      }),
-    );
-    // Every build is one scope, and one snapshot reads the log shard more
-    // than once, so each build verifies the store once and trusts the rest.
-    const plainStart = counts();
-    const outside = await buildOperatorSnapshot(env.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+          },
+          defaultConfigPath(),
+        ),
     });
     const plainDelta = between(plainStart, counts());
     const firstStart = counts();
@@ -838,15 +864,20 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
+        configPath: defaultConfigPath(),
       }),
     );
     const firstDelta = between(firstStart, counts());
@@ -856,15 +887,20 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
+        configPath: defaultConfigPath(),
       }),
     );
     const secondDelta = between(secondStart, counts());
@@ -885,15 +921,20 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
+        configPath: defaultConfigPath(),
       }),
     );
     const scoped = await withVerifiedOnceAsync(() =>
@@ -901,15 +942,20 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
+        configPath: defaultConfigPath(),
       }),
     );
     expect(JSON.stringify(scoped)).toBe(corruptPlain);

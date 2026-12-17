@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The reach and ownership views judge a store record by its own partition
  * and fields once switched (task 2.10, design D14 item 18): a shared
@@ -52,6 +53,7 @@ function answers(mode: MemoryMode) {
         writePreference(env.vault, pref(slug), {
           platformDirsEnv: processDirsEnv(),
           authority: "agent",
+          configPath: defaultConfigPath(),
         });
       }
       withKeys(env.vault, "secret", { visibility: "private" });
@@ -103,7 +105,7 @@ describe("store record visibility with no vault", () => {
       const written = writePreference(
         null,
         { ...pref("hush"), principle: "keep <private>this</private> to me" },
-        { platformDirsEnv: processDirsEnv(), authority: "agent" },
+        { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
       );
       moveToRetired(null, written.path, "stale-no-evidence", {
         now: new Date("2026-11-07T12:00:00Z"),

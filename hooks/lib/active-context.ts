@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The budgeted active-context assembly shared by both injection lanes
  * (context-injection-pipeline).
@@ -240,7 +241,7 @@ export function agentContextLimits(
 export function resolveInjectionLimits(vault: string): InjectionLimits {
   let cfg: BrainConfig | null = null;
   try {
-    cfg = loadBrainConfig(vault);
+    cfg = loadBrainConfig(vault, defaultConfigPath());
   } catch {
     // absorbed deliberately - see the note above
   }
@@ -381,16 +382,20 @@ export function assembleActiveContext(
   // what it claimed is put back first, so this start shows it.
   if (startsSession) recoverClaimedAutoMigrationNotices(vault);
   const pending = startsSession ? readAutoMigrationNotice(vault) : null;
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    oneTime: startsSession,
-    ...(opts.missing !== undefined ? { missing: opts.missing } : {}),
-  });
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: startsSession,
+      ...(opts.missing !== undefined ? { missing: opts.missing } : {}),
+    },
+    defaultConfigPath(),
+  );
 
   // `Brain/active.md` on an unswitched machine; on a store-only one the
   // digest rendered on demand into the device-local cache (D14 item 7).
-  const activePath = activeDigestPathForRead(vault);
+  const activePath = activeDigestPathForRead(vault, { configPath: defaultConfigPath() });
   // The room the two bodies share: what the notices leave of the memory
   // context's room. The notices rendered here are every notice this start
   // may show, so the ones shown below take no more.
@@ -589,7 +594,7 @@ function readLessonsBody(
   try {
     // Rendered on demand on a store-only machine; a failure is the same
     // fail-soft skip as an unreadable file.
-    const lessonsPath = lessonsDigestPathForRead(vault);
+    const lessonsPath = lessonsDigestPathForRead(vault, defaultConfigPath());
     if (!existsSync(lessonsPath)) return null;
     const raw = readFileSync(lessonsPath, "utf8");
     const [, body] = parseFrontmatterText(raw);

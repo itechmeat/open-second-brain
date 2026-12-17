@@ -496,7 +496,7 @@ export interface DreamOptions {
    * The machine config whose brain store the topic planning and the view
    * render at the end of the pass use (absent: the process's own).
    */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * What the asynchronous front door (`decide-auto.ts`) produced and asked
    * before the pass (change `dream-closed-questions`, design D1), carried

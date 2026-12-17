@@ -324,7 +324,11 @@ export async function captureSessionLifecycleEvent(
       facts_deduped: 0,
     };
   }
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: opts.platformDirsEnv },
+    opts.configPath,
+  );
   const decision = boundary.sessionDecision(normalized.sessionId, normalized.transcriptPath);
   const mayWrite = decision === "capture";
   if ((mayWrite || opts.dryRun === true) && lifecycleEventNeedsDedup(payload)) {
@@ -456,19 +460,23 @@ export async function captureSessionLifecycleEvent(
     // unsuppressed user text reaches the pattern table.
     const facts = extractFacts(promptText);
     if (facts.length > 0) {
-      const routed = routeExtractedFacts(vault, {
-        host: FACT_ROUTE_HOST,
-        platformDirsEnv: opts.platformDirsEnv,
-        facts,
-        agent: capturingAgent,
-        now,
-        sessionRef: sessionReference(normalized),
-        dedup: ensureDedup(),
-        configPath: opts.configPath,
-        env: opts.env,
-        ...(opts.dryRun ? { dryRun: true } : {}),
-        ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
-      });
+      const routed = routeExtractedFacts(
+        vault,
+        {
+          host: FACT_ROUTE_HOST,
+          platformDirsEnv: opts.platformDirsEnv,
+          facts,
+          agent: capturingAgent,
+          now,
+          sessionRef: sessionReference(normalized),
+          dedup: ensureDedup(),
+          configPath: opts.configPath,
+          env: opts.env,
+          ...(opts.dryRun ? { dryRun: true } : {}),
+          ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
+        },
+        opts.configPath,
+      );
       counters.facts_extracted += routed.created;
       counters.facts_deduped += routed.deduped;
     }
@@ -497,6 +505,7 @@ export async function captureSessionLifecycleEvent(
   if (normalized.event === "SessionEnd" && normalized.sessionId !== undefined && !opts.dryRun) {
     try {
       const searchConfig = resolveSearchConfig({
+        configPath: opts.configPath,
         vault,
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
@@ -544,18 +553,22 @@ export async function captureSessionLifecycleEvent(
           captureMarkers(vault, normalized, turn.text, captureOpts, now, ensureDedup, counters);
           const facts = extractFacts(turn.text);
           if (facts.length === 0) continue;
-          const routed = routeExtractedFacts(vault, {
-            host: FACT_ROUTE_HOST,
-            platformDirsEnv: opts.platformDirsEnv,
-            facts,
-            agent: capturingAgent,
-            now,
-            sessionRef: sessionReference(normalized),
-            dedup: ensureDedup(),
-            configPath: opts.configPath,
-            env: opts.env,
-            ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
-          });
+          const routed = routeExtractedFacts(
+            vault,
+            {
+              host: FACT_ROUTE_HOST,
+              platformDirsEnv: opts.platformDirsEnv,
+              facts,
+              agent: capturingAgent,
+              now,
+              sessionRef: sessionReference(normalized),
+              dedup: ensureDedup(),
+              configPath: opts.configPath,
+              env: opts.env,
+              ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
+            },
+            opts.configPath,
+          );
           counters.facts_extracted += routed.created;
           counters.facts_deduped += routed.deduped;
         }
@@ -607,11 +620,15 @@ export async function captureSessionLifecycleEvent(
         now,
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        refreshAnticipatoryCache(vault, {
-          ...request,
-          protectToOwner: opts.protectToOwner,
-          platformDirsEnv: opts.platformDirsEnv,
-        });
+        refreshAnticipatoryCache(
+          vault,
+          {
+            ...request,
+            protectToOwner: opts.protectToOwner,
+            platformDirsEnv: opts.platformDirsEnv,
+          },
+          opts.configPath,
+        );
       }
     } catch {
       // The cache is an enhancement, never a capture blocker.

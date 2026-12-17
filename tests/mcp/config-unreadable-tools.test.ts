@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * How a broken `Brain/_brain.yaml` reaches an MCP caller.
  *
@@ -144,7 +145,7 @@ describe("brain_pre_compress_pack delivers with the breakage named", () => {
   test("the pack payload names the config the operator has to fix", async () => {
     breakConfig();
     const { result } = await callTool("brain_pre_compress_pack", { top_k: 5 });
-    expect(result!["warnings"]).toEqual([brainConfigUnreadableReport(vault)!]);
+    expect(result!["warnings"]).toEqual([brainConfigUnreadableReport(vault, defaultConfigPath())!]);
     expect(result!["active_head_included"]).toBe(false);
   });
 

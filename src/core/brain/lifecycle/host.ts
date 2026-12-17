@@ -69,6 +69,7 @@ export interface LifecycleRetargetReport {
 /** `retargetWikilinks` of the page merge. */
 export type LifecycleRetargetWikilinks = (
   vault: string,
+  configPath: string,
   retargets: ReadonlyArray<LifecycleRetarget>,
   opts: LifecycleRetargetOptions,
 ) => LifecycleRetargetReport;

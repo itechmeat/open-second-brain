@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -647,6 +648,7 @@ describe("the end-of-turn ask check", () => {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withSpokenText({
         changes: [
@@ -744,6 +746,7 @@ describe("the end-of-turn ask check", () => {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withSpokenText({
         changes: [
@@ -891,6 +894,7 @@ describe("the end-of-turn ask check", () => {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withSpokenText({
         changes: [
@@ -1028,6 +1032,7 @@ describe("the end-of-turn ask check", () => {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withSpokenText({
         changes: [
@@ -1062,7 +1067,11 @@ describe("the end-of-turn ask check", () => {
     });
     // The owner withdraws it from elsewhere (the page or a terminal).
     const withdrawn = pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: { project: null, session: null, authority: "human" } },
+      {
+        view: PULSE_VIEW_OPERATIONS,
+        caller: { project: null, session: null, authority: "human" },
+        configPath: defaultConfigPath(),
+      },
       withSpokenText({
         changes: [
           { action: "withdraw", number: "al2", change_text: "The question was withdrawn." },

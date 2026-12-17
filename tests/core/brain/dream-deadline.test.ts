@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -33,7 +34,7 @@ function seedTrial(slug: string, evidenceAt: string): void {
       status: "unconfirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   appendApplyEvidence(
     vault,
@@ -49,6 +50,7 @@ describe("trial confirmation deadline", () => {
     const result = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-08T10:00:00Z"),
+      configPath: defaultConfigPath(),
     });
 
     expect(result.confirmed).toContain("pref-before-deadline");
@@ -61,7 +63,11 @@ describe("trial confirmation deadline", () => {
   ])("evidence after the deadline stays counted and retires at the %s run", (label, now) => {
     seedTrial(`after-deadline-${label}`, "2026-05-08T09:00:00Z");
 
-    const result = dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date(now) });
+    const result = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(now),
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.confirmed).not.toContain(`pref-after-deadline-${label}`);
     expect(result.retired).toContainEqual({

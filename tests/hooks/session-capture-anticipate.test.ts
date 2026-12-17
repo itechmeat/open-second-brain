@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * In hook mode `session-capture` hands the anticipatory cache refresh to
  * its detached worker (`--anticipate`): an ordinary prompt leaves a
@@ -99,7 +100,7 @@ async function runHook(
 
 /** The session's cache file: with no lineage observation the session is its own root. */
 function cacheFile(): string {
-  return anticipatoryCachePath(env!.vault, SESSION);
+  return anticipatoryCachePath(env!.vault, defaultConfigPath(), SESSION);
 }
 
 function queueNames(): string[] {

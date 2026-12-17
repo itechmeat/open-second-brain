@@ -177,8 +177,6 @@ export function evaluateCapacityGate(
 export interface EvaluateIngestAdmissionOptions {
   /** Wall clock for the fresh census; defaults to the current time. */
   readonly now?: Date;
-  /** The explicit machine-config file; see {@link EvaluateCapacityGateOptions.configPath}. */
-  readonly configPath?: string;
 }
 
 /** One admission evaluation: a gate decision, or the refusal that replaces one. */
@@ -220,11 +218,12 @@ export interface IngestAdmission {
  */
 export function evaluateIngestAdmission(
   vault: string,
+  configPath: string,
   opts: EvaluateIngestAdmissionOptions = {},
 ): IngestAdmission {
   let storage;
   try {
-    storage = loadGateStorageConfig(vault);
+    storage = loadGateStorageConfig(vault, configPath);
   } catch (err) {
     if (!(err instanceof StorageGateConfigError)) throw err;
     return { decision: null, configRefusal: err.message };
@@ -233,7 +232,7 @@ export function evaluateIngestAdmission(
   return {
     decision: evaluateCapacityGate(vault, {
       now: opts.now ?? new Date(),
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath,
       capBytes: storage.cap_bytes,
       warnPercent: storage.warn_percent,
       criticalPercent: storage.critical_percent,

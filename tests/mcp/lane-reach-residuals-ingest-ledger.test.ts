@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A refusal below local reach comes before the call's first durable step,
  * for a source ingest (change `lane-reach-residuals`, package 6, design
@@ -64,7 +65,13 @@ function env(prefix: string): LaneEnv {
 /** A permissions document that stages every ingest, set by the operator. */
 function askForEveryIngest(e: LaneEnv): void {
   setBrainSetting(
-    { forgetDreamOwnerCheck: () => {}, vault: e.vault, authority: "human", agent: "operator" },
+    {
+      configPath: defaultConfigPath(),
+      forgetDreamOwnerCheck: () => {},
+      vault: e.vault,
+      authority: "human",
+      agent: "operator",
+    },
     PERMISSIONS_DOCUMENT_SETTING,
     ASK_ALL,
   );

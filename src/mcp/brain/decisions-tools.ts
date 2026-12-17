@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Decision-record note-family MCP tool (Belief lifecycle suite, Track B
  * anchor, t_ac03214d; open-decision vault added by the write-side-trust
@@ -298,7 +299,7 @@ async function toolBrainDecision(
         // id; one naming a page the caller cannot read is dropped before
         // the total and the page are taken.
         const view = everyArtifactRefView(
-          gatedOwnerScopeView(vault, ctx.agentName),
+          gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
           reachView(vault, contextReach(ctx)),
         );
         const page = queryDecisionChangeHistory(vault, {

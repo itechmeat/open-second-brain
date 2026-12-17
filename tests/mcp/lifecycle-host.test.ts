@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The lifecycle tool supplies the host operations of the lifecycle
  * writes (`LIFECYCLE_HOST`): the agent resolver, the decision-change
@@ -143,7 +144,9 @@ describe("brain_lifecycle supplies the lifecycle host", () => {
     writeStoreFact("pref-mention", "See [[pref-wrong]] for the rule.");
     writeFileSync(benchConfigPath, `vault: ${benchVault}\nagent_name: ${AGENT}\n`);
     process.env["VAULT_AGENT_NAME"] = AGENT;
-    expect(runMigration(benchVault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(benchVault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(
+      true,
+    );
     expect(removeLegacy(benchVault, { force: true }).removed).toBe(true);
     expect(existsSync(join(benchVault, "Brain", "preferences"))).toBe(false);
 

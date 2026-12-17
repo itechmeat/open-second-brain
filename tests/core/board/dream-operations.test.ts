@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The board's queue operations (task-board WP14 14.1b, 14.1c; design D8,
  * D8.1, D29 I2, L1, L7): the production of `board-candidates` over the
@@ -501,12 +502,16 @@ describe("the recheck, the device rule and the apply of the board operations (14
     produceBoardItem(e.store(), { vault: e.d.e.vault, operation: SAME, subject: pair });
     produceBoardItem(e.store(), { vault: e.d.e.vault, operation: ROUTE, subject: route });
     const status = queueStatusAt(e.d.e.storeRoot, { device: e.store().device });
-    const groups = waitingByOperation(status, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: e.d.e.configPath,
-      env: {},
-    });
+    const groups = waitingByOperation(
+      status,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: e.d.e.configPath,
+        env: {},
+      },
+      defaultConfigPath(),
+    );
     for (const op of [SAME, ROUTE]) {
       const group = groups.find((g) => g.operation === op)!;
       expect({ use: group.use, reasons: group.reasons }).toEqual({

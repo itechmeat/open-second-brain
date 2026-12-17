@@ -43,12 +43,13 @@ import { readAllPreferenceRecords, type PreferenceRecord } from "./records.ts";
  */
 export function computeSemanticHealth(
   vault: string,
+  configPath: string,
   opts: { readonly now?: Date } = {},
 ): SemanticHealthReport | undefined {
   const now = opts.now ?? new Date();
   let cfg;
   try {
-    cfg = loadBrainConfigDetailed(vault).config;
+    cfg = loadBrainConfigDetailed(vault, configPath).config;
   } catch {
     cfg = undefined;
   }

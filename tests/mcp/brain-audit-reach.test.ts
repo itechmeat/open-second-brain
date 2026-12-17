@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_audit` answers at the caller's reach. The mutation history of a
  * preference is the trail of that preference's page and is private with
@@ -68,7 +69,7 @@ function confirmed(slug: string, principle: string): void {
       evidenced_by: [],
       confirmed_at: "2026-05-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

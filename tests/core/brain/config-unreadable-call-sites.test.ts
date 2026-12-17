@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What a delivery surface does when `Brain/_brain.yaml` is present and
  * cannot be read.
@@ -65,7 +66,7 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 });
 
@@ -79,17 +80,17 @@ function breakConfig(): void {
 
 describe("brainConfigUnreadableReport", () => {
   test("an absent config has nothing to report", () => {
-    expect(brainConfigUnreadableReport(vault)).toBeNull();
+    expect(brainConfigUnreadableReport(vault, defaultConfigPath())).toBeNull();
   });
 
   test("a readable config has nothing to report", () => {
     writeFileSync(brainConfigPath(vault), "schema_version: 1\n", "utf8");
-    expect(brainConfigUnreadableReport(vault)).toBeNull();
+    expect(brainConfigUnreadableReport(vault, defaultConfigPath())).toBeNull();
   });
 
   test("an unreadable config reports the cause the parser gave", () => {
     breakConfig();
-    const report = brainConfigUnreadableReport(vault);
+    const report = brainConfigUnreadableReport(vault, defaultConfigPath());
     expect(report).not.toBeNull();
     expect(report!).toContain(brainConfigPath(vault));
     expect(report!).toContain("dream.candidate_threshold");
@@ -98,8 +99,12 @@ describe("brainConfigUnreadableReport", () => {
 
 describe("buildPreCompressPack: an unreadable config degrades, it does not refuse", () => {
   test("absent config: a scoped and an unscoped call both deliver, with no warning", () => {
-    const scoped = buildPreCompressPack(vault, { topK: 5, agentScope: "agent-a" });
-    const unscoped = buildPreCompressPack(vault, { topK: 5 });
+    const scoped = buildPreCompressPack(
+      vault,
+      { topK: 5, agentScope: "agent-a" },
+      defaultConfigPath(),
+    );
+    const unscoped = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath());
     expect(scoped.text).toContain("Keep the highest-confidence rule.");
     expect(unscoped.text).toContain("shared head");
     expect(scoped.warnings).toBeUndefined();
@@ -109,13 +114,17 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
   /** The reviewer's reproduction, verbatim. */
   test("a scoped call still returns a pack instead of throwing", () => {
     breakConfig();
-    const pack = buildPreCompressPack(vault, { agentScope: "agent-a", topK: 5 });
+    const pack = buildPreCompressPack(
+      vault,
+      { agentScope: "agent-a", topK: 5 },
+      defaultConfigPath(),
+    );
     expect(pack.text).toContain("Keep the highest-confidence rule.");
   });
 
   test("an unscoped call keeps returning a pack", () => {
     breakConfig();
-    const pack = buildPreCompressPack(vault, { topK: 5 });
+    const pack = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath());
     expect(pack.text).toContain("shared head");
   });
 
@@ -126,20 +135,32 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
    */
   test("the scoped active head is withheld rather than served from the shared file", () => {
     breakConfig();
-    const pack = buildPreCompressPack(vault, { agentScope: "agent-a", topK: 5 });
+    const pack = buildPreCompressPack(
+      vault,
+      { agentScope: "agent-a", topK: 5 },
+      defaultConfigPath(),
+    );
     expect(pack.activeHeadIncluded).toBe(false);
     expect(pack.text).not.toContain("shared head");
   });
 
   test("the pack names the broken config so the operator can act on it", () => {
     breakConfig();
-    const pack = buildPreCompressPack(vault, { agentScope: "agent-a", topK: 5 });
-    expect(pack.warnings).toEqual([brainConfigUnreadableReport(vault)!]);
+    const pack = buildPreCompressPack(
+      vault,
+      { agentScope: "agent-a", topK: 5 },
+      defaultConfigPath(),
+    );
+    expect(pack.warnings).toEqual([brainConfigUnreadableReport(vault, defaultConfigPath())!]);
   });
 
   test("a readable config leaves the scoped pack unwarned", () => {
     writeFileSync(brainConfigPath(vault), "schema_version: 1\n", "utf8");
-    const pack = buildPreCompressPack(vault, { agentScope: "agent-a", topK: 5 });
+    const pack = buildPreCompressPack(
+      vault,
+      { agentScope: "agent-a", topK: 5 },
+      defaultConfigPath(),
+    );
     expect(pack.warnings).toBeUndefined();
     expect(pack.activeHeadIncluded).toBe(true);
   });
@@ -148,11 +169,15 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
 describe("packContext: the raise is the contract, and every caller must name it", () => {
   test("absent config: the pack is built on the documented guardrail defaults", () => {
     expect(() =>
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 500,
-      }),
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 500,
+        },
+        defaultConfigPath(),
+      ),
     ).not.toThrow();
   });
 
@@ -160,11 +185,15 @@ describe("packContext: the raise is the contract, and every caller must name it"
     breakConfig();
     let caught: unknown;
     try {
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 500,
-      });
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 500,
+        },
+        defaultConfigPath(),
+      );
     } catch (err) {
       caught = err;
     }
@@ -181,12 +210,16 @@ describe("packContext: the raise is the contract, and every caller must name it"
   test("readAnticipatoryContext propagates the raise rather than swallowing it", () => {
     breakConfig();
     expect(() =>
-      readAnticipatoryContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        sessionId: "s1",
-        now: new Date("2026-05-02T00:00:00Z"),
-      }),
+      readAnticipatoryContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          sessionId: "s1",
+          now: new Date("2026-05-02T00:00:00Z"),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(BrainConfigError);
   });
 });

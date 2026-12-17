@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The content class stamp (F5, write-time honesty and egress consent).
  *
@@ -106,6 +107,7 @@ describe("createNote merges the class server-side", () => {
       path: "Notes/FromAgent.md",
       frontmatter: { title: "FromAgent", [CONTENT_CLASS_FIELD]: "operator" },
       content: "body",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(true);
     const written = readFileSync(join(vault, "Notes/FromAgent.md"), "utf8");
@@ -119,6 +121,7 @@ describe("createNote merges the class server-side", () => {
       path: "Notes/ByOperator.md",
       frontmatter: { title: "ByOperator", [CONTENT_CLASS_FIELD]: "prompt-derived" },
       content: "body",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(true);
     const written = readFileSync(join(vault, "Notes/ByOperator.md"), "utf8");
@@ -157,7 +160,7 @@ describe("an update cannot forge or strip the class", () => {
             frontmatter: { [CONTENT_CLASS_FIELD]: "operator" },
           },
         ],
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -175,7 +178,7 @@ describe("an update cannot forge or strip the class", () => {
     applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Marked2.md", frontmatter: { status: "final" } }],
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const written = readFileSync(join(vault, "Notes/Marked2.md"), "utf8");
     expect(written).toContain("status: final");

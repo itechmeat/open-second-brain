@@ -42,7 +42,8 @@ import type { TemporalEvent, TimelineIndex } from "./temporal/types.ts";
 
 /** Options accepted by {@link buildTodayDashboard}. */
 export interface TodayDashboardOptions {
-  /** Platform directories of the host, for the note roots read. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** Platform directories of the host, for the note roots read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Wall clock; every date/age computation derives from this. */
   readonly now: Date;
@@ -553,6 +554,7 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
     errors,
     () =>
       scanOpenLoops(vault, {
+        configPath: opts.configPath,
         platformDirsEnv: opts.platformDirsEnv,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
       }),

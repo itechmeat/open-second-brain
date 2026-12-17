@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A page reference's privacy verdict inside one migration pass is never
  * older than one import batch (review of change
@@ -54,6 +55,7 @@ test("a page made private between two batches makes the later rows private", () 
         flipped = true;
       },
     },
+    configPath: defaultConfigPath(),
   });
   expect(result.ok).toBe(true);
   expect(flipped).toBe(true);
@@ -88,6 +90,7 @@ test("rows the journal already holds count toward the batch, so a resume sees th
           if (b.byKey().has(`${SHARD}#4`)) throw new Error("stopped");
         },
       },
+      configPath: defaultConfigPath(),
     }),
   ).toThrow("stopped");
   resetFreezeMarkerCache();
@@ -108,6 +111,7 @@ test("rows the journal already holds count toward the batch, so a resume sees th
         flipped = true;
       },
     },
+    configPath: defaultConfigPath(),
   });
   expect(result.ok).toBe(true);
   expect(flipped).toBe(true);
@@ -193,7 +197,9 @@ describe("every item a pass reaches counts toward the batch, whatever becomes of
     ],
   ])("%s", (_case, plant) => {
     bench = makeMigrationBench("o2b-pass-visits-");
-    expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(
+      true,
+    );
     const before = visits(bench);
     plant(bench);
     const after = visits(bench);

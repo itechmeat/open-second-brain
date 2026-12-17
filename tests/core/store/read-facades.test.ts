@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The read facades (task 2.10, design D14): for one fixture written by the
  * real legacy writers with dual writes on, each facade returns the same
@@ -54,7 +55,7 @@ function writePref(slug: string, extra: Record<string, unknown> = {}): string {
       scope: "writing",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   ).path;
 }
 

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The `storage:` policy block (storage lifecycle, Lane 1).
  *
@@ -99,7 +100,7 @@ describe("resolveStorage", () => {
   });
 
   test("an absent config file resolves to the defaults", () => {
-    expect(loadStorageConfigSafe(vault)).toEqual(BRAIN_STORAGE_DEFAULTS);
+    expect(loadStorageConfigSafe(vault, defaultConfigPath())).toEqual(BRAIN_STORAGE_DEFAULTS);
   });
 
   test("a partial block keeps the defaults for absent keys", () => {
@@ -242,7 +243,7 @@ describe("resolveStorage", () => {
 
   test("an unreadable config file raises out of the safe loader", () => {
     writeConfig("schema_version: 1\n\nstorage:\n  cap_bytes: 0\n");
-    expect(() => loadStorageConfigSafe(vault)).toThrow(BrainConfigError);
+    expect(() => loadStorageConfigSafe(vault, defaultConfigPath())).toThrow(BrainConfigError);
   });
 });
 

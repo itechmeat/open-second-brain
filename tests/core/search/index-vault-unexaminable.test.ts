@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A build's vault root that cannot be examined (a parent folder without
  * search permission) was reported as "vault not found", which sends the
@@ -41,7 +42,9 @@ test.skipIf(CHMOD_CANNOT_DENY)(
   "a switched machine's build names a vault it cannot examine, not a missing one",
   async () => {
     bench = makeMigrationBench("o2b-index-unexaminable-");
-    expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(
+      true,
+    );
     locked = mkdtempSync(join(tmpdir(), "o2b-index-locked-"));
     const vault = join(locked, "vault");
     mkdirSync(vault);
@@ -49,7 +52,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: bench.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: bench.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     chmodSync(locked, 0o000);
     await expect(indexVault(config)).rejects.toThrow(/vault cannot be examined \(EACCES\)/);

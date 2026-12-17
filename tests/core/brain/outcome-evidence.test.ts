@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Outcome-tied apply-evidence (t_d478df53): an optional
  * success|failure|unknown outcome rides on apply-evidence events, and
@@ -63,7 +64,7 @@ function seedPref(slug: string): void {
       confidence_value: null,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -132,7 +133,11 @@ describe("dream outcome regression", () => {
       evidence("hurting", day, "failure");
       evidence("control", day);
     }
-    const res = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(res.outcome_regressions).toHaveLength(1);
     const regression = res.outcome_regressions[0]!;
     expect(regression.id).toBe("pref-hurting");
@@ -156,7 +161,11 @@ describe("dream outcome regression", () => {
     evidence("mixed", 1, "failure");
     evidence("mixed", 2, "success");
     evidence("mixed", 3, "success");
-    const res = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(res.outcome_regressions).toHaveLength(0);
   });
 
@@ -164,16 +173,28 @@ describe("dream outcome regression", () => {
     seedPref("once");
     evidence("once", 1, "failure");
     evidence("once", 2);
-    const res = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(res.outcome_regressions).toHaveLength(0);
   });
 
   test("outcome-free vaults keep outcome_regressions empty and rerun as no-op", () => {
     seedPref("plain");
     evidence("plain", 1);
-    const first = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const first = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(first.outcome_regressions).toEqual([]);
-    const rerun = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const rerun = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(rerun.changed).toBe(false);
     expect(rerun.outcome_regressions).toEqual([]);
   });
@@ -181,8 +202,12 @@ describe("dream outcome regression", () => {
   test("a regression run is idempotent on rerun", () => {
     seedPref("hurting");
     for (const day of [1, 2]) evidence("hurting", day, "failure");
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
-    const rerun = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() });
+    const rerun = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(rerun.changed).toBe(false);
   });
 });

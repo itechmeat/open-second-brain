@@ -33,7 +33,7 @@ export async function cmdVaultStatus(argv: ReadonlyArray<string>): Promise<numbe
   let scope: ReturnType<typeof resolveVaultScope>;
   let walk: ReturnType<typeof walkVaultScope>;
   try {
-    scope = resolveVaultScope(vault);
+    scope = resolveVaultScope(vault, defaultConfigPath());
     walk = walkVaultScope(vault, scope);
   } catch (exc) {
     return fail(`vault status failed: ${(exc as Error).message ?? exc}`);

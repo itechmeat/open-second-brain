@@ -127,15 +127,19 @@ afterEach(() => {
 });
 
 function storeCodes(): string[] {
-  const report = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: new Date(NOW + 10),
-  });
+  const report = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(NOW + 10),
+    },
+    defaultConfigPath(),
+  );
   return [...report.warnings, ...report.errors]
     .map((issue) => issue.code)
     .filter((code) => code.startsWith("store-"));
@@ -193,15 +197,19 @@ describe("store in use", () => {
     process.env[STORE_DUAL_WRITE_ENV] = "1";
     process.env[STORE_ROOT_ENV] = storeRoot;
     writeFailureCounter(3);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_DUAL_WRITE_FAILURES_CODE);
     expect(finding?.message).toContain("3 brain store dual write(s) failed");
     expect(finding?.message).toContain("disk full");
@@ -213,15 +221,19 @@ describe("store in use", () => {
   test("no store yet: doctor says to run o2b store init, and creates nothing", () => {
     process.env[STORE_DUAL_WRITE_ENV] = "1";
     process.env[STORE_ROOT_ENV] = storeRoot;
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_MISSING_CODE);
     expect(finding?.message).toContain("o2b store init");
     expect(existsSync(storeRoot)).toBe(false);
@@ -234,15 +246,19 @@ describe("store in use", () => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, JSON.stringify({ failures: 0, skipped_no_store: 4 }));
     machine("dev-a"); // the store exists now; the skipped records are still missing
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_DUAL_WRITE_NO_STORE_CODE);
     expect(finding?.message).toContain("4 brain store dual write(s) were skipped");
     expect(finding?.message).toContain("o2b store init");
@@ -254,15 +270,19 @@ describe("store in use", () => {
     ensureStore(storeRoot);
     openStore({ root: storeRoot, device: "dev-a" });
     rmSync(join(storeRoot, "private", "store.json"));
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.errors.find((i) => i.code === STORE_PARTITION_LOST_CODE);
     expect(finding?.message).toContain("private partition");
     expect(finding?.message).toContain("private/store.json");
@@ -276,16 +296,20 @@ describe("store in use", () => {
     openStore({ root: storeRoot, device: "dev-a" });
     rmSync(join(storeRoot, "private", "store.json"));
     const lostOf = (opts: { withholdsPrivate?: true; reach?: "remote" }) =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: new Date(NOW),
-        ...opts,
-      }).errors.filter((i) => i.code === STORE_PARTITION_LOST_CODE);
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(NOW),
+          ...opts,
+        },
+        defaultConfigPath(),
+      ).errors.filter((i) => i.code === STORE_PARTITION_LOST_CODE);
     for (const opts of [{ withholdsPrivate: true } as const, { reach: "remote" } as const]) {
       const lost = lostOf(opts);
       expect(lost).toHaveLength(1);
@@ -312,16 +336,20 @@ describe("store in use", () => {
     ).store_id;
     const otherId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     const invalidOf = (opts: { withholdsPrivate?: true; reach?: "remote" }) =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: new Date(NOW),
-        ...opts,
-      }).warnings.filter((i) => i.code === STORE_ROOT_INVALID_CODE);
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(NOW),
+          ...opts,
+        },
+        defaultConfigPath(),
+      ).warnings.filter((i) => i.code === STORE_ROOT_INVALID_CODE);
     const original = readFileSync(privateIdentity, "utf8");
     for (const broken of ["{ not json", original.replace(sharedId, otherId)]) {
       writeFileSync(privateIdentity, broken);
@@ -347,16 +375,20 @@ describe("store in use", () => {
     switchDevice(storeRoot);
     rmSync(join(storeRoot, "private", "store.json"));
     const unreadableOf = (opts: { withholdsPrivate?: true; reach?: "remote" }) =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: new Date(NOW),
-        ...opts,
-      }).errors.filter((i) => i.code === PERMISSIONS_UNREADABLE_CODE);
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(NOW),
+          ...opts,
+        },
+        defaultConfigPath(),
+      ).errors.filter((i) => i.code === PERMISSIONS_UNREADABLE_CODE);
     const local = unreadableOf({});
     expect(local).toHaveLength(1);
     // Local reach names the cause: the held partition's lost identity file.
@@ -373,16 +405,20 @@ describe("store in use", () => {
       // resolves under `/private/var`, and the redacted finding keeps the
       // store root).
       const whole = JSON.stringify(
-        runDoctor(vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          now: new Date(NOW),
-          ...opts,
-        }),
+        runDoctor(
+          vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            now: new Date(NOW),
+            ...opts,
+          },
+          defaultConfigPath(),
+        ),
       );
       // The redacted finding keeps the store root, and the temporary store
       // root itself may resolve under a private partition on some hosts
@@ -412,15 +448,19 @@ describe("store in use", () => {
     const linked = join(parent, "linked-vault");
     symlinkSync(vault, linked, "junction");
     process.env[STORE_ROOT_ENV] = join(vault, "store");
-    const report = runDoctor(linked, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      linked,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     expect(report.warnings.map((i) => i.code)).toContain(STORE_ROOT_INVALID_CODE);
   });
 
@@ -483,15 +523,19 @@ describe("store in use", () => {
       chmodSync(locked.path, 0o000);
       let report: ReturnType<typeof runDoctor>;
       try {
-        report = runDoctor(vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          now: new Date(NOW + 10),
-        });
+        report = runDoctor(
+          vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            now: new Date(NOW + 10),
+          },
+          defaultConfigPath(),
+        );
       } finally {
         chmodSync(locked.path, 0o600);
       }
@@ -543,15 +587,19 @@ describe("store in use", () => {
     touch(NOW - 60_000);
     expect(storeCodes()).not.toContain(STORE_SHARD_TAIL_HELD_CODE);
     touch(NOW - 2 * 60 * 60 * 1000);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     const held = report.warnings.find((i) => i.code === STORE_SHARD_TAIL_HELD_CODE);
     expect(held?.path).toBe(written.path);
     expect(held?.message).toContain("dev-a");
@@ -636,15 +684,19 @@ describe("store in use", () => {
     const copy = shardPath(storeRoot, "shared", { stream: "events" }, "dev-a", "2026-10");
     mkdirSync(dirname(copy), { recursive: true });
     appendFileSync(copy, `${JSON.stringify(forged)}\n`);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW + 10),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW + 10),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_RECORD_ID_CONFLICT_CODE);
     expect(finding?.message).toContain(written.record.id);
   });
@@ -662,15 +714,19 @@ describe("what a synced peer can deliver", () => {
     const copy = shardPath(storeRoot, "shared", { stream: "events" }, "dev-a", "2026-11");
     mkdirSync(dirname(copy), { recursive: true });
     appendFileSync(copy, `${JSON.stringify(written.record)}\n`);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW + 10),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW + 10),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_RECORD_ID_CROSS_PARTITION_CODE);
     expect(finding?.message).toContain(written.record.id);
   });
@@ -686,15 +742,19 @@ describe("what a synced peer can deliver", () => {
       const link = shardPath(storeRoot, "shared", { stream: "events" }, "dev-b", "2026-10");
       mkdirSync(dirname(link), { recursive: true });
       symlinkSync(outside, link);
-      const report = runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: new Date(NOW + 10),
-      });
+      const report = runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(NOW + 10),
+        },
+        defaultConfigPath(),
+      );
       const finding = report.warnings.find((i) => i.code === STORE_SHARD_UNREADABLE_CODE);
       expect(finding?.path).toBe(link);
       expect(finding?.message).toContain("not a regular file");
@@ -713,15 +773,19 @@ describe("what a synced peer can deliver", () => {
     // A store read of this machine saw it (the doctor itself records nothing).
     expect(readStreamRecords(storeRoot, "shared", { stream: "events" }).unreadable).toEqual([]);
     rmSync(shard);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW + 10),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW + 10),
+      },
+      defaultConfigPath(),
+    );
     const found = report.warnings.filter((i) => i.code === STORE_SHARD_UNREADABLE_CODE);
     expect(found).toHaveLength(1);
     expect(found[0]!.path).toBe(shard);
@@ -782,15 +846,19 @@ describe.skipIf(IS_WINDOWS)("modes of the store", () => {
     );
     expect(storeCodes()).not.toContain(STORE_MODE_LOOSE_CODE);
     chmodSync(written.path, 0o644);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW + 10),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW + 10),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_MODE_LOOSE_CODE);
     expect(finding?.message).toContain(written.path);
     expect(finding?.message).toContain(`chmod -R go-rwx '${join(storeRoot, "private")}'`);
@@ -812,15 +880,19 @@ describe("clocks ahead of now", () => {
     write(broken, NOW + 2 * DAY);
     const newest = write(broken, NOW + 3 * DAY);
     write(machine("dev-ok"), NOW - 1000);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_CLOCK_AHEAD_CODE);
     expect(finding?.message).toContain("2 record(s) in the shared partition");
     expect(finding?.message).toContain(`dev-broken (2, newest ${newest.hlc}`);
@@ -830,15 +902,19 @@ describe("clocks ahead of now", () => {
   test("a record ahead by less than the bound is not reported", () => {
     process.env[STORE_ROOT_ENV] = storeRoot;
     write(machine("dev-a"), NOW + DAY - 60_000);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+      },
+      defaultConfigPath(),
+    );
     expect(report.warnings.map((i) => i.code)).not.toContain(STORE_CLOCK_AHEAD_CODE);
   });
 });
@@ -870,15 +946,19 @@ describe("retired devices", () => {
     retire("dev-b", NOW - 30_000);
     expect(storeCodes()).not.toContain(STORE_DEVICE_RETIRED_RETURNED_CODE);
     note("dev-b", NOW - 1000);
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW + 10),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW + 10),
+      },
+      defaultConfigPath(),
+    );
     const finding = report.warnings.find((i) => i.code === STORE_DEVICE_RETIRED_RETURNED_CODE);
     expect(finding?.message).toContain("dev-b");
     expect(finding?.message).toContain("o2b store device retire dev-b");
@@ -918,15 +998,19 @@ describe("removed content awaiting compaction", () => {
       },
       { now: at(NOW - 2000) },
     );
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW + 10),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW + 10),
+      },
+      defaultConfigPath(),
+    );
     const issue = report.warnings.find((i) => i.code === STORE_REMOVED_AWAITING_COMPACTION_CODE);
     expect(issue?.message).toContain("1 record(s) of removed content");
     expect(issue?.message).toContain("1 of forgotten signals");
@@ -966,15 +1050,19 @@ describe("shards read only in part", () => {
       .join("/");
 
   function findings(code: string, now = NOW + 10) {
-    const report = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(now),
-    });
+    const report = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(now),
+      },
+      defaultConfigPath(),
+    );
     return {
       errors: report.errors.filter((i) => i.code === code),
       warnings: report.warnings.filter((i) => i.code === code),
@@ -1139,16 +1227,20 @@ describe("shards read only in part", () => {
     process.env[STORE_ROOT_ENV] = storeRoot;
     threeNotes();
     const doctor = (opts: { withholdsPrivate?: true; reach?: "remote" } = {}) =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: new Date(NOW + 10),
-        ...opts,
-      });
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(NOW + 10),
+          ...opts,
+        },
+        defaultConfigPath(),
+      );
     const before = doctor();
     // A private shard with a clock far ahead and a corrupt middle line: a
     // clock-ahead warning and a corrupt-line error, both naming `private`.
@@ -1221,16 +1313,20 @@ describe("failed writes below local reach", () => {
 
   const CODES = [STORE_DUAL_WRITE_FAILURES_CODE, STORE_WRITE_FAIL_OPEN_CODE];
   const failuresOf = (opts: { withholdsPrivate?: true; reach?: "remote" } = {}) =>
-    runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(NOW),
-      ...opts,
-    }).warnings.filter((i) => CODES.includes(i.code));
+    runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(NOW),
+        ...opts,
+      },
+      defaultConfigPath(),
+    ).warnings.filter((i) => CODES.includes(i.code));
 
   test("a failed private write shows nothing below local reach; a failed shared one still shows", () => {
     process.env[STORE_DUAL_WRITE_ENV] = "1";

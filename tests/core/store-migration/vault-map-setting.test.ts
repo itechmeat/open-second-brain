@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `Brain/_vault-map.yaml` (the role tokens `o2b vault map`, the note walk
  * and graph import resolve) had no destination in the migration: the dry
@@ -59,7 +60,7 @@ test("the migration carries the vault map into the operator's setting", () => {
     "Brain/_vault-map.yaml",
   );
 
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const records = settingRecords(bench);
   expect(records).toHaveLength(1);
   expect(records[0]!.body["authority"]).toBe("human");
@@ -67,7 +68,7 @@ test("the migration carries the vault map into the operator's setting", () => {
 
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
-  const map = loadVaultMap(vault, processDirsEnv());
+  const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
   expect(map["inbox"]).toBe("00 Inbox");
   expect(map["projects"]).toBe("10 Projects");
   expect(map["areas"]).toBe("areas");
@@ -78,7 +79,7 @@ test("a machine that switched before reads the archived vault map once and store
   const { vault } = bench;
   // As a release without the import left it: the migration ran, the map
   // stayed in the tree with no setting, and the removal archived it.
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(settingRecords(bench)).toHaveLength(0);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
@@ -86,41 +87,49 @@ test("a machine that switched before reads the archived vault map once and store
   expect(marker).not.toBeNull();
   expect(readFileSync(join(marker!.archive, "Brain", "_vault-map.yaml"), "utf8")).toBe(MAP);
 
-  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("00 Inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("00 Inbox");
   const stored = settingRecords(bench);
   expect(stored).toHaveLength(1);
   expect(stored[0]!.body["value"]).toBe(MAP);
   // Read once: the setting answers from now on, even with the archive gone.
   rmSync(marker!.archive, { recursive: true, force: true });
-  expect(loadVaultMap(vault, processDirsEnv())["projects"]).toBe("10 Projects");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["projects"]).toBe(
+    "10 Projects",
+  );
   expect(settingRecords(bench)).toHaveLength(1);
 });
 
 test("an operator's unset of the carried-over vault map is not undone by the archive", () => {
   bench = makeMigrationBench("o2b-vault-map-unset-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
-  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("00 Inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("00 Inbox");
   expect(settingRecords(bench)).toHaveLength(1);
 
   // The operator unsets it to go back to the built-in folder names. The
   // archive still holds the old map; the unset is a decision, not a
   // setting that never existed, so the map is not carried over again.
   unsetBrainSetting(
-    { forgetDreamOwnerCheck: () => {}, vault, authority: "human", agent: "operator" },
+    {
+      configPath: defaultConfigPath(),
+      forgetDreamOwnerCheck: () => {},
+      vault,
+      authority: "human",
+      agent: "operator",
+    },
     VAULT_MAP_SETTING,
   );
-  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
-  expect(loadVaultMap(vault, processDirsEnv())["projects"]).toBe("projects");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["projects"]).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(1);
 });
 
 test("the archived vault map is not carried over while a settings shard cannot be read", () => {
   bench = makeMigrationBench("o2b-vault-map-unseen-");
   const { vault, storeRoot } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
@@ -144,21 +153,21 @@ test("the archived vault map is not carried over while a settings shard cannot b
     authority: "human",
     key: VAULT_MAP_SETTING,
   });
-  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
   expect(settingRecords(bench)).toHaveLength(1);
 
   // The peer's shard goes missing: the operator's unset is unseen, so the
   // archive is no proof that no record exists. Nothing is written.
   rmSync(shard);
-  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
-  expect(loadVaultMap(vault, processDirsEnv())["projects"]).toBe("projects");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["projects"]).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(0);
 });
 
 test("the archived vault map is not carried over while a settings record waits for its blob", () => {
   bench = makeMigrationBench("o2b-vault-map-pending-");
   const { vault, storeRoot } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
@@ -173,7 +182,7 @@ test("the archived vault map is not carried over while a settings record waits f
     body: { authority: "human", key: VAULT_MAP_SETTING, note: "x".repeat(STORE_LINE_CAP_BYTES) },
   });
   rmSync(blobPath(join(storeRoot, "shared"), record.sum), { force: true });
-  expect(loadVaultMap(vault, processDirsEnv())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
   expect(settingRecords(bench)).toHaveLength(0);
 });
 
@@ -188,7 +197,7 @@ const realCarryOver = realSettingsWrite.carryOverBrainSetting;
 test("a carry-over refused because the operator set the map meanwhile answers that map", () => {
   bench = makeMigrationBench("o2b-vault-map-raced-");
   const { vault, storeRoot } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
@@ -210,7 +219,7 @@ test("a carry-over refused because the operator set the map meanwhile answers th
   }));
   let inbox: string | undefined;
   try {
-    inbox = loadVaultMap(vault, processDirsEnv())["inbox"];
+    inbox = loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"];
   } finally {
     mock.module("../../../src/core/brain/policy/settings-write.ts", () => realSettingsWrite);
   }

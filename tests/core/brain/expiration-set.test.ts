@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Post-creation expiration mutation (unit 3c / t_5e338af1).
  *
@@ -125,11 +126,13 @@ describe("setting an expiration", () => {
   test("updates the digest if the expiration saves but the audit append fails", () => {
     const id = seedPreference();
     const now = new Date("2026-07-16T12:00:00Z");
-    const digest = regenerateActive(vault, { now }).path;
+    const digest = regenerateActive(vault, { now, configPath: defaultConfigPath() }).path;
     expect(readFileSync(digest, "utf8")).toContain(id);
     const logPath = logShardJsonlPath(vault, "2026-07-16", resolveAppendShardId());
     mkdirSync(logPath, { recursive: true });
-    expect(() => setExpiration(vault, id, "2026-07-15", { now })).toThrow("EISDIR");
+    expect(() =>
+      setExpiration(vault, id, "2026-07-15", { now, configPath: defaultConfigPath() }),
+    ).toThrow("EISDIR");
     const page = join(vault, "Brain", "preferences", `${id}.md`);
     expect(readFileSync(page, "utf8")).toContain("expiration_date: 2026-07-15");
     expect(readFileSync(digest, "utf8")).not.toContain(id);
@@ -138,13 +141,13 @@ describe("setting an expiration", () => {
   test("the digest drops expired preferences and restores them when expiration is cleared", () => {
     const id = seedPreference();
     const now = new Date("2026-07-16T12:00:00Z");
-    const digest = regenerateActive(vault, { now }).path;
+    const digest = regenerateActive(vault, { now, configPath: defaultConfigPath() }).path;
     expect(readFileSync(digest, "utf8")).toContain(id);
-    setExpiration(vault, id, "2026-07-15", { now });
+    setExpiration(vault, id, "2026-07-15", { now, configPath: defaultConfigPath() });
     expect(readFileSync(digest, "utf8")).toContain("## Confirmed (0)");
     expect(readFileSync(digest, "utf8")).not.toContain(id);
     expect(existsSync(join(vault, "Brain", "preferences", `${id}.md`))).toBe(true);
-    setExpiration(vault, id, EXPIRATION_CLEAR, { now });
+    setExpiration(vault, id, EXPIRATION_CLEAR, { now, configPath: defaultConfigPath() });
     expect(readFileSync(digest, "utf8")).toContain("## Confirmed (1)");
     expect(readFileSync(digest, "utf8")).toContain(id);
   });
@@ -152,7 +155,7 @@ describe("setting an expiration", () => {
   test("stamps a signal and leaves its other frontmatter alone", () => {
     const id = seedSignal();
     const before = readFileSync(join(vault, "Brain/inbox", `${id}.md`), "utf8");
-    const res = setExpiration(vault, id, "2026-07-15");
+    const res = setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
     expect(res.id).toBe(id);
     expect(res.expiration).toBe("2026-07-15");
     expect(res.previous).toBeNull();
@@ -166,14 +169,14 @@ describe("setting an expiration", () => {
 
   test("stamps a preference the same way", () => {
     const id = seedPreference();
-    const res = setExpiration(vault, id, "2026-07-15");
+    const res = setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
     expect(res.path).toBe(`Brain/preferences/${id}.md`);
     expect(readFileSync(join(vault, res.path), "utf8")).toContain("expiration_date: 2026-07-15");
   });
 
   test("normalises the value rather than storing it verbatim", () => {
     const id = seedSignal();
-    const res = setExpiration(vault, id, "  2026-07-15  ");
+    const res = setExpiration(vault, id, "  2026-07-15  ", { configPath: defaultConfigPath() });
     expect(res.expiration).toBe("2026-07-15");
   });
 });
@@ -181,8 +184,8 @@ describe("setting an expiration", () => {
 describe("changing and clearing", () => {
   test("a second set replaces the date and reports the previous one", () => {
     const id = seedSignal();
-    setExpiration(vault, id, "2026-07-15");
-    const res = setExpiration(vault, id, "2026-09-01");
+    setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
+    const res = setExpiration(vault, id, "2026-09-01", { configPath: defaultConfigPath() });
     expect(res.previous).toBe("2026-07-15");
     expect(res.expiration).toBe("2026-09-01");
     expect(readFileSync(join(vault, res.path), "utf8")).not.toContain("2026-07-15");
@@ -190,8 +193,8 @@ describe("changing and clearing", () => {
 
   test("clearing removes the key rather than writing an empty value", () => {
     const id = seedSignal();
-    setExpiration(vault, id, "2026-07-15");
-    const res = setExpiration(vault, id, EXPIRATION_CLEAR);
+    setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
+    const res = setExpiration(vault, id, EXPIRATION_CLEAR, { configPath: defaultConfigPath() });
     expect(res.expiration).toBeNull();
     expect(res.previous).toBe("2026-07-15");
     const after = readFileSync(join(vault, res.path), "utf8");
@@ -200,7 +203,7 @@ describe("changing and clearing", () => {
 
   test("re-setting the same lifetime writes nothing and logs nothing", () => {
     const id = seedSignal();
-    const first = setExpiration(vault, id, "2026-07-15");
+    const first = setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
     expect(first.changed).toBe(true);
 
     // The two spellings of one lifetime: what is on disk carries padding
@@ -219,7 +222,7 @@ describe("changing and clearing", () => {
     const bytesBefore = readFileSync(file, "utf8");
     const logBefore = logSnapshot();
 
-    const res = setExpiration(vault, id, "  2026-07-15  ");
+    const res = setExpiration(vault, id, "  2026-07-15  ", { configPath: defaultConfigPath() });
     expect(res.changed).toBe(false);
     expect(res.expiration).toBe("2026-07-15");
     expect(readFileSync(file, "utf8")).toBe(bytesBefore);
@@ -228,20 +231,20 @@ describe("changing and clearing", () => {
 
   test("a stored value the validator cannot parse is never equal, so the set repairs it", () => {
     const id = seedSignal();
-    const first = setExpiration(vault, id, "2026-07-15");
+    const first = setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
     const file = join(vault, first.path);
     atomicWriteFileSync(
       file,
       readFileSync(file, "utf8").replace("expiration_date: 2026-07-15", "expiration_date: junk"),
     );
-    const res = setExpiration(vault, id, "2026-07-15");
+    const res = setExpiration(vault, id, "2026-07-15", { configPath: defaultConfigPath() });
     expect(res.changed).toBe(true);
     expect(readFileSync(file, "utf8")).toContain("expiration_date: 2026-07-15");
   });
 
   test("clearing an artifact that has none is reported, not invented", () => {
     const id = seedSignal();
-    const res = setExpiration(vault, id, EXPIRATION_CLEAR);
+    const res = setExpiration(vault, id, EXPIRATION_CLEAR, { configPath: defaultConfigPath() });
     expect(res.expiration).toBeNull();
     expect(res.previous).toBeNull();
     expect(res.changed).toBe(false);
@@ -252,19 +255,23 @@ describe("refusals", () => {
   test("an unparseable date is refused by name and writes nothing", () => {
     const id = seedSignal();
     const before = readFileSync(join(vault, "Brain/inbox", `${id}.md`), "utf8");
-    expect(() => setExpiration(vault, id, "next tuesday")).toThrow(ExpirationValueError);
+    expect(() =>
+      setExpiration(vault, id, "next tuesday", { configPath: defaultConfigPath() }),
+    ).toThrow(ExpirationValueError);
     expect(readFileSync(join(vault, "Brain/inbox", `${id}.md`), "utf8")).toBe(before);
   });
 
   test("an impossible calendar date is refused too", () => {
     const id = seedSignal();
-    expect(() => setExpiration(vault, id, "2026-13-40")).toThrow(ExpirationValueError);
+    expect(() =>
+      setExpiration(vault, id, "2026-13-40", { configPath: defaultConfigPath() }),
+    ).toThrow(ExpirationValueError);
   });
 
   test("an id naming no artifact is refused rather than silently succeeding", () => {
-    expect(() => setExpiration(vault, "pref-nobody-home", "2026-07-15")).toThrow(
-      ExpirationTargetNotFoundError,
-    );
+    expect(() =>
+      setExpiration(vault, "pref-nobody-home", "2026-07-15", { configPath: defaultConfigPath() }),
+    ).toThrow(ExpirationTargetNotFoundError);
   });
 });
 
@@ -272,7 +279,7 @@ describe("what an expiration is FOR", () => {
   test("a mutated artifact drops out of the default query after its date", () => {
     const signalId = seedSignal();
     seedPreference();
-    setExpiration(vault, signalId, "2026-07-15");
+    setExpiration(vault, signalId, "2026-07-15", { configPath: defaultConfigPath() });
 
     const live = queryByRuleTopic(vault, "staging-endpoint", {
       now: new Date("2026-07-15T12:00:00Z"),
@@ -293,8 +300,8 @@ describe("what an expiration is FOR", () => {
 
   test("clearing puts it back in the default query", () => {
     const signalId = seedSignal();
-    setExpiration(vault, signalId, "2026-07-15");
-    setExpiration(vault, signalId, EXPIRATION_CLEAR);
+    setExpiration(vault, signalId, "2026-07-15", { configPath: defaultConfigPath() });
+    setExpiration(vault, signalId, EXPIRATION_CLEAR, { configPath: defaultConfigPath() });
     const after = queryByRuleTopic(vault, "staging-endpoint", {
       now: new Date("2027-01-01T00:00:00Z"),
     });

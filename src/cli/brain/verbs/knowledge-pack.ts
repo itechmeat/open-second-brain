@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain knowledge-pack <export|preview|install|uninstall|list>` -
  * portable, privacy-scanned subsets of Brain knowledge (upstream task
@@ -190,10 +191,15 @@ function installPack(argv: string[]): number {
   const dir = positional[0];
   if (dir === undefined) return fail("usage: o2b brain knowledge-pack install <pack-dir>");
   const { vault, config } = brainVerbContext(flags);
-  const result = installKnowledgePack(vault, readKnowledgePack(dir), {
-    platformDirsEnv: processDirsEnv(),
-    agent: resolveBrainAgent(flags, config),
-  });
+  const result = installKnowledgePack(
+    vault,
+    readKnowledgePack(dir),
+    {
+      platformDirsEnv: processDirsEnv(),
+      agent: resolveBrainAgent(flags, config),
+    },
+    defaultConfigPath(),
+  );
   const failures = result.preferences.failed.length + result.pages.errors.length;
   if (flags["json"]) {
     okJson({ ...result });
@@ -234,10 +240,16 @@ function uninstallPack(argv: string[]): number {
   if (name === undefined)
     return fail("usage: o2b brain knowledge-pack uninstall <name> [--confirm]");
   const { vault, config } = brainVerbContext(flags);
-  const plan = uninstallKnowledgePack(vault, name, withDestructiveSnapshot, {
-    confirm: flags["confirm"] === true,
-    agent: resolveBrainAgent(flags, config),
-  });
+  const plan = uninstallKnowledgePack(
+    vault,
+    name,
+    (vault, reason, op, opts) =>
+      withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+    {
+      confirm: flags["confirm"] === true,
+      agent: resolveBrainAgent(flags, config),
+    },
+  );
   if (flags["json"]) {
     okJson({ ...plan });
     return 0;

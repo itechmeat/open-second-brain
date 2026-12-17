@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A notice replaces the open notices of its subject (change pulse-notices,
  * design D9.1, D9.2 points 5 and 6, D9.3 point 4; spec `pulse-board` "A
@@ -64,7 +65,10 @@ const owner: PulseCaller = { project: null, agent: "agent-1", session: null, aut
 
 function write(input: PulseWriteInput, caller: PulseCaller = agent()): PulseWriteAnswer {
   return withDeviceId(BOARD_DEVICE, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 
@@ -684,7 +688,7 @@ describe("the owner's mark on a predecessor replaced meanwhile", () => {
     const answer = withDeviceId(BOARD_DEVICE, () =>
       pulseMarkSeen(
         board.handle,
-        { view: PULSE_VIEW_OPERATIONS, agent: "agent-1" },
+        { view: PULSE_VIEW_OPERATIONS, agent: "agent-1", configPath: defaultConfigPath() },
         { item: item(old).id, seen },
       ),
     );
@@ -814,7 +818,10 @@ describe("the answer and the board document", () => {
     expect(answer.board.items.map((i) => i.token)).toEqual([q1, q2, a, b]);
     const next = raised(notice("Merged: the import and export fixes", { replaces: [a] }));
     const read = withDeviceId(BOARD_DEVICE, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { tokens: [a, next, b] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+        { tokens: [a, next, b] },
+      ),
     );
     expect(read.status).toBe("ok");
     if (read.status !== "ok" || !("items" in read)) throw new Error("no items");

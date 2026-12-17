@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The memory readers of dream, briefs, digests and MCP on a switched
  * machine (task 2.10): each answers from the store's folds what it
@@ -92,7 +93,8 @@ const mentions =
 const READERS: ReadonlyArray<Reader> = [
   {
     name: "active digest render",
-    read: (env) => renderActive(env.vault, { now: FIXTURE_NOW }).body,
+    read: (env) =>
+      renderActive(env.vault, { now: FIXTURE_NOW, configPath: defaultConfigPath() }).body,
     holdsData: mentions(FIXTURE.confirmed, FIXTURE.quarantine),
   },
   {
@@ -135,12 +137,16 @@ const READERS: ReadonlyArray<Reader> = [
         connection_health: _health,
         ...rest
       } = JSON.parse(
-        renderDigest(env.vault, {
-          storePagesIn,
-          format: "json",
-          since: new Date("2026-10-01T00:00:00Z"),
-          until: new Date("2026-11-07T00:00:00Z"),
-        }).content,
+        renderDigest(
+          env.vault,
+          {
+            storePagesIn,
+            format: "json",
+            since: new Date("2026-10-01T00:00:00Z"),
+            until: new Date("2026-11-07T00:00:00Z"),
+          },
+          defaultConfigPath(),
+        ).content,
       ) as Record<string, unknown>;
       return rest;
     },
@@ -158,13 +164,14 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "morning brief",
-    read: (env) => buildMorningBrief(env.vault, { now: FIXTURE_NOW, topK: 10 }),
+    read: (env) =>
+      buildMorningBrief(env.vault, { now: FIXTURE_NOW, topK: 10 }, defaultConfigPath()),
     holdsData: mentions(FIXTURE.confirmed),
   },
   {
     name: "pre-compress pack",
     read: (env) => {
-      const pack = buildPreCompressPack(env.vault, { topK: 10 });
+      const pack = buildPreCompressPack(env.vault, { topK: 10 }, defaultConfigPath());
       return { ...pack, elapsed_ms: undefined, elapsedMs: undefined };
     },
     holdsData: mentions(FIXTURE.confirmed),
@@ -172,11 +179,15 @@ const READERS: ReadonlyArray<Reader> = [
   {
     name: "context pack",
     read: (env) => {
-      const pack = packContext(env.vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 4000,
-      });
+      const pack = packContext(
+        env.vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 4000,
+        },
+        defaultConfigPath(),
+      );
       // Token estimates count characters: the switched twin's signal ids
       // carry its mint tag, so they are compared without the estimates.
       return JSON.parse(
@@ -215,7 +226,11 @@ const READERS: ReadonlyArray<Reader> = [
   {
     name: "intent review",
     read: (env) => {
-      const { generated_at: _at, ...rest } = buildIntentReview(env.vault, { now: FIXTURE_NOW });
+      const { generated_at: _at, ...rest } = buildIntentReview(
+        env.vault,
+        { now: FIXTURE_NOW },
+        defaultConfigPath(),
+      );
       return rest;
     },
     holdsData: mentions('"topic":"tabs"', '"topic":"lint"'),
@@ -278,8 +293,11 @@ const READERS: ReadonlyArray<Reader> = [
 
 /** The lessons digest as a reader gets it: regenerated on the legacy twin, rendered on demand once switched. */
 function regenerateLessonsBody(env: StoreEnv): string {
-  regenerateLessons(env.vault, { now: FIXTURE_NOW });
-  return readFileSync(lessonsDigestPathForRead(env.vault, { now: FIXTURE_NOW }), "utf8");
+  regenerateLessons(env.vault, defaultConfigPath(), { now: FIXTURE_NOW });
+  return readFileSync(
+    lessonsDigestPathForRead(env.vault, defaultConfigPath(), { now: FIXTURE_NOW }),
+    "utf8",
+  );
 }
 
 describe("memory readers answer the same once switched", () => {
@@ -303,11 +321,17 @@ describe("compiled digests on a switched machine", () => {
 
   test("the active digest is cached in the device-local state, never in the vault", () => {
     useEnv(own.switched);
-    const path = activeDigestPathForRead(own.switched.vault, { now: FIXTURE_NOW });
+    const path = activeDigestPathForRead(own.switched.vault, {
+      now: FIXTURE_NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(path.startsWith(own.switched.vault)).toBe(false);
     const first = readFileSync(path, "utf8");
     // An unchanged body keeps the cached generation.
-    activeDigestPathForRead(own.switched.vault, { now: new Date("2026-11-08T00:00:00Z") });
+    activeDigestPathForRead(own.switched.vault, {
+      now: new Date("2026-11-08T00:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     expect(readFileSync(path, "utf8")).toBe(first);
   });
 
@@ -337,20 +361,30 @@ describe("compiled digests on a switched machine", () => {
   test("a store-only reader stops serving a preference when its expiration passes", () => {
     const env = own.switched;
     useEnv(env);
-    const path = activeDigestPathForRead(env.vault, { now: FIXTURE_NOW });
+    const path = activeDigestPathForRead(env.vault, {
+      now: FIXTURE_NOW,
+      configPath: defaultConfigPath(),
+    });
     const before = readFileSync(path, "utf8");
     expect(before).toContain(`\`${FIXTURE.confirmed}\``);
     setExpiration(env.vault, FIXTURE.confirmed, "2026-11-07", {
       now: FIXTURE_NOW,
+      configPath: defaultConfigPath(),
     });
     expect(readFileSync(path, "utf8")).toBe(before);
-    expect(activeDigestPathForRead(env.vault, { now: new Date("2026-11-07T23:59:59Z") })).toBe(
-      path,
-    );
+    expect(
+      activeDigestPathForRead(env.vault, {
+        now: new Date("2026-11-07T23:59:59Z"),
+        configPath: defaultConfigPath(),
+      }),
+    ).toBe(path);
     expect(readFileSync(path, "utf8")).toBe(before);
-    expect(activeDigestPathForRead(env.vault, { now: new Date("2026-11-08T00:00:00Z") })).toBe(
-      path,
-    );
+    expect(
+      activeDigestPathForRead(env.vault, {
+        now: new Date("2026-11-08T00:00:00Z"),
+        configPath: defaultConfigPath(),
+      }),
+    ).toBe(path);
     expect(readFileSync(path, "utf8")).not.toContain(`\`${FIXTURE.confirmed}\``);
     expect(existsSync(join(env.vault, "Brain", "active.md"))).toBe(false);
   });

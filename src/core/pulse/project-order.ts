@@ -39,7 +39,7 @@ export {
 /** Who writes the order: the owner, through the settings path. */
 export interface PulseOrderContext {
   readonly vault: string | null;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The name stamped on the settings record. */
   readonly agent: string;
   /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
@@ -99,7 +99,7 @@ export const pulseOwnerSettingsContext = (
   ctx: PulseOrderContext,
 ): BrainSettingsWriteContext => ({
   vault: ctx.vault,
-  ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+  configPath: ctx.configPath,
   authority: "human",
   agent: ctx.agent,
   forgetDreamOwnerCheck: ctx.forgetDreamOwnerCheck,

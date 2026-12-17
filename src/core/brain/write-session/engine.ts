@@ -157,7 +157,11 @@ export interface SubmitToSessionInput {
  * panel sessions are routed by the caller through the panel module
  * (which reuses {@link acceptArtifactSubmission} semantics per step).
  */
-export function submitToSession(vault: string, input: SubmitToSessionInput): WriteSessionEnvelope {
+export function submitToSession(
+  vault: string,
+  input: SubmitToSessionInput,
+  configPath: string,
+): WriteSessionEnvelope {
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind !== "artifact") {
@@ -204,7 +208,7 @@ export function submitToSession(vault: string, input: SubmitToSessionInput): Wri
     saveWriteSession(vault, parked);
     return sessionEnvelope(parked);
   }
-  return commitArtifact(vault, session, input.artifact, now);
+  return commitArtifact(vault, session, input.artifact, now, configPath);
 }
 
 export interface SessionOpInput {
@@ -213,7 +217,11 @@ export interface SessionOpInput {
 }
 
 /** Operator-side approval of a `needs-review` session. */
-export function approveSession(vault: string, input: SessionOpInput): WriteSessionEnvelope {
+export function approveSession(
+  vault: string,
+  input: SessionOpInput,
+  configPath: string,
+): WriteSessionEnvelope {
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.status !== "needs-review" || session.pendingArtifact === null) {
@@ -221,7 +229,7 @@ export function approveSession(vault: string, input: SessionOpInput): WriteSessi
       `session ${session.id} is not awaiting review (status: ${session.status})`,
     );
   }
-  return commitArtifact(vault, session, session.pendingArtifact, now);
+  return commitArtifact(vault, session, session.pendingArtifact, now, configPath);
 }
 
 /** Terminal abandon; safe on any non-terminal session. */
@@ -374,6 +382,7 @@ export function commitArtifact(
   session: WriteSessionRecord,
   artifact: string,
   now: string,
+  configPath: string,
 ): WriteSessionEnvelope {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -385,7 +394,7 @@ export function commitArtifact(
   // target that lands outside the vault - e.g. `Brain/<symlink>/x.md`
   // whose ancestor links out - is rejected before any mkdir/read/write.
   const absolute = ensureInsideVault(join(vault, session.targetPath), vault);
-  assertCommitTargetGoverned(vault, session.targetPath);
+  assertCommitTargetGoverned(vault, session.targetPath, configPath);
   // Below local reach a target the store holds in `private` (or any lane
   // target while the store cannot be read whole) is refused with the
   // fixed answer, again at commit: it may have become one since the open.
@@ -480,7 +489,7 @@ export function commitArtifact(
  * resolved (a file used as a folder, a symlink loop, an unreadable
  * folder) is refused rather than guessed at.
  */
-function assertCommitTargetGoverned(vault: string, targetPath: string): void {
+function assertCommitTargetGoverned(vault: string, targetPath: string, configPath: string): void {
   assertStandingRulesNotTargeted(vault, targetPath, "brain_write_session");
   let landsAt: string | null;
   try {
@@ -513,7 +522,7 @@ function assertCommitTargetGoverned(vault: string, targetPath: string): void {
     });
     throw new WriteSessionRequestError(error.message, [error]);
   }
-  const bindingRefusal = checkWriteBinding(vault, targetPath);
+  const bindingRefusal = checkWriteBinding(vault, targetPath, configPath);
   if (bindingRefusal !== null) {
     const error = Object.freeze({
       code: bindingRefusal.code,

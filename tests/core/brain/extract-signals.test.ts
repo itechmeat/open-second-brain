@@ -150,7 +150,12 @@ afterEach(() => {
 });
 
 test("phase one carries exactly one spine envelope over the user turns", () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   expect(plan.sessionId).toBe(SESSION);
   expect(plan.turnsScanned).toBe(3);
   expect(plan.turnsMined.map((t) => t.turnId)).toEqual(["t1", "t3"]);
@@ -168,27 +173,52 @@ test("phase one carries exactly one spine envelope over the user turns", () => {
 });
 
 test("the envelope is deterministic for a fixed set of turns", () => {
-  const first = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
-  const second = planExtractSignals(vault, SESSION, {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const first = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
+  const second = planExtractSignals(
+    vault,
+    SESSION,
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   expect(second.llmStep).toEqual(first.llmStep);
 });
 
 test("a session with no imported turns is refused by name", () => {
   expect(() =>
-    planExtractSignals(vault, "sess-missing", { now: NOW, platformDirsEnv: processDirsEnv() }),
+    planExtractSignals(
+      vault,
+      "sess-missing",
+      { now: NOW, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    ),
   ).toThrow(ExtractSignalsError);
   expect(() =>
-    planExtractSignals(vault, "sess-missing", { now: NOW, platformDirsEnv: processDirsEnv() }),
+    planExtractSignals(
+      vault,
+      "sess-missing",
+      { now: NOW, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    ),
   ).toThrow(/sess-missing/);
 });
 
 test("a session whose turns are all non-user is refused by name", () => {
   importTurns("sess-quiet", [turn("q1", "assistant", "Only I spoke here.")]);
   expect(() =>
-    planExtractSignals(vault, "sess-quiet", { now: NOW, platformDirsEnv: processDirsEnv() }),
+    planExtractSignals(
+      vault,
+      "sess-quiet",
+      { now: NOW, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    ),
   ).toThrow(/user/);
 });
 
@@ -201,10 +231,20 @@ test("a session the capture boundary ignores is refused by name", () => {
   );
   importTurns("cron-nightly", [turn("c1", "user", "Nightly cron chatter.")]);
   expect(() =>
-    planExtractSignals(vault, "cron-nightly", { now: NOW, platformDirsEnv: processDirsEnv() }),
+    planExtractSignals(
+      vault,
+      "cron-nightly",
+      { now: NOW, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    ),
   ).toThrow(/cron-nightly/);
   expect(() =>
-    planExtractSignals(vault, "cron-nightly", { now: NOW, platformDirsEnv: processDirsEnv() }),
+    planExtractSignals(
+      vault,
+      "cron-nightly",
+      { now: NOW, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    ),
   ).toThrow(/ignore/);
 });
 
@@ -224,6 +264,7 @@ test("an over-cap payload is refused naming the cap and the count", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -249,6 +290,7 @@ test("an under-floor item is refused naming the floor and the value", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -272,6 +314,7 @@ test("a structurally malformed payload is refused by the shape layer", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     ),
   ).toThrow(ResponseShapeError);
   expect(inboxFiles()).toEqual([]);
@@ -291,6 +334,7 @@ test("a conforming payload writes auto_extract signals into the inbox", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.written.length).toBe(2);
   expect(res.staged).toBe(0);
@@ -314,6 +358,7 @@ test("the durability denylist rejects an item by name rather than dropping it", 
       durabilityDenylist: [/scratch/],
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.written.length).toBe(1);
   expect(res.rejected.map((r) => r.topic)).toEqual(["noise"]);
@@ -336,6 +381,7 @@ test("the durability denylist is read from the default config, not the explicit 
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.rejected).toEqual([]);
   expect(res.written.length).toBe(1);
@@ -359,6 +405,7 @@ test("the same denylist file rejects the item once it is the default config", ()
       now: NOW,
       platformDirsEnv: { ...host, env: { ...host.env, OPEN_SECOND_BRAIN_CONFIG: defaultConfig } },
     },
+    defaultConfigPath(),
   );
   expect(res.written).toEqual([]);
   expect(res.rejected.map((r) => r.topic)).toEqual(["noise"]);
@@ -377,6 +424,7 @@ test("write approval on stages every item into pending and writes no inbox file"
       writeApprovalEnabled: true,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.staged).toBe(1);
   expect(pendingFiles().length).toBe(1);
@@ -385,20 +433,32 @@ test("write approval on stages every item into pending and writes no inbox file"
 
 test("a repeated payload dedups against the signals already on disk", () => {
   const payload = { items: [item()] };
-  commitExtractedSignals(vault, SESSION, payload, {
-    configPath: defaultConfigPath(),
-    env: process.env,
-    agent: "tester",
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
-  const second = commitExtractedSignals(vault, SESSION, payload, {
-    configPath: defaultConfigPath(),
-    env: process.env,
-    agent: "tester",
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  commitExtractedSignals(
+    vault,
+    SESSION,
+    payload,
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
+  const second = commitExtractedSignals(
+    vault,
+    SESSION,
+    payload,
+    {
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   expect(second.written.length).toBe(0);
   expect(second.deduped).toBe(1);
   expect(inboxFiles().length).toBe(1);
@@ -422,6 +482,7 @@ test("a mid-loop write failure names what is already on disk and what failed", (
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -450,6 +511,7 @@ test("the new source_type round-trips and an unknown member is still refused", (
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   const parsed = parseSignal(res.written[0]!.path);
   expect(parsed.source_type).toBe(BRAIN_SIGNAL_SOURCE_TYPE.autoExtract);
@@ -488,6 +550,7 @@ test("a completed commit reports its accounting in the shared vocabulary", () =>
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.reconciliation).toEqual({ attempted: 2, found: 2, missing: [] });
   expect(listDeadLetters(vault)).toEqual([]);
@@ -508,6 +571,7 @@ test("a deduped or gate-rejected item is not counted as an attempted write", () 
       durabilityDenylist: [/scratch/],
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.reconciliation).toEqual({ attempted: 1, found: 1, missing: [] });
   expect(res.durabilityRejected).toBe(1);
@@ -528,6 +592,7 @@ test("a mid-loop write failure reports attempted, written and missing plus the f
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -556,6 +621,7 @@ test("a commit that lands nothing never reads as a success", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -583,6 +649,7 @@ test("a partial write leaves a durable dead letter naming the unwritten items", 
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -613,7 +680,12 @@ test("a partial write leaves a durable dead letter naming the unwritten items", 
 //     clock is never substituted for the missing value.
 
 test("a mined turn carries the stored timestamp verbatim into its transcript line", () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   expect(plan.turnsMined.map((t) => t.timestamp)).toEqual([
     "2026-08-22T09:01:00Z",
     "2026-08-22T09:03:00Z",
@@ -632,10 +704,15 @@ test("a turn without a stored timestamp renders bare and never borrows the clock
   importTurns("sess-undated", [
     { turnId: "u1", timestamp: "", role: "user", text: "Keep the changelog terse." },
   ]);
-  const plan = planExtractSignals(vault, "sess-undated", {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const plan = planExtractSignals(
+    vault,
+    "sess-undated",
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   expect(plan.turnsMined.map((t) => t.timestamp)).toEqual([""]);
   expect(plan.llmStep.prompt).toContain("[u1] Keep the changelog terse.");
   expect(plan.llmStep.prompt).not.toContain("[u1 @");
@@ -657,7 +734,12 @@ function instruction(prompt: string): string {
 }
 
 test("the envelope instruction carries the five hygiene rules", () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   const head = instruction(plan.llmStep.prompt);
   expect(head).toContain("ISO 8601 date or interval");
   expect(head).toContain("timestamp of the turn");
@@ -669,7 +751,12 @@ test("the envelope instruction carries the five hygiene rules", () => {
 });
 
 test("the hygiene rules name categories and quote no example words", () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   const head = instruction(plan.llmStep.prompt);
   const hints = plan.llmStep.schema_hints.filter((hint) => !hint.startsWith("payload:"));
   for (const text of [head, ...hints]) {
@@ -719,6 +806,7 @@ test("a payload that repeats a topic is refused whole, naming both indices", () 
         dedup,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
   } catch (err) {
     caught = err;
@@ -744,6 +832,7 @@ test("distinct topics pass the duplicate-topic rule", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.written.map((w) => w.topic)).toEqual(["release-notes-style", "module-names"]);
 });
@@ -761,7 +850,12 @@ test("distinct topics pass the duplicate-topic rule", () => {
 
 /** Records a zero-yield tombstone over the session's current mined material. */
 function seedTombstone(): void {
-  const full = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const full = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   recordSessionMiningOutcome(
     vault,
     {
@@ -775,12 +869,17 @@ function seedTombstone(): void {
 
 test("a matching tombstone suppresses the plan with the recorded breakdown", async () => {
   seedTombstone();
-  const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: null,
-  });
+  const plan = await planExtractSignalsPrefiltered(
+    vault,
+    SESSION,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+    },
+    defaultConfigPath(),
+  );
   expect(plan.llmStep).toBeNull();
   expect(plan.skipped).toEqual({
     reason: EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
@@ -788,24 +887,34 @@ test("a matching tombstone suppresses the plan with the recorded breakdown", asy
   });
   expect(plan.turnsMined).toEqual([]);
   // Unchanged content stays suppressed on every later scan.
-  const again = await planExtractSignalsPrefiltered(vault, SESSION, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: null,
-  });
+  const again = await planExtractSignalsPrefiltered(
+    vault,
+    SESSION,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+    },
+    defaultConfigPath(),
+  );
   expect(again.skipped).toEqual(plan.skipped);
 });
 
 test("a re-import that changes the turns re-opens the session", async () => {
   seedTombstone();
   importTurns(SESSION, [turn("t9", "user", "A turn imported after the barren mine.")]);
-  const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: null,
-  });
+  const plan = await planExtractSignalsPrefiltered(
+    vault,
+    SESSION,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+    },
+    defaultConfigPath(),
+  );
   expect(plan.skipped).toBeUndefined();
   expect(plan.llmStep).not.toBeNull();
   expect(plan.turnsMined.map((t) => t.turnId)).toEqual(["t1", "t3", "t9"]);
@@ -816,12 +925,17 @@ test("a corrupt mining ledger refuses the plan by name", async () => {
   const path = sessionMiningLedgerPath(vault);
   writeFileSync(path, "{ truncated");
   try {
-    await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: null,
-    });
+    await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: null,
+      },
+      defaultConfigPath(),
+    );
     throw new Error("expected the plan to refuse");
   } catch (err) {
     expect((err as Error).message).toContain("session mining ledger is corrupted JSON");
@@ -865,7 +979,12 @@ function commitAnsweringPlan(
   items: ReadonlyArray<Record<string, unknown>>,
   opts: Partial<{ durabilityDenylist: ReadonlyArray<RegExp>; writeApprovalEnabled: boolean }> = {},
 ): { plan: ReturnType<typeof planExtractSignals>; res: ReturnType<typeof commitExtractedSignals> } {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   const res = commitExtractedSignals(
     vault,
     SESSION,
@@ -879,6 +998,7 @@ function commitAnsweringPlan(
       ...opts,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   return { plan, res };
 }
@@ -958,6 +1078,7 @@ test("a partial-write failure records nothing - a failed run is not a barren one
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     ),
   ).toThrow(ExtractSignalsWriteError);
   expect(inboxFiles()).toEqual([]);
@@ -965,7 +1086,12 @@ test("a partial-write failure records nothing - a failed run is not a barren one
 });
 
 test("a relayed plan hash the session outgrew records nothing and names why", () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   importTurns(SESSION, [turn("t9", "user", "Imported after the plan was built.")]);
   const res = commitExtractedSignals(
     vault,
@@ -979,6 +1105,7 @@ test("a relayed plan hash the session outgrew records nothing and names why", ()
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   // The verdict was earned over material the session no longer holds, so
   // no record may claim the current turns.
@@ -987,7 +1114,12 @@ test("a relayed plan hash the session outgrew records nothing and names why", ()
 });
 
 test("a turn imported between plan and commit is not suppressed unseen", async () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   importTurns(SESSION, [turn("t9", "user", "Imported after the plan was built.")]);
   commitExtractedSignals(
     vault,
@@ -1001,27 +1133,38 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   // The tombstone covers the old material only, so the next plan still
   // offers the new turn to a model.
-  const next = await planExtractSignalsPrefiltered(vault, SESSION, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: null,
-  });
+  const next = await planExtractSignalsPrefiltered(
+    vault,
+    SESSION,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+    },
+    defaultConfigPath(),
+  );
   expect(next.skipped).toBeUndefined();
   expect(next.turnsMined.map((t) => t.turnId)).toEqual(["t1", "t3", "t9"]);
 });
 
 /** The plan phase both surfaces run: it records the survey it hands out. */
 function surfacePlan(): ReturnType<typeof planExtractSignalsPrefiltered> {
-  return planExtractSignalsPrefiltered(vault, SESSION, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: null,
-  });
+  return planExtractSignalsPrefiltered(
+    vault,
+    SESSION,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+    },
+    defaultConfigPath(),
+  );
 }
 
 /** A commit that relays no plan hash, as the documented flow does. */
@@ -1039,6 +1182,7 @@ function commitWithoutRelay(
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
 }
 
@@ -1130,6 +1274,7 @@ test("a survey the plan cannot record is named on the plan, and the relay still 
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(relayed.miningLedgerFailure).toBeUndefined();
   expect(ledgerEntry()).toBeDefined();
@@ -1167,7 +1312,12 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
   // The plan is built (and surveys the ledger) before the corruption, the
   // way a real round does: the commit then attests its hash and the record
   // attempt hits the corrupt file.
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   seedCorruptLedger();
   const res = commitExtractedSignals(
     vault,
@@ -1181,6 +1331,7 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.written).toEqual([]);
   expect(res.miningLedgerFailure).toContain("session mining ledger is corrupted JSON");
@@ -1189,7 +1340,12 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
 });
 
 test("a yield-bearing commit names a ledger failure too - it records like any other", () => {
-  const plan = planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  const plan = planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   seedCorruptLedger();
   const res = commitExtractedSignals(
     vault,
@@ -1203,6 +1359,7 @@ test("a yield-bearing commit names a ledger failure too - it records like any ot
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.written).toHaveLength(1);
   expect(res.miningLedgerFailure).toContain("session mining ledger is corrupted JSON");
@@ -1231,13 +1388,18 @@ test("a barren commit whose ledger record fails keeps the survey, so its retry t
 test("below local reach a survey store failure names no host path", async () => {
   mkdirSync(dirname(sessionMiningSurveysPath(vault)), { recursive: true });
   writeFileSync(sessionMiningSurveysPath(vault), "{ truncated");
-  const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: null,
-    closeHostErrors: true,
-  });
+  const plan = await planExtractSignalsPrefiltered(
+    vault,
+    SESSION,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: null,
+      closeHostErrors: true,
+    },
+    defaultConfigPath(),
+  );
   expect(plan.surveyRecordFailure).toBe("session mining surveys store failed (error)");
   const res = commitExtractedSignals(
     vault,
@@ -1251,6 +1413,7 @@ test("below local reach a survey store failure names no host path", async () => 
       closeHostErrors: true,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
   expect(res.miningLedgerFailure).toContain("session mining surveys store failed (error)");
   expect(res.miningLedgerFailure).not.toContain(vault);

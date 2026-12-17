@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Pure `_brain.yaml` transform behind `o2b brain health-baseline`. The
  * writer must upsert or remove ONLY the `silence_before` line, leaving
@@ -189,7 +190,7 @@ describe("writeHealthBaseline locking", () => {
       // the fix, writeHealthBaseline would instead race straight in and one
       // of the two edits would be overwritten.
       await new Promise((resolve) => setTimeout(resolve, 10));
-      const baseline = writeHealthBaseline(vault, "2026-03-03").then(() => {
+      const baseline = writeHealthBaseline(vault, defaultConfigPath(), "2026-03-03").then(() => {
         events.push("baseline-done");
       });
 
@@ -199,7 +200,7 @@ describe("writeHealthBaseline locking", () => {
 
       const finalText = readFileSync(configPath, "utf8");
       expect(finalText).toContain("note: unrelated");
-      const resolved = resolveHealth(loadBrainConfig(vault));
+      const resolved = resolveHealth(loadBrainConfig(vault, defaultConfigPath()));
       expect(resolved.silence_before).toBe("2026-03-03");
       expect(resolved.concept_gap_min_frequency).toBe(3);
     } finally {
@@ -211,14 +212,14 @@ describe("writeHealthBaseline locking", () => {
     const { tmp, vault, configPath } = makeVault();
     try {
       await Promise.all([
-        writeHealthBaseline(vault, "2026-04-04"),
-        writeHealthBaseline(vault, "2026-05-05"),
+        writeHealthBaseline(vault, defaultConfigPath(), "2026-04-04"),
+        writeHealthBaseline(vault, defaultConfigPath(), "2026-05-05"),
       ]);
 
       const finalText = readFileSync(configPath, "utf8");
       // Exactly one writer's line survives - never a torn or duplicated one.
       expect(finalText.match(/silence_before/g)?.length).toBe(1);
-      const resolved = resolveHealth(loadBrainConfig(vault));
+      const resolved = resolveHealth(loadBrainConfig(vault, defaultConfigPath()));
       expect(resolved.silence_before).not.toBeNull();
       expect(["2026-04-04", "2026-05-05"]).toContain(resolved.silence_before as string);
       expect(resolved.concept_gap_min_frequency).toBe(3);

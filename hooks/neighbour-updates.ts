@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * UserPromptSubmit hook: neighbour updates (task 4.3, design D5, D10
  * `neighbour_relevant`). On by default when a brain store is in use;
@@ -118,6 +119,7 @@ async function main(): Promise<void> {
     const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
 
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: target.hasVault ? target.vault : null,
@@ -275,12 +277,15 @@ async function main(): Promise<void> {
     const remaining = neighbourDecisionWaitMs(ceilingMs, Date.now() - startedAt);
     const decision = await runNeighbourRelevant({
       protectToOwner: restrictToOwner,
-      config: resolveDecisionModelConfig({
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        config: discoverConfig().data,
-        vault: target.hasVault ? target.vault : null,
-      }),
+      config: resolveDecisionModelConfig(
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: discoverConfig().data,
+          vault: target.hasVault ? target.vault : null,
+        },
+        defaultConfigPath(),
+      ),
       candidates,
       prompt,
       remainingMs: remaining,

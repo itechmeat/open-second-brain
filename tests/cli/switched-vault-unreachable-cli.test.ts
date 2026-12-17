@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The command line and the SessionStart hook of a machine switched to the
  * brain store, whose vault folder is gone (an unmounted disk) or cannot be
@@ -57,7 +58,7 @@ function switchedMachine(prefix: string): StoreEnv {
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   return env;
 }

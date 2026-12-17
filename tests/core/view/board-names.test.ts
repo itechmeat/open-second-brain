@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The board family's names and the owned-path predicate (task-board WP4,
  * task 4.1; design Context 8, D13 "Owned names", "A name already taken",
@@ -298,7 +299,12 @@ function refused(fn: () => unknown): string {
 }
 
 function created(path: string): boolean {
-  return createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }).created;
+  return createNote(vault, {
+    platformDirsEnv: processDirsEnv(),
+    path,
+    content: "x\n",
+    configPath: defaultConfigPath(),
+  }).created;
 }
 
 describe("the note tools refuse the family's names inside the view folder", () => {
@@ -313,17 +319,28 @@ describe("the note tools refuse the family's names inside the view folder", () =
       "board.sync-conflict-20261127-120000-ABCDEFG.md",
     ]) {
       expect(() =>
-        createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }),
+        createNote(vault, {
+          platformDirsEnv: processDirsEnv(),
+          path,
+          content: "x\n",
+          configPath: defaultConfigPath(),
+        }),
       ).toThrow(CreateNoteError);
       expect(
         refused(() =>
-          createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }),
+          createNote(vault, {
+            platformDirsEnv: processDirsEnv(),
+            path,
+            content: "x\n",
+            configPath: defaultConfigPath(),
+          }),
         ),
       ).toContain("human view folder");
       expect(
         refused(() =>
           applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }], {
             platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
           }),
         ),
       ).toContain("human view folder");
@@ -334,6 +351,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
       refused(() =>
         applyWriteBatch(vault, [{ kind: "update_note", path: "board.md", body: "y\n" }], {
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
       ),
     ).toContain("human view folder");
@@ -350,6 +368,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
         path: "board-cards",
         to: "moved",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/human view folder/);
     expect(existsSync(join(vault, "board-cards"))).toBe(true);
@@ -379,6 +398,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
         createNote(vault, {
           platformDirsEnv: processDirsEnv(),
           path: "board (conflicted copy 2026-11-27).md",
+          configPath: defaultConfigPath(),
         }),
       ),
     ).toContain("human view folder");
@@ -391,19 +411,26 @@ describe("the note tools refuse the family's names inside the view folder", () =
       createNote(vault, {
         platformDirsEnv: processDirsEnv(),
         path: `${VIEW_DEFAULT_DIR}/board.base`,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
     for (const name of ["board.md", `board-cards/o2b-${KEY}.md`, "o2b-board.md"]) {
       const path = `${VIEW_DEFAULT_DIR}/${name}`;
       expect(
         refused(() =>
-          createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x\n" }),
+          createNote(vault, {
+            platformDirsEnv: processDirsEnv(),
+            path,
+            content: "x\n",
+            configPath: defaultConfigPath(),
+          }),
         ),
       ).toContain("human view folder");
       expect(
         refused(() =>
           applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }], {
             platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
           }),
         ),
       ).toContain("human view folder");

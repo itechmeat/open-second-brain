@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Expiration (C5) on the consolidation path (M10).
  *
@@ -82,6 +83,7 @@ function planOf(vault: string) {
     now: NOW,
     dryRun: true,
     agentName: "claude",
+    configPath: defaultConfigPath(),
   });
 }
 
@@ -128,7 +130,7 @@ describe("dream consolidation honours signal expiration", () => {
     for (const suffix of ["a", "b", "c"]) seed(vault, LAPSED_TOPIC, suffix, LAPSED);
     for (const suffix of ["a", "b", "c"]) seed(vault, LIVE_TOPIC, suffix, LIVE);
 
-    const report = buildIntentReview(vault, { now: NOW });
+    const report = buildIntentReview(vault, { now: NOW }, defaultConfigPath());
 
     expect(report.reviews.map((r) => r.topic)).toEqual([LIVE_TOPIC]);
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The claim graph on a switched vault whose legacy `Brain/` tree was
  * removed: it is built from the store's preferences, retired preferences,
@@ -47,7 +48,7 @@ test("the claim graph reads the store once the legacy tree is gone", () => {
   expect(before.nodes.some((n) => n.path === "Brain/theses/thesis-cache.md")).toBe(true);
   expect(before.node_count).toBeGreaterThan(1);
 
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
 
@@ -74,7 +75,7 @@ test("the claims command and the brain_claims tool build the store's claim graph
   writeFileSync(join(vault, "Brain", "theses", "thesis-cache.md"), THESIS);
   const expected = buildClaimGraph(vault, { storePages: claimGraphStorePages }).node_count;
   expect(expected).toBeGreaterThan(1);
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
   const cli = await runCli(["brain", "claims", "--rebuild", "--vault", vault, "--json"]);

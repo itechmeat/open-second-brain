@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 import { runBrainWatchdog } from "../core/brain/watchdog.ts";
 import { coerceBool, coerceInt, coerceStr } from "./coerce.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
@@ -35,7 +36,7 @@ export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
       additionalProperties: false,
     },
     handler: (ctx, args) =>
-      runBrainWatchdog(ctx.vault, {
+      runBrainWatchdog(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
         remediate: coerceBool(args, "remediate"),
         dryRun: coerceBool(args, "dry_run"),
         restoreRunId: coerceStr(args, "restore", false) ?? undefined,

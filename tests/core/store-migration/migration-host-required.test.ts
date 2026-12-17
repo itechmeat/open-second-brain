@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A portable migration operation called without its host record refuses
  * explicitly before any write.
@@ -13,19 +14,21 @@ import { DetachedLauncherMissingError } from "../../../src/core/store-migration/
 
 describe("the store migration host record", () => {
   test("runMigration refuses before opening a store when the host record is missing", () => {
-    expect(() => runMigration("/nonexistent/vault", { settleMs: 0 })).toThrow(
-      StoreMigrationHostMissingError,
-    );
+    expect(() =>
+      runMigration("/nonexistent/vault", { settleMs: 0, configPath: defaultConfigPath() }),
+    ).toThrow(StoreMigrationHostMissingError);
   });
 
   test("migrateStore refuses before opening a store when the host record is missing", () => {
-    expect(() => migrateStore("/nonexistent/vault", {})).toThrow(StoreMigrationHostMissingError);
+    expect(() => migrateStore("/nonexistent/vault", { configPath: defaultConfigPath() })).toThrow(
+      StoreMigrationHostMissingError,
+    );
   });
 
   test("runAutoStoreMigration refuses when the host record is missing", () => {
-    expect(() => runAutoStoreMigration("/nonexistent/vault", {})).toThrow(
-      StoreMigrationHostMissingError,
-    );
+    expect(() =>
+      runAutoStoreMigration("/nonexistent/vault", { configPath: defaultConfigPath() }),
+    ).toThrow(StoreMigrationHostMissingError);
   });
 
   test("startAutoLegacyRemoval refuses when the detached launcher is missing", () => {

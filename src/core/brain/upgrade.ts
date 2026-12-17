@@ -92,7 +92,7 @@ export interface ApplyUpgradeOptions {
   readonly plan?: UpgradePlan;
   readonly agent?: string;
   /** The machine config the store-only decision reads (default: the configured one). */
-  readonly configPath?: string;
+  readonly configPath: string;
   readonly now?: Date;
 }
 
@@ -128,9 +128,9 @@ export class BrainUpgradeError extends Error {
  * `_BRAIN.md`. This is the order the CLI renders the per-file diff
  * so the operator's eye lands at the same spot on every run.
  */
-export function planUpgrade(vault: string): UpgradePlan {
+export function planUpgrade(vault: string, configPath: string = defaultConfigPath()): UpgradePlan {
   const files: UpgradeFilePlan[] = [
-    planBrainYaml(vault),
+    planBrainYaml(vault, configPath),
     planManagedPath(
       vault,
       brainManualPath(vault),
@@ -215,11 +215,11 @@ export function upgradeBlockedByStore(vault: string, configPath?: string): boole
   return storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) }).storeOnly;
 }
 
-export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions = {}): UpgradeApplyResult {
+export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeApplyResult {
   if (upgradeBlockedByStore(vault, opts.configPath)) throw new BrainUpgradeStoreOnlyError();
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
-  const plan = opts.plan ?? planUpgrade(vault);
+  const plan = opts.plan ?? planUpgrade(vault, opts.configPath);
   // The seal is checked FIRST - before the error rows, the no-op
   // return, the byte-drift check and the snapshot. A plan object that
   // fails its own digest is a plan somebody edited after it was shown;
@@ -268,7 +268,10 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions = {}): Upg
   // held 911 of them. The gate also mints a collision-safe run id under
   // the same `upgrade-` prefix, so two applies in one second no longer
   // refuse each other.
-  const snap = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.upgrade, { now });
+  const snap = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.upgrade, {
+    now,
+    configPath: opts.configPath,
+  });
   const runId = snap.runId;
 
   const updated: string[] = [];
@@ -327,7 +330,7 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions = {}): Upg
 
 // ----- Internal helpers ----------------------------------------------------
 
-function planBrainYaml(vault: string): UpgradeFilePlan {
+function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
   const path = brainConfigPath(vault);
   const rel = vaultRelative(path, vault);
   let before: string;
@@ -349,7 +352,7 @@ function planBrainYaml(vault: string): UpgradeFilePlan {
   // is surfaced as `error` so the operator fixes it manually before
   // `--apply` runs — a half-merged YAML is worse than a refusal.
   try {
-    loadBrainConfig(vault);
+    loadBrainConfig(vault, configPath);
   } catch (err) {
     if (err instanceof BrainConfigError) {
       return makeError(rel, err.message);

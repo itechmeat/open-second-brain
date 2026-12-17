@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -44,6 +45,7 @@ describe("runDisciplineReport", () => {
     const res = runDisciplineReport({
       vault,
       now: new Date("2026-05-18T01:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(res.status).toBe("alert");
     expect(res.text).toContain("Status: alert");
@@ -86,6 +88,7 @@ describe("runDisciplineReport", () => {
     const res = runDisciplineReport({
       vault,
       now: new Date("2026-05-18T01:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(res.status).toBe("alert");
     expect(res.activity?.complexity?.warning).toBe(true);
@@ -102,7 +105,7 @@ describe("runDisciplineReport", () => {
       "schema_version: 1\ndiscipline_report:\n  enabled: false\n  timezone: UTC\n  watched_paths: []\n  known_agents: []\n",
       "utf8",
     );
-    const res = runDisciplineReport({ vault, now: new Date() });
+    const res = runDisciplineReport({ vault, now: new Date(), configPath: defaultConfigPath() });
     expect(res.status).toBe("disabled");
     expect(res.text).toBe("");
     rmSync(vault, { recursive: true });
@@ -110,7 +113,7 @@ describe("runDisciplineReport", () => {
 
   test("missing Brain config disables report for legacy bare vaults", () => {
     const vault = mkdtempSync(join(tmpdir(), "o2b-disc-missing-"));
-    const res = runDisciplineReport({ vault, now: new Date() });
+    const res = runDisciplineReport({ vault, now: new Date(), configPath: defaultConfigPath() });
     expect(res.status).toBe("disabled");
     expect(res.text).toBe("");
     rmSync(vault, { recursive: true });
@@ -120,7 +123,9 @@ describe("runDisciplineReport", () => {
     const vault = mkdtempSync(join(tmpdir(), "o2b-disc-bad-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "_brain.yaml"), "not: valid: yaml\n", "utf8");
-    expect(() => runDisciplineReport({ vault, now: new Date() })).toThrow();
+    expect(() =>
+      runDisciplineReport({ vault, now: new Date(), configPath: defaultConfigPath() }),
+    ).toThrow();
     rmSync(vault, { recursive: true });
   });
 });

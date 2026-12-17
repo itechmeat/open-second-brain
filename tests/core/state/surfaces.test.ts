@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The in-vault state inventory: declaration, measurement, rendering.
  *
@@ -352,7 +353,10 @@ const RESOLVER_BINDINGS: ReadonlyArray<readonly [StateSurfaceId, (vault: string)
     ["freeze_marker", (v) => frozenMarkerPath(v)],
     ["repair_candidates", (v) => repairCandidatesStorePath(v)],
     ["write_images", (v) => writeImagesDir(v)],
-    ["anticipatory_cache", (v) => dirname(anticipatoryCachePath(v, "root-session"))],
+    [
+      "anticipatory_cache",
+      (v) => dirname(anticipatoryCachePath(v, defaultConfigPath(), "root-session")),
+    ],
     ["exact_state", (v) => brainStateDir(v)],
     ["search_feedback", (v) => feedbackDir(v)],
     ["search_learned_weights", (v) => learnedWeightsPath(v)],
@@ -480,7 +484,7 @@ const DRIVEN_BINDINGS: ReadonlyArray<DrivenBinding> = Object.freeze([
       const log = brainDirs(vault).log;
       mkdirSync(log, { recursive: true });
       writeFileSync(join(log, "watchdog"), "not a directory", "utf8");
-      return runBrainWatchdog(vault).audit_path;
+      return runBrainWatchdog(vault, defaultConfigPath()).audit_path;
     },
     artifact: (derived) => derived,
   },

@@ -89,7 +89,7 @@ function seedPreference(slug: string, createdAt: string, cites: ReadonlyArray<st
       status: "confirmed",
       evidenced_by: cites.map((target) => `[[${target}]]`),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -414,15 +414,19 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     retire("alpha", "2026-03-01T00:00:00Z");
     setWriteInstant(preferencePath(vault, "beta"), "2026-01-05T00:00:00Z");
 
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     const found = result.warnings.filter((w) => w.code === STALE_DEPENDENCY_CODE);
     expect(found.length).toBe(1);
     expect(found[0]!.target).toBe("alpha");
@@ -435,15 +439,19 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     seedPreference("alpha", "2026-01-01T00:00:00Z");
     seedPreference("beta", "2026-01-01T00:00:00Z", ["pref-alpha"]);
 
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     expect(result.warnings.filter((w) => w.code === STALE_DEPENDENCY_CODE)).toEqual([]);
     expect((result.uncertain ?? []).filter((u) => u.code === STALE_DEPENDENCY_CODE)).toEqual([]);
   });
@@ -453,15 +461,19 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     seedReceipt(new Date(NOW.getTime() - 86_400_000).toISOString(), ["pref-alpha"]);
     retire("alpha", NOW.toISOString());
 
-    const found = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    }).warnings.filter((w) => w.code === STALE_DEPENDENCY_CODE);
+    const found = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    ).warnings.filter((w) => w.code === STALE_DEPENDENCY_CODE);
     expect(found.length).toBe(1);
     expect(found[0]!.target).toBe("alpha");
     expect(found[0]!.message).toContain("1 consumer(s) written before that still rest on it");
@@ -477,15 +489,19 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     // store exists and cannot be listed, on every host and every uid.
     writeFileSync(join(brainDirs(vault).log, "continuity"), "not a directory\n", "utf8");
 
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     const others = result.warnings.filter((w) => w.code !== STALE_DEPENDENCY_CODE);
     expect(others.length).toBeGreaterThan(0);
     const uncertain = result.uncertain ?? [];

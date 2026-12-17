@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -97,6 +98,7 @@ function installedRuntimeOpts() {
     home,
     cwd: tmp,
     env: {},
+    configPath: defaultConfigPath(),
   };
 }
 
@@ -162,6 +164,7 @@ describe("probeLlmKey", () => {
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("skipped");
     expect(v.detail.toLowerCase()).toContain("disabled");
@@ -174,6 +177,7 @@ describe("probeLlmKey", () => {
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("skipped");
     expect(v.detail.toLowerCase()).toContain("no api key");
@@ -192,6 +196,7 @@ describe("probeLlmKey", () => {
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("pass");
   });
@@ -208,6 +213,7 @@ describe("probeLlmKey", () => {
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("fail");
     expect(v.detail.toLowerCase()).toContain("key");
@@ -222,6 +228,7 @@ describe("probeEmbeddingProvider", () => {
       protectToOwner: restrictToOwner,
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("skipped");
   });
@@ -233,6 +240,7 @@ describe("probeEmbeddingProvider", () => {
       protectToOwner: restrictToOwner,
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("pass");
     expect(v.detail).toContain("local");
@@ -273,6 +281,7 @@ describe("probeRuntimeAdapterWiring", () => {
       protectToOwner: restrictToOwner,
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe("pass");
     expect(v.detail).toMatch(/adapter/);
@@ -287,6 +296,7 @@ describe("probeRuntimeAdapterWiring", () => {
       protectToOwner: restrictToOwner,
       vault: tmp,
       config: configPath,
+      configPath: defaultConfigPath(),
     });
     expect(v.detail).toContain("no disk state read");
     expect(v.detail).toContain(READINESS_PROBE.installedRuntimes);
@@ -394,6 +404,7 @@ describe("runReadinessProbes", () => {
       config: configPath,
       home,
       cwd: tmp,
+      configPath: defaultConfigPath(),
     });
     expect(report.probes.length).toBe(Object.keys(READINESS_PROBE).length);
     const names = report.probes.map((p) => p.name);
@@ -424,6 +435,7 @@ describe("runReadinessProbes", () => {
         protectToOwner: restrictToOwner,
         vault: tmp,
         config: configPath,
+        configPath: defaultConfigPath(),
       },
       [muteProbe],
     );
@@ -442,6 +454,7 @@ describe("runReadinessProbes", () => {
         protectToOwner: restrictToOwner,
         vault: tmp,
         config: configPath,
+        configPath: defaultConfigPath(),
       },
       [unknownProbe],
     );
@@ -468,6 +481,7 @@ describe("runReadinessProbes", () => {
         vault: tmp,
         config: configPath,
         perCheckTimeoutMs: 5,
+        configPath: defaultConfigPath(),
       },
       [slowProbe],
     );
@@ -501,6 +515,7 @@ describe("runReadinessProbes", () => {
         vault: tmp,
         config: configPath,
         perCheckTimeoutMs: 5,
+        configPath: defaultConfigPath(),
       },
       [slowProbe, brokenProbe],
     );
@@ -529,6 +544,7 @@ describe("runReadinessProbes", () => {
         protectToOwner: restrictToOwner,
         vault: tmp,
         config: configPath,
+        configPath: defaultConfigPath(),
       },
       [throwingProbe],
     );
@@ -666,6 +682,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands({
       ...installedRuntimeOpts(),
       env: { PATH: [dirname(first), dirname(second)].join(delimiter) },
+      configPath: defaultConfigPath(),
     });
     expect(v.status).toBe(READINESS_STATUS.skipped);
     expect(v.detail).toContain("path_providers");
@@ -679,7 +696,11 @@ describe("probeRegisteredCommands", () => {
     const cursorConfig = join(home, ".cursor", "mcp.json");
     clientConfig(cursorConfig, "o2b");
     writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
-    const v = await probeRegisteredCommands({ ...installedRuntimeOpts(), env: noPathEnv });
+    const v = await probeRegisteredCommands({
+      ...installedRuntimeOpts(),
+      env: noPathEnv,
+      configPath: defaultConfigPath(),
+    });
     expect(v.status).toBe(READINESS_STATUS.unknown);
     expect(v.status).not.toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("spawn PATH");
@@ -939,7 +960,11 @@ describe("probeRegisteredCommands", () => {
       "gemini-cli": manifestEntry("gemini-cli", okConfig),
       aider: manifestEntry("aider", aiderConf, "managed-block"),
     });
-    const v = await probeRegisteredCommands({ ...installedRuntimeOpts(), env: noPathEnv });
+    const v = await probeRegisteredCommands({
+      ...installedRuntimeOpts(),
+      env: noPathEnv,
+      configPath: defaultConfigPath(),
+    });
     expect(v.status).toBe(READINESS_STATUS.fail);
     for (const target of ["cursor", "kiro", "gemini-cli", "aider"]) {
       expect(v.detail).toContain(target);
@@ -967,6 +992,7 @@ describe("probeRegisteredCommands", () => {
       vault: tmp,
       config: configPath,
       home,
+      configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.registeredCommands);
     expect(probe).toBeDefined();
@@ -1164,6 +1190,7 @@ describe("probeWritebackContract", () => {
       config: configPath,
       home,
       cwd: tmp,
+      configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.writebackContract);
     expect(probe!.status).toBe(READINESS_STATUS.fail);
@@ -1230,6 +1257,7 @@ describe("probeWritebackContract", () => {
       config: configPath,
       home,
       cwd: tmp,
+      configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.writebackContract);
     expect(probe).toBeDefined();
@@ -1247,7 +1275,11 @@ describe("probeClientVersions", () => {
   function versionsOpts(
     runner: (argv: ReadonlyArray<string>) => Promise<{ exitCode: number; stdout: string }>,
   ) {
-    return { ...installedRuntimeOpts(), clientVersionRunner: runner };
+    return {
+      ...installedRuntimeOpts(),
+      clientVersionRunner: runner,
+      configPath: defaultConfigPath(),
+    };
   }
 
   function codexManifest(): void {
@@ -1343,7 +1375,11 @@ describe("probeClientVersions", () => {
     writeConfig("");
     codexManifest();
     const small = await runReadinessProbes(
-      { ...versionsOpts(() => new Promise(() => {})), perCheckTimeoutMs: 50 },
+      {
+        ...versionsOpts(() => new Promise(() => {})),
+        perCheckTimeoutMs: 50,
+        configPath: defaultConfigPath(),
+      },
       [{ name: READINESS_PROBE.clientVersions, fn: probeClientVersions }],
     );
     expect(small.failed).toBe(0);
@@ -1492,6 +1528,7 @@ describe("probeClientVersions", () => {
             ),
         ),
         perCheckTimeoutMs: 500,
+        configPath: defaultConfigPath(),
       },
       [{ name: READINESS_PROBE.clientVersions, fn: probeClientVersions }],
     );
@@ -1582,7 +1619,11 @@ describe("probeClientVersions", () => {
     writeConfig("");
     codexManifest();
     const report = await runReadinessProbes(
-      { ...versionsOpts(async () => ({ exitCode: 1, stdout: "" })), perCheckTimeoutMs: 2_000 },
+      {
+        ...versionsOpts(async () => ({ exitCode: 1, stdout: "" })),
+        perCheckTimeoutMs: 2_000,
+        configPath: defaultConfigPath(),
+      },
       [
         { name: READINESS_PROBE.clientVersions, fn: probeClientVersions },
         {

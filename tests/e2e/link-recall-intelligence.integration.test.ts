@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Link & Recall Intelligence Suite - end-to-end composition over one
  * vault: a wikilink to a frontmatter alias materializes at index time
@@ -115,7 +116,7 @@ test("the suite composes end to end on one vault", async () => {
       payload: { proposals: report.proposals.length },
     });
 
-    const accepted = acceptBridge(vault, pair!.source, pair!.target);
+    const accepted = acceptBridge(vault, defaultConfigPath(), pair!.source, pair!.target);
     expect(accepted.changed).toBe(true);
 
     // -- 4. Communities: the 4-clique materializes a cluster note --------

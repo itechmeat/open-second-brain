@@ -240,7 +240,7 @@ function modelVerdict(
  * unreadable file is no config (the use stays off).
  */
 export function askVerdictConfig(
-  configPath: string | undefined,
+  configPath: string,
   vault: string | null,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
@@ -248,21 +248,24 @@ export function askVerdictConfig(
 ): ResolvedDecisionModelConfig | null {
   try {
     const discovered = discoverConfig(configPath);
-    return resolveDecisionModelConfig({
-      config: discovered.data,
-      vault,
-      protectToOwner,
-      platformDirsEnv,
-      // A `$secret:NAME` key value resolves through the vault's custody
-      // store; a plain key is unchanged.
-      secretsVault: vault,
-      // An explicit config reads the thresholds store beside it, as the
-      // CLI does; with none the resolution finds the default one.
-      ...(configPath !== undefined
-        ? { thresholdsPath: decisionThresholdsPath(discovered.path) }
-        : {}),
-      ...(env !== undefined ? { env: env as NodeJS.ProcessEnv } : {}),
-    });
+    return resolveDecisionModelConfig(
+      {
+        config: discovered.data,
+        vault,
+        protectToOwner,
+        platformDirsEnv,
+        // A `$secret:NAME` key value resolves through the vault's custody
+        // store; a plain key is unchanged.
+        secretsVault: vault,
+        // An explicit config reads the thresholds store beside it, as the
+        // CLI does; with none the resolution finds the default one.
+        ...(configPath !== undefined
+          ? { thresholdsPath: decisionThresholdsPath(discovered.path) }
+          : {}),
+        ...(env !== undefined ? { env: env as NodeJS.ProcessEnv } : {}),
+      },
+      configPath,
+    );
   } catch {
     return null;
   }

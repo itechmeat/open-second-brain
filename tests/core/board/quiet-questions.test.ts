@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * How many quiet questions a reader is shown, and how often (task-board,
  * lead ruling on the report of WP12, item 3; design D10.1, D10.2, L4.3):
@@ -97,12 +98,20 @@ const identityOf = (line: string): string => /\b(c-[0-9a-z]+)\b/u.exec(line)?.[1
 describe("how many quiet questions are named (lead ruling on the report of WP12, item 3a)", () => {
   test("twelve quiet cards: the full digest and the morning brief list ten, the longest quiet first, then one line with the two left and the command that shows them", () => {
     const { d, longestFirst } = twelveQuiet("o2b-quiet-ten-");
-    const digest = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
-    const brief = buildMorningBrief(d.e.vault, {
-      now: new Date(),
-      topK: 10,
-      includePrivateBoard: true,
-    }).text;
+    const digest = renderDigest(
+      d.e.vault,
+      { storePagesIn, format: "markdown" },
+      defaultConfigPath(),
+    ).content;
+    const brief = buildMorningBrief(
+      d.e.vault,
+      {
+        now: new Date(),
+        topK: 10,
+        includePrivateBoard: true,
+      },
+      defaultConfigPath(),
+    ).text;
     for (const text of [digest, brief]) {
       const lines = sectionLines(text);
       expect(lines.length).toBe(11);
@@ -141,7 +150,7 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     for (const id of ids) expect(notice).toContain(`o2b brain board ack ${id}`);
     expect(notice).not.toContain(" more: ");
     const section = sectionLines(
-      renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content,
+      renderDigest(d.e.vault, { storePagesIn, format: "markdown" }, defaultConfigPath()).content,
     );
     expect(section.map(identityOf).toSorted()).toEqual(ids.toSorted());
   });
@@ -324,12 +333,20 @@ describe("the command the count line names (lead ruling on the report of WP12, i
         nowMs: onDay(31).getTime(),
         owned: true,
       });
-      const digest = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
-      const brief = buildMorningBrief(d.e.vault, {
-        now: new Date(),
-        topK: 10,
-        includePrivateBoard: true,
-      }).text;
+      const digest = renderDigest(
+        d.e.vault,
+        { storePagesIn, format: "markdown" },
+        defaultConfigPath(),
+      ).content;
+      const brief = buildMorningBrief(
+        d.e.vault,
+        {
+          now: new Date(),
+          topK: 10,
+          includePrivateBoard: true,
+        },
+        defaultConfigPath(),
+      ).text;
       const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
       const commandOf = (text: string): string => {
         const line = text.split("\n").find((l) => / more: /u.test(l)) ?? "";

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_doctor` caps its removed-tool warnings and counts the states
  * behind its stale-dependency note at the caller's reach.
@@ -119,7 +120,7 @@ function consumer(vault: string, slug: string, principle: string, reserved: bool
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
   appendFileSync(path, `\nSee [[${CLOSED_STATE}]].\n`);

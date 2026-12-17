@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A write decision taken from the narrowed view (prove-trigger-scan): a
  * `brain_trigger scan` below local reach whose finding a private open
@@ -78,7 +79,7 @@ function seed(e: LaneEnv): string {
       violated_count: 0,
       last_evidence_at: "2020-01-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
   const { created } = createTriggers(
     e.vault,

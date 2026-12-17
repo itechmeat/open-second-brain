@@ -301,15 +301,19 @@ describe("no embedding model to compare against is uncertain, never healthy", ()
 
 describe("the check runs from runDoctor itself", () => {
   test("a semantic-enabled vault with no index reports its unrecorded census", () => {
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-      configPath,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+        configPath,
+      },
+      defaultConfigPath(),
+    );
     expect((result.uncertain ?? []).some((e) => e.code === EMBEDDINGS_CENSUS_UNRECORDED_CODE)).toBe(
       true,
     );

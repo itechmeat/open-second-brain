@@ -174,6 +174,7 @@ describe("dead-letters list", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     v2Letter(items, ["items[0]:release-notes-style", "items[1]:module-names"]);
     const r = await run([]);
@@ -260,6 +261,7 @@ describe("dead-letters list", () => {
           now: NOW,
           platformDirsEnv: processDirsEnv(),
         },
+        defaultConfigPath(),
       ),
     ).toThrow(/failed to write extracted signal/);
     expect(listDeadLetters(vault)).toHaveLength(1);
@@ -302,6 +304,7 @@ describe("dead-letters list", () => {
           now: NOW,
           platformDirsEnv: processDirsEnv(),
         },
+        defaultConfigPath(),
       ),
     ).toThrow(/failed to write extracted signal/);
     const letter = listDeadLetters(vault)[0]!;
@@ -480,6 +483,7 @@ describe("dead-letters recover", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
@@ -554,6 +558,7 @@ describe("dead-letters recover", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
@@ -713,6 +718,7 @@ describe("dead-letters recover", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [item({ topic: "release-theme", principle: "Name the release theme in the heading." })],

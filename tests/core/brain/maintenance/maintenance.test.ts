@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Quiet-window, lease-guarded maintenance lane (t_166d1226): a heavy
  * pass runs only inside the configured local-time window, only when
@@ -207,14 +208,18 @@ describe("the host-pressure gate", () => {
 describe("runMaintenance", () => {
   test("runs registered tasks stale-first under the lease and journals everything", async () => {
     const order: string[] = [];
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [
-        { name: "dream", run: async () => void order.push("dream") },
-        { name: "reindex", run: async () => void order.push("reindex") },
-      ],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [
+          { name: "dream", run: async () => void order.push("dream") },
+          { name: "reindex", run: async () => void order.push("reindex") },
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe("run");
     expect(result.tasks.map((t) => t.name)).toEqual(["dream", "reindex"]);
     expect(result.tasks.every((t) => t.ok)).toBe(true);
@@ -226,36 +231,44 @@ describe("runMaintenance", () => {
 
     // Second run: dream succeeded later than nothing - both ran, so
     // stale-first keeps prior order; make reindex stale by failing it.
-    const failing = await runMaintenance(vault, {
-      now: new Date(NOW.getTime() + 120_000),
-      holder: "worker-a",
-      tasks: [
-        {
-          name: "reindex",
-          run: async () => {
-            throw new Error("disk full");
+    const failing = await runMaintenance(
+      vault,
+      {
+        now: new Date(NOW.getTime() + 120_000),
+        holder: "worker-a",
+        tasks: [
+          {
+            name: "reindex",
+            run: async () => {
+              throw new Error("disk full");
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(failing.tasks[0]!.ok).toBe(false);
     expect(listJournal(vault).some((e) => e.task === "reindex" && e.ok === false)).toBe(true);
   });
 
   test("a safeguard deadline marks the row timed_out; the lane still runs the rest", async () => {
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [
-        {
-          name: LANE_TASK.dream,
-          run: async () => {
-            throw new SafeguardTimeoutError(LANE_TASK.dream, 120_000);
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [
+          {
+            name: LANE_TASK.dream,
+            run: async () => {
+              throw new SafeguardTimeoutError(LANE_TASK.dream, 120_000);
+            },
           },
-        },
-        { name: LANE_TASK.clusters, run: async () => {} },
-      ],
-    });
+          { name: LANE_TASK.clusters, run: async () => {} },
+        ],
+      },
+      defaultConfigPath(),
+    );
     const dream = result.tasks.find((t) => t.name === LANE_TASK.dream);
     expect(dream?.ok).toBe(false);
     expect(dream?.timed_out).toBe(true);
@@ -272,11 +285,15 @@ describe("runMaintenance", () => {
       estimatedUsd: 0.0076,
       forced: false,
     };
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: LANE_TASK.reindex, run: async () => receipt }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: LANE_TASK.reindex, run: async () => receipt }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.tasks[0]?.ok).toBe(true);
     expect(result.tasks[0]?.receipt).toEqual(receipt);
 
@@ -286,11 +303,15 @@ describe("runMaintenance", () => {
   });
 
   test("a task that returns nothing records no receipt", async () => {
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [{ name: LANE_TASK.dream, run: async () => {} }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [{ name: LANE_TASK.dream, run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.tasks[0]?.receipt).toBeUndefined();
     const rows = listJournal(vault).filter((e) => e.task === LANE_TASK.dream);
     expect(rows.length).toBeGreaterThan(0);
@@ -299,23 +320,31 @@ describe("runMaintenance", () => {
 
   test("gate refusals are journaled; --force bypasses window but never the lease", async () => {
     const window = { startHour: 10, endHour: 12, tz: "UTC" as const };
-    const skipped = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      window,
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const skipped = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        window,
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(skipped.verdict).toBe("skipped:window");
     expect(listJournal(vault).some((e) => e.verdict === "skipped:window")).toBe(true);
 
     acquireLease(vault, { holder: "other-worker", ttlMs: 600_000, now: NOW });
-    const forced = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      window,
-      force: true,
-      tasks: [{ name: "dream", run: async () => {} }],
-    });
+    const forced = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        window,
+        force: true,
+        tasks: [{ name: "dream", run: async () => {} }],
+      },
+      defaultConfigPath(),
+    );
     expect(forced.verdict).toBe("skipped:lease");
   });
 
@@ -332,24 +361,28 @@ describe("the host-pressure gate through the lane", () => {
 
   test("a loaded host skips with its own verdict and journals the reading", async () => {
     configurePressureGate(70);
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      readPressure: () => ({
-        state: HOST_PRESSURE.measured,
-        percent: 180,
-        load_average_1m: 7.2,
-        cpu_count: 4,
-      }),
-      tasks: [
-        {
-          name: "dream",
-          run: async () => {
-            throw new Error("the gate should have refused before this ran");
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        readPressure: () => ({
+          state: HOST_PRESSURE.measured,
+          percent: 180,
+          load_average_1m: 7.2,
+          cpu_count: 4,
+        }),
+        tasks: [
+          {
+            name: "dream",
+            run: async () => {
+              throw new Error("the gate should have refused before this ran");
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.skippedPressure);
     expect(result.tasks).toEqual([]);
     const row = listJournal(vault).find((e) => e.verdict === MAINTENANCE_VERDICT.skippedPressure);
@@ -359,15 +392,19 @@ describe("the host-pressure gate through the lane", () => {
   test("an unmeasurable host journals a SECOND kind of line and still runs", async () => {
     configurePressureGate(1);
     const ran: string[] = [];
-    const result = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      readPressure: () => ({
-        state: HOST_PRESSURE.unmeasurable,
-        reason: HOST_PRESSURE_UNMEASURABLE_REASON.platformBlind,
-      }),
-      tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
-    });
+    const result = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        readPressure: () => ({
+          state: HOST_PRESSURE.unmeasurable,
+          reason: HOST_PRESSURE_UNMEASURABLE_REASON.platformBlind,
+        }),
+        tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe(MAINTENANCE_VERDICT.run);
     expect(ran).toEqual(["dream"]);
 
@@ -390,19 +427,23 @@ describe("the consecutive-failure streak", () => {
 
   /** Run the lane once with the streak-tracked task failing or succeeding. */
   function laneRun(succeeds: boolean, force = false) {
-    return runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      ...(force ? { force: true } : {}),
-      tasks: [
-        {
-          name: TASK,
-          run: async () => {
-            if (!succeeds) throw new Error("disk full");
+    return runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        ...(force ? { force: true } : {}),
+        tasks: [
+          {
+            name: TASK,
+            run: async () => {
+              if (!succeeds) throw new Error("disk full");
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
   }
 
   test("the streak counts journaled failures back to the newest success", async () => {
@@ -412,18 +453,22 @@ describe("the consecutive-failure streak", () => {
     await laneRun(false);
     expect(consecutiveTaskFailures(vault, TASK)).toBe(2);
     // A different task's failures are not this task's streak.
-    await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [
-        {
-          name: "dream",
-          run: async () => {
-            throw new Error("unrelated");
+    await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [
+          {
+            name: "dream",
+            run: async () => {
+              throw new Error("unrelated");
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(consecutiveTaskFailures(vault, TASK)).toBe(2);
   });
 
@@ -451,19 +496,23 @@ describe("the consecutive-failure streak", () => {
   test("journaled timeouts are reported but never refuse the task", async () => {
     let ran = 0;
     const timingOut = () =>
-      runMaintenance(vault, {
-        now: NOW,
-        holder: "worker-a",
-        tasks: [
-          {
-            name: TASK,
-            run: async () => {
-              ran += 1;
-              throw new SafeguardTimeoutError(TASK, 600_000);
+      runMaintenance(
+        vault,
+        {
+          now: NOW,
+          holder: "worker-a",
+          tasks: [
+            {
+              name: TASK,
+              run: async () => {
+                ran += 1;
+                throw new SafeguardTimeoutError(TASK, 600_000);
+              },
             },
-          },
-        ],
-      });
+          ],
+        },
+        defaultConfigPath(),
+      );
     for (let i = 0; i < MAINTENANCE_FAILURE_STREAK_LIMIT_DEFAULT; i++) {
       // eslint-disable-next-line no-await-in-loop
       const run = await timingOut();
@@ -481,18 +530,22 @@ describe("the consecutive-failure streak", () => {
 
   test("a timeout between failures neither counts nor resets the streak", async () => {
     await laneRun(false);
-    await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      tasks: [
-        {
-          name: TASK,
-          run: async () => {
-            throw new SafeguardTimeoutError(TASK, 600_000);
+    await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        tasks: [
+          {
+            name: TASK,
+            run: async () => {
+              throw new SafeguardTimeoutError(TASK, 600_000);
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     await laneRun(false);
     expect(consecutiveTaskFailures(vault, TASK)).toBe(2);
   });
@@ -550,30 +603,38 @@ describe("the consecutive-failure streak", () => {
       streak: MAINTENANCE_FAILURE_STREAK_LIMIT_DEFAULT,
     });
 
-    const retried = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      retryTasks: [TASK],
-      tasks,
-    });
+    const retried = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        retryTasks: [TASK],
+        tasks,
+      },
+      defaultConfigPath(),
+    );
     expect(retried.tasks.find((t) => t.name === TASK)?.ok).toBe(true);
     expect(retried.tasks.find((t) => t.name === "dream")?.refused).toBe(true);
 
     // A retry is not a force: the window gate still closes on the same run.
-    const gated = await runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      retryTasks: [TASK],
-      window: { startHour: 10, endHour: 12, tz: "UTC" },
-      tasks: [
-        {
-          name: TASK,
-          run: async () => {
-            throw new Error("the window gate should have refused before this ran");
+    const gated = await runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        retryTasks: [TASK],
+        window: { startHour: 10, endHour: 12, tz: "UTC" },
+        tasks: [
+          {
+            name: TASK,
+            run: async () => {
+              throw new Error("the window gate should have refused before this ran");
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(gated.verdict).toBe(MAINTENANCE_VERDICT.skippedWindow);
     expect(gated.tasks).toEqual([]);
   });
@@ -620,12 +681,16 @@ describe("custom task identities and the custom timeout streak rule", () => {
   ) {
     const custom = { name: CUSTOM, run };
     const dreamTask = { name: LANE_TASK.dream, run: async () => void 0 };
-    return runMaintenance(vault, {
-      now: NOW,
-      holder: "worker-a",
-      ...(extra.retryTasks !== undefined ? { retryTasks: extra.retryTasks } : {}),
-      tasks: extra.dreamFirst === true ? [dreamTask, custom] : [custom, dreamTask],
-    });
+    return runMaintenance(
+      vault,
+      {
+        now: NOW,
+        holder: "worker-a",
+        ...(extra.retryTasks !== undefined ? { retryTasks: extra.retryTasks } : {}),
+        tasks: extra.dreamFirst === true ? [dreamTask, custom] : [custom, dreamTask],
+      },
+      defaultConfigPath(),
+    );
   }
 
   test("a failing custom task is refused by name at the limit while the built-ins still run", async () => {
@@ -657,18 +722,22 @@ describe("custom task identities and the custom timeout streak rule", () => {
   test("a built-in task timing out as often is still not refused", async () => {
     for (let i = 0; i <= MAINTENANCE_FAILURE_STREAK_LIMIT_DEFAULT; i++) {
       // eslint-disable-next-line no-await-in-loop
-      const run = await runMaintenance(vault, {
-        now: NOW,
-        holder: "worker-a",
-        tasks: [
-          {
-            name: LANE_TASK.reindex,
-            run: async () => {
-              throw new SafeguardTimeoutError(LANE_TASK.reindex, 1000);
+      const run = await runMaintenance(
+        vault,
+        {
+          now: NOW,
+          holder: "worker-a",
+          tasks: [
+            {
+              name: LANE_TASK.reindex,
+              run: async () => {
+                throw new SafeguardTimeoutError(LANE_TASK.reindex, 1000);
+              },
             },
-          },
-        ],
-      });
+          ],
+        },
+        defaultConfigPath(),
+      );
       expect(run.tasks[0]!.refused).toBeUndefined();
     }
     expect(consecutiveTaskFailures(vault, LANE_TASK.reindex)).toBe(0);

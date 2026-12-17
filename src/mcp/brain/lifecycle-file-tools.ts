@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Note lifecycle MCP tool: `brain_note_lifecycle` (B2, t_9571a47f).
  *
@@ -216,6 +217,7 @@ async function toolBrainNoteLifecycle(
         );
       }
       const res = await folderLifecycle(ctx.vault, {
+        configPath: ctx.configPath ?? defaultConfigPath(),
         refresh: NOTE_REFRESH_OPERATIONS,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -238,6 +240,7 @@ async function toolBrainNoteLifecycle(
     const res = await noteLifecycle(
       ctx.vault,
       {
+        configPath: ctx.configPath ?? defaultConfigPath(),
         refresh: NOTE_REFRESH_OPERATIONS,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -257,7 +260,14 @@ async function toolBrainNoteLifecycle(
         // path, like every other search-resolving call in this file.
         ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),
       },
-      { snapshotGate: withDestructiveSnapshot, traceNoteDerivations },
+      {
+        snapshotGate: (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: ctx.configPath ?? defaultConfigPath(),
+          }),
+        traceNoteDerivations,
+      },
     );
     return renderResult(res);
   } catch (err) {
@@ -412,13 +422,17 @@ async function toolBrainScaffoldStub(
     // every dangling target across pages and `next_cursor` continues
     // the walk (null when exhausted).
     const readable = readableAtContextReachOrUndefined(ctx);
-    const scan = await listDanglingTargets(ctx.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      limit: Number.MAX_SAFE_INTEGER,
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
-      ...(readable !== undefined ? { readable } : {}),
-    });
+    const scan = await listDanglingTargets(
+      ctx.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        limit: Number.MAX_SAFE_INTEGER,
+        ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+        ...(readable !== undefined ? { readable } : {}),
+      },
+      defaultConfigPath(),
+    );
     // The schema admits `limit: 0` and the pre-cursor surface answered it
     // with an empty list, so a schema-valid zero keeps that meaning: an
     // empty page with the walk already exhausted. `pageSlice` only takes
@@ -466,7 +480,7 @@ async function toolBrainScaffoldStub(
       sources: coerceStringArray(args, "sources"),
       ...(ifExists !== undefined ? { ifExists: ifExists as CreateNoteIfExists } : {}),
       ...(apply !== undefined ? { apply } : {}),
-      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath ?? defaultConfigPath(),
     });
     return {
       action,

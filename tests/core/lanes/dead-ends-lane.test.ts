@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dead-ends as a record lane (task 2.10 WP6), in every mode: an
  * unswitched machine writes the pages, a store-only machine and a machine
@@ -70,7 +71,7 @@ describe("dead-ends reach the lessons digest", () => {
       agent: "@t",
       now: NOW,
     });
-    const rendered = renderLessonsForReader(null, {});
+    const rendered = renderLessonsForReader(null, {}, defaultConfigPath());
     expect(rendered.body).toContain("Global cache");
   });
 });

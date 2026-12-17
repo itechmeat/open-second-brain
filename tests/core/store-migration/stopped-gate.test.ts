@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The gate a stopped run leaves on a vault, as the automatic migration
  * judges and opens it: only a migration run's gate is the automatic
@@ -163,14 +164,17 @@ describe("whose gate a stopped attempt left", () => {
     // Opted out: nothing starts, the rollback's gate stays as it is.
     process.env[AUTO_ENV] = "false";
     expect(plan()).toBe(AUTO_MIGRATION_SPAWN.disabled);
-    expect(runAutoStoreMigration(bench.vault, { settleMs: 0 }).outcome).toBe(
-      AUTO_MIGRATION_OUTCOME.disabled,
-    );
+    expect(
+      runAutoStoreMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).outcome,
+    ).toBe(AUTO_MIGRATION_OUTCOME.disabled);
     expect(readMigrationGate()?.run_id).toBe(rollbackRun);
 
     // On: the attempt refuses and names the rollback's own command.
     process.env[AUTO_ENV] = "true";
-    const run = runAutoStoreMigration(bench.vault, { settleMs: 0 });
+    const run = runAutoStoreMigration(bench.vault, {
+      settleMs: 0,
+      configPath: defaultConfigPath(),
+    });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.refused);
     expect(run.manualCommand).toBe(AUTO_MIGRATION_ROLLBACK_COMMAND);
     expect(readMigrationGate()?.run_id).toBe(rollbackRun);
@@ -186,7 +190,7 @@ describe("a stopped run's gate the attempt could not open", () => {
     const release = holdGateLock();
     let run;
     try {
-      run = runAutoStoreMigration(bench.vault, { settleMs: 0 });
+      run = runAutoStoreMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() });
     } finally {
       release();
     }
@@ -197,7 +201,7 @@ describe("a stopped run's gate the attempt could not open", () => {
 
     process.env[AUTO_ENV] = "false";
     expect(plan()).toBe("start");
-    runAutoStoreMigration(bench.vault, { settleMs: 0 });
+    runAutoStoreMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() });
     expect(readMigrationGate()).toBeNull();
     expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(false);
     expect(plan()).toBe(AUTO_MIGRATION_SPAWN.disabled);
@@ -226,7 +230,7 @@ describe("a stopped run's gate the attempt could not open", () => {
     const release = holdGateLock();
     let thrown: unknown = null;
     try {
-      runMigration(bench.vault, { resume: true, settleMs: 0 });
+      runMigration(bench.vault, { resume: true, settleMs: 0, configPath: defaultConfigPath() });
     } catch (err) {
       thrown = err;
     } finally {
@@ -241,13 +245,16 @@ describe("a stopped run's gate the attempt could not open", () => {
 /** The store migration's failure line, as a session start shows it. */
 function failureNotice(): string {
   return (
-    collectRuntimeNotices(bench.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: bench.env["OPEN_SECOND_BRAIN_CONFIG"]!,
-      env: {},
-      oneTime: false,
-    }).find((n) => n.code === "store_migration_failed")?.message ?? ""
+    collectRuntimeNotices(
+      bench.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+        oneTime: false,
+      },
+      bench.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+    ).find((n) => n.code === "store_migration_failed")?.message ?? ""
   );
 }
 
@@ -333,9 +340,9 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
     plantDeadGate(RUN);
     emptyPayload();
     expect(plan()).toBe("start");
-    expect(runAutoStoreMigration(bench.vault, { settleMs: 0 }).outcome).toBe(
-      AUTO_MIGRATION_OUTCOME.notNeeded,
-    );
+    expect(
+      runAutoStoreMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).outcome,
+    ).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
     expect(readMigrationGate()).toBeNull();
     expect(plan()).toBe(AUTO_MIGRATION_SPAWN.notAvailable);
   });
@@ -351,7 +358,11 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
         now: new Date(),
       });
       expect([auto, plan()]).toEqual([auto, "start"]);
-      runAutoStoreMigration(bench.vault, { settleMs: 0, lockToken: AUTO_MIGRATION_SELF_CLAIM });
+      runAutoStoreMigration(bench.vault, {
+        settleMs: 0,
+        lockToken: AUTO_MIGRATION_SELF_CLAIM,
+        configPath: defaultConfigPath(),
+      });
       expect([auto, readMigrationGate()]).toEqual([auto, null]);
       // Its cooldown still stands: nothing more starts.
       expect([auto, plan()]).toEqual([
@@ -368,7 +379,11 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
     plantAgedReusedGate("migrate-20261118T100000000Z");
     // The start sees a live pid past the ceiling: only the worker's identity check tells.
     expect(plan()).toBe("start");
-    runAutoStoreMigration(bench.vault, { settleMs: 0, lockToken: AUTO_MIGRATION_SELF_CLAIM });
+    runAutoStoreMigration(bench.vault, {
+      settleMs: 0,
+      lockToken: AUTO_MIGRATION_SELF_CLAIM,
+      configPath: defaultConfigPath(),
+    });
     expect(readMigrationGate()).toBeNull();
     expect(plan()).toBe(AUTO_MIGRATION_SPAWN.disabled);
   });
@@ -379,7 +394,10 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
     const dir = migrationDir(bench.store());
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "state.json"), "{ not json");
-    const run = runAutoStoreMigration(bench.vault, { settleMs: 0 });
+    const run = runAutoStoreMigration(bench.vault, {
+      settleMs: 0,
+      configPath: defaultConfigPath(),
+    });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
     expect(run.wait?.reason).toContain("run state cannot be read");
     expect(readMigrationGate()).toBeNull();
@@ -406,6 +424,7 @@ describe("a stopped run's gate, row by row of the gate decision", () => {
           releaseStoppedRunGate(bench.vault, RUN);
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.disabled);
     expect(switchedNow()).toBe(false);
@@ -426,7 +445,11 @@ describe("every surface restates the gate decision", () => {
 
   test("a dry run of an update an interrupted rollback holds back names the refusal and records nothing", () => {
     plantDeadGate(`rollback-${RUN}`);
-    const dry = updateStoreMigration(bench.vault, { skip: false, dryRun: true });
+    const dry = updateStoreMigration(bench.vault, {
+      skip: false,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(dry.outcome).toBe(UPDATE_STORE_MIGRATION.refused);
     expect(dry.manual_command).toBe(AUTO_MIGRATION_ROLLBACK_COMMAND);
     expect(readAutoMigrationFailure(bench.vault)).toBeNull();

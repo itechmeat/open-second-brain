@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `integrity` block (context-integrity-gates) - the three-mode delivery
  * and embedding-ABI gates plus the context-pack validity window.
@@ -236,8 +237,8 @@ describe("loadIntegrityConfigSafe distinguishes absent from unreadable", () => {
   });
 
   test("a never-initialized vault gets the documented defaults", () => {
-    expect(loadIntegrityConfigSafe(vault)).toEqual(BRAIN_INTEGRITY_DEFAULTS);
-    expect(brainConfigReadFailure(vault)).toBeNull();
+    expect(loadIntegrityConfigSafe(vault, defaultConfigPath())).toEqual(BRAIN_INTEGRITY_DEFAULTS);
+    expect(brainConfigReadFailure(vault, defaultConfigPath())).toBeNull();
   });
 
   test("an unrelated syntax error does NOT disable the isolation gate", () => {
@@ -246,7 +247,7 @@ describe("loadIntegrityConfigSafe distinguishes absent from unreadable", () => {
       "schema_version: 1\nintegrity:\n  owner_scope_delivery: fail\nnotes:\n  read_paths: 5\n",
       "utf8",
     );
-    const resolved = loadIntegrityConfigSafe(vault);
+    const resolved = loadIntegrityConfigSafe(vault, defaultConfigPath());
     expect(resolved.owner_scope_delivery).not.toBe(GATE_MODE.off);
     expect(resolved).toEqual(BRAIN_INTEGRITY_STRICT_FALLBACK);
   });
@@ -257,12 +258,14 @@ describe("loadIntegrityConfigSafe distinguishes absent from unreadable", () => {
       "schema_version: 1\nnotes: [ nope\n",
       "utf8",
     );
-    expect(loadIntegrityConfigSafe(vault).owner_scope_writes).toBe(GATE_MODE.fail);
+    expect(loadIntegrityConfigSafe(vault, defaultConfigPath()).owner_scope_writes).toBe(
+      GATE_MODE.fail,
+    );
   });
 
   test("an unreadable config is nameable rather than silent", () => {
     writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 9\n", "utf8");
-    const failure = brainConfigReadFailure(vault);
+    const failure = brainConfigReadFailure(vault, defaultConfigPath());
     expect(failure).not.toBeNull();
     expect(failure!.length).toBeGreaterThan(0);
   });
@@ -273,7 +276,9 @@ describe("loadIntegrityConfigSafe distinguishes absent from unreadable", () => {
       "schema_version: 1\nintegrity:\n  owner_scope_delivery: warn\n",
       "utf8",
     );
-    expect(loadIntegrityConfigSafe(vault).owner_scope_delivery).toBe(GATE_MODE.warn);
-    expect(brainConfigReadFailure(vault)).toBeNull();
+    expect(loadIntegrityConfigSafe(vault, defaultConfigPath()).owner_scope_delivery).toBe(
+      GATE_MODE.warn,
+    );
+    expect(brainConfigReadFailure(vault, defaultConfigPath())).toBeNull();
   });
 });

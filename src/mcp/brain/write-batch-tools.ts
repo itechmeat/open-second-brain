@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Brain general atomic batch write surface: `brain_write_batch`.
  *
@@ -264,7 +265,7 @@ async function toolBrainWriteBatch(
     platformDirsEnv: processDirsEnv(),
     readable: readableAtContextReach(ctx),
     origin: contextRecordOrigin(ctx),
-    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath ?? defaultConfigPath(),
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
   };
   let batch: WriteBatchResult;

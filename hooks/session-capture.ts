@@ -156,12 +156,16 @@ function handOff(payload: unknown): boolean {
  * back in event time).
  */
 const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
-  refreshAnticipatoryCache(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    ...request,
-    queued: true,
-  });
+  refreshAnticipatoryCache(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      ...request,
+      queued: true,
+    },
+    defaultConfigPath(),
+  );
 };
 
 function lockPath(vault: string): string {

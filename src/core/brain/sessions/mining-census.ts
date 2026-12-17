@@ -88,7 +88,8 @@ export interface SessionMiningCensus {
 }
 
 export interface BuildMiningCensusOptions {
-  /** Platform directories of the host, for the capture boundary's config read. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** Platform directories of the host, for the capture boundary's config read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Cooperative deadline, checked once per imported session. The census is
@@ -116,7 +117,11 @@ export function buildMiningCensus(
 ): SessionMiningCensus {
   const importedEntries = readSessionLedger(vault).entries;
   const miningEntries = readSessionMiningLedger(vault).entries;
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: opts.platformDirsEnv },
+    opts.configPath,
+  );
   const turns = opts.turns ?? buildSessionTurnIndex(vault);
 
   // One identity can sit under several absolute paths (the same basename

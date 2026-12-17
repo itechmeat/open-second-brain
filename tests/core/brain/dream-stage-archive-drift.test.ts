@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Staged dream bundles and the inbox archive (issue #195).
  *
@@ -60,12 +61,17 @@ function edgeSignal(): string {
 describe("staged bundle and the archive step", () => {
   test("a signal that crossed the window edge after staging is not drift", () => {
     const id = edgeSignal();
-    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
+    const bundle = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+      configPath: defaultConfigPath(),
+    });
     expect(bundle.plan.archived_signals).toBeUndefined();
 
     const validation = validateDreamBundle(vault, bundle.runId, {
       platformDirsEnv: processDirsEnv(),
       now: APPLIED_AT,
+      configPath: defaultConfigPath(),
     });
     expect(validation.drift).toEqual([]);
     expect(validation.valid).toBe(true);
@@ -73,6 +79,7 @@ describe("staged bundle and the archive step", () => {
     const outcome = applyDreamBundle(vault, bundle.runId, {
       platformDirsEnv: processDirsEnv(),
       now: APPLIED_AT,
+      configPath: defaultConfigPath(),
     });
     expect(outcome.applied).toBe(true);
     expect(existsSync(join(brainDirs(vault).archived, `${id}.md`))).toBe(true);
@@ -80,7 +87,11 @@ describe("staged bundle and the archive step", () => {
 
   test("a key only the staged plan carries is reported as drift", () => {
     edgeSignal();
-    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
+    const bundle = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+      configPath: defaultConfigPath(),
+    });
     const manifestPath = join(bundle.dir, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
     const plan = manifest["plan"] as Record<string, unknown>;
@@ -92,6 +103,7 @@ describe("staged bundle and the archive step", () => {
     const validation = validateDreamBundle(vault, bundle.runId, {
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
+      configPath: defaultConfigPath(),
     });
     expect(validation.valid).toBe(false);
     expect(validation.drift.some((d) => d.startsWith("stale_key:"))).toBe(true);

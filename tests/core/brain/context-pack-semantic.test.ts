@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Semantic query mode on the context-pack lane (Honest Embedding Spend,
  * task 12).
@@ -100,23 +101,31 @@ const RELEVANCE: ReadonlyMap<string, number> = new Map([
 describe("packContext semantic mode", () => {
   test("a zero-overlap paraphrase orders the closest belief first within its tier", () => {
     writeBeliefs();
-    const ranked = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "ranked",
-    });
+    const ranked = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "ranked",
+      },
+      defaultConfigPath(),
+    );
     expect(ranked.items[0]!.id).toBe("pref-deploy");
 
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: RELEVANCE,
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: RELEVANCE,
+      },
+      defaultConfigPath(),
+    );
     expect(report.items.map((i) => i.id)).toEqual([
       "pref-brevity",
       "pref-deploy",
@@ -138,14 +147,18 @@ describe("packContext semantic mode", () => {
       tier: "core",
       created_at: "2026-01-02T00:00:00Z",
     });
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: new Map([[rel("brevity"), -0.4]]),
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: new Map([[rel("brevity"), -0.4]]),
+      },
+      defaultConfigPath(),
+    );
     expect(report.items.map((i) => i.id)).toEqual(["pref-brevity", "pref-imports"]);
     expect(report.semantic).toEqual({ scored: 1, unembedded: ["pref-imports"] });
   });
@@ -166,14 +179,18 @@ describe("packContext semantic mode", () => {
       tier: "core",
       created_at: "2026-01-09T00:00:00Z",
     });
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: new Map([[rel("brevity"), 0.5]]),
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: new Map([[rel("brevity"), 0.5]]),
+      },
+      defaultConfigPath(),
+    );
     expect(report.items.map((i) => i.id)).toEqual(["pref-brevity", "pref-zeta", "pref-alpha"]);
     expect(report.semantic).toEqual({ scored: 1, unembedded: ["pref-alpha", "pref-zeta"] });
   });
@@ -181,40 +198,52 @@ describe("packContext semantic mode", () => {
   test("scored and unembedded are computed after the reach filter", () => {
     writeBeliefs();
     const withheld = join(vault, rel("brevity"));
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: RELEVANCE,
-      visible: (abs) => abs !== withheld,
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: RELEVANCE,
+        visible: (abs) => abs !== withheld,
+      },
+      defaultConfigPath(),
+    );
     expect(report.items.map((i) => i.id)).toEqual(["pref-deploy", "pref-imports", "pref-tabs"]);
     expect(report.semantic).toEqual({ scored: 2, unembedded: ["pref-imports"] });
 
-    const hiddenUnembedded = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: RELEVANCE,
-      visible: (abs) => abs !== join(vault, rel("imports")),
-    });
+    const hiddenUnembedded = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: RELEVANCE,
+        visible: (abs) => abs !== join(vault, rel("imports")),
+      },
+      defaultConfigPath(),
+    );
     expect(hiddenUnembedded.semantic).toEqual({ scored: 3, unembedded: [] });
   });
 
   test("a semantic call without a relevance map throws a named error", () => {
     writeBeliefs();
     expect(() =>
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 10_000,
-        query: PARAPHRASE,
-        queryMode: "semantic",
-      }),
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 10_000,
+          query: PARAPHRASE,
+          queryMode: "semantic",
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(ContextPackSemanticRelevanceMissingError);
   });
 
@@ -223,16 +252,20 @@ describe("packContext semantic mode", () => {
     const onlyBrevityVisible = join(vault, rel("brevity"));
     const refusal = (() => {
       try {
-        packContext(vault, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          maxTokens: 10_000,
-          query: PARAPHRASE,
-          queryMode: "semantic",
-          semanticRelevance: new Map([[rel("deploy"), 0.5]]),
-          visible: (abs) => abs === onlyBrevityVisible,
-          receipt: { trigger: "context_pack", host: "test" },
-        });
+        packContext(
+          vault,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            maxTokens: 10_000,
+            query: PARAPHRASE,
+            queryMode: "semantic",
+            semanticRelevance: new Map([[rel("deploy"), 0.5]]),
+            visible: (abs) => abs === onlyBrevityVisible,
+            receipt: { trigger: "context_pack", host: "test" },
+          },
+          defaultConfigPath(),
+        );
       } catch (e) {
         return e;
       }
@@ -247,27 +280,35 @@ describe("packContext semantic mode", () => {
     expect(listContextReceipts(vault, {})).toEqual([]);
 
     // Control: the same call with the scored page in reach does write one.
-    packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: new Map([[rel("deploy"), 0.5]]),
-      receipt: { trigger: "context_pack", host: "test" },
-    });
+    packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: new Map([[rel("deploy"), 0.5]]),
+        receipt: { trigger: "context_pack", host: "test" },
+      },
+      defaultConfigPath(),
+    );
     expect(listContextReceipts(vault, {}).length).toBe(1);
   });
 
   test("an empty candidate set is an empty pack, not a refusal", () => {
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PARAPHRASE,
-      queryMode: "semantic",
-      semanticRelevance: new Map(),
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PARAPHRASE,
+        queryMode: "semantic",
+        semanticRelevance: new Map(),
+      },
+      defaultConfigPath(),
+    );
     expect(report.items).toEqual([]);
     expect(report.semantic).toEqual({ scored: 0, unembedded: [] });
   });
@@ -275,13 +316,17 @@ describe("packContext semantic mode", () => {
   test("substring and ranked carry no semantic report", () => {
     writeBeliefs();
     for (const queryMode of ["substring", "ranked"] as const) {
-      const report = packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 10_000,
-        query: "short",
-        queryMode,
-      });
+      const report = packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 10_000,
+          query: "short",
+          queryMode,
+        },
+        defaultConfigPath(),
+      );
       expect("semantic" in report).toBe(false);
     }
   });

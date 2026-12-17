@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Agent-source query core tests.
  */
@@ -78,7 +79,7 @@ function seedVault(): void {
       confirmed_at: null,
       scope: "brain",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   appendLogEvent(tmp, {
     timestamp: "2026-05-23T10:00:00Z",

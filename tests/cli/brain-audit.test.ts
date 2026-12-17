@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * CLI tests for `o2b brain audit`.
  *
@@ -58,7 +59,7 @@ function makePref(slug: string): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

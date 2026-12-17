@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { scanInline } from "../../../core/brain/inline-scan.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
@@ -21,14 +22,19 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = await scanInline(vault, {
-      platformDirsEnv: processDirsEnv(),
-      skillProposals: DECLARED_SKILL_PROPOSALS,
-      agent,
-      dryRun: Boolean(flags["dry-run"]),
-      paths: (flags["path"] as string[] | undefined) ?? [],
-      exclude: (flags["exclude"] as string[] | undefined) ?? [],
-    });
+    result = await scanInline(
+      vault,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        skillProposals: DECLARED_SKILL_PROPOSALS,
+        agent,
+        dryRun: Boolean(flags["dry-run"]),
+        paths: (flags["path"] as string[] | undefined) ?? [],
+        exclude: (flags["exclude"] as string[] | undefined) ?? [],
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return fail(`scan-inline failed: ${(exc as Error).message ?? exc}`);
   }

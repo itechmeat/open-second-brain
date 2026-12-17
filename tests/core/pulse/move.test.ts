@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Moving one pulse item to another project (change pulse-notices, design
  * D10.1): the `pulse-move` record, its fold, former tokens, authority
@@ -84,7 +85,10 @@ function withMachine<T>(m: Machine, fn: () => T): T {
 
 function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
   return withMachine(m, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 
@@ -212,7 +216,10 @@ describe("moving an item between projects", () => {
 
     // Former token reaches the moved item through read by tokens.
     const read = withMachine(m, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: beta }, { tokens: ["aa1"] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: beta, configPath: defaultConfigPath() },
+        { tokens: ["aa1"] },
+      ),
     );
     expect(read.status).toBe("ok");
     if (read.status === "ok" && "items" in read) {
@@ -419,7 +426,7 @@ describe("moving an item between projects", () => {
     // Full read by tokens shows both links with current tokens.
     const full = withMachine(m, () =>
       pulseRead(
-        { view: PULSE_VIEW_OPERATIONS, caller: owner },
+        { view: PULSE_VIEW_OPERATIONS, caller: owner, configPath: defaultConfigPath() },
         { tokens: [movedNoticeToken, oldNotice] },
       ),
     );

@@ -156,12 +156,15 @@ async function start(): Promise<string | null> {
     configPath,
     background: true,
   });
-  collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
+  collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      oneTime: true,
+    },
     configPath,
-    oneTime: true,
-  });
+  );
   return result.migrationSpawn;
 }
 

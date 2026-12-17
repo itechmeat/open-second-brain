@@ -114,14 +114,18 @@ describe("board-capture-silent (WP10 10.4)", () => {
   test("a vault with its tree: advice once in the uncertain stream, dates and counts only; nothing on a healthy store", () => {
     const e = (env = makeStoreEnv("o2b-doctor-board-silent-"));
     const last = silent(e.vault, e);
-    const result = runDoctor(e.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      configPath: e.configPath,
-    });
+    const result = runDoctor(
+      e.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        configPath: e.configPath,
+      },
+      defaultConfigPath(),
+    );
     const found = findings(result);
     expect(found.length).toBe(1);
     expect(
@@ -137,14 +141,18 @@ describe("board-capture-silent (WP10 10.4)", () => {
     seedSessions(e, [{ id: "s-1", hooks: true, ago: DAY }]);
     expect(
       findings(
-        runDoctor(e.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: e.configPath,
-        }),
+        runDoctor(
+          e.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual([]);
     // The same store made silent (lead ruling 11 on the review of WP10): the check runs.
@@ -152,14 +160,18 @@ describe("board-capture-silent (WP10 10.4)", () => {
     seedSessions(e, [{ id: "s-2", hooks: true, ago: 0 }]);
     expect(
       findings(
-        runDoctor(e.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: e.configPath,
-        }),
+        runDoctor(
+          e.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+          },
+          defaultConfigPath(),
+        ),
       ).length,
     ).toBe(1);
   });
@@ -170,14 +182,18 @@ describe("board-capture-silent (WP10 10.4)", () => {
     silent(e.vault, e, false);
     expect(
       findings(
-        runDoctor(e.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: e.configPath,
-        }),
+        runDoctor(
+          e.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+          },
+          defaultConfigPath(),
+        ),
       ).length,
     ).toBe(1);
   });
@@ -190,14 +206,18 @@ describe("board-capture-silent (WP10 10.4)", () => {
     silent(null, e, false);
     expect(
       findings(
-        runDoctor(null, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: e.configPath,
-        }),
+        runDoctor(
+          null,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+          },
+          defaultConfigPath(),
+        ),
       ).length,
     ).toBe(1);
   });
@@ -206,18 +226,22 @@ describe("board-capture-silent (WP10 10.4)", () => {
     fleet = makeFleet(["dev-a"]);
     const a = fleet.machine("dev-a");
     a.use();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     silent(a.vault, { vault: a.vault }, false);
     expect(
       findings(
-        runDoctor(a.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          a.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ).length,
     ).toBe(1);
   });
@@ -234,14 +258,18 @@ describe("board-capture-silent (WP10 10.4)", () => {
       }
       expect(
         findings(
-          runDoctor(e.vault, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            env: process.env,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-            configPath: e.configPath,
-          }),
+          runDoctor(
+            e.vault,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              env: process.env,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+              configPath: e.configPath,
+            },
+            defaultConfigPath(),
+          ),
         ),
       ).toEqual([]);
     },
@@ -253,24 +281,32 @@ describe("board-capture-silent (WP10 10.4)", () => {
     const spy = spyOn(health, "captureHealth");
     try {
       const results = [
-        runDoctor(e.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: e.configPath,
-          reach: TRANSPORT_REACH.remote,
-        }),
-        runDoctor(e.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath: e.configPath,
-          withholdsPrivate: true,
-        }),
+        runDoctor(
+          e.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+            reach: TRANSPORT_REACH.remote,
+          },
+          defaultConfigPath(),
+        ),
+        runDoctor(
+          e.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath: e.configPath,
+            withholdsPrivate: true,
+          },
+          defaultConfigPath(),
+        ),
       ];
       for (const result of results) expect(findings(result)).toEqual([]);
       const server = new MCPServer(

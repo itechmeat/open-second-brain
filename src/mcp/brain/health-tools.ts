@@ -132,14 +132,14 @@ async function toolBrainDoctor(
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
-        configPath: ctx.configPath ?? undefined,
+        configPath: ctx.configPath ?? defaultConfigPath(),
       }).dbPath,
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
       // caller both read and REWROTE another owner's preferences
       // (a-label-is-not-a-boundary, U3). The scope bounds the plan, so
       // the write is bounded too, not just the report.
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
+      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
       // And by the caller's reach: a record it cannot read there is
       // neither planned nor written, and counts toward nothing.
       reach: contextReach(ctx),
@@ -148,30 +148,34 @@ async function toolBrainDoctor(
     return { format, repair: outcome };
   }
 
-  const result = runDoctor(vault, {
-    env: callerEnv(),
-    strict,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    dbPath: resolveSearchConfig({
+  const result = runDoctor(
+    vault,
+    {
+      env: callerEnv(),
+      strict,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
-      vault: vault,
-      configPath: ctx.configPath ?? undefined,
-    }).dbPath,
-    // Same reason as the CLI verb: a check that reads a config gate must read
-    // the config this server was started against, not whatever default
-    // discovery would find.
-    configPath: ctx.configPath ?? defaultConfigPath(),
-    ...(readable !== undefined ? { readable } : {}),
-    // The checks whose findings carry whole-vault figures answer below
-    // local reach in the uncertain stream, by name (`doctor/check.ts`).
-    // Resolved fail-closed: a context that proved nothing is remote.
-    reach: contextReach(ctx),
-    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-  });
+      readIndexStamp: attestationIndexStamp,
+      dbPath: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: vault,
+        configPath: ctx.configPath ?? defaultConfigPath(),
+      }).dbPath,
+      // Same reason as the CLI verb: a check that reads a config gate must read
+      // the config this server was started against, not whatever default
+      // discovery would find.
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      ...(readable !== undefined ? { readable } : {}),
+      // The checks whose findings carry whole-vault figures answer below
+      // local reach in the uncertain stream, by name (`doctor/check.ts`).
+      // Resolved fail-closed: a context that proved nothing is remote.
+      reach: contextReach(ctx),
+      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+    },
+    defaultConfigPath(),
+  );
 
   // Every issue names the artifact it is about - `path`, `target`, the
   // referencing `sources`, and the message prose that repeats them - so
@@ -186,7 +190,7 @@ async function toolBrainDoctor(
   // malformed private preference answers as an absent one.
   const reach = contextReach(ctx);
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, ctx.agentName),
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
     reachView(vault, reach),
   );
   /** Generic over the three streams: they share the naming fields, not a type. */
@@ -221,11 +225,16 @@ async function toolBrainDoctor(
   const aliasVerdicts =
     vault === null
       ? null
-      : await annotateEntityAliasIssues(vault, warnings, {
-          configPath: ctx.configPath ?? defaultConfigPath(),
-          protectToOwner: ctx.protectToOwner,
-          platformDirsEnv: processDirsEnv(),
-        });
+      : await annotateEntityAliasIssues(
+          vault,
+          warnings,
+          {
+            configPath: ctx.configPath ?? defaultConfigPath(),
+            protectToOwner: ctx.protectToOwner,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        );
 
   // Why a reported code carries no `next_command`. Without it the field's
   // absence has two readings - a class no single command resolves, and a
@@ -346,15 +355,19 @@ async function toolBrainHealth(
   // otherwise name its own words. `undefined` at local reach with the
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
-  const result = runDoctor(ctx.vault, {
-    configPath: defaultConfigPath(),
-    env: callerEnv(),
-    ...(readable !== undefined ? { readable } : {}),
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-  });
+  const result = runDoctor(
+    ctx.vault,
+    {
+      configPath: defaultConfigPath(),
+      env: callerEnv(),
+      ...(readable !== undefined ? { readable } : {}),
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+    },
+    defaultConfigPath(),
+  );
   const sh = result.semantic_health;
   // Three of the four finding families name preferences by id, and the
   // batch-inflation family names their topics as well
@@ -366,7 +379,7 @@ async function toolBrainHealth(
   // the caller cannot read is named by no finding, so a family member
   // reserved against remote reads drops its finding as an absent one would.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const contradictions = view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]);
@@ -438,22 +451,26 @@ async function toolBrainStatus(
   // targets - so a page the caller may not read moves it no more than an
   // absent page does.
   const findingView = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        configPath: defaultConfigPath(),
-        env: callerEnv(),
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-      }),
+      runDoctor(
+        target,
+        {
+          configPath: defaultConfigPath(),
+          env: callerEnv(),
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+        },
+        defaultConfigPath(),
+      ),
     configPath: ctx.configPath ?? defaultConfigPath(),
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),

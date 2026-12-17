@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -53,6 +54,7 @@ describe("importClaudeMemory", () => {
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       expect(res.plans.map((p) => p.action).toSorted()).toEqual(["CREATE", "CREATE"]);
       expect(res.skipped.length).toBe(1); // user_who.md; MEMORY.md is filtered earlier
@@ -74,6 +76,7 @@ describe("importClaudeMemory", () => {
         mode: "apply",
         allowArbitraryMemoryPath: true,
         now: new Date("2026-05-18T10:00:00Z"),
+        configPath: defaultConfigPath(),
       });
       expect(res.applied.length).toBe(2);
       expect(existsSync(join(vault, "Brain", "preferences", "pref-rule-a.md"))).toBe(true);
@@ -101,6 +104,7 @@ describe("importClaudeMemory", () => {
         memoryDir: mem,
         mode: "apply",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       const before = readFileSync(join(vault, "Brain", "preferences", "pref-rule-a.md"), "utf8");
       const res2 = importClaudeMemory({
@@ -109,6 +113,7 @@ describe("importClaudeMemory", () => {
         memoryDir: mem,
         mode: "apply",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       expect(res2.applied.length).toBe(0);
       expect(res2.skippedUnchanged.length).toBe(2);
@@ -162,6 +167,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
         now: new Date("2026-05-18T10:00:00Z"),
+        configPath: defaultConfigPath(),
       });
       const later = importClaudeMemory({
         platformDirsEnv: processDirsEnv(),
@@ -170,6 +176,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
         now: new Date("2027-01-01T23:59:59Z"),
+        configPath: defaultConfigPath(),
       });
       expect(morning.digest).toMatch(/^[0-9a-f]{64}$/);
       // The same content planned on another day seals to the same digest:
@@ -191,6 +198,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       const res = importClaudeMemory({
         platformDirsEnv: processDirsEnv(),
@@ -200,6 +208,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         allowArbitraryMemoryPath: true,
         approvalDigest: dry.digest,
         now: new Date("2026-05-18T10:00:00Z"),
+        configPath: defaultConfigPath(),
       });
       const approved = dry.plans
         .filter((p) => p.action !== "CONFLICT" && p.action !== "SKIP_UNCHANGED")
@@ -223,6 +232,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       // The mutation flips rule-a's CREATE into a CONFLICT, so the
       // re-computed plan no longer matches the approved one.
@@ -239,6 +249,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
           allowArbitraryMemoryPath: true,
           approvalDigest: dry.digest,
           now: new Date("2026-05-18T10:00:00Z"),
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         expect(err).toBeInstanceOf(ApprovalDigestError);
@@ -269,6 +280,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       importClaudeMemory({
         platformDirsEnv: processDirsEnv(),
@@ -278,6 +290,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         allowArbitraryMemoryPath: true,
         approvalDigest: dry.digest,
         now: new Date("2026-05-18T10:00:00Z"),
+        configPath: defaultConfigPath(),
       });
       importClaudeMemory({
         platformDirsEnv: processDirsEnv(),
@@ -286,6 +299,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         mode: "apply",
         allowArbitraryMemoryPath: true,
         now: new Date("2026-05-18T10:00:00Z"),
+        configPath: defaultConfigPath(),
       });
       for (const prefix of WRITES) {
         expect(treeDigests(approved.vault, [prefix])).toBe(treeDigests(legacy.vault, [prefix]));
@@ -317,6 +331,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
         memoryDir: mem,
         mode: "dry-run",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       });
       const before = treeDigests(vault);
       writeFileSync(
@@ -335,6 +350,7 @@ describe("importClaudeMemory approval digest (t_18fda844)", () => {
           allowArbitraryMemoryPath: true,
           approvalDigest: dry.digest,
           now: new Date("2026-05-18T10:00:00Z"),
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         expect(err).toBeInstanceOf(ApprovalDigestError);

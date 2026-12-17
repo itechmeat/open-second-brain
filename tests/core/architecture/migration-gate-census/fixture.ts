@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The fixture every file of the migration-gate census shares
  * (`table.ts` holds the census itself).
@@ -118,7 +119,7 @@ function makePref(vault: string, slug: string, owner?: string, topic?: string): 
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -160,7 +161,7 @@ function seed(vault: string): void {
     },
     { platformDirsEnv: processDirsEnv() },
   );
-  regenerateActive(vault);
+  regenerateActive(vault, { configPath: defaultConfigPath() });
   void SHARED_ID;
 }
 

@@ -56,7 +56,7 @@ export interface DeriveFactHost {
   readonly writePreference: (
     vault: string,
     fields: DerivedPreferenceFields,
-    options: { readonly configPath?: string; readonly platformDirsEnv: PlatformDirsEnv },
+    options: { readonly configPath: string; readonly platformDirsEnv: PlatformDirsEnv },
   ) => unknown;
 }
 
@@ -72,7 +72,6 @@ export interface DeriveFactOptions {
    * default config discovery; a surface running against a non-default
    * config passes its own.
    */
-  readonly configPath?: string;
   /**
    * The vault-relative paths the caller may read. A premise preference it
    * may not read is refused exactly as a missing one is, before anything
@@ -138,9 +137,9 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
-function unconfirmedWindowDays(vault: string): number {
+function unconfirmedWindowDays(vault: string, configPath: string): number {
   try {
-    return loadBrainConfig(vault).dream.unconfirmed_window_days;
+    return loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
   } catch {
     return DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
   }
@@ -151,18 +150,23 @@ function unconfirmedWindowDays(vault: string): number {
  * and that every premise preference exists, then writes an unconfirmed
  * preference with the provenance level and premise wikilinks. Throws
  * {@link DeriveFactError} with no write on any validation failure, and a
- * `TypeError` when the required host is missing or partial.
+ * `TypeError` when the required host is missing or partial or the config
+ * path is missing.
  */
 export function deriveFact(
   vault: string,
   input: DeriveFactInput,
   opts: DeriveFactOptions,
+  configPath: string,
 ): DeriveFactResult {
   if (
     typeof opts?.host?.memoryPageExists !== "function" ||
     typeof opts.host.writePreference !== "function"
   ) {
     throw new TypeError("derived fact: the premise read and the preference write are required");
+  }
+  if (typeof configPath !== "string") {
+    throw new TypeError("derived fact requires the config path from host or entry code");
   }
   const level = requireDerivationLevel(input.level);
   if (!input.slug.trim()) throw new DeriveFactError("derived fact missing slug");
@@ -194,13 +198,13 @@ export function deriveFact(
       topic: input.topic,
       principle: input.principle,
       created_at: isoSecond(now),
-      unconfirmed_until: isoSecond(addDays(now, unconfirmedWindowDays(vault))),
+      unconfirmed_until: isoSecond(addDays(now, unconfirmedWindowDays(vault, configPath))),
       status: "unconfirmed",
       evidenced_by: evidencedBy,
       provenance: level,
     } satisfies DerivedPreferenceFields,
     {
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath,
       platformDirsEnv: opts.platformDirsEnv,
     },
   );

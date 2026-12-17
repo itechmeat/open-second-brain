@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A dream pass over a store-only (migrated) vault reads each store stream a
  * bounded number of times and writes in batches, however many entities it
@@ -130,7 +131,7 @@ function migrated(brainYaml?: string, pinned = 1, alternate = false): Machine {
       }) + "\n",
     );
   }
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const store = a.store();
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
@@ -163,7 +164,11 @@ test("a pass that changes many entities reads the events stream a bounded number
   );
   let summary: ReturnType<typeof dream>;
   try {
-    summary = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    summary = dream(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
   } finally {
     readSpy.mockRestore();
     appendSpy.mockRestore();
@@ -216,7 +221,12 @@ test("a pass past its deadline stops between retires, keeps them, and the next p
   });
   try {
     expect(() =>
-      dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard }),
+      dream(a.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        safeguard: guard,
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(SafeguardTimeoutError);
   } finally {
     appendSpy.mockRestore();
@@ -224,7 +234,11 @@ test("a pass past its deadline stops between retires, keeps them, and the next p
   // Stopped right after the first retire (before: every retire landed,
   // and only then did the pass look at its deadline).
   expect(retiredWrites).toBe(1);
-  const next = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+  const next = dream(a.vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
   expect(next.retired.length).toBe(STALE - 1);
   expect(next.topics?.report.status).toBe("planned");
 });
@@ -247,11 +261,15 @@ test("a migrated history whose records name no project groups by theme into a to
       }) + "\n",
     );
   }
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const store = a.store();
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
-  const topics = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW }).topics;
+  const topics = dream(a.vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  }).topics;
   expect(topics?.report.status).toBe("planned");
   if (topics?.report.status !== "planned") return;
   // No project is no obstacle: the six notes of six days (six sessions)
@@ -279,7 +297,11 @@ test("the retire evidence gate reads the loop's snapshot, not the loader once pe
   });
   let summary: ReturnType<typeof dream>;
   try {
-    summary = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    summary = dream(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
   } finally {
     readSpy.mockRestore();
   }
@@ -318,7 +340,12 @@ test("a pass stopped between rewrites keeps the confidence receipt of each rewri
   });
   try {
     expect(() =>
-      dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW, safeguard: guard }),
+      dream(a.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        safeguard: guard,
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(SafeguardTimeoutError);
   } finally {
     appendSpy.mockRestore();
@@ -363,7 +390,11 @@ test("a removal that lands while the retire loop runs is not undone by a later r
   });
   let summary: ReturnType<typeof dream>;
   try {
-    summary = dream(a.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    summary = dream(a.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
   } finally {
     appendSpy.mockRestore();
   }

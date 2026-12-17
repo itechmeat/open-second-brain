@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The schema apply on a switched vault takes its device-local lock under
  * the platform directories the entry supplies
@@ -43,7 +44,7 @@ afterEach(() => {
 
 function switchedBench(prefix: string): MigrationBench {
   const b = makeMigrationBench(prefix);
-  expect(runMigration(b.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(b.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(b.vault, { force: true }).removed).toBe(true);
   savedAgent = process.env["VAULT_AGENT_NAME"];
   process.env["VAULT_AGENT_NAME"] = AGENT;

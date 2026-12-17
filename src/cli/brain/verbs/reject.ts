@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import {
   resolveAgentName,
   resolveNearDuplicateRetireSiblingsEnabled,
@@ -105,7 +106,7 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
     process.stderr.write(`warning: append reject log failed: ${(err as Error).message}\n`);
   }
 
-  regenerateActiveQuiet(vault, { now, legacyOnly: true });
+  regenerateActiveQuiet(vault, { configPath: defaultConfigPath(), now, legacyOnly: true });
 
   // Near-duplicate defense: list (never retire) the active preferences that
   // resemble the one just rejected. The operator's own shell reads the whole

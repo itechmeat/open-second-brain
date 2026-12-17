@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A scratch write that fails (a full disk, an I/O error) fails the run
  * that made it (change migration-memory-peak, follow-up 1). It is never
@@ -54,7 +55,7 @@ afterEach(() => {
 
 function migrated(): MigrationBench {
   bench = makeMigrationBench("o2b-scratch-fail-");
-  expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   return bench;
 }
 

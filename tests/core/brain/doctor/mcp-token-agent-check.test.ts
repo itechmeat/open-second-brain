@@ -43,14 +43,18 @@ afterEach(() => {
 });
 
 function findings(): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  });
+  const report = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  );
   return [...report.warnings, ...report.errors].filter(
     (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
   );

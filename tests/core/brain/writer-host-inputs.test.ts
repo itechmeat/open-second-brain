@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The writers and readers that take the host's platform directories as a
  * required input refuse a caller that omits them by name, before anything
@@ -81,7 +82,10 @@ const EMPTY_WALK = { roots: () => [], files: () => [] };
 
 /** Seeds the preference the evidence names, so the call is valid but for the input. */
 function seedPreference(vault: string): void {
-  writePreference(vault, PREFERENCE, { platformDirsEnv: processDirsEnv() });
+  writePreference(vault, PREFERENCE, {
+    platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
+  });
 }
 
 /** A writer, what it needs in the vault first, and its call without the directories. */
@@ -139,7 +143,7 @@ const WRITERS: ReadonlyArray<Writer> = [
   {
     name: "importBankBundle",
     seed: seedPreference,
-    write: (vault) => importBankBundle(vault, exportBankBundle(vault), NONE),
+    write: (vault) => importBankBundle(vault, exportBankBundle(vault), NONE, defaultConfigPath()),
   },
   {
     name: "importVaultGraph",
@@ -213,7 +217,9 @@ describe("a reader without the platform directories refuses rather than answerin
   test("buildCaptureBoundary refuses by name instead of dropping the local exclusions", () => {
     const vault = mkTemp("o2b-reader-host-inputs-");
     bootstrapBrain(vault);
-    expect(() => buildCaptureBoundary(vault, NONE)).toThrow(refusalOf("buildCaptureBoundary"));
+    expect(() => buildCaptureBoundary(vault, NONE, defaultConfigPath())).toThrow(
+      refusalOf("buildCaptureBoundary"),
+    );
   });
 
   test("verifyTensions refuses by name instead of leaving every subject unresolved", async () => {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Why closed questions wait, as the surfaces show it (change
  * `dream-closed-questions`, design D7; spec "Waiting is visible and
@@ -47,13 +48,17 @@ afterEach(() => {
 
 function groups(uses: string | null) {
   const status = queueStatusAt(f.m.root("dev-a"), { now: f.still() });
-  return waitingByOperation(status, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    configPath: f.configPath,
-    env: uses === null ? {} : f.env(uses),
-    now: f.still(),
-  });
+  return waitingByOperation(
+    status,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: f.configPath,
+      env: uses === null ? {} : f.env(uses),
+      now: f.still(),
+    },
+    defaultConfigPath(),
+  );
 }
 
 function route(fail?: "timeout") {

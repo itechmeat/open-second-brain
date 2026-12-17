@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A resumed window reuses its rollup target paths (dream replay task 5.1,
  * design D4.6): the paths are frozen in the window's plan with the run id
@@ -42,7 +43,11 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
   const f = makeDreamReplayFixture();
   opened.push(f);
   const human = { vault: f.vault, authority: "human" as const, agent: "t" };
-  setBrainSetting({ ...human, forgetDreamOwnerCheck: () => {} }, "rollup.fact_threshold", 3);
+  setBrainSetting(
+    { configPath: defaultConfigPath(), ...human, forgetDreamOwnerCheck: () => {} },
+    "rollup.fact_threshold",
+    3,
+  );
   for (const slug of slugs) {
     writePreference(
       f.vault,
@@ -57,7 +62,7 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
         evidenced_by: [],
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
   f.cover(dateOf(0));
@@ -96,7 +101,11 @@ function stopping(stopAt: number): Safeguard {
 describe("dream replay: a resumed window", () => {
   test("queues the rollup targets its plan froze, not ones named after the resuming run", () => {
     const reference = rollupBrain();
-    dream(reference.vault, { platformDirsEnv: processDirsEnv(), now: end(1) });
+    dream(reference.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: end(1),
+      configPath: defaultConfigPath(),
+    });
     const expected = targets(reference);
     expect(expected).toHaveLength(1);
     // Named after the run of day 1, the run that planned the window.
@@ -112,6 +121,7 @@ describe("dream replay: a resumed window", () => {
           platformDirsEnv: processDirsEnv(),
           now: end(1),
           safeguard: stopping(stopAt),
+          configPath: defaultConfigPath(),
         });
       } catch (error) {
         expect(String(error)).toContain(`stopped at checkpoint ${stopAt}`);
@@ -121,7 +131,11 @@ describe("dream replay: a resumed window", () => {
     }
     expect(resumed).not.toBeNull();
     // A later run, with its own run id, finishes the open window.
-    dream(resumed!.vault, { platformDirsEnv: processDirsEnv(), now: end(2) });
+    dream(resumed!.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: end(2),
+      configPath: defaultConfigPath(),
+    });
     expect(targets(resumed!)).toEqual(expected);
     expect(expected[0]).not.toContain(`dream-${dateOf(2)}-`);
   }, 120_000);
@@ -157,6 +171,7 @@ describe("dream replay: a resumed window", () => {
         platformDirsEnv: processDirsEnv(),
         now: end(1),
         agentName: "claude",
+        configPath: defaultConfigPath(),
       });
       expect(first.warnings.map((w) => w.code)).toContain("dream-queue-produce-failed");
       // The window's plan is written; its coverage is not.
@@ -168,7 +183,12 @@ describe("dream replay: a resumed window", () => {
       produce.mockRestore();
     }
     // A later pass finishes the open window from its plan.
-    dream(f.vault, { platformDirsEnv: processDirsEnv(), now: end(2), agentName: "claude" });
+    dream(f.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: end(2),
+      agentName: "claude",
+      configPath: defaultConfigPath(),
+    });
     const handed = facts();
     expect(handed.toSorted()).toEqual(slugs.map((s) => `pref-${s}`).toSorted());
     expect(new Set(handed).size).toBe(handed.length);

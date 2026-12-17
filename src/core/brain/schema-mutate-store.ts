@@ -107,6 +107,8 @@ export interface StoreSchemaApplyOptions {
    * (`processDirsEnv()`), read by the host when the lock is taken.
    */
   readonly platformDirsEnv: () => PlatformDirsEnv;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
 }
 
 export async function applySchemaMutationsToStore(
@@ -151,6 +153,7 @@ export async function applySchemaMutationsToStore(
         : writeSchemaPackToStore(
             {
               vault,
+              configPath: opts.configPath,
               authority,
               agent: opts.resolveAgentName(),
               forgetDreamOwnerCheck: () => {

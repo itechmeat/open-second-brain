@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The claim graph keeps a signal the dream pass archived (issue #195).
  *
@@ -54,9 +55,10 @@ test("a signal archived by the dream pass stays in the claim graph", () => {
       ?.path,
   ).toBe(`Brain/inbox/${id}.md`);
 
-  expect(dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW }).archived_signals).toEqual([
-    id,
-  ]);
+  expect(
+    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() })
+      .archived_signals,
+  ).toEqual([id]);
 
   const node = buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find(
     (n) => n.id === id,

@@ -48,15 +48,19 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   operator: (ctx, args, onProgress) =>
     toolBrainOperatorSummary(
       (target, options) =>
-        runDoctor(target, {
-          configPath: defaultConfigPath(),
-          env: callerEnv(),
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-        }),
+        runDoctor(
+          target,
+          {
+            configPath: defaultConfigPath(),
+            env: callerEnv(),
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+          },
+          defaultConfigPath(),
+        ),
       ctx,
       args,
       onProgress,

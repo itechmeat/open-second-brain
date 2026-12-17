@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -651,13 +652,13 @@ describe("validateBrainConfig — vault block (v0.10.9)", () => {
 describe("loadBrainConfig — filesystem integration", () => {
   test("loads a well-formed config from <vault>/Brain/_brain.yaml", () => {
     writeBrainYaml(tmp, DEFAULT_BRAIN_CONFIG_YAML);
-    const cfg = loadBrainConfig(tmp);
+    const cfg = loadBrainConfig(tmp, defaultConfigPath());
     expect(cfg).toEqual(DEFAULT_BRAIN_CONFIG);
   });
 
   test("loadBrainConfigDetailed returns warnings + path", () => {
     writeBrainYaml(tmp, `${DEFAULT_BRAIN_CONFIG_YAML}\nfuture_field: 1\n`);
-    const result = loadBrainConfigDetailed(tmp);
+    const result = loadBrainConfigDetailed(tmp, defaultConfigPath());
     expect(result.path).toBe(join(tmp, "Brain", "_brain.yaml"));
     expect(result.warnings.length).toBe(1);
     expect(result.warnings[0]!.message).toContain("future_field");
@@ -668,7 +669,7 @@ describe("loadBrainConfig — filesystem integration", () => {
   // item 3), so it has no file to miss.
   test("missing file → BrainConfigError pointing at init", () => {
     mkdirSync(join(tmp, "Brain"), { recursive: true });
-    expect(() => loadBrainConfig(tmp)).toThrow(/o2b brain init/);
+    expect(() => loadBrainConfig(tmp, defaultConfigPath())).toThrow(/o2b brain init/);
   });
 
   test("malformed YAML → BrainConfigError", () => {
@@ -677,17 +678,17 @@ describe("loadBrainConfig — filesystem integration", () => {
     // so this particular text actually parses. Use a real shape error: a
     // child line at the top level (no parent block).
     writeBrainYaml(tmp, "schema_version: 1\n  nested_without_parent: 1\n");
-    expect(() => loadBrainConfig(tmp)).toThrow(BrainConfigError);
+    expect(() => loadBrainConfig(tmp, defaultConfigPath())).toThrow(BrainConfigError);
   });
 
   test("non-object dream block → BrainConfigError", () => {
     writeBrainYaml(tmp, "schema_version: 1\ndream: 5\n");
-    expect(() => loadBrainConfig(tmp)).toThrow(/dream/);
+    expect(() => loadBrainConfig(tmp, defaultConfigPath())).toThrow(/dream/);
   });
 
   test("dream.heal_enrich_enabled defaults to false", () => {
     writeBrainYaml(tmp, DEFAULT_BRAIN_CONFIG_YAML);
-    expect(loadBrainConfig(tmp).dream.heal_enrich_enabled).toBe(false);
+    expect(loadBrainConfig(tmp, defaultConfigPath()).dream.heal_enrich_enabled).toBe(false);
   });
 
   test("dream.heal_enrich_enabled can be opted in via YAML", () => {
@@ -695,7 +696,7 @@ describe("loadBrainConfig — filesystem integration", () => {
       tmp,
       "schema_version: 1\ndream:\n  candidate_threshold: 3\n  unconfirmed_window_days: 14\n  contradiction_window_days: 14\n  heal_enrich_enabled: true\n",
     );
-    expect(loadBrainConfig(tmp).dream.heal_enrich_enabled).toBe(true);
+    expect(loadBrainConfig(tmp, defaultConfigPath()).dream.heal_enrich_enabled).toBe(true);
   });
 });
 

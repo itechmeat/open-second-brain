@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `llm-emulation`: a decision emulated by an OpenAI-compatible chat model
  * (issue #213, Part 7). Uncalibrated, explicit only, refused in enforce
@@ -265,13 +266,16 @@ describe("llm-emulation adapter", () => {
 
 describe("llm-emulation config", () => {
   test("shadow is allowed; the provider is the emulation and uncalibrated", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: emulationConfig(),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: emulationConfig(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.adapter).toBe("llm-emulation");
     expect(cfg.calibrated).toBe(false);
@@ -282,13 +286,16 @@ describe("llm-emulation config", () => {
   });
 
   test("enforce is a config error naming both keys unless explicitly allowed", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: emulationConfig({ decision_model_uses: "rerank:enforce" }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: emulationConfig({ decision_model_uses: "rerank:enforce" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     const error = cfg.errors.join("\n");
     expect(error).toContain("decision_model_uses");
@@ -297,80 +304,98 @@ describe("llm-emulation config", () => {
   });
 
   test("allowed but untuned: enforce still runs as shadow", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: emulationConfig({
-        decision_model_uses: "rerank:enforce",
-        decision_model_allow_uncalibrated: "true",
-      }),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: emulationConfig({
+          decision_model_uses: "rerank:enforce",
+          decision_model_allow_uncalibrated: "true",
+        }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.configuredUses.rerank).toBe("enforce");
     expect(decisionModelModeFor(cfg, "rerank")).toBe("shadow");
   });
 
   test("never implicit: another provider never builds the emulation", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: { ...emulationConfig(), decision_model_provider: "compatible" },
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: { ...emulationConfig(), decision_model_provider: "compatible" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
     expect(provider).not.toBeNull();
     expect(provider).not.toBeInstanceOf(LlmEmulationDecisionProvider);
   });
 
   test("without the key variable it is off, like every other route", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: {},
-      config: emulationConfig(),
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: {},
+        config: emulationConfig(),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("no_key");
     expect(makeDecisionProvider(cfg, {}, restrictToOwner)).toBeNull();
   });
 
   test("the output price key applies only here; cost needs both prices", () => {
-    const one = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: emulationConfig({ decision_model_input_price_usd_per_mtok: "1" }),
-      vault: null,
-    });
+    const one = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: emulationConfig({ decision_model_input_price_usd_per_mtok: "1" }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(one.inputPriceUsdPerMtok).toBeNull();
-    const both = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: emulationConfig({
-        decision_model_input_price_usd_per_mtok: "1",
-        decision_model_output_price_usd_per_mtok: "4",
-      }),
-      vault: null,
-    });
+    const both = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: emulationConfig({
+          decision_model_input_price_usd_per_mtok: "1",
+          decision_model_output_price_usd_per_mtok: "4",
+        }),
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(both.inputPriceUsdPerMtok).toBe(1);
     expect(both.outputPriceUsdPerMtok).toBe(4);
-    const other = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: {
-        ...emulationConfig(),
-        decision_model_provider: "typesafe",
-        decision_model_base_url: "https://api.typesafe.ai",
-        decision_model_id: "jev-1.13.0",
-        decision_model_output_price_usd_per_mtok: "4",
+    const other = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: {
+          ...emulationConfig(),
+          decision_model_provider: "typesafe",
+          decision_model_base_url: "https://api.typesafe.ai",
+          decision_model_id: "jev-1.13.0",
+          decision_model_output_price_usd_per_mtok: "4",
+        },
+        vault: null,
       },
-      vault: null,
-    });
+      defaultConfigPath(),
+    );
     expect(other.outputPriceUsdPerMtok).toBeNull();
     expect(other.notes.join("\n")).toContain("decision_model_output_price_usd_per_mtok");
   });
@@ -390,13 +415,16 @@ describe("llm-emulation records", () => {
     usage?: Parameters<typeof chatReply>[1],
   ): Promise<Record<string, unknown>> {
     server.setReply(() => chatReply({ yes: { p: 0.9 } }, usage));
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: emulationConfig(extra),
-      vault,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: emulationConfig(extra),
+        vault,
+      },
+      defaultConfigPath(),
+    );
     const result = await runDecision(
       "rerank",
       () => ({ kind: "ok", state: { text: "alpha" }, candidateCount: 1, context: null }),

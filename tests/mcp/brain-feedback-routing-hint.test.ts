@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Unit 4 (t_75597bb9): the `brain_feedback` MCP surface of the
  * unroutable-capture routing hint.
@@ -84,7 +85,7 @@ function confirmScoped(slug: string, scope: string): void {
       evidenced_by: ["[[sig-2026-07-27-seed]]"],
       scope,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

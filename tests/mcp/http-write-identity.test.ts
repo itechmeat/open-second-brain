@@ -344,7 +344,7 @@ describe("write-side decisions answer for the token's agent", () => {
         evidenced_by: [],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     await start();
     const body = await postJson(
@@ -418,7 +418,7 @@ describe("the identity fallback answers for tokens only", () => {
         evidenced_by: [],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const tools = FEEDBACK_TOOLS;
     const noteTool = tools.find((t) => t.name === "brain_note")!;
@@ -519,7 +519,7 @@ describe("the identity fallback answers for tokens only", () => {
         evidenced_by: [],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const expireTool = FEEDBACK_TOOLS.find((t) => t.name === EXPIRE_TOOL)!;
     const ctx = {

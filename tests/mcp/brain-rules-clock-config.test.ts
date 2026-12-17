@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The rule-subject check honours the caller's clock and configuration:
  * the nightly pass's check stamps its strikes and summary with the pass's
@@ -77,7 +78,10 @@ test("the hygiene scan counts the rules of the configured store", async () => {
     force_confirmed: true,
     principle: "Lead with the result.",
   });
-  expect(runHygieneScan(env.vault, { now: new Date() }).rule_subjects?.unclassified).toBe(1);
+  expect(
+    runHygieneScan(env.vault, { now: new Date(), configPath: defaultConfigPath() }).rule_subjects
+      ?.unclassified,
+  ).toBe(1);
   // The default configuration names no store; the scan is given the one that does.
   const savedRoot = process.env[STORE_ROOT_ENV];
   const savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];

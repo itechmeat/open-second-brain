@@ -136,6 +136,10 @@ export function ownerScopeView(vault: string | null, scope: string | null): Owne
 export function gatedOwnerScopeView(
   vault: string | null,
   agentName: string | undefined,
+  configPath: string,
 ): OwnerScopeView {
-  return ownerScopeView(vault, resolveOwnerScopeDelivery(vault, agentName).enforcedScope);
+  return ownerScopeView(
+    vault,
+    resolveOwnerScopeDelivery(vault, agentName, configPath).enforcedScope,
+  );
 }

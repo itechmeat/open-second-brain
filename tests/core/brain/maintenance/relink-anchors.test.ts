@@ -8,7 +8,6 @@
  * calling a model.
  */
 
-import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,

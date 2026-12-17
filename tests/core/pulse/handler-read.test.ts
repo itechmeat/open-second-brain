@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The read of the shared handler (design D8; spec `pulse-board` "The
  * read operation shows the board", "A caller below local reach works like
@@ -51,14 +52,19 @@ function write(
   caller: PulseCaller,
 ): Extract<PulseWriteAnswer, { status: "ok" }> {
   const answer = withDeviceId(DEVICE, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
   if (answer.status !== "ok") throw new Error(JSON.stringify(answer));
   return answer;
 }
 
 function read(caller: PulseCaller, input: Parameters<typeof pulseRead>[1]): PulseReadAnswer {
-  return withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, input));
+  return withDeviceId(DEVICE, () =>
+    pulseRead({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, input),
+  );
 }
 
 type Groups = {
@@ -439,7 +445,7 @@ describe("below local reach", () => {
     const answer = withPrivateWithheld(true, () =>
       withDeviceId(DEVICE, () =>
         pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller: remote },
+          { view: PULSE_VIEW_OPERATIONS, caller: remote, configPath: defaultConfigPath() },
           withChangeText({ changes: [{ action: "raise", kind: "notice", summary: "from afar" }] }),
         ),
       ),

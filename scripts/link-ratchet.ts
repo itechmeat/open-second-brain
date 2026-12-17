@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * Vault-wide broken-link ratchet gate (context-integrity-gates, unit G).
  *
@@ -132,7 +133,12 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
       judgeSubject(
         subject.path,
         subject.dangling,
-        await measureVault(join(opts.root, subject.path), restrictToOwner, processDirsEnv()),
+        await measureVault(
+          join(opts.root, subject.path),
+          restrictToOwner,
+          processDirsEnv(),
+          defaultConfigPath(),
+        ),
         { comparable },
       ),
     ),

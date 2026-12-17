@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A release step names the index the report names. A report made for
  * another index - `--db`, `--vault`, a config that names another one -

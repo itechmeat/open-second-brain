@@ -213,7 +213,7 @@ export interface BuildOperatorSnapshotOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Config path for the search-index and profile lookups. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Wall clock for stale/review scans. Defaults to `new Date()`. */
   readonly now?: Date;
   /**
@@ -270,6 +270,7 @@ async function buildOperatorSnapshotBody(
   vault: string | null,
   opts: BuildOperatorSnapshotOptions,
 ): Promise<OperatorSnapshot> {
+  const configPath = opts.configPath;
   const now = opts.now ?? new Date();
   const problems: SnapshotProblem[] = [];
   const problem = (code: string, detail: string): void => {
@@ -281,12 +282,12 @@ async function buildOperatorSnapshotBody(
   // With no vault (design D14) the brain settings are store records with
   // shipped defaults, so there is no settings file to miss.
   // A vault switched to the store keeps them there too.
-  const configPresent = brainConfigExists(vault);
+  const configPresent = brainConfigExists(vault, configPath);
   let searchDbPath: string | null = null;
   try {
     searchDbPath = resolveSearchConfig({
       vault,
-      configPath: opts.configPath ?? undefined,
+      configPath,
       protectToOwner: opts.protectToOwner,
       platformDirsEnv: opts.platformDirsEnv,
     }).dbPath;
@@ -350,6 +351,7 @@ async function buildOperatorSnapshotBody(
     try {
       const hy = runHygieneScan(vault, {
         now,
+        configPath,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
       });
       const keepFinding = opts.keepFinding;
@@ -367,7 +369,7 @@ async function buildOperatorSnapshotBody(
   let staleTotal = 0;
   if (vault !== null) {
     try {
-      const cfg = loadTemporalConfigSafe(vault);
+      const cfg = loadTemporalConfigSafe(vault, configPath);
       const index = buildTimelineIndex(vault, { withholdsPrivate: opts.withholdsPrivate === true });
       const stale = findStaleEntries(index, vault, cfg, { now });
       staleTotal =
@@ -383,10 +385,11 @@ async function buildOperatorSnapshotBody(
   // --- Review candidates (dry-run dream) ---
   let reviewQueue = 0;
   try {
-    const review = await buildReviewCandidates(vault, {
-      now,
-      platformDirsEnv: opts.platformDirsEnv,
-    });
+    const review = await buildReviewCandidates(
+      vault,
+      { configPath: configPath, now, platformDirsEnv: opts.platformDirsEnv },
+      configPath,
+    );
     reviewQueue =
       review.would_create.length + review.would_promote.length + review.would_retire.length;
     if (reviewQueue > 0) {

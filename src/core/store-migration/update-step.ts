@@ -44,7 +44,7 @@ export interface UpdateStoreMigration {
 export interface UpdateStoreMigrationOptions {
   /** The host operations the automatic worker calls; required before any write. */
   readonly host: StoreMigrationHost;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** `--skip-store-migration`. */
   readonly skip: boolean;
   /** `--dry-run`: name a pending migration, run nothing. */
@@ -67,7 +67,7 @@ export function updateStoreMigration(
   opts: UpdateStoreMigrationOptions,
 ): UpdateStoreMigration {
   if (opts.skip) return result(UPDATE_STORE_MIGRATION.skipped);
-  const configOpts = opts.configPath !== undefined ? { configPath: opts.configPath } : {};
+  const configOpts = { configPath: opts.configPath };
   try {
     // The decision is the gate decision a start and the worker take
     // (`gate-decision.ts`): the opt-out governs starting a migration, and

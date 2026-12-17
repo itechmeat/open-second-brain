@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `view.language` is retired: every fixed word of the human view is
  * English, so no setting selects its language. A value an earlier
@@ -40,6 +41,7 @@ const human = (vault: string | null) => ({
   authority: "human" as const,
   agent: "t",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 describe("view.language, retired", () => {
@@ -56,16 +58,20 @@ describe("view.language, retired", () => {
     expect(fold.rejected).toEqual([]);
     // Read as a plain value of a key this release does not know: nothing reads it.
     expect(settingValue(fold, "view.language")).toBe("fr-CA");
-    expect(listBrainSettings({ vault: null }).settings.map((s) => s.name)).not.toContain(
-      "view.language",
-    );
+    expect(
+      listBrainSettings({ configPath: defaultConfigPath(), vault: null }).settings.map(
+        (s) => s.name,
+      ),
+    ).not.toContain("view.language");
   });
 
   test("get and set answer it as no setting", () => {
     env = makeStoreEnv("o2b-viewlang-gone-", { legacyTree: false, configureVault: false });
-    expect(errorOf(() => getBrainSetting({ vault: null }, "view.language")).code).toBe(
-      "unknown_setting",
-    );
+    expect(
+      errorOf(() =>
+        getBrainSetting({ configPath: defaultConfigPath(), vault: null }, "view.language"),
+      ).code,
+    ).toBe("unknown_setting");
     expect(errorOf(() => setBrainSetting(human(null), "view.language", "fr")).code).toBe(
       "unknown_setting",
     );

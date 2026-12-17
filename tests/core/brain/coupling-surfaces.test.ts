@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Serve-with-correction coupling across the Brain serving surfaces
  * (truth-correctable-time-aware, Task 19).
@@ -148,12 +149,16 @@ describe("context pack", () => {
     writePreferencePage("pref-tip", "tip topic");
     writePreferencePage("pref-anc", "ancestor topic", "pref-tip");
 
-    const historical = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 4000,
-      includeHistorical: true,
-    });
+    const historical = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 4000,
+        includeHistorical: true,
+      },
+      defaultConfigPath(),
+    );
     const ids = historical.items.map((i) => i.id).toSorted();
     expect(ids).toEqual(["pref-anc", "pref-tip"]);
   });
@@ -161,12 +166,16 @@ describe("context pack", () => {
   test("historical injection drops an ancestor whose correction is unresolved", () => {
     writePreferencePage("pref-anc-dangling", "dangling topic", "pref-ghost");
 
-    const historical = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 4000,
-      includeHistorical: true,
-    });
+    const historical = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 4000,
+        includeHistorical: true,
+      },
+      defaultConfigPath(),
+    );
     expect(historical.items.map((i) => i.id)).not.toContain("pref-anc-dangling");
   });
 
@@ -175,11 +184,15 @@ describe("context pack", () => {
     writePreferencePage("pref-anc", "ancestor topic", "pref-tip");
     writePreferencePage("pref-plain", "plain topic");
 
-    const out = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 4000,
-    });
+    const out = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 4000,
+      },
+      defaultConfigPath(),
+    );
     const ids = out.items.map((i) => i.id).toSorted();
     expect(ids).toEqual(["pref-plain", "pref-tip"]);
   });
@@ -190,21 +203,21 @@ describe("active.md digest", () => {
     writePreferencePage("pref-new", "epsilon-v2");
     writeRetired("ret-old", { topic: "epsilon", supersededBy: "pref-new" });
 
-    const body = renderActive(vault).body;
+    const body = renderActive(vault, { configPath: defaultConfigPath() }).body;
     expect(body).toContain("ret-old");
   });
 
   test("the digest drops a retired record whose correction is unresolved", () => {
     writeRetired("ret-dangling", { topic: "zeta", supersededBy: "pref-ghost" });
 
-    const body = renderActive(vault).body;
+    const body = renderActive(vault, { configPath: defaultConfigPath() }).body;
     expect(body).not.toContain("ret-dangling");
   });
 
   test("a retired record with no successor pointer keeps today's rendering", () => {
     writeRetired("ret-plain", { topic: "eta" });
 
-    const body = renderActive(vault).body;
+    const body = renderActive(vault, { configPath: defaultConfigPath() }).body;
     expect(body).toContain("ret-plain");
   });
 });

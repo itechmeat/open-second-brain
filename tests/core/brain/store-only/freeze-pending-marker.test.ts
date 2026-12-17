@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A freeze marker that waits at a source the settling lookup of the
  * machine state would adopt or restore (the migration backup, the folder
@@ -256,6 +257,7 @@ describe("the content writers above the door settle a backup-only marker and ref
     expect(() =>
       storeCommit(
         {
+          configPath: defaultConfigPath(),
           vault: p.e.vault,
           authority: "human",
           agent: "@operator",
@@ -277,6 +279,7 @@ describe("the content writers above the door settle a backup-only marker and ref
         actor: "@operator",
         now: new Date("2026-11-06T10:05:00Z"),
         next: (current) => current,
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       caught = err;

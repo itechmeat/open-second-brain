@@ -82,7 +82,7 @@ export interface AgentExecutorOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Builds this checkout's CLI argv prefix for the started session server. */
   readonly o2bCommand: () => ReadonlyArray<string>;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Environment of the settings and of the started program (default `process.env`). */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** What is left of the caller's own deadline, in ms; absent for the dream verb. */
@@ -127,18 +127,21 @@ export type AgentExecutorResult =
  * answer.
  */
 export function agentOperations(
-  configPath: string | undefined,
+  configPath: string,
   env: Readonly<Record<string, string | undefined>>,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
 ): string[] {
-  const cfg = resolveDecisionModelConfig({
-    env,
-    config: discoverConfig(configPath).data,
-    vault: resolveVault(configPath),
-    protectToOwner,
-    platformDirsEnv,
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      env,
+      config: discoverConfig(configPath).data,
+      vault: resolveVault(configPath),
+      protectToOwner,
+      platformDirsEnv,
+    },
+    configPath,
+  );
   const closed = askedOperationNames().filter((op) => {
     if (isTextOperation(op)) return false;
     const use = dreamWorkAsk(op)?.use;
@@ -176,7 +179,7 @@ export async function runAgentSession(
     readonly items: number;
     /** Items per take and per answer call (default 1, the one-item protocol). */
     readonly batch?: number;
-    readonly configPath?: string;
+    readonly configPath: string;
     readonly env: Readonly<Record<string, string | undefined>>;
   },
 ): Promise<AgentSessionRun> {
@@ -376,7 +379,7 @@ export async function runAgentExecutor(
       privateAllowed: cfg.privateAllowed,
       items: options.items ?? cfg.items,
       batch: options.batch ?? cfg.batch,
-      ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+      configPath: options.configPath,
       env,
     });
     runs.push(session);

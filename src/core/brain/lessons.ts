@@ -411,7 +411,11 @@ export interface LessonsRender {
   readonly counts: LessonCounts;
 }
 
-function renderLessons(vault: string | null, opts: RenderLessonsOptions): LessonsRender {
+function renderLessons(
+  vault: string | null,
+  opts: RenderLessonsOptions,
+  configPath: string,
+): LessonsRender {
   // With no vault every memory path is vault-relative already, and the
   // events are judged against the store's records (design D14): a reader
   // with a scope never scores an event it could not see.
@@ -443,7 +447,7 @@ function renderLessons(vault: string | null, opts: RenderLessonsOptions): Lesson
   let corroborationMin = LESSONS_CORROBORATION_MIN_DEFAULT;
   let limit = LESSONS_LIMIT_DEFAULT;
   try {
-    const cfg = loadBrainConfig(vault);
+    const cfg = loadBrainConfig(vault, configPath);
     if (cfg.lessons) {
       halfLifeDays = cfg.lessons.half_life_days ?? halfLifeDays;
       corroborationMin = cfg.lessons.corroboration_min ?? corroborationMin;
@@ -497,11 +501,15 @@ function renderLessons(vault: string | null, opts: RenderLessonsOptions): Lesson
  */
 export function regenerateLessons(
   vault: string | null,
+  configPath: string,
   opts: RegenerateLessonsOptions = {},
 ): RegenerateLessonsResult {
+  if (typeof configPath !== "string") {
+    throw new TypeError("regenerateLessons requires the config path from host or entry code");
+  }
   const now = opts.now ?? new Date();
   const path = compiledDigestPath(vault, "lessons");
-  const rendered = renderLessons(vault, { now, generatedAt: isoSecond(now) });
+  const rendered = renderLessons(vault, { now, generatedAt: isoSecond(now) }, configPath);
   const existingBody = readExistingBody(path);
   const changed = existingBody === null || existingBody !== rendered.body.trim();
   if (changed) {
@@ -522,15 +530,20 @@ export function regenerateLessons(
 export function renderLessonsForReader(
   vault: string | null,
   opts: LessonsReaderOptions,
+  configPath: string,
 ): LessonsRender {
   const generatedAt = readGeneratedAt(compiledDigestPath(vault, "lessons"));
   const stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
   const now = Number.isNaN(stampMs) ? new Date() : new Date(stampMs);
-  return renderLessons(vault, {
-    ...opts,
-    now,
-    generatedAt: generatedAt ?? isoSecond(now),
-  });
+  return renderLessons(
+    vault,
+    {
+      ...opts,
+      now,
+      generatedAt: generatedAt ?? isoSecond(now),
+    },
+    configPath,
+  );
 }
 
 /**
@@ -540,6 +553,7 @@ export function renderLessonsForReader(
  */
 export function lessonsDigestPathForRead(
   vault: string | null,
+  configPath: string,
   opts: RegenerateLessonsOptions = {},
 ): string {
   if (vault !== null && !digestsRenderedOnDemand(vault)) return brainLessonsPath(vault);
@@ -551,10 +565,14 @@ export function lessonsDigestPathForRead(
   // One read pass: the check render and a regeneration share one log read.
   return withLogReadPass(() => {
     if (stamp !== null && !Number.isNaN(stampMs)) {
-      const atStamp = renderLessons(vault, { now: new Date(stampMs), generatedAt: stamp });
+      const atStamp = renderLessons(
+        vault,
+        { now: new Date(stampMs), generatedAt: stamp },
+        configPath,
+      );
       if (readExistingBody(path) === atStamp.body.trim()) return path;
     }
-    return regenerateLessons(vault, opts).path;
+    return regenerateLessons(vault, configPath, opts).path;
   });
 }
 
@@ -566,10 +584,11 @@ export function lessonsDigestPathForRead(
  */
 export function regenerateLessonsQuiet(
   vault: string | null,
+  configPath: string,
   opts: RegenerateLessonsOptions = {},
 ): void {
   try {
-    regenerateLessons(vault, opts);
+    regenerateLessons(vault, configPath, opts);
   } catch (err) {
     process.stderr.write(`warning: regenerate lessons.md failed: ${(err as Error).message}\n`);
   }

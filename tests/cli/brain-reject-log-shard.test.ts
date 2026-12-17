@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain reject` writes its retirement provenance into the log shard
  * this device actually appends to (issue #271, CLI side).
@@ -67,7 +68,7 @@ describe("brain reject retirement log shard", () => {
         last_evidence_at: "2026-06-02T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   });
 

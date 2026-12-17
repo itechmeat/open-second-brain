@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet question on a card deferred until a condition (change
  * task-board; design D8 "Quiet cards"; spec board-dream): a deferred card
@@ -68,12 +69,20 @@ describe("the quiet question on a card deferred until a condition", () => {
 
   test("the full digest and the morning brief name keep and bring back for the deferred card, keep, defer and close for the other", () => {
     const { d, todo, deferred } = quietPair("o2b-quiet-deferred-texts-");
-    const digest = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
-    const brief = buildMorningBrief(d.e.vault, {
-      now: new Date(),
-      topK: 10,
-      includePrivateBoard: true,
-    }).text;
+    const digest = renderDigest(
+      d.e.vault,
+      { storePagesIn, format: "markdown" },
+      defaultConfigPath(),
+    ).content;
+    const brief = buildMorningBrief(
+      d.e.vault,
+      {
+        now: new Date(),
+        topK: 10,
+        includePrivateBoard: true,
+      },
+      defaultConfigPath(),
+    ).text;
     for (const text of [digest, brief]) {
       expect(lineOf(text, deferred)).toBe(
         `- ${deferred}: keep \`o2b brain board ack ${deferred}\`, bring back \`o2b brain board reopen ${deferred}\``,

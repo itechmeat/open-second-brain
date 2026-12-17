@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * Guided first-run onboarding checklist (t_84500f39).
  *
@@ -111,7 +112,7 @@ export function searchIndexExists(vault: string, configPath?: string): boolean {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath,
+      configPath: configPath ?? defaultConfigPath(),
     }).dbPath,
   );
 }
@@ -130,7 +131,7 @@ export function buildOnboardingChecklist(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
-    configPath: opts.configPath,
+    configPath: opts.configPath ?? defaultConfigPath(),
   });
 
   const vaultConfigured = typeof config["vault"] === "string" && config["vault"].length > 0;
@@ -232,12 +233,15 @@ export function buildOnboardingChecklist(
   ];
 
   const complete = steps.every((s) => s.optional || s.done);
-  const notices = collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-    ...(opts.env !== undefined ? { env: opts.env } : {}),
-  });
+  const notices = collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      ...(opts.env !== undefined ? { env: opts.env } : {}),
+    },
+    opts.configPath ?? defaultConfigPath(),
+  );
 
   // Measured by the same function the install verb's close calls, so the
   // two surfaces cannot answer differently about where the search index
@@ -247,7 +251,7 @@ export function buildOnboardingChecklist(
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     vault,
-    ...(opts.configPath === undefined ? {} : { configPath: opts.configPath }),
+    configPath: opts.configPath ?? defaultConfigPath(),
     adapterTargets: defaultRegistry.targets(),
   });
 

@@ -216,6 +216,7 @@ export function planRefresh(
   plan: PlanState,
   windowEvidence: WindowEvidence,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
   /** Called before each preference (the pass's safeguard); planning writes nothing. */
   checkpoint: () => void = () => {},
 ): RefreshResult {
@@ -474,6 +475,7 @@ export function planRefresh(
             ...(rec.pref.content_hash !== undefined ? { content_hash: rec.pref.content_hash } : {}),
           },
           platformDirsEnv,
+          configPath,
         )
       ) {
         // Counters and body both unchanged — true no-op for this pref.

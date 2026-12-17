@@ -96,6 +96,7 @@ function commit(items: unknown[], now: Date, opts: { dedup?: Map<string, DedupIn
       ...(opts.dedup !== undefined ? { dedup: opts.dedup } : {}),
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
 }
 
@@ -149,13 +150,18 @@ describe("report", () => {
         return text === "Always use tabs." ? scores["u1"] : scores["u2"];
       },
     });
-    await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: new Date(at),
-      decisionModel: config("shadow"),
-      provider,
-    });
+    await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: new Date(at),
+        decisionModel: config("shadow"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
   }
 
   test("zero regret over a week recommends enforce", async () => {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The eval surfaces (cycle 20261020, card t_4e1681b3, task C4): the
  * measured tuning state in `o2b decision-model check`, the eval section
@@ -119,14 +120,17 @@ const CHECK_CONFIG = {
 } as const;
 
 function checkWith(markSource: PlatformDirsEnv | null) {
-  return buildDecisionModelCheck({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    config: { ...CHECK_CONFIG },
-    vault,
-    markSource,
-    thresholdsPath: null,
-  });
+  return buildDecisionModelCheck(
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config: { ...CHECK_CONFIG },
+      vault,
+      markSource,
+      thresholdsPath: null,
+    },
+    defaultConfigPath(),
+  );
 }
 
 describe("the check's measured tuning state", () => {
@@ -171,14 +175,17 @@ describe("the check's measured tuning state", () => {
       markSource: stateEnv,
     });
     const spec = decisionEvalSpecFor("rerank")!;
-    const elsewhere = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: { ...CHECK_CONFIG, decision_model_id: "fake-model-2" },
-      vault,
-      markSource: stateEnv,
-      thresholdsPath: null,
-    });
+    const elsewhere = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: { ...CHECK_CONFIG, decision_model_id: "fake-model-2" },
+        vault,
+        markSource: stateEnv,
+        thresholdsPath: null,
+      },
+      defaultConfigPath(),
+    );
     expect(elsewhere.tuning.state).toBe("measured_elsewhere");
     expect(elsewhere.tuning.marked_uses).toEqual([]);
     expect(elsewhere.tuning.elsewhere_uses).toEqual([
@@ -188,14 +195,17 @@ describe("the check's measured tuning state", () => {
     expect(text).toContain("on another endpoint (provider, model or base-url mismatch)");
     expect(text).toContain("enforce holds as shadow");
     // The same holds when only the base URL moved and the model stayed.
-    const movedUrl = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: { ...CHECK_CONFIG, decision_model_base_url: "http://127.0.0.1:10" },
-      vault,
-      markSource: stateEnv,
-      thresholdsPath: null,
-    });
+    const movedUrl = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: { ...CHECK_CONFIG, decision_model_base_url: "http://127.0.0.1:10" },
+        vault,
+        markSource: stateEnv,
+        thresholdsPath: null,
+      },
+      defaultConfigPath(),
+    );
     expect(movedUrl.tuning.state).toBe("measured_elsewhere");
     expect(renderDecisionModelCheck(movedUrl)).toContain("on another endpoint");
   });
@@ -218,34 +228,40 @@ describe("the check's measured tuning state", () => {
 
   test("the baseline profile says baseline; no profile says none", async () => {
     // A hosted Jev-family route carries the baseline profile by preset.
-    const baseline = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "vercel",
-        decision_model_uses: "rerank:shadow",
+    const baseline = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "vercel",
+          decision_model_uses: "rerank:shadow",
+        },
+        vault,
+        markSource: stateEnv,
+        env: { AI_GATEWAY_API_KEY: "unused" } as unknown as NodeJS.ProcessEnv,
       },
-      vault,
-      markSource: stateEnv,
-      env: { AI_GATEWAY_API_KEY: "unused" } as unknown as NodeJS.ProcessEnv,
-    });
+      defaultConfigPath(),
+    );
     expect(baseline.tuning).toMatchObject({ profile: "jev-1.13", state: "baseline" });
     expect(renderDecisionModelCheck(baseline)).toContain("is the baseline");
 
-    const noProfile = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "http://127.0.0.1:9",
-        decision_model_id: "fake-model-1",
-        decision_model_uses: "rerank:shadow",
+    const noProfile = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "http://127.0.0.1:9",
+          decision_model_id: "fake-model-1",
+          decision_model_uses: "rerank:shadow",
+        },
+        vault,
+        markSource: stateEnv,
       },
-      vault,
-      markSource: stateEnv,
-    });
+      defaultConfigPath(),
+    );
     expect(noProfile.tuning).toMatchObject({ profile: null, state: "none", marked_uses: [] });
     expect(renderDecisionModelCheck(noProfile)).toContain("no threshold profile resolves");
   });

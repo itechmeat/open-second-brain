@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The record-lane modules on the lane page store (task 2.10 WP6), each in
  * every mode: an unswitched machine writes its pages, a store-only machine
@@ -257,7 +258,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
           status: "unconfirmed",
           evidenced_by: [],
         },
-        { platformDirsEnv: processDirsEnv(), authority: "agent" },
+        { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
       );
     }
     const { record } = withOperationPrivacy(true, () =>
@@ -321,7 +322,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     // The legacy profile ages by its file time, so the clock is the real one.
     const now = new Date();
     expect(isProfileStale(vault, 3600, now)).toBe(true);
-    writeProfileDoc(vault, { now });
+    writeProfileDoc(vault, { now }, defaultConfigPath());
     expect(isProfileStale(vault, 3600, now)).toBe(false);
     expect(isProfileStale(vault, 3600, new Date(now.getTime() + 7_200_000))).toBe(true);
     expect(existsSync(join(vault, ".o2bfs"))).toBe(mode === "legacy");
@@ -655,11 +656,15 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     lane = makeLaneEnv(mode);
     const before = lane.vaultHash();
     const { vault } = lane;
-    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const bundle = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(listDreamBundles(vault).map((b) => [b.runId, b.status])).toEqual([
       [bundle.runId, "staged"],
     ]);
-    expect(discardDreamBundle(vault, bundle.runId)).toBe(true);
+    expect(discardDreamBundle(vault, defaultConfigPath(), bundle.runId)).toBe(true);
     expect(listDreamBundles(vault)).toEqual([]);
     expectStoreOnly(lane, before, "dream");
   });
@@ -829,11 +834,15 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       },
       { platformDirsEnv: processDirsEnv() },
     );
-    const ideas = discoverIdeas(vault, {
-      now: new Date(Date.now() + 86_400_000),
-      cap: 10,
-      agingSignalDays: 0,
-    });
+    const ideas = discoverIdeas(
+      vault,
+      {
+        now: new Date(Date.now() + 86_400_000),
+        cap: 10,
+        agingSignalDays: 0,
+      },
+      defaultConfigPath(),
+    );
     const kinds = ideas.map((i) => [i.kind, i.sourceArtifacts[0]]);
     expect(kinds).toContainEqual(["orphan_research", "Brain/research/otters.md"]);
     expect(ideas.some((i) => i.kind === "idea_direction" && i.title === "otter-care")).toBe(true);

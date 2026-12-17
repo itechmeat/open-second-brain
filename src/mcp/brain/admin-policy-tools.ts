@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The vault-policy tools of the admin family: the label vocabulary
  * (`brain_labels`), the frontmatter tier guard (`brain_tiers`) and the
@@ -40,7 +41,6 @@ import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
-import { defaultConfigPath } from "../../core/config.ts";
 
 /**
  * `brain_labels suggest`: advisory decision-model suggestions (use
@@ -60,13 +60,18 @@ export async function labelsSuggest(
   }
   const dimensions = coerceStrList(args, "dimensions");
   try {
-    const result = await suggestNoteLabels(ctx.vault, path, {
-      protectToOwner: ctx.protectToOwner,
-      platformDirsEnv: processDirsEnv(),
-      pack: loadSchemaPack(ctx.vault),
-      ...(dimensions.length > 0 ? { dimensions } : {}),
-      configPath: ctx.configPath ?? defaultConfigPath(),
-    });
+    const result = await suggestNoteLabels(
+      ctx.vault,
+      path,
+      {
+        protectToOwner: ctx.protectToOwner,
+        platformDirsEnv: processDirsEnv(),
+        pack: loadSchemaPack(ctx.vault),
+        ...(dimensions.length > 0 ? { dimensions } : {}),
+        configPath: ctx.configPath ?? defaultConfigPath(),
+      },
+      defaultConfigPath(),
+    );
     return { ...result };
   } catch (exc) {
     if (exc instanceof LabelVocabularyError || exc instanceof LabelSuggestPrivateNoteError) {
@@ -120,7 +125,9 @@ export function toolBrainLabels(
   const reach = readable !== undefined ? { readable } : {};
   try {
     if (op === "remove") {
-      return { ...removeNoteLabel(ctx.vault, path, { dimension, pack, ...reach }) };
+      return {
+        ...removeNoteLabel(ctx.vault, path, { dimension, pack, ...reach }, defaultConfigPath()),
+      };
     }
     const value = args["value"];
     if (typeof value !== "string" || value.trim() === "") {
@@ -131,15 +138,20 @@ export function toolBrainLabels(
       normalizeAgentArgument(typeof agentArg === "string" ? agentArg : null) ??
       resolveAgentName(ctx.configPath ?? undefined);
     return {
-      ...assignNoteLabel(ctx.vault, path, {
-        platformDirsEnv: processDirsEnv(),
-        dimension,
-        value,
-        pack,
-        agent,
-        now: new Date(),
-        ...reach,
-      }),
+      ...assignNoteLabel(
+        ctx.vault,
+        path,
+        {
+          platformDirsEnv: processDirsEnv(),
+          dimension,
+          value,
+          pack,
+          agent,
+          now: new Date(),
+          ...reach,
+        },
+        defaultConfigPath(),
+      ),
     };
   } catch (exc) {
     if (exc instanceof LabelVocabularyError) {
@@ -176,7 +188,7 @@ export async function toolBrainTiers(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   if (op === "check") {
     // Fail-soft: a vault that was never indexed has no snapshots and

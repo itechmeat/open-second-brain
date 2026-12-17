@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -50,9 +51,13 @@ describe("buildIntentReview", () => {
     signal("conflicted-topic", "negative", 3);
     signal("conflicted-topic", "negative", 4);
 
-    const report = buildIntentReview(vault, {
-      now: new Date("2026-05-28T00:00:00Z"),
-    });
+    const report = buildIntentReview(
+      vault,
+      {
+        now: new Date("2026-05-28T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
 
     expect(report.schema_version).toBe(1);
     expect(report.reviews.map((review) => review.topic)).toEqual([
@@ -87,7 +92,7 @@ describe("buildIntentReview", () => {
         violated_count: 0,
         last_evidence_at: "2026-05-08T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     moveToRetired(
       vault,
@@ -104,9 +109,13 @@ describe("buildIntentReview", () => {
     signal("future-topic", "positive", 9);
     signal("rejected-topic", "positive", 1);
 
-    const report = buildIntentReview(vault, {
-      now: new Date("2026-05-28T00:00:00Z"),
-    });
+    const report = buildIntentReview(
+      vault,
+      {
+        now: new Date("2026-05-28T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
 
     expect(report.reviews.map((review) => review.topic)).toEqual(["rejected-topic"]);
     expect(report.reviews[0]).toMatchObject({

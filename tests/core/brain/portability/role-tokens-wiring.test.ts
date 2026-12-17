@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Vault-map wiring (Vault portability suite, Feature 3, Task 8).
  *
@@ -47,6 +48,7 @@ describe("graph import token resolution", () => {
     const res = importVaultGraph(vault, graph, {
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toContain("{{projects}}/Foo.md");
     expect(existsSync(join(vault, "Work", "Projects", "Foo.md"))).toBe(true);
@@ -57,7 +59,11 @@ describe("graph import token resolution", () => {
       version: "1",
       nodes: [{ path: "{{projects}}/Bar.md", title: "Bar", links: [], relations: {} }],
     };
-    importVaultGraph(vault, graph, { platformDirsEnv: processDirsEnv(), mode: "overwrite" });
+    importVaultGraph(vault, graph, {
+      platformDirsEnv: processDirsEnv(),
+      mode: "overwrite",
+      configPath: defaultConfigPath(),
+    });
     // Default token resolves to its own name "projects".
     expect(existsSync(join(vault, "projects", "Bar.md"))).toBe(true);
   });
@@ -72,12 +78,17 @@ describe("scan-inline token resolution", () => {
       "@o2b feedback negative topic=tokenised-read-path principle=p\n",
       "utf8",
     );
-    const res = await scanInline(vault, {
-      platformDirsEnv: processDirsEnv(),
-      skillProposals: DECLARED_SKILL_PROPOSALS,
-      agent: "test",
-      paths: ["{{projects}}"],
-    });
+    const res = await scanInline(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        skillProposals: DECLARED_SKILL_PROPOSALS,
+        agent: "test",
+        paths: ["{{projects}}"],
+        configPath: defaultConfigPath(),
+      },
+      defaultConfigPath(),
+    );
     expect(res.created).toBeGreaterThanOrEqual(1);
   });
 });

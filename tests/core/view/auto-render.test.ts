@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The render pass without a manual command: the end of a dream pass and
  * the session-start hook run it on the view writer, at most hourly from
@@ -161,13 +162,22 @@ describe("automatic view render", () => {
     const b = openStore({ root, device: "dev-b" });
     claimViewWriter(b, { agent: "t" });
     const vault = makeLegacyDreamVault(parent);
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(summary.view).toEqual({
       status: "not-writer",
       summary: "this machine writes no view page; the view writer is dev-b",
       writer: "dev-b",
     });
-    expect(dream(vault, { platformDirsEnv: processDirsEnv(), dryRun: true }).view).toBeUndefined();
+    expect(
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        dryRun: true,
+        configPath: defaultConfigPath(),
+      }).view,
+    ).toBeUndefined();
   });
 });
 

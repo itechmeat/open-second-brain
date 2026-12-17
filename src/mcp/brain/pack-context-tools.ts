@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_context_pack` (task 3.19): the composed context the agent
  * session opens with, assembled at the caller's reach from the rules,
@@ -260,7 +261,7 @@ export async function toolBrainContextPack(
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
-        configPath: ctx.configPath ?? undefined,
+        configPath: ctx.configPath ?? defaultConfigPath(),
       });
       sessionFocus = readActiveSessionFocus(searchConfig, focusSession);
     } catch {
@@ -306,14 +307,14 @@ export async function toolBrainContextPack(
       ? await withSearchErrorsOnWire(() => {
           const owners = ownerScopeView(
             ctx.vault,
-            resolveOwnerScopeDelivery(ctx.vault, agentScope).enforcedScope,
+            resolveOwnerScopeDelivery(ctx.vault, agentScope, defaultConfigPath()).enforcedScope,
           );
           return loadBeliefSemanticRelevance(
             resolveSearchConfig({
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               vault: ctx.vault,
-              configPath: ctx.configPath ?? undefined,
+              configPath: ctx.configPath ?? defaultConfigPath(),
             }),
             query,
             { reach: view.reach, inView: (rel) => view.visible(rel) && owners.visible(rel) },
@@ -324,45 +325,49 @@ export async function toolBrainContextPack(
   try {
     report = await withSearchErrorsOnWire(
       async () =>
-        packContext(ctx.vault, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          ...(remote
-            ? { visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)) }
-            : {}),
-          maxTokens,
-          ...(agentScope !== undefined ? { agentScope } : {}),
-          ...(densityRanking ? { densityRanking: true } : {}),
-          ...(entityFacts ? { entityFacts: true } : {}),
-          ...(tailTrim ? { tailTrim: true } : {}),
-          ...(sessionFocus !== null ? { sessionFocus } : {}),
-          ...(query ? { query } : {}),
-          ...(queryMode !== null ? { queryMode } : {}),
-          ...(packingPolicy !== null ? { packingPolicy: packingPolicy as PackingPolicy } : {}),
-          ...(includeLanes ? { includeLanes: true } : {}),
-          ...(receipt !== undefined ? { receipt } : {}),
-          ...(adequacy !== undefined ? { recallAdequacy: adequacy } : {}),
-          ...(answerableVerdict !== undefined ? { decisionAnswerable: answerableVerdict } : {}),
-          ...(cacheStable || dedupRepeated
-            ? {
-                transforms: {
-                  ...(cacheStable ? { cacheStableOrdering: true } : {}),
-                  ...(dedupRepeated ? { deduplicateRepeatedContext: true } : {}),
-                },
-              }
-            : {}),
-          ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
-          ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
-          ...(configuredDegradation(ctx.vault) !== undefined
-            ? { degradation: configuredDegradation(ctx.vault)! }
-            : {}),
-          ...(telemetry !== undefined ? { telemetry } : {}),
-          // The synthesized attention-flow block has no page of its own to ask
-          // the reach view about, so a remote caller does not get it (fail
-          // closed, as the per-item filter this replaced did).
-          ...(attentionFlowIds.length > 0 && !remote ? { attentionFlowIds } : {}),
-          ...(semantic !== null ? { semanticRelevance: semantic.relevanceByPath } : {}),
-        }),
+        packContext(
+          ctx.vault,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            ...(remote
+              ? { visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)) }
+              : {}),
+            maxTokens,
+            ...(agentScope !== undefined ? { agentScope } : {}),
+            ...(densityRanking ? { densityRanking: true } : {}),
+            ...(entityFacts ? { entityFacts: true } : {}),
+            ...(tailTrim ? { tailTrim: true } : {}),
+            ...(sessionFocus !== null ? { sessionFocus } : {}),
+            ...(query ? { query } : {}),
+            ...(queryMode !== null ? { queryMode } : {}),
+            ...(packingPolicy !== null ? { packingPolicy: packingPolicy as PackingPolicy } : {}),
+            ...(includeLanes ? { includeLanes: true } : {}),
+            ...(receipt !== undefined ? { receipt } : {}),
+            ...(adequacy !== undefined ? { recallAdequacy: adequacy } : {}),
+            ...(answerableVerdict !== undefined ? { decisionAnswerable: answerableVerdict } : {}),
+            ...(cacheStable || dedupRepeated
+              ? {
+                  transforms: {
+                    ...(cacheStable ? { cacheStableOrdering: true } : {}),
+                    ...(dedupRepeated ? { deduplicateRepeatedContext: true } : {}),
+                  },
+                }
+              : {}),
+            ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
+            ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
+            ...(configuredDegradation(ctx.vault) !== undefined
+              ? { degradation: configuredDegradation(ctx.vault)! }
+              : {}),
+            ...(telemetry !== undefined ? { telemetry } : {}),
+            // The synthesized attention-flow block has no page of its own to ask
+            // the reach view about, so a remote caller does not get it (fail
+            // closed, as the per-item filter this replaced did).
+            ...(attentionFlowIds.length > 0 && !remote ? { attentionFlowIds } : {}),
+            ...(semantic !== null ? { semanticRelevance: semantic.relevanceByPath } : {}),
+          },
+          ctx.configPath ?? defaultConfigPath(),
+        ),
       discloseSpentPackQuery(semantic),
     );
   } catch (e) {

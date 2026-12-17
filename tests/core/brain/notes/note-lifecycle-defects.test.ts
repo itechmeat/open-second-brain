@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The note-file lifecycle's own correctness and honesty defects.
  *
@@ -154,6 +155,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
         path: "Inbox/Binary.md",
         to: "Projects/Binary.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -177,6 +179,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
         path: "Projects/Odd.md",
         to: "Projects/Even.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -192,6 +195,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
         action: NOTE_LIFECYCLE_ACTION.archive,
         path: "Projects/Even.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -222,6 +226,7 @@ describe("a rewrite that cannot be written (3)", () => {
             path: "Projects/Old.md",
             to: "Projects/New.md",
             apply: true,
+            configPath: defaultConfigPath(),
           },
           NOTE_LIFECYCLE_EFFECTS,
         );
@@ -260,6 +265,7 @@ describe("a rewrite that cannot be written (3)", () => {
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -284,6 +290,7 @@ describe("the bare-basename guard (5)", () => {
         path: "A/Old.md",
         to: "A/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -325,6 +332,7 @@ describe("the bare-basename guard (5)", () => {
         path: "A/Old.md",
         to: "A/Foo.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -352,6 +360,7 @@ describe("the bare-basename guard (5)", () => {
         path: "A/Old.md",
         to: "A/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -380,6 +389,7 @@ describe("the bare-basename guard (5)", () => {
         path: "A/Old.md",
         to: "A/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -405,6 +415,7 @@ describe("the bare-basename guard (5)", () => {
         path: "A/Old.md",
         to: "A/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -421,6 +432,7 @@ describe("the refresh claim beside the index evidence (7)", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -446,6 +458,7 @@ describe("the refresh claim beside the index evidence (7)", () => {
           to: "Projects/New.md",
           apply: true,
           refreshSpawn: () => {},
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       );
@@ -469,6 +482,7 @@ describe("the refresh claim decision on the injected clock", () => {
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -506,6 +520,7 @@ describe("the refresh claim decision on the injected clock", () => {
           apply: true,
           now: new Date("2020-06-01T00:00:00.000Z"),
           refreshSpawn: () => {},
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       );
@@ -555,6 +570,7 @@ describe("a refresh claim whose machinery raises", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -575,6 +591,7 @@ describe("a refresh claim whose machinery raises", () => {
         to: "Projects/New.md",
         apply: true,
         refreshSpawn: () => {},
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -600,6 +617,7 @@ describe("a refresh claim whose machinery raises", () => {
     const stampIndex = async (): Promise<void> => {
       const store = await Store.open(
         resolveSearchConfig({
+          configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,
@@ -622,6 +640,7 @@ describe("a refresh claim whose machinery raises", () => {
         to: "Projects/New.md",
         apply: true,
         refreshSpawn: () => {},
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -648,6 +667,7 @@ describe("a refresh claim whose machinery raises", () => {
           to: "Projects/Newer.md",
           apply: true,
           refreshSpawn: () => {},
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       );
@@ -666,6 +686,7 @@ describe("index evidence on a plan-only run (7)", () => {
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -684,6 +705,7 @@ describe("index evidence on a plan-only run (7)", () => {
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Projects/New.md",
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -703,6 +725,7 @@ describe("index evidence on a plan-only run (7)", () => {
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -728,6 +751,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
         to: "A/New.md",
         apply: true,
         readable: (rel) => rel !== "B/New.md",
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -762,6 +786,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
         to: "A/New.md",
         apply: true,
         readable: () => true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -787,6 +812,7 @@ describe("a destination-collapsing pass that chained into the repair rules (16)"
         path: "Projects/Widget.md",
         to: "Old.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -817,6 +843,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "A/Old.md",
         to: "A/New.md",
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -840,6 +867,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
         to: "A/New.md",
         apply: true,
         expect: 2,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -856,6 +884,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -887,6 +916,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
           apply: true,
           now: new Date("2026-08-01T00:00:00.000Z"),
           refreshSpawn: (argv: string[]) => spawned.push(argv),
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       );
@@ -908,6 +938,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
       resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -934,6 +965,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
           apply: true,
           now: new Date("2026-09-01T00:00:00.000Z"),
           refreshSpawn: (argv: string[]) => spawned.push(argv),
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       );
@@ -963,6 +995,7 @@ describe("the append-only observation log (8)", () => {
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -993,6 +1026,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
           to: "Projects/New.md",
           apply: true,
           expect: 0,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1011,6 +1045,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
         to: "Projects/New.md",
         apply: true,
         expect: 1,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1032,6 +1067,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
         apply: true,
         confirm: true,
         expect: 0,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1054,6 +1090,7 @@ describe("a directory named like a note (11)", () => {
         path: "Projects/Folder.md",
         to: "Projects/Other.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1076,6 +1113,7 @@ describe("a directory named like a note (11)", () => {
           path: "Projects/Folder.md",
           apply: true,
           confirm: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1103,6 +1141,7 @@ describe("a destination naming the same entry as the source (12)", () => {
         path: "Projects/Old.md",
         to: "Projects/Alias.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1128,6 +1167,7 @@ describe("a destination naming the same entry as the source (12)", () => {
           path: "Projects/Old.md",
           to: "Projects/New.md",
           apply: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1152,6 +1192,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1179,6 +1220,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1201,6 +1243,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
         path: "Projects/Old.md",
         to: "Projects/New.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -1220,6 +1263,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
         action: NOTE_LIFECYCLE_ACTION.rename,
         path: "Projects/Old.md",
         to: "Projects/New.md",
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );

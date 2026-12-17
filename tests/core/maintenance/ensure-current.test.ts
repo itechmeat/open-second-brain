@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Hands-off post-upgrade maintenance: ensureVaultCurrent must, on an
  * already-initialised vault, migrate stale Brain managed files and rebuild a
@@ -74,6 +75,7 @@ describe("ensureVaultCurrent", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(r.skipped).toBe("not-initialized");
     expect(r.errors).toEqual([]);
@@ -89,6 +91,7 @@ describe("ensureVaultCurrent", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
 
     expect(r.errors).toEqual([]);
@@ -105,11 +108,13 @@ describe("ensureVaultCurrent", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     }); // builds index, brain current
     const r = await ensureVaultCurrent(vault, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(r.brainUpgraded).toEqual([]);
     expect(r.reindexTriggered).toBe(false);
@@ -122,6 +127,7 @@ describe("ensureVaultCurrent", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     }); // build a current index
     stampSchemaVersion(dbPath(), LATEST_SCHEMA_VERSION + 1);
 
@@ -129,6 +135,7 @@ describe("ensureVaultCurrent", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(r.reindexTriggered).toBe(true);
     expect(indexSchema()).toBe(LATEST_SCHEMA_VERSION);
@@ -179,6 +186,7 @@ describe("ensureVaultCurrent", () => {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           background: false,
+          configPath: defaultConfigPath(),
         });
 
         expect(r.errors).toEqual([]);
@@ -218,6 +226,7 @@ describe("ensureVaultCurrent", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     // Brain upgrade is skipped (plan has errors), but the call still succeeds.
     expect(r.skipped).toBe("");
@@ -284,6 +293,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     }); // a current index
     expect(chunkerStamp()).toBe(String(CHUNKER_VERSION));
 
@@ -307,6 +317,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(first.errors).toEqual([]);
     expect(first.reindexTriggered).toBe(true);
@@ -319,6 +330,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(second.reindexTriggered).toBe(false);
   });
@@ -339,6 +351,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(r.reindexTriggered).toBe(false);
   });
@@ -377,6 +390,7 @@ describe("ensureVaultCurrent: freshen on session start", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     ageIndex(300);
     const r = await ensureVaultCurrent(vault, {
@@ -384,6 +398,7 @@ describe("ensureVaultCurrent: freshen on session start", () => {
       protectToOwner: restrictToOwner,
       background: false,
       freshenSpawn,
+      configPath: defaultConfigPath(),
     });
     expect(r.freshen).toBe("spawned");
     expect(calls).toHaveLength(1);
@@ -395,12 +410,14 @@ describe("ensureVaultCurrent: freshen on session start", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     const r = await ensureVaultCurrent(vault, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
       freshenSpawn,
+      configPath: defaultConfigPath(),
     });
     expect(r.freshen).toBe("fresh");
     expect(calls).toHaveLength(0);
@@ -416,6 +433,7 @@ describe("ensureVaultCurrent: freshen on session start", () => {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: false,
+        configPath: defaultConfigPath(),
       });
       ageIndex(300);
       rewindToPreV14Schema(dbPath());
@@ -424,6 +442,7 @@ describe("ensureVaultCurrent: freshen on session start", () => {
         protectToOwner: restrictToOwner,
         background: false,
         freshenSpawn,
+        configPath: defaultConfigPath(),
       });
       expect(r.indexUpgraded).toBe(true);
       expect(r.reindexTriggered).toBe(false);
@@ -438,6 +457,7 @@ describe("ensureVaultCurrent: freshen on session start", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     stampSchemaVersion(dbPath(), LATEST_SCHEMA_VERSION + 1);
     const r = await ensureVaultCurrent(vault, {
@@ -445,6 +465,7 @@ describe("ensureVaultCurrent: freshen on session start", () => {
       protectToOwner: restrictToOwner,
       background: false,
       freshenSpawn,
+      configPath: defaultConfigPath(),
     });
     expect(r.reindexTriggered).toBe(true);
     expect(r.freshen).toBeNull();

@@ -21,7 +21,7 @@ async function pinOrUnpin(argv: string[], value: boolean): Promise<number> {
   const agent = resolveAgentName(config);
 
   try {
-    const out = setPinned(vault, id, value, { agent });
+    const out = setPinned(vault, id, value, { configPath: config, agent });
     const slug = id.replace(/^pref-/, "");
     const label = value ? "pinned" : "unpinned";
     const idemLabel = value ? "already pinned" : "already unpinned";

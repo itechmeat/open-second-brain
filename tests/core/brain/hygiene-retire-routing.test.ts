@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Retire routing through the hygiene pipeline (storage lifecycle, Lane 4
  * task 4.2).
@@ -96,7 +97,11 @@ function seedPair(): { canonical: string; retired: string } {
 
 /** Scan with the document-dedup detector and return its retire finding. */
 function scanRetireFinding(): HygieneFinding {
-  const report = runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW });
+  const report = runHygieneScan(vault, {
+    detectors: ["document-dedup"],
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
   const finding = report.findings.find((f) => f.proposed_action === "retire");
   if (finding === undefined) throw new Error("fixture produced no retire finding");
   return finding;
@@ -115,7 +120,11 @@ describe("retire joins the vocabulary and the capability table", () => {
   test("an unattended plan holds retire findings in the review path", () => {
     seedPair();
     const finding = scanRetireFinding();
-    const report = runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["document-dedup"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     const unattended = buildHygienePlan(report);
     expect(unattended.selected).toEqual([]);
@@ -125,7 +134,11 @@ describe("retire joins the vocabulary and the capability table", () => {
   test("an attended plan selects the retire finding by id", () => {
     seedPair();
     const finding = scanRetireFinding();
-    const report = runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["document-dedup"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     const attended = buildHygienePlan(report, { ids: [finding.id] });
     expect(attended.selected.map((f) => f.id)).toEqual([finding.id]);
@@ -138,7 +151,11 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const { canonical, retired } = seedPair();
     const finding = scanRetireFinding();
     const plan = buildHygienePlan(
-      runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW }),
+      runHygieneScan(vault, {
+        detectors: ["document-dedup"],
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }),
       {
         ids: [finding.id],
       },
@@ -149,6 +166,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
       resolveDeviceId,
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.errors).toEqual([]);
@@ -182,7 +200,11 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const { retired } = seedPair();
     const finding = scanRetireFinding();
     const plan = buildHygienePlan(
-      runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW }),
+      runHygieneScan(vault, {
+        detectors: ["document-dedup"],
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }),
       {
         ids: [finding.id],
       },
@@ -194,6 +216,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
       dryRun: true,
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.dry_run).toBe(true);
@@ -209,7 +232,11 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const { canonical, retired } = seedPair();
     // The report - and the plan built from it - is captured BEFORE the
     // canonical vanishes, exactly as an operator's prior scan would be.
-    const report = runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["document-dedup"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const finding = report.findings.find((f) => f.proposed_action === "retire")!;
     // The retirement refuses the copy rather than strand every inbound
     // link to a page that is not there.
@@ -221,6 +248,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
       resolveDeviceId,
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.applied).toEqual([]);
@@ -255,9 +283,16 @@ describe("the retire deny consult answers for the credential subject", () => {
   }
 
   function planFor(finding: HygieneFinding) {
-    return buildHygienePlan(runHygieneScan(vault, { detectors: ["document-dedup"], now: NOW }), {
-      ids: [finding.id],
-    });
+    return buildHygienePlan(
+      runHygieneScan(vault, {
+        detectors: ["document-dedup"],
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }),
+      {
+        ids: [finding.id],
+      },
+    );
   }
 
   test("a document deny for the subject refuses the retire route before any write", async () => {
@@ -269,6 +304,7 @@ describe("the retire deny consult answers for the credential subject", () => {
       agent: "tester",
       now: NOW,
       subject: SUBJECT,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.applied).toEqual([]);
@@ -308,6 +344,7 @@ describe("the retire deny consult answers for the credential subject", () => {
       agent: "tester",
       now: NOW,
       subject: { agent: "claude", via: "token" },
+      configPath: defaultConfigPath(),
     });
 
     expect(result.errors).toEqual([]);

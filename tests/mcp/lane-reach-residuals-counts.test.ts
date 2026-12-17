@@ -151,15 +151,19 @@ describe("a trigger skipped for a private trigger is not counted", () => {
     const result = withPrivateWithheld(remote, () =>
       scanTriggers(e.vault, {
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
         now: NOW,
         extraCandidates: [
           candidate("zqcount:held", "held again"),
@@ -251,7 +255,7 @@ describe("the claim graph filters before it caps", () => {
           confirmed_at: "2026-08-01T00:00:00Z",
           evidenced_by: [],
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
     for (const slug of ["zqa-held", "zqb-held", "zqc-held"]) write(slug, `Held ${REGION}`);
     for (const slug of ["zqx-open", "zqy-open"]) write(slug, "Open rule");

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Unit tests for `auditMoc`. Given a hub note id whose outbound
  * wikilinks form a cluster, classify each member into well-covered /
@@ -69,7 +70,9 @@ describe("auditMoc - MOC detection threshold", () => {
       },
       "Just [[pref-a]] and [[pref-b]] here.",
     );
-    expect(() => auditMoc(vault, "pref-not-moc")).toThrow(MocAuditError);
+    expect(() => auditMoc(vault, "pref-not-moc", { configPath: defaultConfigPath() })).toThrow(
+      MocAuditError,
+    );
   });
 
   test("note with high outbound link count + link density qualifies", () => {
@@ -89,7 +92,7 @@ describe("auditMoc - MOC detection threshold", () => {
       },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-f]]",
     );
-    const r = auditMoc(vault, "pref-hub");
+    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
     expect(r.hubId).toBe("pref-hub");
     expect(r.outboundCount).toBe(6);
   });
@@ -123,7 +126,7 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-popular]] [[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]",
     );
-    const r = auditMoc(vault, "pref-hub");
+    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
     const wellNames = r.wellCovered.map((c) => c.id);
     expect(wellNames).toContain("pref-popular");
   });
@@ -144,7 +147,7 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-thin]] [[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]",
     );
-    const r = auditMoc(vault, "pref-hub");
+    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
     const fragileNames = r.fragile.map((c) => c.id);
     expect(fragileNames).toContain("pref-thin");
   });
@@ -160,7 +163,7 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-missing]]",
     );
-    const r = auditMoc(vault, "pref-hub");
+    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
     const missingNames = r.candidateMissing.map((c) => c.id);
     expect(missingNames).toContain("pref-missing");
   });
@@ -186,7 +189,7 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-popular-missing]] [[pref-rare-missing]]",
     );
-    const r = auditMoc(vault, "pref-hub");
+    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
     expect(r.suggestedNext?.id).toBe("pref-popular-missing");
   });
 });
@@ -203,7 +206,7 @@ describe("auditMoc - shape", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-a]]",
     );
-    const r = auditMoc(vault, "pref-hub");
+    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
     expect(Object.isFrozen(r)).toBe(true);
     expect(Object.isFrozen(r.wellCovered)).toBe(true);
     expect(Object.isFrozen(r.fragile)).toBe(true);
@@ -240,7 +243,7 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
   });
 
   test("resolveHubThresholds falls back to the shipped link_graph defaults", () => {
-    const thresholds = resolveHubThresholds(vault);
+    const thresholds = resolveHubThresholds(vault, defaultConfigPath());
     expect(thresholds.minOutbound).toBe(5);
     expect(thresholds.minRatio).toBe(0.3);
   });
@@ -251,7 +254,7 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
       { kind: "preference", topic: "n", status: "confirmed", principle: "p" },
       "Just [[pref-a]] and [[pref-b]] here.",
     );
-    expect(() => auditMoc(vault, "pref-not-moc")).toThrow(
+    expect(() => auditMoc(vault, "pref-not-moc", { configPath: defaultConfigPath() })).toThrow(
       "not a MOC: outbound link count 2 < threshold 5",
     );
     writePref(
@@ -259,6 +262,8 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
       { kind: "preference", topic: "t", status: "confirmed", principle: "p" },
       `${"prose. ".repeat(30)}[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]`,
     );
-    expect(() => auditMoc(vault, "pref-thin-links")).toThrow(/link ratio .* < threshold 0.3/);
+    expect(() => auditMoc(vault, "pref-thin-links", { configPath: defaultConfigPath() })).toThrow(
+      /link ratio .* < threshold 0.3/,
+    );
   });
 });

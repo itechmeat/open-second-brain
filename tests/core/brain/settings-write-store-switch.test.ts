@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A settings write is appended to the store its decision was read from
  * (second review of the project names, finding 3): the writer reads the
@@ -75,7 +76,11 @@ describe("a switch of the configuration between the settings read and the append
   ])("set of %s is refused, and neither store gets a record", async (_n, name, value) => {
     await switchAfterTheRead();
     expect(() =>
-      setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, name, value),
+      setBrainSetting(
+        { configPath: defaultConfigPath(), ...OWNER, forgetDreamOwnerCheck: () => {} },
+        name,
+        value,
+      ),
     ).toThrow(STORE_SWITCHED);
     expect(settingsOf(a.root)).toEqual([]);
     expect(settingsOf(b.root)).toEqual([]);
@@ -85,20 +90,29 @@ describe("a switch of the configuration between the settings read and the append
     ["a brain setting", "notes.read_paths", ["Projects/"]],
     ["an owner's pulse setting", "pulse.project_names", ["my-app My App"]],
   ])("unset of %s is refused, and the value stays in force", async (_n, name, value) => {
-    setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, name, value);
+    setBrainSetting(
+      { configPath: defaultConfigPath(), ...OWNER, forgetDreamOwnerCheck: () => {} },
+      name,
+      value,
+    );
     const before = settingsOf(a.root);
     await switchAfterTheRead();
-    expect(() => unsetBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, name)).toThrow(
-      STORE_SWITCHED,
-    );
+    expect(() =>
+      unsetBrainSetting(
+        { configPath: defaultConfigPath(), ...OWNER, forgetDreamOwnerCheck: () => {} },
+        name,
+      ),
+    ).toThrow(STORE_SWITCHED);
     expect(settingsOf(a.root)).toEqual(before);
     expect(settingsOf(b.root)).toEqual([]);
   });
 
   test("the settings command's unset is refused with the message, and nothing is written", async () => {
-    setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, "pulse.project_names", [
-      "my-app My App",
-    ]);
+    setBrainSetting(
+      { configPath: defaultConfigPath(), ...OWNER, forgetDreamOwnerCheck: () => {} },
+      "pulse.project_names",
+      ["my-app My App"],
+    );
     const before = settingsOf(a.root);
     await switchAfterTheRead();
     const run = await runCli(["brain", "settings", "unset", "pulse.project_names"]);
@@ -109,10 +123,15 @@ describe("a switch of the configuration between the settings read and the append
   });
 
   test("with no switch the write goes on as before", () => {
-    setBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, "pulse.project_order", [
-      "outside",
-    ]);
-    unsetBrainSetting({ ...OWNER, forgetDreamOwnerCheck: () => {} }, "pulse.project_order");
+    setBrainSetting(
+      { configPath: defaultConfigPath(), ...OWNER, forgetDreamOwnerCheck: () => {} },
+      "pulse.project_order",
+      ["outside"],
+    );
+    unsetBrainSetting(
+      { configPath: defaultConfigPath(), ...OWNER, forgetDreamOwnerCheck: () => {} },
+      "pulse.project_order",
+    );
     expect(settingsOf(a.root).map((r) => r.kind)).toEqual(["setting-set", "setting-unset"]);
     expect(settingsOf(b.root)).toEqual([]);
   });

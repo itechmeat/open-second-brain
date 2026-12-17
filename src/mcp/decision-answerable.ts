@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * Shared handling of the optional `decision_answerable` argument of
  * `brain_recall_gate` and `brain_context_pack` (issue #213, Part 8).
@@ -38,7 +39,7 @@ export function decisionAnswerableFor(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
-      configPath: ctx.configPath ?? undefined,
+      configPath: ctx.configPath ?? defaultConfigPath(),
     });
     mode = answerableModeFor(config.rerank);
   } catch {

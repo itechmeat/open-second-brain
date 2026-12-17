@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The visibility axis of the tool-surface matrix
  * (private-is-not-a-suggestion, unit 9).
@@ -188,7 +189,7 @@ function makePref(
       confidence_value: 0.8,
       ...overrides,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

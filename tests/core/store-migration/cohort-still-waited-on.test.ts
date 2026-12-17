@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Who the legacy-tree removal still waits for (patch 2.0.1, review round
  * 4): one rule (`deviceStillWaitedOn`) answers it for the wait for a
@@ -45,9 +46,9 @@ afterEach(() => {
 
 function start(m: VaultMachine): void {
   m.use();
-  expect(runAutoStoreMigration(m.vault, { settleMs: 0 }).outcome).toBe(
-    AUTO_MIGRATION_OUTCOME.applied,
-  );
+  expect(
+    runAutoStoreMigration(m.vault, { settleMs: 0, configPath: defaultConfigPath() }).outcome,
+  ).toBe(AUTO_MIGRATION_OUTCOME.applied);
 }
 
 function inFlight(m: VaultMachine): ReturnType<typeof cohortRecordsInFlight> {

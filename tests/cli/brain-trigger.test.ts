@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain trigger` (Workspace Insight Suite, t_cd1fee79; suppression
  * from silence-is-not-an-answer, U5).
@@ -122,7 +123,7 @@ function seedBurstMember(index: number): void {
       violated_count: 0,
       last_evidence_at: burstHour(index),
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
 }
 

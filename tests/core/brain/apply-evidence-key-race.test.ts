@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Concurrent keyed evidence on a switched machine (review finding R2A-1):
  * processes applying the same idempotency key at once count it once. The
@@ -50,7 +51,7 @@ test(
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent" },
+      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
     );
     const script = join(env.vault, "..", "evidence-writer.ts");
     const module = join(import.meta.dir, "../../../src/core/brain/apply-evidence.ts");

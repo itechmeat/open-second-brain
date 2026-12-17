@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Name-aware merge guard (t_e9692750): refuse merging two notes whose
  * person/org entity anchors are disjoint non-empty sets - "Alice
@@ -278,9 +279,11 @@ describe("mergePreferences integration", () => {
     });
     writePreference(vault, pref("alice-deploy", "Alice Mason approves every deploy"), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     writePreference(vault, pref("bob-deploy", "Bob Hale approves every deploy"), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
 
     let thrown: unknown;
@@ -288,6 +291,7 @@ describe("mergePreferences integration", () => {
       mergePreferences(vault, "pref-alice-deploy", "pref-bob-deploy", {
         platformDirsEnv: processDirsEnv(),
         now: NOW,
+        configPath: defaultConfigPath(),
       });
     } catch (exc) {
       thrown = exc;
@@ -300,6 +304,7 @@ describe("mergePreferences integration", () => {
       now: NOW,
       bypassEntityGuard: true,
       dryRun: true,
+      configPath: defaultConfigPath(),
     });
     expect(plan.keep_id).toBe("pref-alice-deploy");
   });
@@ -314,14 +319,17 @@ describe("mergePreferences integration", () => {
     });
     writePreference(vault, pref("a-one", "Alice Mason approves every deploy"), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     writePreference(vault, pref("a-two", "Alice Mason signs off on deploys"), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const plan = mergePreferences(vault, "pref-a-one", "pref-a-two", {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       dryRun: true,
+      configPath: defaultConfigPath(),
     });
     expect(plan.keep_id).toBe("pref-a-one");
   });

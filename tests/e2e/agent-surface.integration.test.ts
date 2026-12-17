@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Agent Surface Suite end-to-end: one flow exercises the two-pass
  * catalog (small tools/list, hydrate, call a hidden tool), the skill
@@ -87,6 +88,7 @@ test("get_skill serves the real repository skill content", async () => {
 
 test("session lifecycle trio: scoped focus, intention chain, handoff note", () => {
   const cfg = resolveSearchConfig({
+    configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,

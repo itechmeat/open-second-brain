@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -66,7 +67,7 @@ function seedPref(slug: string, extra: Record<string, unknown> = {}): string {
       confidence_value: 0.87,
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   ).path;
 }
 
@@ -92,7 +93,10 @@ describe("commitment round-trip on preferences", () => {
 describe("active.md renders the tier in place of the confidence float", () => {
   test("tier label replaces the numeric float when set", () => {
     seedPref("locked-one", { commitment: "locked" });
-    regenerateActive(vault, { now: new Date("2026-05-15T10:00:00Z") });
+    regenerateActive(vault, {
+      now: new Date("2026-05-15T10:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     const body = readFileSync(brainActivePath(vault), "utf8");
     expect(body).toContain("confidence: high (locked)");
     expect(body).not.toContain("(0.87)");
@@ -100,7 +104,10 @@ describe("active.md renders the tier in place of the confidence float", () => {
 
   test("byte-identical to today when unset (regression)", () => {
     seedPref("plain-one");
-    regenerateActive(vault, { now: new Date("2026-05-15T10:00:00Z") });
+    regenerateActive(vault, {
+      now: new Date("2026-05-15T10:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     const withoutTier = readFileSync(brainActivePath(vault), "utf8");
     expect(withoutTier).toContain("confidence: high (0.87)");
     expect(withoutTier).not.toContain("(locked)");

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dead-weight utilization fold (recall-quality, t_1ee67e5b / task D3).
  *
@@ -76,7 +77,7 @@ describe("computeDeadWeight", () => {
       entries: [{ id: "doc-c:0", path: "c.md", verdict: "USED" }],
     });
 
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     expect(report.pages_total).toBe(4);
     expect(report.pages_retrieved).toBe(3);
     expect(report.dead_count).toBe(1);
@@ -101,7 +102,7 @@ describe("computeDeadWeight", () => {
       ],
     });
 
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     expect(report.pages_total).toBe(4);
     // The vanished path was surfaced once, but it is not a page the vault
     // can return any more: it neither counts as retrieved nor appears as
@@ -128,12 +129,16 @@ describe("computeDeadWeight", () => {
       entries: [{ id: "doc-c:0", path: "c.md", verdict: "USED" }],
     });
 
-    const onlyLate = computeDeadWeight(vault, { since: "2026-05-21T00:00:00.000Z" });
+    const onlyLate = computeDeadWeight(vault, defaultConfigPath(), {
+      since: "2026-05-21T00:00:00.000Z",
+    });
     expect(onlyLate.pages_retrieved).toBe(1);
     expect(onlyLate.dead.map((d) => d.path)).toEqual(["a.md", "b.md", "sub/d.md"]);
     expect(onlyLate.window.since).toBe("2026-05-21T09:00:00.000Z");
 
-    const onlyEarly = computeDeadWeight(vault, { until: "2026-05-21T00:00:00.000Z" });
+    const onlyEarly = computeDeadWeight(vault, defaultConfigPath(), {
+      until: "2026-05-21T00:00:00.000Z",
+    });
     expect(onlyEarly.pages_retrieved).toBe(1);
     expect(onlyEarly.window.until).toBe("2026-05-20T16:00:00.000Z");
   });
@@ -172,7 +177,7 @@ describe("computeDeadWeight", () => {
       entries: [{ id: "doc-d:1", path: "sub/d.md", verdict: "USED" }],
     });
 
-    const remote = computeDeadWeight(vault, { includePath: view });
+    const remote = computeDeadWeight(vault, defaultConfigPath(), { includePath: view });
     // Counts were already clean: the hidden page drops before totals.
     expect(remote.pages_total).toBe(3);
     expect(remote.pages_retrieved).toBe(1);
@@ -183,14 +188,14 @@ describe("computeDeadWeight", () => {
     expect(remote.window.until).toBe("2026-05-20T16:00:00.000Z");
 
     // Owner reach filters nothing, so the owner still sees the full span.
-    const owner = computeDeadWeight(vault);
+    const owner = computeDeadWeight(vault, defaultConfigPath());
     expect(owner.pages_total).toBe(4);
     expect(owner.window.since).toBe("2026-05-01T00:00:00.000Z");
     expect(owner.window.until).toBe("2026-05-25T23:59:00.000Z");
   });
 
   test("a vault with no records reports an empty window and everything dead", () => {
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     expect(report.pages_total).toBe(4);
     expect(report.pages_retrieved).toBe(0);
     expect(report.dead_count).toBe(4);
@@ -210,7 +215,7 @@ describe("computeDeadWeight", () => {
       resultCount: 1,
       topArtifacts: [{ id: "doc-a:0", path: "a.md" }],
     });
-    const report = computeDeadWeight(vault, { deadLimit: 2 });
+    const report = computeDeadWeight(vault, defaultConfigPath(), { deadLimit: 2 });
     expect(report.dead_count).toBe(3);
     expect(report.dead).toEqual([{ path: "b.md" }, { path: "c.md" }]);
   });
@@ -229,8 +234,8 @@ describe("computeDeadWeight", () => {
     const logBefore = readdirSync(join(vault, "Brain", "log"), {
       recursive: true,
     }).toSorted();
-    const first = computeDeadWeight(vault);
-    const second = computeDeadWeight(vault);
+    const first = computeDeadWeight(vault, defaultConfigPath());
+    const second = computeDeadWeight(vault, defaultConfigPath());
     expect(second).toEqual(first);
     expect(readdirSync(join(vault, "Brain", "log"), { recursive: true }).toSorted()).toEqual(
       logBefore,
@@ -261,7 +266,7 @@ describe("surfaced spellings beyond the relative one", () => {
       // The shape context-pack.ts emits: `path` is the absolute file path.
       topArtifacts: [{ id: "pref-a:0", path: join(vault, "a.md") }],
     });
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     expect(report.pages_retrieved).toBe(1);
     expect(report.dead.map((d) => d.path)).toEqual(["b.md", "c.md", "sub/d.md"]);
     expect(report.unresolved_ids).toBe(0);
@@ -278,7 +283,7 @@ describe("surfaced spellings beyond the relative one", () => {
       resultCount: 1,
       topArtifacts: [{ id: "doc-d:0", path: "sub\\d.md" }],
     });
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     expect(report.pages_retrieved).toBe(1);
     expect(report.dead.map((d) => d.path)).toEqual(["a.md", "b.md", "c.md"]);
   });
@@ -301,7 +306,7 @@ describe("surfaced spellings beyond the relative one", () => {
         { id: "pref-keep-short" },
       ],
     });
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     // The walk now holds six pages; the two the pack surfaced count as
     // retrieved, resolved from the absolute path and from the id.
     expect(report.pages_total).toBe(6);
@@ -321,7 +326,7 @@ describe("surfaced spellings beyond the relative one", () => {
       resultCount: 1,
       topArtifacts: [{ id: "pref-gone" }],
     });
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     expect(report.pages_retrieved).toBe(0);
     expect(report.dead_count).toBe(4);
     expect(report.unresolved_ids).toBe(1);
@@ -339,7 +344,7 @@ describe("surfaced spellings beyond the relative one", () => {
       resultCount: 1,
       topArtifacts: [{ id: "a" }],
     });
-    const report = computeDeadWeight(vault);
+    const report = computeDeadWeight(vault, defaultConfigPath());
     // Both `a.md` and `sub/a.md` stay dead: the fold does not pick one.
     expect(report.pages_retrieved).toBe(0);
     expect(report.dead_count).toBe(5);

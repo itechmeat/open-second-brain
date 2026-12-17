@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A forced confirmation whose rule a private preference holds at the same
  * slug (fifth closure round, finding 7).
@@ -40,7 +41,7 @@ function seed(): LaneEnv {
       confirmed_at: "2026-11-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   expect(readStoreEntities()?.preferences.get(`pref-${SLUG}`)?.private).toBe(true);
   return e;

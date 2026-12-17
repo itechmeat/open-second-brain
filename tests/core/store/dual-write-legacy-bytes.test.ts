@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dual writes leave the legacy files byte-identical (task 1.11): the same
  * writer sequence run into two fresh vaults, one with the flag off and one
@@ -108,7 +109,7 @@ function runWriters(vault: string): void {
       evidenced_by: [],
       confidence: "high",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   ).path;
   appendApplyEvidence(
     vault,

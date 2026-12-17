@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The truth tools of the knowledge family (task 3.19):
  * `brain_truth`, `brain_dead_ends` and `brain_codegraph_report`, the
@@ -195,6 +196,7 @@ export function toolBrainTruth(
         limit,
       },
       { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence },
+      defaultConfigPath(),
     );
   }
 
@@ -306,7 +308,7 @@ export function toolBrainTruth(
   // the totals and the collision pairs alike, exactly as it is from the
   // event list.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const allEvents = readClaimEvents(ctx.vault).events;

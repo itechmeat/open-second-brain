@@ -65,6 +65,8 @@ import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
 export interface ScanInlineOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Agent identity stamped on every signal created by this run. */
@@ -123,6 +125,7 @@ export interface ScanInlineResult {
 export async function scanInline(
   vault: string,
   opts: ScanInlineOptions,
+  configPath: string,
 ): Promise<ScanInlineResult> {
   // Refused before any marker is read: inside the per-marker isolation a
   // missing queue would read as one refused skill marker after the
@@ -156,7 +159,7 @@ export async function scanInline(
   // the agent never walks the vault without an operator opt-in.
   // v0.22.0: read-path `{{role}}` tokens are resolved inside
   // resolveNoteRoots via the optional vault-map.
-  const roots = resolveNoteRoots(vault, opts.platformDirsEnv, opts.paths);
+  const roots = resolveNoteRoots(vault, opts.configPath, opts.platformDirsEnv, opts.paths);
   if (roots.length === 0) {
     return Object.freeze({
       scanned: 0,
@@ -182,7 +185,7 @@ export async function scanInline(
   // Effective rule set (v0.10.9): shared `vault.ignore_paths`, the hard
   // `Brain/` root skip, and any `--exclude` prefixes - all assembled by
   // the shared walker helper.
-  const rules = buildNoteWalkRules(vault, opts.exclude);
+  const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);
 
   for (const file of walkMarkdownFiles(vault, roots, rules, {
     maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
@@ -308,7 +311,7 @@ export async function scanInline(
       try {
         const routed = opts.dryRun
           ? previewCaptureMarker(vault, marker, routeCtx)
-          : routeCaptureMarker(vault, marker, routeCtx);
+          : routeCaptureMarker(vault, marker, routeCtx, configPath);
         if (routed.outcome === "suppressed") {
           // The destination stored nothing, so the marker is the only copy
           // of what the author declared: consuming it would destroy that

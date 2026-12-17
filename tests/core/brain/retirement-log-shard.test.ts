@@ -97,7 +97,7 @@ function confirmedPref(slug: string, topic: string): void {
       confidence_value: 0.8,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -110,15 +110,19 @@ function assertProvenanceResolves(retiredBy: string): void {
   const target = normaliseWikilinkTarget(retiredBy);
   expect(existsSync(join(brainDirs(vault).log, `${target}.md`))).toBe(true);
 
-  const doc = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: new Date("2026-10-22T12:00:00Z"),
-  });
+  const doc = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date("2026-10-22T12:00:00Z"),
+    },
+    defaultConfigPath(),
+  );
   const brokenRetiredBy = doc.warnings.filter(
     (w) => w.code === "broken-wikilink" && w.field === "retired_by",
   );
@@ -159,7 +163,11 @@ describe("mergePreferences retirement provenance under a configured device id", 
     confirmedPref("beta", "commits");
 
     const now = new Date("2026-10-22T10:00:00Z");
-    mergePreferences(vault, "pref-alpha", "pref-beta", { platformDirsEnv: processDirsEnv(), now });
+    mergePreferences(vault, "pref-alpha", "pref-beta", {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
 
     const ret = parseRetired(retiredPath(vault, "beta"));
     expect(ret.retired_by).toBe(`[[Brain/log/2026-10-22.${DEVICE_ID}]]`);
@@ -177,7 +185,11 @@ describe("mergePreferences retirement provenance under a configured device id", 
     confirmedPref("beta", "commits");
 
     const now = new Date("2026-10-22T10:00:00Z");
-    mergePreferences(vault, "pref-alpha", "pref-beta", { platformDirsEnv: processDirsEnv(), now });
+    mergePreferences(vault, "pref-alpha", "pref-beta", {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
 
     const ret = parseRetired(retiredPath(vault, "beta"));
     expect(ret.retired_by).toBe("[[Brain/log/2026-10-22]]");
@@ -209,10 +221,14 @@ describe("dream retirement provenance under a configured device id", () => {
         confidence: "medium",
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-08-01T00:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-08-01T00:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
 
     const ret = parseRetired(retiredPath(vault, "stale-rule"));
     expect(ret.retired_by).toBe(`[[Brain/log/2026-08-01.${DEVICE_ID}]]`);
@@ -243,10 +259,14 @@ describe("dream retirement provenance under a configured device id", () => {
         confidence: "medium",
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-08-01T00:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-08-01T00:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
 
     const ret = parseRetired(retiredPath(vault, "stale-rule"));
     expect(ret.retired_by).toBe("[[Brain/log/2026-08-01]]");

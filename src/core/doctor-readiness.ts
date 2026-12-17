@@ -367,6 +367,8 @@ export interface ReadinessReport {
 }
 
 export interface ReadinessOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly vault: string;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -426,13 +428,8 @@ export function withReadinessTimeout<T>(
 
 // ----- Probes ---------------------------------------------------------------
 
-function resolveConfigPath(opts: ReadinessOptions): string | undefined {
-  if (opts.config) return opts.config;
-  try {
-    return discoverConfig().path;
-  } catch {
-    return undefined;
-  }
+function resolveConfigPath(opts: ReadinessOptions): string {
+  return opts.config ?? defaultConfigPath();
 }
 
 /**
@@ -649,7 +646,7 @@ export async function probeEmbeddingProvider(opts: ReadinessOptions): Promise<Re
  */
 export async function probeDecisionModel(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const verdict = await decisionModelVerdict(opts);
-  const vaultWarnings = vaultDecisionModelWarnings(opts.vault);
+  const vaultWarnings = vaultDecisionModelWarnings(opts.vault, opts.configPath);
   if (vaultWarnings.length === 0) return verdict;
   return { ...verdict, detail: `${verdict.detail}; vault: ${vaultWarnings.join("; ")}` };
 }
@@ -665,13 +662,16 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
       detail: `config could not be read: ${(err as Error).message}`,
     };
   }
-  const cfg = resolveDecisionModelConfig({
-    config: data,
-    vault: opts.vault,
-    protectToOwner: opts.protectToOwner,
-    platformDirsEnv: opts.platformDirsEnv,
-    ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      config: data,
+      vault: opts.vault,
+      protectToOwner: opts.protectToOwner,
+      platformDirsEnv: opts.platformDirsEnv,
+      ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
+    },
+    configPath,
+  );
   switch (cfg.status) {
     case "disabled":
       return {

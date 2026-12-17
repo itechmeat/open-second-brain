@@ -86,8 +86,8 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     // / walk failure exits through the same operational-error path as an
     // engine failure, instead of escaping the verb's clean handling.
     const explicitPaths = (flags["path"] as string[] | undefined) ?? [];
-    const roots = resolveNoteRoots(vault, processDirsEnv(), explicitPaths);
-    const rules = buildNoteWalkRules(vault);
+    const roots = resolveNoteRoots(vault, config, processDirsEnv(), explicitPaths);
+    const rules = buildNoteWalkRules(vault, config);
     const files: string[] = [];
     for (const file of walkMarkdownFiles(vault, roots, rules, {
       maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
@@ -95,6 +95,7 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
       files.push(file.relPath);
     }
     report = await applyMarkerWritebacks(vault, {
+      configPath: config,
       files,
       apply,
       agent,

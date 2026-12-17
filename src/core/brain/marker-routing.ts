@@ -119,8 +119,9 @@ export function routeCaptureMarker(
   vault: string,
   marker: ParsedMarker,
   ctx: CaptureRouteContext,
+  configPath: string,
 ): CaptureRouteResult {
-  if (isFactMarker(marker)) return routeFactMarker(vault, marker, ctx);
+  if (isFactMarker(marker)) return routeFactMarker(vault, marker, ctx, configPath);
   if (isSkillMarker(marker)) return routeSkillMarker(vault, marker, ctx);
   throw new Error(`no capture route for marker kind: ${marker.kind}`);
 }
@@ -162,12 +163,18 @@ function routeFactMarker(
   vault: string,
   marker: FactMarker,
   ctx: CaptureRouteContext,
+  configPath: string,
 ): CaptureRouteResult {
-  const result = deriveFact(vault, factInput(vault, marker), {
-    now: ctx.now,
-    platformDirsEnv: ctx.platformDirsEnv,
-    host: { memoryPageExists, writePreference },
-  });
+  const result = deriveFact(
+    vault,
+    factInput(vault, marker),
+    {
+      now: ctx.now,
+      platformDirsEnv: ctx.platformDirsEnv,
+      host: { memoryPageExists, writePreference },
+    },
+    configPath,
+  );
   return { id: result.id, outcome: "created" };
 }
 

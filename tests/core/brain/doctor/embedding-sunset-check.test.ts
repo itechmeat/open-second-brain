@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The doctor half of the sunset warning (t_e7a226ce).
  *
@@ -269,7 +270,7 @@ describe("an operator declaration layers over the survey, end to end", () => {
         vault,
         now,
         configPath,
-        config: loadBrainConfig(vault),
+        config: loadBrainConfig(vault, defaultConfigPath()),
       } as unknown as DoctorCheckContext,
       { issues, uncertain },
     );
@@ -311,7 +312,7 @@ describe("an operator declaration layers over the survey, end to end", () => {
     // operator meets this as a config error rather than as a doctor line
     // - and no vault can hand the classifier a date it cannot parse.
     declareSunset(MODEL, "next tuesday");
-    expect(() => loadBrainConfig(vault)).toThrow(/sunset_at/);
+    expect(() => loadBrainConfig(vault, defaultConfigPath())).toThrow(/sunset_at/);
   });
 
   test("a declaration turns a surveyed negative into a warning", () => {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The machine-side tuning mark and the measured gate (cycle 20261020,
  * card t_4e1681b3, task C3).
@@ -435,14 +436,17 @@ describe("the measured gate", () => {
   };
 
   test("with no mark the use stays shadow exactly as today", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: {},
-      config: CONFIG,
-      vault,
-      thresholdsPath: null,
-      measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {},
+        config: CONFIG,
+        vault,
+        thresholdsPath: null,
+        measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.shadowOnlyUses).toEqual(["rerank"]);
     expect(cfg.uses["rerank"]).toBe("shadow");
@@ -458,26 +462,32 @@ describe("the measured gate", () => {
       markSource: stateEnv,
     });
     const reader = machineTunedMarkReader(ENDPOINT, stateEnv);
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: {},
-      config: CONFIG,
-      vault,
-      thresholdsPath: null,
-      measuredTunedMark: reader,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {},
+        config: CONFIG,
+        vault,
+        thresholdsPath: null,
+        measuredTunedMark: reader,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.shadowOnlyUses).toEqual([]);
     expect(cfg.uses["rerank"]).toBe("enforce");
     expect(decisionModelModeFor(cfg, "rerank")).toBe("enforce");
     // Only the marked use is measured: an untuned use without a mark
     // stays shadow.
-    const both = resolveDecisionModelConfig({
-      ...host(),
-      env: {},
-      config: { ...CONFIG, decision_model_uses: "rerank:enforce,dedup:enforce" },
-      vault,
-      measuredTunedMark: reader,
-    });
+    const both = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {},
+        config: { ...CONFIG, decision_model_uses: "rerank:enforce,dedup:enforce" },
+        vault,
+        measuredTunedMark: reader,
+      },
+      defaultConfigPath(),
+    );
     expect(both.shadowOnlyUses).toEqual(["dedup"]);
   });
 
@@ -498,7 +508,10 @@ describe("the measured gate", () => {
     process.env["XDG_STATE_HOME"] = stateEnv.env["XDG_STATE_HOME"]!;
     try {
       const resolve = (config: Record<string, string>) =>
-        resolveDecisionModelConfig({ ...host(), env: {}, config, vault, thresholdsPath: null });
+        resolveDecisionModelConfig(
+          { ...host(), env: {}, config, vault, thresholdsPath: null },
+          defaultConfigPath(),
+        );
       expect(resolve(CONFIG).uses["rerank"]).toBe("enforce");
 
       // A model that was never measured runs shadow.
@@ -540,14 +553,17 @@ describe("the measured gate", () => {
     writeFileSync(path, JSON.stringify(legacy), "utf8");
     resetTuningMarkCache();
     expect(validatedTuningMark("laya", "rerank", stateEnv)).toBeNull();
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: {},
-      config: CONFIG,
-      vault,
-      thresholdsPath: null,
-      measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {},
+        config: CONFIG,
+        vault,
+        thresholdsPath: null,
+        measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.uses["rerank"]).toBe("shadow");
   });
 
@@ -563,14 +579,17 @@ describe("the measured gate", () => {
       });
     const reader = machineTunedMarkReader(ENDPOINT, stateEnv);
     const gated = () =>
-      resolveDecisionModelConfig({
-        ...host(),
-        env: {},
-        config: CONFIG,
-        vault,
-        measuredTunedMark: reader,
-        thresholdsPath: null,
-      });
+      resolveDecisionModelConfig(
+        {
+          ...host(),
+          env: {},
+          config: CONFIG,
+          vault,
+          measuredTunedMark: reader,
+          thresholdsPath: null,
+        },
+        defaultConfigPath(),
+      );
 
     // Run 1 promotes: the gate arms enforce.
     const first = await run(new FakeDecisionProvider({ answer: byLabelRule }));
@@ -614,14 +633,17 @@ describe("the measured gate", () => {
     const valid = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
     writeFileSync(path, JSON.stringify({ ...valid, spec_hash: "0".repeat(64) }), "utf8");
     resetTuningMarkCache();
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: {},
-      config: CONFIG,
-      vault,
-      thresholdsPath: null,
-      measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {},
+        config: CONFIG,
+        vault,
+        thresholdsPath: null,
+        measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.shadowOnlyUses).toEqual(["rerank"]);
     expect(cfg.uses["rerank"]).toBe("shadow");
   });
@@ -630,7 +652,10 @@ describe("the measured gate", () => {
     const previous = process.env["XDG_STATE_HOME"];
     process.env["XDG_STATE_HOME"] = stateEnv.env["XDG_STATE_HOME"]!;
     try {
-      const before = resolveDecisionModelConfig({ ...host(), env: {}, config: CONFIG, vault });
+      const before = resolveDecisionModelConfig(
+        { ...host(), env: {}, config: CONFIG, vault },
+        defaultConfigPath(),
+      );
       expect(before.shadowOnlyUses).toEqual(["rerank"]);
       await runDecisionModelEval("rerank", {
         recallInjectFilterOutcome,
@@ -640,17 +665,23 @@ describe("the measured gate", () => {
         markSource: stateEnv,
       });
       resetTuningMarkCache();
-      const after = resolveDecisionModelConfig({ ...host(), env: {}, config: CONFIG, vault });
+      const after = resolveDecisionModelConfig(
+        { ...host(), env: {}, config: CONFIG, vault },
+        defaultConfigPath(),
+      );
       expect(after.shadowOnlyUses).toEqual([]);
       expect(after.uses["rerank"]).toBe("enforce");
       // An explicit null reader is today's hand-edit behavior.
-      const disabled = resolveDecisionModelConfig({
-        ...host(),
-        env: {},
-        config: CONFIG,
-        vault,
-        measuredTunedMark: null,
-      });
+      const disabled = resolveDecisionModelConfig(
+        {
+          ...host(),
+          env: {},
+          config: CONFIG,
+          vault,
+          measuredTunedMark: null,
+        },
+        defaultConfigPath(),
+      );
       expect(disabled.shadowOnlyUses).toEqual(["rerank"]);
     } finally {
       if (previous === undefined) delete process.env["XDG_STATE_HOME"];
@@ -666,21 +697,24 @@ describe("the measured gate", () => {
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
     });
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: {},
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "llm-emulation",
-        decision_model_base_url: "http://127.0.0.1:9/v1",
-        decision_model_id: "fake-chat-1",
-        decision_model_env_key: "O2B_TEST_EVAL_MARK_KEY",
-        decision_model_uses: "rerank:enforce",
-        decision_model_threshold_profile: "laya",
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {},
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "llm-emulation",
+          decision_model_base_url: "http://127.0.0.1:9/v1",
+          decision_model_id: "fake-chat-1",
+          decision_model_env_key: "O2B_TEST_EVAL_MARK_KEY",
+          decision_model_uses: "rerank:enforce",
+          decision_model_threshold_profile: "laya",
+        },
+        vault,
+        measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
       },
-      vault,
-      measuredTunedMark: machineTunedMarkReader(ENDPOINT, stateEnv),
-    });
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.errors.join(" ")).toContain("calibrated");
   });

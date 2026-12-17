@@ -102,6 +102,8 @@ export const DOCUMENT_DEDUP_TRANSITIVE_REASON =
   "a grouped member has no direct above-threshold similarity to the canonical; retirement never acts on transitive similarity";
 
 export interface DocumentDedupOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly lexicalThreshold?: number;
 }
 
@@ -467,7 +469,7 @@ function lexicalPairs(records: ReadonlyArray<DocumentRecord>, threshold: number)
 export function detectDocumentDedup(
   vault: string,
   ctx: HygieneDetectorContext,
-  opts: DocumentDedupOptions = {},
+  opts: DocumentDedupOptions,
 ): ReadonlyArray<HygieneFinding> {
   const threshold = opts.lexicalThreshold ?? DOCUMENT_DEDUP_LEXICAL_THRESHOLD;
   const { records, read, listed } = collectDocumentRecords(vault, ctx.readable);
@@ -487,9 +489,10 @@ function resolveConfiguredProvider(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): EmbeddingProvider | null {
   try {
-    const config = resolveSearchConfig({ vault, protectToOwner, platformDirsEnv });
+    const config = resolveSearchConfig({ vault, configPath, protectToOwner, platformDirsEnv });
     // The consent travels with the configuration that would spend it:
     // this semantic configuration was resolved env-only (no config path),
     // so the consent reads the same source instead of whatever file the
@@ -530,21 +533,29 @@ function cosine(a: ReadonlyArray<number>, b: ReadonlyArray<number>): number {
 export async function detectSemanticDocumentDedup(
   vault: string,
   opts: SemanticDocumentDedupOptions,
+  configPath: string,
 ): Promise<SemanticDocumentDedupResult> {
   const provider =
     opts.provider === undefined
-      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv)
+      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv, configPath)
       : opts.provider;
   const lexical = (): SemanticDocumentDedupResult =>
     Object.freeze({
+      configPath,
       method: "lexical" as const,
       findings: detectDocumentDedup(
         vault,
         {
           now: new Date(0),
+          configPath,
           ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
         },
-        opts.lexicalThreshold !== undefined ? { lexicalThreshold: opts.lexicalThreshold } : {},
+        {
+          configPath,
+          ...(opts.lexicalThreshold !== undefined
+            ? { lexicalThreshold: opts.lexicalThreshold }
+            : {}),
+        },
       ),
     });
   // An INJECTED provider reaches here without passing through

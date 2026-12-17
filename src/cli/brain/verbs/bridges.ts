@@ -77,7 +77,7 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
   try {
     if (action === "accept") {
       const pack = loadSchemaPack(vault);
-      const result = acceptBridge(vault, positional[1]!, positional[2]!, { pack });
+      const result = acceptBridge(vault, config, positional[1]!, positional[2]!, { pack });
       if (asJson) okJson({ ...result, source: positional[1], target: positional[2] });
       else if (result.changed) ok(`bridge accepted: related now ${result.related.join(", ")}`);
       else ok("bridge already accepted (related target present)");
@@ -130,7 +130,7 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     });
     let store: Store;
     try {

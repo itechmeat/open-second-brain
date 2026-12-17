@@ -201,7 +201,12 @@ afterEach(() => {
 describe("the recovery classifier", () => {
   test("a v2 letter with undelivered missing items classifies recover, with the exact command", () => {
     const letter = v2Letter([item(), item({ topic: "module-names" })], ["items[1]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
     expect(c.command).toBe(`o2b brain dead-letters recover ${letter.id} --apply --yes`);
     expect(c.reason).toContain("not yet on disk");
@@ -222,9 +227,15 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(items, ["items[0]:release-notes-style", "items[1]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
     expect(c.command).toBeNull();
   });
@@ -245,9 +256,15 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v1Letter(["items[0]:release-notes-style", "items[1]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
     expect(c.command).toBeNull();
   });
@@ -276,8 +293,14 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
     expect(c.command).toBeNull();
   });
@@ -304,25 +327,36 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [item({ topic: "release-theme", principle: "Name the release theme in the heading." })],
       ["items[0]:release-theme"],
     );
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
     expect(c.command).toBeNull();
     // ...and the apply writes nothing - the stale wording is not replayed.
     const inbox = join(vault, "Brain", "inbox");
     const before = existsSync(inbox) ? readdirSync(inbox).length : 0;
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(existsSync(inbox) ? readdirSync(inbox).length : 0).toBe(before);
   });
@@ -347,6 +381,7 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [
@@ -355,22 +390,33 @@ describe("the recovery classifier", () => {
       ],
       ["items[0]:release-theme", "items[1]:module-names"],
     );
-    expect(classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }).category).toBe(
-      DEAD_LETTER_RECOVERY_CATEGORY.recover,
+    expect(
+      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
+        .category,
+    ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
+    const plan = planRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
     );
-    const plan = planRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      platformDirsEnv: processDirsEnv(),
-    });
     expect(plan.items.map((i) => i.topic)).toEqual(["module-names"]);
-    const res = applyRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: AGENT,
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const res = applyRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(res.written.map((w) => w.topic)).toEqual(["module-names"]);
     const pages = readdirSync(join(vault, "Brain", "inbox"));
     expect(pages.filter((p) => p.includes("release-theme"))).toHaveLength(1);
@@ -388,26 +434,41 @@ describe("the recovery classifier", () => {
     );
     process.env[DURABILITY_DENYLIST_ENV_KEY] = "scratch";
     try {
-      const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+      const c = classifyDeadLetter(
+        vault,
+        letter,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      );
       expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
       expect(c.reason).toContain("durability");
       expect(c.reason).toContain("denylisted");
       expect(c.command).toBeNull();
       expect(() =>
-        planRecovery(vault, letter, {
-          configPath: defaultConfigPath(),
-          env: process.env,
-          platformDirsEnv: processDirsEnv(),
-        }),
+        planRecovery(
+          vault,
+          letter,
+          {
+            configPath: defaultConfigPath(),
+            env: process.env,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        ),
       ).toThrow(DeadLetterRecoveryError);
       expect(() =>
-        applyRecovery(vault, letter, {
-          configPath: defaultConfigPath(),
-          env: process.env,
-          agent: AGENT,
-          now: NOW,
-          platformDirsEnv: processDirsEnv(),
-        }),
+        applyRecovery(
+          vault,
+          letter,
+          {
+            configPath: defaultConfigPath(),
+            env: process.env,
+            agent: AGENT,
+            now: NOW,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        ),
       ).toThrow(DeadLetterRecoveryError);
     } finally {
       delete process.env[DURABILITY_DENYLIST_ENV_KEY];
@@ -428,15 +489,25 @@ describe("the recovery classifier", () => {
     process.env[DURABILITY_DENYLIST_ENV_KEY] = "scratch";
     try {
       expect(
-        classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }).category,
+        classifyDeadLetter(
+          vault,
+          letter,
+          { platformDirsEnv: processDirsEnv() },
+          defaultConfigPath(),
+        ).category,
       ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
-      const res = applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      });
+      const res = applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      );
       expect(res.written.map((w) => w.topic)).toEqual(["module-names"]);
       expect(res.durabilityRejected).toBe(1);
       expect(res.rejected[0]?.reason).toContain("denylisted");
@@ -451,7 +522,12 @@ describe("the recovery classifier", () => {
     // classify `recover`, and the apply would then re-run an empty plan
     // and report success over a write that never happened.
     const letter = v2Letter([item()], ["items[3]:release-notes-style"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.reason).toContain("items[3]:release-notes-style");
     expect(c.command).toBeNull();
@@ -462,7 +538,12 @@ describe("the recovery classifier", () => {
     // letter does not vouch for the item, so replaying it would be a
     // guess at which content was lost.
     const letter = v2Letter([item()], ["items[0]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.reason).toContain("items[0]:module-names");
   });
@@ -486,41 +567,66 @@ describe("the recovery classifier", () => {
     writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`);
     const handEdited = readDeadLetter(vault, letter.id);
     if (handEdited === null) throw new Error("the hand-edited fixture letter did not parse");
-    const c = classifyDeadLetter(vault, handEdited, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      handEdited,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.reason).toContain("items[0]:release-notes-style");
     expect(c.reason).toContain("repeats an earlier key");
     expect(() =>
-      planRecovery(vault, handEdited, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        handEdited,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      planRecovery(vault, handEdited, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        handEdited,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/repeats an earlier key/);
     expect(() =>
-      applyRecovery(vault, handEdited, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        handEdited,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      applyRecovery(vault, handEdited, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        handEdited,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/repeats an earlier key/);
   });
 
@@ -540,6 +646,7 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v1Letter(["items[0]:release-notes-style", "items[1]:module-names"]);
     const path = deadLetterPath(vault, letter.id);
@@ -548,7 +655,12 @@ describe("the recovery classifier", () => {
     writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`);
     const handEdited = readDeadLetter(vault, letter.id);
     if (handEdited === null) throw new Error("the hand-edited fixture letter did not parse");
-    const c = classifyDeadLetter(vault, handEdited, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      handEdited,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.reason).toContain("repeats an earlier key");
   });
@@ -569,9 +681,15 @@ describe("the recovery classifier", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v1Letter(["items[0]:release-notes-style", "items[1]:release-notes-style"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
   });
 
@@ -592,10 +710,16 @@ describe("the recovery classifier", () => {
         writeApprovalEnabled: true,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     expect(staged.staged).toBe(1);
     const letter = v2Letter([item(), item({ topic: "module-names" })], ["items[1]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.pending);
     expect(c.command).toBe(`o2b brain pending apply ${staged.written[0]?.id}`);
     expect(c.reason).toContain("write-approval queue");
@@ -603,7 +727,12 @@ describe("the recovery classifier", () => {
 
   test("a v1 letter classifies re-extract and names the extraction command", () => {
     const letter = v1Letter(["items[1]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
     expect(c.command).toBe(`o2b brain extract-signals ${SESSION}`);
   });
@@ -616,14 +745,24 @@ describe("the recovery classifier", () => {
       now: NOW,
     });
     expect(letter.schema_version).toBe(2);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
     expect(c.command).toBe(`o2b brain extract-signals ${SESSION}`);
   });
 
   test("a session unknown to the import ledger classifies not_recoverable", () => {
     const letter = v2Letter([item()], ["items[0]:release-notes-style"], "sess-nowhere");
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.command).toBeNull();
     expect(c.reason).toContain("sess-nowhere");
@@ -639,7 +778,12 @@ describe("the recovery classifier", () => {
       `${DEFAULT_BRAIN_CONFIG_YAML}\nsessions:\n  ignore_patterns:\n    - "${SESSION}"\n`,
     );
     const letter = v2Letter([item()], ["items[0]:release-notes-style"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.command).toBeNull();
     expect(c.reason).toContain(SESSION);
@@ -666,7 +810,12 @@ describe("the recovery classifier", () => {
     writeFileSync(deadLetterPath(vault, id), `${JSON.stringify(body, null, 2)}\n`);
     const letter = readDeadLetter(vault, id);
     if (letter === null) throw new Error("the unknown-lane fixture letter did not parse");
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
     expect(c.command).toBeNull();
     expect(c.reason).toContain("time-machine");
@@ -684,7 +833,12 @@ describe("the recovery classifier", () => {
         items: [{ topic: "shaky", signal: "positive", principle: "Try harder.", confidence: 0.2 }],
       },
     });
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
   });
 });
@@ -708,6 +862,7 @@ describe("the recovery plan", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [
@@ -717,12 +872,17 @@ describe("the recovery plan", () => {
       ],
       ["items[1]:module-names", "items[2]:scratch-pad"],
     );
-    const plan = planRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      durabilityDenylist: [/scratch/],
-      platformDirsEnv: processDirsEnv(),
-    });
+    const plan = planRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        durabilityDenylist: [/scratch/],
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(plan.classification.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
     expect(plan.items.map((i) => [i.topic, i.verdict])).toEqual([
       ["module-names", "write"],
@@ -733,12 +893,17 @@ describe("the recovery plan", () => {
 
   test("with write approval on, a writable item plans as staged", () => {
     const letter = v2Letter([item()], ["items[0]:release-notes-style"]);
-    const plan = planRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      writeApprovalEnabled: true,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const plan = planRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        writeApprovalEnabled: true,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(plan.items[0]?.verdict).toBe("staged");
   });
 
@@ -748,18 +913,28 @@ describe("the recovery plan", () => {
     // success over it.
     const letter = v2Letter([item()], ["items[2]:release-notes-style"]);
     expect(() =>
-      planRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      planRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/items\[2\]:release-notes-style/);
   });
 });
@@ -780,21 +955,28 @@ describe("the apply", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter(
       [item(), item({ topic: "module-names" })],
       ["items[0]:release-notes-style", "items[1]:module-names"],
     );
-    expect(classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }).category).toBe(
-      DEAD_LETTER_RECOVERY_CATEGORY.recover,
+    expect(
+      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
+        .category,
+    ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
+    const res = applyRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
     );
-    const res = applyRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: AGENT,
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
     expect(res.written.map((w) => w.topic)).toEqual(["module-names"]);
     expect(res.deduped).toBe(1);
   });
@@ -817,31 +999,43 @@ describe("the apply", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     expect(commit.written).toHaveLength(1);
     const deliveredPath = join(vault, commit.written[0]!.path);
     const letter = v2Letter([item(), item({ topic: "module-names" })], ["items[1]:module-names"]);
     rmSync(deliveredPath, { force: true });
     expect(existsSync(deliveredPath)).toBe(false);
-    expect(classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }).category).toBe(
-      DEAD_LETTER_RECOVERY_CATEGORY.recover,
-    );
+    expect(
+      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
+        .category,
+    ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
 
     // The plan previews exactly the apply's input: the missing item.
-    const plan = planRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const plan = planRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(plan.items.map((i) => i.topic)).toEqual(["module-names"]);
 
-    const res = applyRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: AGENT,
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const res = applyRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(res.written.map((w) => w.topic)).toEqual(["module-names"]);
     expect(existsSync(deliveredPath)).toBe(false);
   });
@@ -863,10 +1057,16 @@ describe("the apply", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     expect(other.written).toHaveLength(1);
     const letter = v1Letter(["items[0]:module-names"]);
-    const c = classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() });
+    const c = classifyDeadLetter(
+      vault,
+      letter,
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     expect(c.category).not.toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
     // A payload-less letter whose own session delivered nothing re-extracts.
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
@@ -875,22 +1075,32 @@ describe("the apply", () => {
   test("apply refuses a letter that is not recoverable, naming the category", () => {
     const letter = v1Letter(["items[1]:module-names"]);
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/re-extract/);
   });
 
@@ -911,62 +1121,94 @@ describe("the apply", () => {
         writeApprovalEnabled: true,
         platformDirsEnv: processDirsEnv(),
       },
+      defaultConfigPath(),
     );
     const letter = v2Letter([item(), item({ topic: "module-names" })], ["items[1]:module-names"]);
     const stagedId = staged.written[0]?.id ?? "never";
-    expect(classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }).command).toBe(
-      `o2b brain pending apply ${stagedId}`,
-    );
+    expect(
+      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
+        .command,
+    ).toBe(`o2b brain pending apply ${stagedId}`);
     expect(() =>
-      planRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      planRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/o2b brain pending apply/);
     expect(() =>
-      planRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      planRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(new RegExp(stagedId));
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/o2b brain pending apply/);
   });
 
   test("nothing in the apply deletes the letter", () => {
     const letter = v2Letter([item()], ["items[0]:release-notes-style"]);
-    applyRecovery(vault, letter, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: AGENT,
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    applyRecovery(
+      vault,
+      letter,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: AGENT,
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(readDeadLetter(vault, letter.id)).not.toBeNull();
   });
 
@@ -977,22 +1219,32 @@ describe("the apply", () => {
     // happened. The refusal keeps the row's truth on the record.
     const letter = v2Letter([item()], ["items[1]:release-notes-style"]);
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(DeadLetterRecoveryError);
     expect(() =>
-      applyRecovery(vault, letter, {
-        configPath: defaultConfigPath(),
-        env: process.env,
-        agent: AGENT,
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      applyRecovery(
+        vault,
+        letter,
+        {
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/items\[1\]:release-notes-style/);
     // Nothing was written under the letter's session either.
     expect(existsSync(join(vault, "Brain", "inbox"))).toBe(false);

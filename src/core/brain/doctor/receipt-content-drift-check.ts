@@ -130,7 +130,7 @@ export const receiptContentDriftCheck: DoctorCheck = {
     for (const receipt of receipts) {
       let verification;
       try {
-        verification = verifyContextReceipt(ctx.vault, receipt);
+        verification = verifyContextReceipt(ctx.vault, receipt, ctx.configPath);
       } catch {
         // The kernel is built never to throw; a throw here means the
         // receipt itself could not be walked, which is uncertainty about

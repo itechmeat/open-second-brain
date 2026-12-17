@@ -140,6 +140,7 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
       allowArbitraryMemoryPath: allowArbitrary,
       approvalDigest,
       backend,
+      configPath: config,
       platformDirsEnv: processDirsEnv(),
     });
     if (asJson) {

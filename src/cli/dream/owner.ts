@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `o2b dream owner` (change `agent-neutral-dream`, design D4): show the
  * dream owner, or move it.
@@ -150,20 +151,28 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
-  const configOpt = configPath !== undefined ? { configPath } : {};
+  const configOpt = { configPath: configPath ?? defaultConfigPath() };
 
   if (!here && !release) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: true });
-    const queue = queueStatus(vault, {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    });
-    const waiting = waitingByOperation(queue, {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const status = dreamOwnerStatus(vault, { look: true }, configOpt.configPath);
+    const queue = queueStatus(
+      vault,
+      {
+        ...configOpt,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      },
+      configOpt.configPath,
+    );
+    const waiting = waitingByOperation(
+      queue,
+      {
+        ...configOpt,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      },
+      configOpt.configPath,
+    );
     const replay = replayStatus(vault, { ...configOpt, queue });
     if (json)
       writeJson({
@@ -187,7 +196,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
 
   const opened = openDreamOwnerStore(vault, configPath);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: false });
+    const status = dreamOwnerStatus(vault, { look: false }, configOpt.configPath);
     return refuse(describeDreamOwnerStatus(status)[0]!, json, { reason: opened.reason });
   }
   const store = opened.store;

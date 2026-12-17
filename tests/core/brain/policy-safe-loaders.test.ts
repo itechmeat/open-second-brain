@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The `load*ConfigSafe` readers and the ONE failure they are allowed to
  * absorb.
@@ -63,32 +64,32 @@ import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
 const SAFE_LOADERS = [
   {
     name: "loadNotesConfigSafe",
-    load: loadNotesConfigSafe as (vault: string) => unknown,
+    load: loadNotesConfigSafe as (vault: string, configPath: string) => unknown,
     absentValue: BRAIN_NOTES_DEFAULTS as unknown,
   },
   {
     name: "loadTemporalConfigSafe",
-    load: loadTemporalConfigSafe as (vault: string) => unknown,
+    load: loadTemporalConfigSafe as (vault: string, configPath: string) => unknown,
     absentValue: BRAIN_TEMPORAL_DEFAULTS as unknown,
   },
   {
     name: "loadGuardrailsConfigSafe",
-    load: loadGuardrailsConfigSafe as (vault: string) => unknown,
+    load: loadGuardrailsConfigSafe as (vault: string, configPath: string) => unknown,
     absentValue: BRAIN_GUARDRAIL_DEFAULTS as unknown,
   },
   {
     name: "loadFeedbackDefaultScopeSafe",
-    load: loadFeedbackDefaultScopeSafe as (vault: string) => unknown,
+    load: loadFeedbackDefaultScopeSafe as (vault: string, configPath: string) => unknown,
     absentValue: undefined as unknown,
   },
   {
     name: "loadSnapshotRetentionSafe",
-    load: loadSnapshotRetentionSafe as (vault: string) => unknown,
+    load: loadSnapshotRetentionSafe as (vault: string, configPath: string) => unknown,
     absentValue: DEFAULT_BRAIN_CONFIG.snapshots.retention_count as unknown,
   },
   {
     name: "loadActiveMostAppliedSafe",
-    load: loadActiveMostAppliedSafe as (vault: string) => unknown,
+    load: loadActiveMostAppliedSafe as (vault: string, configPath: string) => unknown,
     absentValue: BRAIN_MOST_APPLIED_DEFAULTS as unknown,
   },
   {
@@ -97,7 +98,7 @@ const SAFE_LOADERS = [
     // gated behind a pressure threshold and retry a task their streak
     // limit had refused.
     name: "loadMaintenanceConfigSafe",
-    load: loadMaintenanceConfigSafe as (vault: string) => unknown,
+    load: loadMaintenanceConfigSafe as (vault: string, configPath: string) => unknown,
     absentValue: BRAIN_MAINTENANCE_DEFAULTS as unknown,
   },
   {
@@ -107,7 +108,7 @@ const SAFE_LOADERS = [
     // from a broken config would generate hooks and an MCP registration
     // the operator never asked for, on a file nothing could parse.
     name: "loadInstallBlockSafe",
-    load: loadInstallBlockSafe as (vault: string) => unknown,
+    load: loadInstallBlockSafe as (vault: string, configPath: string) => unknown,
     absentValue: undefined as unknown,
   },
   {
@@ -115,7 +116,7 @@ const SAFE_LOADERS = [
     // the defaults on a config that merely has a typo would silently
     // strip the derived store out of every recovery point.
     name: "loadSnapshotDerivedStorePolicySafe",
-    load: loadSnapshotDerivedStorePolicySafe as (vault: string) => unknown,
+    load: loadSnapshotDerivedStorePolicySafe as (vault: string, configPath: string) => unknown,
     absentValue: {
       include: DEFAULT_BRAIN_CONFIG.snapshots.include_derived_store,
       maxBytes: DEFAULT_BRAIN_CONFIG.snapshots.derived_store_max_bytes,
@@ -127,7 +128,7 @@ const SAFE_LOADERS = [
     // measure a vault against a cap the operator never wrote - and skip,
     // or run, heavy work on the strength of a file nothing could parse.
     name: "loadStorageConfigSafe",
-    load: loadStorageConfigSafe as (vault: string) => unknown,
+    load: loadStorageConfigSafe as (vault: string, configPath: string) => unknown,
     absentValue: BRAIN_STORAGE_DEFAULTS as unknown,
   },
 ] as const;
@@ -263,12 +264,12 @@ describe("load*ConfigSafe: absent config", () => {
 
   for (const loader of SAFE_LOADERS) {
     test(`${loader.name}: a vault with no Brain tree gets the documented default`, () => {
-      expect(loader.load(vault)).toEqual(loader.absentValue);
+      expect(loader.load(vault, defaultConfigPath())).toEqual(loader.absentValue);
     });
 
     test(`${loader.name}: a Brain tree with no _brain.yaml gets the documented default`, () => {
       mkdirSync(join(vault, "Brain"), { recursive: true });
-      expect(loader.load(vault)).toEqual(loader.absentValue);
+      expect(loader.load(vault, defaultConfigPath())).toEqual(loader.absentValue);
     });
   }
 });
@@ -290,14 +291,14 @@ describe("load*ConfigSafe: present but unreadable config", () => {
   for (const loader of SAFE_LOADERS) {
     test(`${loader.name}: malformed YAML raises instead of serving defaults`, () => {
       writeFileSync(configPath, MALFORMED_YAML, "utf8");
-      expect(() => loader.load(vault)).toThrow(BrainConfigError);
+      expect(() => loader.load(vault, defaultConfigPath())).toThrow(BrainConfigError);
     });
 
     test(`${loader.name}: a structurally wrong config raises instead of serving defaults`, () => {
       writeFileSync(configPath, STRUCTURALLY_WRONG, "utf8");
       let caught: unknown;
       try {
-        loader.load(vault);
+        loader.load(vault, defaultConfigPath());
       } catch (err) {
         caught = err;
       }
@@ -309,7 +310,7 @@ describe("load*ConfigSafe: present but unreadable config", () => {
       mkdirSync(configPath, { recursive: true });
       let caught: unknown;
       try {
-        loader.load(vault);
+        loader.load(vault, defaultConfigPath());
       } catch (err) {
         caught = err;
       }
@@ -326,7 +327,7 @@ describe("load*ConfigSafe: present but unreadable config", () => {
         try {
           let caught: unknown;
           try {
-            loader.load(vault);
+            loader.load(vault, defaultConfigPath());
           } catch (err) {
             caught = err;
           }
@@ -343,7 +344,7 @@ describe("load*ConfigSafe: present but unreadable config", () => {
     writeFileSync(configPath, MALFORMED_YAML, "utf8");
     let caught: unknown;
     try {
-      loadNotesConfigSafe(vault);
+      loadNotesConfigSafe(vault, defaultConfigPath());
     } catch (err) {
       caught = err;
     }
@@ -358,7 +359,7 @@ describe("load*ConfigSafe: present but unreadable config", () => {
    */
   test("loadIntegrityConfigSafe still resolves to its strict fallback, not a throw", () => {
     writeFileSync(configPath, MALFORMED_YAML, "utf8");
-    expect(() => loadIntegrityConfigSafe(vault)).not.toThrow();
+    expect(() => loadIntegrityConfigSafe(vault, defaultConfigPath())).not.toThrow();
   });
 });
 
@@ -386,23 +387,25 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
   }
 
   test("resolveNoteRoots: absent config still means `no folders to walk`", () => {
-    expect(resolveNoteRoots(vault, processDirsEnv())).toEqual([]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toEqual([]);
   });
 
   test("resolveNoteRoots: an unreadable config raises rather than walking nothing", () => {
     breakConfig();
-    expect(() => resolveNoteRoots(vault, processDirsEnv())).toThrow(BrainConfigError);
+    expect(() => resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toThrow(
+      BrainConfigError,
+    );
   });
 
   test("renderActive: an uninitialised vault still renders its digest", () => {
-    expect(renderActive(vault).counts.confirmed).toBe(0);
+    expect(renderActive(vault, { configPath: defaultConfigPath() }).counts.confirmed).toBe(0);
   });
 
   test("renderActive: an unreadable config raises, naming the file", () => {
     breakConfig();
     let caught: unknown;
     try {
-      renderActive(vault);
+      renderActive(vault, { configPath: defaultConfigPath() });
     } catch (err) {
       caught = err;
     }
@@ -425,7 +428,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
       return true;
     }) as typeof process.stderr.write;
     try {
-      regenerateActiveQuiet(vault);
+      regenerateActiveQuiet(vault, { configPath: defaultConfigPath() });
     } finally {
       process.stderr.write = original;
     }
@@ -443,7 +446,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
    * section an operator reads as their most-applied rules.
    */
   test("renderDigest: an uninitialised vault renders on the documented window", () => {
-    const rendered = renderDigest(vault, { storePagesIn, format: "json" });
+    const rendered = renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
     const payload = JSON.parse(rendered.content) as {
       most_applied: { window_days: number; limit: number };
     };
@@ -455,7 +458,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
     breakConfig();
     let caught: unknown;
     try {
-      renderDigest(vault, { storePagesIn, format: "json" });
+      renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
     } catch (err) {
       caught = err;
     }
@@ -478,13 +481,15 @@ describe("load*ConfigSafe: readable config", () => {
   });
 
   test("each reader returns exactly what the operator wrote", () => {
-    expect(loadNotesConfigSafe(vault).read_paths).toEqual(["Journal"]);
-    expect(loadGuardrailsConfigSafe(vault).provenance_trust_ordering).toBe(true);
-    expect(loadFeedbackDefaultScopeSafe(vault)).toBe("writing");
-    expect(loadSnapshotRetentionSafe(vault)).toBe(3);
+    expect(loadNotesConfigSafe(vault, defaultConfigPath()).read_paths).toEqual(["Journal"]);
+    expect(loadGuardrailsConfigSafe(vault, defaultConfigPath()).provenance_trust_ordering).toBe(
+      true,
+    );
+    expect(loadFeedbackDefaultScopeSafe(vault, defaultConfigPath())).toBe("writing");
+    expect(loadSnapshotRetentionSafe(vault, defaultConfigPath())).toBe(3);
   });
 
   test("a block the operator omitted still resolves to its defaults", () => {
-    expect(loadTemporalConfigSafe(vault)).toEqual(BRAIN_TEMPORAL_DEFAULTS);
+    expect(loadTemporalConfigSafe(vault, defaultConfigPath())).toEqual(BRAIN_TEMPORAL_DEFAULTS);
   });
 });

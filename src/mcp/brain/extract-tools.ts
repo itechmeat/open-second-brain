@@ -57,7 +57,7 @@ async function toolBrainExtractSignals(
     const host = processDirsEnv();
     const decisionModel = resolveExtractPrefilterConfig(
       ctx.vault,
-      ctx.configPath ?? undefined,
+      ctx.configPath ?? defaultConfigPath(),
       ctx.protectToOwner,
       host,
       host.env,
@@ -66,19 +66,24 @@ async function toolBrainExtractSignals(
     // message, which carries the absolute host path.
     const closeHostErrors = contextReach(ctx) !== TRANSPORT_REACH.local;
     if (args["items"] === undefined) {
-      const plan = await planExtractSignalsPrefiltered(ctx.vault, session, {
-        platformDirsEnv: host,
-        protectToOwner: restrictToOwner,
-        now: new Date(),
-        decisionModel,
-        tokenImpactEnabled:
-          decisionModel !== null && resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
-        // The re-mine escape: bypass the zero-yield tombstone for this one
-        // plan call, for "I removed the downstream item and want it
-        // re-proposed".
-        force: args["force"] === true,
-        closeHostErrors,
-      });
+      const plan = await planExtractSignalsPrefiltered(
+        ctx.vault,
+        session,
+        {
+          platformDirsEnv: host,
+          protectToOwner: restrictToOwner,
+          now: new Date(),
+          decisionModel,
+          tokenImpactEnabled:
+            decisionModel !== null && resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
+          // The re-mine escape: bypass the zero-yield tombstone for this one
+          // plan call, for "I removed the downstream item and want it
+          // re-proposed".
+          force: args["force"] === true,
+          closeHostErrors,
+        },
+        defaultConfigPath(),
+      );
       return {
         phase: "plan",
         session_id: plan.sessionId,
@@ -157,6 +162,7 @@ async function toolBrainExtractSignals(
         ...(surveyedTurnsHash !== undefined ? { surveyedTurnsHash } : {}),
         closeHostErrors,
       },
+      defaultConfigPath(),
     );
     recordExtractPrefilterCommit(ctx.vault, decisionModel, res, now);
     return {

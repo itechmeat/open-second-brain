@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_write_session` (task 3.19): the interactive write-session
  * lifecycle a caller drives operation by operation, answered in the
@@ -97,10 +98,18 @@ export async function toolBrainWriteSession(
       case "submit": {
         const id = requireSessionId();
         const text = coerceStr(args, "text", true)!;
-        return asRecord(dispatchSubmit(ctx.vault, { sessionId: id, text }));
+        return asRecord(
+          dispatchSubmit(ctx.vault, {
+            configPath: ctx.configPath ?? defaultConfigPath(),
+            sessionId: id,
+            text,
+          }),
+        );
       }
       case "approve":
-        return asRecord(approveSession(ctx.vault, { sessionId: requireSessionId() }));
+        return asRecord(
+          approveSession(ctx.vault, { sessionId: requireSessionId() }, defaultConfigPath()),
+        );
       case "abandon":
         return asRecord(abandonSession(ctx.vault, { sessionId: requireSessionId() }));
       case "status": {

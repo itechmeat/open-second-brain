@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Ranked query mode on the context-pack lane (v1.53.0).
  *
@@ -87,19 +88,27 @@ function writeThreeCorePreferences(): void {
 describe("context pack ranked query mode", () => {
   test("an absent queryMode is byte-identical to the substring default", () => {
     writeThreeCorePreferences();
-    const absent = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "pricing",
-    });
-    const explicit = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "pricing",
-      queryMode: "substring",
-    });
+    const absent = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "pricing",
+      },
+      defaultConfigPath(),
+    );
+    const explicit = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "pricing",
+        queryMode: "substring",
+      },
+      defaultConfigPath(),
+    );
     expect(JSON.stringify(explicit)).toBe(JSON.stringify(absent));
     expect(absent.items.map((i) => i.id)).toEqual(["pref-pricing"]);
     expect(absent.skipped.map((s) => s.reason)).toEqual(["filter-miss", "filter-miss"]);
@@ -107,12 +116,16 @@ describe("context pack ranked query mode", () => {
 
   test("substring mode misses every candidate on a natural-language turn", () => {
     writeThreeCorePreferences();
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PRICING_TURN,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PRICING_TURN,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items).toEqual([]);
     expect(r.skipped.every((s) => s.reason === "filter-miss")).toBe(true);
     expect(r.skipped.length).toBe(3);
@@ -120,13 +133,17 @@ describe("context pack ranked query mode", () => {
 
   test("ranked mode excludes nothing and orders the relevant page first", () => {
     writeThreeCorePreferences();
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PRICING_TURN,
-      queryMode: "ranked",
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PRICING_TURN,
+        queryMode: "ranked",
+      },
+      defaultConfigPath(),
+    );
     expect(r.skipped).toEqual([]);
     expect(r.items.map((i) => i.id)).toEqual(["pref-pricing", "pref-deploy", "pref-imports"]);
   });
@@ -142,64 +159,88 @@ describe("context pack ranked query mode", () => {
       principle: "never ship on friday",
       tier: "core",
     });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PRICING_TURN,
-      queryMode: "ranked",
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PRICING_TURN,
+        queryMode: "ranked",
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual(["pref-deploy", "pref-pricing"]);
   });
 
   test("a budget that fits one page is spent on the relevant page", () => {
     writeThreeCorePreferences();
-    const full = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PRICING_TURN,
-      queryMode: "ranked",
-    });
+    const full = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PRICING_TURN,
+        queryMode: "ranked",
+      },
+      defaultConfigPath(),
+    );
     const pricingTokens = full.items.find((i) => i.id === "pref-pricing")!.tokens;
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: pricingTokens,
-      query: PRICING_TURN,
-      queryMode: "ranked",
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: pricingTokens,
+        query: PRICING_TURN,
+        queryMode: "ranked",
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual(["pref-pricing"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-budget", "over-budget"]);
   });
 
   test("ranked mode with no query leaves the default ordering untouched", () => {
     writeThreeCorePreferences();
-    const plain = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
-    const ranked = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      queryMode: "ranked",
-    });
+    const plain = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
+    const ranked = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        queryMode: "ranked",
+      },
+      defaultConfigPath(),
+    );
     expect(JSON.stringify(ranked)).toBe(JSON.stringify(plain));
   });
 
   test("the receipt and the character budget survive ranked mode", () => {
     writeThreeCorePreferences();
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: PRICING_TURN,
-      queryMode: "ranked",
-      maxCharsPerMemory: 12,
-      receipt: { trigger: "context_pack", host: "hermes" },
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: PRICING_TURN,
+        queryMode: "ranked",
+        maxCharsPerMemory: 12,
+        receipt: { trigger: "context_pack", host: "hermes" },
+      },
+      defaultConfigPath(),
+    );
     expect(typeof r.receiptId).toBe("string");
     expect(r.receiptId!.length).toBeGreaterThan(0);
     expect(r.items.every((i) => i.trimmed)).toBe(true);

@@ -284,7 +284,7 @@ export class Store {
     const recorded = abi.recordedEmbeddingAbi((key) => this.getState(key));
     const runtime = abi.runtimeEmbeddingAbi(this.config, this.loadedVecVersion);
     if (compareStamps(recorded, runtime).length === 0) return;
-    const mode = loadIntegrityConfigSafe(this.config.vault).embedding_abi;
+    const mode = loadIntegrityConfigSafe(this.config.vault, this.config.configPath!).embedding_abi;
     const check = checkStamp(recorded, runtime, mode);
     this.abiDrift = check.mismatches;
     if (check.verdict !== STAMP_VERDICT.fail) return;

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A rebuild that recovered from a corrupt live index leaves the file it
  * parked beside the new index, and no later rebuild removes it: a parked

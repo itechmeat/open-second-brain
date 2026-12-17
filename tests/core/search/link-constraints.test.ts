@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Link-type endpoint constraints (t_15453235): the schema pack's
  * `link_constraints` field declares allowed (source_type, target_type)
@@ -178,11 +179,15 @@ describe("indexer materialization post-pass", () => {
     const config = makeConfig({ vault, dbPath });
     await indexVault(config);
 
-    const lint = buildSchemaLint(vault, {
-      reportReads: SCHEMA_REPORT_READS,
-      dbPath,
-      readBlockedRelationRows,
-    });
+    const lint = buildSchemaLint(
+      vault,
+      {
+        reportReads: SCHEMA_REPORT_READS,
+        dbPath,
+        readBlockedRelationRows,
+      },
+      defaultConfigPath(),
+    );
     const violation = lint.findings.find((f) => f.kind === "link-constraint-violation");
     expect(violation).toBeDefined();
     expect(violation).toMatchObject({
@@ -228,11 +233,15 @@ describe("indexer materialization post-pass", () => {
 
   test("lint without an index file stays silent on constraints", () => {
     writeSchema(true);
-    const lint = buildSchemaLint(vault, {
-      reportReads: SCHEMA_REPORT_READS,
-      dbPath: join(vault, "missing.sqlite"),
-      readBlockedRelationRows,
-    });
+    const lint = buildSchemaLint(
+      vault,
+      {
+        reportReads: SCHEMA_REPORT_READS,
+        dbPath: join(vault, "missing.sqlite"),
+        readBlockedRelationRows,
+      },
+      defaultConfigPath(),
+    );
     expect(lint.findings.filter((f) => f.kind === "link-constraint-violation")).toHaveLength(0);
   });
 });

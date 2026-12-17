@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The recovery point a destructive operation is actually protected by.
  *
@@ -58,7 +59,7 @@ import {
   restoreSnapshotWithRecoveryPoint,
   takeSnapshot,
   withDestructiveSnapshot,
-} from "../../../src/core/brain/snapshot-gate.ts";
+} from "../../helpers/snapshot-gate.ts";
 import {
   BrainSnapshotError,
   createSnapshot,
@@ -157,11 +158,17 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
     // The state `rsync -t`, `cp -p` or a stepped system clock leaves: an
     // older archive that claims to be newer than anything written after
     // it. `listSnapshots` orders by mtime, so this archive sorts first.
-    const stale = createSnapshot(vault, "dream-clock-skewed", { reason: DREAM }).path;
+    const stale = createSnapshot(
+      vault,
+      "dream-clock-skewed",
+      { reason: DREAM },
+      defaultConfigPath(),
+    ).path;
     setMtime(stale, Date.now() + 60 * 60 * 1000);
 
     const point = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.manual, {
       now: new Date("2026-06-01T00:00:00Z"),
+      configPath: defaultConfigPath(),
     });
 
     expect(existsSync(point.path)).toBe(true);
@@ -175,8 +182,8 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
     // to whatever `readdir` returned. Exercised against the prune
     // directly, because the tie cannot be arranged between a gate's own
     // `createSnapshot` and the retention pass one line behind it.
-    const older = createSnapshot(vault, "dream-tie-a", { reason: DREAM }).path;
-    const newer = createSnapshot(vault, "dream-tie-b", { reason: DREAM }).path;
+    const older = createSnapshot(vault, "dream-tie-a", { reason: DREAM }, defaultConfigPath()).path;
+    const newer = createSnapshot(vault, "dream-tie-b", { reason: DREAM }, defaultConfigPath()).path;
     const tied = statSync(newer).mtimeMs;
     setMtime(older, tied);
     setMtime(newer, tied);
@@ -191,9 +198,9 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
   test("protecting more archives than the retention keeps every one of them", () => {
     // The second mechanism, on its own: reordering alone would leave the
     // surplus protected archives in the victim slice.
-    const a = createSnapshot(vault, "dream-keep-a", { reason: DREAM }).path;
-    const b = createSnapshot(vault, "dream-keep-b", { reason: DREAM }).path;
-    const c = createSnapshot(vault, "dream-drop-c", { reason: DREAM }).path;
+    const a = createSnapshot(vault, "dream-keep-a", { reason: DREAM }, defaultConfigPath()).path;
+    const b = createSnapshot(vault, "dream-keep-b", { reason: DREAM }, defaultConfigPath()).path;
+    const c = createSnapshot(vault, "dream-drop-c", { reason: DREAM }, defaultConfigPath()).path;
 
     const prune = pruneSnapshots(vault, 1, {
       protectRunIds: ["dream-keep-a", "dream-keep-b"],
@@ -212,7 +219,7 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
     // raises on every read of the block rather than quietly keeping the
     // archives the operator asked to drop.
     setRetention(0);
-    expect(() => loadSnapshotRetentionSafe(vault)).toThrow(BrainConfigError);
+    expect(() => loadSnapshotRetentionSafe(vault, defaultConfigPath())).toThrow(BrainConfigError);
 
     // And the gate aborts on it rather than proceeding under a retention
     // it cannot honour: the config is read on the way IN to the snapshot,
@@ -233,7 +240,12 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
 
   test("a destructive operation still sees its archive on disk", () => {
     setRetention(1);
-    const stale = createSnapshot(vault, "dream-skew-under-op", { reason: DREAM }).path;
+    const stale = createSnapshot(
+      vault,
+      "dream-skew-under-op",
+      { reason: DREAM },
+      defaultConfigPath(),
+    ).path;
     setMtime(stale, Date.now() + 60 * 60 * 1000);
 
     let archivesWhenOpRan = -1;
@@ -244,7 +256,7 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
         archivesWhenOpRan = listSnapshots(vault).snapshots.length;
         return 1;
       },
-      { now: new Date("2026-06-01T00:00:00Z") },
+      { now: new Date("2026-06-01T00:00:00Z"), configPath: defaultConfigPath() },
     );
 
     expect(archivesWhenOpRan).toBe(1);
@@ -255,7 +267,7 @@ describe("the retention pass behind a recovery point cannot evict it", () => {
 
 describe("a prune that fails to remove an archive keeps its companions", () => {
   test("the sidecar of an archive that resisted removal survives with it", () => {
-    createSnapshot(vault, "dream-stubborn", { reason: DREAM });
+    createSnapshot(vault, "dream-stubborn", { reason: DREAM }, defaultConfigPath());
     const victim = snapshotPath(vault, "dream-stubborn");
     const sidecar = manifestSidecarPath(vault, "dream-stubborn");
     // A non-empty directory in the archive's place: `rmSync(path, {
@@ -266,7 +278,7 @@ describe("a prune that fails to remove an archive keeps its companions", () => {
     writeFileSync(join(victim, "occupied"), "x");
     setMtime(victim, Date.now() - 60 * 60 * 1000);
 
-    createSnapshot(vault, "dream-survivor", { reason: DREAM });
+    createSnapshot(vault, "dream-survivor", { reason: DREAM }, defaultConfigPath());
 
     const prune = pruneSnapshots(vault, 1);
 
@@ -281,7 +293,7 @@ describe("a prune that fails to remove an archive keeps its companions", () => {
 
 describe("the restore verdict is derived from an archive, not from a callback", () => {
   test("a beforeDiscard that takes no snapshot reads unproven", () => {
-    createSnapshot(vault, "dream-verdict-source", { reason: DREAM });
+    createSnapshot(vault, "dream-verdict-source", { reason: DREAM }, defaultConfigPath());
 
     const res = restoreSnapshot(vault, "dream-verdict-source", {
       beforeDiscard: () => {
@@ -294,7 +306,7 @@ describe("the restore verdict is derived from an archive, not from a callback", 
   });
 
   test("evidence naming an archive that is not on disk reads unproven", () => {
-    createSnapshot(vault, "dream-verdict-absent", { reason: DREAM });
+    createSnapshot(vault, "dream-verdict-absent", { reason: DREAM }, defaultConfigPath());
 
     const res = restoreSnapshot(vault, "dream-verdict-absent", {
       beforeDiscard: () => ({
@@ -307,7 +319,7 @@ describe("the restore verdict is derived from an archive, not from a callback", 
   });
 
   test("the gated rollback reads covered, and the archive it names exists", () => {
-    createSnapshot(vault, "dream-verdict-gated", { reason: DREAM });
+    createSnapshot(vault, "dream-verdict-gated", { reason: DREAM }, defaultConfigPath());
 
     const res = restoreSnapshotWithRecoveryPoint(vault, "dream-verdict-gated");
 
@@ -319,11 +331,21 @@ describe("the restore verdict is derived from an archive, not from a callback", 
 describe("the rollback's recovery point cannot evict what the restore still reads", () => {
   test("the target archive and its manifest survive the retention pass", () => {
     setRetention(1);
-    const target = createSnapshot(vault, "manual-baseline", { reason: DREAM }).path;
+    const target = createSnapshot(
+      vault,
+      "manual-baseline",
+      { reason: DREAM },
+      defaultConfigPath(),
+    ).path;
     setMtime(target, Date.now() - 2 * 60 * 60 * 1000);
     // A second archive, so the target is not the newest and retention 1
     // would otherwise evict it the moment the recovery point lands.
-    const newer = createSnapshot(vault, "dream-after-baseline", { reason: DREAM }).path;
+    const newer = createSnapshot(
+      vault,
+      "dream-after-baseline",
+      { reason: DREAM },
+      defaultConfigPath(),
+    ).path;
     setMtime(newer, Date.now() - 60 * 60 * 1000);
 
     const res = restoreSnapshotWithRecoveryPoint(vault, "manual-baseline");
@@ -338,21 +360,32 @@ describe("the rollback's recovery point cannot evict what the restore still read
     setRetention(1);
     const dbPath = seedStore("state-a");
 
-    createSnapshot(vault, "manual-store-baseline", {
-      reason: DREAM,
-      derivedStore: COVERED_STORE,
-      derivedStorePath: dbPath,
-    });
+    createSnapshot(
+      vault,
+      "manual-store-baseline",
+      {
+        reason: DREAM,
+        derivedStore: COVERED_STORE,
+        derivedStorePath: dbPath,
+      },
+      defaultConfigPath(),
+    );
     const target = snapshotPath(vault, "manual-store-baseline");
     setMtime(target, Date.now() - 2 * 60 * 60 * 1000);
     expect(existsSync(snapshotStorePath(vault, "manual-store-baseline"))).toBe(true);
 
-    const newer = createSnapshot(vault, "dream-store-after", { reason: DREAM }).path;
+    const newer = createSnapshot(
+      vault,
+      "dream-store-after",
+      { reason: DREAM },
+      defaultConfigPath(),
+    ).path;
     setMtime(newer, Date.now() - 60 * 60 * 1000);
     seedStore("state-b");
 
     const res = restoreSnapshotWithRecoveryPoint(vault, "manual-store-baseline", {
       derivedStorePath: dbPath,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.derived_store.coverage_known).toBe(true);
@@ -362,11 +395,16 @@ describe("the rollback's recovery point cannot evict what the restore still read
 
   test("a beforeDiscard that removes the target's records aborts before the tree is touched", () => {
     const dbPath = seedStore("state-a");
-    createSnapshot(vault, "manual-records-removed", {
-      reason: DREAM,
-      derivedStore: COVERED_STORE,
-      derivedStorePath: dbPath,
-    });
+    createSnapshot(
+      vault,
+      "manual-records-removed",
+      {
+        reason: DREAM,
+        derivedStore: COVERED_STORE,
+        derivedStorePath: dbPath,
+      },
+      defaultConfigPath(),
+    );
     const dirs = brainDirs(vault);
     // Written AFTER the archive, so a restore that reached the tree would
     // remove it. Its survival is what proves the abort came first.

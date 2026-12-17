@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Owner-scope isolation on the preference-backed delivery surfaces
  * (context-integrity-gates, Unit A / Task 6).
@@ -92,7 +93,7 @@ function makePref(slug: string, owner?: string): void {
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -100,25 +101,45 @@ function makePref(slug: string, owner?: string): void {
 function renderAll(agentScope?: string): Record<string, string> {
   // The DELIVERY surface for active.md is the render, never the write:
   // `regenerateActive` writes one shared file for the whole vault.
-  const active = renderActive(vault, { now: NOW, ...scopeArg(agentScope) });
+  const active = renderActive(vault, {
+    now: NOW,
+    ...scopeArg(agentScope),
+    configPath: defaultConfigPath(),
+  });
   return {
     pack: JSON.stringify(
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 4000,
-        ...scopeArg(agentScope),
-      }).items.map((i) => i.id),
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 4000,
+          ...scopeArg(agentScope),
+        },
+        defaultConfigPath(),
+      ).items.map((i) => i.id),
     ),
-    preCompress: buildPreCompressPack(vault, { topK: 10, ...scopeArg(agentScope) }).text,
-    morningBrief: buildMorningBrief(vault, { now: NOW, topK: 10, ...scopeArg(agentScope) }).text,
-    digest: renderDigest(vault, {
-      storePagesIn,
-      now: NOW,
-      until: NOW,
-      format: "json",
-      ...scopeArg(agentScope),
-    }).content,
+    preCompress: buildPreCompressPack(
+      vault,
+      { topK: 10, ...scopeArg(agentScope) },
+      defaultConfigPath(),
+    ).text,
+    morningBrief: buildMorningBrief(
+      vault,
+      { now: NOW, topK: 10, ...scopeArg(agentScope) },
+      defaultConfigPath(),
+    ).text,
+    digest: renderDigest(
+      vault,
+      {
+        storePagesIn,
+        now: NOW,
+        until: NOW,
+        format: "json",
+        ...scopeArg(agentScope),
+      },
+      defaultConfigPath(),
+    ).content,
     active: JSON.stringify(active.counts),
   };
 }
@@ -194,35 +215,47 @@ test("gate warn reports the isolation without withholding anything", () => {
   makePref("shared");
   makePref("owned-by-a", OWNER_A);
 
-  const warned = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 4000,
-    agentScope: OWNER_B,
-  });
+  const warned = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 4000,
+      agentScope: OWNER_B,
+    },
+    defaultConfigPath(),
+  );
   expect(warned.items.map((i) => i.id)).toContain("pref-owned-by-a");
   expect((warned.warnings ?? []).join("\n")).toContain("owner");
 
-  const off = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 4000,
-  });
+  const off = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 4000,
+    },
+    defaultConfigPath(),
+  );
   expect(off.warnings).toBeUndefined();
 });
 
 test("resolveOwnerScopeDelivery narrows only under fail", () => {
   setGate(GATE_MODE.fail);
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A).enforcedScope).toBe(OWNER_A);
-  expect(resolveOwnerScopeDelivery(vault, undefined).enforcedScope).toBeNull();
+  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).enforcedScope).toBe(
+    OWNER_A,
+  );
+  expect(resolveOwnerScopeDelivery(vault, undefined, defaultConfigPath()).enforcedScope).toBeNull();
 
   setGate(GATE_MODE.warn);
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A).enforcedScope).toBeNull();
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A).requestedScope).toBe(OWNER_A);
+  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).enforcedScope).toBeNull();
+  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).requestedScope).toBe(
+    OWNER_A,
+  );
 
   setGate(GATE_MODE.off);
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A).enforcedScope).toBeNull();
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A).requestedScope).toBeNull();
+  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).enforcedScope).toBeNull();
+  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).requestedScope).toBeNull();
 });
 
 test("the collector drops an unreadable page under an active scope", () => {
@@ -263,13 +296,13 @@ test("an ownerless preference is visible under every scope", () => {
 
 test("the anticipatory cache path is distinct per owner scope under `fail`", () => {
   setGate(GATE_MODE.fail);
-  const none = anticipatoryCachePath(vault, "root-1");
-  const a = anticipatoryCachePath(vault, "root-1", OWNER_A);
-  const b = anticipatoryCachePath(vault, "root-1", OWNER_B);
+  const none = anticipatoryCachePath(vault, defaultConfigPath(), "root-1");
+  const a = anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_A);
+  const b = anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_B);
 
   expect(new Set([none, a, b]).size).toBe(3);
   // An absent scope keeps the legacy path so warm caches are not orphaned.
-  expect(anticipatoryCachePath(vault, "root-1", null)).toBe(none);
+  expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", null)).toBe(none);
 });
 
 /**
@@ -282,9 +315,9 @@ test("the anticipatory cache path is distinct per owner scope under `fail`", () 
 for (const mode of [null, GATE_MODE.off, GATE_MODE.warn]) {
   test(`the anticipatory cache path ignores the requested scope under ${mode ?? "an absent gate"}`, () => {
     setGate(mode);
-    const none = anticipatoryCachePath(vault, "root-1");
-    expect(anticipatoryCachePath(vault, "root-1", OWNER_A)).toBe(none);
-    expect(anticipatoryCachePath(vault, "root-1", OWNER_B)).toBe(none);
+    const none = anticipatoryCachePath(vault, defaultConfigPath(), "root-1");
+    expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_A)).toBe(none);
+    expect(anticipatoryCachePath(vault, defaultConfigPath(), "root-1", OWNER_B)).toBe(none);
   });
 }
 
@@ -312,16 +345,27 @@ test("a retired memory keeps its owner on every delivery surface", () => {
     retired_by: "[[Brain/log/2026-05-10]]",
   });
 
-  const asB = renderActive(vault, { now: NOW, agentScope: OWNER_B });
+  const asB = renderActive(vault, {
+    now: NOW,
+    agentScope: OWNER_B,
+    configPath: defaultConfigPath(),
+  });
   expect(asB.document).not.toContain("owned-by-a");
   expect(asB.counts.retired_recent).toBe(0);
   expect(
-    renderDigest(vault, { storePagesIn, now: NOW, until: NOW, format: "json", agentScope: OWNER_B })
-      .content,
+    renderDigest(
+      vault,
+      { storePagesIn, now: NOW, until: NOW, format: "json", agentScope: OWNER_B },
+      defaultConfigPath(),
+    ).content,
   ).not.toContain("owned-by-a");
 
   // Its own owner still sees it - the memory is withheld, not destroyed.
-  const asA = renderActive(vault, { now: NOW, agentScope: OWNER_A });
+  const asA = renderActive(vault, {
+    now: NOW,
+    agentScope: OWNER_A,
+    configPath: defaultConfigPath(),
+  });
   expect(asA.document).toContain("ret-owned-by-a");
   expect(asA.counts.retired_recent).toBe(1);
 });
@@ -334,7 +378,11 @@ test("with the gate off a retired memory reaches every caller as before", () => 
     retired_by: "[[Brain/log/2026-05-10]]",
   });
 
-  const asB = renderActive(vault, { now: NOW, agentScope: OWNER_B });
+  const asB = renderActive(vault, {
+    now: NOW,
+    agentScope: OWNER_B,
+    configPath: defaultConfigPath(),
+  });
   expect(asB.document).toContain("ret-owned-by-a");
   expect(asB.counts.retired_recent).toBe(1);
 });

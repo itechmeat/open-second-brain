@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_pulse` (design D8): the pulse board on the always-loaded
  * writer server. `read` shows the board (the caller's project, or every
@@ -312,7 +313,7 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
   const op = coerceStr(args, "op", true)!;
   if (!(OPS as ReadonlyArray<string>).includes(op))
     throw unknownOperationError(`${TOOL}: 'op' must be one of ${OPS.join(", ")}`);
-  const configPath = ctx.configPath !== null ? { configPath: ctx.configPath } : {};
+  const configPath = { configPath: ctx.configPath ?? defaultConfigPath() };
   if (op === "read")
     return pulseRead(
       { caller: callerOf(ctx), ...configPath, view: PULSE_VIEW_OPERATIONS },

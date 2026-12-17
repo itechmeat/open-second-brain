@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet questions in the full digest, for a local reader only
  * (task-board WP12 12.3; design D10.2, L4.2; spec board-reminders "The
@@ -99,26 +100,42 @@ function holdsBoard(text: string, ids: ReadonlyArray<string>): string[] {
 describe("renderDigest and its readers (12.3)", () => {
   test("for a local reader the Markdown digest holds both questions with their commands; below local reach and in JSON, neither", () => {
     const { d, ids } = quietBoard("o2b-digest-board-render-", 2);
-    const local = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
+    const local = renderDigest(
+      d.e.vault,
+      { storePagesIn, format: "markdown" },
+      defaultConfigPath(),
+    ).content;
     for (const id of ids) {
       expect(local).toContain(`o2b brain board ack ${id}`);
       expect(local).toContain(`o2b brain board defer ${id} --until `);
       expect(local).toContain(`o2b brain board close ${id} --reason cancelled`);
     }
-    const remote = renderDigest(d.e.vault, {
-      storePagesIn,
-      format: "markdown",
-      withholdsPrivate: true,
-    }).content;
+    const remote = renderDigest(
+      d.e.vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        withholdsPrivate: true,
+      },
+      defaultConfigPath(),
+    ).content;
     expect(holdsBoard(remote, ids)).toEqual([]);
-    const json = renderDigest(d.e.vault, { storePagesIn, format: "json" }).content;
+    const json = renderDigest(
+      d.e.vault,
+      { storePagesIn, format: "json" },
+      defaultConfigPath(),
+    ).content;
     expect(holdsBoard(json, ids)).toEqual([]);
   });
 
   test("the session-start notice names the questions the full digest holds for a local reader", () => {
     const { d, ids } = quietBoard("o2b-digest-board-notice-", 2);
     const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
-    const full = renderDigest(d.e.vault, { storePagesIn, format: "markdown" }).content;
+    const full = renderDigest(
+      d.e.vault,
+      { storePagesIn, format: "markdown" },
+      defaultConfigPath(),
+    ).content;
     expect(notice).toContain("full: o2b brain digest");
     for (const id of ids) {
       expect(notice).toContain(`o2b brain board ack ${id}`);
@@ -170,7 +187,11 @@ describe("the digest snapshot holds no board question (finding 5 of the seventh 
         expect(cli).toContain(`o2b brain board ack ${id}`);
         expect(String(tool["content"])).toContain(`o2b brain board ack ${id}`);
       }
-      const json = renderDigest(d.e.vault, { storePagesIn, format: "json" }).content;
+      const json = renderDigest(
+        d.e.vault,
+        { storePagesIn, format: "json" },
+        defaultConfigPath(),
+      ).content;
       expect(holdsBoard(json, ids)).toEqual([]);
       const { lane, shared } = snapshot(d);
       expect(lane).not.toBe("");
