@@ -36,6 +36,7 @@ import { startFakeHttp, type FakeHttp } from "../../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../../helpers/reindex-start-input.ts";
 
 let tmp: string;
 let vault: string;
@@ -93,6 +94,7 @@ test.skipIf(!sqliteVecLoadable())(
       vault,
       restrictToOwner,
       processDirsEnv(),
+      hostReindexStartInput(),
     )("quarterly ledger", () => true);
     expect(server.callCount()).toBe(before);
     expect(set.candidates.map((c) => c.path.replaceAll("\\", "/"))).toContain("Notes/ledger.md");
@@ -141,7 +143,13 @@ test.skipIf(!sqliteVecLoadable())(
     const before = server.callCount();
     const result = await autoCloseRecalledGaps(
       vault,
-      gapScopedRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv()),
+      gapScopedRecallRetriever(
+        configPath,
+        vault,
+        restrictToOwner,
+        processDirsEnv(),
+        hostReindexStartInput(),
+      ),
       {
         now: NOW,
       },

@@ -30,6 +30,7 @@ import { defaultConfigPath, resolveBenchJudgeCmd } from "../../../core/config.ts
 import { BENCH_RUNS_REL } from "../../../core/brain/path-constants.ts";
 import { CliError, fail, parse } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
+import { benchHost } from "../bench-host.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 
@@ -465,6 +466,7 @@ export async function cmdBrainBench(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       backgroundBuild: reindexStartInput(),
+      host: benchHost(),
       fixture,
       runsDir,
       ...(suite !== "" ? { suite } : {}),

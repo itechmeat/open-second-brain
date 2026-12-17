@@ -95,7 +95,7 @@
  */
 
 import { estimateTokens } from "../brain/text/tokenizer.ts";
-import type { RecallInjectDecision, RecallResultSet } from "../brain/recall-inject.ts";
+import type { RecallInjectDecision, RecallResultSet } from "../search/recall-types.ts";
 import { resolveSearchConfig, search } from "../search/index.ts";
 import type { ReindexStartInput } from "../search/types.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
@@ -146,7 +146,7 @@ export function isRecallFailure(value: unknown): value is RecallFailure {
 export function benchRecallRetriever(
   config: ReturnType<typeof resolveSearchConfig>,
   limit: number,
-  backgroundBuild?: ReindexStartInput,
+  backgroundBuild: ReindexStartInput,
 ): (query: string) => Promise<RecallResultSet> {
   return async (query) => {
     // Internal measurement lane: nothing here reaches a remote caller, so
@@ -156,7 +156,7 @@ export function benchRecallRetriever(
       query,
       limit,
       transportReach: TRANSPORT_REACH.local,
-      ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
+      backgroundBuild,
     });
     return Object.freeze({
       candidates: Object.freeze(

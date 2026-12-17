@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
-import { resolveSessionScope } from "../brain/session-scope.ts";
+import { resolveSessionScope } from "../text/index.ts";
 import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../derived-store-guard.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { resolveIndexPath } from "./paths.ts";

@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { indexVault, search } from "../../../src/core/search/index.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: ReturnType<typeof createTempVault>;
 
@@ -36,7 +37,11 @@ afterEach(() => {
 
 test("a linked-but-non-matching doc is surfaced by traversal", async () => {
   const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath });
-  const out = await search(config, { query: "kingfisher", limit: 10 });
+  const out = await search(config, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "kingfisher",
+    limit: 10,
+  });
   const paths = out.results.map((r) => r.path);
   expect(paths).toContain("notes/hub.md");
   expect(paths).toContain("notes/spoke.md");
@@ -47,7 +52,11 @@ test("a linked-but-non-matching doc is surfaced by traversal", async () => {
 
 test("maxHops 0 hides the linked-but-non-matching doc", async () => {
   const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
-  const out = await search(config, { query: "kingfisher", limit: 10 });
+  const out = await search(config, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "kingfisher",
+    limit: 10,
+  });
   const paths = out.results.map((r) => r.path);
   expect(paths).toContain("notes/hub.md");
   expect(paths).not.toContain("notes/spoke.md");

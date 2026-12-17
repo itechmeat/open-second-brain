@@ -10,6 +10,7 @@ import { test, expect, beforeEach, afterEach } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -43,7 +44,11 @@ test("no trust field by default", async () => {
   writeMd(vault, "plain.md", "# Plain\n\nThe quick brown fox jumps over the lazy dog.");
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  const out = await search(cfg, { query: "fox", limit: 5 });
+  const out = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "fox",
+    limit: 5,
+  });
   expect(out.results.length).toBeGreaterThan(0);
   for (const r of out.results) expect(r.trust).toBeUndefined();
 });
@@ -52,7 +57,12 @@ test("trust stamps age and a neutral status on a plain recent hit", async () => 
   writeMd(vault, "plain.md", "# Plain\n\nThe quick brown fox jumps over the lazy dog.");
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  const out = await search(cfg, { query: "fox", limit: 5, trust: true });
+  const out = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "fox",
+    limit: 5,
+    trust: true,
+  });
   const hit = out.results.find((r) => r.path === "plain.md")!;
   expect(hit.trust).toBeDefined();
   expect(hit.trust!.age_days).toBeGreaterThanOrEqual(0);
@@ -66,6 +76,7 @@ test("trust marks a superseded predecessor", async () => {
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
   const out = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
     query: "blue-green rollout strategy",
     limit: 5,
     trust: true,

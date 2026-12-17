@@ -1101,16 +1101,20 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     ],
   },
   // The one helper every self-spawn goes through: it hands the migration
-  // worker its log, and starts the dependency bootstrap entry when the
-  // checkout's tree is missing. Its two definitions (the reparented start
-  // and the direct child), the direct child the reparented start uses on
-  // Windows, its detached option (in the type and the value) and the unref
-  // of the child it starts.
+  // worker its log, starts the dependency bootstrap entry when the
+  // checkout's tree is missing, and starts the freshen-on-read child for
+  // its host. Its two definitions (the reparented start and the direct
+  // child), the direct child the reparented start uses on Windows, its
+  // detached option (in the type and the value) and the unref of the
+  // child it starts.
   "src/core/maintenance/o2b-command.ts": {
-    calls: 6,
-    starts: ["automatic store migration worker log", "dependency bootstrap of a self-spawn"],
+    calls: 7,
+    starts: [
+      "automatic store migration worker log",
+      "dependency bootstrap of a self-spawn",
+      "freshen-on-read search index",
+    ],
   },
-  "src/core/search/freshen.ts": { calls: 1, starts: ["freshen-on-read search index"] },
   // The day check starts the dream worker (change dream-session-trigger)
   // through the host detached-launch port.
   "src/core/brain/dream-trigger/due.ts": {

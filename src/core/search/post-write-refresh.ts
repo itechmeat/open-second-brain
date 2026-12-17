@@ -148,7 +148,7 @@ export async function claimPostWriteRefresh(
   index: IndexEvidence,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
-  spawn?: (argv: string[]) => void,
+  spawn: (argv: string[]) => void,
   now?: Date,
   configPath?: string,
 ): Promise<PostWriteRefreshClaim> {
@@ -168,10 +168,10 @@ export async function claimPostWriteRefresh(
     // command that rebuilds or reconciles them.
     if (index.state !== INDEX_EVIDENCE.stale) return NO_INDEX_CLAIM;
     const { FRESHEN_SKIP, markFreshenPending, maybeFreshenIndex } = await import("./freshen.ts");
-    const decision = maybeFreshenIndex(config, {
+    const decision = await maybeFreshenIndex(config, {
       lastIndexedAt: index.lastIndexedAt,
       force: true,
-      ...(spawn !== undefined ? { spawn } : {}),
+      spawn,
       ...(now !== undefined ? { nowMs: now.getTime() } : {}),
     });
     if (decision !== "spawned") {
@@ -232,7 +232,7 @@ export async function claimNoteWriteRefresh(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
-  spawn?: (argv: string[]) => void,
+  spawn: (argv: string[]) => void,
   now?: Date,
   configPath?: string,
 ): Promise<PostWriteRefreshClaim> {

@@ -207,8 +207,8 @@ export interface FolderLifecycleInput {
    * Absent, every file counts (the CLI, which reads the vault directly).
    */
   readonly readable?: (rel: string) => boolean;
-  /** Test seam: replaces the detached spawn of the post-write index refresh. */
-  readonly refreshSpawn?: (argv: string[]) => void;
+  /** The host-supplied detached spawn of the post-write index refresh; required. */
+  readonly refreshSpawn: (argv: string[]) => void;
   /**
    * Test seam: the byte relocation itself, defaulting to the shared
    * {@link relocateFileBytes}. A stand-in produces faults the host cannot

@@ -55,7 +55,7 @@ import type {
   ReindexStartInput,
   ResolvedSearchConfig,
 } from "../../search/types.ts";
-import type { RecallCandidate } from "../recall-inject.ts";
+import type { RecallCandidate } from "../../search/recall-types.ts";
 import type { GapRecallRetriever } from "./gap-loop.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -99,8 +99,8 @@ export function gapScopedRecallRetriever(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  backgroundBuild: ReindexStartInput,
   limit: number = GAP_RECALL_MAX_ROWS,
-  backgroundBuild?: ReindexStartInput,
 ): GapRecallRetriever {
   const activeVault = resolve(vault);
   return async (topic, admits) => {
@@ -118,7 +118,7 @@ export function gapScopedRecallRetriever(
         limit: Math.max(1, limit) * GAP_RECALL_OVERFETCH,
         protectToOwner,
         platformDirsEnv,
-        ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
+        backgroundBuild,
       },
       config,
     );

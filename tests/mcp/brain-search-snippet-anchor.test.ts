@@ -23,6 +23,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 /** Mirrors `MCP_CONTENT_MAX` in `src/mcp/search-tools.ts`. */
 const MCP_CONTENT_MAX = 600;
@@ -62,10 +63,7 @@ async function storedChunk(query: string): Promise<string> {
       vault,
       configPath: ctx.configPath,
     }),
-    {
-      query,
-      limit: 10,
-    },
+    { backgroundBuild: hostReindexStartInput(), query, limit: 10 },
   );
   const row = outcome.results.find((r) => r.path === "notes/physics.md");
   expect(row).toBeDefined();

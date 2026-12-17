@@ -261,6 +261,7 @@ test.skipIf(!sqliteVecLoadable())(
   async () => {
     const config = await gatedIndex();
     const report = await runRecallBenchmark(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
       transportReach: TRANSPORT_REACH.remote,
     });
     expect(report.degraded).toContain(RETRIEVAL_DEGRADATION.semanticCostUnpriced);
@@ -274,6 +275,7 @@ test.skipIf(!sqliteVecLoadable())(
   async () => {
     const config = await gatedIndex();
     const report = await runRecallBenchmark(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
       transportReach: TRANSPORT_REACH.local,
     });
     expect(report.degraded).toEqual([]);
@@ -292,6 +294,7 @@ test.skipIf(!sqliteVecLoadable())(
     let err: unknown = null;
     try {
       await tuneRecall(config, DATASET, {
+        backgroundBuild: hostReindexStartInput(),
         grid: GRID,
         now: NOW,
         transportReach: TRANSPORT_REACH.remote,
@@ -314,6 +317,7 @@ test.skipIf(!sqliteVecLoadable())(
     let err: unknown = null;
     try {
       await tuneRecall(config, DATASET, {
+        backgroundBuild: hostReindexStartInput(),
         grid: GRID,
         now: NOW,
         transportReach: TRANSPORT_REACH.local,
@@ -335,6 +339,7 @@ test.skipIf(!sqliteVecLoadable())(
   async () => {
     const config = await gatedIndex();
     const report = await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
       grid: GRID,
       now: NOW,
       transportReach: TRANSPORT_REACH.local,

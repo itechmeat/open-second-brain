@@ -78,7 +78,16 @@ function importedFiles(
   known: ReadonlySet<string>,
   patterns: ReadonlyArray<RegExp>,
 ): ReadonlyArray<string> {
-  const text = readFileSync(file, "utf8");
+  return importedTargets(file, readFileSync(file, "utf8"), known, patterns);
+}
+
+/** The known files the source `text` of `file` imports under `patterns`. */
+function importedTargets(
+  file: string,
+  text: string,
+  known: ReadonlySet<string>,
+  patterns: ReadonlyArray<RegExp>,
+): ReadonlyArray<string> {
   const out = new Set<string>();
   for (const re of patterns) {
     for (const match of text.matchAll(new RegExp(re))) {
@@ -247,12 +256,37 @@ describe("module graph", () => {
     expect(strict - valuesOnly).toBeGreaterThan(MIN_ERASED_EDGES);
   });
 
-  test("a deferred import is left out because it is the cure, not the disease", () => {
-    // Deferred imports exist in this tree precisely to break the loops
-    // this test forbids. Counting them would report those cures as
-    // findings, so the exclusion is asserted rather than assumed.
+  test("a deferred import closes a loop only when counted as static", () => {
+    // The synthetic sources prove the exclusion through the same edge
+    // extraction as the real tree: a static import one way and a deferred
+    // back reference the other close a loop only when the deferred
+    // pattern is counted.
+    const a = resolve(SRC, "synthetic-a.ts");
+    const b = resolve(SRC, "synthetic-b.ts");
+    const sources = new Map([
+      [a, 'import { b } from "./synthetic-b.ts";\nexport const a = b;\n'],
+      [
+        b,
+        'export const b = 1;\nexport async function loadA() {\n  return await import("./synthetic-a.ts");\n}\n',
+      ],
+    ]);
+    const known = new Set(sources.keys());
+    const graphOf = (patterns: ReadonlyArray<RegExp>): ModuleGraph => ({
+      files: [...known],
+      edges: new Map(
+        [...sources].map(([file, text]) => [file, importedTargets(file, text, known, patterns)]),
+      ),
+    });
+    expect(importCycles(graphOf(STATIC_PATTERNS))).toEqual([]);
+    expect(importCycles(graphOf([...STATIC_PATTERNS, DEFERRED_RE]))).not.toEqual([]);
+  });
+
+  test("the deferred graph of src has more edges than the static graph and no cycle", () => {
+    // Deferred imports exist in this tree to break loops. Counting them
+    // would report the cure as the disease, so the static graph is the
+    // assertion and the deferred graph is shown to be acyclic too.
     const deferred = moduleGraph([...STATIC_PATTERNS, DEFERRED_RE]);
     expect(edgeCount(deferred)).toBeGreaterThan(edgeCount(moduleGraph()));
-    expect(importCycles(deferred)).not.toEqual([]);
+    expect(importCycles(deferred)).toEqual([]);
   });
 });

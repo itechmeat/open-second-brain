@@ -30,8 +30,8 @@ export interface OpenReadOptions {
   readonly serveBuilding?: boolean;
   /**
    * The reindex-start input the background build of a search uses
-   * (see {@link ReindexStartInput}). When it is absent, the build loads
-   * the same operations itself, as before.
+   * (see {@link ReindexStartInput}). Required whenever `serveBuilding`
+   * reaches a missing index that needs a background build.
    */
   readonly backgroundBuild?: ReindexStartInput;
 }
@@ -113,31 +113,14 @@ const STARTED_BUILD_GRACE_MS = 3_000;
  */
 async function backgroundBuildTarget(
   config: ResolvedSearchConfig,
-  input: ReindexStartInput | undefined,
+  input: ReindexStartInput,
 ): Promise<{ readonly vault: string; readonly configPath: string } | null> {
   if (config.vault === null || config.brainStore === null || config.brainStore === undefined) {
     return null;
   }
-  if (input !== undefined) {
-    const configPath = config.configPath ?? (await input.defaultConfigPath());
-    try {
-      const child = await input.resolveChildConfig({
-        vault: config.vault,
-        configPath,
-        protectToOwner: config.ownerProtection,
-        platformDirsEnv: config.platformDirsEnv,
-      });
-      return indexShape(child) === indexShape(config) ? { vault: config.vault, configPath } : null;
-    } catch {
-      return null;
-    }
-  }
-  // Without the input, the operations are loaded here, as before.
-  const { defaultConfigPath } = await import("../../config.ts");
-  const { resolveSearchConfig } = await import("../index.ts");
-  const configPath = config.configPath ?? defaultConfigPath();
+  const configPath = config.configPath ?? (await input.defaultConfigPath());
   try {
-    const child = resolveSearchConfig({
+    const child = await input.resolveChildConfig({
       vault: config.vault,
       configPath,
       protectToOwner: config.ownerProtection,
@@ -182,7 +165,7 @@ function indexShape(config: ResolvedSearchConfig): string {
  */
 async function startBackgroundBuild(
   config: ResolvedSearchConfig,
-  input: ReindexStartInput | undefined,
+  input: ReindexStartInput,
 ): Promise<boolean | null> {
   // Eligibility first: a search whose own settings would not build the
   // child's index never joins a start, it builds in the search.
@@ -208,42 +191,18 @@ const startingBuilds = new Map<string, Promise<boolean>>();
 async function startAndAwaitBuild(
   config: ResolvedSearchConfig,
   target: { readonly vault: string; readonly configPath: string },
-  input: ReindexStartInput | undefined,
+  input: ReindexStartInput,
 ): Promise<boolean> {
   const errors: string[] = [];
-  if (input !== undefined) {
-    try {
-      await input.startReindex(target.vault, target.configPath, config.dbPath, errors);
-    } catch (e) {
-      throw new IndexBuildStartFailedError(
-        config.dbPath,
-        e instanceof Error ? e.message : String(e),
-      );
-    }
-  } else {
-    await startLoadedReindex(config, target, errors);
-  }
-  return await awaitStartedBuild(config);
-}
-
-/**
- * Start the background rebuild through the operation loaded here, as
- * before, for a search that was handed no reindex-start input.
- */
-async function startLoadedReindex(
-  config: ResolvedSearchConfig,
-  target: { readonly vault: string; readonly configPath: string },
-  errors: string[],
-): Promise<void> {
-  const { startSelfHealReindex } = await import("../../maintenance/ensure-current.ts");
   try {
-    startSelfHealReindex(target.vault, target.configPath, config.dbPath, errors);
+    await input.startReindex(target.vault, target.configPath, config.dbPath, errors);
   } catch (e) {
     // The spawn itself failed (its metrics row is fail-soft and never
     // throws, so a started child is never started twice): no build runs,
     // and saying one does would send every search into the same wait.
     throw new IndexBuildStartFailedError(config.dbPath, e instanceof Error ? e.message : String(e));
   }
+  return await awaitStartedBuild(config);
 }
 
 /**
@@ -380,6 +339,37 @@ const SELF_HEALABLE_CODES: ReadonlySet<SearchErrorCode> = new Set<SearchErrorCod
   "INDEX_UNREADABLE",
 ]);
 
+/** What a refusal of a missing background-build input says after its subject. */
+const BACKGROUND_BUILD_REQUIRED = "is required to start the background index build";
+
+/** The members of the reindex-start input the background build calls. */
+const BACKGROUND_BUILD_MEMBERS = [
+  "startReindex",
+  "defaultConfigPath",
+  "resolveChildConfig",
+] as const;
+
+/**
+ * The reindex-start input of a background build, refused by name before
+ * any start when it or a member the build calls is missing. A missing
+ * member must not reach the `catch` around the child resolution, which
+ * keeps the build in the search only for a resolution that throws.
+ */
+function requireBackgroundBuildInput(input: ReindexStartInput | undefined): ReindexStartInput {
+  if (input === undefined) {
+    throw new SearchError("INVALID_INPUT", `backgroundBuild ${BACKGROUND_BUILD_REQUIRED}`);
+  }
+  for (const member of BACKGROUND_BUILD_MEMBERS) {
+    if (typeof input[member] !== "function") {
+      throw new SearchError(
+        "INVALID_INPUT",
+        `backgroundBuild.${member} ${BACKGROUND_BUILD_REQUIRED}`,
+      );
+    }
+  }
+  return input;
+}
+
 /**
  * Open the index for reading, self-healing a stale, absent, or unreadable
  * index. After a plugin upgrade the on-disk index can be a different schema
@@ -428,7 +418,10 @@ export async function openReadOrSelfHeal(
     // its own process, and answers from what it has indexed so far.
     let backgrounded = false;
     if (build === null && opts.serveBuilding === true) {
-      const built = await startBackgroundBuild(config, opts.backgroundBuild);
+      const built = await startBackgroundBuild(
+        config,
+        requireBackgroundBuildInput(opts.backgroundBuild),
+      );
       backgrounded = built !== null;
       if (built === true) {
         // What the store gained since the build read it (this start's own

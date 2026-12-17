@@ -477,13 +477,12 @@ export interface NoteLifecycleInput {
    */
   readonly readable?: (rel: string) => boolean;
   /**
-   * Test seam: replaces the detached spawn of the post-write index
-   * refresh, the same seam shape the freshen-on-read callers inject.
-   * Absent, the spawn is the real detached one, and a short-lived CLI
-   * process is not its parent for long - which is why the child is
-   * detached in the first place.
+   * The host-supplied detached spawn of the post-write index refresh,
+   * the same shape the freshen-on-read callers inject. Required: the
+   * core has no spawn of its own. A short-lived CLI process is not the
+   * child's parent for long, which is why the child is detached.
    */
-  readonly refreshSpawn?: (argv: string[]) => void;
+  readonly refreshSpawn: (argv: string[]) => void;
   /**
    * The config file the post-write refresh resolves the search config
    * through - the caller's `--config` (or the MCP server's config path),

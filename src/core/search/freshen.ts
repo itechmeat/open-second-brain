@@ -22,7 +22,6 @@ import { dirname, join } from "node:path";
 import { appendMetric } from "../brain/metrics.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { type LockCreateOutcome, tryCreateLockFile } from "../fs-lock.ts";
-import { detachedSpawnOptions, o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { isWriterLockHeld } from "./store/writer-lock.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 
@@ -523,37 +522,6 @@ export function writeFreshenState(dir: string, state: FreshenState): void {
   atomicWriteFileSync(join(dir, FRESHEN_STATE_FILE), JSON.stringify(state, null, 2) + "\n");
 }
 
-/**
- * Prefix the child's argv so it runs at idle I/O priority where the
- * platform has a tool for it; the child lowers its own CPU priority.
- */
-export function freshenCommand(
-  base: ReadonlyArray<string>,
-  has: (tool: string) => boolean,
-  platform: NodeJS.Platform,
-): string[] {
-  if (platform === "linux" && has("ionice")) return ["ionice", "-c3", ...base];
-  if (platform === "darwin" && has("taskpolicy")) return ["taskpolicy", "-b", ...base];
-  return [...base];
-}
-
-/**
- * The options the freshen child is spawned with: those of every
- * background child of this checkout (`detachedSpawnOptions`), detached on
- * every platform so a short-lived hook's exit never takes the run down
- * with it, with a copy of `env` (a config chosen after start must reach
- * the child).
- */
-export function freshenSpawnOptions(
-  env: NodeJS.ProcessEnv,
-): ReturnType<typeof detachedSpawnOptions> {
-  return detachedSpawnOptions(env);
-}
-
-function spawnDetached(argv: string[]): void {
-  spawnSelfDetached(argv);
-}
-
 export interface MaybeFreshenOptions {
   readonly lastIndexedAt: string | null;
   /** A read-only open (cross-vault, recall sources): never write there. */
@@ -570,18 +538,18 @@ export interface MaybeFreshenOptions {
    */
   readonly force?: boolean;
   readonly nowMs?: number;
-  /** Test seam: replaces the detached spawn. */
-  readonly spawn?: (argv: string[]) => void;
+  /** Host-supplied detached spawn: starts the child with these application arguments. */
+  readonly spawn: (argv: string[]) => void;
 }
 
 /**
  * Start a background incremental index run when the index is stale.
  * Never throws; returns what it did.
  */
-export function maybeFreshenIndex(
+export async function maybeFreshenIndex(
   config: ResolvedSearchConfig,
   opts: MaybeFreshenOptions,
-): FreshenDecision {
+): Promise<FreshenDecision> {
   try {
     const freshen = config.freshen;
     if (freshen === undefined || freshen.intervalSeconds <= 0) return FRESHEN_SKIP.off;
@@ -629,26 +597,21 @@ export function maybeFreshenIndex(
     const claim = tryClaimFreshen(dir, nowMs);
     if (!("token" in claim)) return claim.skip;
     const token = claim.token;
-    const argv = freshenCommand(
-      [
-        ...o2bCommand(),
-        "search",
-        "index",
-        // No vault: the child resolves the same vault-free config.
-        ...(config.vault === null ? [] : ["--vault", config.vault]),
-        ...(freshen.configPath !== null ? ["--config", freshen.configPath] : []),
-        // Where the claim and the state live, so a child that fails before
-        // it can resolve its config can still record it and release.
-        "--freshen-state",
-        dir,
-        "--freshen",
-        token,
-      ],
-      (tool) => Bun.which(tool) !== null,
-      process.platform,
-    );
+    const argv = [
+      "search",
+      "index",
+      // No vault: the child resolves the same vault-free config.
+      ...(config.vault === null ? [] : ["--vault", config.vault]),
+      ...(freshen.configPath !== null ? ["--config", freshen.configPath] : []),
+      // Where the claim and the state live, so a child that fails before
+      // it can resolve its config can still record it and release.
+      "--freshen-state",
+      dir,
+      "--freshen",
+      token,
+    ];
     try {
-      (opts.spawn ?? spawnDetached)(argv);
+      await opts.spawn(argv);
     } catch {
       releaseFreshen(dir, token);
       return FRESHEN_SKIP.spawnFailed;

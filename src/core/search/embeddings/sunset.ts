@@ -87,7 +87,7 @@
  * or editing the shipped table.
  */
 
-import { isValidIsoInstant, parseIsoUtc } from "../../brain/health/iso-time.ts";
+import { isValidIsoInstant, parseIsoUtc } from "../../text/index.ts";
 import type { EmbeddingSunsetDeclaration } from "../../brain/policy/embedding-sunset.ts";
 
 export type { EmbeddingSunsetDeclaration };

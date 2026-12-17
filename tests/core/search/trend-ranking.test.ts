@@ -9,6 +9,7 @@ import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -43,7 +44,11 @@ describe("freshness-trend multiplier", () => {
     writeMd(vault, "Brain/preferences/pref-stale.md", prefBody("stale"));
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     const score = (path: string): number => outcome.results.find((r) => r.path === path)!.score;
     expect(score("Brain/preferences/pref-weak.md")).toBeLessThan(
       score("Brain/preferences/pref-plain.md"),
@@ -60,7 +65,11 @@ describe("freshness-trend multiplier", () => {
     writeMd(vault, "Brain/preferences/pref-strong.md", prefBody("strengthening"));
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     const strong = outcome.results.find((r) => r.path === "Brain/preferences/pref-strong.md");
     const plain = outcome.results.find((r) => r.path === "Brain/preferences/pref-plain.md");
     expect(strong!.score).toBeGreaterThan(plain!.score);
@@ -76,7 +85,11 @@ describe("freshness-trend multiplier", () => {
     );
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     expect(outcome.results.every((r) => trendReason(r.reasons) === null)).toBe(true);
   });
 });

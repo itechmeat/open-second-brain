@@ -101,7 +101,7 @@ export interface TuneRecallOptions {
    * The reindex-start input entry code supplies, handed on to every grid
    * cell's benchmark run ({@link RecallBenchmarkOptions.backgroundBuild}).
    */
-  readonly backgroundBuild?: ReindexStartInput;
+  readonly backgroundBuild: ReindexStartInput;
 }
 
 /** The full bounded grid in stable order (defaults first). */
@@ -200,7 +200,7 @@ export async function tuneRecall(
       const report = await runRecallBenchmark(applyTunedParameters(config, params), dataset, {
         ...(opts.k !== undefined ? { k: opts.k } : {}),
         ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
-        ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+        backgroundBuild: opts.backgroundBuild,
         expand: params.expansion,
       });
       return Object.freeze({

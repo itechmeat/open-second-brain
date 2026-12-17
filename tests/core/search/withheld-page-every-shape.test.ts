@@ -31,6 +31,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { SearchOptions } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const QUERY = "zephyr xylophone";
 const VISIBLE = "visible.md";
@@ -97,11 +98,23 @@ describe("a withheld page appears in no answer shape", () => {
 
   async function shapesFor(caller: Caller, cacheEnabled = false): Promise<Shapes> {
     const cfg = makeConfig({ vault, dbPath, cacheEnabled });
-    const full = await search(cfg, { query: QUERY, limit: 10, ...caller });
-    const cards = await search(cfg, { query: QUERY, limit: 10, disclosure: "cards", ...caller });
+    const full = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+      ...caller,
+    });
+    const cards = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+      disclosure: "cards",
+      ...caller,
+    });
     // A query whose results cover "zephyr" only, so the union reaches for
     // "xylophone", which only the withheld page holds.
     const pack = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: QUERY,
       limit: 1,
       evidencePack: true,
@@ -182,7 +195,12 @@ describe("a withheld page appears in no answer shape", () => {
     await indexVault(makeConfig({ vault, dbPath }));
     const cfg = makeConfig({ vault, dbPath, cacheEnabled: true });
     const remote = { transportReach: TRANSPORT_REACH.remote };
-    const warm = await search(cfg, { query: QUERY, limit: 10, ...remote });
+    const warm = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+      ...remote,
+    });
     expect(warm.results.map((r) => r.path)).toContain(WITHHELD);
     // The page is reserved on disk; the index has not seen the edit yet.
     writeMd(
@@ -191,11 +209,17 @@ describe("a withheld page appears in no answer shape", () => {
       "---\nvisibility: [private]\n---\n# Zephyr Xylophone\n\nzephyr xylophone [[visible]]",
     );
     const uncached = await search(makeConfig({ vault, dbPath }), {
+      backgroundBuild: hostReindexStartInput(),
       query: QUERY,
       limit: 10,
       ...remote,
     });
-    const again = await search(cfg, { query: QUERY, limit: 10, ...remote });
+    const again = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+      ...remote,
+    });
     expect(again.results.map((r) => r.path)).toEqual(uncached.results.map((r) => r.path));
     expect(again.results.map((r) => r.path)).not.toContain(WITHHELD);
   });
@@ -208,8 +232,14 @@ describe("a withheld page appears in no answer shape", () => {
     const cfg = makeConfig({ vault, dbPath });
     const local = { transportReach: TRANSPORT_REACH.local };
     const dupPaths = async () => {
-      const full = await search(cfg, { query: "quartz meridian", limit: 10, ...local });
+      const full = await search(cfg, {
+        backgroundBuild: hostReindexStartInput(),
+        query: "quartz meridian",
+        limit: 10,
+        ...local,
+      });
       const cards = await search(cfg, {
+        backgroundBuild: hostReindexStartInput(),
         query: "quartz meridian",
         limit: 10,
         disclosure: "cards",
@@ -276,6 +306,7 @@ describe("a withheld page appears in no answer shape", () => {
     await indexVault(makeConfig({ vault, dbPath }));
     const cfg = makeConfig({ vault, dbPath });
     const pack = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: QUERY,
       limit: 1,
       evidencePack: true,

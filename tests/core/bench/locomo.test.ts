@@ -13,6 +13,8 @@ import { runMemoryBench } from "../../../src/core/bench/phases.ts";
 import { BENCH_REPORT_SCHEMA } from "../../../src/core/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
 const SAMPLE = join("tests", "fixtures", "bench", "locomo-sample.json");
 
@@ -46,6 +48,8 @@ test("running the LoCoMo suite produces an o2b.bench.v1 report deterministically
   const runsDir = mkdtempSync(join(tmpdir(), "o2b-locomo-runs-"));
   dirs.push(runsDir);
   const report = await runMemoryBench({
+    host: benchHost(),
+    backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     fixture,

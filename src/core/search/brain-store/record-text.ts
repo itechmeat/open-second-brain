@@ -25,7 +25,8 @@
  */
 
 import type { StoreRecord } from "../../store/envelope.ts";
-import { MIGRATED_FIELD } from "../../store-migration/migration-records.ts";
+/** The body field an imported record names its legacy item in. */
+export const MIGRATED_FIELD = "migrated";
 
 /** Body fields tried, in order, for the record's title. */
 const TITLE_FIELDS = ["title", "summary", "principle", "decision", "text", "message"] as const;

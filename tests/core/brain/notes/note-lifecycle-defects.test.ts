@@ -146,6 +146,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
     await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -168,6 +169,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
     await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -183,6 +185,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
     await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -211,6 +214,7 @@ describe("a rewrite that cannot be written (3)", () => {
         res = await noteLifecycle(
           vault,
           {
+            refreshSpawn: async () => {},
             refresh: NOTE_REFRESH_OPERATIONS,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
@@ -248,6 +252,7 @@ describe("a rewrite that cannot be written (3)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -271,6 +276,7 @@ describe("the bare-basename guard (5)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -311,6 +317,7 @@ describe("the bare-basename guard (5)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -337,6 +344,7 @@ describe("the bare-basename guard (5)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -364,6 +372,7 @@ describe("the bare-basename guard (5)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -388,6 +397,7 @@ describe("the bare-basename guard (5)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -667,6 +677,7 @@ describe("index evidence on a plan-only run (7)", () => {
     const planned = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -684,6 +695,7 @@ describe("index evidence on a plan-only run (7)", () => {
     const applied = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -707,6 +719,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -740,6 +753,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -765,6 +779,7 @@ describe("a destination-collapsing pass that chained into the repair rules (16)"
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -795,6 +810,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
     const planned = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -815,6 +831,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
     const applied = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -938,6 +955,7 @@ describe("the append-only observation log (8)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -966,6 +984,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -983,6 +1002,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1003,6 +1023,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1025,6 +1046,7 @@ describe("a directory named like a note (11)", () => {
     const attempt = noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1046,6 +1068,7 @@ describe("a directory named like a note (11)", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1072,6 +1095,7 @@ describe("a destination naming the same entry as the source (12)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1096,6 +1120,7 @@ describe("a destination naming the same entry as the source (12)", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1119,6 +1144,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1145,6 +1171,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1166,6 +1193,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1185,6 +1213,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

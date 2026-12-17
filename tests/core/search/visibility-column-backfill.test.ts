@@ -49,6 +49,7 @@ import {
 } from "../../../src/core/search/schema.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** The schema version this column was introduced at. */
 const PRE_COLUMN_SCHEMA_VERSION = 11;
@@ -149,12 +150,20 @@ describe("the migration over a pre-column index", () => {
     writeMd(vault, "b.md", "# B\n\nlattice beta");
     const cfg = makeConfig({ vault, dbPath });
     await indexVault(cfg);
-    const before = await search(cfg, { query: "lattice", limit: 10 });
+    const before = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "lattice",
+      limit: 10,
+    });
 
     rewindToPreColumnSchema();
     migrate();
 
-    const after = await search(cfg, { query: "lattice", limit: 10 });
+    const after = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "lattice",
+      limit: 10,
+    });
     expect(after.results.map((r) => r.path)).toEqual(before.results.map((r) => r.path));
     expect([...visibilityByPath().values()]).toEqual(["[]", "[]"]);
   });

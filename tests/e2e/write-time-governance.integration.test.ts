@@ -32,6 +32,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { refuseDocumentDeny } from "../../src/core/brain/write-disposition.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -118,6 +119,7 @@ test("the suite composes end to end on one vault", async () => {
   });
 
   const labeled = await search(config, {
+    backgroundBuild: hostReindexStartInput(),
     query: "governance pilot",
     properties: new Map([["labels", ["priority/high"]]]),
   });

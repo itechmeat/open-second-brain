@@ -30,7 +30,7 @@ import type { TemporalIntent } from "../temporal-intent.ts";
 import type {
   BrainSearchResult,
   ResolvedSearchConfig,
-  SearchOptions,
+  SearchOptionsBase,
   SearchSessionFocus,
   StructuredRecallQueryDocument,
   WeightProfile,
@@ -63,7 +63,7 @@ const CAP_PROBE_ROW = 1;
 export interface AssemblyInput {
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
-  readonly opts: SearchOptions;
+  readonly opts: SearchOptionsBase;
   readonly keywordHits: ReadonlyArray<KeywordHit>;
   readonly semanticHits: ReadonlyArray<SemanticHit>;
   readonly hydrated: ReadonlyMap<number, HydratedChunk>;

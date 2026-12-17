@@ -712,7 +712,6 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
 const PENDING_ISO_TIME_PAIRS: ReadonlyArray<Pair> = [
   { from: "src/cli/brain/verbs/health-baseline.ts", to: "src/core/brain/health/iso-time.ts" },
   { from: "src/cli/brain/verbs/query.ts", to: "src/core/brain/health/iso-time.ts" },
-  { from: "src/core/search/embeddings/sunset.ts", to: "src/core/brain/health/iso-time.ts" },
   { from: "src/mcp/brain/query-tools.ts", to: "src/core/brain/health/iso-time.ts" },
 ];
 

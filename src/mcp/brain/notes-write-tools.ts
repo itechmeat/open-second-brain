@@ -65,6 +65,12 @@ import {
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
 
+/** Starts the detached stale-index refresh through the host launch module. */
+async function spawnFreshen(args: string[]): Promise<void> {
+  const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
+  spawnFreshenChild(args);
+}
+
 /**
  * Read the occupied-target policy. An unrecognised value is refused
  * rather than falling back to the default: a caller that asked for a
@@ -152,7 +158,7 @@ export async function toolBrainCreateNote(
           ctx.vault,
           ctx.protectToOwner,
           processDirsEnv(),
-          undefined,
+          spawnFreshen,
           undefined,
           ctx.configPath ?? undefined,
         )
@@ -283,7 +289,7 @@ export async function toolBrainUpdateNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
-        undefined,
+        spawnFreshen,
         undefined,
         ctx.configPath ?? undefined,
       )
@@ -323,7 +329,7 @@ export async function toolBrainAppendNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
-        undefined,
+        spawnFreshen,
         undefined,
         ctx.configPath ?? undefined,
       )

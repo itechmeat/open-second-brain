@@ -1,10 +1,9 @@
 /**
- * The reindex-start input of a search: with the input supplied, the
- * background build a first search starts goes through the members it
- * carries (the reindex start, the default configuration path and the
- * configuration the started child resolves), not through operations the
- * search loads itself. Without it, the search loads them itself, as
- * before.
+ * The reindex-start input of a search: the background build a first
+ * search starts goes through the members it carries (the reindex start,
+ * the default configuration path and the configuration the started child
+ * resolves), not through operations the search loads itself. A search
+ * that reaches the build without the input fails before any child starts.
  */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -21,6 +20,7 @@ import {
   IndexBuildStartingError,
 } from "../../../src/core/search/build-progress.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { openReadOrSelfHeal } from "../../../src/core/search/pipeline/store-open.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type {
   ReindexChildConfigRequest,
@@ -32,6 +32,7 @@ import { host } from "../../helpers/host-inputs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { SearchError } from "../../../src/core/search/search-error.ts";
 
 // The build runs in a spawned o2b; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -76,13 +77,13 @@ async function awaitChildOutcome(vault: string): Promise<string | null | undefin
 }
 
 /** Search for the one note, tolerating the "just started" refusal of a slow runner. */
-async function firstSearch(config: ResolvedSearchConfig, input?: ReindexStartInput): Promise<void> {
+async function firstSearch(config: ResolvedSearchConfig, input: ReindexStartInput): Promise<void> {
   try {
     await search(config, {
       query: "godwit",
       limit: 5,
       transportReach: TRANSPORT_REACH.local,
-      ...(input !== undefined ? { backgroundBuild: input } : {}),
+      backgroundBuild: input,
     });
   } catch (e) {
     if (!(e instanceof IndexBuildStartingError)) throw e;
@@ -111,6 +112,7 @@ test("with the input supplied, the first search starts the background build thro
       calls.push("resolveChildConfig");
       return await hostInput.resolveChildConfig(request);
     },
+    spawnFreshen: async () => {},
   };
 
   await firstSearch(config, input);
@@ -190,10 +192,48 @@ test("a supplied child resolution decides the target: another shape keeps the bu
   expect(spawnedCount(made.vault)).toBe(0);
 });
 
-test("without the input, the first search still starts the background build itself", async () => {
-  const { env: made, config } = prepare("o2b-bg-input-absent-");
+test("a search reaching the background build without an input fails before any child starts", async () => {
+  const { env: made, config } = prepare("o2b-bg-input-missing-");
+  const refusal = await search(config, {
+    query: "godwit",
+    limit: 5,
+    transportReach: TRANSPORT_REACH.local,
+    backgroundBuild: undefined,
+  } as unknown as Parameters<typeof search>[1]).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(refusal).toBeInstanceOf(SearchError);
+  expect((refusal as SearchError).code).toBe("INVALID_INPUT");
+  expect(String(refusal)).toContain("backgroundBuild");
+  expect(spawnedCount(made.vault)).toBe(0);
+});
 
-  await firstSearch(config);
+test("an input that lacks the child resolution fails by name before any child starts", async () => {
+  const { env: made, config } = prepare("o2b-bg-input-member-");
+  const hostInput = hostReindexStartInput();
+  let started = 0;
+  const { resolveChildConfig: _omitted, ...rest } = hostInput;
+  const partial = {
+    ...rest,
+    startReindex: async (...args: Parameters<ReindexStartInput["startReindex"]>) => {
+      started += 1;
+      await hostInput.startReindex(...args);
+    },
+  } as unknown as ReindexStartInput;
 
-  expect(await awaitChildOutcome(made.vault)).toBe(SELF_HEAL_REINDEX_OUTCOME.completed);
+  const refusal = await openReadOrSelfHeal(config, {
+    serveBuilding: true,
+    backgroundBuild: partial,
+  }).then(
+    () => null,
+    (e: unknown) => e,
+  );
+
+  expect(refusal).toBeInstanceOf(SearchError);
+  expect((refusal as SearchError).code).toBe("INVALID_INPUT");
+  expect(String(refusal)).toContain("backgroundBuild.resolveChildConfig");
+  expect(started).toBe(0);
+  expect(spawnedCount(made.vault)).toBe(0);
+  expect(existsSync(config.dbPath)).toBe(false);
 });

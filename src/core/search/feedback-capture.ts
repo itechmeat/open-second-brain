@@ -32,14 +32,14 @@ const FEEDBACK_RERUN_LIMIT = 50;
 export async function captureRecallFeedback(
   config: ResolvedSearchConfig,
   input: CaptureRecallFeedbackInput,
-  backgroundBuild?: ReindexStartInput,
+  backgroundBuild: ReindexStartInput,
 ): Promise<CaptureRecallFeedbackOutcome> {
   const { search } = await import("./search.ts");
   const outcome = await search(config, {
     query: input.query,
     limit: FEEDBACK_RERUN_LIMIT,
     ...(input.transportReach !== undefined ? { transportReach: input.transportReach } : {}),
-    ...(backgroundBuild !== undefined ? { backgroundBuild } : {}),
+    backgroundBuild,
   });
   return recordCapturedRecallFeedback(config, input, outcome);
 }

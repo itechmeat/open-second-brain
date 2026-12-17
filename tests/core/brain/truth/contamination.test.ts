@@ -17,6 +17,7 @@ import {
 } from "../../../../src/core/brain/truth/contamination.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../../helpers/reindex-start-input.ts";
 
 function person(id: string, name: string, aliases: string[] = []): ContaminationEntityLike {
   return { id, name, aliases, status: "active" };
@@ -180,7 +181,10 @@ describe("deepSynthesis wiring", () => {
     const config = makeConfig({ vault, dbPath });
     await indexVault(config);
 
-    const report = await deepSynthesis(config, "canary rollout", { now });
+    const report = await deepSynthesis(config, "canary rollout", {
+      backgroundBuild: hostReindexStartInput(),
+      now,
+    });
     expect(report.checked).toContain("entity_contamination");
     expect(report.contaminated.length).toBeGreaterThanOrEqual(1);
     const finding = report.contaminated.find((c) => c.path === "Brain/notes/conclusion.md")!;
@@ -193,7 +197,10 @@ describe("deepSynthesis wiring", () => {
     writeMd(vault, "Brain/notes/plain.md", "# Plain\n\nCanary rollout notes.\n");
     const config = makeConfig({ vault, dbPath });
     await indexVault(config);
-    const report = await deepSynthesis(config, "canary rollout", { now });
+    const report = await deepSynthesis(config, "canary rollout", {
+      backgroundBuild: hostReindexStartInput(),
+      now,
+    });
     expect(report.checked).not.toContain("entity_contamination");
     expect(report.contaminated).toEqual([]);
   });

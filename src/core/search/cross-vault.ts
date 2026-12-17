@@ -44,7 +44,7 @@ import type {
   BrainSearchResult,
   ResolvedSearchConfig,
   SearchCard,
-  SearchOptions,
+  SearchRequestOptions,
   SearchOutcome,
 } from "./types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
@@ -105,7 +105,7 @@ const STORE_REFILL_ROUNDS = 3;
  */
 async function searchReadOnlyOrigin(
   config: ResolvedSearchConfig,
-  opts: SearchOptions,
+  opts: SearchRequestOptions,
   limit: number,
 ): Promise<SearchOutcome> {
   let window = limit;
@@ -183,7 +183,7 @@ function compareMerged(a: MergeKey, b: MergeKey): number {
 export async function searchAcrossVaults(
   configPath: string,
   activeVault: string,
-  opts: SearchOptions & {
+  opts: SearchRequestOptions & {
     readonly protectToOwner: OwnerProtection;
     readonly platformDirsEnv: PlatformDirsEnv;
   },

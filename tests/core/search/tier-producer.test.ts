@@ -18,6 +18,7 @@ import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -51,7 +52,11 @@ describe("tier reaches the ranker from frontmatter", () => {
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
 
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     const score = (path: string): number => outcome.results.find((r) => r.path === path)!.score;
     expect(score("notes/core.md")).toBeGreaterThan(score("notes/plain.md"));
     expect(score("notes/peripheral.md")).toBeLessThan(score("notes/plain.md"));
@@ -62,7 +67,11 @@ describe("tier reaches the ranker from frontmatter", () => {
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
 
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     const row = outcome.results.find((r) => r.path === "notes/peripheral.md");
     expect(row).toBeDefined();
     // Before the producer existed this read `tier: 1` at best, and in
@@ -79,7 +88,11 @@ describe("tier reaches the ranker from frontmatter", () => {
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
 
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     expect(outcome.results.length).toBeGreaterThan(0);
     expect(outcome.results.every((r) => tierReason(r.reasons) === null)).toBe(true);
   });
@@ -92,7 +105,11 @@ describe("tier reaches the ranker from frontmatter", () => {
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
 
-    const outcome = await search(config, { query: QUERY, limit: 10 });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: QUERY,
+      limit: 10,
+    });
     expect(outcome.results.every((r) => tierReason(r.reasons) === null)).toBe(true);
   });
 });

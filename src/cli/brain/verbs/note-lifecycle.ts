@@ -271,6 +271,12 @@ function renderFolderText(res: FolderLifecycleResult): string {
   );
 }
 
+/** Starts the detached stale-index refresh through the host launch module. */
+async function hostFreshenSpawn(args: string[]): Promise<void> {
+  const { spawnFreshenChild } = await import("../../../core/maintenance/o2b-command.ts");
+  spawnFreshenChild(args);
+}
+
 export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
@@ -321,6 +327,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       }
       const res = await folderLifecycle(vault, {
         refresh: NOTE_REFRESH_OPERATIONS,
+        refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,
@@ -342,6 +349,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,

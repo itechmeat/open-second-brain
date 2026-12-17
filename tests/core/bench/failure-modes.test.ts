@@ -41,6 +41,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { DEFAULT_BENCH_KNOB_PIN } from "../../../src/core/bench/types.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
 const FIXTURE_PATH = join("tests", "fixtures", "bench", "failure-modes.json");
 
@@ -94,6 +95,8 @@ function totalFailureRate(score: {
 describe("the committed failure-mode fixture", () => {
   test("runs green and reports all four metrics", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: fixture(),
@@ -115,12 +118,16 @@ describe("the committed failure-mode fixture", () => {
     // work instead of resuming the first one's checkpoints.
     const otherRunsDir = mkdtempSync(join(tmpdir(), "o2b-bench-failure-modes-b-"));
     const first = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: fixture(),
       runsDir,
     });
     const second = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: fixture(),
@@ -200,7 +207,10 @@ describe("metric 1: proactive know-to-ask, with the anti-gaming term", () => {
         classifyRecallDecision(
           expectInject,
           // oxlint-disable-next-line no-await-in-loop
-          await decideRecallInject(question.prompt ?? "", benchRecallRetriever(config, 4)),
+          await decideRecallInject(
+            question.prompt ?? "",
+            benchRecallRetriever(config, 4, hostReindexStartInput()),
+          ),
         ),
       );
       always.push(
@@ -263,6 +273,8 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
       ],
     });
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: broken,
@@ -274,6 +286,8 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
 
   test("a fixture that is not English scores on structure, not on a word list", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: fixture(),
@@ -304,6 +318,8 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
       questions: loaded.questions.filter((q) => q.category === "source_isolation"),
     });
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: defaultGate,
@@ -344,6 +360,8 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
       ],
     });
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: overreaching,

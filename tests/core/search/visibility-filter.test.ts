@@ -20,6 +20,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 describe("visibility rule (pure)", () => {
   test("a page with no visibility tag is always reachable", () => {
@@ -66,13 +67,18 @@ describe("visibility scoping in search", () => {
     const cfg = makeConfig({ vault, dbPath });
     await indexVault(cfg);
 
-    const def = await search(cfg, { query: "lattice widgets", limit: 10 });
+    const def = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "lattice widgets",
+      limit: 10,
+    });
     const defPaths = def.results.map((r) => r.path).toSorted();
     expect(defPaths).toEqual(["public.md"]);
 
     // The caller argument still lifts the page for a caller this server
     // established local access for - the operator's own CLI, unchanged.
     const scoped = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widgets",
       limit: 10,
       visibility: [REMOTE_DENY_VISIBILITY_TOKEN],
@@ -98,6 +104,7 @@ describe("visibility scoping in search", () => {
     await indexVault(cfg);
 
     const asked = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widgets",
       limit: 10,
       visibility: ["team"],
@@ -117,6 +124,7 @@ describe("visibility scoping in search", () => {
     await indexVault(cfg);
 
     const asked = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widgets",
       limit: 10,
       visibility: [REMOTE_DENY_VISIBILITY_TOKEN],
@@ -137,6 +145,7 @@ describe("visibility scoping in search", () => {
     rmSync(join(vault, "gone.md"));
 
     const remote = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       transportReach: TRANSPORT_REACH.remote,
@@ -144,6 +153,7 @@ describe("visibility scoping in search", () => {
     expect(remote.results.map((r) => r.path).toSorted()).toEqual(["here.md"]);
 
     const local = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       transportReach: TRANSPORT_REACH.local,
@@ -168,7 +178,13 @@ describe("visibility scoping in search", () => {
     const cfg = makeConfig({ vault, dbPath });
     await indexVault(cfg);
 
-    const out = await search(cfg, { query: "lattice widget", limit: 4, mmrLambda: 1, maxHops: 0 });
+    const out = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "lattice widget",
+      limit: 4,
+      mmrLambda: 1,
+      maxHops: 0,
+    });
     const paths = out.results.map((r) => r.path).toSorted();
     expect(paths).toEqual(["public-0.md", "public-1.md", "public-2.md", "public-3.md"]);
     expect(out.results.every((r) => r.path.startsWith("public-"))).toBe(true);
@@ -184,7 +200,11 @@ describe("visibility scoping in search", () => {
     const cfg = makeConfig({ vault, dbPath });
     await indexVault(cfg);
 
-    const remote = await search(cfg, { query: "lattice widget", limit: 10 });
+    const remote = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "lattice widget",
+      limit: 10,
+    });
     expect(remote.results.map((r) => r.path)).toEqual(["open.md"]);
     const codes = (remote.retrievalTrail?.degraded ?? []).map((d) => d.code);
     expect(codes).not.toContain("scope-filters-dropped-rows");
@@ -194,6 +214,7 @@ describe("visibility scoping in search", () => {
     // and the caller-scope rule are independent, and BOTH have to admit
     // the page. Still nothing to report as narrowing.
     const local = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       visibility: [REMOTE_DENY_VISIBILITY_TOKEN],
@@ -214,6 +235,7 @@ describe("visibility scoping in search", () => {
     await indexVault(cfg);
 
     const out = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       visibility: ["some-other-token"],
@@ -230,7 +252,11 @@ describe("visibility scoping in search", () => {
     const cfg = makeConfig({ vault, dbPath });
     await indexVault(cfg);
 
-    const out = await search(cfg, { query: "lattice", limit: 10 });
+    const out = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "lattice",
+      limit: 10,
+    });
     expect(out.results.map((r) => r.path).toSorted()).toEqual(["a.md", "b.md"]);
   });
 });
@@ -259,6 +285,7 @@ describe("informal privacy markers in search", () => {
     await indexVault(cfg);
 
     const remote = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       transportReach: TRANSPORT_REACH.remote,
@@ -266,6 +293,7 @@ describe("informal privacy markers in search", () => {
     expect(remote.results.map((r) => r.path).toSorted()).toEqual(["open.md"]);
 
     const local = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       transportReach: TRANSPORT_REACH.local,
@@ -284,6 +312,7 @@ describe("informal privacy markers in search", () => {
     await indexVault(cfg);
 
     const asked = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       visibility: [REMOTE_DENY_VISIBILITY_TOKEN],
@@ -303,6 +332,7 @@ describe("informal privacy markers in search", () => {
     await indexVault(cfg);
 
     const remote = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       transportReach: TRANSPORT_REACH.remote,
@@ -319,6 +349,7 @@ describe("informal privacy markers in search", () => {
 
     writeMd(vault, "marked.md", "# Rewritten\n\nlattice widget captured");
     const remote = await search(cfg, {
+      backgroundBuild: hostReindexStartInput(),
       query: "lattice widget",
       limit: 10,
       transportReach: TRANSPORT_REACH.remote,
@@ -335,7 +366,12 @@ describe("informal privacy markers in search", () => {
     await indexVault(cfg);
 
     for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote] as const) {
-      const out = await search(cfg, { query: "lattice widget", limit: 10, transportReach: reach });
+      const out = await search(cfg, {
+        backgroundBuild: hostReindexStartInput(),
+        query: "lattice widget",
+        limit: 10,
+        transportReach: reach,
+      });
       expect(out.results.map((r) => r.path).toSorted()).toEqual(["a.md", "b.md"]);
     }
   });

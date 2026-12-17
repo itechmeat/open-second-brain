@@ -21,6 +21,7 @@ import { rebuildFtsIndexWithWriterLock } from "../../../src/core/search/store/ke
 import { acquireWriterLockSync } from "../../../src/core/search/store/writer-lock.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -166,11 +167,19 @@ test("the warning carries no query text", async () => {
 test("a search whose trigram lane fails still returns the keyword-lane results", async () => {
   const { vault, dbPath } = await indexedVault();
   const cfg = trigramConfig(vault, dbPath);
-  const healthy = await search(cfg, { query: "reindexing", limit: 10 });
+  const healthy = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "reindexing",
+    limit: 10,
+  });
   expect(healthy.results.map((r) => r.path)).toContain("a.md");
 
   breakTrigramShadow(dbPath);
-  const degraded = await search(cfg, { query: "reindexing", limit: 10 });
+  const degraded = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "reindexing",
+    limit: 10,
+  });
 
   expect(degraded.results.map((r) => r.path)).toEqual(healthy.results.map((r) => r.path));
   expect(degraded.warnings.some((w) => w.startsWith("trigram_degraded ["))).toBe(true);
@@ -179,10 +188,18 @@ test("a search whose trigram lane fails still returns the keyword-lane results",
 test("a search over an absent trigram shadow keeps the keyword results and says why", async () => {
   const { vault, dbPath } = await indexedVault();
   const cfg = trigramConfig(vault, dbPath);
-  const healthy = await search(cfg, { query: "reindexing", limit: 10 });
+  const healthy = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "reindexing",
+    limit: 10,
+  });
 
   dropTrigramShadow(dbPath);
-  const absent = await search(cfg, { query: "reindexing", limit: 10 });
+  const absent = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "reindexing",
+    limit: 10,
+  });
 
   expect(absent.results.map((r) => r.path)).toEqual(healthy.results.map((r) => r.path));
   expect(absent.warnings.filter((w) => w.startsWith("trigram_degraded"))).toEqual([

@@ -115,7 +115,9 @@ export interface RecallBenchmarkOptions {
   readonly transportReach?: TransportReach;
   /**
    * The reindex-start input entry code supplies, handed on to every
-   * search of the run ({@link SearchOptions.backgroundBuild}).
+   * search of the run ({@link SearchOptions.backgroundBuild}). A caller
+   * that omits it still fails before any background start if the run
+   * reaches a missing index.
    */
   readonly backgroundBuild?: ReindexStartInput;
 }
@@ -372,7 +374,7 @@ function foldByLang(
 export async function runRecallBenchmark(
   config: ResolvedSearchConfig,
   dataset: RecallBenchmarkDataset,
-  opts: RecallBenchmarkOptions = {},
+  opts: RecallBenchmarkOptions,
 ): Promise<RecallBenchmarkReport> {
   if (dataset.queries.length === 0) {
     throw new SearchError("INVALID_INPUT", "benchmark dataset needs a non-empty `queries` array");
@@ -399,7 +401,7 @@ export async function runRecallBenchmark(
           // `RecallBenchmarkOptions.transportReach` for why this is not
           // the internal-lane constant it used to be.
           transportReach: reach,
-          ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+          backgroundBuild: opts.backgroundBuild!,
         });
       } finally {
         permit();

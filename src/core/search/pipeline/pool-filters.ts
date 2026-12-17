@@ -31,7 +31,7 @@ import { documentSourceFor, type DocumentSource } from "../brain-store/constants
 import { applyStoreEntityFilter } from "../brain-store/entity-filter.ts";
 import { documentSources } from "../store/brain-records.ts";
 import type { DegreePredicate } from "../property-filter.ts";
-import type { BrainSearchResult, SearchOptions } from "../types.ts";
+import type { BrainSearchResult, SearchOptionsBase } from "../types.ts";
 import { parseLinePointer } from "../line-numbering.ts";
 
 export interface PoolFilters {
@@ -74,7 +74,7 @@ export interface PoolFilters {
   readonly canDropRows: boolean;
 }
 
-export function resolvePoolFilters(opts: SearchOptions): PoolFilters {
+export function resolvePoolFilters(opts: SearchOptionsBase): PoolFilters {
   // When a property filter is active, overfetch the ranked
   // candidates so the post-filter result set still has a chance
   // of producing `limit` matching rows. Without this, the

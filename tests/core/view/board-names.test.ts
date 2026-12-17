@@ -342,6 +342,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     mkdirSync(join(vault, "board-cards"), { recursive: true });
     await expect(
       folderLifecycle(vault, {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
