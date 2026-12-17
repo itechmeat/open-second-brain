@@ -17,6 +17,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 5, 1, 12, 0, 0);
@@ -156,7 +157,11 @@ describe("search() composes traversal with the time window", () => {
     const config = makeConfig({ vault, dbPath, maxHops: 1, mmrLambda: 1 });
     await indexVault(config);
 
-    const outcome = await search(config, { query: "reactor coolant excursion", since: "7d" });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "reactor coolant excursion",
+      since: "7d",
+    });
     const paths = outcome.results.map((r) => r.path);
     expect(paths).toContain("Brain/notes/incident.md");
     expect(paths).toContain("Brain/notes/prep-work.md");
@@ -182,7 +187,10 @@ describe("search() composes traversal with the time window", () => {
     utimesSync(ancient, ancientDate, ancientDate);
     const config = makeConfig({ vault, dbPath, maxHops: 1, mmrLambda: 1 });
     await indexVault(config);
-    const outcome = await search(config, { query: "reactor coolant excursion" });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "reactor coolant excursion",
+    });
     expect(outcome.results.map((r) => r.path)).toContain("Brain/notes/ancient-history.md");
     expect(
       outcome.results.every((r) => !r.reasons.some((x) => x.startsWith("temporal_bridge: "))),

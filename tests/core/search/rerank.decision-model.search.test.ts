@@ -369,6 +369,7 @@ describe("decision-model rerank: privacy, cache and hook surfaces", () => {
       vault,
       restrictToOwner,
       processDirsEnv(),
+      hostReindexStartInput(),
     )("fox");
     expect(Date.now() - started).toBeLessThan(2500);
     expect(found.candidates.length).toBeGreaterThan(0);
@@ -395,7 +396,7 @@ describe("rerank eval gate with kind decision-model", () => {
     const gate = await runRerankEvalGate(
       cfg,
       { queries: [{ id: "q1", query: "fox", expected: ["mid.md"] }] },
-      { kind: "decision-model", k: 1 },
+      { backgroundBuild: hostReindexStartInput(), kind: "decision-model", k: 1 },
     );
     expect(gate.baseline.hitAtK).toBe(0);
     expect(gate.reranked.hitAtK).toBe(1);
@@ -412,9 +413,7 @@ describe("rerank eval gate with kind decision-model", () => {
       runRerankEvalGate(
         cfg,
         { queries: [{ id: "q", query: "fox", expected: ["x.md"] }] },
-        {
-          kind: "decision-model",
-        },
+        { backgroundBuild: hostReindexStartInput(), kind: "decision-model" },
       ),
     ).rejects.toThrow(/not active \(no_key\)/);
     expect(server.requests).toHaveLength(0);

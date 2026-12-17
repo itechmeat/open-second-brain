@@ -317,12 +317,12 @@ function sliceRetrieverFor(
       vault,
       restrictToOwner,
       processDirsEnv(),
+      reindexStartInput(),
       {
         limit,
         ...(slice.pathPrefix !== null ? { pathPrefix: slice.pathPrefix } : {}),
         types: slice.types,
       },
-      reindexStartInput(),
     );
 }
 
@@ -400,8 +400,8 @@ async function main(): Promise<void> {
         vault,
         restrictToOwner,
         processDirsEnv(),
-        caps.maxNotes,
         reindexStartInput(),
+        caps.maxNotes,
       ),
       {
         ...caps,

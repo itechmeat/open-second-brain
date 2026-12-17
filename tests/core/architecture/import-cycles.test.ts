@@ -247,12 +247,36 @@ describe("module graph", () => {
     expect(strict - valuesOnly).toBeGreaterThan(MIN_ERASED_EDGES);
   });
 
-  test("a deferred import is left out because it is the cure, not the disease", () => {
-    // Deferred imports exist in this tree precisely to break the loops
-    // this test forbids. Counting them would report those cures as
-    // findings, so the exclusion is asserted rather than assumed.
+  test("a deferred import closes a loop only when counted as static", () => {
+    // The synthetic graph proves the exclusion: a deferred back reference
+    // closes a loop in the deferred graph and leaves the static graph
+    // acyclic.
+    const a = resolve(SRC, "synthetic-a.ts");
+    const b = resolve(SRC, "synthetic-b.ts");
+    const staticGraph: ModuleGraph = {
+      files: [a, b],
+      edges: new Map([
+        [a, [b]],
+        [b, []],
+      ]),
+    };
+    const deferredGraph: ModuleGraph = {
+      files: [a, b],
+      edges: new Map([
+        [a, [b]],
+        [b, [a]],
+      ]),
+    };
+    expect(importCycles(staticGraph)).toEqual([]);
+    expect(importCycles(deferredGraph)).not.toEqual([]);
+  });
+
+  test("the deferred graph of src has more edges than the static graph and no cycle", () => {
+    // Deferred imports exist in this tree to break loops. Counting them
+    // would report the cure as the disease, so the static graph is the
+    // assertion and the deferred graph is shown to be acyclic too.
     const deferred = moduleGraph([...STATIC_PATTERNS, DEFERRED_RE]);
     expect(edgeCount(deferred)).toBeGreaterThan(edgeCount(moduleGraph()));
-    expect(importCycles(deferred)).not.toEqual([]);
+    expect(importCycles(deferred)).toEqual([]);
   });
 });

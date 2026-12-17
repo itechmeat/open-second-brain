@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8817933 bytes
-# Maximum unpacked size: 29967166 bytes
+# Maximum packed size: 8821164 bytes
+# Maximum unpacked size: 29975119 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -128,6 +128,7 @@ src/cli/bootstrap/run.ts
 src/cli/bootstrap/targets.ts
 src/cli/bootstrap/token-cli.ts
 src/cli/brain.ts
+src/cli/brain/bench-host.ts
 src/cli/brain/help-text.ts
 src/cli/brain/helpers.ts
 src/cli/brain/query-render.ts
@@ -1718,6 +1719,7 @@ src/core/scope-key.ts
 src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
 src/core/search/activation/types.ts
+src/core/search/activity-line.ts
 src/core/search/attestation-index-stamp.ts
 src/core/search/authored-at.ts
 src/core/search/belief-semantic-load.ts
@@ -1778,6 +1780,7 @@ src/core/search/explain-envelope.ts
 src/core/search/feedback-capture.ts
 src/core/search/feedback.ts
 src/core/search/freshen.ts
+src/core/search/freshness-trend.ts
 src/core/search/fts-match-mode.ts
 src/core/search/fts-safety.ts
 src/core/search/fts.ts
@@ -1793,6 +1796,7 @@ src/core/search/line-numbering.ts
 src/core/search/link-constraints.ts
 src/core/search/link-ratchet.ts
 src/core/search/links.ts
+src/core/search/maintenance-spend-receipt.ts
 src/core/search/mmr.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
@@ -1829,6 +1833,7 @@ src/core/search/query-plan.ts
 src/core/search/rank-adjust.ts
 src/core/search/ranker.ts
 src/core/search/recall-hint.ts
+src/core/search/recall-types.ts
 src/core/search/recency.ts
 src/core/search/reinforce.ts
 src/core/search/relation-polarity.ts
@@ -2327,6 +2332,7 @@ src/mcp/brain/recall-session-tools.ts
 src/mcp/brain/recall-tools.ts
 src/mcp/brain/receipt-tools.ts
 src/mcp/brain/research-tools.ts
+src/mcp/brain/retrieval-plan-pack.ts
 src/mcp/brain/review-tools.ts
 src/mcp/brain/rules-tools.ts
 src/mcp/brain/settings-tools.ts

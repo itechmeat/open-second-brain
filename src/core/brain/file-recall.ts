@@ -56,7 +56,7 @@ export interface FileContextOptions {
    * The reindex-start input entry code supplies, handed on to the search
    * ({@link SearchOptions.backgroundBuild}).
    */
-  readonly backgroundBuild?: ReindexStartInput;
+  readonly backgroundBuild: ReindexStartInput;
 }
 
 export interface FileContextResult {
@@ -131,7 +131,7 @@ export async function fileContextRecall(
     limit,
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
-    ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+    backgroundBuild: opts.backgroundBuild,
   });
   return frozenResult(
     opts.filePath,

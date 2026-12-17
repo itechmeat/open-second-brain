@@ -195,5 +195,9 @@ export function reindexStartInput(): ReindexStartInput {
         platformDirsEnv: request.platformDirsEnv,
       });
     },
+    spawnFreshen: async (args) => {
+      const { spawnFreshenChild } = await import("../../src/core/maintenance/o2b-command.ts");
+      spawnFreshenChild(args);
+    },
   };
 }

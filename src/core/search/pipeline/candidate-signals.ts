@@ -9,7 +9,7 @@
  */
 
 import { PAGE_TIER_DEFAULT, readTier, type PageTier } from "../../brain/page-meta/tier.ts";
-import { parseFreshnessTrend } from "../../brain/temporal/freshness-trend.ts";
+import { parseFreshnessTrend } from "../freshness-trend.ts";
 import { observedReuseRates } from "../../brain/observed-use.ts";
 import { effectiveActivation, halfLifeDays, resolveActivationKind } from "../activation/decay.ts";
 import { CO_ACCESS_MIN_COUNT, readActivationState } from "../activation/store.ts";

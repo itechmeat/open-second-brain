@@ -7,6 +7,7 @@
  * sweep on append, matching the activation-store discipline.
  */
 
+import type { MaintenanceSpendReceipt } from "../../search/maintenance-spend-receipt.ts";
 import {
   isEmbeddingPriceSource,
   type EmbeddingPriceSource,
@@ -131,30 +132,7 @@ export interface MaintenanceJournalEntry {
   readonly skipped?: string;
 }
 
-/**
- * What one model-spending pass spent, as the cost kernel priced it
- * before the provider was called. Lives beside the journal entry it
- * persists on, because the row is the audit unit the lane renders - and
- * journal.ts is the lower layer both the lane and its surfaces already
- * read, so the shape cannot grow a second definition.
- */
-export interface MaintenanceSpendReceipt {
-  /** The model the pass named; null when the config leaves it unset. */
-  readonly model: string | null;
-  readonly tokens: number;
-  /**
-   * Null when nobody stated the model's price. A row written before price
-   * sources existed keeps the number it was written with.
-   */
-  readonly estimatedUsd: number | null;
-  /** True when `--force-cost` overrode a positive gate that would have blocked the run. */
-  readonly forced: boolean;
-  /**
-   * Who stated the price the estimate used. Absent on rows written before
-   * price sources existed: such a row's source is unrecorded, not known.
-   */
-  readonly priceSource?: EmbeddingPriceSource;
-}
+export type { MaintenanceSpendReceipt } from "../../search/maintenance-spend-receipt.ts";
 
 /** How a receipt written before price sources existed names its source. */
 export const PRICE_SOURCE_UNRECORDED = "unrecorded";

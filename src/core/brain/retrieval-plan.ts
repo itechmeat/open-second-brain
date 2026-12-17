@@ -28,7 +28,6 @@
 
 import { buildQueryPlan } from "../search/query-plan.ts";
 import type { QueryIntent, QuerySurface, WeightProfile } from "../search/types.ts";
-import { packContext, type ContextPackReport } from "./context-pack.ts";
 import { summarizeTokenImpact, type TokenImpactSummary } from "./token-impact.ts";
 import { summarizeMcpRouteLatency, type McpRouteLatencySummary } from "./mcp-route-metrics.ts";
 import { loadSchemaPack } from "./schema-pack.ts";
@@ -101,17 +100,28 @@ export interface RetrievalPlanAdvice {
   readonly marginalStop: RetrievalPlanMarginalStop;
 }
 
+/** The context-pack projection the plan reads; the caller supplies the pack. */
+export interface RetrievalPlanPack {
+  readonly items: ReadonlyArray<{
+    readonly id: string;
+    readonly density?: number;
+    readonly tokens: number;
+  }>;
+  readonly maxTokens: number;
+  readonly tokensUsed: number;
+}
+
 export interface RetrievalPlanDeps {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
-  /** Context pack producer; defaults to a read-only {@link packContext}. */
-  readonly pack?: (
+  /** Context pack producer, supplied by the caller. */
+  readonly pack: (
     vault: string,
     budget: number,
     agentScope: string | undefined,
     protectToOwner: OwnerProtection,
     platformDirsEnv: PlatformDirsEnv,
-  ) => ContextPackReport;
+  ) => RetrievalPlanPack;
   /** Token-impact summary; defaults to {@link summarizeTokenImpact}. */
   readonly tokenImpact?: (vault: string) => TokenImpactSummary;
   /** Route latency summary; defaults to {@link summarizeMcpRouteLatency}. */
@@ -139,23 +149,6 @@ function summarySurfaceVocabulary(vault: string): ReadonlySet<string> {
   } catch {
     return new Set<string>();
   }
-}
-
-/** Read-only default pack: no receipt, telemetry, or metric, so nothing is written. */
-function defaultPack(
-  vault: string,
-  budget: number,
-  agentScope: string | undefined,
-  protectToOwner: OwnerProtection,
-  platformDirsEnv: PlatformDirsEnv,
-): ContextPackReport {
-  return packContext(vault, {
-    protectToOwner,
-    platformDirsEnv,
-    maxTokens: budget,
-    densityRanking: true,
-    ...(agentScope !== undefined ? { agentScope } : {}),
-  });
 }
 
 function graphExpansionFor(intent: QueryIntent): RetrievalPlanGraphExpansion {
@@ -202,13 +195,7 @@ export function buildRetrievalPlan(
   const vocab = deps.surfaceVocabulary ?? summarySurfaceVocabulary(vault);
   const queryPlan = buildQueryPlan(question, [], null, vocab);
 
-  const pack = (deps.pack ?? defaultPack)(
-    vault,
-    budget,
-    deps.agentScope,
-    deps.protectToOwner,
-    deps.platformDirsEnv,
-  );
+  const pack = deps.pack(vault, budget, deps.agentScope, deps.protectToOwner, deps.platformDirsEnv);
   const items = pack.items;
   const densityCurve = items.map((i) => i.density ?? 0);
   const tokens = items.map((i) => i.tokens);

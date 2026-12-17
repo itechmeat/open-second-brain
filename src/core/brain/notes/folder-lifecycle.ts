@@ -208,7 +208,7 @@ export interface FolderLifecycleInput {
    */
   readonly readable?: (rel: string) => boolean;
   /** Test seam: replaces the detached spawn of the post-write index refresh. */
-  readonly refreshSpawn?: (argv: string[]) => void;
+  readonly refreshSpawn: (argv: string[]) => void;
   /**
    * Test seam: the byte relocation itself, defaulting to the shared
    * {@link relocateFileBytes}. A stand-in produces faults the host cannot

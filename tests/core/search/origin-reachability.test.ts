@@ -37,6 +37,7 @@ import { writeMd } from "../../helpers/search-fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: string;
 let active: string;
@@ -94,6 +95,7 @@ test("a union across three origins with one unreachable warns by name", async ()
   const gone = registerVanishedSource("gone");
 
   const outcome = await searchAcrossVaults(configPath, active, {
+    backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     query: "griffin",
@@ -155,6 +157,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       expect(unknown?.reason).toBe(ORIGIN_REACH_REASON.vaultUnreadable);
 
       const outcome = await searchAcrossVaults(configPath, active, {
+        backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         query: "griffin",

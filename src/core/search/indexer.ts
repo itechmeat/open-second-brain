@@ -81,7 +81,7 @@ import { normalizeSchemaToken } from "../brain/schema-vocab.ts";
 import type { DegradationNotice } from "../integrity/degradation.ts";
 import { parseFrontmatterTextWithNotices } from "../vault.ts";
 import { appendMetric } from "../brain/metrics.ts";
-import type { MaintenanceSpendReceipt } from "../brain/maintenance/journal.ts";
+import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import {
   OPERATION,
   progressCounter,

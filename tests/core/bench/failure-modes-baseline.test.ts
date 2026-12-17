@@ -49,6 +49,8 @@ import { loadReplayBenchFixture } from "../../../src/core/bench/replay.ts";
 import type { BenchReport } from "../../../src/core/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
 const FIXTURE_DIR = join("tests", "fixtures", "bench");
 const FIXTURE_PATH = join(FIXTURE_DIR, "failure-modes.json");
@@ -89,6 +91,8 @@ function comparable(report: BenchReport): Record<string, unknown> {
 describe("failure-mode baseline", () => {
   test("the committed report still describes what the code does", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: loadBenchFixture(FIXTURE_PATH),
@@ -123,6 +127,8 @@ describe("failure-mode baseline", () => {
     // apart, so the calibrated zero is a measured bound, not silence.
     const fixture = loadReplayBenchFixture(join(FIXTURE_DIR, "surfacing-replay-sample.json"));
     const calibrated = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture,
@@ -131,6 +137,8 @@ describe("failure-mode baseline", () => {
     expect(calibrated.context_cost.avg_injected_tokens).toBeGreaterThan(0);
     expect(calibrated.failure_modes.false_fire_rate).toBe(0);
     const permissive = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture,

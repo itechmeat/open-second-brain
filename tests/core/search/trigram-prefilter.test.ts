@@ -9,6 +9,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /**
  * Three ideographs (Unicode property Ideographic), a script written without
@@ -73,7 +74,11 @@ test("enabled trigram prefilter surfaces a substring match the keyword lane miss
   const off = makeConfig({ vault: v.vault, dbPath: v.dbPath });
   await indexVault(off, {});
 
-  const disabled = await search(off, { query: "index", limit: 10 });
+  const disabled = await search(off, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "index",
+    limit: 10,
+  });
   const enabledCfg = makeConfig({
     vault: v.vault,
     dbPath: v.dbPath,
@@ -83,7 +88,11 @@ test("enabled trigram prefilter surfaces a substring match the keyword lane miss
   // Turning the prefilter on takes effect at the next index run, which
   // builds the trigram shadow over the chunks already indexed (schema v18).
   await indexVault(enabledCfg, {});
-  const enabled = await search(enabledCfg, { query: "index", limit: 10 });
+  const enabled = await search(enabledCfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "index",
+    limit: 10,
+  });
 
   const disabledPaths = new Set(disabled.results.map((r) => r.path));
   const enabledPaths = new Set(enabled.results.map((r) => r.path));
@@ -107,8 +116,16 @@ test("a short query and a query of one ideograph fall back (byte-identical to di
   const offCfg = makeConfig({ vault: v.vault, dbPath: v.dbPath });
 
   for (const q of ["ab", ...IDEOGRAPH_REGIONS.map((ideo) => ideo[0]!)]) {
-    const on = await search(enabledCfg, { query: q, limit: 10 });
-    const off = await search(offCfg, { query: q, limit: 10 });
+    const on = await search(enabledCfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: q,
+      limit: 10,
+    });
+    const off = await search(offCfg, {
+      backgroundBuild: hostReindexStartInput(),
+      query: q,
+      limit: 10,
+    });
     expect(on.results.map((r) => r.path)).toEqual(off.results.map((r) => r.path));
   }
 });

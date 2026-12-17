@@ -18,6 +18,7 @@ import {
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -72,7 +73,10 @@ afterEach(() => {
 });
 
 test("the dossier reports notes, agreements, contradictions, stale claims, and gaps", async () => {
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   expect(report.topic).toBe("manticores");
   expect(report.checked).toEqual([
     "matched_notes",
@@ -108,7 +112,10 @@ test("the dossier reports notes, agreements, contradictions, stale claims, and g
 test("a stale topic with no contradiction objects on staleness", async () => {
   // "ancient" only matches the aged note — no contradiction, no gap —
   // so the objection falls through to the stale-claim basis.
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "taxonomy", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "taxonomy", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   expect(report.contradictions).toHaveLength(0);
   expect(report.strongestObjection).not.toBeNull();
   expect(report.strongestObjection!.basis).toBe("stale");
@@ -116,7 +123,10 @@ test("a stale topic with no contradiction objects on staleness", async () => {
 });
 
 test("an empty topic yields an empty but interpretable dossier", async () => {
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "zeppelins", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "zeppelins", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   expect(report.notes).toHaveLength(0);
   expect(report.contradictions).toHaveLength(0);
   expect(report.gaps).toHaveLength(0);
@@ -126,7 +136,10 @@ test("an empty topic yields an empty but interpretable dossier", async () => {
 });
 
 test("contradiction and gap findings convert to trigger candidates", async () => {
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   const candidates = synthesisCandidates(report);
   const keys = candidates.map((c) => c.cooldownKey);
   expect(keys).toContain("contradiction:Brain/notes/claim.md:counter");
@@ -140,7 +153,10 @@ test("contradiction and gap findings convert to trigger candidates", async () =>
 // ----- t_40fa4e8d: causal context, decomposed confidence, evidence gate -----
 
 test("every matched readable note becomes a finding with identity, causal context, and confidence", async () => {
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   expect(report.findings.length).toBeGreaterThanOrEqual(3);
 
   const claim = report.findings.find((f) => f.evidence.path === "Brain/notes/claim.md");
@@ -162,7 +178,10 @@ test("every matched readable note becomes a finding with identity, causal contex
 });
 
 test("freshness decays to zero for an aged finding", async () => {
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "taxonomy", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "taxonomy", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   const ancient = report.findings.find((f) => f.evidence.path === "Brain/notes/ancient.md");
   expect(ancient).toBeDefined();
   expect(ancient!.confidence.freshness).toBe(0);
@@ -181,6 +200,7 @@ test("a matched note with no retrievable content is excluded with a reason, neve
   // reach that still surfaces it - the operator's own, who is the caller
   // who has to act on the exclusion reason.
   const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", {
+    backgroundBuild: hostReindexStartInput(),
     now: NOW,
     transportReach: TRANSPORT_REACH.local,
   });
@@ -206,7 +226,10 @@ test("hasEvidenceIdentity rejects incomplete identities", () => {
 });
 
 test("the additive fields do not disturb the prior report shape", async () => {
-  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", { now: NOW });
+  const report = await deepSynthesis(makeConfig({ vault, dbPath }), "manticores", {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+  });
   // Prior dimensions unchanged (regression on prior output shape).
   expect(report.checked).toEqual([
     "matched_notes",

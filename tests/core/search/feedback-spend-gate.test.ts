@@ -24,6 +24,7 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const MODEL = "fake-model";
 const NOW = new Date("2026-10-06T12:00:00Z");
@@ -85,12 +86,16 @@ test.skipIf(!sqliteVecLoadable())(
   "feedback on a gated re-run keeps the row and carries no layer signal",
   async () => {
     const config = await gatedIndex();
-    const out = await captureRecallFeedback(config, {
-      query: "fox",
-      resultPath: "Notes/fox.md",
-      verdict: "up",
-      nowMs: NOW.getTime(),
-    });
+    const out = await captureRecallFeedback(
+      config,
+      {
+        query: "fox",
+        resultPath: "Notes/fox.md",
+        verdict: "up",
+        nowMs: NOW.getTime(),
+      },
+      hostReindexStartInput(),
+    );
     expect(out.resultFound).toBe(true);
     expect(out.degraded).toContain(RETRIEVAL_DEGRADATION.semanticCostUnpriced);
     expect(out.event.contributions).toEqual({ keyword: 0, semantic: 0, entity: 0, recency: 0 });
@@ -109,13 +114,17 @@ test.skipIf(!sqliteVecLoadable())(
   "feedback on an ungated local re-run records the layer contributions",
   async () => {
     const config = await gatedIndex();
-    const out = await captureRecallFeedback(config, {
-      query: "fox",
-      resultPath: "Notes/fox.md",
-      verdict: "up",
-      nowMs: NOW.getTime(),
-      transportReach: TRANSPORT_REACH.local,
-    });
+    const out = await captureRecallFeedback(
+      config,
+      {
+        query: "fox",
+        resultPath: "Notes/fox.md",
+        verdict: "up",
+        nowMs: NOW.getTime(),
+        transportReach: TRANSPORT_REACH.local,
+      },
+      hostReindexStartInput(),
+    );
     expect(out.degraded).toEqual([]);
     expect(out.event.contributions.keyword).toBeGreaterThan(0);
     expect(out.learned.events).toBe(1);
@@ -146,13 +155,17 @@ test("feedback on an index with no embeddings records the layer contributions", 
     },
   });
   await indexVault(config);
-  const out = await captureRecallFeedback(config, {
-    query: "fox",
-    resultPath: "Notes/fox.md",
-    verdict: "up",
-    nowMs: NOW.getTime(),
-    transportReach: TRANSPORT_REACH.local,
-  });
+  const out = await captureRecallFeedback(
+    config,
+    {
+      query: "fox",
+      resultPath: "Notes/fox.md",
+      verdict: "up",
+      nowMs: NOW.getTime(),
+      transportReach: TRANSPORT_REACH.local,
+    },
+    hostReindexStartInput(),
+  );
   expect(out.degraded).toContain(RETRIEVAL_DEGRADATION.semanticEmbeddingsAbsent);
   expect(out.degraded).toContain(RETRIEVAL_DEGRADATION.hybridDegraded);
   expect(out.event.contributions.keyword).toBeGreaterThan(0);
@@ -192,13 +205,17 @@ test.skipIf(!sqliteVecLoadable())(
       semantic: { ...semantic, inputWindowTokens: 1, queryPrefix: "a long instruction prefix: " },
     });
     const embedsBefore = server.callCount();
-    const out = await captureRecallFeedback(config, {
-      query: "[[qx]] related",
-      resultPath: "neighbor.md",
-      verdict: "up",
-      nowMs: NOW.getTime(),
-      transportReach: TRANSPORT_REACH.local,
-    });
+    const out = await captureRecallFeedback(
+      config,
+      {
+        query: "[[qx]] related",
+        resultPath: "neighbor.md",
+        verdict: "up",
+        nowMs: NOW.getTime(),
+        transportReach: TRANSPORT_REACH.local,
+      },
+      hostReindexStartInput(),
+    );
     expect(server.callCount()).toBe(embedsBefore);
     expect(out.resultFound).toBe(true);
     expect(out.degraded).toEqual([RETRIEVAL_DEGRADATION.semanticQueryEmptyFit]);

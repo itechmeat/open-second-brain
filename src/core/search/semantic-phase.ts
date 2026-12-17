@@ -27,7 +27,7 @@ import { EMBEDDING_QUOTA_MESSAGE, SearchError } from "./types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import type { PropertyPushdown } from "./property-pushdown.ts";
 import type { RetrievalDegradationSink } from "./retrieval-trail.ts";
-import type { ResolvedSearchConfig, SearchOptions } from "./types.ts";
+import type { ResolvedSearchConfig, SearchOptionsBase } from "./types.ts";
 
 export interface SemanticPolicy {
   /** caller asked for semantic on or off (true), or accepted the default (false). */
@@ -38,7 +38,7 @@ export interface SemanticPolicy {
 
 export function resolveSemanticPolicy(
   config: ResolvedSearchConfig,
-  opts: SearchOptions,
+  opts: SearchOptionsBase,
 ): SemanticPolicy {
   if (opts.keywordOnly === true) {
     return { explicit: true, wantSemantic: false };

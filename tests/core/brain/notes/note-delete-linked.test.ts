@@ -156,6 +156,7 @@ describe("the flag is opt-in", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -177,6 +178,7 @@ describe("the flag is opt-in", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -199,6 +201,7 @@ describe("the dry run", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -237,6 +240,7 @@ describe("the dry run", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -283,6 +287,7 @@ describe("a prose mention is not a derivation", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -303,6 +308,7 @@ describe("a prose mention is not a derivation", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -329,6 +335,7 @@ describe("confirm", () => {
     const plan = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -344,6 +351,7 @@ describe("confirm", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -371,6 +379,7 @@ describe("confirm", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -398,6 +407,7 @@ describe("the count guard", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -418,6 +428,7 @@ describe("the count guard", () => {
     const plan = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -431,6 +442,7 @@ describe("the count guard", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -217,6 +217,7 @@ async function toolBrainNoteLifecycle(
       }
       const res = await folderLifecycle(ctx.vault, {
         refresh: NOTE_REFRESH_OPERATIONS,
+        refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,
@@ -238,6 +239,7 @@ async function toolBrainNoteLifecycle(
       ctx.vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action,
@@ -295,6 +297,12 @@ async function toolBrainNoteLifecycle(
  * parameter two meanings and one vocabulary two shapes.
  */
 const STUB_TOOL = "brain_scaffold_stub";
+
+/** Starts the detached stale-index refresh through the host launch module. */
+async function hostFreshenSpawn(args: string[]): Promise<void> {
+  const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
+  spawnFreshenChild(args);
+}
 
 export const STUB_SCAFFOLD_ACTION = Object.freeze({
   /** Read the vault's unresolved targets from the index, or say why not. */

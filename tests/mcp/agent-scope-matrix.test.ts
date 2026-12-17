@@ -91,6 +91,7 @@ import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.
 import type { TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 /**
  * HOME is pinned for THIS file, and nothing pins it globally.
@@ -401,9 +402,9 @@ test("brain_search_expand refuses another owner's chunk as if it were absent", a
     vault,
     configPath: ctx.configPath ?? undefined,
   });
-  const hit = (await search(config, { query: QUERY, limit: 20 })).results.find(
-    (r) => r.path === "notes/owned-a.md",
-  );
+  const hit = (
+    await search(config, { backgroundBuild: hostReindexStartInput(), query: QUERY, limit: 20 })
+  ).results.find((r) => r.path === "notes/owned-a.md");
   expect(hit).toBeDefined();
 
   expect(await call("brain_search_expand", { chunk_id: hit!.chunkId })).toContain(

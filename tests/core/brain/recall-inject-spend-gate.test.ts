@@ -37,6 +37,7 @@ import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const UNPRICED = RETRIEVAL_DEGRADATION.semanticCostUnpriced;
 const HYBRID = RETRIEVAL_DEGRADATION.hybridDegraded;
@@ -203,6 +204,7 @@ describe("the default retriever under a positive gate and an unpriced model", ()
         vault,
         restrictToOwner,
         processDirsEnv(),
+        hostReindexStartInput(),
       )("quarterly ledger");
       expect(server.callCount()).toBe(before);
       expect(set.candidates.map((c) => c.path.replaceAll("\\", "/"))).toContain("Notes/ledger.md");
@@ -211,7 +213,13 @@ describe("the default retriever under a positive gate and an unpriced model", ()
 
       const decision = await decideRecallInject(
         "quarterly ledger",
-        defaultRecallRetriever(configPath, vault, restrictToOwner, processDirsEnv()),
+        defaultRecallRetriever(
+          configPath,
+          vault,
+          restrictToOwner,
+          processDirsEnv(),
+          hostReindexStartInput(),
+        ),
         { confidenceFloor: 0 },
       );
       expect(recallInjectAuditDetails(decision)["retrieval_degraded"]).toContain(UNPRICED);

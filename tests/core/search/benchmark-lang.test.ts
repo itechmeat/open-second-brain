@@ -32,6 +32,7 @@ import { SearchError, type ResolvedSearchConfig } from "../../../src/core/search
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // The CLI section below drives the real `o2b` command line.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -175,12 +176,18 @@ describe("runRecallBenchmark byLang fold", () => {
   afterAll(() => rmSync(vault, { recursive: true, force: true }));
 
   test("perQuery rows carry their language and untagged rows read en", async () => {
-    const report = await runRecallBenchmark(config, mixedDataset(), { k: 5 });
+    const report = await runRecallBenchmark(config, mixedDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      k: 5,
+    });
     expect(report.perQuery.map((q) => q.lang)).toEqual(["en", "en", "fr", "fr"]);
   });
 
   test("byLang partitions perQuery and folds each group with the overall reduce", async () => {
-    const report = await runRecallBenchmark(config, mixedDataset(), { k: 5 });
+    const report = await runRecallBenchmark(config, mixedDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      k: 5,
+    });
     expect(Object.keys(report.byLang).toSorted()).toEqual(["en", "fr"]);
     expect(report.byLang["en"]!.total).toBe(2);
     expect(report.byLang["fr"]!.total).toBe(2);
@@ -205,15 +212,21 @@ describe("runRecallBenchmark byLang fold", () => {
       parseRecallBenchmarkDataset({
         queries: [{ id: "plain", query: "canary rollout", expected: ["deploy-canary.md"] }],
       }),
-      { k: 5 },
+      { backgroundBuild: hostReindexStartInput(), k: 5 },
     );
     expect(Object.keys(report.byLang)).toEqual(["en"]);
     expect(report.byLang["en"]!.total).toBe(1);
   });
 
   test("the split is deterministic across runs", async () => {
-    const first = await runRecallBenchmark(config, mixedDataset(), { k: 5 });
-    const second = await runRecallBenchmark(config, mixedDataset(), { k: 5 });
+    const first = await runRecallBenchmark(config, mixedDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      k: 5,
+    });
+    const second = await runRecallBenchmark(config, mixedDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      k: 5,
+    });
     expect(second).toEqual(first);
   });
 });
@@ -260,7 +273,11 @@ describe("runRerankEvalGate per-language deltas", () => {
   afterAll(() => rmSync(vault, { recursive: true, force: true }));
 
   test("deltas.byLang carries a hit and MRR delta per language, each equal to the arm difference", async () => {
-    const gate = await runRerankEvalGate(config, mixedDataset(), { kind: "local", k: 5 });
+    const gate = await runRerankEvalGate(config, mixedDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      kind: "local",
+      k: 5,
+    });
     expect(Object.keys(gate.deltas.byLang).toSorted()).toEqual(["en", "fr"]);
     for (const lang of ["en", "fr"]) {
       const before = gate.baseline.byLang[lang]!;

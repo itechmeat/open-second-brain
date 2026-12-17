@@ -140,8 +140,8 @@ async function main(): Promise<void> {
         vault,
         restrictToOwner,
         processDirsEnv(),
-        GAP_RECALL_MAX_ROWS,
         reindexStartInput(),
+        GAP_RECALL_MAX_ROWS,
       ),
       { now },
     );

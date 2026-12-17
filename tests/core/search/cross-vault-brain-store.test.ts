@@ -28,6 +28,7 @@ import {
 } from "./fixtures/brain-store-index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const ENV_KEYS = [STORE_ROOT_ENV, STORE_CATCH_UP_INTERVAL_ENV, "XDG_STATE_HOME", "LOCALAPPDATA"];
 
@@ -86,6 +87,7 @@ test("a read-only origin reads its own index and the store answers once", async 
   addRecallSource(configPath, fx.vault, "team", external);
 
   const outcome = await searchAcrossVaults(configPath, fx.vault, {
+    backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     query: "griffin",
@@ -145,6 +147,7 @@ test("store records a read-only origin ranks first do not take its notes' slots"
   addRecallSource(configPath, fx.vault, "team", external);
 
   const outcome = await searchAcrossVaults(configPath, fx.vault, {
+    backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     query: "kittiwake",

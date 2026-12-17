@@ -38,6 +38,8 @@ import {
 } from "../../../src/core/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
 let runsDir: string;
 
@@ -245,6 +247,8 @@ function keywordFixture(): BenchFixture {
 describe("bench standing_instruction category", () => {
   test("reports without the new category serialize byte-identically", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: keywordFixture(),
@@ -274,6 +278,8 @@ describe("bench standing_instruction category", () => {
 
   test("the standing_instruction question asserts the preference id plus origin turn", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),
@@ -290,6 +296,8 @@ describe("bench standing_instruction category", () => {
 
   test("an unresolved preference fails its question by name", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),
@@ -335,6 +343,8 @@ describe("bench standing_instruction category", () => {
       ],
     });
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: nearMiss,
@@ -351,6 +361,8 @@ describe("bench standing_instruction category", () => {
 
   test("standing_instruction questions never shift the headline pass rate", async () => {
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: mixedFixture(),
@@ -376,6 +388,8 @@ describe("bench standing_instruction category", () => {
       standingInstructionFacets: false,
     };
     const report = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),
@@ -403,6 +417,8 @@ describe("bench standing_instruction category", () => {
       standingInstructionFacets: true,
     };
     const first = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),
@@ -420,6 +436,8 @@ describe("bench standing_instruction category", () => {
     // ... so a resumed run under the plain pin fails the identity guard ...
     await expect(
       runMemoryBench({
+        host: benchHost(),
+        backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         fixture: standingFixture(),
@@ -429,6 +447,8 @@ describe("bench standing_instruction category", () => {
     ).rejects.toThrow(/run identity mismatch/);
     // ... and resuming under the same marker reuses the run.
     const resumed = await runMemoryBench({
+      host: benchHost(),
+      backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),

@@ -40,6 +40,7 @@ import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 const mkTemp = tempDirs();
 
@@ -303,6 +304,7 @@ describe("brain_query mode=preference", () => {
 describe("the by-chunk-id drill-down", () => {
   async function reservedChunkId(): Promise<number> {
     const outcome = await search(makeConfig({ vault, dbPath }), {
+      backgroundBuild: hostReindexStartInput(),
       query: QUERY,
       limit: 20,
       // The page declares a visibility token, so the caller's own scope
@@ -351,6 +353,7 @@ describe("the by-chunk-id drill-down", () => {
 
   test("still hydrates an ordinary page at remote reach", async () => {
     const outcome = await search(makeConfig({ vault, dbPath }), {
+      backgroundBuild: hostReindexStartInput(),
       query: QUERY,
       limit: 20,
       transportReach: TRANSPORT_REACH.remote,

@@ -327,6 +327,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
     noteLifecycle(
       e.vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -75,7 +75,7 @@ import type { BrainSearchResult } from "./search-result.ts";
 import type {
   IterativeStopReason,
   ResolvedSearchConfig,
-  SearchOptions,
+  SearchRequestOptions,
   SearchOutcome,
   SearchOutcomeIterative,
 } from "./types.ts";
@@ -391,9 +391,17 @@ export function startSemanticLane<T>(input: {
   };
 }
 
+/** Refuses a freshen spawn reached without entry code's reindex-start input. */
+function refuseFreshenSpawnWithoutInput(): never {
+  throw new SearchError(
+    "INVALID_INPUT",
+    "freshen spawn requires the reindex-start input from entry code",
+  );
+}
+
 export async function search(
   config: ResolvedSearchConfig,
-  opts: SearchOptions,
+  opts: SearchRequestOptions,
 ): Promise<SearchOutcome> {
   const request = resolveSearchRequest(config, opts);
   // The resolved knob tuple (recall profile / self-tuning) replaces the
@@ -436,7 +444,7 @@ export async function search(
       ? await Store.open(effectiveConfig, { mode: "read" })
       : await openReadOrSelfHeal(effectiveConfig, {
           serveBuilding: true,
-          ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+          backgroundBuild: opts.backgroundBuild,
         });
   // The first index is still being built: this answer comes from what it
   // has indexed so far, and says so.
@@ -474,12 +482,16 @@ export async function search(
     // on the trail whether or not a run could start, at read time on every
     // answer, cache hits included, and never in the cached row.
     const lastIndexedAt = store.getState(LAST_INDEXED_AT_STATE_KEY);
-    maybeFreshenIndex(effectiveConfig, {
+    await maybeFreshenIndex(effectiveConfig, {
       lastIndexedAt,
       // A staging file is the rebuild's to finish, never freshened.
       readOnly: opts.selfHeal === false || servedBuild !== null,
       nowMs,
-      ...(opts.freshenSpawn !== undefined ? { spawn: opts.freshenSpawn } : {}),
+      spawn:
+        opts.freshenSpawn ??
+        (opts.selfHeal !== false && opts.backgroundBuild !== undefined
+          ? opts.backgroundBuild.spawnFreshen
+          : refuseFreshenSpawnWithoutInput),
     });
     const indexAge = indexAgeSeconds(lastIndexedAt, nowMs);
     // The measured behind count rides the index-stale note (t_e4438152):

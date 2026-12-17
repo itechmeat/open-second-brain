@@ -83,6 +83,7 @@ async function chunkIdFor(relPath: string): Promise<number> {
 
 test("fileContextRecall scopes to the requesting owner", async () => {
   const unscoped = await fileContextRecall(config, {
+    backgroundBuild: hostReindexStartInput(),
     filePath: join(vault, "notes", PROBE),
     minBytes: 0,
   });
@@ -91,6 +92,7 @@ test("fileContextRecall scopes to the requesting owner", async () => {
   expect(unscopedPaths).toContain("notes/owned-b.md");
 
   const scoped = await fileContextRecall(config, {
+    backgroundBuild: hostReindexStartInput(),
     filePath: join(vault, "notes", PROBE),
     minBytes: 0,
     agentScope: OWNER_A,
@@ -102,10 +104,19 @@ test("fileContextRecall scopes to the requesting owner", async () => {
 });
 
 test("deepSynthesis scopes to the requesting owner", async () => {
-  const unscoped = await deepSynthesis(config, QUERY, { now: NOW, limit: 20 });
+  const unscoped = await deepSynthesis(config, QUERY, {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+    limit: 20,
+  });
   expect(unscoped.notes.map((m) => m.path)).toContain("notes/owned-b.md");
 
-  const scoped = await deepSynthesis(config, QUERY, { now: NOW, limit: 20, agentScope: OWNER_A });
+  const scoped = await deepSynthesis(config, QUERY, {
+    backgroundBuild: hostReindexStartInput(),
+    now: NOW,
+    limit: 20,
+    agentScope: OWNER_A,
+  });
   const paths = scoped.notes.map((m) => m.path);
   expect(paths).not.toContain("notes/owned-b.md");
   expect(paths).toContain("notes/owned-a.md");

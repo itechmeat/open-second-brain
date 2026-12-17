@@ -23,7 +23,7 @@ import type { StampMismatch } from "../integrity/stamp.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../reconciliation-report.ts";
 import type { VaultPathRule, VaultScopeRules } from "../vault-scope/defaults.ts";
 import type { NeedsLlmStep } from "../brain/llm-step.ts";
-import type { MaintenanceSpendReceipt } from "../brain/maintenance/journal.ts";
+import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import type { IndexedStore } from "./brain-store/location.ts";
 import type { SearchSource } from "./brain-store/constants.ts";
@@ -1070,6 +1070,12 @@ export interface ReindexStartInput {
   readonly resolveChildConfig: (
     request: ReindexChildConfigRequest,
   ) => Promise<ResolvedSearchConfig>;
+  /**
+   * Start the detached, low-priority incremental index run for a stale
+   * index (`o2b search index ...`); receives the application arguments
+   * without the command prefix. Host code loads its launch module lazily.
+   */
+  readonly spawnFreshen: (args: string[]) => Promise<void>;
 }
 
 export interface SearchOptions {
@@ -1344,9 +1350,9 @@ export interface SearchOptions {
   readonly selfHeal?: boolean;
   /**
    * The reindex-start input a search that finds no index uses to start
-   * the background build (see {@link ReindexStartInput}). Read only when
-   * `selfHeal` is not `false`. When it is absent, the search loads the
-   * same operations itself, as before.
+   * the background build (see {@link ReindexStartInput}). Entry code
+   * supplies it; {@link SearchRequestOptions} requires it whenever
+   * `selfHeal` is not `false`.
    */
   readonly backgroundBuild?: ReindexStartInput;
   /**
@@ -1372,6 +1378,20 @@ export interface SearchOptions {
    */
   readonly skipDecisionModelRerank?: boolean;
 }
+
+/**
+ * The options every search that may start the background build must
+ * receive: the reindex-start input is required whenever `selfHeal` is
+ * not `false`. A read-only search never starts that build.
+ */
+export type SearchRequestOptions = SearchOptions &
+  (
+    | { readonly selfHeal: false; readonly backgroundBuild?: ReindexStartInput }
+    | { readonly selfHeal?: true; readonly backgroundBuild: ReindexStartInput }
+  );
+
+/** The options of a request whose background-build input is not read. */
+export type SearchOptionsBase = Omit<SearchOptions, "backgroundBuild">;
 
 /**
  * Why the iterative recall loop stopped; recorded per query on the

@@ -13,6 +13,7 @@ import { eventTimeInRange, parseValidityWindow } from "../../../src/core/search/
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -108,7 +109,11 @@ describe("search() event-time discipline", () => {
     utimesSync(oldFile, ancient, ancient);
     await indexVault(config);
 
-    const outcome = await search(config, { query: "harbor dredging incident", since: "7d" });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "harbor dredging incident",
+      since: "7d",
+    });
     const paths = outcome.results.map((r) => r.path);
     expect(paths).toContain("Brain/notes/old-file-recent-event.md");
     expect(paths).not.toContain("Brain/notes/new-file-old-event.md");
@@ -123,7 +128,11 @@ describe("search() event-time discipline", () => {
     );
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     await indexVault(config);
-    const outcome = await search(config, { query: "harbor dredging incident", since: "7d" });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "harbor dredging incident",
+      since: "7d",
+    });
     expect(outcome.results.map((r) => r.path)).toContain("Brain/notes/broken.md");
     expect(outcome.warnings.some((w) => w.includes("validity"))).toBe(true);
   });

@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -38,6 +39,7 @@ afterEach(() => cleanup());
 
 test("an artifact-kind query routes to the summary surface", async () => {
   const outcome = await search(makeConfig({ vault, dbPath }), {
+    backgroundBuild: hostReindexStartInput(),
     query: "kind:summary postgres",
     limit: 5,
   });
@@ -46,6 +48,7 @@ test("an artifact-kind query routes to the summary surface", async () => {
 
 test("a source-targeted query routes to the summary surface", async () => {
   const outcome = await search(makeConfig({ vault, dbPath }), {
+    backgroundBuild: hostReindexStartInput(),
     query: "source:postgres.md",
     limit: 5,
   });
@@ -54,6 +57,7 @@ test("a source-targeted query routes to the summary surface", async () => {
 
 test("a plain query is byte-identical: no surface field, unchanged results", async () => {
   const outcome = await search(makeConfig({ vault, dbPath }), {
+    backgroundBuild: hostReindexStartInput(),
     query: "postgres backup",
     limit: 5,
   });
@@ -64,6 +68,7 @@ test("a plain query is byte-identical: no surface field, unchanged results", asy
 
 test("an unknown artifact kind does not route to the summary surface", async () => {
   const outcome = await search(makeConfig({ vault, dbPath }), {
+    backgroundBuild: hostReindexStartInput(),
     query: "kind:invoice postgres",
     limit: 5,
   });

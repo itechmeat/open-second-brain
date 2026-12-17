@@ -48,6 +48,7 @@ import {
 import { runRerankEvalGate } from "../../../src/core/search/rerank-eval-gate.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const FIXTURE = join(import.meta.dir, "..", "..", "fixtures", "recall-benchmark-zh");
 
@@ -98,7 +99,10 @@ describe("the bundled zh fixture", () => {
   });
 
   test("the recall gate holds the pinned zh thresholds on a NON-saturated baseline", async () => {
-    const report = await runRecallBenchmark(config, loadDataset(), { k: 5 });
+    const report = await runRecallBenchmark(config, loadDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      k: 5,
+    });
     expect(report.hitAtK).toBeGreaterThanOrEqual(MIN_HIT_AT_5);
     expect(report.mrr).toBeGreaterThanOrEqual(MIN_MRR);
     expect(report.answerQueries).toBe(3);
@@ -113,7 +117,10 @@ describe("the bundled zh fixture", () => {
   });
 
   test("the byLang split folds the whole run under zh", async () => {
-    const report = await runRecallBenchmark(config, loadDataset(), { k: 5 });
+    const report = await runRecallBenchmark(config, loadDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      k: 5,
+    });
     expect(Object.keys(report.byLang)).toEqual(["zh"]);
     expect(report.byLang["zh"]!.total).toBe(report.total);
     expect(report.byLang["zh"]!.hitAtK).toBe(report.hitAtK);
@@ -121,7 +128,11 @@ describe("the bundled zh fixture", () => {
   });
 
   test("the rerank eval gate runs both arms offline and pins the measured verdict", async () => {
-    const gate = await runRerankEvalGate(config, loadDataset(), { kind: "local", k: 5 });
+    const gate = await runRerankEvalGate(config, loadDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      kind: "local",
+      k: 5,
+    });
     // Measured on the non-saturated set (2026-10-11): the bundled lexical
     // reranker reorders nothing on this corpus - its whitespace-oriented
     // tokenizer cannot see inside Han runs, so every delta is exactly 0
@@ -136,12 +147,25 @@ describe("the bundled zh fixture", () => {
     expect(gate.deltas.byLang["zh"]).toEqual({ hitAtK: 0, mrr: 0 });
     // The offline stack is deterministic, so the comparison arms are too.
     expect(gate.reranked.hitAtK).toBeGreaterThanOrEqual(MIN_HIT_AT_5);
-    expect(gate.baseline).toEqual(await runRecallBenchmark(config, loadDataset(), { k: 5 }));
+    expect(gate.baseline).toEqual(
+      await runRecallBenchmark(config, loadDataset(), {
+        backgroundBuild: hostReindexStartInput(),
+        k: 5,
+      }),
+    );
   });
 
   test("the zh run is deterministic across gate invocations", async () => {
-    const first = await runRerankEvalGate(config, loadDataset(), { kind: "local", k: 5 });
-    const second = await runRerankEvalGate(config, loadDataset(), { kind: "local", k: 5 });
+    const first = await runRerankEvalGate(config, loadDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      kind: "local",
+      k: 5,
+    });
+    const second = await runRerankEvalGate(config, loadDataset(), {
+      backgroundBuild: hostReindexStartInput(),
+      kind: "local",
+      k: 5,
+    });
     expect(second).toEqual(first);
   });
 });

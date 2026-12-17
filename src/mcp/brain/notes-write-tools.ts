@@ -71,6 +71,12 @@ import { processDirsEnv } from "../../core/platform-dirs.ts";
  * disposition this tool does not have must not be told its write
  * succeeded under a different one.
  */
+/** Starts the detached stale-index refresh through the host launch module. */
+async function spawnFreshen(args: string[]): Promise<void> {
+  const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
+  spawnFreshenChild(args);
+}
+
 export function coerceIfExists(args: Record<string, unknown>): CreateNoteIfExists | undefined {
   const raw = coerceStringOptional(args, "if_exists", 16);
   if (raw === undefined) return undefined;
@@ -152,7 +158,7 @@ export async function toolBrainCreateNote(
           ctx.vault,
           ctx.protectToOwner,
           processDirsEnv(),
-          undefined,
+          spawnFreshen,
           undefined,
           ctx.configPath ?? undefined,
         )
@@ -283,7 +289,7 @@ export async function toolBrainUpdateNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
-        undefined,
+        spawnFreshen,
         undefined,
         ctx.configPath ?? undefined,
       )
@@ -323,7 +329,7 @@ export async function toolBrainAppendNote(
         ctx.vault,
         ctx.protectToOwner,
         processDirsEnv(),
-        undefined,
+        spawnFreshen,
         undefined,
         ctx.configPath ?? undefined,
       )

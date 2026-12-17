@@ -22,6 +22,7 @@ import {
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /** Comfortably more queries than the ceiling, so the ceiling binds. */
 const QUERY_COUNT = BENCHMARK_QUERY_CONCURRENCY * 2;
@@ -53,7 +54,9 @@ test("the fan-out never exceeds its named ceiling on a larger dataset", async ()
     })),
   });
 
-  const report = await runRecallBenchmark(config, dataset);
+  const report = await runRecallBenchmark(config, dataset, {
+    backgroundBuild: hostReindexStartInput(),
+  });
 
   expect(report.perQuery.length).toBe(QUERY_COUNT);
   // Exactly the ceiling: every task takes its permit before any search

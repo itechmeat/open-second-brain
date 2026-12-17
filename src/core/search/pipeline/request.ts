@@ -26,7 +26,7 @@ import { applyTunedParameters, loadTunedParameters } from "../tuning-store.ts";
 import { SearchError } from "../types.ts";
 import type {
   ResolvedSearchConfig,
-  SearchOptions,
+  SearchOptionsBase,
   SearchSessionFocus,
   TunedParameters,
 } from "../types.ts";
@@ -119,7 +119,7 @@ export function assertSafePathPrefix(
 
 export function resolveSearchRequest(
   config: ResolvedSearchConfig,
-  opts: SearchOptions,
+  opts: SearchOptionsBase,
 ): ResolvedSearchRequest {
   const rawQuery = (opts.query ?? "").trim();
   if (!rawQuery) {

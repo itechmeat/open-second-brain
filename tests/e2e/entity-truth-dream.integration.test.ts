@@ -35,6 +35,7 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { search } from "../../src/core/search/search.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
+import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 const NOW = new Date("2026-06-04T12:00:00Z");
 
@@ -175,7 +176,10 @@ test("the suite composes end to end on one vault", async () => {
   await indexVault(searchConfig);
   // FTS is implicit-AND at chunk level: query terms that all appear in
   // the dead-end note's body.
-  const recall = await search(searchConfig, { query: "canary breakage" });
+  const recall = await search(searchConfig, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "canary breakage",
+  });
   expect(recall.results.some((r) => r.path.startsWith("Brain/dead-ends/"))).toBe(true);
 
   // -- Weekly top-source (6) ---------------------------------------------

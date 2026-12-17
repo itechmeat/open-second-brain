@@ -138,7 +138,7 @@ export interface NoteRefreshOperations {
     index: IndexEvidence,
     protectToOwner: OwnerProtection,
     platformDirsEnv: PlatformDirsEnv,
-    spawn?: (argv: string[]) => void,
+    spawn: (argv: string[]) => void,
     now?: Date,
     configPath?: string,
   ) => Promise<PostWriteRefreshClaim>;

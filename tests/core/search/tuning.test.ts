@@ -24,6 +24,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");
 
@@ -104,7 +105,11 @@ describe("tuneRecall", () => {
       { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false },
       { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: true },
     ];
-    const first = await tuneRecall(config, DATASET, { grid, now: NOW });
+    const first = await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
+      grid,
+      now: NOW,
+    });
     // The stopword query only hits with expansion - it must win.
     expect(first.chosen.expansion).toBe(true);
     expect(first.evaluated).toHaveLength(2);
@@ -117,7 +122,11 @@ describe("tuneRecall", () => {
     expect(raw.schema).toBe("o2b.tuning.v1");
     expect(raw.chosen.expansion).toBe(true);
 
-    const second = await tuneRecall(config, DATASET, { grid, now: NOW });
+    const second = await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
+      grid,
+      now: NOW,
+    });
     expect(second.chosen).toEqual(first.chosen);
     expect(second.evaluated).toEqual(first.evaluated);
   });
@@ -128,7 +137,7 @@ describe("tuneRecall", () => {
     const grid = [
       { poolMultiplier: 4, traversalDepth: 2, learnedWeights: false, expansion: false },
     ];
-    await tuneRecall(config, DATASET, { grid, now: NOW });
+    await tuneRecall(config, DATASET, { backgroundBuild: hostReindexStartInput(), grid, now: NOW });
     expect(loadTunedParameters(vault)).toEqual(grid[0]!);
 
     const path = join(vault, "Brain", "search", "tuning.json");
@@ -147,6 +156,7 @@ describe("tuneRecall", () => {
     writeNotes();
     await indexVault(config);
     await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
       grid: [{ poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false }],
       now: NOW,
     });
@@ -170,7 +180,10 @@ describe("search() under self-tuning", () => {
       }),
     );
     // selfTuningEnabled is false in the default test config.
-    const outcome = await search(config, { query: "the nightly backup" });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "the nightly backup",
+    });
     expect(outcome.results).toHaveLength(0);
   });
 
@@ -190,11 +203,18 @@ describe("search() under self-tuning", () => {
       dbPath: join(vault, "index.sqlite"),
       selfTuningEnabled: true,
     });
-    const outcome = await search(tunedConfig, { query: "the nightly backup" });
+    const outcome = await search(tunedConfig, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "the nightly backup",
+    });
     expect(outcome.results.some((r) => r.path === "backup.md")).toBe(true);
 
     // An explicit expand: false wins over the tuned default.
-    const explicit = await search(tunedConfig, { query: "the nightly backup", expand: false });
+    const explicit = await search(tunedConfig, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "the nightly backup",
+      expand: false,
+    });
     expect(explicit.results).toHaveLength(0);
   });
 });

@@ -46,6 +46,7 @@ import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { coerceAgentScope, unknownOperationError } from "../coerce.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { defaultRetrievalPlanPack } from "./retrieval-plan-pack.ts";
 
 export function coerceNonNegativeNumber(name: string, raw: unknown): number | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -154,6 +155,7 @@ export async function toolBrainRetrievalPlan(
     platformDirsEnv: processDirsEnv(),
     ...(tokenBudget !== undefined ? { tokenBudget } : {}),
     ...(agentScope !== undefined ? { agentScope } : {}),
+    pack: defaultRetrievalPlanPack,
   });
   return { vault_path: vaultPathField(ctx), ...serializeRetrievalPlan(plan) };
 }

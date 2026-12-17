@@ -256,7 +256,7 @@ export interface DeepSynthesisOptions {
    * The reindex-start input entry code supplies, handed on to the search
    * ({@link SearchOptions.backgroundBuild}).
    */
-  readonly backgroundBuild?: ReindexStartInput;
+  readonly backgroundBuild: ReindexStartInput;
 }
 
 const CHECKED = Object.freeze([
@@ -396,7 +396,7 @@ export async function deepSynthesis(
     keywordOnly: true,
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.transportReach !== undefined ? { transportReach: opts.transportReach } : {}),
-    ...(opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {}),
+    backgroundBuild: opts.backgroundBuild,
   });
 
   // Dedupe chunk hits into per-document notes (best score wins), THEN

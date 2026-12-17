@@ -19,8 +19,6 @@ import {
   FRESHEN_CLAIM_FILE,
   FRESHEN_PENDING_FILE,
   FRESHEN_SKIP,
-  freshenCommand,
-  freshenSpawnOptions,
   markFreshenPending,
   maybeFreshenIndex,
   nextBackoffMs,
@@ -31,6 +29,7 @@ import {
   takeFreshenPending,
   writeFreshenState,
 } from "../../../src/core/search/freshen.ts";
+import { freshenCommand, freshenSpawnOptions } from "../../../src/core/maintenance/o2b-command.ts";
 import { acquireWriterLockSync } from "../../../src/core/search/store/writer-lock.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import type { FreshenPending } from "../../../src/core/search/freshen.ts";
@@ -46,45 +45,45 @@ const ago = (s: number): string => new Date(NOW - s * 1000).toISOString();
 describe("decideFreshen", () => {
   const base = { nowMs: NOW, intervalSeconds: 60, backoffUntilMs: null };
 
-  test("an interval of 0 is off", () => {
+  test("an interval of 0 is off", async () => {
     expect(decideFreshen({ ...base, intervalSeconds: 0, lastIndexedAt: ago(3600) })).toEqual({
       action: "skip",
       reason: FRESHEN_SKIP.off,
     });
   });
 
-  test("an index never stamped is left to self-heal", () => {
+  test("an index never stamped is left to self-heal", async () => {
     expect(decideFreshen({ ...base, lastIndexedAt: null })).toEqual({
       action: "skip",
       reason: FRESHEN_SKIP.noIndex,
     });
   });
 
-  test("an index younger than the interval is fresh", () => {
+  test("an index younger than the interval is fresh", async () => {
     expect(decideFreshen({ ...base, lastIndexedAt: ago(30) })).toEqual({
       action: "skip",
       reason: FRESHEN_SKIP.fresh,
     });
   });
 
-  test("an index older than the interval is due", () => {
+  test("an index older than the interval is due", async () => {
     expect(decideFreshen({ ...base, lastIndexedAt: ago(61) })).toEqual({ action: "spawn" });
   });
 
-  test("an active backoff wins over a stale index", () => {
+  test("an active backoff wins over a stale index", async () => {
     expect(
       decideFreshen({ ...base, lastIndexedAt: ago(3600), backoffUntilMs: NOW + 1000 }),
     ).toEqual({ action: "skip", reason: FRESHEN_SKIP.backoff });
   });
 
-  test("a fresh index is fresh even while a backoff is active", () => {
+  test("a fresh index is fresh even while a backoff is active", async () => {
     expect(decideFreshen({ ...base, lastIndexedAt: ago(30), backoffUntilMs: NOW + 1000 })).toEqual({
       action: "skip",
       reason: FRESHEN_SKIP.fresh,
     });
   });
 
-  test("an unparseable stamp counts as due rather than fresh", () => {
+  test("an unparseable stamp counts as due rather than fresh", async () => {
     expect(decideFreshen({ ...base, lastIndexedAt: "not a date" })).toEqual({ action: "spawn" });
   });
 });
@@ -96,12 +95,12 @@ describe("claim, state and backoff", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test("only the first of two claims wins", () => {
+  test("only the first of two claims wins", async () => {
     expect(claimFreshen(dir, NOW)).toBeString();
     expect(claimFreshen(dir, NOW)).toBeNull();
   });
 
-  test("a claim abandoned for more than ten minutes is taken over", () => {
+  test("a claim abandoned for more than ten minutes is taken over", async () => {
     writeFileSync(
       join(dir, FRESHEN_CLAIM_FILE),
       JSON.stringify({ token: "dead", at: NOW - 601_000 }),
@@ -111,7 +110,7 @@ describe("claim, state and backoff", () => {
     expect(token).not.toBe("dead");
   });
 
-  test("a torn claim file older than the grace is taken over too", () => {
+  test("a torn claim file older than the grace is taken over too", async () => {
     const path = join(dir, FRESHEN_CLAIM_FILE);
     writeFileSync(path, "{");
     const old = new Date(Date.now() - 60_000);
@@ -119,7 +118,7 @@ describe("claim, state and backoff", () => {
     expect(claimFreshen(dir, Date.now())).toBeString();
   });
 
-  test("releasing with a foreign token leaves the claim in place", () => {
+  test("releasing with a foreign token leaves the claim in place", async () => {
     const token = claimFreshen(dir, NOW)!;
     releaseFreshen(dir, "someone-else");
     expect(existsSync(join(dir, FRESHEN_CLAIM_FILE))).toBe(true);
@@ -127,7 +126,7 @@ describe("claim, state and backoff", () => {
     expect(existsSync(join(dir, FRESHEN_CLAIM_FILE))).toBe(false);
   });
 
-  test("state round-trips and a missing or torn file reads as empty", () => {
+  test("state round-trips and a missing or torn file reads as empty", async () => {
     expect(readFreshenState(dir).failures).toBe(0);
     writeFileSync(join(dir, "freshen-state.json"), "{");
     expect(readFreshenState(dir).lastOutcome).toBeNull();
@@ -144,7 +143,7 @@ describe("claim, state and backoff", () => {
     expect(readFreshenState(dir)).toEqual(state);
   });
 
-  test("backoff doubles from a minute and stops at an hour", () => {
+  test("backoff doubles from a minute and stops at an hour", async () => {
     expect(nextBackoffMs(1)).toBe(60_000);
     expect(nextBackoffMs(2)).toBe(120_000);
     expect(nextBackoffMs(10)).toBe(3_600_000);
@@ -153,7 +152,7 @@ describe("claim, state and backoff", () => {
 
 describe("freshenCommand", () => {
   const base = ["o2b", "search", "index"];
-  test("linux runs the child at idle I/O priority when ionice exists", () => {
+  test("linux runs the child at idle I/O priority when ionice exists", async () => {
     expect(freshenCommand(base, (t) => t === "ionice", "linux")).toEqual([
       "ionice",
       "-c3",
@@ -161,7 +160,7 @@ describe("freshenCommand", () => {
     ]);
     expect(freshenCommand(base, () => false, "linux")).toEqual(base);
   });
-  test("macOS uses taskpolicy and Windows needs no prefix", () => {
+  test("macOS uses taskpolicy and Windows needs no prefix", async () => {
     expect(freshenCommand(base, (t) => t === "taskpolicy", "darwin")).toEqual([
       "taskpolicy",
       "-b",
@@ -172,14 +171,14 @@ describe("freshenCommand", () => {
 });
 
 describe("freshenSpawnOptions", () => {
-  test("the child is detached on every platform so it outlives a short-lived hook", () => {
+  test("the child is detached on every platform so it outlives a short-lived hook", async () => {
     const opts = freshenSpawnOptions({ O2B_TEST: "1" });
     expect(opts.detached).toBe(true);
     expect(opts.windowsHide).toBe(true);
     expect([opts.stdin, opts.stdout, opts.stderr]).toEqual(["ignore", "ignore", "ignore"]);
   });
 
-  test("the child gets a copy of the current environment, not the start-up one", () => {
+  test("the child gets a copy of the current environment, not the start-up one", async () => {
     const env = { O2B_CONFIG: "/later/config.yaml" };
     const opts = freshenSpawnOptions(env);
     expect(opts.env).toEqual(env);
@@ -207,8 +206,8 @@ describe("maybeFreshenIndex", () => {
   });
   afterEach(() => rmSync(vault, { recursive: true, force: true }));
 
-  test("a stale index spawns one index run carrying the vault, config and claim", () => {
-    expect(maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
+  test("a stale index spawns one index run carrying the vault, config and claim", async () => {
+    expect(await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
       "spawned",
     );
     expect(calls).toHaveLength(1);
@@ -220,32 +219,37 @@ describe("maybeFreshenIndex", () => {
     expect(argv.slice(-2)).toEqual(["--freshen", claim.token]);
   });
 
-  test("a second reader while the first run holds the claim spawns nothing", () => {
-    maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn });
-    expect(maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
+  test("a second reader while the first run holds the claim spawns nothing", async () => {
+    await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn });
+    expect(await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
       FRESHEN_SKIP.claimed,
     );
     expect(calls).toHaveLength(1);
   });
 
-  test("a fresh index spawns nothing", () => {
-    expect(maybeFreshenIndex(config, { lastIndexedAt: ago(5), nowMs: NOW, spawn })).toBe(
+  test("a fresh index spawns nothing", async () => {
+    expect(await maybeFreshenIndex(config, { lastIndexedAt: ago(5), nowMs: NOW, spawn })).toBe(
       FRESHEN_SKIP.fresh,
     );
     expect(calls).toHaveLength(0);
   });
 
-  test("a read-only open never freshens a vault it does not own", () => {
+  test("a read-only open never freshens a vault it does not own", async () => {
     expect(
-      maybeFreshenIndex(config, { lastIndexedAt: ago(3600), nowMs: NOW, spawn, readOnly: true }),
+      await maybeFreshenIndex(config, {
+        lastIndexedAt: ago(3600),
+        nowMs: NOW,
+        spawn,
+        readOnly: true,
+      }),
     ).toBe(FRESHEN_SKIP.readOnly);
     expect(calls).toHaveLength(0);
   });
 
-  test("a config without freshen settings is off", () => {
+  test("a config without freshen settings is off", async () => {
     const { freshen: _drop, ...rest } = config as unknown as Record<string, unknown>;
     expect(
-      maybeFreshenIndex(rest as unknown as ResolvedSearchConfig, {
+      await maybeFreshenIndex(rest as unknown as ResolvedSearchConfig, {
         lastIndexedAt: ago(3600),
         nowMs: NOW,
         spawn,
@@ -253,10 +257,10 @@ describe("maybeFreshenIndex", () => {
     ).toBe(FRESHEN_SKIP.off);
   });
 
-  test("an indexer already holding the writer lock is left alone", () => {
+  test("an indexer already holding the writer lock is left alone", async () => {
     const release = acquireWriterLockSync(config.dbPath);
     try {
-      expect(maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
+      expect(await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
         FRESHEN_SKIP.writerLock,
       );
       expect(calls).toHaveLength(0);
@@ -265,7 +269,7 @@ describe("maybeFreshenIndex", () => {
     }
   });
 
-  test("an active backoff from a failed run spawns nothing", () => {
+  test("an active backoff from a failed run spawns nothing", async () => {
     writeFreshenState(join(vault, ".open-second-brain"), {
       failures: 1,
       backoffUntil: new Date(NOW + 30_000).toISOString(),
@@ -275,20 +279,20 @@ describe("maybeFreshenIndex", () => {
       lastError: "boom",
       lastChanged: null,
     });
-    expect(maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
+    expect(await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
       FRESHEN_SKIP.backoff,
     );
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an index directory that refuses the claim is reported as unwritable, not claimed",
-    () => {
+    async () => {
       const dir = join(vault, ".open-second-brain");
       chmodSync(dir, 0o555);
       try {
-        expect(maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn })).toBe(
-          FRESHEN_SKIP.unwritable,
-        );
+        expect(
+          await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn }),
+        ).toBe(FRESHEN_SKIP.unwritable);
         expect(calls).toHaveLength(0);
       } finally {
         chmodSync(dir, 0o755);
@@ -296,7 +300,7 @@ describe("maybeFreshenIndex", () => {
     },
   );
 
-  test("a fresh index is decided without the state file, so a backoff there is not consulted", () => {
+  test("a fresh index is decided without the state file, so a backoff there is not consulted", async () => {
     writeFreshenState(join(vault, ".open-second-brain"), {
       failures: 1,
       backoffUntil: new Date(NOW + 30_000).toISOString(),
@@ -306,13 +310,13 @@ describe("maybeFreshenIndex", () => {
       lastError: "boom",
       lastChanged: null,
     });
-    expect(maybeFreshenIndex(config, { lastIndexedAt: ago(5), nowMs: NOW, spawn })).toBe(
+    expect(await maybeFreshenIndex(config, { lastIndexedAt: ago(5), nowMs: NOW, spawn })).toBe(
       FRESHEN_SKIP.fresh,
     );
   });
 
-  test("a spawner that throws is reported as a skip and releases the claim", () => {
-    const decision = maybeFreshenIndex(config, {
+  test("a spawner that throws is reported as a skip and releases the claim", async () => {
+    const decision = await maybeFreshenIndex(config, {
       lastIndexedAt: ago(300),
       nowMs: NOW,
       spawn: () => {
@@ -323,9 +327,9 @@ describe("maybeFreshenIndex", () => {
     expect(existsSync(join(vault, ".open-second-brain", FRESHEN_CLAIM_FILE))).toBe(false);
   });
 
-  test("force spawns despite a fresh index - a write that just happened is due by definition", () => {
+  test("force spawns despite a fresh index - a write that just happened is due by definition", async () => {
     expect(
-      maybeFreshenIndex(config, { lastIndexedAt: ago(5), nowMs: NOW, spawn, force: true }),
+      await maybeFreshenIndex(config, { lastIndexedAt: ago(5), nowMs: NOW, spawn, force: true }),
     ).toBe("spawned");
     expect(calls).toHaveLength(1);
     // The child argv is the same run the interval path starts: same
@@ -343,21 +347,13 @@ describe("maybeFreshenIndex", () => {
   // the collapse that remains, and the claim exclusivity test below
   // holds it.
 
-  test("force with the interval at 0 still refuses - config off means off", () => {
+  test("force with the interval at 0 still refuses - config off means off", async () => {
     const offConfig = {
       ...config,
       freshen: { intervalSeconds: 0, embeddings: false, configPath: "/cfg/config.yaml" },
     } as unknown as ResolvedSearchConfig;
     expect(
-      maybeFreshenIndex(offConfig, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
-    ).toBe(FRESHEN_SKIP.off);
-    expect(calls).toHaveLength(0);
-  });
-
-  test("force with no freshen settings at all still refuses", () => {
-    const { freshen: _drop, ...rest } = config as unknown as Record<string, unknown>;
-    expect(
-      maybeFreshenIndex(rest as unknown as ResolvedSearchConfig, {
+      await maybeFreshenIndex(offConfig, {
         lastIndexedAt: ago(300),
         nowMs: NOW,
         spawn,
@@ -367,24 +363,37 @@ describe("maybeFreshenIndex", () => {
     expect(calls).toHaveLength(0);
   });
 
-  test("an index never stamped stays self-heal's even under force", () => {
-    expect(maybeFreshenIndex(config, { lastIndexedAt: null, nowMs: NOW, spawn, force: true })).toBe(
-      FRESHEN_SKIP.noIndex,
-    );
+  test("force with no freshen settings at all still refuses", async () => {
+    const { freshen: _drop, ...rest } = config as unknown as Record<string, unknown>;
+    expect(
+      await maybeFreshenIndex(rest as unknown as ResolvedSearchConfig, {
+        lastIndexedAt: ago(300),
+        nowMs: NOW,
+        spawn,
+        force: true,
+      }),
+    ).toBe(FRESHEN_SKIP.off);
     expect(calls).toHaveLength(0);
   });
 
-  test("claim exclusivity holds under force: the second claimant spawns nothing", () => {
+  test("an index never stamped stays self-heal's even under force", async () => {
     expect(
-      maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
+      await maybeFreshenIndex(config, { lastIndexedAt: null, nowMs: NOW, spawn, force: true }),
+    ).toBe(FRESHEN_SKIP.noIndex);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("claim exclusivity holds under force: the second claimant spawns nothing", async () => {
+    expect(
+      await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
     ).toBe("spawned");
     expect(
-      maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
+      await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
     ).toBe(FRESHEN_SKIP.claimed);
     expect(calls).toHaveLength(1);
   });
 
-  test("an active backoff from a failed run still refuses under force", () => {
+  test("an active backoff from a failed run still refuses under force", async () => {
     writeFreshenState(join(vault, ".open-second-brain"), {
       failures: 1,
       backoffUntil: new Date(NOW + 30_000).toISOString(),
@@ -395,16 +404,21 @@ describe("maybeFreshenIndex", () => {
       lastChanged: null,
     });
     expect(
-      maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
+      await maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
     ).toBe(FRESHEN_SKIP.backoff);
     expect(calls).toHaveLength(0);
   });
 
-  test("an indexer already holding the writer lock is left alone under force", () => {
+  test("an indexer already holding the writer lock is left alone under force", async () => {
     const release = acquireWriterLockSync(config.dbPath);
     try {
       expect(
-        maybeFreshenIndex(config, { lastIndexedAt: ago(300), nowMs: NOW, spawn, force: true }),
+        await maybeFreshenIndex(config, {
+          lastIndexedAt: ago(300),
+          nowMs: NOW,
+          spawn,
+          force: true,
+        }),
       ).toBe(FRESHEN_SKIP.writerLock);
       expect(calls).toHaveLength(0);
     } finally {
@@ -412,9 +426,9 @@ describe("maybeFreshenIndex", () => {
     }
   });
 
-  test("a read-only open never freshens a vault it does not own, force included", () => {
+  test("a read-only open never freshens a vault it does not own, force included", async () => {
     expect(
-      maybeFreshenIndex(config, {
+      await maybeFreshenIndex(config, {
         lastIndexedAt: ago(300),
         nowMs: NOW,
         spawn,
@@ -433,12 +447,12 @@ describe("claim races", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test("a zero-byte claim younger than the grace is a claim being written, not a dead one", () => {
+  test("a zero-byte claim younger than the grace is a claim being written, not a dead one", async () => {
     writeFileSync(join(dir, FRESHEN_CLAIM_FILE), "");
     expect(claimFreshen(dir, Date.now())).toBeNull();
   });
 
-  test("a zero-byte claim older than the grace is taken over", () => {
+  test("a zero-byte claim older than the grace is taken over", async () => {
     const path = join(dir, FRESHEN_CLAIM_FILE);
     writeFileSync(path, "");
     const old = new Date(Date.now() - 60_000);
@@ -446,7 +460,7 @@ describe("claim races", () => {
     expect(claimFreshen(dir, Date.now())).toBeString();
   });
 
-  test("a stale claim taken over by one reader is not taken over again by the next", () => {
+  test("a stale claim taken over by one reader is not taken over again by the next", async () => {
     writeFileSync(
       join(dir, FRESHEN_CLAIM_FILE),
       JSON.stringify({ token: "dead", at: Date.now() - 601_000 }),
@@ -488,7 +502,7 @@ describe("the pending-refresh marker a refused forced claim leaves", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  test("marks, reads and clears beside the freshen state", () => {
+  test("marks, reads and clears beside the freshen state", async () => {
     expect(readFreshenPending(dir)).toBeNull();
     markFreshenPending(dir, NOW);
     // Same directory the claim and the state live in - the child is
@@ -504,7 +518,7 @@ describe("the pending-refresh marker a refused forced claim leaves", () => {
     expect(() => clearFreshenPending(dir)).not.toThrow();
   });
 
-  test("a take puts the marker back on restore, and drops it on drop", () => {
+  test("a take puts the marker back on restore, and drops it on drop", async () => {
     markFreshenPending(dir, NOW);
     const taken = takeFreshenPending(dir)!;
     expect(taken.pending).toEqual({ since: NOW });
@@ -518,7 +532,7 @@ describe("the pending-refresh marker a refused forced claim leaves", () => {
     expect(readFreshenPending(dir)).toBeNull();
   });
 
-  test("a writer that re-marks while the settle holds a take keeps the path", () => {
+  test("a writer that re-marks while the settle holds a take keeps the path", async () => {
     // The race the take exists to close: the old read-then-clear settle
     // could unlink a marker a writer had JUST written newer, losing the
     // newest write its instant stood for. The restore answers the
@@ -686,7 +700,7 @@ describe("the pending-refresh marker a refused forced claim leaves", () => {
   });
 });
 
-test("the spawned run is told where its state lives", () => {
+test("the spawned run is told where its state lives", async () => {
   const vault = mkdtempSync(join(tmpdir(), "o2b-freshen-statedir-"));
   try {
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
@@ -696,7 +710,7 @@ test("the spawned run is told where its state lives", () => {
       dbPath: join(vault, ".open-second-brain", "brain.sqlite"),
       freshen: { intervalSeconds: 60, embeddings: false, configPath: null },
     } as unknown as ResolvedSearchConfig;
-    maybeFreshenIndex(config, {
+    await maybeFreshenIndex(config, {
       lastIndexedAt: new Date(Date.now() - 300_000).toISOString(),
       spawn: (argv) => calls.push(argv),
     });

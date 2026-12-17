@@ -331,3 +331,40 @@ export function spawnSelfDetachedChild(
     closeQuietly(fd);
   }
 }
+
+/**
+ * Prefix the freshen child's argv so it runs at idle I/O priority where
+ * the platform has a tool for it; the child lowers its own CPU priority.
+ */
+export function freshenCommand(
+  base: ReadonlyArray<string>,
+  has: (tool: string) => boolean,
+  platform: NodeJS.Platform,
+): string[] {
+  if (platform === "linux" && has("ionice")) return ["ionice", "-c3", ...base];
+  if (platform === "darwin" && has("taskpolicy")) return ["taskpolicy", "-b", ...base];
+  return [...base];
+}
+
+/**
+ * The options the freshen child is spawned with: those of every
+ * background child of this checkout (`detachedSpawnOptions`), detached on
+ * every platform so a short-lived hook's exit never takes the run down
+ * with it, with a copy of `env` (a config chosen after start must reach
+ * the child).
+ */
+export function freshenSpawnOptions(
+  env: NodeJS.ProcessEnv,
+): ReturnType<typeof detachedSpawnOptions> {
+  return detachedSpawnOptions(env);
+}
+
+/** Start the freshen child for the application arguments `args`. */
+export function spawnFreshenChild(args: ReadonlyArray<string>): void {
+  const argv = freshenCommand(
+    [...o2bCommand(), ...args],
+    (tool) => Bun.which(tool) !== null,
+    process.platform,
+  );
+  spawnSelfDetached(argv);
+}

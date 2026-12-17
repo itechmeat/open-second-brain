@@ -149,6 +149,7 @@ describe("required host inputs", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -177,6 +178,7 @@ describe("rename", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -216,6 +218,7 @@ describe("rename", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -253,6 +256,7 @@ describe("rename", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -275,6 +279,7 @@ describe("rename", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -298,6 +303,7 @@ describe("rename", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -323,6 +329,7 @@ describe("rename", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -344,6 +351,7 @@ describe("rename", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -366,6 +374,7 @@ describe("rename", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -381,6 +390,7 @@ describe("rename", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -400,6 +410,7 @@ describe("rename", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -420,6 +431,7 @@ describe("rename", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -451,6 +463,7 @@ describe("the freshness of the evidence a rename acted on", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -473,6 +486,7 @@ describe("the freshness of the evidence a rename acted on", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -603,6 +617,7 @@ describe("the detached refresh an applied write claims", () => {
       const res = await noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -908,6 +923,7 @@ describe("move", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -935,6 +951,7 @@ describe("move", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -956,6 +973,7 @@ describe("archive", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -976,6 +994,7 @@ describe("archive", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -996,6 +1015,7 @@ describe("archive", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1015,6 +1035,7 @@ describe("archive", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1035,6 +1056,7 @@ describe("delete", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1053,6 +1075,7 @@ describe("delete", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1073,6 +1096,7 @@ describe("delete", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1103,6 +1127,7 @@ describe("delete", () => {
       noteLifecycle(
         vault,
         {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1120,6 +1145,7 @@ describe("delete", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1140,6 +1166,7 @@ describe("delete", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1160,6 +1187,7 @@ describe("delete", () => {
     const res = await noteLifecycle(
       vault,
       {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -14,6 +14,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -81,7 +82,11 @@ test("search surfaces a result page's declared relations inline", async () => {
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const out = await search(cfg, { query: "quantum foxes", limit: 5 });
+  const out = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "quantum foxes",
+    limit: 5,
+  });
   const hit = out.results.find((r) => r.path === "a.md");
   expect(hit).toBeDefined();
   const summary = (hit!.relations ?? []).map((r) => `${r.relation}:${r.target}`).toSorted();

@@ -483,7 +483,7 @@ export interface NoteLifecycleInput {
    * process is not its parent for long - which is why the child is
    * detached in the first place.
    */
-  readonly refreshSpawn?: (argv: string[]) => void;
+  readonly refreshSpawn: (argv: string[]) => void;
   /**
    * The config file the post-write refresh resolves the search config
    * through - the caller's `--config` (or the MCP server's config path),

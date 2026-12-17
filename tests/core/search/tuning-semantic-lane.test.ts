@@ -27,6 +27,7 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp, type FakeResponseSpec } from "../../helpers/fake-http.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const MODEL = "fake-model";
 const NOW = new Date("2026-10-06T12:00:00Z");
@@ -89,6 +90,7 @@ async function refusal(config: ResolvedSearchConfig): Promise<SearchError> {
   let err: unknown = null;
   try {
     await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
       grid: GRID,
       now: NOW,
       transportReach: TRANSPORT_REACH.local,

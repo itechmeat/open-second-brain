@@ -37,6 +37,7 @@ import { search } from "../../src/core/search/search.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../src/core/search/types.ts";
+import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");
 
@@ -157,7 +158,10 @@ test("the suite composes end to end on one vault", async () => {
       { id: "stopword", query: "the weekly review importer", expected: ["weekly-review.md"] },
     ],
   });
-  const bench = await runRecallBenchmark(config, dataset, { k: 5 });
+  const bench = await runRecallBenchmark(config, dataset, {
+    backgroundBuild: hostReindexStartInput(),
+    k: 5,
+  });
   expect(bench.perQuery.find((q) => q.id === "canary")!.hit).toBe(true);
   expect(bench.perQuery.find((q) => q.id === "alias-hop")!.hit).toBe(true);
   appendMetric(vault, {
@@ -172,6 +176,7 @@ test("the suite composes end to end on one vault", async () => {
   // grid points tie.
   const kwConfig = makeConfig({ vault, dbPath: join(vault, "index.sqlite") });
   const tuneReport = await tuneRecall(kwConfig, dataset, {
+    backgroundBuild: hostReindexStartInput(),
     grid: [
       { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false },
       { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: true },
@@ -190,7 +195,10 @@ test("the suite composes end to end on one vault", async () => {
     dbPath: join(vault, "index.sqlite"),
     selfTuningEnabled: true,
   });
-  const tunedSearch = await search(tunedConfig, { query: "the weekly review importer" });
+  const tunedSearch = await search(tunedConfig, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "the weekly review importer",
+  });
   expect(tunedSearch.results.some((r) => r.path === "weekly-review.md")).toBe(true);
 
   // -- 8. Dashboard contract: every surface left a record ----------------

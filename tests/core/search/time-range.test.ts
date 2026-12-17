@@ -18,6 +18,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // A fixed clock: 2026-06-02T12:00:00.000Z
 const NOW = Date.UTC(2026, 5, 2, 12, 0, 0, 0);
@@ -95,10 +96,19 @@ test("since excludes documents older than the window", async () => {
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const all = await search(cfg, { query: "orchard ledger harvest", limit: 5 });
+  const all = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "orchard ledger harvest",
+    limit: 5,
+  });
   expect(all.results.map((r) => r.path).toSorted()).toEqual(["fresh.md", "old.md"]);
 
-  const recent = await search(cfg, { query: "orchard ledger harvest", limit: 5, since: "7d" });
+  const recent = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "orchard ledger harvest",
+    limit: 5,
+    since: "7d",
+  });
   expect(recent.results.map((r) => r.path)).toEqual(["fresh.md"]);
 });
 
@@ -107,7 +117,12 @@ test("until excludes documents newer than the window", async () => {
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
 
-  const old = await search(cfg, { query: "orchard ledger harvest", limit: 5, until: "7d" });
+  const old = await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "orchard ledger harvest",
+    limit: 5,
+    until: "7d",
+  });
   expect(old.results.map((r) => r.path)).toEqual(["old.md"]);
 });
 
@@ -115,7 +130,9 @@ test("an invalid since raises INVALID_INPUT through search", async () => {
   writeMd(vault, "a.md", "# A\n\nbody");
   const cfg = makeConfig({ vault, dbPath });
   await indexVault(cfg);
-  await expect(search(cfg, { query: "body", since: "whenever" })).rejects.toThrow(SearchError);
+  await expect(
+    search(cfg, { backgroundBuild: hostReindexStartInput(), query: "body", since: "whenever" }),
+  ).rejects.toThrow(SearchError);
 });
 
 test("time-filtered queries bypass the query cache", async () => {
@@ -123,8 +140,17 @@ test("time-filtered queries bypass the query cache", async () => {
   const cfg = makeConfig({ vault, dbPath, cacheEnabled: true });
   await indexVault(cfg);
 
-  await search(cfg, { query: "orchard ledger harvest", limit: 5 });
-  await search(cfg, { query: "orchard ledger harvest", limit: 5, since: "7d" });
+  await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "orchard ledger harvest",
+    limit: 5,
+  });
+  await search(cfg, {
+    backgroundBuild: hostReindexStartInput(),
+    query: "orchard ledger harvest",
+    limit: 5,
+    since: "7d",
+  });
 
   const store = await Store.open(cfg, { mode: "read", loadVec: false });
   try {

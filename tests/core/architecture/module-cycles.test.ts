@@ -214,6 +214,7 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/brain/notes",
   "core/sources",
   "core/brain/portability",
+  "core/search",
   "core/topics",
   "core/commitments",
   "core/board",
@@ -308,10 +309,7 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
 const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [];
 
 /** The proposals the cut list does not hold that are neither exceptions nor held by shims. */
-const UNLISTED: ReadonlyArray<PairRecord> = [
-  // Ends with the class 3 cut of the lazy load from pipeline/store-open.ts to index.ts.
-  pair("file", "src/core/search/feedback-capture.ts", "src/core/search/search.ts"),
-];
+const UNLISTED: ReadonlyArray<PairRecord> = [];
 
 const RECORDS: CycleRecords = {
   order: ORDER,

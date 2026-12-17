@@ -14,11 +14,6 @@
  * files and 600 edges among them (208 and 736 on the base the design
  * measured).
  *
- * Until the class 3 cut removes the lazy load from
- * `pipeline/store-open.ts` to `index.ts`, the test of the real tree
- * asserts the one remaining component exactly, as recorded below,
- * instead of the final empty result. The class 3 cut deletes that
- * record.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -92,61 +87,6 @@ function searchFindings(input: SearchInput, floors: SearchFloors): string[] {
   }
   return out;
 }
-
-/**
- * The one component that remains until the class 3 cut removes the
- * lazy load from `pipeline/store-open.ts` to `index.ts`: its files,
- * in the order the guard names them, and its edges without a value
- * kind. The class 3 cut deletes this record.
- */
-const REMAINING_CYCLES = [
-  {
-    files: [
-      "src/core/search/benchmark.ts",
-      "src/core/search/feedback-capture.ts",
-      "src/core/search/index.ts",
-      "src/core/search/pipeline/store-open.ts",
-      "src/core/search/rerank-eval-gate.ts",
-      "src/core/search/search.ts",
-    ],
-    edgesWithoutValue: [
-      "dynamic src/core/search/feedback-capture.ts -> src/core/search/search.ts",
-      "dynamic src/core/search/pipeline/store-open.ts -> src/core/search/index.ts",
-    ],
-  },
-] as const;
-
-function recordedCycleLines(): string[] {
-  return REMAINING_CYCLES.map(
-    (cycle) =>
-      `cycle: ${cycle.files.join(", ")}; edges without a value kind: ` +
-      cycle.edgesWithoutValue.join(", "),
-  );
-}
-
-function realInput(): SearchInput {
-  const graph = buildGraph(ROOT);
-  if (graph.errors.length > 0) {
-    throw new Error(`the graph cannot be read faithfully: ${JSON.stringify(graph.errors)}`);
-  }
-  const read = readCatalogue(ROOT);
-  if ("error" in read) throw new Error(`the catalogue cannot be read: ${read.error}`);
-  const { moduleOf } = plannedModules(graph, read.catalogue);
-  const files = graph.files
-    .map((file) => file.path)
-    .filter((path) => moduleOf.get(path) === SEARCH_OWNER);
-  const own = new Set(files);
-  const edges = graph.edges.filter((edge) => own.has(edge.from) && own.has(edge.to));
-  return { files, edges };
-}
-
-describe("the search files of the real tree", () => {
-  test("hold only the recorded cycle that the class 3 cut removes", () => {
-    expect(
-      searchFindings(realInput(), { minFiles: MIN_SEARCH_FILES, minEdges: MIN_SEARCH_EDGES }),
-    ).toEqual(recordedCycleLines());
-  }, 120_000);
-});
 
 function syntheticEdge(from: string, to: string, kind: EdgeKind): ImportEdge {
   return {

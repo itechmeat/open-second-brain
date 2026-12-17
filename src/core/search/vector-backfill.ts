@@ -44,7 +44,7 @@ import { SearchError } from "./search-error.ts";
 import { Store } from "./store.ts";
 import type { PendingVectorScope } from "./store/chunks.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
-import type { MaintenanceSpendReceipt } from "../brain/maintenance/journal.ts";
+import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import {
   OPERATION,
   progressCounter,

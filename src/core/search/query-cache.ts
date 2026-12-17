@@ -21,7 +21,7 @@ import { DISCLOSURE_MODE } from "./disclosure-mode.ts";
 import { FTS_MATCH_MODE } from "./fts-match-mode.ts";
 import { attributeNarrowingEntries } from "./property-pushdown.ts";
 import type { Store } from "./store.ts";
-import type { SearchOptions, SearchOutcome } from "./types.ts";
+import type { SearchOptionsBase, SearchOutcome } from "./types.ts";
 
 /** Deterministic FNV-1a 32-bit hash, hex-encoded. */
 function fnv1a(input: string): string {
@@ -66,7 +66,7 @@ export function canonicalAttributeNarrowing(
     .toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-function canonicalStructuredQuery(opts: SearchOptions): unknown {
+function canonicalStructuredQuery(opts: SearchOptionsBase): unknown {
   const structured = opts.structuredQuery;
   if (!structured) return null;
   return {
@@ -84,14 +84,14 @@ function canonicalStructuredQuery(opts: SearchOptions): unknown {
  * byte-identically to a pre-scope cached row. Normalized so equivalent
  * spellings share one entry.
  */
-function canonicalScope(opts: SearchOptions): unknown {
+function canonicalScope(opts: SearchOptionsBase): unknown {
   if (opts.scope === undefined) return undefined;
   const scope = normalizeScopeFilter(opts.scope);
   if (scope.session === null && scope.project === null) return undefined;
   return { session: scope.session, project: scope.project };
 }
 
-function canonicalSessionFocus(opts: SearchOptions): unknown {
+function canonicalSessionFocus(opts: SearchOptionsBase): unknown {
   const focus = opts.sessionFocus;
   if (focus === undefined) return "persisted";
   if (focus === null) return null;
@@ -109,7 +109,7 @@ function canonicalSessionFocus(opts: SearchOptions): unknown {
  * the resolved config.
  */
 export function buildCacheKey(
-  opts: SearchOptions,
+  opts: SearchOptionsBase,
   planHash: string,
   configFingerprint: string,
 ): string {

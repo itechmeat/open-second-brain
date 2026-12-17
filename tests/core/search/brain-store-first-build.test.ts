@@ -104,6 +104,7 @@ test("a search answers from what the first build has indexed so far, and says so
     );
     // The file-recall surface says so too: no result there may only not be indexed yet.
     const recall = await fileContextRecall(config, {
+      backgroundBuild: hostReindexStartInput(),
       filePath: join(fx.vault, "notes", "turnstone.md"),
       minBytes: 0,
       transportReach: TRANSPORT_REACH.local,

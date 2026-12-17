@@ -10,6 +10,7 @@ import { test, expect, beforeEach, afterEach, describe, setSystemTime } from "bu
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -39,10 +40,17 @@ describe("two-pass recall", () => {
     await seed();
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     // Implicit-AND keyword matching finds no chunk with BOTH terms.
-    const strict = await search(config, { query: "fennel warehouse" });
+    const strict = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "fennel warehouse",
+    });
     expect(strict.results).toHaveLength(0);
     // Evidence-pack mode converts the dead end into a broadened retry.
-    const outcome = await search(config, { query: "fennel warehouse", evidencePack: true });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "fennel warehouse",
+      evidencePack: true,
+    });
     const paths = outcome.results.map((r) => r.path);
     expect(paths).toContain("Brain/notes/fennel.md");
     expect(paths).toContain("Brain/notes/warehouse.md");
@@ -58,7 +66,10 @@ describe("two-pass recall", () => {
   test("plain searches never broaden", async () => {
     await seed();
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
-    const outcome = await search(config, { query: "fennel warehouse" });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "fennel warehouse",
+    });
     expect(outcome.results).toHaveLength(0);
     expect(outcome.secondPass).toBeUndefined();
   });
@@ -66,7 +77,11 @@ describe("two-pass recall", () => {
   test("the kill switch disables the retry", async () => {
     await seed();
     const off = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1, twoPassEnabled: false });
-    const outcome = await search(off, { query: "fennel warehouse", evidencePack: true });
+    const outcome = await search(off, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "fennel warehouse",
+      evidencePack: true,
+    });
     expect(outcome.results).toHaveLength(0);
     expect(outcome.secondPass).toBeUndefined();
     expect(outcome.evidencePack?.abstention).not.toBeNull();
@@ -75,7 +90,11 @@ describe("two-pass recall", () => {
   test("a single-term query has nothing to broaden", async () => {
     await seed();
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
-    const outcome = await search(config, { query: "zubrowka", evidencePack: true });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "zubrowka",
+      evidencePack: true,
+    });
     expect(outcome.results).toHaveLength(0);
     expect(outcome.secondPass).toBeUndefined();
   });
@@ -83,7 +102,11 @@ describe("two-pass recall", () => {
   test("a successful first pass never triggers the retry", async () => {
     await seed();
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
-    const outcome = await search(config, { query: "fennel inventory", evidencePack: true });
+    const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
+      query: "fennel inventory",
+      evidencePack: true,
+    });
     expect(outcome.results.length).toBeGreaterThan(0);
     expect(outcome.secondPass).toBeUndefined();
     expect(
@@ -133,6 +156,7 @@ describe("iterative outcome observability", () => {
       recall: { ...base.recall, iterativeRecallEnabled: true, iterativeRecallMaxRounds: 1 },
     } as typeof base;
     const outcome = await search(config, {
+      backgroundBuild: hostReindexStartInput(),
       query: "warehouse rotation relic01 relic02 relic03 relic04",
       iterative: true,
     });
@@ -160,6 +184,7 @@ describe("iterative outcome observability", () => {
     }
     // Mode off: the same query carries no marker at all.
     const off = await search(base, {
+      backgroundBuild: hostReindexStartInput(),
       query: "warehouse rotation relic01 relic02 relic03 relic04",
     });
     expect(off.iterative).toBeUndefined();
@@ -178,9 +203,13 @@ describe("iterative outcome observability", () => {
     // nothing to do with the mode.
     try {
       setSystemTime(1_750_000_000_000);
-      const off = await search(base, { query });
+      const off = await search(base, { backgroundBuild: hostReindexStartInput(), query });
       setSystemTime(1_750_000_000_000);
-      const on = await search(config, { query, iterative: true });
+      const on = await search(config, {
+        backgroundBuild: hostReindexStartInput(),
+        query,
+        iterative: true,
+      });
       expect(on.iterative).toBeUndefined();
       expect(JSON.stringify(on)).toBe(JSON.stringify(off));
     } finally {

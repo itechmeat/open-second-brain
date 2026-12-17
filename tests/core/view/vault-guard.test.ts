@@ -77,6 +77,7 @@ describe("a view folder inside the vault", () => {
     for (const path of ["Views/brain", "Views"]) {
       await expect(
         folderLifecycle(vault, {
+          refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -93,6 +94,7 @@ describe("a view folder inside the vault", () => {
     writeFileSync(join(vault, "Projects", "A", "a.md"), "a\n");
     await expect(
       folderLifecycle(vault, {
+        refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -103,6 +105,7 @@ describe("a view folder inside the vault", () => {
       }),
     ).rejects.toThrow(/human view folder/);
     await folderLifecycle(vault, {
+      refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

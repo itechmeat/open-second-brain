@@ -48,7 +48,7 @@ export interface RerankEvalGateOptions {
    * The reindex-start input entry code supplies, handed on to both
    * benchmark runs ({@link RecallBenchmarkOptions.backgroundBuild}).
    */
-  readonly backgroundBuild?: ReindexStartInput;
+  readonly backgroundBuild: ReindexStartInput;
 }
 
 /** The rerank-arm minus baseline difference of one metric family. */
@@ -189,7 +189,7 @@ function decisionModelFor(
 export async function runRerankEvalGate(
   config: ResolvedSearchConfig,
   dataset: RecallBenchmarkDataset,
-  opts: RerankEvalGateOptions = {},
+  opts: RerankEvalGateOptions,
 ): Promise<RerankEvalGateResult> {
   const kind = opts.kind ?? "local";
   const minMrrDelta = opts.minMrrDelta ?? 0.01;
@@ -202,12 +202,10 @@ export async function runRerankEvalGate(
   // constant so the claim is the same claim every lane makes.
   const reach = MAINTENANCE_LANE_REACH;
   const decisionModel = kind === "decision-model" ? decisionModelFor(config, opts) : undefined;
-  const backgroundBuild =
-    opts.backgroundBuild !== undefined ? { backgroundBuild: opts.backgroundBuild } : {};
   const baseline = await runRecallBenchmark(withRerank(config, false, kind), dataset, {
     k,
     transportReach: reach,
-    ...backgroundBuild,
+    backgroundBuild: opts.backgroundBuild,
   });
   const reranked = await runRecallBenchmark(
     withRerank(config, true, kind, decisionModel),
@@ -215,7 +213,7 @@ export async function runRerankEvalGate(
     {
       k,
       transportReach: reach,
-      ...backgroundBuild,
+      backgroundBuild: opts.backgroundBuild,
     },
   );
 

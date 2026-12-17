@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { fileContextRecall, deriveFileQuery } from "../../../src/core/brain/file-recall.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;
 let dbPath: string;
@@ -51,7 +52,10 @@ describe("fileContextRecall", () => {
     const config = makeConfig({ vault, dbPath, mmrLambda: 1 });
     await indexVault(config);
 
-    const result = await fileContextRecall(config, { filePath: "src/services/auth-token.ts" });
+    const result = await fileContextRecall(config, {
+      backgroundBuild: hostReindexStartInput(),
+      filePath: "src/services/auth-token.ts",
+    });
     expect(result.skipped).toBe(false);
     expect(result.results.some((r) => r.path === "Brain/notes/auth-decision.md")).toBe(true);
   });
@@ -61,7 +65,11 @@ describe("fileContextRecall", () => {
     await indexVault(config);
     const small = join(vault, "small.ts");
     writeFileSync(small, "x\n");
-    const result = await fileContextRecall(config, { filePath: small, minBytes: 1500 });
+    const result = await fileContextRecall(config, {
+      backgroundBuild: hostReindexStartInput(),
+      filePath: small,
+      minBytes: 1500,
+    });
     expect(result.skipped).toBe(true);
     expect(result.reason).toBe("below_size_gate");
     expect(result.results).toHaveLength(0);
@@ -72,7 +80,11 @@ describe("fileContextRecall", () => {
     await indexVault(config);
     const big = join(vault, "big.ts");
     writeFileSync(big, "x".repeat(2000));
-    const result = await fileContextRecall(config, { filePath: big, minBytes: 1500 });
+    const result = await fileContextRecall(config, {
+      backgroundBuild: hostReindexStartInput(),
+      filePath: big,
+      minBytes: 1500,
+    });
     expect(result.skipped).toBe(false);
   });
 
@@ -81,6 +93,7 @@ describe("fileContextRecall", () => {
     const config = makeConfig({ vault, dbPath, mmrLambda: 1 });
     await indexVault(config);
     const result = await fileContextRecall(config, {
+      backgroundBuild: hostReindexStartInput(),
       filePath: "src/zzz/nonexistent-widget.ts",
     });
     expect(result.skipped).toBe(false);
