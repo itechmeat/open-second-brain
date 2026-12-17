@@ -12,13 +12,24 @@
 import { noVaultRoot } from "../platform-dirs.ts";
 import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 
+/**
+ * Whether `vault` is this machine's stand-in root for no vault. This
+ * compatibility file already holds the storage exception for reading the
+ * no-vault root from host platform directories, so the storage-owned
+ * no-vault helpers read the answer from here instead of importing the
+ * machine module themselves.
+ */
+export function isNoVaultRootPath(vault: string): boolean {
+  return vault === noVaultRoot();
+}
+
 /** Why a write for `vault` does not belong in the configured store, or `null`. */
 export function foreignVaultProblem(
   vault: string | null | undefined,
   configPath?: string,
 ): string | null {
   if (vault === undefined || vault === null || vault.trim() === "") return null;
-  if (vault === noVaultRoot()) return null;
+  if (isNoVaultRootPath(vault)) return null;
   const status = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
   if (status.state !== "mismatch") return null;
   return (
