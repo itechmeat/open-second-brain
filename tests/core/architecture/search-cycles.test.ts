@@ -13,7 +13,6 @@
  * Floors keep the guard from passing on a lost input: at least 150
  * files and 600 edges among them (208 and 736 on the base the design
  * measured).
- *
  */
 
 import { describe, expect, test } from "bun:test";
@@ -87,6 +86,30 @@ function searchFindings(input: SearchInput, floors: SearchFloors): string[] {
   }
   return out;
 }
+
+function realInput(): SearchInput {
+  const graph = buildGraph(ROOT);
+  if (graph.errors.length > 0) {
+    throw new Error(`the graph cannot be read faithfully: ${JSON.stringify(graph.errors)}`);
+  }
+  const read = readCatalogue(ROOT);
+  if ("error" in read) throw new Error(`the catalogue cannot be read: ${read.error}`);
+  const { moduleOf } = plannedModules(graph, read.catalogue);
+  const files = graph.files
+    .map((file) => file.path)
+    .filter((path) => moduleOf.get(path) === SEARCH_OWNER);
+  const own = new Set(files);
+  const edges = graph.edges.filter((edge) => own.has(edge.from) && own.has(edge.to));
+  return { files, edges };
+}
+
+describe("the search files of the real tree", () => {
+  test("hold no cycle and meet the floors", () => {
+    expect(
+      searchFindings(realInput(), { minFiles: MIN_SEARCH_FILES, minEdges: MIN_SEARCH_EDGES }),
+    ).toEqual([]);
+  }, 120_000);
+});
 
 function syntheticEdge(from: string, to: string, kind: EdgeKind): ImportEdge {
   return {
