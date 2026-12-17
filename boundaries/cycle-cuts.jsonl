@@ -1,9 +1,6 @@
 {"level":"module","set":"value","from":"src/core/brain/idempotency-ledger.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/ledger-shards.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/brain/log.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/brain/no-vault.ts","to":"src/core/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/brain/vault-identity.ts","to":"src/core/brain/freeze-marker.ts"}
-{"level":"module","set":"value","from":"src/core/brain/vault-identity.ts","to":"src/core/migration-gate.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/runtime/process-alive.ts"}
 {"level":"module","set":"value","from":"src/core/reliability/audit.ts","to":"src/core/config.ts"}

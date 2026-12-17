@@ -117,7 +117,7 @@
     },
     {
       "imports": "core/brain/vault-identity.ts",
-      "until": "core/paths claims this file and the import uses its door"
+      "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/fs-atomic.ts",

@@ -201,6 +201,7 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/fs",
   "core/text",
   "core/integrity",
+  "core/paths",
   "core/egress",
   STORAGE_ROW,
   "core/brain/policy",

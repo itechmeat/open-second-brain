@@ -14299,10 +14299,13 @@ var init_vault_binding = __esm(() => {
 });
 
 // src/core/store/vault-of-store.ts
+function isNoVaultRootPath(vault) {
+  return vault === noVaultRoot();
+}
 function foreignVaultProblem(vault, configPath) {
   if (vault === undefined || vault === null || vault.trim() === "")
     return null;
-  if (vault === noVaultRoot())
+  if (isNoVaultRootPath(vault))
     return null;
   const status = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
   if (status.state !== "mismatch")

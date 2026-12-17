@@ -10,7 +10,7 @@
 import { isAbsolute, win32 } from "node:path";
 
 import { vaultRelative } from "../path-safety.ts";
-import { noVaultRoot } from "../platform-dirs.ts";
+import { isNoVaultRootPath } from "../store/vault-of-store.ts";
 
 /**
  * True for the three spellings of "no vault": `null` is handled by callers
@@ -18,7 +18,7 @@ import { noVaultRoot } from "../platform-dirs.ts";
  * lane modules are handed names no tree either.
  */
 export function isNoVaultPath(vault: string): boolean {
-  return vault.trim() === "" || vault === noVaultRoot();
+  return vault.trim() === "" || isNoVaultRootPath(vault);
 }
 
 /** Raised when a legacy-tree branch is reached with no vault. */
