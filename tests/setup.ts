@@ -37,10 +37,10 @@
  *    machine state of a bare vault) never reaches `~/.local/state`,
  *    `~/.local/share` or `%LOCALAPPDATA%`.
  *  - **Per-test resets** of process-wide memos: the origin channel and
- *    the machine-state cache, and of the device-local fail-open counter
- *    of store writes, which every test of the process would otherwise
- *    share (a telemetry write that did not land in one test is a doctor
- *    finding in the next).
+ *    the machine-state cache, and of the two device-local fail-open
+ *    counters of store writes (`store-write.json` and `dual-write.json`),
+ *    which every test of the process would otherwise share (a write that
+ *    did not land in one test is a doctor finding in the next).
  *
  *  - **A guard on the real per-user directories.** Open Second Brain's own
  *    config, data, state and cache directories and the host agents' homes
@@ -71,6 +71,7 @@ import { join } from "node:path";
 
 import { clearOriginChannel } from "../src/core/origin-channel.ts";
 import { forgetMachineStateCache } from "../src/core/state/machine-state.ts";
+import { dualWriteStatusPath } from "../src/core/store/store-paths.ts";
 import { storeWriteStatusPath } from "../src/core/store/store-write.ts";
 import { TEST_PRELOAD_ENV } from "../src/core/store/test-isolation.ts";
 import { installInflightRecorder } from "./helpers/inflight-recorder.ts";
@@ -132,6 +133,10 @@ beforeEach(() => {
   clearOriginChannel();
   forgetMachineStateCache();
   rmSync(storeWriteStatusPath(), { force: true });
+  // The dual-write counter is the same kind of leftover as the one above:
+  // a refusal a test counted in the state root this preload gives the
+  // process, which the next doctor run of the process reports.
+  rmSync(dualWriteStatusPath(), { force: true });
 });
 
 // A command a test runs in a real shell goes through `runShellCase`
