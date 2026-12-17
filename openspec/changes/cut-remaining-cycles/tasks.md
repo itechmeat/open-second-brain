@@ -84,8 +84,8 @@ Use `bun test tests/helpers/in-process-cli.test.ts tests/helpers/in-process-mcp.
 
 - [x] 6.1 Cut the closing edges of `core/topics`, `core/commitments`, `core/board`, `core/pulse`, `core/surface`, `core/upkeep`, `core/repairs` and `core/delivery`. The view asks topics and the board. The pulse page service receives the view operations from the command that starts it.
 - [x] 6.2 Cut every residual cycle that remains, by the rule of Decision 1, whatever group the lowest module belongs to, including owners in no group such as `core/view` and `core/brain/sessions`. Then cut every proposal the program still shows that no exception covers or holds.
-- [ ] 6.3 Switch the assertion to its final form. Remove from `UNLISTED` and `HELD_BY_SHIMS` every pair that is gone. Show that a new storage import of `core/machine` fails on a temporary worktree.
-- [ ] 6.4 Confirm `bun run boundaries:cycles -- --json | jq '[.fileCycles[]] | map(length) | add'` prints 0. Confirm that the remaining module cycles disappear once the exception edges are removed.
+- [x] 6.3 Switch the assertion to its final form. Remove from `UNLISTED` and `HELD_BY_SHIMS` every pair that is gone. Show that a new storage import of `core/machine` fails on a temporary worktree.
+- [x] 6.4 Confirm `bun run boundaries:cycles -- --json | jq '[.fileCycles[]] | map(length) | add'` prints 0. Confirm that the remaining module cycles disappear once the exception edges are removed.
 - [ ] 6.5 Run the acceptance of Decision 4 and section 8 for every part.
 
 ## 7. Group 7: removal of the dormant upward shims

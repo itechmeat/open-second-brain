@@ -35,6 +35,11 @@
  *  5. {@link HELD_BY_SHIMS} and {@link UNLISTED} are exact: a recorded pair
  *     that is no longer such a proposal fails until it is removed, and an
  *     unrecorded proposal of either kind fails.
+ *  6. In the final form, the proposals are exactly the named exceptions
+ *     and the proposals held by shim exceptions, {@link UNLISTED} is
+ *     empty, the graph without the exception edges holds no module cycle
+ *     and no file cycle in any edge set, and every unit cycle of that
+ *     graph lies inside one planned module.
  *
  * Proposals are keyed as the cut list keys them, by level and both files,
  * so a pair recorded at one level does not cover a new proposal at the
@@ -61,7 +66,12 @@ import {
   type Layer,
 } from "../../../scripts/boundaries/catalogue.ts";
 import { CUTS_PATH, cutIdentity, parseCutLine } from "../../../scripts/boundaries/cuts.ts";
-import { EDGE_SETS } from "../../../scripts/boundaries/cycles.ts";
+import {
+  EDGE_SET_NAMES,
+  EDGE_SETS,
+  fileCycles,
+  unitCycles,
+} from "../../../scripts/boundaries/cycles.ts";
 import type { Finding } from "../../../scripts/boundaries/gate.ts";
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
 import {
@@ -74,6 +84,7 @@ import {
 import { validateShims } from "../../../scripts/boundaries/shims.ts";
 import { SourceFactsCollector } from "../../../scripts/boundaries/source-facts.ts";
 import type { EdgeKind, ImportEdge, ModuleGraph } from "../../../scripts/boundaries/types.ts";
+import { listUnits } from "../../../scripts/boundaries/units.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 
@@ -379,6 +390,52 @@ function identities(list: ReadonlyArray<Proposal>): Set<string> {
   return new Set(list.map((proposal) => cutIdentity(proposal)));
 }
 
+interface ProposalView {
+  readonly full: ReadonlyArray<Proposal & { readonly closing: boolean }>;
+  readonly reducedProposals: ReadonlyArray<Proposal>;
+  readonly afterExceptions: ReadonlySet<string>;
+  readonly heldByShims: ReadonlyArray<Proposal>;
+  readonly withoutExceptions: ModuleGraph;
+}
+
+/** The proposals of a tree on its full, reduced and exception-free graphs. */
+function proposalView(
+  tree: CycleTree,
+  moduleOf: ReadonlyMap<string, string>,
+  order: ReadonlyMap<string, number>,
+  records: CycleRecords,
+): ProposalView {
+  const exceptionKeys = new Set(records.exceptions.map((entry) => edgeKey(entry.from, entry.to)));
+  const isException = (edge: { readonly from: string; readonly to: string }): boolean =>
+    exceptionKeys.has(edgeKey(edge.from, edge.to));
+  const full = classified(tree.graph, moduleOf, order);
+  const cut = new Set(
+    full
+      .filter((proposal) => proposal.closing && !isException(proposal))
+      .map((proposal) => edgeKey(proposal.from, proposal.to)),
+  );
+  const reduced = withEdges(tree.graph, (edge) => !cut.has(edgeKey(edge.from, edge.to)));
+  const reducedProposals = proposals(reduced, moduleOf, order).filter(
+    (proposal) => !isException(proposal),
+  );
+  const withoutExceptions = withEdges(reduced, (edge) => !isException(edge));
+  const afterExceptions = identities(proposals(withoutExceptions, moduleOf, order));
+  const shimKeys = new Set(
+    records.exceptions
+      .filter((entry) => entry.kind === "shim")
+      .map((entry) => edgeKey(entry.from, entry.to)),
+  );
+  const withoutShims = withEdges(reduced, (edge) => !shimKeys.has(edgeKey(edge.from, edge.to)));
+  const afterShims = identities(proposals(withoutShims, moduleOf, order));
+  return {
+    full,
+    reducedProposals,
+    afterExceptions,
+    heldByShims: reducedProposals.filter((proposal) => !afterShims.has(cutIdentity(proposal))),
+    withoutExceptions,
+  };
+}
+
 /** Every failure of the assertion on a tree, as one line each; empty when it holds. */
 function cycleFindings(tree: CycleTree, records: CycleRecords): string[] {
   const out: string[] = [];
@@ -418,7 +475,12 @@ function cycleFindings(tree: CycleTree, records: CycleRecords): string[] {
   const exceptionKeys = new Set(records.exceptions.map((entry) => edgeKey(entry.from, entry.to)));
   const isException = (edge: { readonly from: string; readonly to: string }): boolean =>
     exceptionKeys.has(edgeKey(edge.from, edge.to));
-  const full = classified(tree.graph, moduleOf, order);
+  const { full, reducedProposals, afterExceptions, heldByShims, withoutExceptions } = proposalView(
+    tree,
+    moduleOf,
+    order,
+    records,
+  );
 
   // 2. No closing edge of a finished owner.
   for (const proposal of full) {
@@ -431,25 +493,6 @@ function cycleFindings(tree: CycleTree, records: CycleRecords): string[] {
   }
 
   // 3. Held proposals and residual cycles on the reduced graph.
-  const cut = new Set(
-    full
-      .filter((proposal) => proposal.closing && !isException(proposal))
-      .map((proposal) => edgeKey(proposal.from, proposal.to)),
-  );
-  const reduced = withEdges(tree.graph, (edge) => !cut.has(edgeKey(edge.from, edge.to)));
-  const reducedProposals = proposals(reduced, moduleOf, order).filter(
-    (proposal) => !isException(proposal),
-  );
-  const withoutExceptions = withEdges(reduced, (edge) => !isException(edge));
-  const shimKeys = new Set(
-    records.exceptions
-      .filter((entry) => entry.kind === "shim")
-      .map((entry) => edgeKey(entry.from, entry.to)),
-  );
-  const withoutShims = withEdges(reduced, (edge) => !shimKeys.has(edgeKey(edge.from, edge.to)));
-  const afterExceptions = identities(proposals(withoutExceptions, moduleOf, order));
-  const afterShims = identities(proposals(withoutShims, moduleOf, order));
-  const heldByShims = reducedProposals.filter((proposal) => !afterShims.has(cutIdentity(proposal)));
   const recordedHeld = new Set(
     records.heldByShims.map((entry) => cutIdentity({ ...entry, set: "all" })),
   );
@@ -568,6 +611,56 @@ function cycleFindings(tree: CycleTree, records: CycleRecords): string[] {
   return out;
 }
 
+/** The planned module that owns a unit, or null when no catalogue row claims it. */
+function unitModule(catalogue: Catalogue, unit: string): string | null {
+  return (
+    catalogue.modules.find((row) => row.name === unit || row.units.includes(unit))?.name ?? null
+  );
+}
+
+/**
+ * Every failure of the final form of the assertion on a tree, as one line
+ * each; empty when it holds (design Decision 4, last part of group 6).
+ */
+function finalFormFindings(tree: CycleTree, records: CycleRecords): string[] {
+  const out: string[] = [];
+  const { moduleOf, order } = plannedModules(tree.graph, tree.catalogue);
+  const { full, heldByShims } = proposalView(tree, moduleOf, order, records);
+  const exceptionKeys = new Set(records.exceptions.map((entry) => edgeKey(entry.from, entry.to)));
+  const held = identities(heldByShims);
+  for (const proposal of full) {
+    if (exceptionKeys.has(edgeKey(proposal.from, proposal.to))) continue;
+    if (held.has(cutIdentity(proposal))) continue;
+    out.push(`final: ${describePair(proposal)} is a proposal beyond the named exceptions`);
+  }
+  if (records.unlisted.length > 0) out.push("final: UNLISTED is not empty");
+  const withoutExceptions = withEdges(
+    tree.graph,
+    (edge) => !exceptionKeys.has(edgeKey(edge.from, edge.to)),
+  );
+  for (const set of EDGE_SET_NAMES) {
+    for (const cycle of moduleCycles(withoutExceptions, moduleOf, set)) {
+      out.push(
+        `final: the module cycle ${cycle.join(", ")} remains without the exception edges ` +
+          `in the ${set} edge set`,
+      );
+    }
+    for (const cycle of fileCycles(withoutExceptions, set)) {
+      out.push(
+        `final: the file cycle ${cycle.join(", ")} remains without the exception edges ` +
+          `in the ${set} edge set`,
+      );
+    }
+  }
+  for (const cycle of unitCycles(withoutExceptions, "all")) {
+    const modules = new Set(cycle.map((unit) => unitModule(tree.catalogue, unit)));
+    if (modules.size !== 1 || modules.has(null)) {
+      out.push(`final: the unit cycle ${cycle.join(", ")} does not lie inside one planned module`);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // The real tree.
 // ---------------------------------------------------------------------------
@@ -596,8 +689,10 @@ function realTree(): CycleTree {
 }
 
 describe("the module cycles of the real tree", () => {
-  test("hold no edge beyond the named exceptions and records", () => {
-    expect(cycleFindings(realTree(), RECORDS)).toEqual([]);
+  test("hold no edge beyond the named exceptions and records in the final form", () => {
+    const tree = realTree();
+    expect(cycleFindings(tree, RECORDS)).toEqual([]);
+    expect(finalFormFindings(tree, RECORDS)).toEqual([]);
   }, 120_000);
 });
 
@@ -650,7 +745,7 @@ function syntheticTree(spec: SyntheticSpec): CycleTree {
   const graph: ModuleGraph = {
     treeFiles: files.map((entry) => entry.path),
     files,
-    units: [],
+    units: listUnits(files.map((entry) => entry.path)),
     declarations: [],
     edges,
     importers: [],
@@ -749,6 +844,32 @@ const VALID_RECORDS: CycleRecords = {
   ],
   heldByShims: [],
   unlisted: [pair("module", file("core/k/u"), file("core/e/u"))],
+};
+
+/** A final-form tree whose only proposal is a listed storage exception. */
+const FINAL_SPEC: SyntheticSpec = {
+  rows: ROWS,
+  edges: [
+    ["core/s/a", "core/machine/b"],
+    ["core/machine/a", "core/s/a"],
+  ],
+  listed: [pair("module", "core/s/a", "core/machine/b")],
+};
+
+const FINAL_RECORDS: CycleRecords = {
+  order: SYNTHETIC_ORDER,
+  finished: [STORAGE_ROW],
+  exceptions: [
+    {
+      from: file("core/s/a"),
+      to: file("core/machine/b"),
+      kind: "storage",
+      recorded: RECORDED,
+      ends: "remainder-owner",
+    },
+  ],
+  heldByShims: [],
+  unlisted: [],
 };
 
 function withExtra(spec: SyntheticSpec, extra: ReadonlyArray<SyntheticEdge>): SyntheticSpec {
@@ -1015,5 +1136,106 @@ describe("the module cycle assertion over synthetic trees", () => {
         "stays a proposal only through exception edges",
     ]);
     expect(cycleFindings(tree, { ...records, finished: [] })).toEqual([]);
+  });
+});
+
+describe("the final form of the module cycle assertion over synthetic trees", () => {
+  test("a valid final tree passes", () => {
+    expect(finalFormFindings(syntheticTree(FINAL_SPEC), FINAL_RECORDS)).toEqual([]);
+  });
+
+  test("a listed proposal beyond the named exceptions fails", () => {
+    const spec: SyntheticSpec = {
+      ...FINAL_SPEC,
+      edges: [
+        ...FINAL_SPEC.edges,
+        ["core/k/b", "core/f/a"],
+        ["core/f/a", "core/e/b"],
+        ["core/e/b", "core/k/b"],
+      ],
+      listed: [...(FINAL_SPEC.listed ?? []), pair("module", "core/k/b", "core/f/a")],
+    };
+    const findings = finalFormFindings(syntheticTree(spec), FINAL_RECORDS);
+    expect(
+      failsOn(
+        findings,
+        "final:",
+        file("core/k/b"),
+        file("core/f/a"),
+        "beyond the named exceptions",
+      ),
+    ).toBe(true);
+  });
+
+  test("a non-empty UNLISTED fails", () => {
+    const findings = finalFormFindings(syntheticTree(FINAL_SPEC), {
+      ...FINAL_RECORDS,
+      unlisted: [pair("module", "core/k/u", "core/e/u")],
+    });
+    expect(findings).toContain("final: UNLISTED is not empty");
+  });
+
+  test("a module cycle without the exception edges fails", () => {
+    const findings = finalFormFindings(
+      syntheticTree(
+        withExtra(FINAL_SPEC, [
+          ["core/k/b", "core/f/a"],
+          ["core/f/a", "core/e/b"],
+          ["core/e/b", "core/k/b"],
+        ]),
+      ),
+      FINAL_RECORDS,
+    );
+    expect(findings).toContain(
+      "final: the module cycle core/e, core/f, core/k remains without the exception edges " +
+        "in the all edge set",
+    );
+  });
+
+  test("a file cycle without the exception edges fails", () => {
+    const findings = finalFormFindings(
+      syntheticTree(
+        withExtra(FINAL_SPEC, [
+          ["core/d/a", "core/d/b"],
+          ["core/d/b", "core/d/a"],
+        ]),
+      ),
+      FINAL_RECORDS,
+    );
+    expect(findings).toContain(
+      `final: the file cycle ${file("core/d/a")}, ${file("core/d/b")} remains without the ` +
+        "exception edges in the all edge set",
+    );
+  });
+
+  test("a type-only file cycle is a cycle of the all edge set", () => {
+    const findings = finalFormFindings(
+      syntheticTree(
+        withExtra(FINAL_SPEC, [
+          ["core/d/a", "core/d/b"],
+          ["core/d/b", "core/d/a", "type"],
+        ]),
+      ),
+      FINAL_RECORDS,
+    );
+    expect(findings).toEqual([
+      `final: the file cycle ${file("core/d/a")}, ${file("core/d/b")} remains without the ` +
+        "exception edges in the all edge set",
+    ]);
+  });
+
+  test("a unit cycle over two planned modules fails", () => {
+    const findings = finalFormFindings(
+      syntheticTree(
+        withExtra(FINAL_SPEC, [
+          ["core/d/a", "core/e/a"],
+          ["core/e/a", "core/d/a"],
+        ]),
+      ),
+      FINAL_RECORDS,
+    );
+    expect(findings).toContain(
+      "final: the unit cycle core/d, core/e does not lie inside one planned module",
+    );
   });
 });
