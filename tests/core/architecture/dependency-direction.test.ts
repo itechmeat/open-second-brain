@@ -701,14 +701,6 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
 ];
 
 /**
- * The pairs to the ISO time parser of `core/brain/health/iso-time.ts`.
- * The parser relocated to the kernel `core/text/iso-time.ts` and the three
- * entry importers now take it through the text door, so the list is empty
- * and no pair to the old health path may return.
- */
-const PENDING_ISO_TIME_PAIRS: ReadonlyArray<Pair> = [];
-
-/**
  * The seven pairs the first change handed over, with the two type-only
  * pairs that left with the first of them (design Decision 3, "Rows the
  * first change handed over"). Written relative to `src/`, like
@@ -1390,11 +1382,6 @@ describe("the named composition bindings on synthetic trees", () => {
   });
 });
 
-/** Whether a pair is one of {@link PENDING_ISO_TIME_PAIRS}. */
-function pendingIsoTimePair(pair: Pair): boolean {
-  return PENDING_ISO_TIME_PAIRS.some((listed) => samePair(listed, pair));
-}
-
 /** Pairs in the order of their importers. */
 function byImporter(a: Pair, b: Pair): number {
   return a.from < b.from ? -1 : a.from > b.from ? 1 : 0;
@@ -1410,17 +1397,10 @@ describe("the doctor rule on the source tree", () => {
     expect(doctorOwnershipDrift(sourceDoctorTree)).toEqual([]);
   });
 
+  // The ISO time parser relocated to the kernel `core/text/iso-time.ts`:
+  // an import of the old health path from another owner is rejected here.
   test("no file of another owner imports the doctor outside a named binding", () => {
-    expect(report.rejected.filter((pair) => !pendingIsoTimePair(pair))).toEqual([]);
-  });
-
-  test("the pairs to the ISO time parser remain exactly as listed after its relocation", () => {
-    expect(
-      report.rejected
-        .filter(pendingIsoTimePair)
-        .map(({ from, to }) => ({ from, to }))
-        .toSorted(byImporter),
-    ).toEqual(PENDING_ISO_TIME_PAIRS.map(({ from, to }) => ({ from, to })).toSorted(byImporter));
+    expect(report.rejected).toEqual([]);
   });
 
   test("every binding is used, and no import beside it names anything else", () => {
