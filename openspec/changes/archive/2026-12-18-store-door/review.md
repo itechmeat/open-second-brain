@@ -469,4 +469,4 @@ will be a later step, taken only with implementation complete.
 
 ### Archive, taken
 
-The archive was taken with implementation complete, in the pull request that also archives `decouple-store-and-diagnostics`, `decouple-storage-and-diagnostics` and `relocate-serving-and-migration`. Boxes 5.4, 9.1, 11.1 and 11.2 are ticked on the records of `tasks.md`, which supersede the section above, and the record of the archive there states the deviation of 11.1 and the result of 11.2. The Windows live schema result and the timing data stay with CI, as the final section of `tasks.md` states.
+The archive was taken with implementation complete, in the pull request that also archives `decouple-store-and-diagnostics`, `decouple-storage-and-diagnostics` and `relocate-serving-and-migration`. Boxes 5.3, 5.4, 9.1, 10.2, 11.1 and 11.2 are ticked on the records of `tasks.md`, which supersede the section above, and the record of the archive there states the deviation of 11.1 and the result of 11.2. The Windows live schema result and the timing data stay with CI, as the final section of `tasks.md` states.
