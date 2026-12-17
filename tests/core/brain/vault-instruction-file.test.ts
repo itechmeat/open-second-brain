@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Unit tests for `readVaultInstructionFile` - reads a vault-root
  * user-authored instruction file (default `VAULT.md`) and returns
@@ -39,7 +40,7 @@ describe("readVaultInstructionFile - an unreadable file is a failure, not an abs
     try {
       let thrown: unknown;
       try {
-        readVaultInstructionFile(vault);
+        readVaultInstructionFile(vault, defaultConfigPath());
       } catch (err) {
         thrown = err;
       }
@@ -54,14 +55,14 @@ describe("readVaultInstructionFile - an unreadable file is a failure, not an abs
 
 describe("readVaultInstructionFile - default name", () => {
   test("returns null when VAULT.md is absent", () => {
-    const r = readVaultInstructionFile(vault);
+    const r = readVaultInstructionFile(vault, defaultConfigPath());
     expect(r).toBeNull();
   });
 
   test("reads VAULT.md content with line count and vault-relative path", () => {
     const body = "# Vault\n\nI work on X.\nDeadlines matter.\n";
     writeFileSync(join(vault, "VAULT.md"), body);
-    const r = readVaultInstructionFile(vault);
+    const r = readVaultInstructionFile(vault, defaultConfigPath());
     expect(r).not.toBeNull();
     expect(r!.content).toBe(body);
     expect(r!.path).toBe("VAULT.md");
@@ -98,25 +99,25 @@ describe("readVaultInstructionFile - configurable name", () => {
 describe("readVaultInstructionFile - shape", () => {
   test("frozen result object", () => {
     writeFileSync(join(vault, "VAULT.md"), "single line");
-    const r = readVaultInstructionFile(vault);
+    const r = readVaultInstructionFile(vault, defaultConfigPath());
     expect(Object.isFrozen(r!)).toBe(true);
   });
 
   test("counts newlines correctly for trailing-newline file", () => {
     writeFileSync(join(vault, "VAULT.md"), "line one\nline two\n");
-    const r = readVaultInstructionFile(vault);
+    const r = readVaultInstructionFile(vault, defaultConfigPath());
     expect(r!.lines).toBe(2);
   });
 
   test("counts newlines correctly for no-trailing-newline file", () => {
     writeFileSync(join(vault, "VAULT.md"), "line one\nline two");
-    const r = readVaultInstructionFile(vault);
+    const r = readVaultInstructionFile(vault, defaultConfigPath());
     expect(r!.lines).toBe(2);
   });
 
   test("empty file is treated as zero lines", () => {
     writeFileSync(join(vault, "VAULT.md"), "");
-    const r = readVaultInstructionFile(vault);
+    const r = readVaultInstructionFile(vault, defaultConfigPath());
     expect(r!.lines).toBe(0);
     expect(r!.content).toBe("");
   });

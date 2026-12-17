@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The automatic removal of the legacy tree (release 2.0.1,
  * `src/core/store-migration/auto-removal.ts`): the setting beside

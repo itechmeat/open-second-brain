@@ -56,7 +56,7 @@ export interface MeasureDataOwnershipOptions {
   /** The vault as the canonical resolver answered it. */
   readonly vault: string;
   /** Config file to resolve against; the caller's own resolved path. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Targets the install registry knows, from the caller that owns the registry. */
   readonly adapterTargets: ReadonlyArray<string>;
 }
@@ -227,7 +227,7 @@ export function measureDataOwnership(opts: MeasureDataOwnershipOptions): DataOwn
   try {
     search = resolveSearchConfig({
       vault: opts.vault,
-      ...(opts.configPath === undefined ? {} : { configPath: opts.configPath }),
+      configPath: opts.configPath,
       protectToOwner: opts.protectToOwner,
       platformDirsEnv: opts.platformDirsEnv,
     });

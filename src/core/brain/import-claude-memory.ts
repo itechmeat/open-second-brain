@@ -27,6 +27,8 @@ import { TagSyntaxError } from "./tag-syntax.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface ImportClaudeMemoryOpts {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly vault: string;
   /** Platform directories of the host, for the owner-stamp read. */
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -175,7 +177,9 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
   // session-derived - agent-writable from conversation content - so a
   // poisoned entry must not become a live rule on landing. Same window
   // source as every first-party unconfirmed write, read fail-soft.
-  const unconfirmedUntil = isoSecond(addDays(now, unconfirmedWindowDays(opts.vault)));
+  const unconfirmedUntil = isoSecond(
+    addDays(now, unconfirmedWindowDays(opts.vault, opts.configPath)),
+  );
 
   const manifest = loadManifest(opts.vault);
   const newImports: Record<string, { pref_id: string; sha256: string; imported_at: string }> = {
@@ -266,7 +270,13 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
         importedAt,
         unconfirmedUntil,
         bodySha256: parsed.bodySha256,
-        owner: resolvedOwnerFor(opts.vault, prefFile, undefined, undefined, opts.platformDirsEnv),
+        owner: resolvedOwnerFor(
+          opts.vault,
+          prefFile,
+          undefined,
+          opts.configPath,
+          opts.platformDirsEnv,
+        ),
       };
       try {
         // This module renders its own frontmatter and writes it with
@@ -369,6 +379,7 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
     // the archive's filename still cannot disagree with its provenance.
     snapshotRunId = takeSnapshot(opts.vault, BRAIN_SNAPSHOT_REASON.importClaudeMemory, {
       now,
+      configPath: opts.configPath,
     }).runId;
   }
 
@@ -490,9 +501,9 @@ function addDays(date: Date, days: number): Date {
  * fail-soft for the same reason the restore's is: a vault with no
  * readable `_brain.yaml` still gets the shipped default, not a live rule.
  */
-function unconfirmedWindowDays(vault: string): number {
+function unconfirmedWindowDays(vault: string, configPath: string): number {
   try {
-    return loadBrainConfig(vault).dream.unconfirmed_window_days;
+    return loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
   } catch {
     return DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
   }

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain payload get|list|gc` (payload registry, t_35440e83).
  *
@@ -135,7 +136,7 @@ function payloadGc(argv: string[]): number {
   });
   const vault = brainVerbContext(flags).vault;
   const apply = flags["apply"] === true;
-  const result = collectPayloadGarbage(vault, { apply });
+  const result = collectPayloadGarbage(vault, { configPath: defaultConfigPath(), apply });
   if (flags["json"] === true) {
     okJson({
       applied: result.applied,

@@ -83,17 +83,21 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
 
     const facts: ExtractedFact[] = [{ family: "quantity", text: "acme shipped 5 units", line: 1 }];
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts,
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-1",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts,
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-1",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
 
     // The capture completed - the junk-label skip did not break it.
     expect(result.created).toBe(1);
@@ -121,17 +125,21 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     writeEntityNode("orgs", "ent-orgs-junkname", "***", ["Initech"]);
 
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: "initech shipped 7 units", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-3",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: "initech shipped 7 units", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-3",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(1);
 
     // Anchored via the valid alias form.
@@ -153,17 +161,21 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     // valid label after stripping, so anchoring must resolve it.
     writeEntityNode("orgs", "ent-orgs-globex", "**Globex**");
     const dedup = new Map<string, DedupIndexEntry>();
-    routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: "globex raised 10 units", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-2",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: "globex raised 10 units", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-2",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
     expect(anchored).toBeDefined();
     expect(anchored!).toContain("ent-orgs-globex");
@@ -181,17 +193,21 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
   test("spaced fact text anchors a hyphenated stored name", () => {
     writeEntityNode("people", "ent-people-ada-lovelace", "Ada-Lovelace");
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-4",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-4",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
     expect(anchored).toBeDefined();
@@ -203,17 +219,21 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     // alias - through its last path segment - can anchor the node.
     writeEntityNode("people", "ent-people-ada-lovelace", "Initech", ["people/ada_lovelace"]);
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-5",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: "ada lovelace shipped 5 units", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-5",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
     expect(anchored).toBeDefined();
@@ -223,17 +243,21 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
   test("a mid-word mention never anchors into a signal", () => {
     writeEntityNode("people", "ent-people-ada", "Ada");
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: "canada shipped 5 units", line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-6",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: "canada shipped 5 units", line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-6",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(1);
     expect(inboxSignalBodies().every((b) => !b.includes("ent-people-ada"))).toBe(true);
   });
@@ -246,17 +270,21 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const after = rest.slice(4).join("");
     writeEntityNode("people", "ent-people-ideograph-name", name);
     const dedup = new Map<string, DedupIndexEntry>();
-    const result = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [{ family: "quantity", text: `${before}${name}${after}`, line: 1 }],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "session#turn-7",
-      dedup,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [{ family: "quantity", text: `${before}${name}${after}`, line: 1 }],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "session#turn-7",
+        dedup,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
     expect(anchored).toBeDefined();

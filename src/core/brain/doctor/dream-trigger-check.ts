@@ -32,8 +32,7 @@ const DAY_MS = 86_400_000;
 export const dreamTriggerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamDayStatus(ctx.vault, {
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    const status = dreamDayStatus(ctx.vault, ctx.configPath, {
       now: ctx.now.getTime(),
     });
     if (status.owner === null) return;

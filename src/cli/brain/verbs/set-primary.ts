@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
 import { brainSettingsFromStore } from "../../../core/brain/policy/load.ts";
 import { setBrainSetting, unsetBrainSetting } from "../../../core/brain/policy/settings-write.ts";
@@ -94,7 +95,7 @@ export async function cmdBrainSetPrimary(argv: string[]): Promise<number> {
   try {
     const agent = resolveBrainAgent(flags, config);
     const bound = setPrimaryWithOwner(vault, config, agent, name, () =>
-      vault === null || brainSettingsFromStore(vault)
+      vault === null || brainSettingsFromStore(vault, defaultConfigPath())
         ? setPrimaryInStore(vault, config, agent, name)
         : setPrimaryAgent(vault, name),
     );

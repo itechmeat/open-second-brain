@@ -97,18 +97,22 @@ interface RouteOpts {
 }
 
 function route(facts: ExtractedFact[], dedup: Map<string, DedupIndexEntry>, opts: RouteOpts = {}) {
-  return routeExtractedFacts(vault, {
-    host: FACT_ROUTE_HOST,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    facts,
-    agent: "claude-dev-agent",
-    now: NOW,
-    sessionRef: "session#turn-1",
-    dedup,
-    ...opts,
-    platformDirsEnv: processDirsEnv(),
-  });
+  return routeExtractedFacts(
+    vault,
+    {
+      host: FACT_ROUTE_HOST,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      facts,
+      agent: "claude-dev-agent",
+      now: NOW,
+      sessionRef: "session#turn-1",
+      dedup,
+      ...opts,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
 }
 
 // ----- Config surface (guardrails block) -------------------------------------

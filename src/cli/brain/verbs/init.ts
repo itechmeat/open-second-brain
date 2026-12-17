@@ -63,7 +63,7 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
   // Resolved once, ahead of both renderers: the human stream prints it
   // as a rail line and the machine stream carries it as a field, and a
   // second evaluation could disagree with the first.
-  const empty = brainHasNothingRecorded(vault);
+  const empty = brainHasNothingRecorded(vault, config);
 
   if (flags["json"]) {
     okJson({
@@ -176,8 +176,8 @@ function freshSwitchWarning(freshSwitch: BootstrapBrainResult["freshSwitch"]): s
  * recorded - a Brain whose inbox has been drained into `processed/` has
  * a history, and telling its operator it is empty would be false.
  */
-function brainHasNothingRecorded(vault: string): boolean {
-  const { counts } = computeBrainStatus(vault);
+function brainHasNothingRecorded(vault: string, configPath: string): boolean {
+  const { counts } = computeBrainStatus(vault, configPath);
   return (
     counts.inbox +
       counts.inbox_processed +

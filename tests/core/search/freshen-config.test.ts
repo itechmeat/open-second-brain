@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,6 +77,7 @@ test("background embeddings are opt-in", () => {
 test("a config resolved without a file carries no config path", () => {
   expect(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,

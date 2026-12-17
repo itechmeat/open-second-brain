@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -42,17 +43,21 @@ describe("context receipts", () => {
   test("packContext can emit a redaction-safe receipt without changing selected items", () => {
     writePref("alpha", "alpha topic", "Keep answers short", "Body with token=secret-value");
 
-    const pack = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      receipt: {
-        host: "unit-test",
-        sessionId: "session-a",
-        trigger: "context_pack",
-        createdAt: "2026-05-31T12:00:00Z",
+    const pack = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        receipt: {
+          host: "unit-test",
+          sessionId: "session-a",
+          trigger: "context_pack",
+          createdAt: "2026-05-31T12:00:00Z",
+        },
       },
-    });
+      defaultConfigPath(),
+    );
 
     expect(pack.items.map((item) => item.id)).toEqual(["pref-alpha"]);
     expect(pack.receiptId).toStartWith("ctn_");
@@ -82,15 +87,19 @@ describe("context receipts", () => {
     writeFileSync(brainActivePath(vault), "# Active\n\nUse project conventions.\n");
     writePref("bravo", "bravo topic", "Prefer concrete release notes", "Body");
 
-    const pack = buildPreCompressPack(vault, {
-      topK: 10,
-      receipt: {
-        host: "unit-test",
-        sessionId: "session-b",
-        trigger: "pre_compress",
-        createdAt: "2026-05-31T12:05:00Z",
+    const pack = buildPreCompressPack(
+      vault,
+      {
+        topK: 10,
+        receipt: {
+          host: "unit-test",
+          sessionId: "session-b",
+          trigger: "pre_compress",
+          createdAt: "2026-05-31T12:05:00Z",
+        },
       },
-    });
+      defaultConfigPath(),
+    );
 
     expect(pack.receiptId).toStartWith("ctn_");
     const receipts = listContinuityRecords(vault, { kind: "context_receipt" });
@@ -635,6 +644,6 @@ function writePref(slug: string, topic: string, principle: string, body: string)
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }

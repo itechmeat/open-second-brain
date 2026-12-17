@@ -220,7 +220,7 @@ function toolBrainTrigger(
   // joins the owner view: below local reach a trigger naming a record
   // the caller cannot read answers as an absent one.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, ctx.agentName),
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
     reachView(vault, contextReach(ctx)),
   );
   if (operation === "scan") {
@@ -233,15 +233,19 @@ function toolBrainTrigger(
       now,
       cooldownDays,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          configPath: defaultConfigPath(),
-          env: callerEnv(),
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-        }),
+        runDoctor(
+          target,
+          {
+            configPath: defaultConfigPath(),
+            env: callerEnv(),
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+          },
+          defaultConfigPath(),
+        ),
       ...(readable !== undefined ? { readable } : {}),
     });
     return {

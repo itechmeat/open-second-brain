@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_context` carries the pulse block of the server's group
  * (design D11; spec `pulse-session` "Hosts without hooks get the block
@@ -47,6 +48,7 @@ function raise(summary: string): void {
         session: null,
         authority: "agent",
       },
+      configPath: defaultConfigPath(),
     },
     withChangeText({
       changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],

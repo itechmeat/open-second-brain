@@ -80,7 +80,7 @@ function writeConfirmed(slug: string, scope: string, evidenced_by: string[], own
       scope,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

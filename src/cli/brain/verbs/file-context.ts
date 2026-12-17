@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { fileContextRecall } from "../../../core/brain/file-recall.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
@@ -40,7 +41,7 @@ export async function cmdBrainFileContext(argv: string[]): Promise<number> {
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
-    configPath: config ?? undefined,
+    configPath: config ?? defaultConfigPath(),
   });
   const result = await fileContextRecall(searchConfig, {
     transportReach: CLI_TRANSPORT_REACH,

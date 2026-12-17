@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What a freeze actually holds, and the one thing it deliberately does
  * not (who-wrote-what, Task C).
@@ -80,6 +81,7 @@ describe("the content lane while frozen", () => {
         platformDirsEnv: processDirsEnv(),
         path: "notes/frozen.md",
         content: "body",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(VaultFrozenError);
     expect(existsSync(join(vault, "notes", "frozen.md"))).toBe(false);
@@ -90,6 +92,7 @@ describe("the content lane while frozen", () => {
     expect(() =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "notes/batch.md", content: "body" }], {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(VaultFrozenError);
     expect(existsSync(join(vault, "notes", "batch.md"))).toBe(false);

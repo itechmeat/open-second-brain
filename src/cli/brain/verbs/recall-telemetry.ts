@@ -35,7 +35,7 @@ export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
 
 function listTelemetry(argv: string[]): number {
   const { flags } = parseTelemetryFlags(argv);
-  const vault = brainVerbContext(flags).vault;
+  const { vault, config } = brainVerbContext(flags);
   const filter = telemetryFilter(flags, "brain recall-telemetry list");
   const records = listRecallTelemetry(vault, filter);
 
@@ -55,7 +55,7 @@ function listTelemetry(argv: string[]): number {
 
 function summarizeTelemetry(argv: string[]): number {
   const { flags } = parseTelemetryFlags(argv);
-  const vault = brainVerbContext(flags).vault;
+  const { vault, config } = brainVerbContext(flags);
   const summary = summarizeRecallTelemetry(
     vault,
     telemetryFilter(flags, "brain recall-telemetry summary"),
@@ -93,7 +93,7 @@ function rejectRecallOnlyFlags(
 function listGate(argv: string[]): number {
   const { flags } = parseTelemetryFlags(argv);
   rejectRecallOnlyFlags(flags, "brain recall-telemetry gate-list");
-  const vault = brainVerbContext(flags).vault;
+  const { vault, config } = brainVerbContext(flags);
   const filter = telemetryFilter(flags, "brain recall-telemetry gate-list");
   const records = listGateTelemetry(vault, {
     ...(filter.host !== undefined ? { host: filter.host } : {}),
@@ -117,7 +117,7 @@ function listGate(argv: string[]): number {
 function summarizeGate(argv: string[]): number {
   const { flags } = parseTelemetryFlags(argv);
   rejectRecallOnlyFlags(flags, "brain recall-telemetry gate-summary", ["limit"]);
-  const vault = brainVerbContext(flags).vault;
+  const { vault, config } = brainVerbContext(flags);
   const filter = telemetryFilter(flags, "brain recall-telemetry gate-summary");
   const summary = summarizeGateTelemetry(vault, {
     ...(filter.host !== undefined ? { host: filter.host } : {}),
@@ -147,7 +147,7 @@ function costMeter(argv: string[]): number {
       );
     }
   }
-  const vault = brainVerbContext(flags).vault;
+  const { vault, config } = brainVerbContext(flags);
   const since = trimOrUndefined(flags["since"]);
   const until = trimOrUndefined(flags["until"]);
   // Parse each numeric weight once; the cost meter omits undefined weights
@@ -211,7 +211,7 @@ function deadWeight(argv: string[]): number {
       );
     }
   }
-  const vault = brainVerbContext(flags).vault;
+  const { vault, config } = brainVerbContext(flags);
   const since = trimOrUndefined(flags["since"]);
   const until = trimOrUndefined(flags["until"]);
   const rawLimit = parsePositiveInteger(
@@ -219,7 +219,7 @@ function deadWeight(argv: string[]): number {
     "brain recall-telemetry dead-weight",
     "--limit",
   );
-  const report = computeDeadWeight(vault, {
+  const report = computeDeadWeight(vault, config, {
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
     ...(rawLimit !== undefined ? { deadLimit: Math.min(rawLimit, DEAD_WEIGHT_MAX_LIMIT) } : {}),

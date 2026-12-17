@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The second half of the ask rule at the end of a turn
  * (`hooks/lib/pulse-ask-check.ts`, the pulse ask rule): a closing line that
@@ -81,7 +82,7 @@ const ask = (kind: string, summary: string): Record<string, unknown> => ({
 /** Raises an open question as `caller` on the board of the test's store. */
 function raiseAsk(caller: PulseCaller, summary: string, kind = "question"): void {
   const written = pulseWrite(
-    { view: PULSE_VIEW_OPERATIONS, caller },
+    { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
     withSpokenText({
       changes: [{ action: "raise", kind, summary, waiting: "blocked", change_text: CHANGE }],
     }),
@@ -581,7 +582,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
   test("an ask the turn raised still covers it under its new token after its project was renamed", async () => {
     // The turn's write, as the host keeps its answer.
     const written = pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: agent },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent, configPath: defaultConfigPath() },
       withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
     );
     expect(written).toMatchObject({ status: "ok" });
@@ -594,7 +595,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     };
     // The project is renamed before the Stop: the ask keeps its old token among its former ones.
     const renamed = pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: agent },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent, configPath: defaultConfigPath() },
       withSpokenText({ changes: [{ action: "rename", letters: "be" }] } as never),
     );
     expect(renamed).toMatchObject({ status: "ok" });
@@ -636,7 +637,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     try {
       // The write is recorded and answers ok; its refresh finds the lock held.
       written = pulseWrite(
-        { view: PULSE_VIEW_OPERATIONS, caller: agent },
+        { view: PULSE_VIEW_OPERATIONS, caller: agent, configPath: defaultConfigPath() },
         withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
       );
     } finally {

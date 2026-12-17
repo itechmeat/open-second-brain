@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A trigger whose cooldown key it adopted from a private trigger (fifth
  * closure round, finding 1).
@@ -57,7 +58,7 @@ function pref(e: LaneEnv, slug: string, principle: string): void {
       confirmed_at: "2026-08-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

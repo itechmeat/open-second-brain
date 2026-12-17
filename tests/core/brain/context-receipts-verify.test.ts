@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Re-hash verification of context receipts (t_4300e5fd) - the kernel.
  *
@@ -161,7 +162,7 @@ describe("verifyContextReceipt", () => {
     const abs = writePage("Brain/preferences/pref-alpha.md", PAGE_BODY);
     const receipt = emitPageReceipt(abs, PAGE_BODY);
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     expect(verification.receiptId).toBe(receipt.id);
     expect(verification.createdAt).toBe(receipt.createdAt);
@@ -180,7 +181,7 @@ describe("verifyContextReceipt", () => {
     const receipt = emitPageReceipt(abs, PAGE_BODY);
     writePage("Brain/preferences/pref-bravo.md", "The body was silently replaced.\n");
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     const item = verification.items[0]!;
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.changed);
@@ -194,7 +195,7 @@ describe("verifyContextReceipt", () => {
     const receipt = emitPageReceipt(abs, PAGE_BODY);
     rmSync(abs);
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     const item = verification.items[0]!;
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.unavailable);
@@ -209,7 +210,7 @@ describe("verifyContextReceipt", () => {
     rmSync(abs);
     mkdirSync(abs);
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     const item = verification.items[0]!;
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.unavailable);
@@ -233,14 +234,14 @@ describe("verifyContextReceipt", () => {
       budget: { max_tokens: 999, max_chars_per_memory: maxChars },
     });
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     expect(verification.items[0]!.verdict).toBe(RECEIPT_VERIFY_VERDICT.match);
 
     // The same page edited BEYOND the cut: the re-derived text differs.
     const edited = `${"Rewritten filler. ".repeat(40)}A different closing rule.\n`;
     writePage("Brain/preferences/pref-trimmed.md", edited);
-    const changed = verifyContextReceipt(vault, receipt);
+    const changed = verifyContextReceipt(vault, receipt, defaultConfigPath());
     expect(changed.items[0]!.verdict).toBe(RECEIPT_VERIFY_VERDICT.changed);
   });
 
@@ -265,7 +266,7 @@ describe("verifyContextReceipt", () => {
       budget: { top_k: 10 },
     });
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     expect(verification.trigger).toBe("pre_compress");
     const active = verification.items.find((item) => item.id === RECEIPT_ITEM_ACTIVE_BODY)!;
@@ -292,7 +293,7 @@ describe("verifyContextReceipt", () => {
       finalText: "eager layer",
     });
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     expect(verification.sessionInjected).toBe(true);
     expect(verification.trigger).toBe("session_inject");
@@ -318,7 +319,7 @@ describe("verifyContextReceipt", () => {
       finalText: "",
     });
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     const item = verification.items[0]!;
     expect(item.id).toBe(RECEIPT_ITEM_STANDING_RULES);
@@ -343,12 +344,12 @@ describe("verifyContextReceipt", () => {
       finalText: deliveredText(PAGE_BODY),
     });
 
-    expect(verifyContextReceipt(vault, absoluteReceipt).items[0]!.verdict).toBe(
-      RECEIPT_VERIFY_VERDICT.match,
-    );
-    expect(verifyContextReceipt(vault, relativeReceipt).items[0]!.verdict).toBe(
-      RECEIPT_VERIFY_VERDICT.match,
-    );
+    expect(
+      verifyContextReceipt(vault, absoluteReceipt, defaultConfigPath()).items[0]!.verdict,
+    ).toBe(RECEIPT_VERIFY_VERDICT.match);
+    expect(
+      verifyContextReceipt(vault, relativeReceipt, defaultConfigPath()).items[0]!.verdict,
+    ).toBe(RECEIPT_VERIFY_VERDICT.match);
   });
 
   test("a path escaping the vault maps to unavailable(file_missing) and never throws", () => {
@@ -362,8 +363,8 @@ describe("verifyContextReceipt", () => {
       finalText: PAGE_BODY,
     });
 
-    expect(() => verifyContextReceipt(vault, receipt)).not.toThrow();
-    const verification = verifyContextReceipt(vault, receipt);
+    expect(() => verifyContextReceipt(vault, receipt, defaultConfigPath())).not.toThrow();
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
     const item = verification.items[0]!;
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.unavailable);
     expect(item.unavailableReason).toBe(RECEIPT_VERIFY_UNAVAILABLE_REASON.file_missing);
@@ -375,7 +376,7 @@ describe("verifyContextReceipt", () => {
     const abs = writePage("Brain/retired/pref-retired.md", retiredBody);
     const receipt = emitPageReceipt(abs, retiredBody);
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     expect(verification.items[0]!.verdict).toBe(RECEIPT_VERIFY_VERDICT.match);
   });
@@ -401,7 +402,7 @@ describe("verifyContextReceipt", () => {
     rmSync(goneAbs);
     const recordsBefore = listContinuityRecords(vault, {}).length;
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     expect(verification.counts).toEqual({ match: 1, changed: 1, unavailable: 1 });
     expect(listContinuityRecords(vault, {}).length).toBe(recordsBefore);
@@ -415,7 +416,7 @@ describe("verifyContextReceipt", () => {
       payload: { ...emitted.payload, trigger: "alien-pipeline" },
     };
 
-    const verification = verifyContextReceipt(vault, receipt);
+    const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
     // The header never asserts a trigger the receipt did not carry: the
     // unknown marker names the gap and the raw value rides beside it,
@@ -431,7 +432,7 @@ describe("verifyContextReceipt", () => {
     // A non-string raw has no honest value to carry; the marker alone
     // says the trigger was unreadable.
     const numeric = { ...emitted, payload: { ...emitted.payload, trigger: 42 } };
-    const numericVerification = verifyContextReceipt(vault, numeric);
+    const numericVerification = verifyContextReceipt(vault, numeric, defaultConfigPath());
     expect(numericVerification.trigger).toBe(RECEIPT_TRIGGER_UNKNOWN);
     expect(numericVerification.triggerRaw).toBeNull();
   });
@@ -464,7 +465,7 @@ describe("verifyContextReceipt", () => {
       budget: { max_chars_per_memory: maxChars },
     });
 
-    expect(verifyContextReceipt(vault, receipt).items[0]!.verdict).toBe(
+    expect(verifyContextReceipt(vault, receipt, defaultConfigPath()).items[0]!.verdict).toBe(
       RECEIPT_VERIFY_VERDICT.match,
     );
   });
@@ -491,7 +492,7 @@ describe("verifyContextReceipt", () => {
       `---\nid: pref-staged-gap\n---\n\n${"Rewritten prose. ".repeat(30)}\n`,
     );
 
-    const item = verifyContextReceipt(vault, receipt).items[0]!;
+    const item = verifyContextReceipt(vault, receipt, defaultConfigPath()).items[0]!;
 
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.changed);
     expect(item.note).toContain("cut mode");
@@ -512,7 +513,7 @@ describe("verifyContextReceipt", () => {
     });
     const receipt = emitPageReceipt(abs, wrapped);
 
-    expect(verifyContextReceipt(vault, receipt).items[0]!.verdict).toBe(
+    expect(verifyContextReceipt(vault, receipt, defaultConfigPath()).items[0]!.verdict).toBe(
       RECEIPT_VERIFY_VERDICT.match,
     );
   });
@@ -531,13 +532,15 @@ describe("verifyContextReceipt", () => {
     // receipt below can only match through the older form.
     expect(legacy).not.toBe(wrapUntrustedSource(deliveredText(body), { path: rel }));
 
-    expect(verifyContextReceipt(vault, emitPageReceipt(abs, legacy)).items[0]!.verdict).toBe(
-      RECEIPT_VERIFY_VERDICT.match,
-    );
+    expect(
+      verifyContextReceipt(vault, emitPageReceipt(abs, legacy), defaultConfigPath()).items[0]!
+        .verdict,
+    ).toBe(RECEIPT_VERIFY_VERDICT.match);
     const current = wrapUntrustedSource(deliveredText(body), { path: rel });
-    expect(verifyContextReceipt(vault, emitPageReceipt(abs, current)).items[0]!.verdict).toBe(
-      RECEIPT_VERIFY_VERDICT.match,
-    );
+    expect(
+      verifyContextReceipt(vault, emitPageReceipt(abs, current), defaultConfigPath()).items[0]!
+        .verdict,
+    ).toBe(RECEIPT_VERIFY_VERDICT.match);
   });
 
   test("a delimited receipt written before 2.0.10 reads changed once the page is edited", () => {
@@ -552,7 +555,7 @@ describe("verifyContextReceipt", () => {
     const receipt = emitPageReceipt(abs, legacyWrappedText(deliveredText(body), rel));
     writePage(rel, "Wrap the card in <article> and close it with </article>.\n");
 
-    const item = verifyContextReceipt(vault, receipt).items[0]!;
+    const item = verifyContextReceipt(vault, receipt, defaultConfigPath()).items[0]!;
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.changed);
     expect(item.observedHash).not.toBe(item.expectedHash);
   });
@@ -589,7 +592,7 @@ describe("verifyContextReceipt", () => {
       budget: { top_k: 10 },
     });
 
-    const item = verifyContextReceipt(vault, receipt).items[0]!;
+    const item = verifyContextReceipt(vault, receipt, defaultConfigPath()).items[0]!;
     expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.match);
   });
 });
@@ -612,7 +615,7 @@ describe("deduplicated repeated items", () => {
     // page behind the FIRST copy is what that item's own verification
     // covers.
     rmSync(abs);
-    const verification = verifyContextReceipt(vault, record);
+    const verification = verifyContextReceipt(vault, record, defaultConfigPath());
     const deduped = verification.items.find((item) => item.id === "item-two")!;
     expect(deduped.verdict).toBe(RECEIPT_VERIFY_VERDICT.match);
     expect(deduped.observedHash).toBe(sha256Hex(replacement));
@@ -636,7 +639,7 @@ describe("deduplicated repeated items", () => {
       ],
       finalText: dedupReplacementText("item-one"),
     });
-    const verification = verifyContextReceipt(vault, tampered);
+    const verification = verifyContextReceipt(vault, tampered, defaultConfigPath());
     const deduped = verification.items.find((item) => item.id === "item-two")!;
     expect(deduped.verdict).toBe(RECEIPT_VERIFY_VERDICT.changed);
     expect(sha256Hex(dedupReplacementText("item-one"))).not.toBe(deduped.expectedHash);

@@ -50,14 +50,18 @@ afterEach(() => {
 
 describe("RunDoctorResult trust-layer atoms", () => {
   test("clean vault: legacy fields empty, trust verdict computed by C4", () => {
-    const result = runDoctor(tmp, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      tmp,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     // Old surface unchanged.
     expect(result.warnings).toEqual([]);
     expect(result.errors).toEqual([]);
@@ -71,14 +75,18 @@ describe("RunDoctorResult trust-layer atoms", () => {
   });
 
   test("frozen result", () => {
-    const result = runDoctor(tmp, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      tmp,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(Object.isFrozen(result)).toBe(true);
   });
 });

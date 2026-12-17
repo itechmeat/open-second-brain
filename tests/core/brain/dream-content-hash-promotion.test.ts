@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Integration coverage for the Brain Integrity Suite Critical fix
  * surfaced during code review: dream's promotion path must produce
@@ -65,6 +66,7 @@ describe("dream content_hash on promotion", () => {
     const first = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-12T10:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(first.new_unconfirmed).toContain(`pref-${topic}`);
 
@@ -84,6 +86,7 @@ describe("dream content_hash on promotion", () => {
     const second = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-12T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(second.confirmed).toContain(`pref-${topic}`);
 

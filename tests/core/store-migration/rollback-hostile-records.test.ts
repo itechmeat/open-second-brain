@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The rollback replays records of every device, and a synced peer can
  * write any body (FORMAT.md, Trust). Records whose paths climb out of

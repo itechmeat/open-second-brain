@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -57,7 +58,7 @@ function seedQueryVault(): void {
       evidenced_by: [`[[${sig.id}]]`],
       confirmed_at: null,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

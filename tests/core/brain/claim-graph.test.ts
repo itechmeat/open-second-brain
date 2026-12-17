@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,6 +76,7 @@ test("currentTruth excludes tombstoned claims but keeps live tips", () => {
     path: doomed,
     reason: "wrong",
     now: new Date("2026-07-18T00:00:00Z"),
+    configPath: defaultConfigPath(),
   });
 
   const graph = buildClaimGraph(vault, { storePages: claimGraphStorePages });
@@ -92,6 +94,7 @@ test("history (allClaims) includes tombstoned claims for audit", () => {
     path: doomed,
     reason: "wrong",
     now: new Date("2026-07-18T00:00:00Z"),
+    configPath: defaultConfigPath(),
   });
 
   const graph = buildClaimGraph(vault, { storePages: claimGraphStorePages });

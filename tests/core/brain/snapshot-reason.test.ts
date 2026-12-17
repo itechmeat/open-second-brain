@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * U7: the typed snapshot reason and the log event that records it.
  *
@@ -65,7 +66,12 @@ function loggedSnapshotEvents(): ReadonlyArray<Record<string, unknown>> {
 describe("createSnapshot stamps the reason into the sidecar", () => {
   test("the reason reaches the manifest and the listing reads it back", () => {
     const runId = "entity-prune-2026-08-10-070000";
-    createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.entityPrune });
+    createSnapshot(
+      vault,
+      runId,
+      { reason: BRAIN_SNAPSHOT_REASON.entityPrune },
+      defaultConfigPath(),
+    );
 
     expect(readManifestSidecar(vault, runId)?.snapshot_reason).toBe(
       BRAIN_SNAPSHOT_REASON.entityPrune,
@@ -80,7 +86,7 @@ describe("createSnapshot stamps the reason into the sidecar", () => {
     // snapshots directory replicates to peers running older builds.
     for (const reason of Object.values(BRAIN_SNAPSHOT_REASON)) {
       const runId = `${reason}-roundtrip`;
-      createSnapshot(vault, runId, { reason });
+      createSnapshot(vault, runId, { reason }, defaultConfigPath());
       expect(`${reason}: ${readManifestSidecar(vault, runId)?.snapshot_reason}`).toBe(
         `${reason}: ${reason}`,
       );
@@ -89,7 +95,7 @@ describe("createSnapshot stamps the reason into the sidecar", () => {
 
   test("a sidecar with no reason reads as null, not as the run-id prefix", () => {
     const runId = "dream-2026-08-10-070000";
-    createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.dream });
+    createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.dream }, defaultConfigPath());
     // Remove the sidecar entirely: the archive now looks exactly like one
     // written before the reason existed, and its run id still begins with
     // a registered reason. Guessing from that prefix would report `dream`
@@ -104,7 +110,7 @@ describe("createSnapshot stamps the reason into the sidecar", () => {
 
   test("an unregistered reason keeps the record that drift detection needs", () => {
     const runId = "dream-tampered";
-    createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.dream });
+    createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.dream }, defaultConfigPath());
     const sidecar = manifestSidecarPath(vault, runId);
     const parsed = JSON.parse(readFileSync(sidecar, "utf8")) as Record<string, unknown>;
     writeFileSync(sidecar, JSON.stringify({ ...parsed, snapshot_reason: "spring-cleaning" }));
@@ -128,7 +134,12 @@ describe("createSnapshot stamps the reason into the sidecar", () => {
 describe("createSnapshot emits exactly one snapshot log event", () => {
   test("the event carries the run id, the reason and the archive size", () => {
     const runId = "upgrade-2026-08-10-070000";
-    const res = createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.upgrade });
+    const res = createSnapshot(
+      vault,
+      runId,
+      { reason: BRAIN_SNAPSHOT_REASON.upgrade },
+      defaultConfigPath(),
+    );
 
     const events = loggedSnapshotEvents();
     expect(events).toHaveLength(1);
@@ -138,8 +149,18 @@ describe("createSnapshot emits exactly one snapshot log event", () => {
   });
 
   test("two snapshots produce two events, one each", () => {
-    createSnapshot(vault, "dream-one", { reason: BRAIN_SNAPSHOT_REASON.dream });
-    createSnapshot(vault, "manual-two", { reason: BRAIN_SNAPSHOT_REASON.manual });
+    createSnapshot(
+      vault,
+      "dream-one",
+      { reason: BRAIN_SNAPSHOT_REASON.dream },
+      defaultConfigPath(),
+    );
+    createSnapshot(
+      vault,
+      "manual-two",
+      { reason: BRAIN_SNAPSHOT_REASON.manual },
+      defaultConfigPath(),
+    );
     const events = loggedSnapshotEvents();
     expect(events.map((e) => e["run_id"]).toSorted()).toEqual(["dream-one", "manual-two"]);
     expect(events.map((e) => e["reason"]).toSorted()).toEqual(["dream", "manual"]);
@@ -155,7 +176,12 @@ describe("createSnapshot emits exactly one snapshot log event", () => {
     writeFileSync(dirs.log, "not a directory\n");
 
     const runId = "delete-by-source-logless";
-    const res = createSnapshot(vault, runId, { reason: BRAIN_SNAPSHOT_REASON.deleteBySource });
+    const res = createSnapshot(
+      vault,
+      runId,
+      { reason: BRAIN_SNAPSHOT_REASON.deleteBySource },
+      defaultConfigPath(),
+    );
 
     expect(existsSync(res.path)).toBe(true);
     // The reason still made it into the sidecar: only the audit line was

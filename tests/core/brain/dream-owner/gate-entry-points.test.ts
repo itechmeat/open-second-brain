@@ -249,20 +249,24 @@ describe("a device that is not the owner", () => {
         safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
       });
       const dreamTask = set.tasks.find((t) => t.name === LANE_TASK.dream)!;
-      const result = await runMaintenance(vault, {
-        holder: "test",
-        now: new Date(),
-        force: true,
-        tasks: [
-          dreamTask,
-          {
-            name: LANE_TASK.bridges,
-            run: async () => {
-              otherRan = true;
+      const result = await runMaintenance(
+        vault,
+        {
+          holder: "test",
+          now: new Date(),
+          force: true,
+          tasks: [
+            dreamTask,
+            {
+              name: LANE_TASK.bridges,
+              run: async () => {
+                otherRan = true;
+              },
             },
-          },
-        ],
-      });
+          ],
+        },
+        defaultConfigPath(),
+      );
       const row = result.tasks.find((t) => t.name === LANE_TASK.dream)!;
       expect(row.ok).toBe(true);
       expect(row.skipped).toContain("not the dream owner");
@@ -310,12 +314,16 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
         safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
       });
       const dreamTask = set.tasks.find((t) => t.name === LANE_TASK.dream)!;
-      const result = await runMaintenance(vault, {
-        holder: "test",
-        now: new Date(),
-        force: true,
-        tasks: [dreamTask],
-      });
+      const result = await runMaintenance(
+        vault,
+        {
+          holder: "test",
+          now: new Date(),
+          force: true,
+          tasks: [dreamTask],
+        },
+        defaultConfigPath(),
+      );
       expect(spy).toHaveBeenCalledTimes(1);
       const row = result.tasks.find((t) => t.name === LANE_TASK.dream)!;
       expect(row.ok).toBe(true);
@@ -384,7 +392,7 @@ describe("the staged dream lifecycle lock", () => {
   test("discard rechecks under the lock before deleting a bundle", () => {
     const spy = forceTransferInsideLock();
     try {
-      expect(() => discardDreamBundle(vault, RUN_ID, { configPath })).toThrow(
+      expect(() => discardDreamBundle(vault, defaultConfigPath(), RUN_ID)).toThrow(
         expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }),
       );
     } finally {
@@ -477,7 +485,11 @@ describe("previews on a device that is not the owner", () => {
     {
       name: "review-candidates",
       run: async () => {
-        await buildReviewCandidates(vault, { platformDirsEnv: processDirsEnv() });
+        await buildReviewCandidates(
+          vault,
+          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+          defaultConfigPath(),
+        );
       },
     },
     {

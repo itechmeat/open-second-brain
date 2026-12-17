@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /** Fault injection at the append boundary must report the committed prefix. */
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
@@ -25,7 +26,11 @@ const caller: PulseCaller = {
   authority: "agent",
 };
 const write = (input: PulseWriteInput) =>
-  writeBoard({ caller, view: PULSE_VIEW_OPERATIONS }, withChangeText(input), board.handle).answer;
+  writeBoard(
+    { caller, view: PULSE_VIEW_OPERATIONS, configPath: defaultConfigPath() },
+    withChangeText(input),
+    board.handle,
+  ).answer;
 const records = () => readPulseRecords(board.handle).records;
 const items = () => [...foldPulse(records(), { now: Date.now() }).items.values()];
 const storeWrite = writer.storeWrite;
@@ -182,6 +187,7 @@ test("names deferred until after a failed board append are retried, including th
           ],
         },
       },
+      configPath: defaultConfigPath(),
     },
     withChangeText({
       changes: [

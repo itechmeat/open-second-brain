@@ -58,28 +58,36 @@ afterEach(() => {
 
 function codes(): string[] {
   return (
-    runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    }).uncertain ?? []
-  ).map((entry) => entry.code);
-}
-
-describe("runDoctor — the vault identity marker", () => {
-  test("an unmarked root is reported as uncertainty, naming the root", () => {
-    const entry = (
-      runDoctor(vault, {
+    runDoctor(
+      vault,
+      {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).uncertain ?? []
+      },
+      defaultConfigPath(),
+    ).uncertain ?? []
+  ).map((entry) => entry.code);
+}
+
+describe("runDoctor — the vault identity marker", () => {
+  test("an unmarked root is reported as uncertainty, naming the root", () => {
+    const entry = (
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
     ).find((u) => u.code === DEGRADATION_CODE.vaultMarkerAbsent);
     expect(entry).toBeDefined();
     expect(entry!.path).toBeDefined();
@@ -97,28 +105,36 @@ describe("runDoctor — the vault identity marker", () => {
     // And the doctor still completes: a corrupt marker is a warning
     // condition, not a refusal.
     expect(
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).errors,
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).errors,
     ).toEqual([]);
   });
 
   test("it never throws the doctor", () => {
     rmSync(join(vault, "Brain", "_brain.yaml"));
     expect(() =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     ).not.toThrow();
   });
 });
@@ -131,14 +147,18 @@ describe("runDoctor — writer locks left on disk", () => {
     const handle = acquireLockSync(target);
     try {
       const entry = (
-        runDoctor(vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }).uncertain ?? []
+        runDoctor(
+          vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ).uncertain ?? []
       ).find((u) => u.code === "stale-lock");
       expect(entry).toBeDefined();
       expect(entry!.path).toBe(handle.path);
@@ -162,14 +182,18 @@ describe("runDoctor — writer locks left on disk", () => {
     const handle = acquireLockSync(target);
     try {
       const entry = (
-        runDoctor(vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }).uncertain ?? []
+        runDoctor(
+          vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ).uncertain ?? []
       ).find((u) => u.code === "stale-lock");
       expect(entry).toBeDefined();
       expect(entry!.path).toBe(handle.path);
@@ -185,14 +209,18 @@ describe("runDoctor — writer locks left on disk", () => {
     const copy = lock.replace(/\.lock$/, ".sync-conflict-20261120-101500-ABCDEFG.lock");
     writeFileSync(copy, JSON.stringify({ token: "t", pid: 1, host: "other", since: "x" }));
     const entry = (
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).uncertain ?? []
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
     ).find((u) => u.code === "stale-lock" && u.path === copy);
     expect(entry).toBeDefined();
     expect(entry!.message).toContain("sync-conflict copy of the automatic Brain upgrade's lock");

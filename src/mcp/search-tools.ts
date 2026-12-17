@@ -1015,7 +1015,7 @@ async function toolBrainSearch(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
 
   // Self-tuning reinforce (Search & Recall Quality Suite): the ledger
@@ -1496,7 +1496,7 @@ async function assessNegativeRecall(ctx: ServerContext): Promise<NegativeRecallV
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
-        configPath: ctx.configPath ?? undefined,
+        configPath: ctx.configPath ?? defaultConfigPath(),
       }),
     reach,
   );
@@ -1564,7 +1564,7 @@ async function toolBrainRecallFeedback(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const outcome = await captureRecallFeedback(
     config,
@@ -1732,7 +1732,7 @@ async function toolBrainEval(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   let report;
   try {
@@ -1851,7 +1851,7 @@ async function toolBrainFileContext(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
 
   try {
@@ -2013,7 +2013,7 @@ async function toolBrainSearchExpand(
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
-    configPath: ctx.configPath ?? undefined,
+    configPath: ctx.configPath ?? defaultConfigPath(),
   });
   let result;
   try {
@@ -2158,7 +2158,7 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
-      configPath: ctx.configPath ?? undefined,
+      configPath: ctx.configPath ?? defaultConfigPath(),
     });
     const snap = await indexStatus(config);
     if (!snap.exists) {

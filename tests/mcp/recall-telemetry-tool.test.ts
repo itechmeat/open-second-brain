@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -174,7 +175,7 @@ describe("brain_recall_telemetry tool", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const server = new MCPServer({ vault, configPath });
     await initialize(server);
@@ -549,7 +550,7 @@ describe("brain_recall_telemetry reach boundary on list, summary and gate ops", 
         evidenced_by: ["[[sig-2026-05-20-withheld]]"],
         confirmed_at: "2026-05-20T19:00:00.000Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const prefPath = join(vault, "Brain", "preferences", "pref-withheld.md");
     const page = readFileSync(prefPath, "utf8");
@@ -636,7 +637,7 @@ describe("brain_recall_telemetry under integrity.owner_scope_delivery: fail", ()
         confirmed_at: "2026-05-02T00:00:00Z",
         owner: OWNER_A,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
 

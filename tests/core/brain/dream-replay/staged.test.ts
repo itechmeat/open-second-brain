@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A staged pass waits for the replay (dream replay task 5.4; spec "A
  * staged pass waits for the replay"): stage, validate, apply and retriage
@@ -65,21 +66,29 @@ describe("dream replay: the staged flow", () => {
     const before = fx.replayRecords().length;
     const opts = { now: NOW };
     for (const action of [
-      () => stageDream(fx!.vault, { ...opts, platformDirsEnv: processDirsEnv() }),
+      () =>
+        stageDream(fx!.vault, {
+          ...opts,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        }),
       () =>
         validateDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
           ...opts,
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
       () =>
         applyDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
           ...opts,
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
       () =>
         retriageDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
           ...opts,
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
     ]) {
       let refused: unknown = null;
@@ -147,14 +156,22 @@ describe("dream replay: the staged flow", () => {
     fx = makeDreamReplayFixture();
     fx.cover(dateOf(2));
     cluster(fx, 3);
-    const bundle = stageDream(fx.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const bundle = stageDream(fx.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(
-      validateDreamBundle(fx.vault, bundle.runId, { platformDirsEnv: processDirsEnv(), now: NOW })
-        .valid,
+      validateDreamBundle(fx.vault, bundle.runId, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }).valid,
     ).toBe(true);
     const outcome = applyDreamBundle(fx.vault, bundle.runId, {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(outcome.applied).toBe(true);
     const admitted = fx
@@ -186,21 +203,29 @@ describe("dream replay: the staged flow", () => {
     expect(fx.replayState().open?.body.day).toBe(today);
     const opts = { now: NOW };
     for (const action of [
-      () => stageDream(fx!.vault, { ...opts, platformDirsEnv: processDirsEnv() }),
+      () =>
+        stageDream(fx!.vault, {
+          ...opts,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        }),
       () =>
         validateDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
           ...opts,
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
       () =>
         applyDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
           ...opts,
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
       () =>
         retriageDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
           ...opts,
           platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
         }),
     ]) {
       expect(action).toThrow(DreamReplayBehindError);

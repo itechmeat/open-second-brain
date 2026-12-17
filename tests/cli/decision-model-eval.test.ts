@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b decision-model eval run|list` and the doctor probe's measured
  * state (cycle 20261020, card t_4e1681b3, task C4).
@@ -253,6 +254,7 @@ describe("o2b decision-model eval", () => {
       vault,
       config: configPath,
       env: childEnv() as unknown as NodeJS.ProcessEnv,
+      configPath: defaultConfigPath(),
     });
     expect(verdict.status).toBe("pass");
     expect(verdict.detail).toContain("measured under spec hash");

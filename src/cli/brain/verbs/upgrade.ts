@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import {
   planUpgrade,
   applyUpgrade,
@@ -239,7 +240,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     // The plan computed (and, interactively, confirmed) above, not a
     // re-plan: a file that changed since it was read is refused by name
     // instead of overwritten.
-    result = applyUpgrade(vault, { plan, now });
+    result = applyUpgrade(vault, { plan, now, configPath: defaultConfigPath() });
   } catch (exc) {
     // Recorded as the automatic path records it, so `o2b doctor` shows
     // the latest failure and the automatic retry waits its cooldown.

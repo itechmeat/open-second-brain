@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * v0.10.1 — body hygiene + signal suppression.
  *
@@ -98,7 +99,7 @@ describe("preference body — only sections with content", () => {
         recentApplied: [],
         recentViolated: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const content = readFileSync(preferencePath(vault, "lean"), "utf8");
     expect(content).not.toContain("## Principle");
@@ -119,7 +120,7 @@ describe("preference body — only sections with content", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-16-a]]", "[[sig-2026-05-16-b]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const content = readFileSync(preferencePath(vault, "with-origin"), "utf8");
     expect(content).toContain("## Origin");
@@ -155,7 +156,7 @@ describe("preference body — only sections with content", () => {
           },
         ],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const content = readFileSync(preferencePath(vault, "tracked"), "utf8");
     expect(content).toContain("## Recent applications");
@@ -275,6 +276,7 @@ describe("§6 signal suppression", () => {
     const summary = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-16T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(summary.changed).toBe(true);
     expect(summary.suppressed.length).toBe(3);
@@ -343,6 +345,7 @@ describe("§6 signal suppression", () => {
     const summary = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-16T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(summary.suppressed.length).toBe(0);
     // A new pref is created (slug is suffixed because ret-scoped reserves
@@ -395,7 +398,11 @@ describe("dream — body migration of v0.9.x preferences", () => {
       ].join("\n"),
       "utf8",
     );
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-16T12:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-16T12:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     const after = readFileSync(path, "utf8");
     expect(after).not.toContain("_(no evidence yet)_");
     expect(after).not.toContain("_(not provided)_");

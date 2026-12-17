@@ -198,6 +198,7 @@ function ageBonus(age: number | null): number {
 export function discoverIdeas(
   vault: string,
   opts: DiscoverIdeasOptions,
+  configPath: string,
 ): ReadonlyArray<IdeaCandidate> {
   const cap = opts.cap ?? 5;
   const agingSignalDays = opts.agingSignalDays ?? 14;
@@ -206,12 +207,16 @@ export function discoverIdeas(
   // 1. Open questions from the reconcile trail.
   const openQuestions =
     opts.openQuestions ??
-    buildMorningBrief(vault, {
-      now: opts.now,
-      topK: 0,
-      lookbackDays: opts.lookbackDays ?? 30,
-      withholdsPrivate: opts.withholdsPrivate === true,
-    }).openQuestions;
+    buildMorningBrief(
+      vault,
+      {
+        now: opts.now,
+        topK: 0,
+        lookbackDays: opts.lookbackDays ?? 30,
+        withholdsPrivate: opts.withholdsPrivate === true,
+      },
+      configPath,
+    ).openQuestions;
   for (const question of openQuestions) {
     candidates.push(
       Object.freeze({

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A refused panel step leaves nothing of the step (change
  * `lane-reach-residuals`, package 9, design R7, residual F2): below local
@@ -72,7 +73,11 @@ function sessionOnHeldTarget(remote: boolean, step: Step): { e: LaneEnv; id: str
       now: NOW,
     });
     if (step === "colliding-synthesis" || step === "direct-commit-synthesis") {
-      submitToPanelSession(e.vault, { sessionId: opened.session_id, text: "answer", now: NOW });
+      submitToPanelSession(
+        e.vault,
+        { sessionId: opened.session_id, text: "answer", now: NOW },
+        defaultConfigPath(),
+      );
     }
     return opened.session_id;
   });
@@ -85,12 +90,16 @@ function sessionOnHeldTarget(remote: boolean, step: Step): { e: LaneEnv; id: str
 function submit(e: LaneEnv, remote: boolean, id: string, step: Step): string {
   return outcome(() =>
     withPrivateWithheld(remote, () =>
-      submitToPanelSession(e.vault, {
-        sessionId: id,
-        text: step === "invalid" ? "   " : `zqsubmit ${step}`,
-        now: LATER,
-        ...(step === "direct-commit-synthesis" ? { promptPrefixMetric: true } : {}),
-      }),
+      submitToPanelSession(
+        e.vault,
+        {
+          sessionId: id,
+          text: step === "invalid" ? "   " : `zqsubmit ${step}`,
+          now: LATER,
+          ...(step === "direct-commit-synthesis" ? { promptPrefixMetric: true } : {}),
+        },
+        defaultConfigPath(),
+      ),
     ),
   );
 }

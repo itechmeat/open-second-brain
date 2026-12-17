@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The salience gate inside one dream pass (salience-lifecycle-
  * enrichment, unit 1, t_de8a0b2d).
@@ -107,7 +108,7 @@ function makeVault(name: string, threshold: number | string | null): string {
         last_evidence_at: loud ? "2026-05-30T00:00:00Z" : null,
         confidence_value: loud ? 0.8 : 0,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
   for (const day of ["2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30"]) {
@@ -178,7 +179,12 @@ function withoutVaultRoot(summary: unknown, vault: string): string {
 
 test("with no threshold the gate reports itself absent and admits every fact", () => {
   const vault = makeVault("open", null);
-  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
+  const summary = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    configPath: defaultConfigPath(),
+  });
   expect(summary.salience_gate.threshold).toBeNull();
   expect(summary.salience_gate.considered).toBe(4);
   expect(summary.salience_gate.admitted).toBe(4);
@@ -192,8 +198,16 @@ test("the open gate scores nothing: observed-use records cannot change the run",
   const probe = makeVault("probe", null);
   seedReuse(probe);
 
-  const a = dream(control, { platformDirsEnv: processDirsEnv(), now: NOW });
-  const b = dream(probe, { platformDirsEnv: processDirsEnv(), now: NOW });
+  const a = dream(control, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
+  const b = dream(probe, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
   expect(withoutVaultRoot(b, probe)).toBe(withoutVaultRoot(a, control));
   expect(brainDigest(probe)).toBe(brainDigest(control));
 });
@@ -203,8 +217,18 @@ test("the same probe does change the partition once a threshold is set", () => {
   const probe = makeVault("gated-probe", THRESHOLD);
   seedReuse(probe);
 
-  const a = dream(control, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
-  const b = dream(probe, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
+  const a = dream(control, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    configPath: defaultConfigPath(),
+  });
+  const b = dream(probe, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    configPath: defaultConfigPath(),
+  });
   expect(a.salience_gate.admitted).toBe(1);
   expect(b.salience_gate.admitted).toBe(4);
   expect(b.salience_gate.excluded).toEqual([]);
@@ -212,7 +236,12 @@ test("the same probe does change the partition once a threshold is set", () => {
 
 test("a configured threshold keeps low-salience facts out of the fold set", () => {
   const vault = makeVault("gated", THRESHOLD);
-  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
+  const summary = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    configPath: defaultConfigPath(),
+  });
   expect(summary.salience_gate.threshold).toBe(THRESHOLD);
   expect(summary.salience_gate.considered).toBe(4);
   expect(summary.salience_gate.admitted).toBe(1);
@@ -223,7 +252,12 @@ test("a configured threshold keeps low-salience facts out of the fold set", () =
 
 test("every excluded fact is named with its score and its three raw signals", () => {
   const vault = makeVault("named", THRESHOLD);
-  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true });
+  const summary = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    dryRun: true,
+    configPath: defaultConfigPath(),
+  });
   expect(summary.salience_gate.excluded.map((e) => e.pref_id)).toEqual(
     QUIET.map((slug) => `pref-${slug}`),
   );
@@ -240,8 +274,12 @@ test("a no-op run still explains what the gate considered", () => {
   const vault = makeVault("noop", THRESHOLD);
   // The first pass settles whatever the fixture changes; the second
   // changes nothing and takes the no-op path.
-  dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
-  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+  dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() });
+  const summary = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
   expect(summary.changed).toBe(false);
   expect(summary.salience_gate.threshold).toBe(THRESHOLD);
   expect(summary.salience_gate.considered).toBe(4);
@@ -252,7 +290,12 @@ test("a malformed threshold is refused by name rather than ignored", () => {
   for (const bad of ["2", "-0.5", "yes"]) {
     const vault = makeVault(`bad-${bad}`, bad);
     expect(() =>
-      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, dryRun: true }),
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        dryRun: true,
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(/dream\.salience_threshold/);
   }
 });

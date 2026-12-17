@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Inbox archive policy (issue #195).
  *
@@ -101,7 +102,7 @@ function confirmedPref(vault: string, slug: string, evidencedBy: ReadonlyArray<s
       last_evidence_at: "2026-06-25T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -170,7 +171,11 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const ids = seed(vault);
     const dirs = brainDirs(vault);
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
 
     const archivedExpected = [
       ids.fallbackOld1,
@@ -203,16 +208,28 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const ids = seed(vault);
     const dirs = brainDirs(vault);
     const before = readFileSync(join(dirs.inbox, `${ids.outsideSingleton}.md`), "utf8");
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
     expect(readFileSync(join(dirs.archived, `${ids.outsideSingleton}.md`), "utf8")).toBe(before);
   });
 
   test("a second pass archives nothing and changes nothing", () => {
     const vault = newVault("v");
     seed(vault);
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
     const archivedBefore = contents(brainDirs(vault).archived);
-    const second = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    const second = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
     expect(second.changed).toBe(false);
     expect(second.archived_signals ?? []).toEqual([]);
     expect(contents(brainDirs(vault).archived)).toEqual(archivedBefore);
@@ -223,7 +240,12 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const ids = seed(vault);
     const dirs = brainDirs(vault);
     const inboxBefore = names(dirs.inbox);
-    const preview = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1, dryRun: true });
+    const preview = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect([...(preview.archived_signals ?? [])].toSorted()).toContain(ids.outsideSingleton);
     expect(preview.archived_signals?.length).toBe(8);
     expect(names(dirs.inbox)).toEqual(inboxBefore);
@@ -233,7 +255,11 @@ describe("dream archives inbox signals that can no longer become candidates", ()
   test("a pass whose only work is archiving still runs and logs", () => {
     const vault = newVault("v");
     const id = sig(vault, "lonely", "positive", "2026-05-01T10:00:00Z");
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.changed).toBe(true);
     expect(summary.archived_signals).toEqual([id]);
   });
@@ -243,7 +269,11 @@ describe("dream archives inbox signals that can no longer become candidates", ()
     const id = sig(vault, "clash", "positive", "2026-05-01T10:00:00Z");
     const dirs = brainDirs(vault);
     atomicWriteFileSync(join(dirs.archived, `${id}.md`), "operator copy\n");
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(readFileSync(join(dirs.archived, `${id}.md`), "utf8")).toBe("operator copy\n");
     expect(names(dirs.inbox)).toEqual([`${id}.md`]);
@@ -252,7 +282,11 @@ describe("dream archives inbox signals that can no longer become candidates", ()
   test("archive_stale_signals: false keeps the historical behaviour", () => {
     const vault = newVault("v", { archive: false });
     seed(vault);
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW_1,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.archived_signals ?? []).toEqual([]);
     expect(names(brainDirs(vault).archived)).toEqual([]);
   });
@@ -265,7 +299,11 @@ describe("archiving changes no promotion outcome", () => {
 
     for (const vault of [archiving, keeping]) {
       seed(vault);
-      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_1 });
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW_1,
+        configPath: defaultConfigPath(),
+      });
       // Between the passes: a restatement of an archived singleton's topic,
       // two signals agreeing with the sign-evidenced rule, and a fresh
       // cluster that promotes.
@@ -282,7 +320,11 @@ describe("archiving changes no promotion outcome", () => {
       });
       sig(vault, "fresh-topic", "positive", "2026-07-01T10:00:00Z", { slug: "fresh-topic-a" });
       sig(vault, "fresh-topic", "positive", "2026-07-02T10:00:00Z", { slug: "fresh-topic-b" });
-      dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW_2 });
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW_2,
+        configPath: defaultConfigPath(),
+      });
     }
 
     const a = brainDirs(archiving);

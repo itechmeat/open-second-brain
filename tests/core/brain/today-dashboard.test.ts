@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `buildTodayDashboard` - the today operator surface (Task 4).
  *
@@ -112,7 +113,11 @@ function seedFullVault(): void {
 
 describe("buildTodayDashboard - empty vault", () => {
   test("all five sections are present with zero counts and no errors", () => {
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(dashboard.obligations.items).toEqual([]);
     expect(dashboard.pledges.items).toEqual([]);
@@ -134,7 +139,11 @@ describe("buildTodayDashboard - empty vault", () => {
   });
 
   test("empty sections render a (none) line under each fixed header", () => {
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.text).toBe(
       [
         "## Obligations",
@@ -166,7 +175,11 @@ describe("buildTodayDashboard - empty vault", () => {
 describe("buildTodayDashboard - populated vault", () => {
   test("obligations section is due/overdue-first via listObligations's own sort", () => {
     seedFullVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.obligations.items.map((i) => i.slug)).toEqual(["past-due", "upcoming"]);
     expect(dashboard.obligations.items[0]).toEqual({
       slug: "past-due",
@@ -180,7 +193,11 @@ describe("buildTodayDashboard - populated vault", () => {
 
   test("open loops section reflects scanOpenLoops's id/text/path/line plus counts", () => {
     seedFullVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.openLoops.openLoops).toEqual([
       { id: "vendor", text: "follow up on the vendor", path: "Daily/2026-07-17.md", line: 1 },
     ]);
@@ -194,6 +211,7 @@ describe("buildTodayDashboard - populated vault", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       activityLookbackDays: 7,
+      configPath: defaultConfigPath(),
     });
     expect(dashboard.recentActivity.entries).toHaveLength(1);
     expect(dashboard.recentActivity.entries[0]!.text).toBe("shipped v1");
@@ -209,6 +227,7 @@ describe("buildTodayDashboard - populated vault", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       activityLookbackDays: 0,
+      configPath: defaultConfigPath(),
     });
     expect(dashboard.recentActivity.entries).toEqual([]);
     expect(dashboard.recentActivity.total).toBe(0);
@@ -224,6 +243,7 @@ describe("buildTodayDashboard - populated vault", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       activityLimit: 2,
+      configPath: defaultConfigPath(),
     });
     expect(dashboard.recentActivity.entries).toHaveLength(2);
     expect(dashboard.recentActivity.total).toBe(3);
@@ -232,7 +252,11 @@ describe("buildTodayDashboard - populated vault", () => {
 
   test("totals are cross-checked against the section contents that produced them", () => {
     seedFullVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.totals.obligationsTotal).toBe(dashboard.obligations.items.length);
     expect(dashboard.totals.obligationsOverdue).toBe(
       dashboard.obligations.items.filter((i) => i.overdue).length,
@@ -247,7 +271,11 @@ describe("buildTodayDashboard - populated vault", () => {
 
   test("rendered text carries all five sections in fixed order with real content", () => {
     seedFullVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const headerOrder = [...dashboard.text.matchAll(/^## .+$/gmu)].map((m) => m[0]);
     expect(headerOrder).toEqual([
       "## Obligations",
@@ -276,6 +304,7 @@ describe("buildTodayDashboard - populated vault", () => {
         asked.push(rel);
         return rel !== "Daily/2026-07-17.md" && rel !== "Brain/obligations/past-due.md";
       },
+      configPath: defaultConfigPath(),
     });
     expect(asked).toContain("Daily/2026-07-17.md");
     expect(asked).toContain("Brain/obligations/past-due.md");
@@ -299,7 +328,11 @@ describe("buildTodayDashboard - fault isolation", () => {
     rmSync(join(brainDirs(vault).brain, "obligations"), { recursive: true, force: true });
     writeFileSync(join(brainDirs(vault).brain, "obligations"), "not a directory", "utf8");
 
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(dashboard.errors).toHaveLength(1);
     expect(dashboard.errors[0]!.section).toBe("obligations");
@@ -356,7 +389,11 @@ describe("buildTodayDashboard - pledges section", () => {
 
   test("the pledges section renders due-sorted open pledges with overdue and days-until-due", () => {
     seedPledgeVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.pledges.items.map((i) => i.slug)).toEqual([
       "past-pledge",
       "today-pledge",
@@ -398,7 +435,11 @@ describe("buildTodayDashboard - pledges section", () => {
       undated.path,
       readFileSync(undated.path, "utf8").replace(`due: ${undated.due}`, "due: invalid"),
     );
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.pledges.items.map((i) => i.slug)).toEqual([
       "past-pledge",
       "today-pledge",
@@ -413,7 +454,11 @@ describe("buildTodayDashboard - pledges section", () => {
   test("a fulfilled pledge is left out of the section and the totals", () => {
     seedPledgeVault();
     fulfillPledge(vault, { slug: "today-pledge", now: NOW });
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.pledges.items.map((i) => i.slug)).toEqual(["past-pledge", "future-pledge"]);
     expect(dashboard.totals.pledgesTotal).toBe(2);
     expect(dashboard.totals.pledgesOverdue).toBe(1);
@@ -422,7 +467,11 @@ describe("buildTodayDashboard - pledges section", () => {
 
   test("totals gain pledgesTotal and pledgesOverdue derived from the already-built section", () => {
     seedPledgeVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.totals.pledgesTotal).toBe(dashboard.pledges.items.length);
     expect(dashboard.totals.pledgesOverdue).toBe(
       dashboard.pledges.items.filter((i) => i.overdue).length,
@@ -439,6 +488,7 @@ describe("buildTodayDashboard - pledges section", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       readable: (rel) => rel !== "Brain/pledges/past-pledge.md",
+      configPath: defaultConfigPath(),
     });
     expect(dashboard.pledges.items.map((i) => i.slug)).toEqual(["today-pledge", "future-pledge"]);
     expect(dashboard.totals.pledgesTotal).toBe(2);
@@ -453,7 +503,11 @@ describe("buildTodayDashboard - pledges section", () => {
     rmSync(join(brainDirs(vault).brain, "pledges"), { recursive: true, force: true });
     writeFileSync(join(brainDirs(vault).brain, "pledges"), "not a directory", "utf8");
 
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(dashboard.errors).toHaveLength(1);
     expect(dashboard.errors[0]!.section).toBe("pledges");
@@ -473,7 +527,11 @@ describe("buildTodayDashboard - pledges section", () => {
     // render - a distinct shape from the empty-vault describe, where every
     // section is empty and this assertion would duplicate it.
     seedFullVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(dashboard.pledges.items).toEqual([]);
     expect(dashboard.errors).toEqual([]);
     expect(dashboard.text).toContain("## Pledges\n(none)");
@@ -486,14 +544,26 @@ describe("buildTodayDashboard - pledges section", () => {
 describe("buildTodayDashboard - determinism and framing", () => {
   test("two identical calls over the same vault produce identical envelopes", () => {
     seedFullVault();
-    const first = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
-    const second = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const first = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+    const second = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(second).toEqual(first);
   });
 
   test("the envelope and its section arrays are frozen", () => {
     seedFullVault();
-    const dashboard = buildTodayDashboard(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const dashboard = buildTodayDashboard(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(Object.isFrozen(dashboard)).toBe(true);
     expect(Object.isFrozen(dashboard.obligations)).toBe(true);
     expect(Object.isFrozen(dashboard.obligations.items)).toBe(true);
@@ -513,6 +583,7 @@ describe("buildTodayDashboard - option validation", () => {
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         activityLookbackDays: -1,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow();
   });
@@ -523,6 +594,7 @@ describe("buildTodayDashboard - option validation", () => {
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         activityLimit: 1.5,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow();
   });
@@ -583,6 +655,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
+      configPath: defaultConfigPath(),
     });
     const section = boardLines(d.text);
     expect(d.board?.overdue.map((i) => i.title)).toEqual([title("Overdue card")]);
@@ -615,6 +688,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
+      configPath: defaultConfigPath(),
     });
     expect(d.board?.dueSoon.map((i) => i.identity)).toEqual([`pledge:${slug}`]);
     raiseDueTriggers(e.vault, BOARD_NOW.getTime());
@@ -632,6 +706,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
         platformDirsEnv: processDirsEnv(),
         now: BOARD_NOW,
         board: true,
+        configPath: defaultConfigPath(),
       }).text,
     );
     expect(section.some((line) => line.includes("Send the signed form"))).toBe(true);
@@ -689,6 +764,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
+      configPath: defaultConfigPath(),
     });
     const chat = await briefThrough(e, TRANSPORT_REACH.local, { view: "today" });
     const cliJson = JSON.parse(
@@ -717,6 +793,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
         platformDirsEnv: processDirsEnv(),
         now: BOARD_NOW,
         board: true,
+        configPath: defaultConfigPath(),
       }),
     );
     const weekly = withPrivateWithheld(true, () => weeklyBoard(e.vault, window));
@@ -734,6 +811,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
+      configPath: defaultConfigPath(),
     });
     expect([unheldToday.board, weeklyBoard(shared.vault, window), unheld()]).toEqual([
       undefined,

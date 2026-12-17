@@ -218,7 +218,7 @@ export function importVaultGraph(
   // is shape-guarded per entry below, so the element type is `unknown`
   // rather than a structural promise the runtime does not enforce.
   graph: { nodes?: ReadonlyArray<unknown> },
-  opts: { platformDirsEnv: PlatformDirsEnv; mode?: GraphImportMode },
+  opts: { platformDirsEnv: PlatformDirsEnv; configPath: string; mode?: GraphImportMode },
 ): GraphImportResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "importVaultGraph");
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -232,7 +232,7 @@ export function importVaultGraph(
     rejected: [],
   };
 
-  const vaultMap = loadVaultMap(vault, opts.platformDirsEnv);
+  const vaultMap = loadVaultMap(vault, opts.platformDirsEnv, opts.configPath);
   // Guard the container shape: a non-array `nodes` (string, object, scalar)
   // from untrusted JSON would otherwise throw or mis-iterate. Per-entry
   // validation below still rejects each malformed element.

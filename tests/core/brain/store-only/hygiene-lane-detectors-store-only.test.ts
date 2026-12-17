@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The capture-scope and document-dedup hygiene detectors on a switched
  * vault with no `Brain/` tree. Both walked the `Brain/` lane folders
@@ -54,7 +55,11 @@ test("document dedup reads the ingest summaries of the store on a vault with no 
   sourcePage(env.vault, "daily", NEAR_B, "imports/daily.md");
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
-  const findings = detectDocumentDedup(env.vault, { now: new Date(0) });
+  const findings = detectDocumentDedup(
+    env.vault,
+    { now: new Date(0), configPath: defaultConfigPath() },
+    { configPath: defaultConfigPath() },
+  );
   expect(findings.map((f) => [...f.targets].toSorted())).toEqual([
     ["Brain/sources/src-daily.md", "Brain/sources/src-weekly.md"],
   ]);

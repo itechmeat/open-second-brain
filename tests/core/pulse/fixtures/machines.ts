@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Test helper: machines that share one board through the repository's
  * simulated syncer. Each machine is a store of its own with one device;
@@ -93,7 +94,9 @@ export function writeOnBare(
   caller: PulseCaller,
   input: PulseWriteInput,
 ): PulseWriteAnswer {
-  return on(m.root, m.device, () => pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, input));
+  return on(m.root, m.device, () =>
+    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, input),
+  );
 }
 
 /** Raise one notice on `m` and return its token. */

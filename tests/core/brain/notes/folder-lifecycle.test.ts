@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Folder-level note lifecycle: `move-folder` and `rename-folder`
  * (t_9571a47f).
@@ -176,6 +177,7 @@ describe("the folder envelope", () => {
         path: "Projects/Nope",
         to: "Archive-elsewhere",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(NoteLifecycleError);
     await expect(
@@ -188,6 +190,7 @@ describe("the folder envelope", () => {
         path: "Projects/NotAFolder",
         to: "Elsewhere",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/source_missing|no note folder/);
   });
@@ -203,6 +206,7 @@ describe("the folder envelope", () => {
         path: "",
         to: "Everything",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow();
     await expect(
@@ -215,6 +219,7 @@ describe("the folder envelope", () => {
         path: ".",
         to: "Everything",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow();
   });
@@ -232,6 +237,7 @@ describe("the folder envelope", () => {
         path: "Brain/reports",
         to: "Projects",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/Brain/);
     // Destination under Brain/.
@@ -245,6 +251,7 @@ describe("the folder envelope", () => {
         path: "Projects/Old",
         to: "Brain",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/Brain/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -261,6 +268,7 @@ describe("the folder envelope", () => {
         path: ".obsidian/plugins",
         to: "Projects",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/excluded by vault\.ignore_paths \(\.obsidian\)/);
   });
@@ -277,6 +285,7 @@ describe("the folder envelope", () => {
         path: "Projects/../..",
         to: "Elsewhere",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow();
     await expect(
@@ -289,6 +298,7 @@ describe("the folder envelope", () => {
         path: "Projects/Old",
         to: "../outside",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow();
     expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
@@ -311,6 +321,7 @@ describe("the caller's reach over the folder", () => {
           to: "Archive",
           apply,
           readable: () => false,
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         caught = err;
@@ -338,6 +349,7 @@ describe("the caller's reach over the folder", () => {
           to: "Archive",
           apply,
           readable: (rel) => !rel.endsWith("quiet.md"),
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         caught = err;
@@ -374,6 +386,7 @@ describe("the caller's reach over the folder", () => {
           to: "Projects/Old/nested",
           apply,
           readable: () => false,
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         caught = err;
@@ -401,6 +414,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -431,6 +445,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     // A folder move never changes a basename, so the bare spelling never
@@ -456,6 +471,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     // Bare `a` has two carriers after the move, so the minimal honest
@@ -480,6 +496,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(read("Archive/Old/b.md")).toBe("see [[a]]\n");
@@ -499,6 +516,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(read("Brain/reports/weekly.md")).toBe("- ref [[a]]\n");
@@ -519,6 +537,7 @@ describe("move-folder", () => {
         path: "Projects/Old",
         to: "Projects/Elsewhere",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/wrong_action|use rename-folder/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -535,6 +554,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive/2026",
       apply: true,
+      configPath: defaultConfigPath(),
     });
     // `Archive/2026` sits in `Archive`, not in `Projects`, so the folder's
     // parent genuinely changes and the move is exactly what was asked for.
@@ -553,6 +573,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "",
       apply: true,
+      configPath: defaultConfigPath(),
     });
     // The root is a legitimate DESTINATION directory (a folder may land
     // at the top level) while staying refused as a SUBJECT.
@@ -576,6 +597,7 @@ describe("move-folder", () => {
         path: "Projects",
         to: "Projects/Sub",
         apply: true,
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       caught = err;
@@ -598,6 +620,7 @@ describe("move-folder", () => {
         path: "Projects",
         to: "Projects/Sub/Deeper",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(NoteLifecycleError);
     // Nothing moved: the tree is exactly where it was.
@@ -617,6 +640,7 @@ describe("move-folder", () => {
         path: "Projects/Old",
         to: "Projects",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/destination is the source folder/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -635,6 +659,7 @@ describe("move-folder", () => {
         path: "Projects/Old",
         to: "Archive",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/nothing was moved/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -654,6 +679,7 @@ describe("move-folder", () => {
         path: "Projects/Old",
         to: "Archive",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/nothing was moved/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -673,6 +699,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moved).toEqual([{ from: "Projects/Old/a.md", to: "Archive/Old/a.md" }]);
@@ -692,6 +719,7 @@ describe("move-folder", () => {
       path: "Projects/Empty",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moved).toEqual([]);
@@ -721,6 +749,7 @@ describe("move-folder", () => {
         path: "projects/old",
         to: "Archive",
         apply: true,
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       caught = err;
@@ -747,6 +776,7 @@ describe("move-folder", () => {
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
         path: "projects/old",
         to: "Archive",
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/move_set_empty|not empty on disk/);
   });
@@ -764,6 +794,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -785,6 +816,7 @@ describe("move-folder", () => {
       path: "Other/Sub",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
     expect(clean.leftBehind).toEqual([]);
     expect(existsSync(join(vault, "Other/Sub"))).toBe(false);
@@ -802,6 +834,7 @@ describe("move-folder", () => {
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(false);
@@ -835,6 +868,7 @@ describe("move-folder", () => {
           path: "Projects/Old",
           to: "Archive",
           apply: true,
+          configPath: defaultConfigPath(),
         });
       } finally {
         chmodSync(join(vault, "Projects/Old/sub"), 0o700);
@@ -884,6 +918,7 @@ describe("move-folder", () => {
           path: "Projects/Old",
           to: "Archive",
           apply: true,
+          configPath: defaultConfigPath(),
         });
       } finally {
         chmodSync(join(vault, "Projects/Old"), 0o700);
@@ -921,6 +956,7 @@ describe("move-folder", () => {
           path: "Projects/Old",
           to: "Archive",
           apply: true,
+          configPath: defaultConfigPath(),
         });
       } finally {
         chmodSync(join(vault, "Projects/Old/sub"), 0o700);
@@ -960,6 +996,7 @@ describe("move-folder", () => {
           path: "Projects/Old",
           to: "Archive",
           apply: true,
+          configPath: defaultConfigPath(),
         });
       } finally {
         chmodSync(join(vault, "Projects/Old/sub"), 0o700);
@@ -1000,6 +1037,7 @@ describe("move-folder", () => {
           `destination already exists: ${label}`,
         );
       },
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -1026,6 +1064,7 @@ describe("move-folder", () => {
       path: "Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.from).toBe("Old");
@@ -1048,6 +1087,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moveFailures).toEqual([]);
@@ -1077,6 +1117,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moved).toEqual([{ from: "Projects/Old/a.md", to: "Archive/Old/a.md" }]);
@@ -1106,6 +1147,7 @@ describe("move-folder", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moved).toEqual([{ from: "Projects/Old/a.md", to: "Archive/Old/a.md" }]);
@@ -1133,6 +1175,7 @@ describe("move-folder", () => {
           path: "Projects/Old",
           to: "old",
           apply: true,
+          configPath: defaultConfigPath(),
         }),
       ).rejects.toThrow(/destination_unchanged|case-only/);
       expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -1152,6 +1195,7 @@ describe("move-folder", () => {
       path: "Assets/img",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moved).toEqual([]);
@@ -1176,6 +1220,7 @@ describe("move-folder", () => {
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Elsewhere",
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(false);
@@ -1201,6 +1246,7 @@ describe("rename-folder", () => {
       path: "Projects/Old",
       to: "New",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.from).toBe("Projects/Old");
@@ -1223,6 +1269,7 @@ describe("rename-folder", () => {
         path: "Projects/Old",
         to: "Elsewhere/Old",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/wrong_action|use move-folder/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -1240,6 +1287,7 @@ describe("rename-folder", () => {
         path: "Projects/Old",
         to: "Sub/New",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/wrong_action|use move-folder/);
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -1256,6 +1304,7 @@ describe("rename-folder", () => {
         action: NOTE_LIFECYCLE_ACTION.delete,
         path: "Projects/Old",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(NoteLifecycleError);
     await expect(
@@ -1267,6 +1316,7 @@ describe("rename-folder", () => {
         action: NOTE_LIFECYCLE_ACTION.archive,
         path: "Projects/Old",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(NoteLifecycleError);
     expect(isDir("Projects/Old")).toBe(true);
@@ -1287,6 +1337,7 @@ describe("rename-folder", () => {
         path: "Projects/Old",
         to: NOTE_ARCHIVE_ROOT,
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).resolves.toBeDefined();
     expect(existsSync(join(vault, "Archive/Old/a.md"))).toBe(true);
@@ -1312,6 +1363,7 @@ describe("the count guard over the folder move set", () => {
         to: "Archive",
         apply: true,
         expect: 7,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow();
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -1326,6 +1378,7 @@ describe("the count guard over the folder move set", () => {
       to: "Archive",
       apply: true,
       expect: 1,
+      configPath: defaultConfigPath(),
     });
     expect(res.applied).toBe(true);
     expect(res.moved).toHaveLength(2);
@@ -1346,6 +1399,7 @@ describe("the count guard over the folder move set", () => {
         to: "Archive",
         apply: true,
         strict: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow();
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
@@ -1364,6 +1418,7 @@ describe("the folder result's evidence tail", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
     expect(res.references.index.state.length).toBeGreaterThan(0);
     expect(res.references.index.nextCommand.length).toBeGreaterThan(0);
@@ -1385,6 +1440,7 @@ describe("the folder result's evidence tail", () => {
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
+      configPath: defaultConfigPath(),
     });
     expect(res.references.refresh).toBeDefined();
     expect(res.references.refreshReason).toBeNull();
@@ -1406,6 +1462,7 @@ describe("the file surface keeps refusing folder subjects", () => {
           path: "Projects/Old",
           to: "Projects/New",
           apply: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1422,6 +1479,7 @@ describe("the file surface keeps refusing folder subjects", () => {
           path: "Projects/Old",
           apply: true,
           confirm: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1446,6 +1504,7 @@ describe("the file surface keeps refusing folder subjects", () => {
           path: "Projects/a.md",
           to: "Elsewhere",
           apply: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1462,6 +1521,7 @@ describe("the file surface keeps refusing folder subjects", () => {
           path: "Projects/a.md",
           to: "Renamed",
           apply: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -1495,6 +1555,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
+      configPath: defaultConfigPath(),
     });
     expect(plan.applied).toBe(false);
     expect(plan.moved).toEqual([{ from: "Projects/Old/a.md", to: "Archive/Old/a.md" }]);
@@ -1508,6 +1569,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -1546,6 +1608,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -1578,6 +1641,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -1612,6 +1676,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
         symlinkSync(join(fromAbs, "../never-here.md"), toAbs);
         throw new Error(`noteLifecycle: write of ${label} reported success but the file is absent`);
       },
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -1648,6 +1713,7 @@ describe("the destination's real path and existence", () => {
           path: "Projects/Old",
           to: "Aa/Deep/Link",
           apply,
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         caught = err;
@@ -1685,6 +1751,7 @@ describe("the destination's real path and existence", () => {
           path: "Projects/Old",
           to: "projects/old/sub/deeper",
           apply: true,
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         caught = err;
@@ -1716,6 +1783,7 @@ describe("the destination's real path and existence", () => {
       path: "Projects/Old",
       to: "Projects/Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     // An existing sibling directory is a real move target, not the
@@ -1744,6 +1812,7 @@ describe("the destination's real path and existence", () => {
         path: "Projects/Second",
         to: "Projects/Nowhere",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/use rename-folder/);
     expect(existsSync(join(vault, "Projects/Second/c.md"))).toBe(true);
@@ -1779,6 +1848,7 @@ describe("relative links the move leaves dangling (M17)", () => {
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
       path: "Projects/Old",
       to: "Archive",
+      configPath: defaultConfigPath(),
     });
     expect(plan.applied).toBe(false);
     expect(plan.danglingRelativeLinks).toEqual([
@@ -1794,6 +1864,7 @@ describe("relative links the move leaves dangling (M17)", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.applied).toBe(true);
@@ -1827,6 +1898,7 @@ describe("relative links the move leaves dangling (M17)", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
+      configPath: defaultConfigPath(),
     });
 
     expect(res.moved).toHaveLength(2);

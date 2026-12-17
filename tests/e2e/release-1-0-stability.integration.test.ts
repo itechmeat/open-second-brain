@@ -113,14 +113,18 @@ test("the 1.0.0 composition holds end to end", async () => {
     join(vault, "Brain", "old-playbook.md"),
     "# Playbook\n\nEvery morning call brain_digest first.\n",
   );
-  const doctorWarnings = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  }).warnings.filter((w) => w.code === "removed-tool-reference");
+  const doctorWarnings = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  ).warnings.filter((w) => w.code === "removed-tool-reference");
   expect(doctorWarnings).toHaveLength(1);
   expect(doctorWarnings[0]!.message).toContain("brain_brief");
 
@@ -144,16 +148,19 @@ test("the 1.0.0 composition holds end to end", async () => {
   const bundle = stageDream(vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T12:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(bundle.plan.new_unconfirmed).toEqual(["pref-e2e-topic"]);
   const verdict = validateDreamBundle(vault, bundle.runId, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T13:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(verdict.valid).toBe(true);
   const outcome = applyDreamBundle(vault, bundle.runId, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T13:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(outcome.applied).toBe(true);
   expect(listMetrics(vault, { surface: "dream_stage" }).length).toBeGreaterThanOrEqual(2);

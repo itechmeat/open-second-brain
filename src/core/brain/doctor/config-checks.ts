@@ -47,7 +47,7 @@ export const configCheck: DoctorCheck = {
       return;
     }
     try {
-      const { config, warnings } = loadBrainConfigDetailed(vault);
+      const { config, warnings } = loadBrainConfigDetailed(vault, configPath);
       if (!BRAIN_CONFIG_SUPPORTED_VERSIONS.includes(config.schema_version)) {
         issues.push({
           severity: "error",
@@ -140,10 +140,10 @@ function configAbsence(cfgPath: string): DoctorIssue | null {
  */
 export const vaultIgnoreCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault }, { issues }) {
+  run({ vault, configPath }, { issues }) {
     let scope;
     try {
-      scope = resolveVaultScope(vault);
+      scope = resolveVaultScope(vault, configPath);
     } catch {
       // `configCheck` already reports the malformed/unreadable _brain.yaml.
       // Do not let this follow-on lint mask the primary config issue.
@@ -211,9 +211,9 @@ export const vaultIgnoreCheck: DoctorCheck = {
  */
 export const capturePatternCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, platformDirsEnv }, { issues }) {
+  run({ vault, configPath, platformDirsEnv }, { issues }) {
     // The machine-local additions come from the default config, as before.
-    for (const warning of buildCaptureBoundary(vault, { platformDirsEnv }).warnings) {
+    for (const warning of buildCaptureBoundary(vault, { platformDirsEnv }, configPath).warnings) {
       issues.push({
         severity: "warning",
         code: "invalid-capture-pattern",

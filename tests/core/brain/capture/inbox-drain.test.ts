@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Inbox-drain classify-and-route pass (Knowledge intake suite, I2,
  * t_b0bba8cb).
@@ -86,7 +87,7 @@ function seed() {
 test("dry-run is the default: it classifies every capture and writes nothing", () => {
   seed();
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -94,6 +95,7 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.mode).toBe("dry-run");
   expect(report.items.map((i) => i.classification)).toEqual([
@@ -112,7 +114,7 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
 test("apply routes each class and archives the processed captures", () => {
   seed();
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -120,6 +122,7 @@ test("apply routes each class and archives the processed captures", () => {
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.mode).toBe("apply");
   expect(report.routed).toBe(3);
@@ -136,7 +139,7 @@ test("apply routes each class and archives the processed captures", () => {
 test("rerun after apply is a no-op via the processed-marker idempotency", () => {
   seed();
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -144,10 +147,11 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   const obligationsBefore = listObligations(vault, { now: NOW }).length;
   const rerun = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -155,6 +159,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(rerun.items).toHaveLength(0);
   expect(rerun.routed).toBe(0);
@@ -169,7 +174,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     provenance: prov(1),
   });
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -177,6 +182,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   writeCaptureNote(vault, {
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -184,7 +190,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -192,6 +198,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items[0]!.action).toBe("note");
   expect(report.items[0]!.reason.toLowerCase()).toContain("merge");
@@ -209,7 +216,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
     provenance: prov(1),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -217,6 +224,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items[0]!.classification).toBe("unroutable");
   expect(report.unroutable).toBe(1);
@@ -240,7 +248,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   writeFileSync(processed, "blocker");
 
   const first = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -248,6 +256,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(first.items[0]!.classification).toBe("archive-failed");
   expect(first.archiveFailed).toBe(1);
@@ -260,7 +269,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   // Clear the blocker; the re-run archives without re-appending the idea body.
   rmSync(processed, { force: true });
   const rerun = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -268,6 +277,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(rerun.routed).toBe(1);
   expect(rerun.archiveFailed).toBe(0);
@@ -304,7 +314,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     for (const apply of [false, true]) {
       const report = drainInbox(vault, {
-        stageIdeaHub: createIdeaHubStager(),
+        stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
         obligations: CAPTURE_DRAIN_OBLIGATIONS,
         admitIngest: evaluateIngestAdmission,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -312,6 +322,7 @@ describe("the drain's ingest route under a capacity cap", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
       expect(report.items).toHaveLength(1);
       expect(report.items[0]!.action).toBe("skip");
@@ -339,7 +350,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -347,6 +358,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.items[0]!.classification).toBe("unroutable");
     expect(report.items[0]!.reason).toContain("config_invalid");
@@ -366,7 +378,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -374,6 +386,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.items[0]!.classification).toBe("source-reference");
     expect(report.routed).toBe(1);
@@ -387,7 +400,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -395,6 +408,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(existsSync(join(vault, "Brain", "sources"))).toBe(false);
   });
@@ -415,7 +429,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(2),
     });
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -423,6 +437,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.items.map((i) => i.classification).toSorted()).toEqual(["idea", "unroutable"]);
     expect(report.routed).toBe(1);
@@ -437,7 +452,7 @@ test("an obligation marker defaults the cadence when none is given", () => {
     provenance: prov(1),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -445,6 +460,7 @@ test("an obligation marker defaults the cadence when none is given", () => {
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items[0]!.action).toBe("open-obligation");
   expect(listObligations(vault, { now: NOW }).map((o) => o.title)).toContain("tidy the desk");
@@ -474,7 +490,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note"]);
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -482,6 +498,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.routed).toBe(0);
     expect(report.items).toHaveLength(1);
@@ -502,7 +519,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note"]);
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -510,6 +527,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.mode).toBe("dry-run");
     expect(report.routed).toBe(0);
@@ -529,7 +547,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note", "captured-idea"]);
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -537,6 +555,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.routed).toBe(1);
     expect(report.items[0]!.classification).toBe("idea");
@@ -547,7 +566,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   test("absent config fails open and the idea note is byte-shaped as today", () => {
     seedIdea();
     const report = drainInbox(vault, {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -555,6 +574,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     expect(report.routed).toBe(1);
     const dir = join(vault, CAPTURED_NOTES_DIR_REL);
@@ -581,7 +601,7 @@ test("two ideas that differ only in their words outside the Latin script land in
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -589,6 +609,7 @@ test("two ideas that differ only in their words outside the Latin script land in
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (create note)",
@@ -611,7 +632,7 @@ test("an idea whose words are a Windows device name never lands in a note named 
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -619,6 +640,7 @@ test("an idea whose words are a Windows device name never lands in a note named 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (create note)",
@@ -640,7 +662,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     provenance: prov(1),
   });
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -648,6 +670,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   // An older release named this note by its Latin words only.
@@ -664,7 +687,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     provenance: prov(3),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -672,6 +695,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (merge into existing note)",
@@ -690,7 +714,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     provenance: prov(1),
   });
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -698,6 +722,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   const [created] = readdirSync(dir);
@@ -710,7 +735,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -718,6 +743,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items.map((i) => i.reason)).toEqual(["atomic idea (merge into existing note)"]);
   expect(readdirSync(dir)).toEqual(["release-checklist.md"]);
@@ -733,7 +759,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     provenance: prov(1),
   });
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -741,6 +767,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   writeCaptureNote(vault, {
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -748,7 +775,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     provenance: prov(2),
   });
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -756,6 +783,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   const names = readdirSync(dir);
@@ -771,7 +799,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     provenance: prov(1),
   });
   drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -779,6 +807,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   const [first] = listObligations(vault, { now: NOW });
   const dir = join(vault, "Brain", "obligations");
@@ -790,7 +819,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     provenance: prov(2),
   });
   const report = drainInbox(vault, {
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -798,6 +827,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     agent: "tester",
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
   });
   expect(report.items[0]!.classification).toBe("unroutable");
   expect(report.items[0]!.reason).toContain("obligation already exists: release-checklist");
@@ -813,7 +843,7 @@ describe("required operations", () => {
   ] as const;
   function fullOptions() {
     return {
-      stageIdeaHub: createIdeaHubStager(),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

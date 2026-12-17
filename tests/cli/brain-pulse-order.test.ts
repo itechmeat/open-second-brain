@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain pulse order` (change pulse-project-order, design D4; spec
  * `pulse-board` "The owner orders the projects from a terminal"): the
@@ -72,6 +73,7 @@ function raise(project: string | "outside", summary: string): void {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),

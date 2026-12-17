@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The launched agent on the doctor and the dream status (change
  * `dream-launched-agent`, design D8; spec "The launch command is a
@@ -127,11 +128,15 @@ describe("the dream status", () => {
   test("the command, verified or not and when, the last run; the executor per operation", () => {
     x.text("a");
     expect(dreamAgentStatus(x.f.configPath).command).toBeNull();
-    let status = queueStatus(null, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
-    });
+    let status = queueStatus(
+      null,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: x.f.configPath,
+      },
+      defaultConfigPath(),
+    );
     expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: false });
     setCommand("answer-all");
     expect(describeDreamAgent(dreamAgentStatus(x.f.configPath))[0]).toContain("not verified");
@@ -139,11 +144,15 @@ describe("the dream status", () => {
     const agent = dreamAgentStatus(x.f.configPath);
     expect(agent.command).toBe("custom");
     expect(agent.verified_at).not.toBeNull();
-    status = queueStatus(null, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
-    });
+    status = queueStatus(
+      null,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: x.f.configPath,
+      },
+      defaultConfigPath(),
+    );
     expect(status.available && status.executor).toEqual({ [AGENT_TEXT]: true });
     recordDreamAgentLastRun({
       at: "2026-11-22T10:00:00.000Z",

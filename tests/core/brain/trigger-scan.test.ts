@@ -130,15 +130,19 @@ afterEach(() => {
 test("scanTriggers is fail-soft on a bare vault and persists extra candidates", () => {
   const result = scanTriggers(vault, {
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        target,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     now: NOW,
     extraCandidates: candidatesFromHealth(HEALTH),
   });
@@ -148,15 +152,19 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
   // Re-run: idempotent, everything active.
   const again = scanTriggers(vault, {
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        target,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     now: NOW,
     extraCandidates: candidatesFromHealth(HEALTH),
   });
@@ -193,7 +201,7 @@ function confirmedBurstMember(index: number): void {
       violated_count: 0,
       last_evidence_at: "2026-05-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
 }
 
@@ -203,15 +211,19 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   // Full reach: one batch_inflation trigger over the whole burst.
   const full = scanTriggers(vault, {
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        target,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     now: NOW,
   });
   expect(full.created).toHaveLength(1);
@@ -225,15 +237,19 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
   // twin instead of resurrecting the finding under a new key.
   const narrowed = scanTriggers(vault, {
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        target,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     now: new Date(NOW.getTime() + DAY_MS),
     readable: (rel) => !rel.includes("pref-zzburst-0.md"),
   });
@@ -251,15 +267,19 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
   for (let i = 0; i < BURST_SIZE; i++) confirmedBurstMember(i);
   const narrowed = scanTriggers(vault, {
     doctorPass: (target, options) =>
-      runDoctor(target, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        ...options,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        target,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          ...options,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     now: NOW,
     readable: (rel) => !rel.includes("pref-zzburst-0.md"),
   });

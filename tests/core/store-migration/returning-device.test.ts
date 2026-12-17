@@ -90,15 +90,19 @@ describe("a device retired by silence comes back on an old release", () => {
     const { a } = removedWithSilence(["dev-a"]);
     // dev-c, still on an old release, writes the legacy layout and sync delivers it.
     a.write(OFFLINE_LOG, `${OFFLINE_ROW}\n`);
-    const back = runDoctor(a.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    }).warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);
+    const back = runDoctor(
+      a.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    ).warnings.find((w) => w.code === LEGACY_TREE_REAPPEARED_CODE);
     expect(back?.message).toContain("dev-c");
     expect(back?.message).toContain("retired by silence");
     expect(back?.message).toContain("update Open Second Brain on that machine");
@@ -143,6 +147,7 @@ describe("a device retired by silence comes back on the new release", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,
+      configPath: defaultConfigPath(),
     });
     expect(isDeviceSwitched(c.store(), "dev-c")).toBe(false);
     expect(existsSync(join(c.vault, "Brain"))).toBe(false);

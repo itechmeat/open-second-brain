@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Lessons promotion and the active-budget watermark on a switched vault
  * with no `Brain/` tree. Promotion read `Brain/preferences/` with
@@ -44,7 +45,7 @@ function seed(e: StoreEnv): void {
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -53,10 +54,14 @@ test("promotion reads the store's preferences and judges approvals against them"
   seed(env);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
-  const inputs = gatherLessonsPromotionInputs(env.vault, {
-    configPath: env.configPath,
-    env: process.env,
-  });
+  const inputs = gatherLessonsPromotionInputs(
+    env.vault,
+    {
+      configPath: env.configPath,
+      env: process.env,
+    },
+    defaultConfigPath(),
+  );
   expect(inputs.preferences.map((p) => p.id)).toEqual(["pref-otters-first"]);
 
   const pref = inputs.preferences[0]!;

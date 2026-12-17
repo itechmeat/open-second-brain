@@ -91,6 +91,8 @@ export interface HygieneFinding {
 export interface HygieneDetectorContext {
   /** Injected clock - detectors never read the wall clock themselves. */
   readonly now: Date;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /**
    * May the caller read the vault file at this vault-relative path? Supplied
    * by a surface that answers at a reach narrower than the vault; a local

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `delete_by_source` removals on a store-only machine: a retired
  * preference page is forgotten by its preference record, and the user's
@@ -59,7 +60,7 @@ describe("source cleanup removals once switched", () => {
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent" },
+      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
     );
     moveToRetired(env.vault, written.path, "stale-no-evidence", { now: NOW, retired_by: "@t" });
     const rel = "Brain/retired/ret-gone.md";

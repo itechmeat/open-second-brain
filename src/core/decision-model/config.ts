@@ -372,17 +372,17 @@ function entryTunedGate(
     storedThresholdEntry(store, model, use, vault) !== null;
 }
 
-function defaultVaultOptOut(vault: string): boolean {
+function defaultVaultOptOut(vault: string, configPath: string): boolean {
   // Lazy: only reached when the feature is enabled AND a key is set.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const policy = require("../brain/policy.ts") as typeof import("../brain/policy.ts");
   try {
-    return policy.decisionModelDisabledByVault(policy.loadBrainConfig(vault));
+    return policy.decisionModelDisabledByVault(policy.loadBrainConfig(vault, configPath));
   } catch {
     // Absent config: no opt-out. Present but unreadable: the vault's wish
     // cannot be known, so the feature stays off for it (fail closed for
     // egress).
-    return policy.brainConfigReadFailure(vault) !== null;
+    return policy.brainConfigReadFailure(vault, configPath) !== null;
   }
 }
 
@@ -392,6 +392,7 @@ function defaultVaultOptOut(vault: string): boolean {
  */
 export function resolveDecisionModelConfig(
   opts: ResolveDecisionModelOptions,
+  configPath: string,
 ): ResolvedDecisionModelConfig {
   const env = opts.env ?? process.env;
   const config = opts.config;
@@ -901,7 +902,10 @@ export function resolveDecisionModelConfig(
   let status: DecisionModelStatus;
   if (errors.length > 0) status = "invalid";
   else if (!anyConfigured) status = "no_key";
-  else if (opts.vault !== null && (opts.vaultOptOut ?? defaultVaultOptOut)(opts.vault)) {
+  else if (
+    opts.vault !== null &&
+    (opts.vaultOptOut ?? defaultVaultOptOut)(opts.vault, configPath)
+  ) {
     status = "disabled_by_vault";
   } else status = "active";
 

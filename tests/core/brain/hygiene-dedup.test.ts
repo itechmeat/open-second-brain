@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Semantic dedup detector layer
  * (continuity-hygiene-freshness suite, Task 9; kanban t_da3f138f).
@@ -71,11 +72,15 @@ describe("detectSemanticDedup", () => {
       "Do not use exclamation marks in documentation": [0.999, 0.0447, 0],
       "Always rebase before merge": [0, 1, 0],
     });
-    const result = await detectSemanticDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider,
-    });
+    const result = await detectSemanticDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("embedding");
     expect(result.findings).toHaveLength(1);
     const finding = result.findings[0]!;
@@ -95,22 +100,30 @@ describe("detectSemanticDedup", () => {
       embed: () => Promise.reject(new Error("provider down")),
       ping: () => Promise.resolve({ ok: false as const, reason: "down" }),
     };
-    const result = await detectSemanticDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider: broken,
-    });
+    const result = await detectSemanticDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider: broken,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("lexical");
     expect(result.findings.length).toBeGreaterThan(0);
     expect(result.findings[0]?.evidence["method"]).toBe("lexical");
   });
 
   test("falls back to lexical when no provider is usable", async () => {
-    const result = await detectSemanticDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider: null,
-    });
+    const result = await detectSemanticDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider: null,
+      },
+      defaultConfigPath(),
+    );
     expect(result.method).toBe("lexical");
     expect(result.findings).toHaveLength(0);
   });
@@ -126,11 +139,15 @@ describe("detectSemanticDedup", () => {
       "Never use exclamation marks in docs": [1, 0, 0],
       "Do not use exclamation marks in documentation": [0.999, 0.0447, 0],
     });
-    const result = await detectSemanticDedup(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      provider,
-    });
+    const result = await detectSemanticDedup(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(result.findings).toHaveLength(0);
   });
 });
@@ -139,7 +156,7 @@ describe("detectDedup", () => {
   test("nominates a near-duplicate pair", () => {
     writePref("x", "same-topic", "Collect the metrics before optimizing the code");
     writePref("y", "same-topic", "Collect the metrics before optimizing the code base");
-    const findings = detectDedup(vault, { now: new Date(0) });
+    const findings = detectDedup(vault, { now: new Date(0), configPath: defaultConfigPath() });
     expect(findings).toHaveLength(1);
     expect(findings[0]!.targets).toEqual(["pref-x", "pref-y"]);
   });
@@ -147,6 +164,8 @@ describe("detectDedup", () => {
   test("a preference the merge already resolved is not nominated again", () => {
     writePref("x", "same-topic", "Collect the metrics before optimizing the code");
     writePref("y", "same-topic", "Collect the metrics before optimizing the code base", "pref-x");
-    expect(detectDedup(vault, { now: new Date(0) })).toHaveLength(0);
+    expect(detectDedup(vault, { now: new Date(0), configPath: defaultConfigPath() })).toHaveLength(
+      0,
+    );
   });
 });

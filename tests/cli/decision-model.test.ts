@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b decision-model check|report` and `o2b search rerank-eval`
  * (issue #213, Parts 1 and 2). The check is the one surface that reports a
@@ -113,6 +114,7 @@ describe("o2b decision-model check", () => {
       vault,
       config: configPath,
       env: {},
+      configPath: defaultConfigPath(),
     });
     expect(verdict.detail).toContain("decision_model.enabled: true ignored");
   });
@@ -228,6 +230,7 @@ describe("doctor readiness line", () => {
           vault,
           config: configPath,
           env: {},
+          configPath: defaultConfigPath(),
         })
       ).status,
     ).toBe("skipped");
@@ -239,6 +242,7 @@ describe("doctor readiness line", () => {
       vault,
       config: configPath,
       env: {},
+      configPath: defaultConfigPath(),
     });
     expect(noKey.status).toBe("skipped");
     expect(noKey.detail).toContain(KEY_VAR);
@@ -249,6 +253,7 @@ describe("doctor readiness line", () => {
       vault,
       config: configPath,
       env: { [KEY_VAR]: FAKE_DECISION_KEY },
+      configPath: defaultConfigPath(),
     });
     expect(active.status).toBe("pass");
     expect(active.detail).not.toContain(FAKE_DECISION_KEY);
@@ -260,6 +265,7 @@ describe("doctor readiness line", () => {
       vault,
       config: configPath,
       env: { [KEY_VAR]: FAKE_DECISION_KEY },
+      configPath: defaultConfigPath(),
     });
     expect(invalid.status).toBe("fail");
     expect(invalid.detail).toContain("decision_model_base_url");

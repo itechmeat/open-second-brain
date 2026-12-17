@@ -208,6 +208,7 @@ function readActiveHead(
   vault: string,
   enforcedScope: string | null,
   opts: Pick<PreCompressOptions, "readable" | "restricted">,
+  configPath: string,
 ): ActiveHead {
   const reader: ActiveReaderOptions = {
     ...(enforcedScope !== null ? { agentScope: enforcedScope } : {}),
@@ -218,7 +219,7 @@ function readActiveHead(
   // digest rendered on demand into the device-local cache (D14 item 7).
   let path: string;
   try {
-    path = activeDigestPathForRead(vault);
+    path = activeDigestPathForRead(vault, { configPath });
   } catch (err) {
     // The on-demand render failed (an unreadable store, a store identity
     // refusal, a cache that cannot be written): withheld with the reason
@@ -235,10 +236,10 @@ function readActiveHead(
   // A vault whose digest was never generated has no head for an unscoped
   // reader, whatever its reach and whatever is withheld from it.
   if (enforcedScope === null && !existsSync(path)) return NO_ACTIVE_HEAD;
-  if (readerNarrowsActive(vault, reader)) {
-    const unreadableConfig = brainConfigUnreadableReport(vault);
+  if (readerNarrowsActive(vault, reader, configPath)) {
+    const unreadableConfig = brainConfigUnreadableReport(vault, configPath);
     if (unreadableConfig !== null) return Object.freeze({ text: null, warning: unreadableConfig });
-    return deliveredHead(renderActiveForReader(vault, reader).document.trim());
+    return deliveredHead(renderActiveForReader(vault, reader, configPath).document.trim());
   }
   try {
     return deliveredHead(readFileSync(path, "utf8").trim());
@@ -252,12 +253,16 @@ function readActiveHead(
  * ranked by confidence (desc), then recency (desc), then id; the top
  * `topK` plus the active head are bounded by the shared char budget.
  */
-export function buildPreCompressPack(vault: string, opts: PreCompressOptions): PreCompressPack {
+export function buildPreCompressPack(
+  vault: string,
+  opts: PreCompressOptions,
+  configPath: string,
+): PreCompressPack {
   const startedAtMs = Date.now();
   // One gate verdict for the whole build. The preference walk and the
   // active head must agree on it, and resolving it twice also read
   // `_brain.yaml` twice per pack.
-  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope);
+  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath);
   const ranked = collectConfirmed(vault, ownerScope, opts.readable).toSorted((a, b) => {
     if (b.confidence !== a.confidence) return b.confidence - a.confidence;
     if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
@@ -265,7 +270,7 @@ export function buildPreCompressPack(vault: string, opts: PreCompressOptions): P
   });
   const top = ranked.slice(0, Math.max(0, opts.topK));
 
-  const activeHead = readActiveHead(vault, ownerScope.enforcedScope, opts);
+  const activeHead = readActiveHead(vault, ownerScope.enforcedScope, opts, configPath);
   const safetyById = new Map<string, ContextSafetyReport>();
   const entries: Array<{ item: string; text: string }> = [];
   if (activeHead.text !== null) {

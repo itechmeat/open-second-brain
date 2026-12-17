@@ -76,9 +76,15 @@ function supersedeMembers(vault: string, finding: HygieneFinding): ActionMembers
 }
 
 /** The page and what the whole fold's recompile plan does for it. */
-function recompileMembers(vault: string, page: string | undefined): ActionMembers {
+function recompileMembers(
+  vault: string,
+  configPath: string,
+  page: string | undefined,
+): ActionMembers {
   if (page === undefined) return NONE;
-  const entries = planRecompile(vault).entries.filter((entry) => entry.page === page);
+  const entries = planRecompile(vault, { configPath }).entries.filter(
+    (entry) => entry.page === page,
+  );
   return { pages: [page, ...entries.map((entry) => entry.page)], preferences: [] };
 }
 
@@ -87,7 +93,12 @@ function recompileMembers(vault: string, page: string | undefined): ActionMember
  * retargets (a counting pass, which writes nothing) and the members of
  * every duplicate group the whole fold forms with any of them.
  */
-function retireMembers(vault: string, finding: HygieneFinding, now: Date): ActionMembers {
+function retireMembers(
+  vault: string,
+  configPath: string,
+  finding: HygieneFinding,
+  now: Date,
+): ActionMembers {
   const canonical = finding.evidence["canonical"];
   const named = [...finding.targets, ...(typeof canonical === "string" ? [canonical] : [])];
   const copies = finding.targets.filter((target) => target !== canonical);
@@ -96,6 +107,7 @@ function retireMembers(vault: string, finding: HygieneFinding, now: Date): Actio
   if (typeof canonical === "string" && copies.length > 0) {
     const report = retargetWikilinks(
       vault,
+      configPath,
       copies.map((copy) => ({ from: linkTarget(copy), to: linkTarget(canonical) })),
       { apply: false },
     );
@@ -107,7 +119,7 @@ function retireMembers(vault: string, finding: HygieneFinding, now: Date): Actio
     }
   }
   const mine = new Set(named);
-  for (const group of detectDocumentDedup(vault, { now })) {
+  for (const group of detectDocumentDedup(vault, { now, configPath }, { configPath })) {
     const groupCanonical = group.evidence["canonical"];
     const members = [
       ...group.targets,
@@ -121,7 +133,12 @@ function retireMembers(vault: string, finding: HygieneFinding, now: Date): Actio
 }
 
 /** The members of `finding`'s action, read on the caller's current fold. */
-function findingMembers(vault: string, finding: HygieneFinding, now: Date): ActionMembers {
+function findingMembers(
+  vault: string,
+  finding: HygieneFinding,
+  now: Date,
+  configPath: string,
+): ActionMembers {
   switch (finding.proposed_action) {
     case "merge":
       return {
@@ -131,12 +148,12 @@ function findingMembers(vault: string, finding: HygieneFinding, now: Date): Acti
     case "supersede":
       return supersedeMembers(vault, finding);
     case "recompile":
-      return recompileMembers(vault, finding.targets[0]);
+      return recompileMembers(vault, configPath, finding.targets[0]);
     case "archive":
     case "forget":
       return { pages: finding.targets.slice(0, 1), preferences: [] };
     case "retire":
-      return retireMembers(vault, finding, now);
+      return retireMembers(vault, configPath, finding, now);
     default:
       return NONE;
   }
@@ -147,11 +164,7 @@ function findingMembers(vault: string, finding: HygieneFinding, now: Date): Acti
  * of every partition by `list`) include a member held in `private`, or
  * any action while that fold may miss a record.
  */
-function assertMembersAtReach(
-  vault: string,
-  list: () => ActionMembers,
-  configPath: string | undefined,
-): void {
+function assertMembersAtReach(vault: string, list: () => ActionMembers, configPath: string): void {
   if (!privateWithheld() || !lanePagesInStore(vault, configPath)) return;
   if (laneFoldIncomplete(wholeLaneStoreFold(configPath))) throw new LaneEntryWithheldError();
   const members = withPrivateShown(list);
@@ -174,9 +187,9 @@ export function assertHygieneActionAtReach(
   vault: string,
   finding: HygieneFinding,
   now: Date,
-  configPath?: string,
+  configPath: string,
 ): void {
-  assertMembersAtReach(vault, () => findingMembers(vault, finding, now), configPath);
+  assertMembersAtReach(vault, () => findingMembers(vault, finding, now, configPath), configPath);
 }
 
 /**
@@ -187,7 +200,7 @@ export function assertHygieneActionAtReach(
 export function assertRecompileEntryAtReach(
   vault: string,
   entry: RecompileEntry,
-  configPath?: string,
+  configPath: string,
 ): void {
-  assertMembersAtReach(vault, () => recompileMembers(vault, entry.page), configPath);
+  assertMembersAtReach(vault, () => recompileMembers(vault, configPath, entry.page), configPath);
 }

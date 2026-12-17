@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The single brain settings reader without `_brain.yaml` (design D14
  * item 3, task 2.10): folded shared settings records plus the device keys
@@ -76,10 +77,10 @@ function unsetShared(e: StoreEnv, key: string): void {
 describe("brain settings without _brain.yaml", () => {
   test("no vault and no records: the defaults", () => {
     env = makeStoreEnv("o2b-settings-none-", { legacyTree: false, configureVault: false });
-    const config = loadBrainConfig(null);
+    const config = loadBrainConfig(null, defaultConfigPath());
     expect(config.dream).toEqual(DEFAULT_BRAIN_CONFIG.dream);
     expect(config.snapshots.retention_count).toBe(DEFAULT_BRAIN_CONFIG.snapshots.retention_count);
-    expect(loadBrainConfigDetailed(null).path).toBe(STORE_SETTINGS_SOURCE);
+    expect(loadBrainConfigDetailed(null, defaultConfigPath()).path).toBe(STORE_SETTINGS_SOURCE);
   });
 
   test("no vault and no store at all: the defaults", () => {
@@ -88,14 +89,14 @@ describe("brain settings without _brain.yaml", () => {
       configureVault: false,
       partitions: [],
     });
-    expect(loadBrainConfig(null).primary_agent).toBeNull();
+    expect(loadBrainConfig(null, defaultConfigPath()).primary_agent).toBeNull();
   });
 
   test("a shared record sets a block; missing fields keep their defaults", () => {
     env = makeStoreEnv("o2b-settings-shared-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 7);
     setShared(env, brainSettingKey("primary_agent"), "claude");
-    const config = loadBrainConfig(null);
+    const config = loadBrainConfig(null, defaultConfigPath());
     expect(config.dream.candidate_threshold).toBe(7);
     expect(config.dream.unconfirmed_window_days).toBe(
       DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days,
@@ -107,9 +108,9 @@ describe("brain settings without _brain.yaml", () => {
     env = makeStoreEnv("o2b-settings-fold-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 3);
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 4);
-    expect(loadBrainConfig(null).dream.candidate_threshold).toBe(4);
+    expect(loadBrainConfig(null, defaultConfigPath()).dream.candidate_threshold).toBe(4);
     unsetShared(env, brainSettingKey("dream", "candidate_threshold"));
-    expect(loadBrainConfig(null).dream.candidate_threshold).toBe(
+    expect(loadBrainConfig(null, defaultConfigPath()).dream.candidate_threshold).toBe(
       DEFAULT_BRAIN_CONFIG.dream.candidate_threshold,
     );
   });
@@ -118,7 +119,7 @@ describe("brain settings without _brain.yaml", () => {
     env = makeStoreEnv("o2b-settings-authority-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 8, "human");
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 5, "agent");
-    expect(loadBrainConfig(null).dream.candidate_threshold).toBe(8);
+    expect(loadBrainConfig(null, defaultConfigPath()).dream.candidate_threshold).toBe(8);
   });
 
   test("device keys come from the machine config lines, never from shared records", () => {
@@ -130,7 +131,7 @@ describe("brain settings without _brain.yaml", () => {
     setShared(env, brainSettingKey("discipline_report", "enabled"), true);
     setShared(env, brainSettingKey("discipline_report", "watched_paths"), ["src"]);
     setShared(env, brainSettingKey("discipline_report", "known_agents"), ["claude"]);
-    expect(loadBrainConfig(null).snapshots.retention_count).toBe(
+    expect(loadBrainConfig(null, defaultConfigPath()).snapshots.retention_count).toBe(
       DEFAULT_BRAIN_CONFIG.snapshots.retention_count,
     );
     appendFileSync(
@@ -188,7 +189,7 @@ describe("brain settings without _brain.yaml", () => {
         "",
       ].join("\n"),
     );
-    const fromFile = loadBrainConfig(env.vault);
+    const fromFile = loadBrainConfig(env.vault, defaultConfigPath());
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
     const imported = importBrainSettings(env.vault, store, "test");
     appendFileSync(env.configPath, imported.device.map((d) => `${d.line}\n`).join(""));
@@ -202,28 +203,36 @@ describe("brain settings without _brain.yaml", () => {
   test("a folded value that does not validate raises instead of answering defaults", () => {
     env = makeStoreEnv("o2b-settings-bad-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), -1);
-    expect(() => loadBrainConfig(null)).toThrow(BrainConfigError);
-    expect(brainConfigUnreadableReport(null)).toContain("The brain settings could not be read");
+    expect(() => loadBrainConfig(null, defaultConfigPath())).toThrow(BrainConfigError);
+    expect(brainConfigUnreadableReport(null, defaultConfigPath())).toContain(
+      "The brain settings could not be read",
+    );
     // No file to fix: the remedy names the settings verb and the config line.
-    expect(brainConfigUnreadableReport(null)).toContain("o2b brain settings set");
-    expect(brainConfigUnreadableReport(null)).not.toContain("Fix the file");
+    expect(brainConfigUnreadableReport(null, defaultConfigPath())).toContain(
+      "o2b brain settings set",
+    );
+    expect(brainConfigUnreadableReport(null, defaultConfigPath())).not.toContain("Fix the file");
   });
 
   test("a vault with no Brain/ tree is store-only and reads the store", () => {
     env = makeStoreEnv("o2b-settings-fresh-vault-", { legacyTree: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 6);
     appendFileSync(env.configPath, "brain_maintenance_host_pressure_percent: 80\n");
-    expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(6);
-    expect(loadMaintenanceConfigSafe(env.vault).host_pressure_percent).toBe(80);
+    expect(loadBrainConfig(env.vault, defaultConfigPath()).dream.candidate_threshold).toBe(6);
+    expect(loadMaintenanceConfigSafe(env.vault, defaultConfigPath()).host_pressure_percent).toBe(
+      80,
+    );
   });
 
   test("an unswitched machine keeps reading _brain.yaml and ignores the records", () => {
     env = makeStoreEnv("o2b-settings-legacy-");
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 9);
-    expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(
+    expect(loadBrainConfig(env.vault, defaultConfigPath()).dream.candidate_threshold).toBe(
       DEFAULT_BRAIN_CONFIG.dream.candidate_threshold,
     );
-    expect(loadBrainConfigDetailed(env.vault).path).toBe(brainConfigPath(env.vault));
+    expect(loadBrainConfigDetailed(env.vault, defaultConfigPath()).path).toBe(
+      brainConfigPath(env.vault),
+    );
   });
 
   test("a switched machine reads the store even when _brain.yaml is still there", () => {
@@ -241,7 +250,7 @@ describe("brain settings without _brain.yaml", () => {
       agent: "test",
       body: { authority: "human", device: "dev-a" },
     });
-    expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(6);
+    expect(loadBrainConfig(env.vault, defaultConfigPath()).dream.candidate_threshold).toBe(6);
   });
 });
 
@@ -277,15 +286,23 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     env = makeStoreEnv("o2b-settings-capture-unreadable-", { legacyTree: false });
     const shard = excluded(env);
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "secret-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("secret-1"),
     ).toBe("ignore");
     chmodSync(shard, 0o000);
     try {
       touch(shard);
-      expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
-      const boundary = buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() });
+      expect(() => loadBrainConfig(env!.vault, defaultConfigPath())).toThrow(
+        BrainSettingsUnreadableError,
+      );
+      const boundary = buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      );
       expect(boundary.sessionDecision("secret-1")).toBe("ignore");
       expect(boundary.suppressMessage("anything")).toBe(true);
       expect(boundary.warnings.join("\n")).toContain("shared/settings/dev-b/");
@@ -294,9 +311,11 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     }
     touch(shard);
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "other-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("other-1"),
     ).toBe("capture");
   });
 
@@ -304,16 +323,22 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     env = makeStoreEnv("o2b-settings-capture-gone-", { legacyTree: false });
     const shard = excluded(env);
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "secret-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("secret-1"),
     ).toBe("ignore");
     rmSync(shard);
-    expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
+    expect(() => loadBrainConfig(env!.vault, defaultConfigPath())).toThrow(
+      BrainSettingsUnreadableError,
+    );
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "secret-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("secret-1"),
     ).toBe("ignore");
   });
 
@@ -329,23 +354,31 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
       body: { authority: "human", key: "view.language", value: "en" },
     });
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "secret-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("secret-1"),
     ).toBe("ignore");
     const lines = readFileSync(shard, "utf8").split("\n");
     lines[0] = lines[0]!.replace("secret-*", "secret-?");
     writeFileSync(shard, lines.join("\n"));
-    expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
+    expect(() => loadBrainConfig(env!.vault, defaultConfigPath())).toThrow(
+      BrainSettingsUnreadableError,
+    );
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "secret-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("secret-1"),
     ).toBe("ignore");
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "other-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("other-1"),
     ).toBe("ignore");
   });
 });
@@ -368,19 +401,31 @@ describe("a switched machine whose store cannot be opened", () => {
       switchDevice(env.storeRoot);
       // The first answer that sees the switch records the sticky marker.
       expect(
-        buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-          "secret-1",
-        ),
+        buildCaptureBoundary(
+          env.vault,
+          { platformDirsEnv: processDirsEnv() },
+          defaultConfigPath(),
+        ).sessionDecision("secret-1"),
       ).toBe("ignore");
       expect(
-        buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-          "other-1",
-        ),
+        buildCaptureBoundary(
+          env.vault,
+          { platformDirsEnv: processDirsEnv() },
+          defaultConfigPath(),
+        ).sessionDecision("other-1"),
       ).toBe("capture");
       breakStore(env);
-      expect(() => loadBrainConfig(env!.vault)).toThrow(BrainSettingsUnreadableError);
-      expect(() => readRawBrainSettingsFromStore()).toThrow(BrainSettingsUnreadableError);
-      const boundary = buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() });
+      expect(() => loadBrainConfig(env!.vault, defaultConfigPath())).toThrow(
+        BrainSettingsUnreadableError,
+      );
+      expect(() => readRawBrainSettingsFromStore({ configPath: defaultConfigPath() })).toThrow(
+        BrainSettingsUnreadableError,
+      );
+      const boundary = buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      );
       expect(boundary.sessionDecision("secret-1")).toBe("ignore");
       expect(boundary.sessionDecision("other-1")).toBe("ignore");
       expect(boundary.suppressMessage("anything")).toBe(true);

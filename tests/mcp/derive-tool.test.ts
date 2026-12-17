@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * MCP integration test for `brain_derive_fact` (Knowledge Provenance suite).
  * Opt-in behind the derived_fact_synthesis guardrail; the agent supplies the
@@ -58,7 +59,7 @@ function seedPremise(slug: string): void {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

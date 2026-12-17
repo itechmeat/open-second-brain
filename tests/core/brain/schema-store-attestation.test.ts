@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What an audit row of a store-only schema apply attests (task 3.12,
  * design D19 item 1): the records its own apply wrote, plus records rows
@@ -78,6 +79,7 @@ async function apply(
     now: tick(),
     authority: "human",
     ...extra,
+    configPath: defaultConfigPath(),
   });
 }
 

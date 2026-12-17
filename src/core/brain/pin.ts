@@ -59,6 +59,8 @@ import { BrainPreferenceNotFoundError } from "./apply-evidence.ts";
 const PIN_INPUT_OPAQUE: ReadonlySet<string> = opaqueFields("now");
 
 export interface SetPinnedOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** Override the wall clock used in the log event. */
   readonly now?: Date;
   /**
@@ -94,7 +96,7 @@ export function setPinned(
   vault: string | null,
   prefId: string,
   value: boolean,
-  opts: SetPinnedOptions = {},
+  opts: SetPinnedOptions,
 ): SetPinnedResult {
   // Vault-identity write guard (context-integrity-gates, Unit J). With no
   // vault the store write checks the store identity instead (D14 item 13).
@@ -188,7 +190,11 @@ export function setPinned(
     appendLogEvent(vault, entry, { storePrivate: privacy });
     // The digest is a page of the legacy tree; a store-only machine renders
     // it on demand (design D14 item 7). Decided by the route the write took.
-    if (routed.mode === "legacy") regenerateActiveQuiet(legacyVaultOf(vault, "setPinned"), { now });
+    if (routed.mode === "legacy")
+      regenerateActiveQuiet(legacyVaultOf(vault, "setPinned"), {
+        configPath: opts.configPath,
+        now,
+      });
 
     return { path, changed: true };
   });

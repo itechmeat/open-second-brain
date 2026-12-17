@@ -184,11 +184,16 @@ function gradeFile(
   // qualify different lessons, and grading the block against the wrong
   // list reported drifted or stale for a block the selected config
   // renders current. No path given, the planner keeps its own default.
-  const plan: LessonsBlockPlan = planLessonsBlock(vault, file, {
-    now,
+  const plan: LessonsBlockPlan = planLessonsBlock(
+    vault,
+    file,
+    {
+      now,
+      configPath,
+      env,
+    },
     configPath,
-    env,
-  });
+  );
   const staleIds = lessonIdsInBlockBody(extracted).filter((id) => plan.staleIds.includes(id));
   if (staleIds.length > 0) {
     return {

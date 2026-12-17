@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -50,11 +51,15 @@ describe("packContext", () => {
   });
 
   test("empty vault returns empty pack", () => {
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 1000,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 1000,
+      },
+      defaultConfigPath(),
+    );
     expect(r.tokensUsed).toBe(0);
     expect(r.items.length).toBe(0);
     expect(r.skipped.length).toBe(0);
@@ -67,20 +72,28 @@ describe("packContext", () => {
       ["---", "id: pref-big", "topic: t", "principle: p", "tier: core", "---", "", body].join("\n"),
     );
 
-    const full = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 100_000,
-    });
+    const full = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 100_000,
+      },
+      defaultConfigPath(),
+    );
     expect(full.items[0]!.trimmed).toBe(false);
     expect([...full.items[0]!.body].length).toBeGreaterThanOrEqual(500);
 
-    const capped = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 100_000,
-      maxCharsPerMemory: 100,
-    });
+    const capped = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 100_000,
+        maxCharsPerMemory: 100,
+      },
+      defaultConfigPath(),
+    );
     expect([...capped.items[0]!.body].length).toBe(100);
     expect(capped.items[0]!.trimmed).toBe(true);
   });
@@ -104,12 +117,16 @@ describe("packContext", () => {
     writeBody("a", "core", "a".repeat(60));
     writeBody("z", "peripheral", "z".repeat(60));
 
-    const capped = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 100_000,
-      maxTotalChars: 60,
-    });
+    const capped = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 100_000,
+        maxTotalChars: 60,
+      },
+      defaultConfigPath(),
+    );
     expect(capped.items.map((i) => i.id)).toEqual(["pref-a"]);
     expect(capped.skipped.find((s) => s.id === "pref-z")?.reason).toBe("over-char-budget");
   });
@@ -126,11 +143,15 @@ describe("packContext", () => {
       tier: "supporting",
     });
     writePref("c", { topic: "x", principle: "core one", tier: "core" });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
     const ids = r.items.map((i) => i.id);
     expect(ids).toEqual(["pref-c", "pref-s", "pref-p"]);
   });
@@ -148,11 +169,15 @@ describe("packContext", () => {
       tier: "core",
       created_at: "2026-05-01T00:00:00Z",
     });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items[0]!.id).toBe("pref-new");
     expect(r.items[1]!.id).toBe("pref-old");
   });
@@ -173,19 +198,27 @@ describe("packContext", () => {
       created_at: "2026-05-01T00:00:00Z",
     });
 
-    const defaultPack = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const defaultPack = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
     expect(defaultPack.items.map((item) => item.id)).toEqual(["pref-zebra", "pref-alpha"]);
 
-    const stablePack = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      transforms: { cacheStableOrdering: true },
-    });
+    const stablePack = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        transforms: { cacheStableOrdering: true },
+      },
+      defaultConfigPath(),
+    );
     expect(stablePack.items.map((item) => item.id)).toEqual(["pref-alpha", "pref-zebra"]);
     expect(stablePack.items.map((item) => item.originalRank)).toEqual([2, 1]);
     expect(stablePack.items.map((item) => item.stableRank)).toEqual([1, 2]);
@@ -207,19 +240,27 @@ describe("packContext", () => {
       created_at: "2026-05-01T00:00:00Z",
     });
 
-    const defaultPack = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const defaultPack = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
     expect(defaultPack.items.map((item) => item.body)).toEqual(["shared body", "shared body"]);
 
-    const dedupedPack = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      transforms: { deduplicateRepeatedContext: true },
-    });
+    const dedupedPack = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        transforms: { deduplicateRepeatedContext: true },
+      },
+      defaultConfigPath(),
+    );
     expect(dedupedPack.items[0]!.body).toBe("shared body");
     expect(dedupedPack.items[1]!.body).toBe("Repeated context omitted; see pref-first.");
     expect(dedupedPack.items[1]!.dedupedFrom).toBe("pref-first");
@@ -242,17 +283,25 @@ describe("packContext", () => {
       created_at: "2026-06-01T00:00:00Z",
     });
 
-    const absent = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
-    const off = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      densityRanking: false,
-    });
+    const absent = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
+    const off = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        densityRanking: false,
+      },
+      defaultConfigPath(),
+    );
     expect(JSON.stringify(off)).toBe(JSON.stringify(absent));
     // Recency wins with density off: the newer sparse page leads.
     expect(off.items.map((i) => i.id)).toEqual(["pref-newer-sparse", "pref-older-dense"]);
@@ -288,12 +337,16 @@ describe("packContext", () => {
       created_at: "2026-06-01T00:00:00Z",
     });
 
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      densityRanking: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        densityRanking: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual(["pref-older-dense", "pref-newer-sparse"]);
     // The score that broke the tie is surfaced on the leading item.
     expect(r.items[0]!.density).toBeGreaterThan(r.items[1]!.density!);
@@ -325,12 +378,16 @@ describe("packContext", () => {
       created_at: "2026-01-01T00:00:00Z",
     });
 
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      densityRanking: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        densityRanking: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual(["pref-sparse-core", "pref-dense-peripheral"]);
     // Tier is the coarse gate even though the peripheral page is denser.
     expect(r.items[1]!.density).toBeGreaterThan(r.items[0]!.density!);
@@ -350,11 +407,15 @@ describe("packContext", () => {
       created_at: "2026-04-01T00:00:00Z",
     });
     // budget of 30 fits one and at least partially trips the second
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 30,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 30,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.length).toBeGreaterThanOrEqual(1);
     expect(r.tokensUsed).toBeLessThanOrEqual(30);
     // every dropped item is marked over-budget
@@ -374,12 +435,16 @@ describe("packContext", () => {
       principle: "Squash before merge",
       tier: "core",
     });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "imperative",
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "imperative",
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual(["pref-match"]);
     expect(r.skipped[0]!.reason).toBe("filter-miss");
   });
@@ -392,30 +457,42 @@ describe("packContext", () => {
       principle: "Hello world",
       tier: "core",
     });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "RÉVISION",
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "RÉVISION",
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.length).toBe(1);
   });
 
   test("non-positive maxTokens returns empty", () => {
     writePref("a", { topic: "x", principle: "alpha", tier: "core" });
     expect(
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 0,
-      }).items.length,
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 0,
+        },
+        defaultConfigPath(),
+      ).items.length,
     ).toBe(0);
     expect(
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: -5,
-      }).items.length,
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: -5,
+        },
+        defaultConfigPath(),
+      ).items.length,
     ).toBe(0);
   });
 
@@ -446,12 +523,16 @@ describe("packContext", () => {
       context_lane: "constraints",
     });
 
-    const lanes = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      includeLanes: true,
-    }).lanes!;
+    const lanes = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        includeLanes: true,
+      },
+      defaultConfigPath(),
+    ).lanes!;
 
     expect(lanes.directives.map((item) => item.id)).toContain("pref-directive");
     expect(lanes.constraints.map((item) => item.id)).toContain("pref-manual");
@@ -470,11 +551,15 @@ describe("packContext", () => {
     });
 
     expect(
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 10_000,
-      }).lanes,
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 10_000,
+        },
+        defaultConfigPath(),
+      ).lanes,
     ).toBeUndefined();
   });
 
@@ -493,11 +578,15 @@ describe("packContext", () => {
       ].join("\n"),
     );
 
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
 
     expect(report.items[0]!.body).toBe(CONTEXT_GUARD_PLACEHOLDER);
     expect(report.items[0]!.safety?.filtered).toBe(true);
@@ -522,11 +611,15 @@ describe("packContext", () => {
       ].join("\n"),
     );
 
-    const report = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const report = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
 
     expect(report.items[0]!.body).toContain("trusted runbook fixture");
     expect(report.items[0]!.safety?.trusted).toBe(true);
@@ -539,11 +632,15 @@ describe("packContext - untrusted_source_delimiting flag (Unit 1)", () => {
 
   test("OFF (no config): hostile body is blanked by the legacy guard, not wrapped", () => {
     writePref("hostile", { topic: "t", principle: "p", tier: "core", body: HOSTILE });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items[0]!.body).toBe(CONTEXT_GUARD_PLACEHOLDER);
     expect(r.items[0]!.body).not.toContain("untrusted_source");
   });
@@ -554,11 +651,15 @@ describe("packContext - untrusted_source_delimiting flag (Unit 1)", () => {
       ["schema_version: 1", "guardrails:", "  untrusted_source_delimiting: true", ""].join("\n"),
     );
     writePref("hostile", { topic: "t", principle: "p", tier: "core", body: HOSTILE });
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
     const body = r.items[0]!.body;
     expect(body.startsWith("<untrusted_source ")).toBe(true);
     expect(body.endsWith("</untrusted_source>")).toBe(true);
@@ -579,11 +680,15 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
 
   test("a plain preference defaults to observed with no evidence refs", () => {
     writePref("plain", { topic: "t", principle: "p", tier: "core" });
-    const item = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    }).items[0]!;
+    const item = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    ).items[0]!;
     expect(item.epistemic).toBe("observed");
     expect(item.evidenceRefs).toEqual([]);
   });
@@ -591,11 +696,15 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
   test("a confirmed stated rule is observed and surfaces its evidence refs", () => {
     // Real preferences store derived fields `_`-prefixed with inline arrays.
     writeRaw("obs", ["provenance: stated", "_status: confirmed", '_evidenced_by: ["[[sig-1]]"]']);
-    const item = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    }).items[0]!;
+    const item = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    ).items[0]!;
     expect(item.epistemic).toBe("observed");
     expect(item.evidenceRefs).toEqual(["[[sig-1]]"]);
   });
@@ -605,11 +714,15 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
     writeRaw("hyp", ["_status: unconfirmed"]);
     writeRaw("unk", ["_lifecycle: disputed", "_status: confirmed"]);
     const byId = new Map(
-      packContext(vault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        maxTokens: 10_000,
-      }).items.map((i) => [i.id, i]),
+      packContext(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          maxTokens: 10_000,
+        },
+        defaultConfigPath(),
+      ).items.map((i) => [i.id, i]),
     );
     expect(byId.get("pref-der")!.epistemic).toBe("derived");
     expect(byId.get("pref-der")!.evidenceRefs).toEqual(["[[pref-obs]]"]);

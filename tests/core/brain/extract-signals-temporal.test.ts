@@ -103,6 +103,7 @@ function commit(session: { id: string; principle: string }) {
       writeApprovalEnabled: false,
       platformDirsEnv: processDirsEnv(),
     },
+    defaultConfigPath(),
   );
 }
 
@@ -117,7 +118,11 @@ test("an ISO interval in an extracted principle becomes the dream validity windo
     expect(signal.valid_until).toBeUndefined();
   }
 
-  const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+  const summary = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
   expect(summary.new_unconfirmed).toContain(`pref-${TOPIC}`);
   const pref = parsePreference(preferencePath(vault, TOPIC));
   expect(pref.valid_from).toBe("2026-10-10T00:00:00Z");
@@ -125,20 +130,30 @@ test("an ISO interval in an extracted principle becomes the dream validity windo
 });
 
 test("the envelope asks for an end-only bound as an interval, never a lone date", () => {
-  const plan = planExtractSignals(vault, SESSIONS[0]!.id, {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const plan = planExtractSignals(
+    vault,
+    SESSIONS[0]!.id,
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   const head = plan.llmStep.prompt.slice(0, plan.llmStep.prompt.indexOf("\n\n"));
   expect(head).toContain("YYYY-MM-DD/YYYY-MM-DD");
   expect(head).toContain("a lone date reads as the day the rule starts");
 });
 
 test("the envelope says an interval's end date is exclusive", () => {
-  const plan = planExtractSignals(vault, SESSIONS[0]!.id, {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const plan = planExtractSignals(
+    vault,
+    SESSIONS[0]!.id,
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   const head = plan.llmStep.prompt.slice(0, plan.llmStep.prompt.indexOf("\n\n"));
   expect(head).toContain("an interval's end date is exclusive");
   expect(head).toContain("the day after the last day the rule holds");

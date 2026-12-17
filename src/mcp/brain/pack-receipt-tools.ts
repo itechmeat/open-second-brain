@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The context receipt tools of the pack family (task 3.19):
  * `brain_context_receipts` with its verify operation, the reach rules
@@ -212,7 +213,7 @@ export async function verifyReceipt(
   // Spread, not returned in its own name: the kernel's frozen interface
   // carries no index signature, and the handler's wire type is
   // Record<string, unknown> (the members are unchanged by the spread).
-  return { ...verifyContextReceipt(ctx.vault, stored) };
+  return { ...verifyContextReceipt(ctx.vault, stored, defaultConfigPath()) };
 }
 
 /** Receipt items charged against the injection budget besides the scoped rules. */
@@ -439,7 +440,7 @@ export async function toolBrainEventTrace(
       ...(keepPrivate === true ? { keepPrivate: true } : {}),
       // The event body is echoed verbatim and log payloads carry
       // artifact paths (a-label-is-not-a-boundary, U3).
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
+      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
       // A note-write body carries the page's whole-file digest and byte
       // size, so an event naming a page the caller may not read at its
       // reach is dropped exactly as an event about an absent page is.

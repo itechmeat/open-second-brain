@@ -179,8 +179,9 @@ export interface OwnerScopeDelivery {
 export function resolveOwnerScopeDelivery(
   vault: string | null,
   requested: string | undefined,
+  configPath: string,
 ): OwnerScopeDelivery {
-  const mode = loadIntegrityConfigSafe(vault).owner_scope_delivery;
+  const mode = loadIntegrityConfigSafe(vault, configPath).owner_scope_delivery;
   if (mode === GATE_MODE.off) {
     return Object.freeze({ mode, enforcedScope: null, requestedScope: null });
   }

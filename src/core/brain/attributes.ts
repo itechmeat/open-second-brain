@@ -143,6 +143,7 @@ export function assignNoteAttribute(
   vault: string,
   relPath: string,
   opts: AssignNoteAttributeOptions,
+  configPath: string,
 ): NoteAttributeResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -152,7 +153,7 @@ export function assignNoteAttribute(
   // name, the declared write binding is enforced. Run before the type
   // read so a refused target performs no I/O at all.
   assertStandingRulesNotTargeted(vault, relPath, ATTR_ASSIGN_SURFACE);
-  governCallerNamedWritePath(vault, relPath, ATTR_ASSIGN_SURFACE);
+  governCallerNamedWritePath(vault, relPath, ATTR_ASSIGN_SURFACE, configPath);
   const path = resolveNotePath(vault, relPath);
   const [metadata, body] = parseFrontmatter(path);
   const rawType = metadata["type"];
@@ -177,13 +178,14 @@ export function removeNoteAttribute(
   vault: string,
   relPath: string,
   opts: RemoveNoteAttributeOptions,
+  configPath: string,
 ): RemoveNoteAttributeResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // Removal rewrites the same frontmatter with the same overwrite, so it
   // is the same write and takes the same refusals.
   assertStandingRulesNotTargeted(vault, relPath, ATTR_REMOVE_SURFACE);
-  governCallerNamedWritePath(vault, relPath, ATTR_REMOVE_SURFACE);
+  governCallerNamedWritePath(vault, relPath, ATTR_REMOVE_SURFACE, configPath);
   const field = normalizeSchemaToken(opts.field);
   const path = resolveNotePath(vault, relPath);
   const [metadata, body] = parseFrontmatter(path);

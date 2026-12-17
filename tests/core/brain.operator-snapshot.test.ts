@@ -57,16 +57,21 @@ describe("buildOperatorSnapshot", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(snap.healthy).toBe(true);
     expect(snap.problems).toEqual([]);
@@ -88,16 +93,21 @@ describe("buildOperatorSnapshot", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(snap.healthy).toBe(false);
     const dw = snap.problems.find((p) => p.code === "doctor-warnings");
@@ -115,16 +125,21 @@ describe("buildOperatorSnapshot", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(snap.stateFiles.config).toBe(false);
     const sf = snap.problems.find((p) => p.code === "state-file");
@@ -144,16 +159,21 @@ describe("buildOperatorSnapshot", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     for (const p of snap.problems) {
       expect(p.nextCommand).toBe(resolveSignal(p.code).nextCommand);
@@ -166,6 +186,7 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   /** The search index path the snapshot's own probe reads, for lock staging. */
   function dbPath(): string {
     return resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: tmp,
@@ -188,16 +209,21 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(snap.store.writerLock).toBe("free");
     expect(snap.store.writerLockReason).toBeNull();
@@ -212,16 +238,21 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(snap.store.writerLock).toBe("held");
     expect(snap.store.writerLockAgeMs).not.toBeNull();
@@ -237,19 +268,24 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
       writerLockHeldAt: () => {
         throw failure;
       },
+      configPath: defaultConfigPath(),
     });
     expect(snap.store.writerLock).toBe("unknown");
     expect(snap.store.writerLockReason).toContain("EACCES");
@@ -261,32 +297,42 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(held.healthy).toBe(true);
     expect(held.problems).toEqual(before.problems);
@@ -297,16 +343,21 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(renderOperatorSnapshot(clear)).toContain("store: writer lock free");
 
@@ -315,16 +366,21 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     const heldText = renderOperatorSnapshot(held);
     expect(heldText).toContain("store: writer lock held");
@@ -344,19 +400,24 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now: new Date("2026-07-18T12:00:00Z"),
       writerLockHeldAt: () => {
         throw Object.assign(new Error("permission denied"), { code: "EACCES" });
       },
+      configPath: defaultConfigPath(),
     });
     const unclearText = renderOperatorSnapshot(unclear);
     expect(unclearText).toContain("store: writer lock state unknown");

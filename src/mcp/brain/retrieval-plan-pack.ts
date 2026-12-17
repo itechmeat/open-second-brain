@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The default context pack of the retrieval-plan tool: a read-only pack
  * over the whole vault with density ranking. Kept out of the tool file so
@@ -16,11 +17,15 @@ export function defaultRetrievalPlanPack(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
 ) {
-  return packContext(vault, {
-    protectToOwner,
-    platformDirsEnv,
-    maxTokens: budget,
-    densityRanking: true,
-    ...(agentScope !== undefined ? { agentScope } : {}),
-  });
+  return packContext(
+    vault,
+    {
+      protectToOwner,
+      platformDirsEnv,
+      maxTokens: budget,
+      densityRanking: true,
+      ...(agentScope !== undefined ? { agentScope } : {}),
+    },
+    defaultConfigPath(),
+  );
 }

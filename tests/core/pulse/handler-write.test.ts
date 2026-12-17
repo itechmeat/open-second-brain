@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The write of the shared handler (design D4, D8, D12 server half, D15;
  * spec `pulse-board`): whole-call refusals in their order, changes
@@ -73,7 +74,10 @@ function write(
   device = DEVICE,
 ): PulseWriteAnswer {
   return withDeviceId(device, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 
@@ -169,7 +173,12 @@ describe("the store", () => {
     expect(answer).toMatchObject({ status: "refused", reason: "not-on-store", refusals: [] });
     expect(String((answer as { message: string }).message)).toContain("o2b store init");
     expect(
-      withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, {})),
+      withDeviceId(DEVICE, () =>
+        pulseRead(
+          { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+          {},
+        ),
+      ),
     ).toMatchObject({
       status: "refused",
       reason: "not-on-store",
@@ -194,7 +203,10 @@ describe("the store", () => {
     expect(records("shared").map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise"]);
     expect(
       withDeviceId(DEVICE, () =>
-        pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+        pulseRead(
+          { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+          { scope: "all" },
+        ),
       ).status,
     ).toBe("ok");
   });
@@ -227,7 +239,10 @@ describe("whole-call refusals", () => {
     });
     expect(count()).toBe(before);
     const read = withDeviceId(DEVICE, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent(null) }, {}),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(null), configPath: defaultConfigPath() },
+        {},
+      ),
     );
     expect(read.status).toBe("ok");
     expect(
@@ -259,8 +274,12 @@ describe("whole-call refusals", () => {
     expect(write({ lines: { now: "x" } }, owner)).toMatchObject({ reason: "child-session" });
     expect(count()).toBe(before);
     expect(
-      withDeviceId(DEVICE, () => pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, {}))
-        .status,
+      withDeviceId(DEVICE, () =>
+        pulseRead(
+          { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+          {},
+        ),
+      ).status,
     ).toBe("ok");
     for (const value of ["", "main", "CHILD"]) {
       process.env[SESSION_ROLE_ENV] = value;
@@ -722,12 +741,18 @@ describe("what is due", () => {
     const before = count();
     expect(
       onMachineB(() =>
-        pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+        pulseRead(
+          { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+          { scope: "all" },
+        ),
       ).status,
     ).toBe("ok");
     expect(
       onMachineB(() =>
-        pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { tokens: ["1@dev-b"] }),
+        pulseRead(
+          { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+          { tokens: ["1@dev-b"] },
+        ),
       ).status,
     ).toBe("ok");
     expect(count()).toBe(before);
@@ -735,7 +760,11 @@ describe("what is due", () => {
     ok(
       onMachineB(() =>
         pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller: agent("alpha", "agent-b") },
+          {
+            view: PULSE_VIEW_OPERATIONS,
+            caller: agent("alpha", "agent-b"),
+            configPath: defaultConfigPath(),
+          },
           withChangeText({ lines: { now: "renumber" } }),
         ),
       ),
@@ -1015,7 +1044,10 @@ describe("write steps", () => {
     expect((answer as { message: string }).message).toContain(shard!.rel);
     expect((answer as { message: string }).message).toContain("o2b brain doctor");
     const read = withDeviceId(DEVICE, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+        { scope: "all" },
+      ),
     );
     expect(read).toMatchObject({ status: "ok", incomplete: [shard!.rel] });
   });
@@ -1040,7 +1072,10 @@ describe("write steps", () => {
     );
     expect(ok(write({ changes: [notice("unaffected")] })).results[0]!.outcome).toBe("recorded");
     const read = withDeviceId(DEVICE, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent() }, { scope: "all" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
+        { scope: "all" },
+      ),
     );
     expect(read.status).toBe("ok");
     expect("incomplete" in read).toBe(false);

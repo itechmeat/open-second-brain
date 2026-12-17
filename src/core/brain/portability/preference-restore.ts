@@ -277,6 +277,8 @@ export interface PreferenceRestoreResult {
 }
 
 export interface RestorePreferencesOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** Platform directories of the host, for preference writes. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Identity recorded on the audit line and the edit-history entries. */
@@ -602,7 +604,7 @@ export function restorePreferences(
   const trusted = packStamp === null && opts.trustedRestore === true;
   const auditReason =
     packStamp === null ? PREFERENCE_RESTORE_AUDIT_REASON : KNOWLEDGE_PACK_INSTALL_AUDIT_REASON;
-  const demotionWindowDays = unconfirmedWindowDays(vault);
+  const demotionWindowDays = unconfirmedWindowDays(vault, opts.configPath);
   // The demotion window is dated from the restore instant, not the row's
   // own fields: a window derived from the bundle would let the bundle
   // author choose when the demoted rule goes live.
@@ -639,7 +641,7 @@ export function restorePreferences(
         vault,
         effective,
         [noRevisionRewind(effective.revision ?? 0)],
-        { overwrite: true, platformDirsEnv: opts.platformDirsEnv },
+        { overwrite: true, platformDirsEnv: opts.platformDirsEnv, configPath: opts.configPath },
         { agent, ...clock },
         { agent, reason: auditReason, ...clock },
       );
@@ -753,9 +755,9 @@ function addDays(date: Date, days: number): Date {
  * fresh restore target before `brain init` - gets the shipped default,
  * because a missing config is not a reason to restore the row live.
  */
-function unconfirmedWindowDays(vault: string): number {
+function unconfirmedWindowDays(vault: string, configPath: string): number {
   try {
-    return loadBrainConfig(vault).dream.unconfirmed_window_days;
+    return loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
   } catch {
     return DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
   }

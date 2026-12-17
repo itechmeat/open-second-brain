@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * The compiled-digest readers of the `o2b://` surface (task 3.19): the
  * active preferences, the lessons, the latest digest and the status
@@ -45,7 +46,9 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   // device-local cache (D14 item 7); a render failure is reported below.
   let path: string;
   try {
-    path = activeDigestPathForRead(ctx.vault);
+    path = activeDigestPathForRead(ctx.vault, {
+      configPath: ctx.configPath ?? defaultConfigPath(),
+    });
   } catch (err) {
     throw new MCPError(INTERNAL_ERROR, `active digest render failed: ${(err as Error).message}`);
   }
@@ -57,7 +60,7 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   // read of a missing file.
   if (!existsSync(path)) {
     try {
-      regenerateActive(ctx.vault);
+      regenerateActive(ctx.vault, { configPath: ctx.configPath ?? defaultConfigPath() });
     } catch (err) {
       throw new MCPError(
         INTERNAL_ERROR,
@@ -68,11 +71,15 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   // The shared file is served as it is to a local reader with no owner
   // scope; any other reader gets the in-memory render, stamped with the
   // generation on disk (see `readActiveForReader`).
-  const text = readActiveForReader(ctx.vault, {
-    ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
-    ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
-    restricted: view.reach !== TRANSPORT_REACH.local,
-  });
+  const text = readActiveForReader(
+    ctx.vault,
+    {
+      ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
+      ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+      restricted: view.reach !== TRANSPORT_REACH.local,
+    },
+    defaultConfigPath(),
+  );
   return {
     uri,
     mimeType: MIME_MARKDOWN,
@@ -90,7 +97,9 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
     // The shared digest file is the machine's own cache, kept on the fold
     // of every partition (the write rule); a reader below local reach is
     // served its own render below, never this file.
-    path = withPrivateShown(() => lessonsDigestPathForRead(ctx.vault));
+    path = withPrivateShown(() =>
+      lessonsDigestPathForRead(ctx.vault, ctx.configPath ?? defaultConfigPath()),
+    );
   } catch (err) {
     throw new MCPError(INTERNAL_ERROR, `lessons digest render failed: ${(err as Error).message}`);
   }
@@ -99,7 +108,7 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
   // once so the resource is always meaningful, but never on every read.
   if (!existsSync(path)) {
     try {
-      withPrivateShown(() => regenerateLessons(ctx.vault));
+      withPrivateShown(() => regenerateLessons(ctx.vault, ctx.configPath ?? defaultConfigPath()));
     } catch (err) {
       throw new MCPError(
         INTERNAL_ERROR,
@@ -116,11 +125,15 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
   const delivery = deliveryFor(ctx, view);
   const text = view.refs.filtersNothing
     ? readMarkdown(uri, path).text
-    : renderLessonsForReader(ctx.vault, {
-        readable: view.refs.visible,
-        ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
-        ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-      }).document;
+    : renderLessonsForReader(
+        ctx.vault,
+        {
+          readable: view.refs.visible,
+          ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+          ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+        },
+        defaultConfigPath(),
+      ).document;
   return { uri, mimeType: MIME_MARKDOWN, text: delivery.shape(text, LESSONS_REL) };
 }
 
@@ -129,18 +142,22 @@ export function readDigestLatest(
   uri: string,
   view: RequestView,
 ): ResourceContent {
-  const rendered = renderDigest(ctx.vault, {
-    storePagesIn,
-    format: "markdown",
-    ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
-    ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
-    // Ownership is pushed into the render's SELECTION as well as its
-    // row filter, the way `readActive` does: `view.refs` already
-    // carries the rule on the filter side, and the digest's
-    // vault-wide sections (the maintenance actions) are scoped by the
-    // render itself rather than by which rows an id happens to name.
-    ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
-  });
+  const rendered = renderDigest(
+    ctx.vault,
+    {
+      storePagesIn,
+      format: "markdown",
+      ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
+      ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+      // Ownership is pushed into the render's SELECTION as well as its
+      // row filter, the way `readActive` does: `view.refs` already
+      // carries the rule on the filter side, and the digest's
+      // vault-wide sections (the maintenance actions) are scoped by the
+      // render itself rather than by which rows an id happens to name.
+      ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+    },
+    defaultConfigPath(),
+  );
   return {
     uri,
     mimeType: MIME_MARKDOWN,
@@ -157,7 +174,7 @@ export function readDigestLatest(
 }
 
 export function readStatus(ctx: ResourceContext, uri: string): ResourceContent {
-  const snapshot = computeBrainStatus(ctx.vault, {
+  const snapshot = computeBrainStatus(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
     withholdsPrivate: resolvedTransportReach(ctx.reach) !== TRANSPORT_REACH.local,
   });
   return {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -64,7 +65,7 @@ describe("buildBacklinkIndex — preference evidenced_by", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-14-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const idx = buildBacklinkIndex(vault);
@@ -91,7 +92,7 @@ describe("buildBacklinkIndex — retired bookkeeping", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       vault,
@@ -106,7 +107,7 @@ describe("buildBacklinkIndex — retired bookkeeping", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     moveToRetired(vault, preferencePath(vault, "old"), "rebutted", {
       now: new Date("2026-05-12T00:00:00Z"),
@@ -138,7 +139,7 @@ describe("buildBacklinkIndex — log apply-evidence entries", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     appendApplyEvidence(
       vault,
@@ -169,7 +170,7 @@ describe("buildBacklinkIndex — self-reference skip", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const idx = buildBacklinkIndex(vault);
     const refs = idx.get("pref-self") ?? [];
@@ -190,7 +191,7 @@ describe("brainArtifactSlug — the key both sides of a reverse lookup fold to",
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     moveToRetired(vault, preferencePath(vault, "folded"), "rebutted", {
       now: new Date("2026-05-12T00:00:00Z"),
@@ -240,7 +241,7 @@ describe("buildBacklinkIndex — frozen result", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-01-x]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const idx = buildBacklinkIndex(vault);
     const refs = idx.get("sig-2026-05-01-x");

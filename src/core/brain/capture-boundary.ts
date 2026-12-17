@@ -146,13 +146,14 @@ function closedBoundary(reason: string): CaptureBoundary {
 export function buildCaptureBoundary(
   vault: string,
   opts: BuildCaptureBoundaryOptions,
+  configPath: string,
 ): CaptureBoundary {
   // Outside the config read's catch: an omitted input is a wiring fault to
   // refuse, never an unreadable local config that drops the exclusions.
   requirePlatformDirsEnv(opts?.platformDirsEnv, "buildCaptureBoundary");
   let vaultPolicy: ResolvedBrainSessionsConfig;
   try {
-    vaultPolicy = resolveSessions(loadBrainConfigDetailed(vault).config);
+    vaultPolicy = resolveSessions(loadBrainConfigDetailed(vault, configPath).config);
   } catch (err) {
     if (err instanceof BrainSettingsUnreadableError) return closedBoundary(err.message);
     vaultPolicy = BRAIN_SESSIONS_DEFAULTS;

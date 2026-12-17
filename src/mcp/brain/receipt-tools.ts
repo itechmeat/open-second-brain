@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Receipt surface: scan / compact over the receipt ledgers
  * (storage-lifecycle, Lane 3 task 3.4).
@@ -158,12 +159,16 @@ async function toolBrainReceipts(
         agent: resolveAgentName(ctx.configPath ?? undefined),
         via: "config",
       },
-      configPath: ctx.configPath ?? undefined,
+      configPath: ctx.configPath ?? defaultConfigPath(),
       resolveAgent: () => resolveAgentName(ctx.configPath ?? undefined),
       platformDirsEnv: processDirsEnv(),
       refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
         refuseDocumentDeny(vault, lane, platformDirsEnv, subject),
-      withDestructiveSnapshot,
+      withDestructiveSnapshot: (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, {
+          ...opts,
+          configPath: ctx.configPath ?? defaultConfigPath(),
+        }),
     });
     return compactView(result);
   } catch (err) {

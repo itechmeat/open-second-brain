@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * What the automatic worker's claim guards, and what it writes before it
  * holds one.
@@ -231,6 +232,7 @@ describe("before its claim the worker writes nothing", () => {
             if (step === "lock-claimed") atClaim = snapshot();
           },
         },
+        configPath: defaultConfigPath(),
       });
       expect(run.outcome).toBe(row.outcome);
       if (row.claims) {
@@ -257,7 +259,11 @@ describe("before its claim the worker writes nothing", () => {
     setUp(true);
     failure();
     rmSync(join(bench.vault, "Brain"), { recursive: true, force: true });
-    runAutoStoreMigration(bench.vault, { lockToken: AUTO_MIGRATION_SELF_CLAIM, settleMs: 0 });
+    runAutoStoreMigration(bench.vault, {
+      lockToken: AUTO_MIGRATION_SELF_CLAIM,
+      settleMs: 0,
+      configPath: defaultConfigPath(),
+    });
     expect(readAutoMigrationFailure(bench.vault)).toBeNull();
   });
 });
@@ -292,6 +298,7 @@ describe("a worker whose claim is taken over writes nothing more", () => {
           if (step === "dry-run") takeOver();
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.running);
     expect(readAutoMigrationFailure(bench.vault)?.error).toBe("their attempt");
@@ -306,6 +313,7 @@ describe("a worker whose claim is taken over writes nothing more", () => {
           if (step === "success-records") takeOver();
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(existsSync(autoMigrationNoticePath(bench.vault))).toBe(false);
     expect(readAutoMigrationFailure(bench.vault)?.error).toBe("their attempt");
@@ -337,7 +345,11 @@ describe("a claim taken over between the ownership check and the gate", () => {
       real(vault, runId, ms);
     });
     try {
-      runAutoStoreMigration(bench.vault, { lockToken: AUTO_MIGRATION_SELF_CLAIM, settleMs: 0 });
+      runAutoStoreMigration(bench.vault, {
+        lockToken: AUTO_MIGRATION_SELF_CLAIM,
+        settleMs: 0,
+        configPath: defaultConfigPath(),
+      });
     } finally {
       spy.mockRestore();
     }

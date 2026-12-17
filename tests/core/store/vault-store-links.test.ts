@@ -138,17 +138,22 @@ describe("the vault's store folder", () => {
     const status = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     expect(status["error"]).toBe(new LinkedVaultStoreFolderError(shared).message);
     const doctor = JSON.stringify(
-      await runDoctor(a.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      await runDoctor(
+        a.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     );
     expect(doctor).toContain("store-root-invalid");
     expect(doctor).toContain(JSON.stringify(new LinkedVaultStoreFolderError(shared).message));

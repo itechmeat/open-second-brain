@@ -108,6 +108,7 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
         limit === null
           ? { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() }
           : { limit, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
       );
       if (wantsJson) okJson(renderScanJson(scan));
       else ok(renderScanText(scan));
@@ -136,6 +137,7 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
         : [];
 
     const res = scaffoldStub(vault, {
+      configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       target,
       ...(path !== null ? { path } : {}),

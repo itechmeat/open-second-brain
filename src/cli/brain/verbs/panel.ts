@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain panel <op>` (Agent Write Contract Suite, t_0cc6fdff):
  * convenience face of the decision-panel session kind. `open` takes
@@ -126,7 +127,7 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
           fileFlag !== undefined && fileFlag !== "-"
             ? readFileSync(fileFlag, "utf8")
             : readFileSync(0, "utf8");
-        const env = submitToPanelSession(vault, { sessionId: id, text });
+        const env = submitToPanelSession(vault, { sessionId: id, text }, defaultConfigPath());
         renderEnvelope(env, asJson);
         return exitCode(env);
       }

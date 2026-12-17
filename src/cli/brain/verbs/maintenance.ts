@@ -346,7 +346,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     });
     // Ctrl-C reaches the lane between tasks: `runMaintenance` awaits each
     // one, so a signal delivered during a task is dispatched before the
@@ -384,28 +384,31 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // inside the task and receipts what the phase priced. `--force-cost`
       // bypasses a positive gate for this run and is recorded on the
       // receipt when it did override one.
-      const lane = buildLaneTasks({
-        env: process.env,
-        o2bCommand,
-        dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
-        vault,
-        ...(config ? { configPath: config } : {}),
-        searchConfig,
-        protectToOwner: searchConfig.ownerProtection,
-        platformDirsEnv: searchConfig.platformDirsEnv,
-        now,
-        forceCost: flags["force-cost"] === true,
-        relinkApply: flags["relink-apply"] === true,
-        safeguardFor: laneSafeguard,
-        signal: interrupt.signal,
-        ...laneProgress,
-        ...(asJson
-          ? {}
-          : {
-              onBanner: (preview: EmbeddingSpendPreview) =>
-                ok(formatSpendBanner(preview, searchConfig.semantic.costGateUsd)),
-            }),
-      });
+      const lane = buildLaneTasks(
+        {
+          env: process.env,
+          o2bCommand,
+          dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+          vault,
+          configPath: config,
+          searchConfig,
+          protectToOwner: searchConfig.ownerProtection,
+          platformDirsEnv: searchConfig.platformDirsEnv,
+          now,
+          forceCost: flags["force-cost"] === true,
+          relinkApply: flags["relink-apply"] === true,
+          safeguardFor: laneSafeguard,
+          signal: interrupt.signal,
+          ...laneProgress,
+          ...(asJson
+            ? {}
+            : {
+                onBanner: (preview: EmbeddingSpendPreview) =>
+                  ok(formatSpendBanner(preview, searchConfig.semantic.costGateUsd)),
+              }),
+        },
+        defaultConfigPath(),
+      );
       // Named, never dropped: a refused declaration journals nothing, and
       // the valid tasks still run.
       for (const reason of lane.custom.errors) {
@@ -426,16 +429,20 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         return MAINTENANCE_EXIT.usage;
       }
       const retryTasks = requested as LaneTaskId[];
-      result = await runMaintenance(vault, {
-        now,
-        holder,
-        force: flags["force"] === true,
-        ...(window !== undefined ? { window } : {}),
-        busy: { minutes: busyMinutes, threshold: busyThreshold },
-        ...(retryTasks.length > 0 ? { retryTasks } : {}),
-        ...(config ? { configPath: config } : {}),
-        tasks: lane.tasks,
-      });
+      result = await runMaintenance(
+        vault,
+        {
+          now,
+          holder,
+          force: flags["force"] === true,
+          ...(window !== undefined ? { window } : {}),
+          busy: { minutes: busyMinutes, threshold: busyThreshold },
+          ...(retryTasks.length > 0 ? { retryTasks } : {}),
+          configPath: config,
+          tasks: lane.tasks,
+        },
+        defaultConfigPath(),
+      );
 
       // The run-level spend block: the banner this run announced and the
       // receipt its reindex pass returned, both absent when nothing spent.

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The dream pass takes its board, topic and view steps as a host-supplied
  * list: the steps run in the list's order, a step that throws ends the
@@ -166,7 +167,7 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
       ownDream(d.e);
       dream(
         d.e.vault,
-        { platformDirsEnv: processDirsEnv(), now: onDay(31) },
+        { platformDirsEnv: processDirsEnv(), now: onDay(31), configPath: defaultConfigPath() },
         { boardHost: BOARD_HOST, passSteps, healEnrichment },
       );
       return apply.mock.calls.length;

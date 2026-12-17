@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `sessions:` config block (Memory Integrity Suite, t_0532ed5a).
  *
@@ -47,7 +48,7 @@ function appendConfig(block: string): void {
 
 describe("sessions block parsing", () => {
   test("absent block resolves to empty defaults", () => {
-    const { config } = loadBrainConfigDetailed(vault);
+    const { config } = loadBrainConfigDetailed(vault, defaultConfigPath());
     expect(config.sessions).toBeUndefined();
     const resolved = resolveSessions(config);
     expect(resolved).toEqual(BRAIN_SESSIONS_DEFAULTS);
@@ -69,7 +70,7 @@ describe("sessions block parsing", () => {
         '    - "^[ping]"',
       ].join("\n"),
     );
-    const { config } = loadBrainConfigDetailed(vault);
+    const { config } = loadBrainConfigDetailed(vault, defaultConfigPath());
     const resolved = resolveSessions(config);
     expect(resolved.ignore_patterns).toEqual(["cron-*", "*heartbeat*"]);
     expect(resolved.stateless_patterns).toEqual(["probe-*"]);
@@ -78,26 +79,28 @@ describe("sessions block parsing", () => {
 
   test("rejects a non-array value", () => {
     appendConfig(["sessions:", "  ignore_patterns: nope"].join("\n"));
-    expect(() => loadBrainConfigDetailed(vault)).toThrow(/ignore_patterns/);
+    expect(() => loadBrainConfigDetailed(vault, defaultConfigPath())).toThrow(/ignore_patterns/);
   });
 
   test("rejects empty-string entries", () => {
     appendConfig(["sessions:", "  ignore_patterns:", '    - ""'].join("\n"));
-    expect(() => loadBrainConfigDetailed(vault)).toThrow(/ignore_patterns\[0\]/);
+    expect(() => loadBrainConfigDetailed(vault, defaultConfigPath())).toThrow(
+      /ignore_patterns\[0\]/,
+    );
   });
 
   test("unknown sub-keys warn instead of failing (forward-compat)", () => {
     appendConfig(["sessions:", "  shiny_future_knob: 5"].join("\n"));
-    const { warnings } = loadBrainConfigDetailed(vault);
+    const { warnings } = loadBrainConfigDetailed(vault, defaultConfigPath());
     expect(warnings.some((w) => w.message.includes("shiny_future_knob"))).toBe(true);
   });
 
   test("payload thresholds default, parse, and reject non-positive values", () => {
-    expect(resolveSessionPayloadPolicy(loadBrainConfigDetailed(vault).config)).toEqual(
-      BRAIN_SESSION_PAYLOAD_DEFAULTS,
-    );
+    expect(
+      resolveSessionPayloadPolicy(loadBrainConfigDetailed(vault, defaultConfigPath()).config),
+    ).toEqual(BRAIN_SESSION_PAYLOAD_DEFAULTS);
     appendConfig(["sessions:", "  payload_max_text_chars: 9000"].join("\n"));
-    const loaded = loadBrainConfigDetailed(vault);
+    const loaded = loadBrainConfigDetailed(vault, defaultConfigPath());
     expect(loaded.warnings).toHaveLength(0);
     expect(resolveSessionPayloadPolicy(loaded.config)).toEqual({
       max_inline_chars: BRAIN_SESSION_PAYLOAD_DEFAULTS.max_inline_chars,
@@ -107,6 +110,8 @@ describe("sessions block parsing", () => {
       brainConfigPath(vault),
       readFileSync(brainConfigPath(vault), "utf8").replace("9000", "0"),
     );
-    expect(() => loadBrainConfigDetailed(vault)).toThrow(/payload_max_text_chars/);
+    expect(() => loadBrainConfigDetailed(vault, defaultConfigPath())).toThrow(
+      /payload_max_text_chars/,
+    );
   });
 });

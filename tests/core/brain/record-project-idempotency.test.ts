@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A retry is the same write only when it would store the same thing: the
  * project a record carries is stored provenance, so a retry of the same
@@ -69,6 +70,7 @@ function batch(v: string, origin?: RecordOrigin): string {
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-1",
       ...(origin !== undefined ? { origin } : {}),
+      configPath: defaultConfigPath(),
     },
   ).receipt.status;
 }

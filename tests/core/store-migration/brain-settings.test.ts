@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `_brain.yaml` in the store (design D14 item 3): a census that every key
  * the Brain config validator reads is classified once, and the import that
@@ -109,6 +110,7 @@ describe("importBrainSettings", () => {
             if (step === MIGRATION_STEP.verified) pendingSettingsRecord(b);
           },
         },
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(/cannot be read in full.*this machine was not switched/);
     expect(isDeviceSwitched(bench.store(), bench.store().device)).toBe(false);
@@ -132,6 +134,7 @@ describe("importBrainSettings", () => {
           });
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(result.ok).toBe(true);
     const sets = heldRecords(bench.store()).filter(

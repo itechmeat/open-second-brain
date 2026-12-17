@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The MCP server of a machine switched to the brain store, whose vault
  * folder cannot be read or is gone.
@@ -54,7 +55,7 @@ function switchedMachine(prefix: string): { env: StoreEnv; server: MCPServer } {
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
@@ -329,7 +330,7 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
             evidenced_by: ["[[sig-x]]"],
             confidence_value: 0.9,
           },
-          { platformDirsEnv: processDirsEnv() },
+          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
         );
       }
       cutOff(e.vault);
@@ -365,7 +366,7 @@ function manyOtters(vault: string): void {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
 }

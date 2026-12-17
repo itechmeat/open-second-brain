@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * In-process SDK (Brain Portability & Interop suite, Unit C).
  *
@@ -36,23 +37,23 @@ afterEach(() => {
 
 describe("createBrain", () => {
   test("exposes the bound vault", () => {
-    expect(createBrain(vault).vault).toBe(vault);
+    expect(createBrain(vault, defaultConfigPath()).vault).toBe(vault);
   });
 
   test("exportBank delegates to the bank exporter", () => {
     writeFileSync(join(vault, "Note.md"), "---\ntitle: Note\n---\nlinks [[Other]].\n");
-    const bundle = createBrain(vault).exportBank();
+    const bundle = createBrain(vault, defaultConfigPath()).exportBank();
     expect(bundle.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
     expect(bundle.graph.nodes.some((n) => n.id === "Note")).toBe(true);
   });
 
   test("exportGraph / importGraph round-trip through the façade", () => {
     writeFileSync(join(vault, "Note.md"), "---\ntitle: Note\n---\nlinks [[Other]].\n");
-    const brain = createBrain(vault);
+    const brain = createBrain(vault, defaultConfigPath());
     const graph = brain.exportGraph();
     const dest = mkdtempSync(join(tmpdir(), "o2b-sdk-dest-"));
     try {
-      const result = createBrain(dest).importGraph(graph, {
+      const result = createBrain(dest, defaultConfigPath()).importGraph(graph, {
         platformDirsEnv: processDirsEnv(),
         mode: "skip",
       });
@@ -63,13 +64,13 @@ describe("createBrain", () => {
   });
 
   test("exportPreferencesJson returns the schema-versioned export", () => {
-    const out = createBrain(vault).exportPreferencesJson();
+    const out = createBrain(vault, defaultConfigPath()).exportPreferencesJson();
     expect(out.schema).toBeDefined();
     expect(Array.isArray(out.preferences)).toBe(true);
   });
 
   test("source CRUD lifecycle: ingest -> list -> get -> delete", () => {
-    const brain = createBrain(vault);
+    const brain = createBrain(vault, defaultConfigPath());
     // The source file must exist for the ingest to read as trusted
     // (GitHub #160); an absent one quarantines the entities it introduces.
     mkdirSync(join(vault, "Articles"), { recursive: true });
@@ -101,11 +102,12 @@ describe("createBrain", () => {
   });
 
   test("createNote writes a vault note through the façade", () => {
-    const res = createBrain(vault).createNote({
+    const res = createBrain(vault, defaultConfigPath()).createNote({
       path: "Notes/Sdk.md",
       platformDirsEnv: processDirsEnv(),
       frontmatter: { title: "Sdk" },
       content: "via sdk",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(true);
     expect(existsSync(join(vault, "Notes/Sdk.md"))).toBe(true);

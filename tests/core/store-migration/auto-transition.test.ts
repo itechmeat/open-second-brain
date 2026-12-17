@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The automatic transition import (task 2.4): a switched machine imports
  * what a machine still on the old release writes, from the dream and the
@@ -61,7 +62,7 @@ describe("runAutoTransition", () => {
 
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     const run = (trigger: "dream" | "session-start") =>
       runAutoTransition({
         store: a.store(),
@@ -120,7 +121,7 @@ describe("runAutoTransition", () => {
     const [a, c] = [fleet.machine("dev-a"), fleet.machine("dev-c")];
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     const rel = "Brain/inbox/2026-11-07-from-c.md";
     c.write(rel, SIGNAL("sig-from-c"));
     fleet.syncVaultFile("dev-c", "dev-a", rel);
@@ -152,7 +153,7 @@ describe("runAutoTransition", () => {
     const [a, c] = [fleet.machine("dev-a"), fleet.machine("dev-c")];
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     // A no longer holds the private partition; dev-c writes a private page.
     const aside = join(fleet.parent, "private-aside");
     moveNeverHeld(a.storeRoot, aside);
@@ -188,7 +189,7 @@ describe("runAutoTransition", () => {
     const a = fleet.machine("dev-a");
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     // Every other cohort device is retired: nothing is left on the legacy layout.
     for (const device of legacyDevices(a.store(), [])) {
       appendRecord(a.store(), {
@@ -228,7 +229,7 @@ describe("runAutoTransition", () => {
     const a = fleet.machine("dev-a");
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     for (const device of legacyDevices(a.store(), [])) {
       appendRecord(a.store(), {
         partition: "shared",
@@ -270,7 +271,7 @@ describe("runAutoTransition", () => {
     const a = fleet.machine("dev-a");
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     for (const device of legacyDevices(a.store(), [])) {
       appendRecord(a.store(), {
         partition: "shared",
@@ -305,7 +306,7 @@ describe("runAutoTransition", () => {
     const a = fleet.machine("dev-a");
     a.use();
     settle();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     for (const device of legacyDevices(a.store(), [])) {
       appendRecord(a.store(), {
         partition: "shared",

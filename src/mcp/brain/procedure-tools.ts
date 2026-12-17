@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Procedural memory: skill proposals, procedural reconcile, recurrence diagnostics, and the procedural graph.
  *
@@ -64,7 +65,7 @@ async function toolBrainSkillProposals(
     const result = learnAtReach(
       laneVault(ctx),
       minSupport !== undefined ? { minSupport } : {},
-      ctx.configPath ?? undefined,
+      ctx.configPath ?? defaultConfigPath(),
     );
     return { ...result };
   }
@@ -368,7 +369,7 @@ async function toolBrainProceduralGraph(
             wholeHints,
             whole,
             readable,
-            ctx.configPath ?? undefined,
+            ctx.configPath ?? defaultConfigPath(),
           );
     return {
       operation,
@@ -407,7 +408,7 @@ async function toolBrainProceduralGraph(
           hints,
           graph,
           readable,
-          ctx.configPath ?? undefined,
+          ctx.configPath ?? defaultConfigPath(),
         ),
       };
     }

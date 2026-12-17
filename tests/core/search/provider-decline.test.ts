@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The decline is honoured at provider construction, before any network
  * call (write-honesty-egress-consent, Lane F).

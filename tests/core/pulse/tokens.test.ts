@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tokens (design D1; spec `pulse-board` "An item is named by a token",
  * "Numbers on one device are allocated under a lock"): a raise is named
@@ -84,7 +85,7 @@ const owner: PulseCaller = { project: null, agent: "agent-1", session: null, aut
 function write(caller: PulseCaller, changes: Array<Record<string, unknown>>): PulseWriteAnswer {
   return withDeviceId(DEVICE, () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller },
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
       withChangeText({ changes: changes as PulseChangeInput[] }),
     ),
   );
@@ -115,7 +116,7 @@ describe("a token", () => {
   test("a raise carries the owner's language its write named, and none when it named none", () => {
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { view: PULSE_VIEW_OPERATIONS, caller: agent(SNB) },
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(SNB), configPath: defaultConfigPath() },
         withChangeText({
           owner_language: "fr",
           changes: [{ action: "raise", kind: "notice", summary: "named" }],
@@ -185,7 +186,10 @@ describe("a token", () => {
     // Past the seven days a closed item stays on the board.
     setSystemTime(new Date(Date.now() + 8 * DAY));
     const archived = withDeviceId(DEVICE, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent(SNB) }, { tokens: ["snb3"] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agent(SNB), configPath: defaultConfigPath() },
+        { tokens: ["snb3"] },
+      ),
     );
     expect(archived).toMatchObject({ status: "ok", items: [{ token: "snb3", archived: true }] });
     expect(raise(SNB, "d")).toBe("snb4");

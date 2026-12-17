@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `head_select` with a withheld head (design D20 item 2): the questions
  * are built for the masks actually in the state, and the recorded
@@ -64,21 +65,24 @@ describe("head_select masks", () => {
     const fold = foldTopics(records, { privateIds: new Set([records[0]!.id]) });
     const heads = ids.map((id) => fold.topics.get(id)!) as TopicState[];
     expect(heads[0]!.private).toBe(true);
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "https://decide.invalid/v1",
-        decision_model_id: "head-model",
-        decision_model_env_key: "O2B_TEST_HEADS_KEY",
-        decision_model_uses: "head_select:shadow",
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "https://decide.invalid/v1",
+          decision_model_id: "head-model",
+          decision_model_env_key: "O2B_TEST_HEADS_KEY",
+          decision_model_uses: "head_select:shadow",
+        },
+        vault,
+        thresholdsPath: null,
       },
-      vault,
-      thresholdsPath: null,
-    });
+      defaultConfigPath(),
+    );
     const provider = new FakeDecisionProvider({
       answer: (id) => (id === "relevant_0" ? 0.9 : 0.2),
     });
@@ -119,21 +123,24 @@ describe("head_select masks", () => {
       source: "set",
     });
     resetThresholdsStoreCache();
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "https://decide.invalid/v1",
-        decision_model_id: "head-model",
-        decision_model_env_key: "O2B_TEST_HEADS_KEY",
-        decision_model_uses: "head_select:enforce",
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "https://decide.invalid/v1",
+          decision_model_id: "head-model",
+          decision_model_env_key: "O2B_TEST_HEADS_KEY",
+          decision_model_uses: "head_select:enforce",
+        },
+        vault,
+        thresholdsPath,
       },
-      vault,
-      thresholdsPath,
-    });
+      defaultConfigPath(),
+    );
     // Topic 0 gets an invalid answer, Topic 1 is below the threshold,
     // Topic 2 is relevant.
     const provider = new FakeDecisionProvider({
@@ -168,21 +175,24 @@ describe("head_select masks", () => {
       privateIds: new Set(records.slice(0, cap).map((r) => r.id)),
     });
     const heads = ids.map((id) => fold.topics.get(id)!) as TopicState[];
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "https://decide.invalid/v1",
-        decision_model_id: "head-model",
-        decision_model_env_key: "O2B_TEST_HEADS_KEY",
-        decision_model_uses: "head_select:shadow",
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { O2B_TEST_HEADS_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "https://decide.invalid/v1",
+          decision_model_id: "head-model",
+          decision_model_env_key: "O2B_TEST_HEADS_KEY",
+          decision_model_uses: "head_select:shadow",
+        },
+        vault,
+        thresholdsPath: null,
       },
-      vault,
-      thresholdsPath: null,
-    });
+      defaultConfigPath(),
+    );
     const provider = new FakeDecisionProvider({});
     await runHeadSelect({
       protectToOwner: restrictToOwner,

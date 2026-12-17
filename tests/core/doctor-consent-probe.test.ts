@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The readiness probe that names the provider consent
  * (write-honesty-egress-consent, Lane F).
@@ -70,6 +71,7 @@ function probeOpts(env: Record<string, string | undefined> = {}) {
     vault: tmp,
     config: configPath,
     env,
+    configPath: defaultConfigPath(),
   };
 }
 

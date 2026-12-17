@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The owner's mark of a notice as seen, in the store (change
  * pulse-notices, design D5; spec `pulse-board` "The owner's mark ends one
@@ -75,7 +76,10 @@ const owner: PulseCaller = { project: null, agent: "owner", session: null, autho
 type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
 function write(input: PulseWriteInput, caller: PulseCaller = agent()): Ok {
   const answer = withDeviceId(BOARD_DEVICE, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
   return answer;
@@ -109,7 +113,7 @@ function mark(id: string, seen: string | null): PulseSeenAnswer {
   return withDeviceId(BOARD_DEVICE, () =>
     pulseMarkSeen(
       board.handle,
-      { view: PULSE_VIEW_OPERATIONS, agent: "owner" },
+      { view: PULSE_VIEW_OPERATIONS, agent: "owner", configPath: defaultConfigPath() },
       { item: id, seen },
     ),
   );
@@ -368,10 +372,15 @@ describe("the mark is the owner's alone", () => {
     const shown = newest(token);
     const before = count();
     const done = withDeviceId(BOARD_DEVICE, () =>
-      writeBoard({ caller: agent(), view: PULSE_VIEW_OPERATIONS }, {}, board.handle, {
-        item: id,
-        seen: shown,
-      }),
+      writeBoard(
+        { caller: agent(), view: PULSE_VIEW_OPERATIONS, configPath: defaultConfigPath() },
+        {},
+        board.handle,
+        {
+          item: id,
+          seen: shown,
+        },
+      ),
     );
     expect(done.seen).toBe("not-owner");
     expect(count()).toBe(before);
@@ -390,7 +399,7 @@ describe("the mark is the owner's alone", () => {
     };
     const answer = withDeviceId(BOARD_DEVICE, () =>
       pulseWrite(
-        { view: PULSE_VIEW_OPERATIONS, caller: owner },
+        { view: PULSE_VIEW_OPERATIONS, caller: owner, configPath: defaultConfigPath() },
         input as unknown as PulseWriteInput,
       ),
     );

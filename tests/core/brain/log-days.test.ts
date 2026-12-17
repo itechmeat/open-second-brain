@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The per-pass cache of store log reads (task 2.10): on a switched machine
  * a reader that walks the log once per preference (the dream pass's
@@ -67,7 +68,7 @@ function switchedWithEvidence(): StoreEnv {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent" },
+      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
     );
     appendApplyEvidence(
       e.vault,
@@ -146,6 +147,7 @@ describe("store log reads per pass", () => {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-11-06T12:00:00Z"),
       dryRun: true,
+      configPath: defaultConfigPath(),
     });
     expect(logReadStats().storeReads - before).toBeLessThan(SLUGS.length);
   });

@@ -19,7 +19,7 @@ export async function cmdBrainWatchdog(argv: string[]): Promise<number> {
     const attempt = Number(rawAttempt);
     if (!Number.isSafeInteger(attempt)) return fail("--attempt must be a non-negative integer");
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
-    const result = runBrainWatchdog(vault, {
+    const result = runBrainWatchdog(vault, config, {
       remediate: Boolean(flags["remediate"]),
       dryRun: Boolean(flags["dry-run"]),
       restoreRunId: flags["restore"] as string | undefined,

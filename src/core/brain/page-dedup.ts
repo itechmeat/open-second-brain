@@ -220,7 +220,12 @@ export class PatchWikilinksError extends Error {
  * has to be an error; the note-file lifecycle, which does have somewhere
  * to put it, reads `failed`.
  */
-export function patchWikilinks(vault: string, oldTarget: string, newTarget: string): number {
+export function patchWikilinks(
+  vault: string,
+  configPath: string,
+  oldTarget: string,
+  newTarget: string,
+): number {
   if (oldTarget === newTarget) {
     // Vault-identity write guard (context-integrity-gates, Unit J):
     // asserted on the no-op path too, so a caller pointed at a foreign
@@ -228,7 +233,7 @@ export function patchWikilinks(vault: string, oldTarget: string, newTarget: stri
     assertVaultIdentityForWrite(vault);
     return 0;
   }
-  const report = retargetWikilinks(vault, [{ from: oldTarget, to: newTarget }]);
+  const report = retargetWikilinks(vault, configPath, [{ from: oldTarget, to: newTarget }]);
   const first = report.failed[0];
   if (first !== undefined) {
     throw new PatchWikilinksError(report.rewritten.length, first.path, first.reason);
@@ -263,9 +268,10 @@ export function mergePage(
   vault: string,
   secondaryId: string,
   canonicalId: string,
+  configPath: string,
 ): MergePageResult {
   setMergedInto(vault, secondaryId, canonicalId);
-  const touched = patchWikilinks(vault, secondaryId, canonicalId);
+  const touched = patchWikilinks(vault, configPath, secondaryId, canonicalId);
   return Object.freeze({
     canonical: canonicalId,
     secondary: secondaryId,

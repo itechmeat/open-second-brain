@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * D1 (t_7965b04b): snapshot-before-destructive-write gate.
  *
@@ -38,7 +39,7 @@ import {
   createUniqueSnapshot,
   takeSnapshot,
   withDestructiveSnapshot,
-} from "../../../src/core/brain/snapshot-gate.ts";
+} from "../../helpers/snapshot-gate.ts";
 import {
   BrainSnapshotError,
   BrainSnapshotStoreError,
@@ -88,7 +89,7 @@ describe("withDestructiveSnapshot", () => {
         archiveCountWhenOpRan = listSnapshots(vault).snapshots.length;
         return "result-value";
       },
-      { now: new Date("2026-06-01T00:00:00Z") },
+      { now: new Date("2026-06-01T00:00:00Z"), configPath: defaultConfigPath() },
     );
     expect(out.result).toBe("result-value");
     expect(out.snapshot.runId).toMatch(/^delete-by-source-/);
@@ -168,6 +169,7 @@ describe("withDestructiveSnapshot", () => {
     for (let i = 0; i < 3; i++) {
       withDestructiveSnapshot(vault, BRAIN_SNAPSHOT_REASON.deleteBySource, () => undefined, {
         now: new Date(`2026-06-0${i + 1}T00:00:00Z`),
+        configPath: defaultConfigPath(),
       });
     }
     expect(listSnapshots(vault).snapshots.length).toBe(2);
@@ -179,13 +181,13 @@ describe("withDestructiveSnapshot", () => {
       vault,
       BRAIN_SNAPSHOT_REASON.deleteBySource,
       () => undefined,
-      { now },
+      { now, configPath: defaultConfigPath() },
     );
     const b = withDestructiveSnapshot(
       vault,
       BRAIN_SNAPSHOT_REASON.deleteBySource,
       () => undefined,
-      { now },
+      { now, configPath: defaultConfigPath() },
     );
     expect(a.snapshot.runId).not.toBe(b.snapshot.runId);
     expect(b.snapshot.runId).toBe(`${a.snapshot.runId}-2`);
@@ -258,12 +260,15 @@ describe("takeSnapshot and withDestructiveSnapshot share one archive path", () =
       stampTree(join(vault, "Brain"), fixed);
       stampTree(join(twin, "Brain"), fixed);
 
-      const viaEntryPoint = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.manual, { now: fixed });
+      const viaEntryPoint = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.manual, {
+        now: fixed,
+        configPath: defaultConfigPath(),
+      });
       const viaWrapper = withDestructiveSnapshot(
         twin,
         BRAIN_SNAPSHOT_REASON.manual,
         () => undefined,
-        { now: fixed },
+        { now: fixed, configPath: defaultConfigPath() },
       );
 
       // Same minting rule, so the same id from the same reason and clock.
@@ -320,7 +325,7 @@ describe("createUniqueSnapshot - the retry discriminator", () => {
     atomicWriteFileSync(snapshotPath(vault, taken), "a peer got here first");
     let thrown: unknown;
     try {
-      createSnapshot(vault, taken, { reason: "dream" });
+      createSnapshot(vault, taken, { reason: "dream" }, defaultConfigPath());
     } catch (err) {
       thrown = err;
     }
@@ -340,7 +345,7 @@ describe("createUniqueSnapshot - the retry discriminator", () => {
       if (calls.length === 1) {
         atomicWriteFileSync(snapshotPath(vault, runId), "a peer got here first");
       }
-      return createSnapshot(vault, runId, { reason: "dream" }).path;
+      return createSnapshot(vault, runId, { reason: "dream" }, defaultConfigPath()).path;
     });
 
     expect(calls).toEqual([base, `${base}-2`]);
@@ -450,7 +455,7 @@ describe("an unusable Brain/.snapshots is diagnosed, not laddered past", () => {
     const path = replaceSnapshotsDirWithFile();
     let thrown: unknown;
     try {
-      createSnapshot(vault, "dream-2026-06-01-000000", { reason: "dream" });
+      createSnapshot(vault, "dream-2026-06-01-000000", { reason: "dream" }, defaultConfigPath());
     } catch (err) {
       thrown = err;
     }
@@ -466,7 +471,11 @@ describe("an unusable Brain/.snapshots is diagnosed, not laddered past", () => {
     const path = replaceSnapshotsDirWithFile();
     let thrown: unknown;
     try {
-      dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-27T12:00:00Z") });
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-05-27T12:00:00Z"),
+        configPath: defaultConfigPath(),
+      });
     } catch (err) {
       thrown = err;
     }

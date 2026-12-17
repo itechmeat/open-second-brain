@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Write-session engine: lifecycle, correction loop, collision guard,
  * review gate, audit (Agent Write Contract Suite, t_bc36a8a2).
@@ -92,11 +93,15 @@ test("open against an occupied target attaches existing metadata", () => {
 
 test("invalid submit returns needs-correction, preserves state, decrements attempts", () => {
   const opened = open();
-  const env = submitToSession(vault, {
-    sessionId: opened.session_id,
-    artifact: "# no frontmatter",
-    now: NOW,
-  });
+  const env = submitToSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      artifact: "# no frontmatter",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("needs-correction");
   expect(env.errors.map((e) => e.code)).toContain("frontmatter-missing");
   expect(env.prompt).toContain("resubmit the full corrected artifact");
@@ -106,8 +111,16 @@ test("invalid submit returns needs-correction, preserves state, decrements attem
 
 test("retry cap exhaustion is terminal failed with an audit event", () => {
   const opened = open({ retryCap: 2 });
-  submitToSession(vault, { sessionId: opened.session_id, artifact: "bad", now: NOW });
-  const env = submitToSession(vault, { sessionId: opened.session_id, artifact: "bad", now: NOW });
+  submitToSession(
+    vault,
+    { sessionId: opened.session_id, artifact: "bad", now: NOW },
+    defaultConfigPath(),
+  );
+  const env = submitToSession(
+    vault,
+    { sessionId: opened.session_id, artifact: "bad", now: NOW },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("failed");
   expect(env.attempts_left).toBe(0);
   const probe = readWriteSession(vault, opened.session_id, NOW);
@@ -120,7 +133,11 @@ test("retry cap exhaustion is terminal failed with an audit event", () => {
 
 test("valid submit commits atomically and is terminal done", () => {
   const opened = open();
-  const env = submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW });
+  const env = submitToSession(
+    vault,
+    { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("done");
   const committed = readFileSync(join(vault, "Brain", "notes", "adr.md"), "utf8");
   expect(committed).toContain("# Decision record");
@@ -132,7 +149,11 @@ test("valid submit commits atomically and is terminal done", () => {
   expect(audit[0]!.body["target"]).toBe("Brain/notes/adr.md");
   // terminal: a second submit is rejected
   expect(() =>
-    submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW }),
+    submitToSession(
+      vault,
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    ),
   ).toThrow(/terminal/);
 });
 
@@ -140,7 +161,11 @@ test("create intent never overwrites an existing target", () => {
   mkdirSync(join(vault, "Brain", "notes"), { recursive: true });
   writeFileSync(join(vault, "Brain", "notes", "adr.md"), "PRECIOUS\n");
   const opened = open();
-  const env = submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW });
+  const env = submitToSession(
+    vault,
+    { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("needs-correction");
   expect(env.errors.map((e) => e.code)).toContain("target-exists");
   expect(readFileSync(join(vault, "Brain", "notes", "adr.md"), "utf8")).toBe("PRECIOUS\n");
@@ -152,14 +177,22 @@ test("overwrite intent replaces; merge intent appends a delimited section", () =
 
   const over = open({ intent: "overwrite" });
   expect(
-    submitToSession(vault, { sessionId: over.session_id, artifact: GOOD, now: NOW }).status,
+    submitToSession(
+      vault,
+      { sessionId: over.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    ).status,
   ).toBe("done");
   expect(readFileSync(join(vault, "Brain", "notes", "adr.md"), "utf8")).not.toContain("# Old");
 
   writeFileSync(join(vault, "Brain", "notes", "adr.md"), "---\nkind: note\n---\n\n# Old\n");
   const merge = open({ intent: "merge" });
   expect(
-    submitToSession(vault, { sessionId: merge.session_id, artifact: GOOD, now: NOW }).status,
+    submitToSession(
+      vault,
+      { sessionId: merge.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    ).status,
   ).toBe("done");
   const merged = readFileSync(join(vault, "Brain", "notes", "adr.md"), "utf8");
   expect(merged).toContain("# Old");
@@ -170,11 +203,19 @@ test("overwrite intent replaces; merge intent appends a delimited section", () =
 
 test("require_review stops at needs-review; approve commits", () => {
   const opened = open({ requireReview: true });
-  const env = submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW });
+  const env = submitToSession(
+    vault,
+    { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("needs-review");
   expect(existsSync(join(vault, "Brain", "notes", "adr.md"))).toBe(false);
 
-  const approved = approveSession(vault, { sessionId: opened.session_id, now: NOW });
+  const approved = approveSession(
+    vault,
+    { sessionId: opened.session_id, now: NOW },
+    defaultConfigPath(),
+  );
   expect(approved.status).toBe("done");
   expect(readFileSync(join(vault, "Brain", "notes", "adr.md"), "utf8")).toContain(
     "# Decision record",
@@ -187,9 +228,9 @@ test("require_review stops at needs-review; approve commits", () => {
 
 test("approve outside needs-review is a structured error", () => {
   const opened = open();
-  expect(() => approveSession(vault, { sessionId: opened.session_id, now: NOW })).toThrow(
-    WriteSessionRequestError,
-  );
+  expect(() =>
+    approveSession(vault, { sessionId: opened.session_id, now: NOW }, defaultConfigPath()),
+  ).toThrow(WriteSessionRequestError);
 });
 
 test("abandon is terminal failed/abandoned with audit", () => {
@@ -207,7 +248,11 @@ test("an expired session is audited exactly once across repeated ops", () => {
   const LATER = "2026-06-04T11:00:00Z";
   for (let i = 0; i < 3; i++) {
     expect(() =>
-      submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: LATER }),
+      submitToSession(
+        vault,
+        { sessionId: opened.session_id, artifact: GOOD, now: LATER },
+        defaultConfigPath(),
+      ),
     ).toThrow(/terminal/);
   }
   const { entries } = parseLogDay(vault, DATE);
@@ -219,17 +264,25 @@ test("an expired session is audited exactly once across repeated ops", () => {
 test("an expired session refuses submits with a terminal error", () => {
   const opened = open({ ttlMs: 1000 });
   expect(() =>
-    submitToSession(vault, {
-      sessionId: opened.session_id,
-      artifact: GOOD,
-      now: "2026-06-04T11:00:00Z",
-    }),
+    submitToSession(
+      vault,
+      {
+        sessionId: opened.session_id,
+        artifact: GOOD,
+        now: "2026-06-04T11:00:00Z",
+      },
+      defaultConfigPath(),
+    ),
   ).toThrow(/expired|terminal/);
 });
 
 test("sessionEnvelope reflects current state for status queries", () => {
   const opened = open();
-  submitToSession(vault, { sessionId: opened.session_id, artifact: "bad", now: NOW });
+  submitToSession(
+    vault,
+    { sessionId: opened.session_id, artifact: "bad", now: NOW },
+    defaultConfigPath(),
+  );
   const probe = readWriteSession(vault, opened.session_id, NOW);
   const env = sessionEnvelope(probe.session!);
   expect(env.status).toBe("needs-correction");
@@ -239,7 +292,11 @@ test("sessionEnvelope reflects current state for status queries", () => {
 
 test("unknown session id is a structured error", () => {
   expect(() =>
-    submitToSession(vault, { sessionId: "ws-20990101-000000", artifact: GOOD, now: NOW }),
+    submitToSession(
+      vault,
+      { sessionId: "ws-20990101-000000", artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    ),
   ).toThrow(WriteSessionRequestError);
 });
 
@@ -256,7 +313,11 @@ test("commit refuses a target whose Brain ancestor is a symlink out of the vault
 
   const opened = open({ targetPath: "Brain/notes/escape/adr.md" });
   expect(() =>
-    submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW }),
+    submitToSession(
+      vault,
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    ),
   ).toThrow(/escapes vault/);
 
   // Fail-closed: nothing was written through the symlink.
@@ -284,7 +345,11 @@ test("commit refuses a lane folder that is a symlink into Brain machinery", () =
 
   const opened = open({ targetPath: "Brain/notes/pref-forged.md" });
   try {
-    submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW });
+    submitToSession(
+      vault,
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    );
     throw new Error("expected WriteSessionRequestError");
   } catch (exc) {
     expect(exc).toBeInstanceOf(WriteSessionRequestError);
@@ -304,7 +369,11 @@ test("commit refuses a lane note that is a symlink to the standing rules", () =>
 
   const opened = open({ intent: "overwrite" });
   expect(() =>
-    submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW }),
+    submitToSession(
+      vault,
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    ),
   ).toThrow(/standing-rules/);
   expect(readFileSync(rules, "utf8")).toBe("Operator rules.\n");
 });
@@ -316,7 +385,11 @@ test("commit refuses a target the write binding does not admit", () => {
   );
   const opened = open();
   try {
-    submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW });
+    submitToSession(
+      vault,
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    );
     throw new Error("expected WriteSessionRequestError");
   } catch (exc) {
     expect(exc).toBeInstanceOf(WriteSessionRequestError);
@@ -330,7 +403,11 @@ test("commit refuses, without crashing, a target under a file used as a folder",
   writeFileSync(join(vault, "Brain", "notes", "existing.md"), "x\n");
   const opened = open({ targetPath: "Brain/notes/existing.md/x.md" });
   try {
-    submitToSession(vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW });
+    submitToSession(
+      vault,
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      defaultConfigPath(),
+    );
     throw new Error("expected WriteSessionRequestError");
   } catch (exc) {
     expect(exc).toBeInstanceOf(WriteSessionRequestError);

@@ -112,16 +112,21 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       process.env,
     );
     if (rawPayload === null) {
-      const plan = await planExtractSignalsPrefiltered(vault, sessionRef, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        now: new Date(),
-        decisionModel,
-        tokenImpactEnabled: decisionModel !== null && resolveTokenImpactLedgerEnabled(config),
-        // The re-mine escape: bypass the zero-yield tombstone for this one
-        // plan call (no payload here, so this IS the plan call).
-        force: flags["force"] === true,
-      });
+      const plan = await planExtractSignalsPrefiltered(
+        vault,
+        sessionRef,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          now: new Date(),
+          decisionModel,
+          tokenImpactEnabled: decisionModel !== null && resolveTokenImpactLedgerEnabled(config),
+          // The re-mine escape: bypass the zero-yield tombstone for this one
+          // plan call (no payload here, so this IS the plan call).
+          force: flags["force"] === true,
+        },
+        defaultConfigPath(),
+      );
       if (asJson) {
         okJson({
           ok: true,
@@ -234,20 +239,26 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       throw error;
     }
     const now = new Date();
-    const res = commitExtractedSignals(vault, sessionRef, payload, {
-      agent: resolveBrainAgent(flags, config),
-      configPath: config ?? defaultConfigPath(),
-      env: process.env,
-      platformDirsEnv: processDirsEnv(),
-      now,
-      // Loaded with parallel I/O here, where the caller can await it; the
-      // commit's own fallback is the synchronous walk.
-      dedup: await loadDedupIndex(vault),
-      // The answered plan's surveyed hash, when relayed: a check that the
-      // session did not change since the plan. Absent, the commit checks
-      // the survey the plan recorded instead.
-      ...(surveyedTurnsHashRaw !== null ? { surveyedTurnsHash: surveyedTurnsHashRaw } : {}),
-    });
+    const res = commitExtractedSignals(
+      vault,
+      sessionRef,
+      payload,
+      {
+        agent: resolveBrainAgent(flags, config),
+        configPath: config ?? defaultConfigPath(),
+        env: process.env,
+        platformDirsEnv: processDirsEnv(),
+        now,
+        // Loaded with parallel I/O here, where the caller can await it; the
+        // commit's own fallback is the synchronous walk.
+        dedup: await loadDedupIndex(vault),
+        // The answered plan's surveyed hash, when relayed: a check that the
+        // session did not change since the plan. Absent, the commit checks
+        // the survey the plan recorded instead.
+        ...(surveyedTurnsHashRaw !== null ? { surveyedTurnsHash: surveyedTurnsHashRaw } : {}),
+      },
+      defaultConfigPath(),
+    );
     recordExtractPrefilterCommit(vault, decisionModel, res, now);
     if (asJson) {
       okJson({

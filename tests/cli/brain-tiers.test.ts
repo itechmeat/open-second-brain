@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain tiers` CLI surface (t_3f92d3f1): check lists staged
  * identity-field hand-edits, restore --apply writes the expected
@@ -43,6 +44,7 @@ function writePref(id: string, body: string): void {
 
 async function seedDrift(): Promise<void> {
   const config = resolveSearchConfig({
+    configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -124,6 +126,7 @@ test("accept adopts the hand-edit; later reindexes stay quiet", async () => {
   writePref("pref-tabs", "Use spaces everywhere, with feeling.\n");
   const stats = await indexVault(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -136,6 +139,7 @@ test("restore without drift is an operational failure", async () => {
   writePref("pref-spaces", "Use spaces.\n");
   await indexVault(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The move of a 2.0.0 store from the per-user folder into the vault's
  * reserved folder (`store-relocation.ts`, run only by
@@ -71,7 +72,11 @@ function onOldDefault(): VaultMachine {
   const a = fleet.machine("dev-a");
   a.use();
   initStore({ root: a.externalStore });
-  const outcome = migrateStore(a.vault, { resume: true, settleMs: 0 });
+  const outcome = migrateStore(a.vault, {
+    resume: true,
+    settleMs: 0,
+    configPath: defaultConfigPath(),
+  });
   expect(outcome.mode).toBe("migration");
   return a;
 }
@@ -117,7 +122,7 @@ describe("a crash at each boundary", () => {
       // A write between the crash and the next run lands where the root says.
       const between = note(a, "between");
       // A session start (the migration worker) does not take the move up.
-      runAutoStoreMigration(a.vault, { settleMs: 0 });
+      runAutoStoreMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() });
       a.use();
       expect(a.root()).toBe(committed ? a.vaultStore : a.externalStore);
       // The next run of the command finishes it.

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A second process for the allocation tests: it waits for the go file,
  * raises `count` notices through the shared handler, one call each, in
@@ -29,6 +30,7 @@ for (let i = 0; i < Number(count); i++) {
         session: null,
         authority: "agent",
       },
+      configPath: defaultConfigPath(),
     },
     withChangeText({
       changes: [{ action: "raise", kind: "notice", summary: `${label} raise ${i}` }],

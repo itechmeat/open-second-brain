@@ -32,7 +32,7 @@ export type { PulseSeenMark } from "./seen-plan.ts";
 /** Who makes the mark: the owner, through the service of this machine. */
 export interface PulseSeenContext {
   /** The machine config the store the service serves is checked against. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The name stamped on the close record. */
   readonly agent: string;
   /** The view operations the board refresh renders and refreshes the page through. */
@@ -81,7 +81,7 @@ export function pulseMarkSeen(
   const done = writeBoard(
     {
       caller: { project: null, session: null, agent: ctx.agent, authority: "human" },
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath,
       view: ctx.view,
     },
     {},

@@ -121,12 +121,16 @@ async function viaLane(): Promise<unknown> {
     forceCost: false,
     safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
   });
-  return runMaintenance(vault, {
-    holder: "test",
-    now: new Date(),
-    force: true,
-    tasks: [set.tasks.find((t) => t.name === LANE_TASK.dream)!],
-  });
+  return runMaintenance(
+    vault,
+    {
+      holder: "test",
+      now: new Date(),
+      force: true,
+      tasks: [set.tasks.find((t) => t.name === LANE_TASK.dream)!],
+    },
+    defaultConfigPath(),
+  );
 }
 
 async function viaRun(): Promise<unknown> {

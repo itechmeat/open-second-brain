@@ -122,9 +122,9 @@ const STAY_ON_STORE = "`o2b brain migrate-store` to end it and stay on the brain
  */
 function autoRun(
   vault: string,
-  opts: Parameters<typeof runAutoStoreMigration>[1] = {},
+  opts: Partial<Parameters<typeof runAutoStoreMigration>[1]> = {},
 ): ReturnType<typeof runAutoStoreMigration> {
-  return runAutoStoreMigration(vault, { settleMs: 0, ...opts });
+  return runAutoStoreMigration(vault, { settleMs: 0, configPath: defaultConfigPath(), ...opts });
 }
 
 /** A legacy log line that is no migration mark. */
@@ -355,6 +355,7 @@ describe("the failure points of an attempt", () => {
           throw new Error("fault injection: after backup");
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     expect(run.error).toContain("after backup");
@@ -389,6 +390,7 @@ describe("the failure points of an attempt", () => {
           if (imported === 3) throw new Error("fault injection: during convert");
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     expect(readMigrationGate()).toBeNull();
@@ -411,6 +413,7 @@ describe("the failure points of an attempt", () => {
           throw new Error("fault injection: during verify");
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     expect(readMigrationGate()).toBeNull();
@@ -470,6 +473,7 @@ describe("the failure points of an attempt", () => {
           throw new Error("fault injection: after migration-done");
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(false);
@@ -491,7 +495,7 @@ describe("a manual migration after a failed automatic attempt", () => {
 
     // The operator fixes the stray entry and migrates by hand.
     rmSync(join(bench.vault, "Brain", "log", "stray.txt"));
-    const manual = migrateStore(bench.vault, {});
+    const manual = migrateStore(bench.vault, { configPath: defaultConfigPath() });
     expect(manual.ok).toBe(true);
     forgetMachineStateCache();
 
@@ -704,6 +708,7 @@ describe("a machine the operator rolled back", () => {
     const block = buildStoreStatusBlock(
       { vault: bench.vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     const automatic = (block["migration"] as { automatic: Record<string, unknown> }).automatic;
     expect(automatic["state"]).toBe("rolled_back");
@@ -715,15 +720,19 @@ describe("a machine the operator rolled back", () => {
     migrateAndRollBack();
     for (const setting of ["true", "false"]) {
       process.env[AUTO_ENV] = setting;
-      const result = runDoctor(bench.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: new Date(),
-      });
+      const result = runDoctor(
+        bench.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(),
+        },
+        defaultConfigPath(),
+      );
       const finding = [...result.warnings, ...(result.uncertain ?? [])].find(
         (f) => f.code === MIGRATION_AVAILABLE_CODE,
       );
@@ -843,15 +852,19 @@ describe("a rollback that failed after it cleared the switch", () => {
     expect(report.state).toBe(AUTO_MIGRATION_STATE.failed);
     expect(report.manualCommand).toBe(ROLLBACK_COMMAND);
     expect(report.message).toContain("a rollback of this vault began and did not finish");
-    const result = runDoctor(bench.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(),
-    });
+    const result = runDoctor(
+      bench.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(),
+      },
+      defaultConfigPath(),
+    );
     const said = [...result.warnings, ...(result.uncertain ?? [])].map((f) => f.message);
     expect(said).toEqual(expect.arrayContaining([expect.stringContaining(ROLLBACK_COMMAND)]));
 
@@ -945,7 +958,11 @@ describe("a rollback that failed before it cleared the switch", () => {
       expect.stringContaining(STAY_ON_STORE),
       expect.stringContaining("o2b brain migrate-store` to end it"),
     ]);
-    const updateBefore = updateStoreMigration(bench.vault, { skip: false, dryRun: true });
+    const updateBefore = updateStoreMigration(bench.vault, {
+      skip: false,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(updateBefore.outcome).toBe(UPDATE_STORE_MIGRATION.refused);
     expect(describeUpdateStoreMigration(updateBefore)).toContain(STAY_ON_STORE);
     const run = autoRun(bench.vault);
@@ -954,15 +971,19 @@ describe("a rollback that failed before it cleared the switch", () => {
     expect(readAutoMigrationFailure(bench.vault)?.error).toContain(STAY_ON_STORE);
     forgetMachineStateCache();
     expect(autoMigrationReport({ vault: bench.vault }).message).toContain(STAY_ON_STORE);
-    const doctorBefore = runDoctor(bench.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(),
-    });
+    const doctorBefore = runDoctor(
+      bench.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(),
+      },
+      defaultConfigPath(),
+    );
     expect(
       [...doctorBefore.warnings, ...(doctorBefore.uncertain ?? [])].map((f) => f.message),
     ).toEqual(expect.arrayContaining([expect.stringContaining(STAY_ON_STORE)]));
@@ -970,10 +991,14 @@ describe("a rollback that failed before it cleared the switch", () => {
     // (its wording for this answer is the answer table's row).
     expect(
       renderRuntimeNotices(
-        collectRuntimeNotices(bench.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-        }),
+        collectRuntimeNotices(
+          bench.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).not.toContain("rollback");
 
@@ -991,28 +1016,40 @@ describe("a rollback that failed before it cleared the switch", () => {
     const report = autoMigrationReport({ vault: bench.vault });
     expect(report.state).toBe(AUTO_MIGRATION_STATE.done);
     expect(JSON.stringify(report)).not.toContain("rollback");
-    const doctor = runDoctor(bench.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: new Date(),
-    });
+    const doctor = runDoctor(
+      bench.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: new Date(),
+      },
+      defaultConfigPath(),
+    );
     const said = [...doctor.warnings, ...(doctor.uncertain ?? [])].filter(
       (f) => f.code === MIGRATION_AVAILABLE_CODE || f.message.includes("rollback"),
     );
     expect(said).toEqual([]);
     expect(
       renderRuntimeNotices(
-        collectRuntimeNotices(bench.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-        }),
+        collectRuntimeNotices(
+          bench.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).not.toContain("rollback");
-    const update = updateStoreMigration(bench.vault, { skip: false, dryRun: true });
+    const update = updateStoreMigration(bench.vault, {
+      skip: false,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(update.outcome).toBe(UPDATE_STORE_MIGRATION.notNeeded);
     expect(planAutoMigrationStart(bench.vault, undefined, new Date(), true)).toBeNull();
     expect(autoRun(bench.vault).outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
@@ -1089,6 +1126,7 @@ describe("a failure whose record cannot be written", () => {
               throw new Error("fault injection: after backup");
             },
           },
+          configPath: defaultConfigPath(),
         });
       } finally {
         chmodSync(stateDir, 0o700);
@@ -1119,6 +1157,7 @@ describe("a failure whose record cannot be written", () => {
             throw new Error("fault injection: after backup");
           },
         },
+        configPath: defaultConfigPath(),
       });
     } finally {
       rmSync(stateDir, { force: true });
@@ -1254,7 +1293,9 @@ describe("a store another device created for this vault", () => {
       }) + "\n",
     );
     const now = new Date();
-    expect(autoRun(bench.vault, { now }).outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
+    expect(autoRun(bench.vault, { now, configPath: defaultConfigPath() }).outcome).toBe(
+      AUTO_MIGRATION_OUTCOME.waiting,
+    );
     // The answer is remembered: the next starts read no log shard and start
     // no worker while the store is still absent.
     expect(planAutoMigrationStart(bench.vault, undefined, now, false)).toBe(
@@ -1288,6 +1329,7 @@ describe("what the records carry", () => {
           throw new Error(`fault injection: ${join(home, "secret-place", "file")}\ninjected`);
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     const failure = readAutoMigrationFailure(bench.vault)!;

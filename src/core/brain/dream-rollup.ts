@@ -48,13 +48,14 @@ export function memoizedLinkCandidates(
   vault: string | null,
   agentName: string | undefined,
   readable: ((rel: string) => boolean) | undefined,
+  configPath: string,
 ): () => LinkCandidateManifest {
   let manifest: LinkCandidateManifest | null = null;
   return () => {
     if (manifest !== null) return manifest;
     // No vault: no user notes for a rollup to link to (design D14).
     if (vault === null) return (manifest = NO_LINK_CANDIDATES);
-    const ownerView = gatedOwnerScopeView(vault, agentName);
+    const ownerView = gatedOwnerScopeView(vault, agentName, configPath);
     manifest = buildLinkCandidateManifest(vault, {
       visible: (rel) => ownerView.visible(rel) && (readable?.(rel) ?? true),
     });

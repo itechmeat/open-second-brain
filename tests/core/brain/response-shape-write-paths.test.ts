@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Response-shape validation at the ingress of the three model-authored write
  * paths (signals-that-survive, unit 8, t_80b01448): source distillation,
@@ -88,7 +89,7 @@ function seedPremise(slug: string): void {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

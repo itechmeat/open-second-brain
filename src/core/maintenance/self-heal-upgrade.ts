@@ -180,7 +180,7 @@ function attempt(vault: string, now: Date, configPath: string | undefined): Self
     const applied = applyUpgrade(vault, {
       plan,
       now,
-      ...(configPath !== undefined ? { configPath } : {}),
+      configPath: configPath ?? "",
     });
     // The metrics row creates its directory: a vault removed during the
     // rewrite would come back for it.

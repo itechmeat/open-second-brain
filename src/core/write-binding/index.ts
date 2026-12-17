@@ -213,16 +213,18 @@ function brainConfigIdentity(path: string): string | null {
  * that raise into their own typed refusal rather than letting it surface
  * as an untyped fault.
  */
-export function resolveWriteBinding(vault: string): WriteBinding | null {
+export function resolveWriteBinding(vault: string, configPath: string): WriteBinding | null {
   // On a store-only machine `write_binding` is a shared setting (design
   // D14 item 3): the store reader keeps its own cache, so none here.
-  if (brainSettingsFromStore(vault)) return bindingOf(loadBrainConfig(vault).write_binding);
-  const configPath = brainConfigPath(vault);
-  const identity = brainConfigIdentity(configPath);
+  if (brainSettingsFromStore(vault, configPath)) {
+    return bindingOf(loadBrainConfig(vault, configPath).write_binding);
+  }
+  const vaultConfigPath = brainConfigPath(vault);
+  const identity = brainConfigIdentity(vaultConfigPath);
   if (identity === null) return null;
   const hit = cachedBinding;
   if (hit !== null && hit.vault === vault && hit.identity === identity) return hit.binding;
-  const binding = bindingOf(loadBrainConfig(vault).write_binding);
+  const binding = bindingOf(loadBrainConfig(vault, configPath).write_binding);
   cachedBinding = Object.freeze({ vault, identity, binding });
   return binding;
 }
@@ -254,8 +256,12 @@ export function writeBindingAdmits(binding: WriteBinding, relPath: string): bool
  * Takes no identity, by construction. See the module docblock for why a
  * fence keyed to the caller's claimed name would fence nothing.
  */
-export function checkWriteBinding(vault: string, relPath: string): WriteBindingRefusal | null {
-  const binding = resolveWriteBinding(vault);
+export function checkWriteBinding(
+  vault: string,
+  relPath: string,
+  configPath: string,
+): WriteBindingRefusal | null {
+  const binding = resolveWriteBinding(vault, configPath);
   if (binding === null) return null;
   if (!writeBindingAdmits(binding, relPath)) return writeBindingRefusal(binding, relPath, relPath);
   let resolved: string | null;
@@ -327,12 +333,16 @@ export function governCallerNamedWritePath(
   vault: string,
   relPath: string,
   surface: string,
+  configPath: string,
 ): string {
   const vaultRoot = resolve(vault);
   const candidate = resolve(vaultRoot, relPath);
   const normalized = toPosix(relative(vaultRoot, candidate));
-  const configPath = brainConfigPath(vault);
-  if (candidate === configPath || canonicalPath(candidate) === canonicalPath(configPath)) {
+  const vaultConfigPath = brainConfigPath(vault);
+  if (
+    candidate === vaultConfigPath ||
+    canonicalPath(candidate) === canonicalPath(vaultConfigPath)
+  ) {
     throw new GovernedPathWriteRefusedError(
       surface,
       `${normalized} is the write binding's own config, which this surface does not rewrite`,
@@ -359,7 +369,7 @@ export function governCallerNamedWritePath(
       );
     }
   }
-  const bindingRefusal = checkWriteBinding(vault, normalized);
+  const bindingRefusal = checkWriteBinding(vault, normalized, configPath);
   if (bindingRefusal !== null) {
     throw new GovernedPathWriteRefusedError(surface, bindingRefusal.message);
   }

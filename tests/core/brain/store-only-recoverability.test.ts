@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A destructive operation's recovery point on a switched machine: the
  * snapshot archives the device-local state root, and the brain records
@@ -47,7 +48,7 @@ test("a switched machine's recovery point does not claim the store records it la
   bench = makeMigrationBench("o2b-recoverability-store-");
   const { vault } = bench;
   seed(vault);
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
   const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {

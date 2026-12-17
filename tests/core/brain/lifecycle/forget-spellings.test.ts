@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * No spelling of a target makes a lifecycle verb write the legacy tree of
  * a switched machine (review round 1, R1). A case-insensitive file system
@@ -186,6 +187,7 @@ const VERBS: ReadonlyArray<{
         path: ref,
         reason: "r",
         now: NOW,
+        configPath: defaultConfigPath(),
       }),
     applied: (f) => frontmatter(f, f.id)?.["_status"] === "tombstoned",
   },
@@ -197,6 +199,7 @@ const VERBS: ReadonlyArray<{
         vault: f.env.vault,
         predecessor: ref,
         successor: f.other,
+        configPath: defaultConfigPath(),
       }),
     applied: (f) => frontmatter(f, f.id)?.["superseded_by"] === `[[${f.other}]]`,
   },
@@ -222,6 +225,7 @@ const VERBS: ReadonlyArray<{
         windowEnd: "2026-11-21",
         dryRun: false,
         now: NOW,
+        configPath: defaultConfigPath(),
       }),
     applied: (f) => frontmatter(f, f.id)?.["valid_until"] === "2026-11-21",
   },
@@ -236,7 +240,8 @@ const VERBS: ReadonlyArray<{
   {
     name: "expire",
     byId: true,
-    run: (f, ref) => void setExpiration(f.env.vault, ref, "2026-12-01"),
+    run: (f, ref) =>
+      void setExpiration(f.env.vault, ref, "2026-12-01", { configPath: defaultConfigPath() }),
     applied: (f) => frontmatter(f, f.id)?.["expiration_date"] === "2026-12-01",
   },
 ];
@@ -279,7 +284,13 @@ describe("Unicode normal forms", () => {
       if (layout === "no-tree") rmSync(join(e.vault, "Brain"), { recursive: true, force: true });
       const frozen = layout === "tree" ? readFileSync(page, "utf8") : null;
       const nfd = `Brain/dead-ends/${"café".normalize("NFD")}.md`;
-      tombstone({ host: LIFECYCLE_HOST, vault: e.vault, path: nfd, reason: "solved" });
+      tombstone({
+        host: LIFECYCLE_HOST,
+        vault: e.vault,
+        path: nfd,
+        reason: "solved",
+        configPath: defaultConfigPath(),
+      });
       expect(readLanePage(e.vault, page)?.frontmatter["_status"]).toBe("tombstoned");
       if (frozen !== null) expect(readFileSync(page, "utf8")).toBe(frozen);
     });
@@ -338,6 +349,7 @@ describe("reach is applied before the record is read", () => {
             path: ref,
             reason: "r",
             readable: () => false,
+            configPath: defaultConfigPath(),
           }),
         ).toThrow(/note does not exist/);
       }

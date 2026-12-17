@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * Skill surface MCP tools (Agent Surface Suite).
  *
@@ -132,14 +133,17 @@ function toolGetSkill(ctx: ServerContext, args: Record<string, unknown>): Record
  */
 function skillsDecisionConfig(ctx: ServerContext): ResolvedDecisionModelConfig | null {
   try {
-    const cfg = resolveDecisionModelConfig({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: discoverConfig(ctx.configPath ?? undefined).data,
-      // With no vault there is no vault opt-out to read; `ctx.vault` would
-      // refuse there and the catch below would turn the use off.
-      vault: contextVault(ctx),
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: discoverConfig(ctx.configPath ?? undefined).data,
+        // With no vault there is no vault opt-out to read; `ctx.vault` would
+        // refuse there and the catch below would turn the use off.
+        vault: contextVault(ctx),
+      },
+      defaultConfigPath(),
+    );
     return decisionModelModeFor(cfg, "skills") === "off" ? null : cfg;
   } catch {
     return null;

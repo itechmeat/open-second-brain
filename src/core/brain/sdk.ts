@@ -114,15 +114,15 @@ export interface BrainSdk {
  * Build an in-process Brain facade bound to one vault. Each method
  * delegates to the corresponding core function.
  */
-export function createBrain(vault: string): BrainSdk {
+export function createBrain(vault: string, configPath: string): BrainSdk {
   return {
     vault,
 
     exportBank: () => exportBankBundle(vault),
-    importBank: (bundle, opts) => importBankBundle(vault, bundle, opts),
+    importBank: (bundle, opts) => importBankBundle(vault, bundle, opts, configPath),
 
     exportGraph: () => exportVaultGraph(vault),
-    importGraph: (graph, opts) => importVaultGraph(vault, graph, opts),
+    importGraph: (graph, opts) => importVaultGraph(vault, graph, { ...opts, configPath }),
 
     exportPreferencesJson: () => exportPreferencesJson(vault),
     exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault),

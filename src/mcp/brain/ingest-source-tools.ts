@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
  * `brain_search_by_source` and `brain_delete_by_source`, with the
@@ -116,7 +117,7 @@ export function refuseWhenVaultExhausted(
   now: Date,
   configPath: string | null,
 ): void {
-  const storage = loadGateStorageConfig(vault);
+  const storage = loadGateStorageConfig(vault, defaultConfigPath());
   if (storage.cap_bytes === null) return;
   const decision = evaluateCapacityGate(vault, {
     now,
@@ -602,7 +603,14 @@ export async function toolBrainDeleteBySource(
   const preview = deleteBySource(
     ctx.vault,
     sourceFile,
-    { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+    {
+      snapshotGate: (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, {
+          ...opts,
+          configPath: ctx.configPath ?? defaultConfigPath(),
+        }),
+      storeUnreachable,
+    },
     { confirm: false, ...baseOpts },
   );
   enforceCountGuard({
@@ -623,7 +631,14 @@ export async function toolBrainDeleteBySource(
       const plan = deleteBySource(
         ctx.vault,
         sourceFile,
-        { snapshotGate: withDestructiveSnapshot, storeUnreachable },
+        {
+          snapshotGate: (vault, reason, op, opts) =>
+            withDestructiveSnapshot(vault, reason, op, {
+              ...opts,
+              configPath: ctx.configPath ?? defaultConfigPath(),
+            }),
+          storeUnreachable,
+        },
         { confirm: true, ...baseOpts },
       );
       archiveEntries = orphanedArchiveEntries(ctx.vault, stamped, new Set(plan.deleted)).filter(

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -36,6 +37,7 @@ describe("CONFLICT path", () => {
         memoryDir: mem,
         mode: "apply",
         allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(ConflictsError);
 
@@ -64,6 +66,7 @@ describe("CONFLICT path", () => {
       memoryDir: mem,
       mode: "dry-run",
       allowArbitraryMemoryPath: true,
+      configPath: defaultConfigPath(),
     });
     expect(res.conflicts.length).toBe(1);
     expect(res.conflicts[0]?.prefId).toBe("pref-rule-c");

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `board.capture: off` stops the dream's own capture (change task-board,
  * lead ruling on the report of WP14's second part, part A point 5; design
@@ -97,6 +98,7 @@ describe("board.capture: off stops the dream's own capture (part A point 5)", ()
       platformDirsEnv: processDirsEnv(),
       now: onDay(31),
       boardReads: await readsOf(d),
+      configPath: defaultConfigPath(),
     });
     expect(summary.board).toEqual({
       summary: CAPTURE_OFF_LINE,
@@ -123,6 +125,7 @@ describe("board.capture: off stops the dream's own capture (part A point 5)", ()
       platformDirsEnv: processDirsEnv(),
       now: onDay(32),
       boardReads: await readsOf(d),
+      configPath: defaultConfigPath(),
     });
     expect(next.board?.summary).not.toBe(CAPTURE_OFF_LINE);
     expect(next.board?.offeredLogs).toBe(1);

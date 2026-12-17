@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The rule states 2.6.4 left in `private` reach the pages: repair rule
  * `rule-states-follow-rules` on a store shaped like a long-lived brain
@@ -154,7 +155,10 @@ function pass() {
 }
 
 function confirmedCount(): number {
-  return computeBrainStatus(env.vault).counts.preferences_by_status["confirmed"] ?? 0;
+  return (
+    computeBrainStatus(env.vault, defaultConfigPath()).counts.preferences_by_status["confirmed"] ??
+    0
+  );
 }
 
 describe("one pass takes retired rules off the pages", () => {

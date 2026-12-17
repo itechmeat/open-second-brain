@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The lifecycle writes refuse a missing or partial host before any read
  * or write: the target page stays byte-identical.
@@ -45,11 +46,25 @@ test("tombstone and supersede refuse a missing or partial host and write nothing
       typeof tombstone
     >[0]),
   ).toThrow(TypeError);
-  expect(() => tombstone({ vault, host: partial, path: rel, reason: "r", agent: "a" })).toThrow(
-    TypeError,
-  );
   expect(() =>
-    supersede({ vault, host: partial, predecessor: rel, successor: "pref-next", agent: "a" }),
+    tombstone({
+      vault,
+      host: partial,
+      path: rel,
+      reason: "r",
+      agent: "a",
+      configPath: defaultConfigPath(),
+    }),
+  ).toThrow(TypeError);
+  expect(() =>
+    supersede({
+      vault,
+      host: partial,
+      predecessor: rel,
+      successor: "pref-next",
+      agent: "a",
+      configPath: defaultConfigPath(),
+    }),
   ).toThrow(TypeError);
   expect(readFileSync(join(vault, rel), "utf8")).toBe(before);
 });
@@ -82,6 +97,7 @@ test("correct refuses a host without the lifecycle operations and writes nothing
       successor: "pref-right",
       dryRun: false,
       agent: "a",
+      configPath: defaultConfigPath(),
     }),
   ).toThrow(TypeError);
   expect(readFileSync(join(vault, rel), "utf8")).toBe(before);
@@ -103,6 +119,7 @@ test("correct refuses a host without the wikilink retarget and writes nothing", 
       successor: "pref-right",
       dryRun: false,
       agent: "a",
+      configPath: defaultConfigPath(),
     }),
   ).toThrow(
     "correct: the host's agent resolver, decision-change receipt append and wikilink retarget are required",
@@ -126,6 +143,7 @@ test("correct refuses a host without the decision-change receipt append and writ
       successor: "pref-right",
       dryRun: false,
       agent: "a",
+      configPath: defaultConfigPath(),
     }),
   ).toThrow(
     "correct: the host's agent resolver, decision-change receipt append and wikilink retarget are required",

@@ -112,7 +112,7 @@ export interface DrainOptions {
   readonly agent: string;
   readonly now: Date;
   /** The explicit machine-config file the admission census resolves the store from. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * Reads the mode of the write-time markdown neutralization gate,
    * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`) and
@@ -139,7 +139,8 @@ export interface DrainOptions {
    */
   readonly admitIngest: (
     vault: string,
-    opts: { readonly now: Date; readonly configPath?: string },
+    configPath: string,
+    opts: { readonly now: Date },
   ) => DrainIngestAdmission;
 }
 
@@ -442,9 +443,8 @@ export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
   // the same run. A null decision with no config refusal means no wall
   // stands this pass (no configured cap); a storage block the wall cannot
   // see through refuses the ingest route by name, like brain_ingest_source.
-  const admission = opts.admitIngest(vault, {
+  const admission = opts.admitIngest(vault, opts.configPath, {
     now: opts.now,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
   });
 
   for (const note of listStagedCaptures(vault)) {

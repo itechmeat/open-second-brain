@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * v0.10.16: dream pass invokes the self-approval guardrail before
  * creating a new unconfirmed preference. Default config preserves
@@ -65,7 +66,10 @@ afterEach(() => {
 describe("dream + self-approval guardrail (default config)", () => {
   test("3 signals from 1 agent: promotes (default min_distinct_agents=1)", () => {
     seedPositiveSignals(vault, 3, "agent-a");
-    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(res.new_unconfirmed).toEqual(["pref-test-topic"]);
     expect(res.quarantined).toEqual([]);
     expect(res.intent_reviews).toEqual([
@@ -79,7 +83,10 @@ describe("dream + self-approval guardrail (default config)", () => {
 
   test("2 signals from 1 agent: blocked by candidate_threshold, not by guardrail", () => {
     seedPositiveSignals(vault, 2, "agent-a");
-    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(res.new_unconfirmed).toEqual([]);
     // candidate_threshold filtered before guardrail, so no quarantine
     // entry is recorded either.
@@ -91,7 +98,10 @@ describe("dream + self-approval guardrail (tighter config)", () => {
   test("3 signals from 1 agent: quarantined when min_distinct_agents=2", () => {
     writeBrainCfg(vault, `guardrails:\n  promotion_min_distinct_agents: 2\n`);
     seedPositiveSignals(vault, 3, "agent-a");
-    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(res.new_unconfirmed).toEqual([]);
     expect(res.quarantined).toHaveLength(1);
     expect(res.quarantined[0]?.topic).toBe("test-topic");
@@ -102,7 +112,10 @@ describe("dream + self-approval guardrail (tighter config)", () => {
     writeBrainCfg(vault, `guardrails:\n  promotion_min_distinct_agents: 2\n`);
     seedPositiveSignals(vault, 2, "agent-a", "test-topic", 1);
     seedPositiveSignals(vault, 2, "agent-b", "test-topic", 1);
-    const res = dream(vault, { platformDirsEnv: processDirsEnv() });
+    const res = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(res.new_unconfirmed).toEqual(["pref-test-topic"]);
     expect(res.quarantined).toEqual([]);
   });

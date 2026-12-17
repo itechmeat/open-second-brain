@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Prompt-prefix metric wiring (Hindsight brain-loop ops, t_d8c1f7d9).
  *
@@ -64,7 +65,7 @@ function openPanel() {
 function drivePersonas(sessionId: string) {
   let env;
   for (const text of PERSONA_TEXTS) {
-    env = submitToPanelSession(vault, { sessionId, text, now: NOW });
+    env = submitToPanelSession(vault, { sessionId, text, now: NOW }, defaultConfigPath());
   }
   return env!;
 }
@@ -95,11 +96,15 @@ test("the synthesis prompt keeps the shared prefix and synthesis tail", () => {
 test("committing a panel without the gate writes no prompt_prefix metric", () => {
   const open = openPanel();
   drivePersonas(open.session_id);
-  const committed = submitToPanelSession(vault, {
-    sessionId: open.session_id,
-    text: "Adopt it under the stated guardrails.",
-    now: NOW,
-  });
+  const committed = submitToPanelSession(
+    vault,
+    {
+      sessionId: open.session_id,
+      text: "Adopt it under the stated guardrails.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(committed.status).toBe("done");
   expect(existsSync(metricPath())).toBe(false);
 });
@@ -109,12 +114,16 @@ test("committing a panel without the gate writes no prompt_prefix metric", () =>
 test("a panel pass with the gate on writes one run-level prompt_prefix record", () => {
   const open = openPanel();
   drivePersonas(open.session_id);
-  const committed = submitToPanelSession(vault, {
-    sessionId: open.session_id,
-    text: "Adopt it under the stated guardrails.",
-    now: NOW,
-    promptPrefixMetric: true,
-  });
+  const committed = submitToPanelSession(
+    vault,
+    {
+      sessionId: open.session_id,
+      text: "Adopt it under the stated guardrails.",
+      now: NOW,
+      promptPrefixMetric: true,
+    },
+    defaultConfigPath(),
+  );
   expect(committed.status).toBe("done");
 
   const lines = readFileSync(metricPath(), "utf8")
@@ -137,18 +146,26 @@ test("context-pack default path is byte-identical and writes no metric", () => {
     join(vault, "Brain", "preferences", "pref-x.md"),
     ["---", "id: pref-x", "topic: T", "principle: P", "tier: core", "---", "", "body"].join("\n"),
   );
-  const baseline = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 1000,
-    query: "T",
-  });
-  const again = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 1000,
-    query: "T",
-  });
+  const baseline = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+      query: "T",
+    },
+    defaultConfigPath(),
+  );
+  const again = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+      query: "T",
+    },
+    defaultConfigPath(),
+  );
   expect(again).toEqual(baseline);
   expect(existsSync(metricPath())).toBe(false);
 });
@@ -158,19 +175,27 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
     join(vault, "Brain", "preferences", "pref-x.md"),
     ["---", "id: pref-x", "topic: T", "principle: P", "tier: core", "---", "", "body"].join("\n"),
   );
-  const withGate = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 1000,
-    query: "T",
-    promptPrefix: true,
-  });
-  const withoutGate = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 1000,
-    query: "T",
-  });
+  const withGate = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+      query: "T",
+      promptPrefix: true,
+    },
+    defaultConfigPath(),
+  );
+  const withoutGate = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 1000,
+      query: "T",
+    },
+    defaultConfigPath(),
+  );
   // The report itself is unchanged by the opt-in metric.
   expect(withGate).toEqual(withoutGate);
 

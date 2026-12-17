@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dream run-id collision resolution (#161, spine A).
  *
@@ -84,14 +85,22 @@ function occupyRunIds(count: number): void {
 describe("dream run-id allocation", () => {
   test("steps past occupied ids to the first free one", () => {
     occupyRunIds(3);
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.run_id).toBe(`${BASE_RUN_ID}-4`);
   });
 
   test("fails loudly once the bound is exhausted instead of spinning", () => {
     occupyRunIds(64);
-    expect(() => dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW })).toThrow(
-      /could not reserve a unique snapshot run id from "dream-/,
-    );
+    expect(() =>
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }),
+    ).toThrow(/could not reserve a unique snapshot run id from "dream-/);
   });
 });

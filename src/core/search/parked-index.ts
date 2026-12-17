@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../config.ts";
 /**
  * The parked indexes beside a live index: the previous index a rebuild left
  * at `.old` or `.bak`, the rule that decides which of them a verified

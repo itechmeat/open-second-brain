@@ -493,6 +493,7 @@ function evaluateStorageCapacityGate(
 export async function runMaintenance(
   vault: string,
   opts: RunMaintenanceOptions,
+  configPath: string,
 ): Promise<RunMaintenanceResult> {
   const nowIso = opts.now.toISOString();
   // Vault-side policy: the pressure threshold the caller did not name, the
@@ -501,8 +502,8 @@ export async function runMaintenance(
   // - every one of these knobs decides whether heavy work starts or a
   // write is refused, so a silent revert would run a pass the operator had
   // gated.
-  const policy = loadMaintenanceConfigSafe(vault);
-  const storage = loadStorageConfigSafe(vault);
+  const policy = loadMaintenanceConfigSafe(vault, configPath);
+  const storage = loadStorageConfigSafe(vault, configPath);
   if (opts.force !== true) {
     const gate: EvaluateGatesOptions = {
       now: opts.now,

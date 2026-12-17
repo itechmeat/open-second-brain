@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { buildMorningBrief } from "../../../core/brain/morning-brief.ts";
 import {
@@ -52,16 +53,20 @@ export async function cmdBrainMorningBrief(argv: string[]): Promise<number> {
 
   let brief;
   try {
-    brief = buildMorningBrief(vault, {
-      now: new Date(),
-      topK: topKFlag.value ?? 10,
-      lookbackDays: lookbackFlag.value ?? 7,
-      ...(perMemFlag.value !== null ? { maxCharsPerMemory: perMemFlag.value } : {}),
-      ...(totalFlag.value !== null ? { maxTotalChars: totalFlag.value } : {}),
-      // A CLI verb runs at local reach (change task-board, design L4.4), read by a person.
-      includePrivateBoard: true,
-      boardReader: "person",
-    });
+    brief = buildMorningBrief(
+      vault,
+      {
+        now: new Date(),
+        topK: topKFlag.value ?? 10,
+        lookbackDays: lookbackFlag.value ?? 7,
+        ...(perMemFlag.value !== null ? { maxCharsPerMemory: perMemFlag.value } : {}),
+        ...(totalFlag.value !== null ? { maxTotalChars: totalFlag.value } : {}),
+        // A CLI verb runs at local reach (change task-board, design L4.4), read by a person.
+        includePrivateBoard: true,
+        boardReader: "person",
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return fail(`morning-brief failed: ${(exc as Error).message ?? exc}`);
   }

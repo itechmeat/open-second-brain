@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Derived-fact synthesis tool (Knowledge Provenance suite).
  *
@@ -33,7 +34,7 @@ async function toolBrainDeriveFact(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   return wrapToolErrors(TOOL, [DeriveFactError, ResponseShapeError], async () => {
-    if (!loadGuardrailsConfigSafe(ctx.vault).derived_fact_synthesis) {
+    if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
       throw new MCPError(
         INVALID_PARAMS,
         `${TOOL}: derived-fact synthesis is off; the operator enables it with ` +
@@ -46,15 +47,20 @@ async function toolBrainDeriveFact(
     const input = parseDeriveFactInput(args);
     // A premise the caller may not read is refused as a missing one.
     const readable = readableAtContextReachOrUndefined(ctx);
-    const res = deriveFact(ctx.vault, input, {
-      now: new Date(),
-      platformDirsEnv: processDirsEnv(),
-      host: { memoryPageExists, writePreference },
-      ...(readable !== undefined ? { readable } : {}),
-      // The ownership stamp resolves the writing identity from the
-      // server's own config, not from anything the caller sent.
-      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
-    });
+    const res = deriveFact(
+      ctx.vault,
+      input,
+      {
+        now: new Date(),
+        platformDirsEnv: processDirsEnv(),
+        host: { memoryPageExists, writePreference },
+        ...(readable !== undefined ? { readable } : {}),
+        // The ownership stamp resolves the writing identity from the
+        // server's own config, not from anything the caller sent.
+        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+      },
+      defaultConfigPath(),
+    );
     return { id: res.id, level: input.level, premises: input.premises };
   });
 }

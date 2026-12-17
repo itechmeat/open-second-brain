@@ -18,7 +18,7 @@ import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
-import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
 const NOW = new Date("2026-09-25T00:00:00Z");

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_settings`, the MCP twin of `o2b brain settings`: agent-authority
  * records on a store-only machine (and on a server with no vault), the
@@ -121,7 +122,13 @@ describe("brain_settings on a store-only machine", () => {
     env = makeStoreEnv("o2b-settool-human-");
     switchDevice(env.storeRoot);
     setBrainSetting(
-      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "operator" },
+      {
+        configPath: defaultConfigPath(),
+        forgetDreamOwnerCheck: () => {},
+        vault: env.vault,
+        authority: "human",
+        agent: "operator",
+      },
       "dream.heal_enrich_enabled",
       true,
     );
@@ -240,7 +247,13 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
     env = makeStoreEnv("o2b-settool-remote-redact-");
     switchDevice(env.storeRoot);
     setBrainSetting(
-      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
+      {
+        configPath: defaultConfigPath(),
+        forgetDreamOwnerCheck: () => {},
+        vault: env.vault,
+        authority: "human",
+        agent: "u",
+      },
       "dream.heal_enrich_enabled",
       true,
     );
@@ -275,7 +288,13 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
     env = makeStoreEnv("o2b-settool-remote-permissions-");
     switchDevice(env.storeRoot);
     setBrainSetting(
-      { forgetDreamOwnerCheck: () => {}, vault: env.vault, authority: "human", agent: "u" },
+      {
+        configPath: defaultConfigPath(),
+        forgetDreamOwnerCheck: () => {},
+        vault: env.vault,
+        authority: "human",
+        agent: "u",
+      },
       "dream.heal_enrich_enabled",
       true,
     );

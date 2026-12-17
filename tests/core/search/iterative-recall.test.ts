@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Bounded iterative recall loop (recall-quality wave, lane A): the
  * single-fire second pass generalized into a bounded N-round driver.
@@ -965,6 +966,7 @@ describe("runIterativeRecall (driver, over an open store)", () => {
 describe("iterative knob resolution", () => {
   test("defaults off and resolves the env pair, refusing an out-of-range cap by name", () => {
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -980,6 +982,7 @@ describe("iterative knob resolution", () => {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"] = "true";
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "4";
       const on = resolveSearchConfig({
+        configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -992,6 +995,7 @@ describe("iterative knob resolution", () => {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "99";
       expect(() =>
         resolveSearchConfig({
+          configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,
@@ -1000,6 +1004,7 @@ describe("iterative knob resolution", () => {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "0";
       expect(() =>
         resolveSearchConfig({
+          configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,

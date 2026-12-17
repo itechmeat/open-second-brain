@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Agent Write Contract Suite end-to-end (epic t_f01ed100): one flow
  * per feature against a real tmp vault, driven the way a calling
@@ -55,19 +56,27 @@ test("artifact session: open -> invalid -> correction -> valid -> commit + audit
   });
   expect(opened.status).toBe("needs-llm-step");
 
-  const corrected = submitToSession(vault, {
-    sessionId: opened.session_id,
-    artifact: "just text, no frontmatter",
-    now: NOW,
-  });
+  const corrected = submitToSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      artifact: "just text, no frontmatter",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(corrected.status).toBe("needs-correction");
   expect(corrected.prompt).toContain("resubmit the full corrected artifact");
 
-  const done = submitToSession(vault, {
-    sessionId: opened.session_id,
-    artifact: "---\nkind: note\ntype: note\n---\n\n# Handoff\n\nState captured.\n",
-    now: NOW,
-  });
+  const done = submitToSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      artifact: "---\nkind: note\ntype: note\n---\n\n# Handoff\n\nState captured.\n",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(done.status).toBe("done");
   expect(readFileSync(join(vault, "Brain", "notes", "handoff.md"), "utf8")).toContain("# Handoff");
 
@@ -86,14 +95,22 @@ test("panel session: four lenses, synthesis, committed decision note", () => {
   });
   let env = opened;
   for (const answer of ["Feasible.", "Aligned.", "Low risk.", "Better UX."]) {
-    env = submitToPanelSession(vault, { sessionId: opened.session_id, text: answer, now: NOW });
+    env = submitToPanelSession(
+      vault,
+      { sessionId: opened.session_id, text: answer, now: NOW },
+      defaultConfigPath(),
+    );
   }
   expect(env.step).toBe("synthesis");
-  const done = submitToPanelSession(vault, {
-    sessionId: opened.session_id,
-    text: "Adopt now.",
-    now: NOW,
-  });
+  const done = submitToPanelSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      text: "Adopt now.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(done.status).toBe("done");
   const note = readFileSync(join(vault, done.target_path), "utf8");
   expect(note).toContain("kind: decision-panel");

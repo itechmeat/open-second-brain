@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A remote submit of a review-required session whose target became
  * private after the session was opened: the submit is refused with the
@@ -59,7 +60,11 @@ describe("a remote submit of a review-required session", () => {
     let answered: string | null = null;
     try {
       answered = withPrivateWithheld(true, () =>
-        submitToSession(e.vault, { sessionId: opened.session_id, artifact: GOOD, now: NOW }),
+        submitToSession(
+          e.vault,
+          { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+          defaultConfigPath(),
+        ),
       ).status;
     } catch (err) {
       thrown = err;
@@ -84,7 +89,11 @@ describe("a remote submit of a review-required session", () => {
     let thrown: unknown = null;
     try {
       withPrivateWithheld(true, () =>
-        submitToSession(e.vault, { sessionId: opened.session_id, artifact: "", now: NOW }),
+        submitToSession(
+          e.vault,
+          { sessionId: opened.session_id, artifact: "", now: NOW },
+          defaultConfigPath(),
+        ),
       );
     } catch (err) {
       thrown = err;
@@ -109,11 +118,15 @@ describe("a remote submit of a review-required session", () => {
     let current = opened;
     while (current.step !== "synthesis") {
       current = withPrivateWithheld(true, () =>
-        submitToPanelSession(e.vault, {
-          sessionId: opened.session_id,
-          text: "an answer",
-          now: NOW,
-        }),
+        submitToPanelSession(
+          e.vault,
+          {
+            sessionId: opened.session_id,
+            text: "an answer",
+            now: NOW,
+          },
+          defaultConfigPath(),
+        ),
       );
     }
     writeLanePage(e.vault, join(e.vault, PANEL_TARGET), { kind: "note" }, `# held\n\n${REGION}\n`);
@@ -123,11 +136,15 @@ describe("a remote submit of a review-required session", () => {
     let answered: string | null = null;
     try {
       answered = withPrivateWithheld(true, () =>
-        submitToPanelSession(e.vault, {
-          sessionId: opened.session_id,
-          text: "the synthesis",
-          now: NOW,
-        }),
+        submitToPanelSession(
+          e.vault,
+          {
+            sessionId: opened.session_id,
+            text: "the synthesis",
+            now: NOW,
+          },
+          defaultConfigPath(),
+        ),
       ).status;
     } catch (err) {
       thrown = err;

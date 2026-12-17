@@ -337,7 +337,10 @@ function requirePromotionDependencies(opts: PromoteHostMemoryOpts): void {
   }
 }
 
-export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemoryResult {
+export function promoteHostMemory(
+  opts: PromoteHostMemoryOpts,
+  configPath: string,
+): PromoteHostMemoryResult {
   requirePromotionDependencies(opts);
   // Vault-identity write guard (context-integrity-gates, Unit J). The
   // dry-run form writes nothing, so it stays a read and is not gated -
@@ -351,7 +354,7 @@ export function promoteHostMemory(opts: PromoteHostMemoryOpts): PromoteHostMemor
   // first-party unconfirmed write (`dream.unconfirmed_window_days`),
   // read fail-soft: host memory is agent-writable from conversation
   // content, so a poisoned entry must not become a live rule on landing.
-  const unconfirmedUntil = isoSecond(addDays(now, unconfirmedWindowDays(opts.vault)));
+  const unconfirmedUntil = isoSecond(addDays(now, unconfirmedWindowDays(opts.vault, configPath)));
   // The same window spelling the export verb builds for --month.
   const window =
     opts.month !== undefined
@@ -720,9 +723,9 @@ function addDays(date: Date, days: number): Date {
  * fail-soft for the same reason the import's is: a vault with no
  * readable `_brain.yaml` still gets the shipped default, not a live rule.
  */
-function unconfirmedWindowDays(vault: string): number {
+function unconfirmedWindowDays(vault: string, configPath: string): number {
   try {
-    return loadBrainConfig(vault).dream.unconfirmed_window_days;
+    return loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
   } catch {
     return DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
   }

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Deterministic memory-graph repair lane (G1, t_6832aac6).
  *
@@ -77,6 +78,7 @@ describe("runRepairLane ordering and gating", () => {
     const report = runRepairLane(vault, candidates, {
       platformDirsEnv: processDirsEnv(),
       includeInferred: true,
+      configPath: defaultConfigPath(),
     });
     const order = report.decisions.map((d) => d.strength);
     expect(order).toEqual([
@@ -93,7 +95,7 @@ describe("runRepairLane ordering and gating", () => {
     const report = runRepairLane(
       vault,
       [candidate({ confidence: REPAIR_CONFIDENCE_THRESHOLD - 0.01 })],
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(report.decisions[0]!.action).toBe("skip-threshold");
     expect(report.written).toBe(0);
@@ -103,11 +105,15 @@ describe("runRepairLane ordering and gating", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const inferred = candidate({ strength: IDENTITY_STRENGTH.inferred });
-    const off = runRepairLane(vault, [inferred], { platformDirsEnv: processDirsEnv() });
+    const off = runRepairLane(vault, [inferred], {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(off.decisions[0]!.action).toBe("skip-inferred");
     const on = runRepairLane(vault, [inferred], {
       platformDirsEnv: processDirsEnv(),
       includeInferred: true,
+      configPath: defaultConfigPath(),
     });
     expect(on.decisions[0]!.action).toBe("write");
   });
@@ -123,6 +129,7 @@ describe("runRepairLane ordering and gating", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(report.written).toBe(REPAIR_WRITE_CAP);
     expect(report.decisions.some((d) => d.action === "skip-cap")).toBe(true);
@@ -138,6 +145,7 @@ describe("runRepairLane path and endpoint safety", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(targetEscape.decisions[0]!.action).toBe("skip-unsafe-path");
     expect(targetEscape.written).toBe(0);
@@ -146,6 +154,7 @@ describe("runRepairLane path and endpoint safety", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(sourceEscape.decisions[0]!.action).toBe("skip-unsafe-path");
     expect(sourceEscape.written).toBe(0);
@@ -163,6 +172,7 @@ describe("runRepairLane path and endpoint safety", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(first.decisions[0]!.action).toBe("skip-null-endpoint-key");
     expect(first.written).toBe(0);
@@ -172,6 +182,7 @@ describe("runRepairLane path and endpoint safety", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(second.decisions[0]!.action).toBe("skip-null-endpoint-key");
     expect(second.written).toBe(0);
@@ -183,7 +194,10 @@ describe("runRepairLane dry-run vs apply", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const before = noteBody("Notes/a.md");
-    const report = runRepairLane(vault, [candidate({})], { platformDirsEnv: processDirsEnv() });
+    const report = runRepairLane(vault, [candidate({})], {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(report.mode).toBe("dry-run");
     expect(report.decisions[0]!.action).toBe("write");
     expect(noteBody("Notes/a.md")).toBe(before);
@@ -197,6 +211,7 @@ describe("runRepairLane dry-run vs apply", () => {
         platformDirsEnv: processDirsEnv(),
         apply: true,
         confirm: "wrong",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(RepairConfirmationError);
     // Nothing was written on the refused apply.
@@ -210,6 +225,7 @@ describe("runRepairLane dry-run vs apply", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(first.mode).toBe("apply");
     expect(first.written).toBe(1);
@@ -219,6 +235,7 @@ describe("runRepairLane dry-run vs apply", () => {
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
     });
     expect(second.written).toBe(0);
     expect(second.decisions[0]!.action).toBe("skip-existing");
@@ -232,7 +249,7 @@ describe("runRepairLane areaMembership tier (t_23bd347d)", () => {
     const report = runRepairLane(
       vault,
       [candidate({ strength: IDENTITY_STRENGTH.areaMembership, confidence: 1 })],
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(report.decisions[0]!.action).toBe("write");
   });
@@ -272,6 +289,7 @@ describe("runRepairLane collected refusals", () => {
     const report = runRepairLane(vault, [candidate({})], {
       platformDirsEnv: processDirsEnv(),
       collectedRefusals: allRefusals,
+      configPath: defaultConfigPath(),
     });
     // Refusals ride AHEAD of the lane's own decisions: the strongest refusal,
     // not the lane's same-strength write, opens the report.
@@ -290,6 +308,7 @@ describe("runRepairLane collected refusals", () => {
       platformDirsEnv: processDirsEnv(),
       writeCap: 1,
       collectedRefusals: allRefusals,
+      configPath: defaultConfigPath(),
     });
     // Refusals sort ahead of the candidate: had ANY action been charged to
     // the cap, the write would not have happened.
@@ -308,6 +327,7 @@ describe("runRepairLane collected refusals", () => {
     const report = runRepairLane(vault, [], {
       platformDirsEnv: processDirsEnv(),
       collectedRefusals: [second, first],
+      configPath: defaultConfigPath(),
     });
     expect(report.decisions.map((d) => d.source)).toEqual(["Notes/a.md", "Notes/z.md"]);
     expect(report.written).toBe(0);

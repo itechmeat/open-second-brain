@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The pure parts of the end-of-turn ask check (`hooks/lib/pulse-ask-check.ts`,
  * change stale-session-after-update, design D7.2; spec `pulse-owner-asks`
@@ -313,7 +314,7 @@ describe("the token of a notice covers no question", () => {
     cwd = join(dir, "alpha");
     mkdirSync(cwd, { recursive: true });
     const written = pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: agent },
+      { view: PULSE_VIEW_OPERATIONS, caller: agent, configPath: defaultConfigPath() },
       withSpokenText({
         changes: [
           { action: "raise", kind: "notice", summary: "The release is out.", change_text: CHANGE },
@@ -368,11 +369,14 @@ describe("the token of a notice covers no question", () => {
 
   test("a question line that names only a notice the owner answered is uncovered", async () => {
     const answered = pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: owner },
+      { view: PULSE_VIEW_OPERATIONS, caller: owner, configPath: defaultConfigPath() },
       withSpokenText({ changes: [{ action: "answer", number: "al1", text: "Thank you." }] }),
     );
     expect(answered).toMatchObject({ status: "ok" });
-    const board = pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agent }, { tokens: ["al1"] });
+    const board = pulseRead(
+      { view: PULSE_VIEW_OPERATIONS, caller: agent, configPath: defaultConfigPath() },
+      { tokens: ["al1"] },
+    );
     expect(board).toMatchObject({ status: "ok", items: [{ kind: "notice", state: "answered" }] });
     expect(await check(NOTICE_ONLY)).toBe(pulseAskText([NOTICE_ONLY], "question_mark"));
   });
@@ -394,7 +398,7 @@ describe("the token of a notice covers no question", () => {
 
   test("an ask the owner answered still covers its question", async () => {
     const answered = pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: owner },
+      { view: PULSE_VIEW_OPERATIONS, caller: owner, configPath: defaultConfigPath() },
       withSpokenText({ changes: [{ action: "answer", number: "al3", text: "The first one." }] }),
     );
     expect(answered).toMatchObject({ status: "ok" });
@@ -489,6 +493,7 @@ describe("what the check reads", () => {
               session: null,
               authority: "agent",
             },
+            configPath: defaultConfigPath(),
           },
           withSpokenText({
             changes: [
@@ -577,6 +582,7 @@ describe("what the check reads", () => {
               session: null,
               authority: "agent",
             },
+            configPath: defaultConfigPath(),
           },
           withSpokenText({
             changes: [

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Owner-scoped canonical facts (Knowledge Provenance suite). A preference may
  * declare an owner; owner-scoped recall keeps each owner's facts separate
@@ -56,7 +57,7 @@ function writeOwnedPref(slug: string, topic: string, owner?: string): void {
       evidenced_by: [],
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

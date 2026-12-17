@@ -153,7 +153,7 @@ function archivedTreeVault(): [string, { configPath: string }] {
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   return [a.vault, { configPath: defaultConfigPath() }];
 }
 
@@ -212,14 +212,18 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     await traceAll();
     expect(
       traced(
-        runDoctor(vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          ...opts,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            ...opts,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toEqual(await expectedOrder(passes[pass]));
   });
@@ -239,14 +243,18 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       original.call(later.object, ctx, out);
       out.issues.push({ severity: "warning", code: LATER_CODE, message: later.name });
     });
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      env: process.env,
-      ...opts,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        ...opts,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(result.warnings.filter((issue) => issue.code === LATER_CODE)).toHaveLength(1);
   });
 
@@ -264,14 +272,18 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       throw new StructuralProbeError();
     });
     expect(() =>
-      runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        env: process.env,
-        ...opts,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }),
+      runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          env: process.env,
+          ...opts,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(StructuralProbeError);
   });
 });
@@ -338,15 +350,19 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     let a: string[];
     try {
       a = traced(
-        runDoctor(vaultA, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          ...optsA,
-          installationChecks: taggedRegistration("a"),
-        }),
+        runDoctor(
+          vaultA,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            ...optsA,
+            installationChecks: taggedRegistration("a"),
+          },
+          defaultConfigPath(),
+        ),
       );
     } finally {
       // The first store goes before the second is made: each fixture
@@ -359,15 +375,19 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
     const [vaultB, optsB] = vaultOf();
     expect(vaultB).not.toBe(vaultA);
     const b = traced(
-      runDoctor(vaultB, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        ...optsB,
-        installationChecks: taggedRegistration("b"),
-      }),
+      runDoctor(
+        vaultB,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          ...optsB,
+          installationChecks: taggedRegistration("b"),
+        },
+        defaultConfigPath(),
+      ),
     );
     expect(a).toEqual(withTags(expected, "a"));
     expect(b).toEqual(withTags(expected, "b"));
@@ -398,14 +418,18 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
     const root = dirname(vault);
     const before = vaultAndStoreDigest(root);
     expect(Object.keys(before).some((path) => path.startsWith("store/"))).toBe(true);
-    runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      env: process.env,
-      ...opts,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        ...opts,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(vaultAndStoreDigest(root)).toEqual(before);
   });
 });

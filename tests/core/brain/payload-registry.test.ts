@@ -275,13 +275,13 @@ describe("inventory, gc and doctor", () => {
 
     ageFile(orphanFile);
 
-    const dry = collectPayloadGarbage(vault, { apply: false });
+    const dry = collectPayloadGarbage(vault, { apply: false, configPath: defaultConfigPath() });
     expect(dry.applied).toBe(false);
     expect(dry.orphans.map((e) => e.ref)).toEqual([orphan]);
     expect(dry.snapshot).toBeNull();
     expect(readdirSync(payloadsDir(vault))).toHaveLength(2);
 
-    const applied = collectPayloadGarbage(vault, { apply: true });
+    const applied = collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() });
     expect(applied.removed).toEqual([
       `Brain/.payloads/${orphan.slice("osb-payload://".length)}.txt`,
     ]);
@@ -300,14 +300,18 @@ describe("inventory, gc and doctor", () => {
     const now = new Date("2026-09-26T12:00:00.000Z");
     setMtime(orphanFile, now.getTime() - PAYLOAD_GC_GRACE_MS + 60_000);
 
-    const young = collectPayloadGarbage(vault, { apply: true, now });
+    const young = collectPayloadGarbage(vault, {
+      apply: true,
+      now,
+      configPath: defaultConfigPath(),
+    });
     expect(young.orphans).toEqual([]);
     expect(young.deferred.map((e) => e.ref)).toEqual([orphan]);
     expect(young.removed).toEqual([]);
     expect(existsSync(orphanFile)).toBe(true);
 
     setMtime(orphanFile, now.getTime() - PAYLOAD_GC_GRACE_MS - 1);
-    const old = collectPayloadGarbage(vault, { apply: true, now });
+    const old = collectPayloadGarbage(vault, { apply: true, now, configPath: defaultConfigPath() });
     expect(old.removed).toEqual([`Brain/.payloads/${orphan.slice("osb-payload://".length)}.txt`]);
     expect(existsSync(orphanFile)).toBe(false);
   });
@@ -321,9 +325,11 @@ describe("inventory, gc and doctor", () => {
     const before = Date.now();
     registry.externalizeOversized(blob);
     expect(lstatMtime(file)).toBeGreaterThanOrEqual(before - 1000);
-    expect(collectPayloadGarbage(vault, { apply: false }).deferred.map((e) => e.ref)).toEqual([
-      ref,
-    ]);
+    expect(
+      collectPayloadGarbage(vault, { apply: false, configPath: defaultConfigPath() }).deferred.map(
+        (e) => e.ref,
+      ),
+    ).toEqual([ref]);
   });
 
   test(
@@ -344,7 +350,9 @@ describe("inventory, gc and doctor", () => {
       // nothing is removed or half-imported.
       writeFileSync(lockFile, "held by another writer\n");
       try {
-        expect(() => collectPayloadGarbage(vault, { apply: true })).toThrow(/lock busy/);
+        expect(() =>
+          collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() }),
+        ).toThrow(/lock busy/);
         expect(existsSync(orphanFile)).toBe(true);
         expect(() => importSessionRecall(vault, turn("t9", `c ${"QUJE".repeat(400)}`))).toThrow(
           /lock busy/,
@@ -359,7 +367,9 @@ describe("inventory, gc and doctor", () => {
       expect(
         importSessionRecall(vault, turn("t9", `c ${"QUJE".repeat(400)}`)).rawTurns,
       ).toHaveLength(1);
-      expect(collectPayloadGarbage(vault, { apply: true }).removed).toHaveLength(1);
+      expect(
+        collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() }).removed,
+      ).toHaveLength(1);
       expect(existsSync(lockFile)).toBe(false);
     },
     { timeout: 20_000 },
@@ -374,14 +384,18 @@ describe("inventory, gc and doctor", () => {
       payload: { session_id: "old", turn_id: "t0", text: "y".repeat(80_000) },
     });
 
-    const issues = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    }).warnings;
+    const issues = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    ).warnings;
     const byCode = (code: string) => issues.filter((issue) => issue.code === code);
     expect(
       byCode("payload-orphan")

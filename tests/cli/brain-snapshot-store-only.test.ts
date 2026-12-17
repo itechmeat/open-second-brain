@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The legacy snapshot verbs on a switched vault whose `Brain/` tree was
  * removed. A snapshot there (taken by a destructive operation) holds only
@@ -42,7 +43,7 @@ test("rollback and a live diff refuse on a switched vault; the listing still wor
     join(vault, "Brain", "sources", "x.md"),
     "---\nkind: brain-source\nsource_path: notes/x.md\n---\n\nSummary.\n",
   );
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   // A destructive operation on the switched machine takes a snapshot.
   const done = deleteBySource(vault, "notes/x.md", SOURCE_CLEANUP_EFFECTS, {

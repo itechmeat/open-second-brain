@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The permissions document as a shared setting (design D14 item 3, review
  * finding F461): `permissions.document` holds the YAML text
@@ -61,12 +62,14 @@ const human = (vault: string) => ({
   authority: "human" as const,
   agent: "o",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 const agent = (vault: string) => ({
   vault,
   authority: "agent" as const,
   agent: "a",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 function writeLegacy(vault: string, text: string): void {

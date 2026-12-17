@@ -295,11 +295,7 @@ export function decideDayOutcome(input: {
 const NO_LINE = Object.freeze({ shown_day: null, text: null });
 
 /** The replay facts of the configured store after a pass started at `at`. */
-export function readReplayFacts(
-  vault: string | null,
-  configPath: string | undefined,
-  at: Date,
-): ReplayFacts {
+export function readReplayFacts(vault: string | null, configPath: string, at: Date): ReplayFacts {
   let state: ReturnType<typeof readConfiguredReplay>;
   try {
     state = readConfiguredReplay(vault, configPath);
@@ -325,24 +321,32 @@ export function readReplayFacts(
  */
 export function readQueueFacts(
   vault: string | null,
-  configPath: string | undefined,
+  configPath: string,
   now: number,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): { readonly facts: QueueFacts; readonly note: string | null } {
-  const configOpt = configPath !== undefined ? { configPath } : {};
-  const status = queueStatus(vault, { ...configOpt, now, protectToOwner, platformDirsEnv });
+  const configOpt = { configPath };
+  const status = queueStatus(
+    vault,
+    { ...configOpt, now, protectToOwner, platformDirsEnv },
+    configPath,
+  );
   if (!status.available) return { facts: null, note: null };
   // Per item, by why it waits: a use in shadow or private evidence the
   // chain may not receive is not answered by another pass.
-  const { answerable, unanswerable } = readyByAnswerability(status, {
-    ...configOpt,
-    env,
-    now,
-    protectToOwner,
-    platformDirsEnv,
-  });
+  const { answerable, unanswerable } = readyByAnswerability(
+    status,
+    {
+      ...configOpt,
+      env,
+      now,
+      protectToOwner,
+      platformDirsEnv,
+    },
+    configPath,
+  );
   const facts = {
     unreadable: status.unreadable,
     privateUnknown: status.private === "unknown",
@@ -350,13 +354,17 @@ export function readQueueFacts(
     unanswerable,
   };
   if (Object.keys(unanswerable).length === 0) return { facts, note: null };
-  const groups = waitingByOperation(status, {
-    ...configOpt,
-    env,
-    now,
-    protectToOwner,
-    platformDirsEnv,
-  }).filter((g) => unanswerable[g.operation] !== undefined);
+  const groups = waitingByOperation(
+    status,
+    {
+      ...configOpt,
+      env,
+      now,
+      protectToOwner,
+      platformDirsEnv,
+    },
+    configPath,
+  ).filter((g) => unanswerable[g.operation] !== undefined);
   const note =
     "Dream closed the day with work nothing on this machine answers: " +
     groups.map((g) => describeWaitingGroup(g)).join("; ") +
@@ -382,7 +390,7 @@ export function readQueueFacts(
  * Returns the release, which never throws.
  */
 export function holdDreamRunClaim(
-  configPath: string | undefined,
+  configPath: string,
   env: Readonly<Record<string, string | undefined>>,
   now: () => number = Date.now,
 ): () => void {
@@ -438,11 +446,11 @@ function releaseOf(path: string, token: string): () => void {
 
 /** How long a claim made by a day check may wait for its worker (the day check's rule). */
 function runClaimGraceMs(
-  configPath: string | undefined,
+  configPath: string,
   env: Readonly<Record<string, string | undefined>>,
 ): number {
   const deadline =
-    resolveSafeguardTimeoutMs(OPERATION.dream, configPath ?? defaultConfigPath(), env) ??
+    resolveSafeguardTimeoutMs(OPERATION.dream, configPath, env) ??
     SAFEGUARD_DEFAULT_TIMEOUT_SECONDS * 1000;
   return deadline + DREAM_TRIGGER_CLAIM_GRACE_MS;
 }
@@ -507,7 +515,7 @@ function message(err: unknown): string {
 export interface RecordDreamOutcomeOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Wall clock when the pass started (its day is the day closed). */
   readonly startedAt: Date;
   /** The pass's result, or what it threw. */

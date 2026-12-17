@@ -71,14 +71,18 @@ function syncthingFolder(root: string, stignore: string | null): void {
 }
 
 async function exposureFindings(): Promise<ReadonlyArray<{ message: string; path?: string }>> {
-  const report = await runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  });
+  const report = await runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  );
   return report.warnings.filter((i) => i.code === SECRETS_SYNC_EXPOSED_CODE);
 }
 

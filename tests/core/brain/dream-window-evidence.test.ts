@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { readFileSync } from "node:fs";
 
@@ -32,7 +33,7 @@ function seedPreference(vault: string, slug: string): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   appendApplyEvidence(
     vault,
@@ -113,7 +114,7 @@ describe("dream window evidence", () => {
           confirmed_at: "2025-01-02T00:00:00Z",
           evidenced_by: [],
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
       for (let i = 0; i < 200; i++) {
         appendLogEvent(env.vault, {
@@ -191,7 +192,11 @@ describe("dream window evidence", () => {
         },
         { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-05T09:00:00Z") },
       );
-      const summary = dream(passEnv.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+      const summary = dream(passEnv.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: defaultConfigPath(),
+      });
       expect(summary.retired.map((item) => item.id)).toContain("ret-same-rule");
       moveToRetired(
         cliEnv.vault,

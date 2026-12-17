@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The argument and configuration plumbing the pack family shares (task
  * 3.19): the recall-scores pairing key, the error fencing, the context
@@ -64,7 +65,7 @@ export async function withSearchErrorsOnWire<T>(
  */
 export function contextWindowConfigValue(vault: string): number | undefined {
   try {
-    return loadBrainConfig(vault).context?.window_tokens;
+    return loadBrainConfig(vault, defaultConfigPath()).context?.window_tokens;
   } catch {
     return undefined;
   }
@@ -174,7 +175,9 @@ export function receiptOptionsFromArgs(
 /** Operator-configured trim strategy (`recall.degradation` in `_brain.yaml`). */
 export function configuredDegradation(vault: string): "staged" | undefined {
   try {
-    return loadBrainConfig(vault).recall?.degradation === "staged" ? "staged" : undefined;
+    return loadBrainConfig(vault, defaultConfigPath()).recall?.degradation === "staged"
+      ? "staged"
+      : undefined;
   } catch {
     return undefined;
   }

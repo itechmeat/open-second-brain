@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The removal of the legacy tree with devices retired by silence (change
  * stale-device-retirement, design D6): a silent device is not pending, the

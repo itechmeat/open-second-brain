@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Composite hybrid deadline (t_bdc24171). One wall-clock budget spans the
  * whole composite path (embed -> semanticTopK -> rerank -> second pass);
@@ -120,6 +121,7 @@ function configWithDeadline(deadlineMs: number): ReturnType<typeof semanticConfi
 
 test("the resolved deadline defaults to the sum of the two named lane budgets", () => {
   const cfg = resolveSearchConfig({
+    configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -151,6 +153,7 @@ test("the env variable resolves the deadline over the default", () => {
   process.env.OPEN_SECOND_BRAIN_SEARCH_HYBRID_DEADLINE = "20000";
   expect(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -179,6 +182,7 @@ test("the yaml config key resolves the deadline", () => {
 test("an invalid deadline is refused by name; 0 is accepted and means off", () => {
   expect(() =>
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -187,6 +191,7 @@ test("an invalid deadline is refused by name; 0 is accepted and means off", () =
   ).toThrow(SearchError);
   expect(() =>
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -195,6 +200,7 @@ test("an invalid deadline is refused by name; 0 is accepted and means off", () =
   ).toThrow(SearchError);
   expect(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -204,6 +210,7 @@ test("an invalid deadline is refused by name; 0 is accepted and means off", () =
   process.env.OPEN_SECOND_BRAIN_SEARCH_HYBRID_DEADLINE = "abc";
   expect(() =>
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

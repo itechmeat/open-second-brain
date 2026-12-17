@@ -216,6 +216,7 @@ interface ReceiptItemData {
 export function verifyContextReceipt(
   vault: string,
   receipt: ContinuityRecord,
+  configPath: string,
 ): ReceiptVerification {
   const payload = receipt.payload;
   const rawTrigger = payload["trigger"];
@@ -235,8 +236,8 @@ export function verifyContextReceipt(
   // re-derived from the vault's current config - the same sources the
   // pack builders read at emit time - and a changed item names that
   // sourcing instead of pretending precision (see verifyItem).
-  const degradation = resolveDegradation(vault, payload["budget"]);
-  const delimitUntrusted = resolveDelimitUntrusted(vault);
+  const degradation = resolveDegradation(vault, payload["budget"], configPath);
+  const delimitUntrusted = resolveDelimitUntrusted(vault, configPath);
   const items = readReceiptItems(payload).map((item) =>
     verifyItem(vault, item, {
       trigger,
@@ -567,6 +568,7 @@ function cutToBudget(item: ReceiptItemData, text: string, env: VerifyEnvironment
 function resolveDegradation(
   vault: string,
   budget: unknown,
+  configPath: string,
 ): { mode: "staged" | undefined; fromConfig: boolean } {
   if (typeof budget === "object" && budget !== null) {
     const recorded = (budget as Record<string, unknown>)["degradation"];
@@ -574,7 +576,8 @@ function resolveDegradation(
   }
   try {
     return {
-      mode: loadBrainConfig(vault).recall?.degradation === "staged" ? "staged" : undefined,
+      mode:
+        loadBrainConfig(vault, configPath).recall?.degradation === "staged" ? "staged" : undefined,
       fromConfig: true,
     };
   } catch {
@@ -583,9 +586,9 @@ function resolveDegradation(
 }
 
 /** The writer's delimit guardrail, read the way the pack builders read it. */
-function resolveDelimitUntrusted(vault: string): boolean {
+function resolveDelimitUntrusted(vault: string, configPath: string): boolean {
   try {
-    return loadGuardrailsConfigSafe(vault).untrusted_source_delimiting === true;
+    return loadGuardrailsConfigSafe(vault, configPath).untrusted_source_delimiting === true;
   } catch {
     return false;
   }

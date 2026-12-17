@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The removal cohort on a store read that cannot see a device's newest
  * record (a shard that is a link or cannot be read). The fold that dates
@@ -37,7 +38,7 @@ function migrated(): Machine {
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   return a;
 }
 

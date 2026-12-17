@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 import {
   applySchemaAdminMutations,
   buildSchemaGraph,
@@ -100,33 +101,44 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
 > = Object.freeze({
   graph: (ctx: ServerContext) => buildSchemaGraph(ctx.vault),
   lint: (ctx: ServerContext) => {
-    const lint = buildSchemaLint(ctx.vault, {
-      readBlockedRelationRows,
-      reportReads: SCHEMA_REPORT_READS,
-      dbPath: resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault: ctx.vault,
-        configPath: ctx.configPath ?? undefined,
-      }).dbPath,
-    });
+    const lint = buildSchemaLint(
+      ctx.vault,
+      {
+        readBlockedRelationRows,
+        reportReads: SCHEMA_REPORT_READS,
+        dbPath: resolveSearchConfig({
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          vault: ctx.vault,
+          configPath: ctx.configPath ?? defaultConfigPath(),
+        }).dbPath,
+      },
+      defaultConfigPath(),
+    );
     return { ...lint, findings: visibleFindings(ctx, lint.findings) };
   },
   stats: (ctx: ServerContext) => {
-    const stats = buildSchemaStats(ctx.vault, SCHEMA_REPORT_READS);
+    const stats = buildSchemaStats(ctx.vault, SCHEMA_REPORT_READS, defaultConfigPath());
     if (contextReach(ctx) === TRANSPORT_REACH.local) return stats;
     return {
       ...stats,
-      findings: visibleFindings(ctx, buildSchemaReport(ctx.vault, SCHEMA_REPORT_READS).findings)
-        .length,
+      findings: visibleFindings(
+        ctx,
+        buildSchemaReport(ctx.vault, SCHEMA_REPORT_READS, defaultConfigPath()).findings,
+      ).length,
     };
   },
   orphans: (ctx: ServerContext) => {
-    const orphans = reviewSchemaOrphans(ctx.vault, SCHEMA_REPORT_READS);
+    const orphans = reviewSchemaOrphans(ctx.vault, SCHEMA_REPORT_READS, defaultConfigPath());
     return { ...orphans, orphans: visibleFindings(ctx, orphans.orphans) };
   },
   explain_type: (ctx: ServerContext, args: Record<string, unknown>) =>
-    explainSchemaToken(ctx.vault, coerceStr(args, "token")!, SCHEMA_REPORT_READS),
+    explainSchemaToken(
+      ctx.vault,
+      coerceStr(args, "token")!,
+      SCHEMA_REPORT_READS,
+      defaultConfigPath(),
+    ),
   active_pack: (ctx: ServerContext) => getActiveSchemaPack(ctx.vault),
   packs: (ctx: ServerContext) => listSchemaPacks(ctx.vault),
 });
@@ -221,6 +233,7 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       if (dryRun) return previewSchemaMutations(ctx.vault, mutations);
       try {
         return await applySchemaAdminMutations(ctx.vault, mutations, {
+          configPath: ctx.configPath ?? defaultConfigPath(),
           host: SCHEMA_MUTATION_HOST,
           actor,
           ...(reason !== undefined ? { reason } : {}),

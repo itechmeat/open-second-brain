@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,11 +44,15 @@ test("a chain of three superseding memories injects only the tip by default", ()
   writePref("b", { superseded_by: "[[pref-c]]" });
   writePref("c");
 
-  const report = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 5000,
-  });
+  const report = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 5000,
+    },
+    defaultConfigPath(),
+  );
   const ids = report.items.map((i) => i.id);
   expect(ids).toContain("pref-c");
   expect(ids).not.toContain("pref-a");
@@ -59,12 +64,16 @@ test("the explicit historical flag keeps the whole chain", () => {
   writePref("b", { superseded_by: "[[pref-c]]" });
   writePref("c");
 
-  const report = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 5000,
-    includeHistorical: true,
-  });
+  const report = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 5000,
+      includeHistorical: true,
+    },
+    defaultConfigPath(),
+  );
   const ids = report.items.map((i) => i.id).toSorted();
   expect(ids).toEqual(["pref-a", "pref-b", "pref-c"]);
 });
@@ -73,19 +82,27 @@ test("non-chain memories inject byte-identically with and without tip preference
   writePref("x");
   writePref("y");
 
-  const def = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 5000,
-  })
+  const def = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 5000,
+    },
+    defaultConfigPath(),
+  )
     .items.map((i) => i.id)
     .toSorted();
-  const hist = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 5000,
-    includeHistorical: true,
-  })
+  const hist = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 5000,
+      includeHistorical: true,
+    },
+    defaultConfigPath(),
+  )
     .items.map((i) => i.id)
     .toSorted();
   expect(def).toEqual(["pref-x", "pref-y"]);

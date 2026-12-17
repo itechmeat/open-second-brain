@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The quote check on a switched machine whose legacy `Brain/` tree is
  * still on disk: the store holds the operator's standing rules and every
@@ -60,7 +61,7 @@ test("a preference page is judged against the bullet the session received, never
       status: "unconfirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   mkdirSync(join(env.vault, "Brain", "preferences"), { recursive: true });
   writeFileSync(

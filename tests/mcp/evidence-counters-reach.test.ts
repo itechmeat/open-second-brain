@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The evidence counters of a shared preference at each reach on a
  * switched machine (task 3.18, design D15 item 4): the counters fold every
@@ -32,7 +33,7 @@ beforeEach(() => {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), authority: "agent" },
+    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
   );
   appendApplyEvidence(
     env.vault,

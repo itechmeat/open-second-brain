@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The dream owner gate (design D2): unbound, the owner's device, another
  * device on a live call and on a dry run, and a brain on the legacy tree.
@@ -60,7 +61,9 @@ describe("assertDreamOwner", () => {
     });
     let caught: unknown;
     try {
-      withDeviceId("dev-a", () => dream(null, { platformDirsEnv: processDirsEnv() }));
+      withDeviceId("dev-a", () =>
+        dream(null, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }),
+      );
     } catch (err) {
       caught = err;
     } finally {
@@ -251,7 +254,9 @@ describe("the live pass under the pass lock", () => {
     }) as typeof original);
     let caught: unknown;
     try {
-      withDeviceId("dev-a", () => dream(null, { platformDirsEnv: processDirsEnv() }));
+      withDeviceId("dev-a", () =>
+        dream(null, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }),
+      );
     } catch (err) {
       caught = err;
     } finally {
@@ -277,7 +282,9 @@ describe("the live pass under the pass lock", () => {
     });
     let caught: unknown;
     try {
-      withDeviceId("dev-a", () => dream(null, { platformDirsEnv: processDirsEnv() }));
+      withDeviceId("dev-a", () =>
+        dream(null, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }),
+      );
     } catch (err) {
       caught = err;
     } finally {

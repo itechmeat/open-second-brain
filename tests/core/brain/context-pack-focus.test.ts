@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,37 +44,53 @@ test("an active session focus promotes matching memories within their tier", () 
   writePref("unrelated", "Always write tests first", "2026-01-02T00:00:00Z");
   writePref("embeddings", "Prefer local embedding providers for recall", "2026-01-01T00:00:00Z");
 
-  const plain = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 10_000,
-  });
+  const plain = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    },
+    defaultConfigPath(),
+  );
   expect(plain.items.map((i) => i.id)).toEqual(["pref-unrelated", "pref-embeddings"]);
 
-  const focused = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 10_000,
-    // Focus must be unexpired relative to the real clock the pack uses.
-    sessionFocus: normalizeSessionFocus({ query: "embedding providers recall" }, Date.now()),
-  });
+  const focused = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      // Focus must be unexpired relative to the real clock the pack uses.
+      sessionFocus: normalizeSessionFocus({ query: "embedding providers recall" }, Date.now()),
+    },
+    defaultConfigPath(),
+  );
   expect(focused.items.map((i) => i.id)).toEqual(["pref-embeddings", "pref-unrelated"]);
 });
 
 test("a null or expired focus leaves the pack byte-identical", () => {
   writePref("a", "Alpha principle", "2026-01-02T00:00:00Z");
   writePref("b", "Beta principle", "2026-01-01T00:00:00Z");
-  const plain = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 10_000,
-  });
-  const withNull = packContext(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    maxTokens: 10_000,
-    sessionFocus: null,
-  });
+  const plain = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+    },
+    defaultConfigPath(),
+  );
+  const withNull = packContext(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      maxTokens: 10_000,
+      sessionFocus: null,
+    },
+    defaultConfigPath(),
+  );
   expect(withNull.items.map((i) => i.id)).toEqual(plain.items.map((i) => i.id));
 });
 

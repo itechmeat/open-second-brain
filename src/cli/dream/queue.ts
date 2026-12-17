@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `o2b dream queue` (change `dream-work-queue`, design D8 item 3): the
  * queue of dream work that needs a model.
@@ -97,16 +98,24 @@ function list(
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
   const configOpt = configPath !== undefined ? { configPath } : {};
-  const status = queueStatus(vault, {
-    ...configOpt,
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-  });
-  const waiting = waitingByOperation(status, {
-    ...configOpt,
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const status = queueStatus(
+    vault,
+    {
+      ...configOpt,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
+  const waiting = waitingByOperation(
+    status,
+    {
+      ...configOpt,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   if (json) {
     if (!status.available) writeJson(status);
     else

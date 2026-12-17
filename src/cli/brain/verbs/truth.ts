@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain truth <op>` (Entity Truth & Self-Improving Dream Suite):
  * operator surface over the claim ledger - `ingest` appends one claim
@@ -311,6 +312,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
             limit,
           },
           { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence },
+          defaultConfigPath(),
         );
         if (asJson) {
           okJson(body);

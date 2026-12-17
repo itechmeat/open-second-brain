@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain expire <id> --expires <date|none>` - set, change or clear a
  * memory's expiration after it was written.
@@ -94,6 +95,7 @@ export async function cmdBrainExpire(argv: string[]): Promise<number> {
 
   try {
     const res = setExpiration(context.vault, id, expires, {
+      configPath: defaultConfigPath(),
       agent: resolveBrainAgent(flags, context.config),
     });
     if (asJson) okJson(renderJson(res));

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Tests for src/core/brain/query.ts.
  *
@@ -66,7 +67,10 @@ function basePref(slug: string) {
 
 describe("queryByPreference", () => {
   test("returns the preference and its applied-evidence trail in chronological order", () => {
-    writePreference(tmp, basePref("alpha"), { platformDirsEnv: processDirsEnv() });
+    writePreference(tmp, basePref("alpha"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     // Three apply-evidence entries on different days; the function
     // sorts by timestamp ascending regardless of write order.
     appendLogEvent(tmp, {
@@ -111,7 +115,10 @@ describe("queryByPreference", () => {
   });
 
   test("retired preferences are reachable by their `pref-` id (fallback) and by `ret-` id", () => {
-    const written = writePreference(tmp, basePref("beta"), { platformDirsEnv: processDirsEnv() });
+    const written = writePreference(tmp, basePref("beta"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     appendLogEvent(tmp, {
       timestamp: "2026-05-14T10:00:00Z",
       eventType: "apply-evidence",
@@ -158,7 +165,10 @@ describe("queryByPreference", () => {
   });
 
   test("preference without any applied evidence still resolves with empty `evidence` array", () => {
-    writePreference(tmp, basePref("gamma"), { platformDirsEnv: processDirsEnv() });
+    writePreference(tmp, basePref("gamma"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const res = queryByPreference(tmp, "pref-gamma");
     expect(res.preference.id).toBe("pref-gamma");
     expect(res.evidence).toEqual([]);
@@ -203,7 +213,10 @@ describe("queryByRuleTopic", () => {
       join(dirs.processed, "sig-2026-05-14-no-internal-abbrev.md"),
     );
 
-    writePreference(tmp, basePref("no-internal-abbrev"), { platformDirsEnv: processDirsEnv() });
+    writePreference(tmp, basePref("no-internal-abbrev"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     appendLogEvent(tmp, {
       timestamp: "2026-05-14T11:00:00Z",
       eventType: "promote",
@@ -232,7 +245,10 @@ describe("queryByRuleTopic", () => {
   });
 
   test("falls back to retired preference when no active one exists for the topic", () => {
-    const written = writePreference(tmp, basePref("orphan"), { platformDirsEnv: processDirsEnv() });
+    const written = writePreference(tmp, basePref("orphan"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     moveToRetired(tmp, written.path, "rebutted", {
       now: new Date("2026-08-12T05:00:00Z"),
       retired_by: "[[Brain/log/2026-08-12]]",
@@ -251,17 +267,17 @@ describe("queryByRuleTopic", () => {
     writePreference(
       tmp,
       { ...basePref("zebra"), slug: "zebra", topic: "shared-topic" },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       tmp,
       { ...basePref("alpha"), slug: "alpha", topic: "shared-topic" },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       tmp,
       { ...basePref("middle"), slug: "middle", topic: "shared-topic" },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const r1 = queryByRuleTopic(tmp, "shared-topic");

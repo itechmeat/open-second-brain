@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Item notes (task-board WP16, tasks 16.1a and 16.1b; design D18, D19, L5;
  * spec board-vault-view "One note per item with fixed properties", "Card
@@ -335,6 +336,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
         path: "notes/OldDoc.md",
         to: "notes/NewDoc.md",
         apply: true,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );

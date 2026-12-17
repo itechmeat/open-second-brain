@@ -48,17 +48,21 @@ export interface AdvisoryDecisionOptions {
 export function advisoryDecisionConfig(
   vault: string,
   opts: AdvisoryDecisionOptions,
+  configPath: string,
 ): ResolvedDecisionModelConfig | null {
   if (opts.config !== undefined) return opts.config;
   try {
     const data = discoverConfigAt(opts.configPath).data;
-    return resolveDecisionModelConfig({
-      config: data,
-      vault,
-      protectToOwner: opts.protectToOwner,
-      platformDirsEnv: opts.platformDirsEnv,
-      ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
-    });
+    return resolveDecisionModelConfig(
+      {
+        config: data,
+        vault,
+        protectToOwner: opts.protectToOwner,
+        platformDirsEnv: opts.platformDirsEnv,
+        ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
+      },
+      configPath,
+    );
   } catch {
     return null;
   }

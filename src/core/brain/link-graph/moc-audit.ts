@@ -71,7 +71,8 @@ export interface MocAuditReport {
 }
 
 export interface AuditMocOptions {
-  /** When set, skip the `link_graph` config lookup and use this. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** When set, skip the `link_graph` config lookup and use this. */;
   readonly minOutboundLinks?: number;
   /** When set, skip the `link_graph` config lookup and use this. */
   readonly minLinkRatio?: number;
@@ -184,10 +185,10 @@ export function isHubBody(
  * back to the shipped defaults when the config cannot be read - the same
  * resolution `auditMoc` performs for its own audit.
  */
-export function resolveHubThresholds(vault: string): HubBodyThresholds {
+export function resolveHubThresholds(vault: string, configPath: string): HubBodyThresholds {
   let cfg;
   try {
-    cfg = loadBrainConfig(vault);
+    cfg = loadBrainConfig(vault, configPath);
   } catch {
     cfg = null;
   }
@@ -204,7 +205,7 @@ const READ_EVERY_PAGE = (): boolean => true;
 export function auditMoc(
   vaultOrNull: string | null,
   hubId: string,
-  opts: AuditMocOptions = {},
+  opts: AuditMocOptions,
 ): MocAuditReport {
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.mocAudit);
   const hubCanonical = normaliseWikilinkTarget(hubId);
@@ -220,7 +221,7 @@ export function auditMoc(
 
   const hubBody = stripFrontmatter(hub!.text());
 
-  const thresholds = resolveThresholds(vault, opts);
+  const thresholds = resolveThresholds(vault, opts, opts.configPath);
   const verdict = evaluateHubBody(hubBody, thresholds, { selfTarget: hubCanonical });
   if (!verdict.isHub) {
     // The count is named first, exactly as the two checks were ordered when
@@ -356,14 +357,18 @@ function uniq<T>(values: ReadonlyArray<T>): T[] {
   return out;
 }
 
-function resolveThresholds(vault: string, opts: AuditMocOptions): HubBodyThresholds {
+function resolveThresholds(
+  vault: string,
+  opts: AuditMocOptions,
+  configPath: string,
+): HubBodyThresholds {
   if (opts.minOutboundLinks !== undefined && opts.minLinkRatio !== undefined) {
     return {
       minOutbound: opts.minOutboundLinks,
       minRatio: opts.minLinkRatio,
     };
   }
-  const resolved = resolveHubThresholds(vault);
+  const resolved = resolveHubThresholds(vault, configPath);
   return {
     minOutbound: opts.minOutboundLinks ?? resolved.minOutbound,
     minRatio: opts.minLinkRatio ?? resolved.minRatio,

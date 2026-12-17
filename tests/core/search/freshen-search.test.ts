@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Freshen on read at the `search()` seam: a stale index starts one
  * background run and the answer still comes from the index as it is; a
@@ -347,23 +348,44 @@ test("an in-process note write invalidates the served behind count inside the wi
     platformDirsEnv: processDirsEnv(),
     path: "notes/memo-one.md",
     content: "# Memo one\n\nwritten after the measurement.\n",
+    configPath: defaultConfigPath(),
   });
   expect(memoOne.outcome).toBe("created");
-  await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
+  await claimNoteWriteRefresh(
+    vault,
+    restrictToOwner,
+    processDirsEnv(),
+    () => {},
+    defaultConfigPath(),
+  );
   const memoTwo = createNote(vault, {
     platformDirsEnv: processDirsEnv(),
     path: "notes/memo-two.md",
     content: "# Memo two\n\nwritten after the measurement.\n",
+    configPath: defaultConfigPath(),
   });
   expect(memoTwo.outcome).toBe("created");
-  await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
+  await claimNoteWriteRefresh(
+    vault,
+    restrictToOwner,
+    processDirsEnv(),
+    () => {},
+    defaultConfigPath(),
+  );
   const memoThree = createNote(vault, {
     platformDirsEnv: processDirsEnv(),
     path: "notes/memo-three.md",
     content: "# Memo three\n\nwritten after the measurement.\n",
+    configPath: defaultConfigPath(),
   });
   expect(memoThree.outcome).toBe("created");
-  await claimNoteWriteRefresh(vault, restrictToOwner, processDirsEnv(), () => {});
+  await claimNoteWriteRefresh(
+    vault,
+    restrictToOwner,
+    processDirsEnv(),
+    () => {},
+    defaultConfigPath(),
+  );
   // Still inside the TTL: the count is re-measured, not served. The
   // three notes ride with the write path's own audit log (createNote
   // appends Brain/log), so the exact number is whatever a live census

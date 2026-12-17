@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Freshness-trend classification (Time-Aware Recall & Activation
  * Suite, t_ee09a6ce): pure classifier over evidence-event time
@@ -181,7 +182,11 @@ describe("dream refresh stamps freshness_trend", () => {
         { platformDirsEnv: processDirsEnv() },
       );
     }
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-12T10:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-12T10:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     appendApplyEvidence(
       vault,
       {
@@ -192,7 +197,11 @@ describe("dream refresh stamps freshness_trend", () => {
       },
       { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-20T10:00:00Z") },
     );
-    dream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-21T10:00:00Z") });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-05-21T10:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
     const raw = readFileSync(preferencePath(vault, topic), "utf8");
     expect(raw).toMatch(/freshness_trend: (new|strengthening|stable|weakening|stale)/);
 
@@ -202,6 +211,7 @@ describe("dream refresh stamps freshness_trend", () => {
     const rerun = dream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-21T10:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(rerun.changed).toBe(false);
     expect(readFileSync(preferencePath(vault, topic), "utf8")).toBe(raw);

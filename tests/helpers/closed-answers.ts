@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Test helper of the closed questions on the queue (change
  * `dream-closed-questions`): the answers a model would give, written
@@ -150,5 +151,5 @@ export function dreamAnswered(
   decide: (item: TakenItem) => Record<string, unknown> | null = approveTopics,
 ): ReturnType<typeof dream> {
   answerClosedQuestions(store, decide);
-  return dream(vault, { platformDirsEnv: processDirsEnv() });
+  return dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() });
 }

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Listings, session block, compact answer, board document and trigger
  * document after a move (change pulse-notices, design D10.1 point 8 & test 3).
@@ -70,7 +71,10 @@ function withMachine<T>(m: Machine, fn: () => T): T {
 
 function write(m: Machine, caller: PulseCaller, input: PulseWriteInput) {
   return withMachine(m, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 
@@ -105,6 +109,7 @@ describe("listings, board document, notifications and trigger after a move", () 
         vault: null,
         agent: "owner",
         forgetDreamOwnerCheck: () => {},
+        configPath: defaultConfigPath(),
       }),
     );
     const snapBefore = withMachine(m, () =>
@@ -218,10 +223,16 @@ describe("listings, board document, notifications and trigger after a move", () 
 
     // 5. Compact answer of pulseRead for both projects.
     const readAlpha = withMachine(m, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: alpha }, { scope: "project" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: alpha, configPath: defaultConfigPath() },
+        { scope: "project" },
+      ),
     );
     const readBeta = withMachine(m, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: beta }, { scope: "project" }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: beta, configPath: defaultConfigPath() },
+        { scope: "project" },
+      ),
     );
     expect(readAlpha.status).toBe("ok");
     expect(readBeta.status).toBe("ok");

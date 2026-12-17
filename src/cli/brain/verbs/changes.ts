@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain changes [--since <watermark>]` - the brain store change probe.
  *
@@ -42,15 +43,18 @@ export async function cmdBrainChanges(argv: string[]): Promise<number> {
 
   let view: BrainChangesView;
   try {
-    view = await buildBrainChanges({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      vault,
-      reach: TRANSPORT_REACH.local,
-      configPath: config,
-      ...(since !== undefined ? { since } : {}),
-      limit,
-    });
+    view = await buildBrainChanges(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault,
+        reach: TRANSPORT_REACH.local,
+        configPath: config,
+        ...(since !== undefined ? { since } : {}),
+        limit,
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return failWith("read the brain store changes", exc);
   }

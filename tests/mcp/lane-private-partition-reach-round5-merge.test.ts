@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A preference merge the entity guard refuses on a store without a
  * private entry (fifth closure round, finding 11).
@@ -38,7 +39,7 @@ function pref(e: LaneEnv, slug: string, principle: string): void {
       confirmed_at: "2026-11-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -49,6 +50,7 @@ function attempt(e: LaneEnv, remote: boolean): unknown {
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       });
       return null;
     } catch (err) {

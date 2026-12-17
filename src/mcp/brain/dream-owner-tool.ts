@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_dream_owner` (change `agent-neutral-dream`, design D4): the MCP
  * twin of `o2b dream owner`. One tool, three operations:
@@ -67,7 +68,7 @@ async function toolBrainDreamOwner(
   const configOpt = ctx.configPath ? { configPath: ctx.configPath } : {};
 
   if (operation === "status") {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: local });
+    const status = dreamOwnerStatus(vault, { ...configOpt, look: local }, defaultConfigPath());
     return {
       operation,
       enforced: status.enforced,
@@ -85,28 +86,40 @@ async function toolBrainDreamOwner(
       queue: ((queue) =>
         queueSummaryJson(
           queue,
-          waitingByOperation(queue, {
-            ...configOpt,
-            protectToOwner: ctx.protectToOwner,
-            platformDirsEnv: processDirsEnv(),
-          }),
+          waitingByOperation(
+            queue,
+            {
+              ...configOpt,
+              protectToOwner: ctx.protectToOwner,
+              platformDirsEnv: processDirsEnv(),
+            },
+            defaultConfigPath(),
+          ),
         ))(
-        queueStatus(vault, {
-          ...configOpt,
-          withholdPrivate: !local,
-          protectToOwner: ctx.protectToOwner,
-          platformDirsEnv: processDirsEnv(),
-        }),
-      ),
-      replay: replayStatusJson(
-        replayStatus(vault, {
-          ...configOpt,
-          queue: queueStatus(vault, {
+        queueStatus(
+          vault,
+          {
             ...configOpt,
             withholdPrivate: !local,
             protectToOwner: ctx.protectToOwner,
             platformDirsEnv: processDirsEnv(),
-          }),
+          },
+          defaultConfigPath(),
+        ),
+      ),
+      replay: replayStatusJson(
+        replayStatus(vault, {
+          ...configOpt,
+          queue: queueStatus(
+            vault,
+            {
+              ...configOpt,
+              withholdPrivate: !local,
+              protectToOwner: ctx.protectToOwner,
+              platformDirsEnv: processDirsEnv(),
+            },
+            defaultConfigPath(),
+          ),
         }),
       ),
       agent: dreamAgentStatus(ctx.configPath ?? undefined),
@@ -115,7 +128,7 @@ async function toolBrainDreamOwner(
 
   const opened = openDreamOwnerStore(vault, ctx.configPath ?? undefined);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: false });
+    const status = dreamOwnerStatus(vault, { ...configOpt, look: false }, defaultConfigPath());
     throw new MCPError(
       INVALID_PARAMS,
       `brain_dream_owner: ${describeDreamOwnerStatus(status)[0]!}`,

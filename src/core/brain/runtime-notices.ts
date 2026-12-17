@@ -112,12 +112,20 @@ export interface RuntimeNoticeOptions {
  * inject path. Returns an empty list when everything is nominal or when the
  * channel is opted out via `OPEN_SECOND_BRAIN_RUNTIME_NOTICES`.
  */
-export function collectRuntimeNotices(vault: string, opts: RuntimeNoticeOptions): RuntimeNotice[] {
+export function collectRuntimeNotices(
+  vault: string,
+  opts: RuntimeNoticeOptions,
+  configPath: string,
+): RuntimeNotice[] {
   // The notices never query a process identity (see `withGateJudge`).
-  return withGateJudge("cheap", () => collectRuntimeNoticesJudged(vault, opts));
+  return withGateJudge("cheap", () => collectRuntimeNoticesJudged(vault, opts, configPath));
 }
 
-function collectRuntimeNoticesJudged(vault: string, opts: RuntimeNoticeOptions): RuntimeNotice[] {
+function collectRuntimeNoticesJudged(
+  vault: string,
+  opts: RuntimeNoticeOptions,
+  configPath: string,
+): RuntimeNotice[] {
   const env = opts.env ?? process.env;
   const optOut = env["OPEN_SECOND_BRAIN_RUNTIME_NOTICES"]?.trim().toLowerCase();
   if (optOut === "false" || optOut === "0") return [];
@@ -202,7 +210,7 @@ function collectRuntimeNoticesJudged(vault: string, opts: RuntimeNoticeOptions):
   // report quotes is what the operator acts on; `o2b brain doctor` would
   // only re-report the same line, which is a round-trip, not an exit.
   try {
-    const report = brainConfigUnreadableReport(vault);
+    const report = brainConfigUnreadableReport(vault, configPath);
     if (report !== null) {
       notices.push(notice("brain_config_unreadable", "warning", report));
     }
@@ -267,7 +275,7 @@ function collectRuntimeNoticesJudged(vault: string, opts: RuntimeNoticeOptions):
   try {
     const config = resolveSearchConfig({
       vault,
-      configPath: opts.configPath,
+      configPath,
       protectToOwner: opts.protectToOwner,
       platformDirsEnv: opts.platformDirsEnv,
     });

@@ -197,8 +197,9 @@ export function ratchetSearchConfig(
   dbPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): ResolvedSearchConfig {
-  const base = resolveSearchConfig({ vault, protectToOwner, platformDirsEnv });
+  const base = resolveSearchConfig({ vault, configPath, protectToOwner, platformDirsEnv });
   return Object.freeze({
     ...base,
     dbPath,
@@ -277,6 +278,7 @@ export async function measureVault(
   vaultDir: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): Promise<LinkRatchetMeasurement> {
   try {
     if (!statSync(vaultDir).isDirectory()) {
@@ -295,6 +297,7 @@ export async function measureVault(
       join(work, "index.sqlite"),
       protectToOwner,
       platformDirsEnv,
+      configPath,
     );
     const stats = await indexVault(config, { force: true });
     if (stats.unchanged !== 0 || stats.deleted !== 0) {

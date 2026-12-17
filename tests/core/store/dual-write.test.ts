@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dual writes (task 1.11): with the flag on, the legacy writers also append
  * the equivalent store record; with it off the store is never touched; a
@@ -141,7 +142,7 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): stri
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   ).path;
 }
 
@@ -279,7 +280,7 @@ describe("flag on: each legacy write lands in both places with matching content"
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "model" },
+      { platformDirsEnv: processDirsEnv(), authority: "model", configPath: defaultConfigPath() },
     );
     const byId = new Map(
       storeRecords()

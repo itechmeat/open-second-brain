@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain pulse adopt` (change pulse-project-names, design D10; spec
  * `pulse-board` "The owner binds a 2.2.0 key with adopt", "Adopt refuses
@@ -114,7 +115,10 @@ const owner: PulseCaller = { project: null, session: null, authority: "human" };
 
 function write(caller: PulseCaller, input: PulseWriteInput) {
   return onMachine(() =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The later machine's migration reads the store a fixed number of times,
  * whatever the number of legacy items (change migration-sync-conflict-

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The answer-time quote check on a vault switched to the store, with its
  * legacy `Brain/` tree removed, through the real entry points: the
@@ -120,7 +121,7 @@ test("set on a switched vault, the quote check finds the session start's notes a
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 
   // One after another: each write reads the settings the one before wrote.

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The two shipped dream capabilities reach an operator (no-dead-ends,
  * phase 3, item 1).
@@ -415,7 +416,7 @@ describe("the salience gate on the human stream", () => {
         evidenced_by: [],
         last_evidence_at: "2026-05-29T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     atomicWriteFileSync(
       brainConfigPath(),

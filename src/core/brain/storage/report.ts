@@ -95,7 +95,10 @@ export interface BuildStorageReportOptions {
  * forecast against, and answering as an unbounded empty vault would be
  * the misleading default this subsystem refuses to invent.
  */
-export function buildStorageReport(opts: BuildStorageReportOptions): StorageReportView {
+export function buildStorageReport(
+  opts: BuildStorageReportOptions,
+  configPath: string,
+): StorageReportView {
   if (opts.reach !== TRANSPORT_REACH.local) {
     return {
       measured: false,
@@ -103,7 +106,7 @@ export function buildStorageReport(opts: BuildStorageReportOptions): StorageRepo
       detail: "storage usage is measured over the whole vault and is reported at local reach only",
     };
   }
-  const storage = resolveStorage(loadBrainConfigDetailed(opts.vault).config);
+  const storage = resolveStorage(loadBrainConfigDetailed(opts.vault, configPath).config);
   // One census, three uses: the reading, the forecast's fresh truth,
   // and the sample. Fail-soft by the sampler's contract - an append
   // failure is carried on the report, not swallowed.

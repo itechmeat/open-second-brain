@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain benchmark run --dataset <path>` (t_e2215d49): score the
  * vault's live hybrid recall against a fixed query/expected-result
@@ -62,7 +63,7 @@ export async function cmdBrainBenchmark(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     });
     const now = new Date();
     const report = await runRecallBenchmark(searchConfig, dataset, {

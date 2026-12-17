@@ -860,7 +860,8 @@ export function resolveCredentialContext(opts: {
 export function resolveSearchConfig(opts: {
   /** The vault, or `null` with no vault: the index then holds the brain store only (D14). */
   vault: string | null;
-  configPath?: string;
+  /** The machine config path host or entry code resolved. */
+  configPath: string;
   overrides?: SearchConfigOverrides;
   /**
    * Owner protection for the custody reads credential resolution makes,
@@ -882,7 +883,7 @@ export function resolveSearchConfig(opts: {
   const storeProbe = resolveIndexedStoreProbe({
     vault: opts.vault,
     config,
-    configPath: opts.configPath ?? null,
+    configPath: opts.configPath,
   });
   const brainStore = storeProbe.kind === "store" ? storeProbe.store : null;
   // An `unknown` probe keeps the store index this machine last wrote.
@@ -933,7 +934,7 @@ export function resolveSearchConfig(opts: {
   // v0.10.9: single source of truth lives in Brain/_brain.yaml under
   // `vault.ignore_paths`. The legacy `search_ignore_paths` config key
   // and `OPEN_SECOND_BRAIN_SEARCH_IGNORE` env variable were removed.
-  const scope = resolveVaultScope(opts.vault);
+  const scope = resolveVaultScope(opts.vault, opts.configPath);
   const scopeRules = scope.rules;
 
   const semanticEnabled = parseBool(
@@ -1231,13 +1232,16 @@ export function resolveSearchConfig(opts: {
   // byte-identical to rerank off (no request, no record, no warning).
   const rerankDecisionModel =
     rerankKind === "decision-model"
-      ? resolveDecisionModelConfig({
-          env,
-          config,
-          vault: opts.vault,
-          protectToOwner: opts.protectToOwner,
-          platformDirsEnv: opts.platformDirsEnv,
-        })
+      ? resolveDecisionModelConfig(
+          {
+            env,
+            config,
+            vault: opts.vault,
+            protectToOwner: opts.protectToOwner,
+            platformDirsEnv: opts.platformDirsEnv,
+          },
+          opts.configPath,
+        )
       : null;
   const rerankEffectiveEnabled =
     rerankDecisionModel === null
@@ -1596,7 +1600,7 @@ export function resolveSearchConfig(opts: {
       false,
       "search_freshen_embeddings",
     ),
-    configPath: opts.configPath ?? null,
+    configPath: opts.configPath,
   });
 
   const base: ResolvedSearchConfig = Object.freeze({
@@ -1606,7 +1610,7 @@ export function resolveSearchConfig(opts: {
     dbPath,
     brainStore,
     ...(storeProbe.kind === "unknown" ? { brainStoreUnknown: true } : {}),
-    configPath: opts.configPath ?? null,
+    configPath: opts.configPath,
     scopeRules,
     chunkSize,
     chunkOverlap,

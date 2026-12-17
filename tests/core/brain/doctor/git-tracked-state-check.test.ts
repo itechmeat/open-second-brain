@@ -88,14 +88,18 @@ function withStore(): void {
 }
 
 function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
-  const report = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-  });
+  const report = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    },
+    defaultConfigPath(),
+  );
   return (severity === "error" ? report.errors : report.warnings).filter(
     (i) => i.code === GIT_TRACKED_DERIVED_STATE_CODE,
   );
@@ -280,14 +284,18 @@ describe("the git tracked-state doctor check", () => {
     withStore();
     gitRepoWithCommit();
     const storeBefore = readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8");
-    runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(readFileSync(join(vault, ".open-second-brain", "brain.sqlite"), "utf8")).toBe(
       storeBefore,
     );

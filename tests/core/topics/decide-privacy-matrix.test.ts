@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The partition rule of every record a dream-time use writes (design
  * D20, "Partition of a written record"), as one table: for each record
@@ -561,14 +562,18 @@ describe("the partition of every record a dream-time use writes", () => {
             until: Number.POSITIVE_INFINITY,
             clock: still,
           });
-          await runDecisionExecutor(queue, {
-            platformDirsEnv: processDirsEnv(),
-            protectToOwner: restrictToOwner,
-            until: Number.POSITIVE_INFINITY,
-            clock: still,
-            provider: fake,
-            env: envFor(kind, share),
-          });
+          await runDecisionExecutor(
+            queue,
+            {
+              platformDirsEnv: processDirsEnv(),
+              protectToOwner: restrictToOwner,
+              until: Number.POSITIVE_INFINITY,
+              clock: still,
+              provider: fake,
+              env: envFor(kind, share),
+            },
+            defaultConfigPath(),
+          );
           runTopicPlanning(a, { agent: "dream", now: tick });
           // An approved group waits for its wording: the launched agent
           // words it (change `dream-launched-agent`) and the next pass creates it.

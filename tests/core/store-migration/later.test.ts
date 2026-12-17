@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The later-machine path and the transition (task 2.4): two and three
  * devices, each with its own copy of the vault and of the store, synced
@@ -333,6 +334,7 @@ describe("a transition import", () => {
     const outcome = migrateStore(a.vault, {
       ...FAST,
       hooks: { afterItemAppended: grow },
+      configPath: defaultConfigPath(),
     });
     expect(outcome.mode).toBe("transition");
     if (outcome.mode !== "transition") throw new Error("unreachable");

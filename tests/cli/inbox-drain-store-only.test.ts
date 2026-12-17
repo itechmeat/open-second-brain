@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain inbox-drain` hands the drain the stager of the idea hubs, the
  * obligation register and the storage wall's admission of an ingest. On a
@@ -41,7 +42,7 @@ function switchedVault(brainYaml?: string): MigrationBench {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "_brain.yaml"), brainYaml, "utf8");
   }
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
   return made;

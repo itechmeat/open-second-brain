@@ -69,36 +69,44 @@ const URL_FACT: ExtractedFact = { family: "url", text: "https://techmeat.dev", l
 
 describe("routeExtractedFacts staging decision", () => {
   test("write_approval disabled writes to inbox (no pending dir touched)", () => {
-    const res = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [URL_FACT],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "s#1",
-      dedup: new Map<string, DedupIndexEntry>(),
-      writeApprovalEnabled: false,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const res = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [URL_FACT],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "s#1",
+        dedup: new Map<string, DedupIndexEntry>(),
+        writeApprovalEnabled: false,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(res.created).toBe(1);
     expect(names(brainDirs(vault).inbox).length).toBe(1);
     expect(names(brainDirs(vault).pending).length).toBe(0);
   });
 
   test("write_approval enabled stages to pending, inbox stays empty", () => {
-    const res = routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [URL_FACT],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "s#1",
-      dedup: new Map<string, DedupIndexEntry>(),
-      writeApprovalEnabled: true,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const res = routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [URL_FACT],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "s#1",
+        dedup: new Map<string, DedupIndexEntry>(),
+        writeApprovalEnabled: true,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(res.created).toBe(1);
     expect(names(brainDirs(vault).pending).length).toBe(1);
     expect(names(brainDirs(vault).inbox).length).toBe(0);
@@ -108,30 +116,38 @@ describe("routeExtractedFacts staging decision", () => {
     // Same input routed to two fresh vaults: one to inbox (disabled), one to
     // pending (enabled). The documents must be identical byte-for-byte.
     const inboxVault = makeVault();
-    routeExtractedFacts(inboxVault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [URL_FACT],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "s#1",
-      dedup: new Map(),
-      writeApprovalEnabled: false,
-      platformDirsEnv: processDirsEnv(),
-    });
-    routeExtractedFacts(vault, {
-      host: FACT_ROUTE_HOST,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      facts: [URL_FACT],
-      agent: "claude-dev-agent",
-      now: NOW,
-      sessionRef: "s#1",
-      dedup: new Map(),
-      writeApprovalEnabled: true,
-      platformDirsEnv: processDirsEnv(),
-    });
+    routeExtractedFacts(
+      inboxVault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [URL_FACT],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "s#1",
+        dedup: new Map(),
+        writeApprovalEnabled: false,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
+    routeExtractedFacts(
+      vault,
+      {
+        host: FACT_ROUTE_HOST,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        facts: [URL_FACT],
+        agent: "claude-dev-agent",
+        now: NOW,
+        sessionRef: "s#1",
+        dedup: new Map(),
+        writeApprovalEnabled: true,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     const inboxName = names(brainDirs(inboxVault).inbox)[0]!;
     const pendingName = names(brainDirs(vault).pending)[0]!;
     expect(pendingName).toBe(inboxName);
@@ -149,22 +165,30 @@ describe("routeExtractedFacts staging decision", () => {
       dedup: new Map<string, DedupIndexEntry>(),
     };
     expect(() =>
-      routeExtractedFacts(vault, {
-        host: FACT_ROUTE_HOST,
-        ...base,
-        configPath: "",
-        env: process.env,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      routeExtractedFacts(
+        vault,
+        {
+          host: FACT_ROUTE_HOST,
+          ...base,
+          configPath: "",
+          env: process.env,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(TypeError);
     expect(() =>
-      routeExtractedFacts(vault, {
-        host: FACT_ROUTE_HOST,
-        ...base,
-        configPath: defaultConfigPath(),
-        env: undefined as unknown as Readonly<Record<string, string | undefined>>,
-        platformDirsEnv: processDirsEnv(),
-      }),
+      routeExtractedFacts(
+        vault,
+        {
+          host: FACT_ROUTE_HOST,
+          ...base,
+          configPath: defaultConfigPath(),
+          env: undefined as unknown as Readonly<Record<string, string | undefined>>,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(TypeError);
     expect(names(brainDirs(vault).inbox)).toEqual([]);
     expect(names(brainDirs(vault).pending)).toEqual([]);

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The note-write tools leave the human view folder alone when it sits in
  * the vault, as they leave `Brain/` alone: a view page an agent rewrote
@@ -55,6 +56,7 @@ describe("a view folder inside the vault", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Views/brain/about-me.md",
         content: "- forged rule\n",
+        configPath: defaultConfigPath(),
       }),
     );
     expect(err.code).toBe("excluded");
@@ -64,12 +66,17 @@ describe("a view folder inside the vault", () => {
         createNote(vault, {
           platformDirsEnv: processDirsEnv(),
           path: "Views/brain/history/2026-W01.md",
+          configPath: defaultConfigPath(),
         }),
       ).code,
     ).toBe("excluded");
     expect(
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "Views/other.md", content: "x" })
-        .created,
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Views/other.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      }).created,
     ).toBe(true);
   });
 
@@ -85,6 +92,7 @@ describe("a view folder inside the vault", () => {
           path,
           to: "Moved",
           apply: true,
+          configPath: defaultConfigPath(),
         }),
       ).rejects.toThrow(/human view folder/);
     }
@@ -102,6 +110,7 @@ describe("a view folder inside the vault", () => {
         path: "Projects/A",
         to: "Views/brain",
         apply: true,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/human view folder/);
     await folderLifecycle(vault, {
@@ -113,6 +122,7 @@ describe("a view folder inside the vault", () => {
       path: "Projects/A",
       to: "Views",
       apply: true,
+      configPath: defaultConfigPath(),
     });
     expect(existsSync(join(vault, "Views", "A", "a.md"))).toBe(true);
   });
@@ -129,6 +139,7 @@ describe("a view folder inside the vault", () => {
           platformDirsEnv: processDirsEnv(),
           path: "Later/view/about-me.md",
           content: "- forged rule\n",
+          configPath: defaultConfigPath(),
         }),
       );
       expect(err.message).toContain("human view folder");
@@ -139,14 +150,23 @@ describe("a view folder inside the vault", () => {
     process.env[VIEW_TARGET_ENV] = vault;
     for (const path of ["pulse.md", "pulse (1).md"]) {
       const err = refusal(() =>
-        createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "- forged item\n" }),
+        createNote(vault, {
+          platformDirsEnv: processDirsEnv(),
+          path,
+          content: "- forged item\n",
+          configPath: defaultConfigPath(),
+        }),
       );
       expect(`${path}: ${err.code}`).toBe(`${path}: excluded`);
       expect(err.message).toContain("human view folder");
     }
     expect(
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "notes/pulse.md", content: "x" })
-        .created,
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "notes/pulse.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      }).created,
     ).toBe(true);
     expect(isInViewFolder("", "pulse.md")).toBe(true);
     expect(isInViewFolder("", "notes/pulse.md")).toBe(false);
@@ -159,6 +179,7 @@ describe("a view folder inside the vault", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Views/brain/decisions.md",
         content: "x",
+        configPath: defaultConfigPath(),
       }).created,
     ).toBe(true);
   });

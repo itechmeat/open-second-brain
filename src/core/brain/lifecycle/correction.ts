@@ -155,7 +155,7 @@ export interface CorrectInput {
   readonly agent?: string;
   /** Wall clock for the correction instant. Defaults to `new Date()`. */
   readonly now?: Date;
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The vault-relative paths the caller may read. A target it may not
    * read is refused as a missing one, before anything is written, and
@@ -397,6 +397,7 @@ export function correct(input: CorrectInput): CorrectResult {
   // through reach again below, as a second gate on the response shape.
   const mentionScan = input.host.retargetWikilinks(
     input.vault,
+    input.configPath,
     [{ from: targetId, ...(successorId !== undefined ? { to: successorId } : {}) }],
     {
       apply: false,
@@ -573,7 +574,7 @@ export function correct(input: CorrectInput): CorrectResult {
         rationale: reason,
         evidenceTriggers: [trigger],
         ts: correctionTs,
-        ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
+        configPath: input.configPath,
       });
       appended = res.appended;
     } catch {
@@ -639,7 +640,7 @@ export function correct(input: CorrectInput): CorrectResult {
         }).trim(),
         evidenceTriggers: [trigger],
         ts: correctionTs,
-        ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
+        configPath: input.configPath,
       });
       receiptAppended = pre.appended;
     } catch {
@@ -654,7 +655,7 @@ export function correct(input: CorrectInput): CorrectResult {
       reason,
       ...(successorId !== undefined ? { supersededBy: successorId } : {}),
       ...(input.agent !== undefined ? { agent: input.agent } : {}),
-      ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
+      configPath: input.configPath,
       ...(input.readable !== undefined ? { readable: input.readable } : {}),
     });
     retirements.push(
@@ -739,6 +740,7 @@ export function correct(input: CorrectInput): CorrectResult {
   // applied pass may not write into files its caller cannot read.
   const appliedRetarget = input.host.retargetWikilinks(
     input.vault,
+    input.configPath,
     [{ from: targetId, ...(successorId !== undefined ? { to: successorId } : {}) }],
     {
       neverRewrite: [BRAIN_LOG_REL, BRAIN_DECISIONS_REL],

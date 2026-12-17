@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Child process for the crash tests: runs the migration or the rollback of
  * `vault` and kills ITSELF with SIGKILL at a fixed point, the way a power
@@ -25,7 +26,12 @@ const kill = (n: number): void => {
 if (mode === "migrate") {
   // A batch of four, so the kill lands with part of the small vault imported,
   // in the window a real batch has: its records written, its journal rows not.
-  runMigration(vault, { settleMs: 0, importBatchItems: 4, hooks: { afterItemAppended: kill } });
+  runMigration(vault, {
+    settleMs: 0,
+    importBatchItems: 4,
+    hooks: { afterItemAppended: kill },
+    configPath: defaultConfigPath(),
+  });
 } else if (mode === "migrate-spilled") {
   // As `migrate`, with every per-item map of the run on disk.
   runMigration(vault, {
@@ -33,11 +39,16 @@ if (mode === "migrate") {
     importBatchItems: 4,
     spillAt: 2,
     hooks: { afterItemAppended: kill },
+    configPath: defaultConfigPath(),
   });
 } else if (mode === "migrate-shard") {
   let shards = 0;
   const atShard = (): void => kill(++shards);
-  runMigration(vault, { settleMs: 0, hooks: { afterShardAppended: atShard } });
+  runMigration(vault, {
+    settleMs: 0,
+    hooks: { afterShardAppended: atShard },
+    configPath: defaultConfigPath(),
+  });
 } else if (mode === "rollback") {
   rollback(vault, { hooks: { afterReplayed: kill } });
 } else {

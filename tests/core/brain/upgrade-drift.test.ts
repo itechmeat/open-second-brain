@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Compare-before-write upgrades: `applyUpgrade` writes the plan it was
  * handed, and a managed file that changed on disk after that plan was read
@@ -101,12 +102,14 @@ function twoRowPlan(): { plan: UpgradePlan; without: string } {
 function applyWithEditDuringSnapshot(plan: UpgradePlan, edit: () => void): BrainUpgradeError {
   const realCreate = snapshotModule.createSnapshot;
   const spy = spyOn(snapshotModule, "createSnapshot").mockImplementationOnce((v, id, opts) => {
-    const snap = realCreate(v, id, opts);
+    const snap = realCreate(v, id, opts, defaultConfigPath());
     edit();
     return snap;
   });
   try {
-    const err = upgradeError(() => applyUpgrade(vault, { plan, agent: "test-agent" }));
+    const err = upgradeError(() =>
+      applyUpgrade(vault, { plan, agent: "test-agent", configPath: defaultConfigPath() }),
+    );
     expect(spy).toHaveBeenCalledTimes(1);
     return err;
   } finally {
@@ -154,7 +157,11 @@ describe("applyUpgrade applies the plan it is handed", () => {
         f.path === "Brain/_BRAIN.md" ? Object.freeze({ ...f, after: "the shown body\n" }) : f,
       ),
     );
-    const res = applyUpgrade(vault, { plan: shown, agent: "test-agent" });
+    const res = applyUpgrade(vault, {
+      plan: shown,
+      agent: "test-agent",
+      configPath: defaultConfigPath(),
+    });
     expect(res.files_updated).toEqual(["Brain/_BRAIN.md"]);
     expect(readFileSync(brainManualPath(vault), "utf8")).toBe("the shown body\n");
   });
@@ -166,13 +173,17 @@ describe("applyUpgrade applies the plan it is handed", () => {
       plan: planUpgrade(vault),
       agent: "test-agent",
       now: new Date("2026-10-06T10:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(res.run_id.startsWith("upgrade-")).toBe(true);
     expect(snapshotCount()).toBe(before + 1);
     const log = readFileSync(join(vault, "Brain", "log", "2026-10-06.md"), "utf8");
     expect(log).toContain(res.run_id);
     expect(planUpgrade(vault).pending).toBe(0);
-    expect(applyUpgrade(vault, { plan: planUpgrade(vault) }).files_updated).toEqual([]);
+    expect(
+      applyUpgrade(vault, { plan: planUpgrade(vault), configPath: defaultConfigPath() })
+        .files_updated,
+    ).toEqual([]);
   });
 });
 
@@ -183,7 +194,7 @@ describe("a managed file holding invalid UTF-8", () => {
     writeFileSync(brainManualPath(vault), stale);
     const plan = planUpgrade(vault);
 
-    const res = applyUpgrade(vault, { plan, agent: "test-agent" });
+    const res = applyUpgrade(vault, { plan, agent: "test-agent", configPath: defaultConfigPath() });
 
     expect(res.files_updated).toEqual(["Brain/_BRAIN.md"]);
     expect(planUpgrade(vault).pending).toBe(0);
@@ -195,7 +206,7 @@ describe("a managed file holding invalid UTF-8", () => {
     const edited = Buffer.from([...Buffer.from("edited "), 0xff, 0x0a]);
     writeFileSync(brainManualPath(vault), edited);
 
-    const err = upgradeError(() => applyUpgrade(vault, { plan }));
+    const err = upgradeError(() => applyUpgrade(vault, { plan, configPath: defaultConfigPath() }));
 
     expect(err.drifted).toEqual(["Brain/_BRAIN.md"]);
     expect(readFileSync(brainManualPath(vault))).toEqual(edited);
@@ -221,7 +232,9 @@ describe("a caller-supplied plan that does not verify (t_18fda844)", () => {
     writeFileSync(brainManualPath(vault), "hand edit after the plan\n");
     const before = snapshotCount();
 
-    const err = upgradeError(() => applyUpgrade(vault, { plan: tampered, agent: "test-agent" }));
+    const err = upgradeError(() =>
+      applyUpgrade(vault, { plan: tampered, agent: "test-agent", configPath: defaultConfigPath() }),
+    );
 
     expect(err.runId).toBeNull();
     expect(err.drifted).toEqual([]);
@@ -239,7 +252,11 @@ describe("a caller-supplied plan that does not verify (t_18fda844)", () => {
     const before = snapshotCount();
 
     const err = upgradeError(() =>
-      applyUpgrade(vault, { plan: unsealed as UpgradePlan, agent: "test-agent" }),
+      applyUpgrade(vault, {
+        plan: unsealed as UpgradePlan,
+        agent: "test-agent",
+        configPath: defaultConfigPath(),
+      }),
     );
 
     expect(err.runId).toBeNull();
@@ -256,7 +273,9 @@ describe("drift found before the snapshot", () => {
     writeFileSync(brainManualPath(vault), "hand edit after the plan\n");
     const before = snapshotCount();
 
-    const err = upgradeError(() => applyUpgrade(vault, { plan, agent: "test-agent" }));
+    const err = upgradeError(() =>
+      applyUpgrade(vault, { plan, agent: "test-agent", configPath: defaultConfigPath() }),
+    );
 
     expect(err.runId).toBeNull();
     expect(err.drifted).toEqual(["Brain/_BRAIN.md"]);
@@ -271,7 +290,7 @@ describe("drift found before the snapshot", () => {
     const plan = planUpgrade(vault);
     writeFileSync(brainManualPath(vault), "");
 
-    const err = upgradeError(() => applyUpgrade(vault, { plan }));
+    const err = upgradeError(() => applyUpgrade(vault, { plan, configPath: defaultConfigPath() }));
 
     expect(err.drifted).toEqual(["Brain/_BRAIN.md"]);
     expect(readFileSync(brainManualPath(vault), "utf8")).toBe("");
@@ -282,7 +301,7 @@ describe("drift found before the snapshot", () => {
     const plan = planUpgrade(vault);
     rmSync(brainManualPath(vault), { force: true });
 
-    const err = upgradeError(() => applyUpgrade(vault, { plan }));
+    const err = upgradeError(() => applyUpgrade(vault, { plan, configPath: defaultConfigPath() }));
 
     expect(err.drifted).toEqual(["Brain/_BRAIN.md"]);
     expect(existsSync(brainManualPath(vault))).toBe(false);
@@ -293,7 +312,7 @@ describe("drift found before the snapshot", () => {
     writeFileSync(brainManualPath(vault), "edited manual\n");
     writeFileSync(brainConfigPath(vault), `${without}# a comment\n`);
 
-    const err = upgradeError(() => applyUpgrade(vault, { plan }));
+    const err = upgradeError(() => applyUpgrade(vault, { plan, configPath: defaultConfigPath() }));
 
     expect(err.drifted.toSorted()).toEqual(["Brain/_BRAIN.md", "Brain/_brain.yaml"]);
     expect(readFileSync(brainConfigPath(vault), "utf8")).toBe(`${without}# a comment\n`);

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Derived pages inherit an informal privacy marker's reservation
  * (write-honesty review, fold regression).
@@ -68,7 +69,12 @@ function stampMarker(path: string, line: string): void {
 
 /** The visibility tokens of the one drafted preference, after a real pass. */
 function draftedVisibility(vault: string): ReadonlyArray<string> {
-  const report = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, agentName: AGENT });
+  const report = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    agentName: AGENT,
+    configPath: defaultConfigPath(),
+  });
   expect(report.new_unconfirmed).toHaveLength(1);
   const path = preferencePath(vault, report.new_unconfirmed[0]!.slice("pref-".length));
   expect(readFileSync(path, "utf8")).toContain(PRINCIPLE);
@@ -132,7 +138,7 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
         last_evidence_at: "2026-06-01T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     // No evidence resolves the active sign, so a unanimous batch reads as
     // a rebuttal and drafts a `-rebut` preference from the signals.
@@ -172,7 +178,7 @@ describe("the cross-topic planner folds a marker into the rule it promotes", () 
           last_evidence_at: "2026-06-01T00:00:00Z",
           confidence: "medium",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
       if (marked) stampMarker(path, "access: private");
     }

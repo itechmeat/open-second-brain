@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * C6 (t_edde2198): delete and search by exact source file.
  *
@@ -146,7 +147,7 @@ function seedContaminatedVault(): { signalId: string } {
       status: "confirmed",
       evidenced_by: [`[[${sig.id}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 
   // A shared daily log that merely MENTIONS the source. Deleting the whole

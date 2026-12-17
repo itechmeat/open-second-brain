@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Reconcile-phase domain classification in the dream pass (Brain
  * lifecycle suite, Feature 3). The flat contradiction-topic list gains
@@ -73,7 +74,11 @@ describe("dream reconcile phase", () => {
     sig({ topic: "topic-b", slug: "b1", signal: "positive", date: "2026-05-25" });
     sig({ topic: "topic-b", slug: "b2", signal: "negative", date: "2026-05-25" });
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.changed).toBe(true);
     const q = summary.open_questions.find((x) => x.topic === "topic-b");
     expect(q).toBeDefined();
@@ -98,7 +103,11 @@ describe("dream reconcile phase", () => {
     sig({ topic: "topic-c", slug: "c1", signal: "positive", date: "2026-05-16" });
     sig({ topic: "topic-c", slug: "c2", signal: "negative", date: "2026-05-27" });
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
     const open = summary.open_questions.find((x) => x.topic === "topic-c");
     expect(open).toBeUndefined(); // auto-resolved, not an open question
   });
@@ -107,7 +116,11 @@ describe("dream reconcile phase", () => {
     sig({ topic: "topic-b", slug: "b1", signal: "positive", date: "2026-05-25" });
     sig({ topic: "topic-b", slug: "b2", signal: "negative", date: "2026-05-26" });
 
-    const summary = dream(vault, { platformDirsEnv: processDirsEnv(), now });
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.changed).toBe(false);
     expect(summary.open_questions.some((x) => x.topic === "topic-b")).toBe(true);
     // No reconcile event persisted on a no-op run (byte-identical hold).

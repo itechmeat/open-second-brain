@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * `--delete-linked`: a note delete that may also remove the files whose
  * whole reason to exist was that note (unit 3a / t_5e338af1).
@@ -137,7 +138,7 @@ function seed(): { solelyDerived: string; shared: string } {
       status: "confirmed",
       evidenced_by: [`[[${solely.id}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   return { solelyDerived: solely.path, shared: shared.path };
 }
@@ -165,6 +166,7 @@ describe("the flag is opt-in", () => {
         apply: true,
         confirm: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -187,6 +189,7 @@ describe("the flag is opt-in", () => {
           to: "Imports/Renamed.md",
           deleteLinked: true,
           apply: true,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -209,6 +212,7 @@ describe("the dry run", () => {
         path: TARGET,
         deleteLinked: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -248,6 +252,7 @@ describe("the dry run", () => {
         path: TARGET,
         deleteLinked: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -295,6 +300,7 @@ describe("a prose mention is not a derivation", () => {
         path: TARGET,
         deleteLinked: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -318,6 +324,7 @@ describe("a prose mention is not a derivation", () => {
         apply: true,
         confirm: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -343,6 +350,7 @@ describe("confirm", () => {
         path: TARGET,
         deleteLinked: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -361,6 +369,7 @@ describe("confirm", () => {
         apply: true,
         confirm: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -389,6 +398,7 @@ describe("confirm", () => {
         apply: true,
         confirm: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -418,6 +428,7 @@ describe("the count guard", () => {
           confirm: true,
           expect: 1,
           now: NOW,
+          configPath: defaultConfigPath(),
         },
         NOTE_LIFECYCLE_EFFECTS,
       ),
@@ -436,6 +447,7 @@ describe("the count guard", () => {
         path: TARGET,
         deleteLinked: true,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );
@@ -453,6 +465,7 @@ describe("the count guard", () => {
         confirm: true,
         expect: plan.cascade!.deletionSet.length,
         now: NOW,
+        configPath: defaultConfigPath(),
       },
       NOTE_LIFECYCLE_EFFECTS,
     );

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * CLI smoke tests for the v0.14.0 semantic-health surfaces:
  * `o2b brain health`, `o2b brain history <slug>`, and
@@ -56,7 +57,7 @@ function writeDriftedPref(slug: string): void {
       evidenced_by: [],
       content_hash: "0".repeat(64),
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
 }
 

@@ -200,7 +200,7 @@ export interface WatchTickOptions {
   readonly now: () => number;
   /** The view operations the page refresh and render run through. */
   readonly view: PulseViewOperations;
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The writer role the previous check found: absent at the service's
    * first check. The page is written whatever its bytes at the first
@@ -297,7 +297,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
   const refreshOptions = {
     now: options.now,
     view,
-    ...(configPath !== undefined ? { configPath } : {}),
+    configPath,
   };
   const pageFile = view.pageFile(store, configPath);
   const pageBefore = mtimeOf(pageFile);
@@ -346,7 +346,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
     view.refreshPage(store, {
       viewWriter: true,
       current: () => readPulseSnapshot(store),
-      ...(configPath !== undefined ? { configPath } : {}),
+      configPath,
     });
   }
   const snapshot = readPulseSnapshot(store);
@@ -571,7 +571,7 @@ export function spawnPulseWatch(
   const stderrLog = join(pulseWatchFiles(store).dir, PULSE_WATCH_ERRORS_FILE);
   boundPulseWatchRunLog(stderrLog);
   const env = pulseWatchSpawnEnv(process.env, {
-    ...(configPath !== undefined ? { configPath } : {}),
+    configPath,
     ...(options.shared === true ? { shared: true } : {}),
   });
   const { pid } = launchOps.spawnSelfDetached(
@@ -624,7 +624,7 @@ export function pulseWatchSpawnEnv(
 export interface PulseWatchOptions {
   /** The view operations the watch service renders and refreshes the page through. */
   readonly view: PulseViewOperations;
-  readonly configPath?: string;
+  readonly configPath: string;
   /** The clocks and the wait; the system's when absent. */
   readonly clock?: WatchClock;
   /**
@@ -974,7 +974,7 @@ export async function startPulseWatch(
     view.refreshPage(store, {
       viewWriter: true,
       current: () => readPulseSnapshot(store),
-      ...(configPath !== undefined ? { configPath } : {}),
+      configPath,
     });
   };
 
@@ -1018,7 +1018,7 @@ export async function startPulseWatch(
     withLockWaitCap(() => {
       const done = writePulseProjectOrder(store, ids, {
         vault: resolveVault(configPath),
-        ...(configPath !== undefined ? { configPath } : {}),
+        configPath,
         agent: resolveAgentName(configPath),
         forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
       });
@@ -1037,7 +1037,7 @@ export async function startPulseWatch(
       const done = pulseMarkSeen(
         store,
         {
-          ...(configPath !== undefined ? { configPath } : {}),
+          configPath,
           agent: resolveAgentName(configPath),
           view,
         },
@@ -1093,7 +1093,7 @@ export async function startPulseWatch(
       const tick = runWatchTick(store, {
         now: () => clock.now(),
         view,
-        ...(configPath !== undefined ? { configPath } : {}),
+        configPath,
         ...(previousWriter !== undefined ? { previousWriter } : {}),
       });
       previousWriter = tick.writer;

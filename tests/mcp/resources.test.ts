@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * MCP Resources end-to-end tests.
  *
@@ -194,9 +195,12 @@ describe("MCP resources — read o2b://preferences/active", () => {
         last_evidence_at: "2026-05-09T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
-    regenerateActive(vault, { now: new Date("2026-05-15T10:00:00Z") });
+    regenerateActive(vault, {
+      now: new Date("2026-05-15T10:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
 
     const server = makeServer();
     await initialize(server);
@@ -228,7 +232,7 @@ describe("MCP resources — read o2b://preferences/active", () => {
         last_evidence_at: "2026-05-09T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const server = makeServer();
@@ -323,7 +327,7 @@ describe("MCP resources — read o2b://preference/{id}", () => {
         last_evidence_at: "2026-05-09T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const server = makeServer();
     await initialize(server);
@@ -435,7 +439,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-14-first]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const server = makeServer();
     await initialize(server);
@@ -498,7 +502,7 @@ describe("MCP resources — read o2b://status", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const server = makeServer();
@@ -568,7 +572,7 @@ describe("MCP resources — read o2b://backlinks/{id}", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     writePreference(
       vault,
@@ -583,7 +587,7 @@ describe("MCP resources — read o2b://backlinks/{id}", () => {
         evidenced_by: ["[[pref-target]]"],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const server = makeServer();

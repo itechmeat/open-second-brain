@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Document retirement applier core (storage lifecycle, Lane 4 task 4.3).
  *
@@ -132,6 +133,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.failed).toEqual([]);
@@ -172,6 +174,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     const manifest = readManifest(vault);
@@ -192,6 +195,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     // The unchanged source classifies `retired`, never `new`.
@@ -227,6 +231,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     // A deliberate full re-ingest re-records the entry without the marker
@@ -246,6 +251,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     const records = listContinuityRecords(vault, { kind: "source_invalidation" });
@@ -265,6 +271,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(existsSync(join(vault, "Brain", ".archives", `${ARCHIVE_HASH}.txt`))).toBe(true);
   });
@@ -282,6 +289,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.retired[0]!.pageBytes).toBe(pageBytes);
@@ -300,7 +308,12 @@ describe("retireDocumentCopies", () => {
         { path: missing, canonical },
         { path: retired, canonical },
       ],
-      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.retired.map((r) => r.path)).toEqual([retired]);
@@ -328,6 +341,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(result.retired).toEqual([]);
@@ -360,6 +374,7 @@ describe("retireDocumentCopies", () => {
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
+        configPath: defaultConfigPath(),
       });
 
       expect(result.retired).toEqual([]);
@@ -380,7 +395,12 @@ describe("retireDocumentCopies", () => {
     const result = retireDocumentCopies(
       vault,
       [{ path: retired, canonical: "Brain/sources/src-missing.md" }],
-      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      },
     );
     expect(result.retired).toEqual([]);
     expect(result.failed).toHaveLength(1);
@@ -398,7 +418,12 @@ describe("retireDocumentCopies", () => {
     const result = retireDocumentCopies(
       vault,
       [{ path: "Brain/sources/src-nota-000000000000.md", canonical }],
-      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      },
     );
     expect(result.retired).toEqual([]);
     expect(result.failed).toHaveLength(1);
@@ -412,6 +437,7 @@ describe("retireDocumentCopies", () => {
         platformDirsEnv: processDirsEnv(),
         agent: "t",
         now: NOW,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(/canonical/);
   });
@@ -421,6 +447,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(result.retired).toEqual([]);
     expect(result.failed).toEqual([]);
@@ -441,6 +468,7 @@ describe("retireDocumentCopies", () => {
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
+        configPath: defaultConfigPath(),
       });
 
       expect(result.failed).toHaveLength(1);
@@ -463,6 +491,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const reason = String(
       (
@@ -489,7 +518,12 @@ describe("retireDocumentCopies", () => {
         { path: second, canonical },
         { path: "Brain/sources/src-b.md", canonical },
       ],
-      { platformDirsEnv: processDirsEnv(), agent: "tester", now: NOW },
+      {
+        platformDirsEnv: processDirsEnv(),
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      },
     );
     expect(result.failed).toEqual([]);
     const reasons = listContinuityRecords(vault, { kind: "source_invalidation" }).map((r) =>
@@ -510,6 +544,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const reason = String(
       (
@@ -535,6 +570,7 @@ describe("retireDocumentCopies", () => {
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const reason = String(
       (
@@ -578,6 +614,7 @@ describe("retireDocumentCopies", () => {
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
+        configPath: defaultConfigPath(),
       });
 
       expect(result.retired).toEqual([]);

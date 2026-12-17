@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_changes`: the change probe over the brain store (design D5, task
  * 1.9). One builder serves both front doors, this tool and
@@ -32,15 +33,18 @@ async function toolBrainChanges(
   const since = coerceStr(args, "since", false) ?? undefined;
   const limit = coerceInt(args, "limit", CHANGES_DEFAULT_LIMIT, 1, CHANGES_MAX_LIMIT);
   try {
-    const view = await buildBrainChanges({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      vault: contextVault(ctx),
-      reach: contextReach(ctx),
-      ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-      ...(since !== undefined ? { since } : {}),
-      limit,
-    });
+    const view = await buildBrainChanges(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: contextVault(ctx),
+        reach: contextReach(ctx),
+        configPath: ctx.configPath ?? defaultConfigPath(),
+        ...(since !== undefined ? { since } : {}),
+        limit,
+      },
+      ctx.configPath ?? defaultConfigPath(),
+    );
     return { ...view };
   } catch (e) {
     if (e instanceof SearchError && e.code === "INVALID_INPUT") {

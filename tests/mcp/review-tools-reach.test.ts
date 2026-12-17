@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The lifecycle review readers - `brain_stale_scan`,
  * `brain_review_candidates`, `brain_retention` and `brain_intent_review` -
@@ -130,7 +131,7 @@ function stalePreference(vault: string, slug: string, reserved: boolean): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   if (reserved) reserve(join(vault, "Brain", "preferences", `pref-${slug}.md`));
 }
@@ -226,7 +227,7 @@ function rule(vault: string, slug: string, principle: string, reserved: boolean)
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   if (reserved) reserve(join(vault, "Brain", "preferences", `pref-${slug}.md`));
 }

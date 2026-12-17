@@ -45,7 +45,7 @@ const REINDEX_COMMAND = requireNextStep(SEARCH_INDEX_MISSING_CODE).nextCommand;
 export async function readIndexEvidence(
   vault: string,
   wrote: boolean,
-  configPath: string | undefined,
+  configPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
 ): Promise<IndexEvidence> {
@@ -54,7 +54,7 @@ export async function readIndexEvidence(
     const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("./store.ts");
     const config = resolveSearchConfig({
       vault,
-      ...(configPath !== undefined ? { configPath } : {}),
+      configPath,
       protectToOwner,
       platformDirsEnv,
     });
@@ -149,14 +149,14 @@ export async function claimPostWriteRefresh(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   spawn: (argv: string[]) => void,
+  configPath: string,
   now?: Date,
-  configPath?: string,
 ): Promise<PostWriteRefreshClaim> {
   try {
     const { resolveSearchConfig } = await import("./index.ts");
     const config = resolveSearchConfig({
       vault,
-      ...(configPath !== undefined ? { configPath } : {}),
+      configPath,
       protectToOwner,
       platformDirsEnv,
     });
@@ -233,8 +233,8 @@ export async function claimNoteWriteRefresh(
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   spawn: (argv: string[]) => void,
+  configPath: string,
   now?: Date,
-  configPath?: string,
 ): Promise<PostWriteRefreshClaim> {
   const index = await readIndexEvidence(vault, true, configPath, protectToOwner, platformDirsEnv);
   return claimPostWriteRefresh(
@@ -243,8 +243,8 @@ export async function claimNoteWriteRefresh(
     protectToOwner,
     platformDirsEnv,
     spawn,
-    now,
     configPath,
+    now,
   );
 }
 

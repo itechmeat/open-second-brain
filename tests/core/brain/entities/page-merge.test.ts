@@ -43,7 +43,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { getEntity } from "../../../../src/core/brain/entities/registry.ts";
 import { normalizeRelationTarget } from "../../../../src/core/graph/frontmatter-relations.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
-import { withDestructiveSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "../../../helpers/snapshot-gate.ts";
 
 let vault: string;
 let configHome: string;

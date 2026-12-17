@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Unit tests for `src/core/vault-scope/index.ts`.
  *
@@ -360,7 +361,7 @@ function writeBrain(body: string): void {
 }
 
 test("resolveVaultScope: defaults when _brain.yaml is absent", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("defaults");
   expect(scope.ignorePaths).toContain(".obsidian");
   expect(scope.ignorePaths).toContain("Brain/.snapshots");
@@ -371,8 +372,8 @@ test("resolveVaultScope: defaults when _brain.yaml is absent", () => {
 test("resolveVaultScope: an undeclared allowlist is null, never an empty array", () => {
   // The distinction is the whole feature: `null` is "no allowlist", and
   // an empty array would read as "admit nothing".
-  expect(resolveVaultScope(scopeVault).includePaths).toBeNull();
-  expect(resolveVaultScope(scopeVault).rules.include).toBeNull();
+  expect(resolveVaultScope(scopeVault, defaultConfigPath()).includePaths).toBeNull();
+  expect(resolveVaultScope(scopeVault, defaultConfigPath()).rules.include).toBeNull();
 });
 
 test("resolveVaultScope: reads vault.ignore_paths when present", () => {
@@ -382,7 +383,7 @@ vault:
     - .git
     - my-cache
 `);
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("_brain.yaml");
   // The brain store's reserved folder is the floor under any declared list.
   expect(scope.ignorePaths).toEqual([".git", "my-cache", STORE_VAULT_DIR]);
@@ -397,7 +398,7 @@ vault:
     - Brain
     - Notes/Daily
 `);
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("_brain.yaml");
   expect(scope.includePaths).toEqual(["Brain", "Notes/Daily"]);
   expect(scope.rules.include?.map((r) => r.kind)).toEqual(["name", "path"]);
@@ -412,7 +413,7 @@ test("resolveVaultScope: explicit empty list excludes nothing but the brain stor
 vault:
   ignore_paths:
 `);
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("_brain.yaml");
   expect(scope.ignorePaths).toEqual([STORE_VAULT_DIR]);
   expect(scope.rules.ignore).toEqual([{ raw: STORE_VAULT_DIR, kind: "name" }]);
@@ -420,7 +421,7 @@ vault:
 
 test("resolveVaultScope: absent vault block falls back to defaults", () => {
   writeBrain(`schema_version: 1\n`);
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("defaults");
 });
 
@@ -429,17 +430,19 @@ test("resolveVaultScope: vault block without ignore_paths falls back to defaults
 vault:
   some_future_key: 42
 `);
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(scope.source).toBe("defaults");
 });
 
 test("resolveVaultScope: invalid _brain.yaml fails closed instead of defaulting", () => {
   writeBrain("schema_version: 1\n  nested_without_parent: 1\n");
-  expect(() => resolveVaultScope(scopeVault)).toThrow(/unexpected indentation/);
+  expect(() => resolveVaultScope(scopeVault, defaultConfigPath())).toThrow(
+    /unexpected indentation/,
+  );
 });
 
 test("resolveVaultScope: returns an immutable object", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(Object.isFrozen(scope)).toBe(true);
   expect(Object.isFrozen(scope.rules)).toBe(true);
   expect(Object.isFrozen(scope.rules.ignore)).toBe(true);
@@ -456,7 +459,7 @@ test("walkVaultScope: counts included files+dirs and reports excluded subtree on
   writeFileSync(join(scopeVault, ".obsidian", "app.json"), "{}");
   writeFileSync(join(scopeVault, ".obsidian", "plugins", "foo", "note.md"), "x");
 
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const walk = walkVaultScope(scopeVault, scope);
 
   expect(walk.includedFiles).toBeGreaterThanOrEqual(2);
@@ -522,7 +525,7 @@ test("walkVaultScope: index-admission refusals are reported, not counted as incl
   // about the same vault and status over-reported index coverage.
   mkdirSync(join(scopeVault, "Brain", "state"), { recursive: true });
   writeFileSync(join(scopeVault, "Brain", "state", "live.md"), "x");
-  const walk = walkVaultScope(scopeVault, resolveVaultScope(scopeVault));
+  const walk = walkVaultScope(scopeVault, resolveVaultScope(scopeVault, defaultConfigPath()));
   expect(walk.includedFiles).toBe(0);
   const lane = walk.excludedDirs.find((d) => d.relPath === "Brain/state");
   expect(lane?.reason).toBe("not-admitted");
@@ -531,7 +534,7 @@ test("walkVaultScope: index-admission refusals are reported, not counted as incl
 
 test("walkVaultScope: empty vault yields zero counts", () => {
   rmSync(join(scopeVault, "Brain"), { recursive: true, force: true });
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const walk = walkVaultScope(scopeVault, scope);
   expect(walk.includedFiles).toBe(0);
   expect(walk.excludedDirs).toEqual([]);
@@ -543,7 +546,7 @@ test("walkVaultScope: symlinked file escaping vault is not counted (symmetric wi
     writeFileSync(join(outside, "leak.md"), "secret");
     writeFileSync(join(scopeVault, "real.md"), "x");
     symlinkSync(join(outside, "leak.md"), join(scopeVault, "evil.md"));
-    const scope = resolveVaultScope(scopeVault);
+    const scope = resolveVaultScope(scopeVault, defaultConfigPath());
     const walk = walkVaultScope(scopeVault, scope);
     // `real.md` plus the Brain config file should count; `evil.md`
     // resolves outside the vault and must be dropped before being
@@ -559,7 +562,7 @@ test("walkVaultScope: symlinked file escaping vault is not counted (symmetric wi
 
 test("inspectPath: included path that exists on disk", () => {
   writeFileSync(join(scopeVault, "idea.md"), "x");
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath("idea.md", scope, scopeVault);
   expect(r.excluded).toBe(false);
   expect(r.rule).toBeNull();
@@ -570,7 +573,7 @@ test("inspectPath: included path that exists on disk", () => {
 });
 
 test("inspectPath: included path that does NOT exist on disk reports existsOnDisk=false", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath("Notes/hypothetical.md", scope, scopeVault);
   expect(r.excluded).toBe(false);
   expect(r.existsOnDisk).toBe(false);
@@ -593,7 +596,7 @@ test("inspectPath: a lane-owned path is in scope but not admitted to the index",
   // Two independent verdicts. Vault scope admits `Brain/state`; the
   // index refuses it. Collapsing them would tell an operator their
   // exact-state file is searchable.
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath("Brain/state/live.md", scope, scopeVault);
   expect(r.excluded).toBe(false);
   expect(r.indexAdmitted).toBe(false);
@@ -601,14 +604,14 @@ test("inspectPath: a lane-owned path is in scope but not admitted to the index",
 });
 
 test("inspectPath: an ordinary path is admitted to the index", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath("Notes/idea.md", scope, scopeVault);
   expect(r.indexAdmitted).toBe(true);
   expect(r.admissionReason).toBeNull();
 });
 
 test("inspectPath: excluded by name rule reports the matched directory", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath(".obsidian/plugins/foo/note.md", scope, scopeVault);
   expect(r.excluded).toBe(true);
   expect(r.reason).toBe("ignored");
@@ -620,7 +623,7 @@ test("inspectPath: excluded by name rule reports the matched directory", () => {
 });
 
 test("inspectPath: excluded by path rule on exact match", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath("Brain/.snapshots/2026-05-19.tar.zst", scope, scopeVault);
   expect(r.excluded).toBe(true);
   expect(r.rule?.raw).toBe("Brain/.snapshots");
@@ -628,14 +631,14 @@ test("inspectPath: excluded by path rule on exact match", () => {
 });
 
 test("inspectPath: strips leading ./ and surrounding slashes", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const r = inspectPath("/./Notes/idea.md/", scope, scopeVault);
   expect(r.relPath).toBe("Notes/idea.md");
   expect(r.excluded).toBe(false);
 });
 
 test("inspectPath: throws on .. traversal", () => {
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   expect(() => inspectPath("../outside", scope, scopeVault)).toThrow(/traverse/);
 });
 
@@ -675,7 +678,7 @@ function buildFixtureVault(root: string): void {
 
 test("absent include_paths: the fixture vault walks exactly as it did before the key existed", () => {
   buildFixtureVault(scopeVault);
-  const scope = resolveVaultScope(scopeVault);
+  const scope = resolveVaultScope(scopeVault, defaultConfigPath());
   const walk = walkVaultScope(scopeVault, scope);
 
   expect(scope.source).toBe("defaults");

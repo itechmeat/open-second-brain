@@ -25,7 +25,7 @@ export async function cmdBrainGraphImport(argv: string[]): Promise<number> {
     return fail(`graph-import: --mode must be one of ${MODES.join(" | ")}; got ${mode}`);
   }
 
-  const { vault } = brainVerbContext(flags);
+  const { config: configPath, vault } = brainVerbContext(flags);
 
   let graph: { nodes?: unknown };
   try {
@@ -38,6 +38,7 @@ export async function cmdBrainGraphImport(argv: string[]): Promise<number> {
   try {
     result = importVaultGraph(vault, graph as never, {
       platformDirsEnv: processDirsEnv(),
+      configPath,
       mode: mode as GraphImportMode,
     });
   } catch (exc) {

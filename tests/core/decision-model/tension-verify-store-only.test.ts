@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `verifyTensions` on a store-only machine: the tension page is a store
  * record with no file behind it, so its visibility is read from the
@@ -18,7 +19,6 @@ import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 
@@ -58,14 +58,19 @@ test("a shared tension held in the store is verified on a switched machine", asy
     uses: { ...activeDecisionConfig().uses, rerank: "off", tension: "enforce" },
   });
   const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-  const out = await verifyTensions(vault, listTensions(vault), {
-    noteWalk: TENSION_NOTE_WALK,
-    configPath: defaultConfigPath(),
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    config,
-    provider,
-  });
+  const out = await verifyTensions(
+    vault,
+    listTensions(vault),
+    {
+      noteWalk: TENSION_NOTE_WALK,
+      configPath: defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      config,
+      provider,
+    },
+    defaultConfigPath(),
+  );
   expect(out.available).toBe(true);
   const row = out.rows.find((r) => r.item.slug === record.slug)!;
   expect(row.verdict?.verdict).toBe("contradicts");

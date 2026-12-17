@@ -220,11 +220,12 @@ export interface IngestAdmission {
  */
 export function evaluateIngestAdmission(
   vault: string,
+  configPath: string,
   opts: EvaluateIngestAdmissionOptions = {},
 ): IngestAdmission {
   let storage;
   try {
-    storage = loadGateStorageConfig(vault);
+    storage = loadGateStorageConfig(vault, configPath);
   } catch (err) {
     if (!(err instanceof StorageGateConfigError)) throw err;
     return { decision: null, configRefusal: err.message };
@@ -233,7 +234,7 @@ export function evaluateIngestAdmission(
   return {
     decision: evaluateCapacityGate(vault, {
       now: opts.now ?? new Date(),
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath,
       capBytes: storage.cap_bytes,
       warnPercent: storage.warn_percent,
       criticalPercent: storage.critical_percent,

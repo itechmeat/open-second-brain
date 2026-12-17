@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Staged dream pipeline, lifecycle half (t_ae8a8ec0): validate
  * recomputes the dry-run plan and compares it to the staged
@@ -67,10 +68,15 @@ describe("validateDreamBundle", () => {
     seedSignal("lifecycle", "lifecycle-1");
     seedSignal("lifecycle", "lifecycle-2");
     seedSignal("lifecycle", "lifecycle-3");
-    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
+    const { runId } = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+      configPath: defaultConfigPath(),
+    });
     const verdict = validateDreamBundle(vault, runId, {
       platformDirsEnv: processDirsEnv(),
       now: LATER,
+      configPath: defaultConfigPath(),
     });
     expect(verdict.valid).toBe(true);
     expect(verdict.drift).toEqual([]);
@@ -80,13 +86,18 @@ describe("validateDreamBundle", () => {
     seedSignal("lifecycle", "lifecycle-1");
     seedSignal("lifecycle", "lifecycle-2");
     seedSignal("lifecycle", "lifecycle-3");
-    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
+    const { runId } = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+      configPath: defaultConfigPath(),
+    });
     seedSignal("newcomer", "newcomer-1");
     seedSignal("newcomer", "newcomer-2");
     seedSignal("newcomer", "newcomer-3");
     const verdict = validateDreamBundle(vault, runId, {
       platformDirsEnv: processDirsEnv(),
       now: LATER,
+      configPath: defaultConfigPath(),
     });
     expect(verdict.valid).toBe(false);
     expect(verdict.drift.length).toBeGreaterThan(0);
@@ -97,6 +108,7 @@ describe("validateDreamBundle", () => {
     const verdict = validateDreamBundle(vault, "stage-nope", {
       platformDirsEnv: processDirsEnv(),
       now: LATER,
+      configPath: defaultConfigPath(),
     });
     expect(verdict.valid).toBe(false);
     expect(verdict.drift.join("\n")).toContain("bundle");
@@ -111,12 +123,14 @@ describe("applyDreamBundle", () => {
     const { runId, plan } = stageDream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
+      configPath: defaultConfigPath(),
     });
     expect(plan.new_unconfirmed).toEqual(["pref-apply-topic"]);
 
     const outcome = applyDreamBundle(vault, runId, {
       platformDirsEnv: processDirsEnv(),
       now: LATER,
+      configPath: defaultConfigPath(),
     });
     expect(outcome.applied).toBe(true);
     expect(outcome.summary!.new_unconfirmed).toEqual(["pref-apply-topic"]);
@@ -138,7 +152,11 @@ describe("applyDreamBundle", () => {
     seedSignal("abort-topic", "abort-1");
     seedSignal("abort-topic", "abort-2");
     seedSignal("abort-topic", "abort-3");
-    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
+    const { runId } = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+      configPath: defaultConfigPath(),
+    });
     seedSignal("drift-topic", "drift-1");
     seedSignal("drift-topic", "drift-2");
     seedSignal("drift-topic", "drift-3");
@@ -146,6 +164,7 @@ describe("applyDreamBundle", () => {
     const outcome = applyDreamBundle(vault, runId, {
       platformDirsEnv: processDirsEnv(),
       now: LATER,
+      configPath: defaultConfigPath(),
     });
     expect(outcome.applied).toBe(false);
     expect(outcome.validation.valid).toBe(false);
@@ -162,9 +181,13 @@ describe("discardDreamBundle", () => {
     seedSignal("discard-topic", "discard-1");
     seedSignal("discard-topic", "discard-2");
     seedSignal("discard-topic", "discard-3");
-    const { runId } = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: STAGED_AT });
-    expect(discardDreamBundle(vault, runId)).toBe(true);
+    const { runId } = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: STAGED_AT,
+      configPath: defaultConfigPath(),
+    });
+    expect(discardDreamBundle(vault, defaultConfigPath(), runId)).toBe(true);
     expect(existsSync(join(vault, "Brain", "dream", "staged", runId))).toBe(false);
-    expect(discardDreamBundle(vault, runId)).toBe(false);
+    expect(discardDreamBundle(vault, defaultConfigPath(), runId)).toBe(false);
   });
 });

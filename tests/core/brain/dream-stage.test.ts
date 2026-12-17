@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Staged dream pipeline, stage half (t_ae8a8ec0): `stageDream` runs
  * the existing engine in dry-run mode and persists a discardable
@@ -63,7 +64,11 @@ function seedCluster(topic: string): void {
 describe("stageDream", () => {
   test("persists a complete bundle and mutates nothing", () => {
     seedCluster("stage-rules");
-    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const bundle = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     const dir = join(vault, "Brain", "dream", "staged", bundle.runId);
     expect(existsSync(join(dir, "manifest.json"))).toBe(true);
@@ -101,10 +106,12 @@ describe("stageDream", () => {
     const first = stageDream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-05T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     const second = stageDream(vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-05T13:30:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(JSON.stringify(first.plan)).toBe(JSON.stringify(second.plan));
     expect(first.runId).not.toBe(second.runId);
@@ -112,8 +119,16 @@ describe("stageDream", () => {
 
   test("listDreamBundles surfaces staged bundles newest-first", () => {
     seedCluster("list-topic");
-    stageDream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-05T12:00:00Z") });
-    stageDream(vault, { platformDirsEnv: processDirsEnv(), now: new Date("2026-06-05T12:05:00Z") });
+    stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-06-05T12:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
+    stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: new Date("2026-06-05T12:05:00Z"),
+      configPath: defaultConfigPath(),
+    });
     const bundles = listDreamBundles(vault);
     expect(bundles).toHaveLength(2);
     expect(bundles[0]!.status).toBe("staged");
@@ -121,7 +136,11 @@ describe("stageDream", () => {
   });
 
   test("an empty vault stages an empty plan without error", () => {
-    const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const bundle = stageDream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(bundle.plan.changed).toBe(false);
     expect(bundle.plan.new_unconfirmed).toEqual([]);
   });

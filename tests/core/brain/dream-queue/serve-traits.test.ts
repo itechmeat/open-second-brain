@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The two optional traits of a dream work operation (change task-board,
  * lead ruling on the report of WP14's second part, part B, the six
@@ -283,6 +284,7 @@ describe("serve: called right before an item is handed to an agent (conditions 1
         protectToOwner: restrictToOwner,
         env,
         operations: [SERVED],
+        configPath: defaultConfigPath(),
       }),
     ).toEqual({
       status: "skipped",
@@ -298,6 +300,7 @@ describe("serve: called right before an item is handed to an agent (conditions 1
         protectToOwner: restrictToOwner,
         env,
         operations: [SERVED],
+        configPath: defaultConfigPath(),
       }),
     ).toEqual({
       status: "skipped",
@@ -324,12 +327,16 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
     expect(listed.elsewhere).toBe(true);
     expect(JSON.stringify(status)).not.toContain("their subject");
     expect(
-      waitingByOperation(status, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        configPath: f.configPath,
-        env: {},
-      }),
+      waitingByOperation(
+        status,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          configPath: f.configPath,
+          env: {},
+        },
+        defaultConfigPath(),
+      ),
     ).toEqual([]);
     // The agent executor finds no work in it.
     const owner = readDreamOwner(f.a).owner!;
@@ -340,6 +347,7 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
         protectToOwner: restrictToOwner,
         env: { XDG_STATE_HOME: process.env["XDG_STATE_HOME"]! },
         operations: [BOUND],
+        configPath: defaultConfigPath(),
       }),
     ).toEqual({ status: "skipped", reason: "no-work" });
     // This device's own item of the operation is taken as before.

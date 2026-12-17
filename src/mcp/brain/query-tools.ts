@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Read-only lookups: preference/topic/log queries, per-agent views, backlinks, audit trail, sources dashboard, and unlinked mentions.
  *
@@ -189,7 +190,7 @@ async function toolBrainQuery(
     args,
     false,
   );
-  const ownerScope = loadGuardrailsConfigSafe(vault).owner_scoped_facts
+  const ownerScope = loadGuardrailsConfigSafe(vault, defaultConfigPath()).owner_scoped_facts
     ? normalizeAgentScope(requestedScope)
     : null;
 

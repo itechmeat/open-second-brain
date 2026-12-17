@@ -14,7 +14,7 @@ export async function cmdBrainMocAudit(argv: string[]): Promise<number> {
     vault: { type: "string" },
     json: { type: "boolean" },
   });
-  const { vault } = brainVerbContext(flags);
+  const { vault, config } = brainVerbContext(flags);
 
   const id = positional[0];
   if (!id) return fail("brain moc-audit requires a hub note id");
@@ -22,7 +22,7 @@ export async function cmdBrainMocAudit(argv: string[]): Promise<number> {
 
   let report;
   try {
-    report = auditMoc(vault, hub);
+    report = auditMoc(vault, hub, { configPath: config });
   } catch (err) {
     if (err instanceof MocAuditError) return fail(`brain moc-audit: ${err.message}`);
     throw err;

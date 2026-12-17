@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain today` - today operator surface (today-operator-surface,
  * t_5f65c992).
@@ -45,6 +46,7 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
 
   // The operator's own shell is at local reach: the board section is asked for (task-board WP11).
   const dashboard = buildTodayDashboard(vault, {
+    configPath: defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     now: new Date(),
     board: true,

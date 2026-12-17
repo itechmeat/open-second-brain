@@ -220,7 +220,11 @@ function asBackupError(error: unknown): MigrationBackupError {
  * audit lane a freeze lets through, so the archive is of a tree at rest.
  * Returns the snapshot run id, or null when the vault holds no `Brain/`.
  */
-export function takeMigrationSnapshot(vault: string, migrationDir: string): string | null {
+export function takeMigrationSnapshot(
+  vault: string,
+  configPath: string,
+  migrationDir: string,
+): string | null {
   if (filesBelow(join(vault, BRAIN_ROOT_REL)).length === 0) return null;
   let failure: unknown = null;
   // The Brain log and other machines' synced files stay writable under the
@@ -230,7 +234,10 @@ export function takeMigrationSnapshot(vault: string, migrationDir: string): stri
     pauseBeforeRetry(attempt);
     try {
       const taken = asMigrationGateHolder(vault, () =>
-        takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.storeMigration, { lane: WRITE_LANE.audit }),
+        takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.storeMigration, {
+          lane: WRITE_LANE.audit,
+          configPath,
+        }),
       );
       const root = join(migrationDir, BACKUP_DIR);
       const copy = join(root, SNAPSHOT_DIR, basename(taken.path));

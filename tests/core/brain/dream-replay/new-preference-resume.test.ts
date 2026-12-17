@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A new preference a window planned converges across a resume (design
  * D4.2): the write of its records and the write of its idempotency
@@ -76,6 +77,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)("dream replay: a new preference across a resu
       dream(f.vault, {
         platformDirsEnv: processDirsEnv(),
         now: new Date(`${dateOf(2)}T23:00:00.000Z`),
+        configPath: defaultConfigPath(),
       }),
     ).toThrow();
     // The records of the preference landed; its receipt did not.
@@ -85,6 +87,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)("dream replay: a new preference across a resu
     dream(f.vault, {
       platformDirsEnv: processDirsEnv(),
       now: new Date(`${dateOf(2)}T23:00:00.000Z`),
+      configPath: defaultConfigPath(),
     });
     expect(f.replayState().lastCovered).toBe(dateOf(2));
     expect(f.replayState().open).toBeNull();
@@ -93,7 +96,13 @@ describe.skipIf(CHMOD_CANNOT_DENY)("dream replay: a new preference across a resu
   test("the resume keeps the owner the create stamped, whoever runs it", () => {
     const f = promotingBrain();
     setBrainSetting(
-      { forgetDreamOwnerCheck: () => {}, vault: f.vault, authority: "human", agent: "test" },
+      {
+        configPath: defaultConfigPath(),
+        forgetDreamOwnerCheck: () => {},
+        vault: f.vault,
+        authority: "human",
+        agent: "test",
+      },
       "integrity.owner_scope_delivery",
       "warn",
     );
@@ -105,6 +114,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)("dream replay: a new preference across a resu
         dream(f.vault, {
           platformDirsEnv: processDirsEnv(),
           now: new Date(`${dateOf(2)}T23:00:00.000Z`),
+          configPath: defaultConfigPath(),
         }),
       ).toThrow();
       expect(storePreferenceEntry("tabs")?.state.fields["owner"]).toBe("@alice-agent");
@@ -113,6 +123,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)("dream replay: a new preference across a resu
       dream(f.vault, {
         platformDirsEnv: processDirsEnv(),
         now: new Date(`${dateOf(2)}T23:00:00.000Z`),
+        configPath: defaultConfigPath(),
       });
     } finally {
       if (saved === undefined) delete process.env["VAULT_AGENT_NAME"];

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Durable work identity above the timing crutch (signals-that-survive,
  * Unit 9; kanban t_e6be4f6b).
@@ -23,7 +24,6 @@
  * identical cases below pin the same property from this side.
  */
 
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,

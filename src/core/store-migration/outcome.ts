@@ -99,7 +99,7 @@ export type MigrateStoreOutcome =
       readonly wait: CutWait;
     };
 
-export function migrateStore(vault: string, options: MigrationOptions = {}): MigrateStoreOutcome {
+export function migrateStore(vault: string, options: MigrationOptions): MigrateStoreOutcome {
   // Refused before the store is opened: opening it may already write.
   const host = requireMigrationHost(options.host);
   const store = openMigrationStore(vault, options.configPath);

@@ -152,6 +152,8 @@ export interface RepairReport {
 }
 
 export interface RepairLaneOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** Platform directories of the host, forwarded to a missing-target scaffold. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Apply the writes. Default false (dry-run). */
@@ -312,7 +314,13 @@ export function runRepairLane(
       // not exist.
       if (
         !scaffold ||
-        !scaffoldMissingTarget(vault, candidate.target, candidate.source, opts.platformDirsEnv)
+        !scaffoldMissingTarget(
+          vault,
+          candidate.target,
+          candidate.source,
+          opts.platformDirsEnv,
+          opts.configPath,
+        )
       ) {
         decide("skip-missing-target");
         continue;
@@ -375,10 +383,12 @@ function scaffoldMissingTarget(
   target: string,
   source: string,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): boolean {
   try {
     return (
       scaffoldStub(vault, {
+        configPath: configPath,
         target,
         path: target,
         sources: [source],

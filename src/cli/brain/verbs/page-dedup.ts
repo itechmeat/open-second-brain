@@ -61,6 +61,7 @@ export interface DedupApplyReport {
 export function applyDedupCandidates(
   vault: string,
   candidates: ReadonlyArray<DedupCandidate>,
+  configPath: string,
 ): DedupApplyReport {
   let mergedCount = 0;
   let wikilinksTouched = 0;
@@ -68,7 +69,7 @@ export function applyDedupCandidates(
   for (const c of candidates) {
     for (const s of c.secondaries) {
       try {
-        const res = mergePage(vault, s.id, c.canonical.id);
+        const res = mergePage(vault, s.id, c.canonical.id, configPath);
         mergedCount++;
         wikilinksTouched += res.wikilinksUpdated;
       } catch (err) {
@@ -101,7 +102,7 @@ export async function cmdBrainPageDedup(argv: string[]): Promise<number> {
     json: { type: "boolean" },
     yes: { type: "boolean" },
   });
-  const { vault } = brainVerbContext(flags);
+  const { config, vault } = brainVerbContext(flags);
 
   const apply = Boolean(flags["apply"]);
   if (apply && !flags["yes"] && (flags["json"] || !process.stdin.isTTY)) {
@@ -138,7 +139,7 @@ export async function cmdBrainPageDedup(argv: string[]): Promise<number> {
     return 0;
   }
 
-  const applied = applyDedupCandidates(vault, report.candidates);
+  const applied = applyDedupCandidates(vault, report.candidates, config);
   // Collected failures are an honest non-zero exit, not a crash: every
   // merge that could land did land, and the failures name what did not.
   const exitCode = applied.failures.length > 0 ? 1 : 0;

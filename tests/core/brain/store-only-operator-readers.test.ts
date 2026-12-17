@@ -133,15 +133,19 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "doctor issues",
     (vault) => {
-      const result = runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: FIXTURE_NOW,
-      });
+      const result = runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: FIXTURE_NOW,
+        },
+        defaultConfigPath(),
+      );
       return {
         issues: [...result.errors, ...result.warnings]
           .filter((i) => !MODE_CODES.has(i.code) && !FIXTURE_CLOCK_CODES.has(i.code))
@@ -154,7 +158,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       };
     },
   ],
-  ["status computeBrainStatus", (vault) => computeBrainStatus(vault, { now: FIXTURE_NOW })],
+  [
+    "status computeBrainStatus",
+    (vault) => computeBrainStatus(vault, defaultConfigPath(), { now: FIXTURE_NOW }),
+  ],
   [
     "token-footprint computeTokenFootprint (files and tokens per category)",
     (vault) =>
@@ -176,7 +183,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   ],
   [
     "vitals computeVaultVitals",
-    (vault) => computeVaultVitals(vault, { semanticHealth: computeSemanticHealth }),
+    (vault) =>
+      computeVaultVitals(vault, {
+        semanticHealth: (target) => computeSemanticHealth(target, defaultConfigPath()),
+      }),
   ],
   [
     "write-advisory adviseUnroutableCapture",
@@ -188,6 +198,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       runHygieneScan(vault, {
         now: new Date("2027-06-01T00:00:00Z"),
         detectors: ["dedup", "usefulness"],
+        configPath: defaultConfigPath(),
       }).findings.map((f) => f.id),
   ],
   ["remediation collectDriftedSlugs", (vault) => collectDriftedSlugs(vault)],
@@ -201,6 +212,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const { generated_at: _generated, ...report } = buildSchemaReport(
         vault,
         SCHEMA_REPORT_READS,
+        defaultConfigPath(),
       ) as unknown as Record<string, unknown>;
       return report;
     },
@@ -212,7 +224,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const found = findStaleEntries(
         buildTimelineIndex(vault),
         vault,
-        resolveTemporal(loadBrainConfig(vault)),
+        resolveTemporal(loadBrainConfig(vault, defaultConfigPath())),
         { now },
       ) as unknown as Record<string, unknown>;
       // The log files are not memory records: the log moves to the store
@@ -288,6 +300,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
         const { generatedAt: _generated, ...report } = auditMoc(vault, FIXTURE_IDS.prefImported, {
           minOutboundLinks: 3,
           minLinkRatio: 0.05,
+          configPath: defaultConfigPath(),
         }) as unknown as Record<string, unknown>;
         return report;
       } catch (err) {
@@ -343,7 +356,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   ],
   [
     "semantic-health computeSemanticHealth",
-    (vault) => computeSemanticHealth(vault, { now: FIXTURE_NOW }),
+    (vault) => computeSemanticHealth(vault, defaultConfigPath(), { now: FIXTURE_NOW }),
   ],
 ];
 
@@ -372,16 +385,21 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           doctorPass: (target, options) =>
-            runDoctor(target, {
-              protectToOwner: restrictToOwner,
-              platformDirsEnv: processDirsEnv(),
-              readIndexStamp: attestationIndexStamp,
-              configPath: defaultConfigPath(),
-              env: process.env,
-              ...options,
-              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-            }),
+            runDoctor(
+              target,
+              {
+                protectToOwner: restrictToOwner,
+                platformDirsEnv: processDirsEnv(),
+                readIndexStamp: attestationIndexStamp,
+                configPath: defaultConfigPath(),
+                env: process.env,
+                ...options,
+                readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+              },
+              defaultConfigPath(),
+            ),
           now: FIXTURE_NOW,
+          configPath: defaultConfigPath(),
         })
       ).counts,
     { seed },
@@ -521,7 +539,11 @@ describe("legacy record listing order", () => {
               status: "unconfirmed",
               evidenced_by: [],
             },
-            { platformDirsEnv: processDirsEnv(), authority: "agent" },
+            {
+              platformDirsEnv: processDirsEnv(),
+              authority: "agent",
+              configPath: defaultConfigPath(),
+            },
           );
         }
         for (const slug of RETIRED) {

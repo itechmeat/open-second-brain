@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The board's step inside a whole dream pass (task-board WP12 12.2;
  * design D8, L1, L2, L4.9, L7, L7.2; spec board-dream "The dream finds
@@ -96,6 +97,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
       platformDirsEnv: processDirsEnv(),
       now: onDay(31),
       boardReads: reads,
+      configPath: defaultConfigPath(),
     });
     expect(summary.board).toEqual({
       summary:
@@ -159,6 +161,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
       platformDirsEnv: processDirsEnv(),
       now: onDay(31),
       dryRun: true,
+      configPath: defaultConfigPath(),
     });
     expect(dry.board).toBeUndefined();
     // Device dev-b claims the role and settles it with one look of its own.
@@ -169,7 +172,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     withDeviceId("dev-b", () => ownDream(d.e));
     let refused: unknown;
     try {
-      dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(31) });
+      dream(d.e.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: onDay(31),
+        configPath: defaultConfigPath(),
+      });
     } catch (err) {
       refused = err;
     }
@@ -184,7 +191,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     pledge(d.e.vault, "Send the signed form", "2026-11-02");
     const before = queueItems(d);
     const at = onDay(31);
-    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: at });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: at,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.board?.warnings).toEqual([]);
     expect(summary.board?.logsRead).toBe(false);
     expect(proposals(d.e).map(([, kind]) => kind)).toEqual(["quiet"]);
@@ -199,7 +210,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
 
   test("a machine that does not hold the private partition: nothing written, no board part (design L2)", () => {
     const d = setup("o2b-dream-pass-unheld-", { partitions: ["shared"] });
-    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(31) });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(31),
+      configPath: defaultConfigPath(),
+    });
     expect(summary.board).toBeUndefined();
     expect(boardRecords(d.e.storeRoot, "private")).toEqual([]);
   });
@@ -211,7 +226,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
     const locks = spyOn(owner, "withDreamPassLock");
     restores.push(() => locks.mockRestore());
     const at = onDay(31);
-    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: at });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: at,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.board?.warnings).toEqual([]);
     expect(proposals(d.e).map(([, kind]) => kind)).toEqual(["quiet"]);
     expect(locks).toHaveBeenCalledTimes(1);
@@ -226,7 +245,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
       throw new Error("a transcript line zqquotedzq");
     });
     restores.push(() => spy.mockRestore());
-    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(31) });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(31),
+      configPath: defaultConfigPath(),
+    });
     expect(summary.board?.warnings).toEqual([
       {
         code: BOARD_STEP_FAILED,
@@ -247,7 +270,11 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
       unreadablePages: 2,
     });
     restores.push(() => spy.mockRestore());
-    const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(1) });
+    const summary = dream(d.e.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: onDay(1),
+      configPath: defaultConfigPath(),
+    });
     expect(spy).toHaveBeenCalledTimes(1);
     expect(summary.board?.warnings).toEqual([
       {
@@ -270,6 +297,7 @@ describe("nothing of the board in what the dream keeps or shares (brief point 2)
       platformDirsEnv: processDirsEnv(),
       now: onDay(31),
       boardReads: await readsOf(d),
+      configPath: defaultConfigPath(),
     });
     expect(
       proposals(d.e)
@@ -295,7 +323,11 @@ describe("cards stay out of topic planning (spec board-dream)", () => {
       const ids = withCards
         ? Array.from({ length: 6 }, (_, i) => card(d.e.vault, `Plan the garden party, part ${i}`))
         : [];
-      const summary = dream(d.e.vault, { platformDirsEnv: processDirsEnv(), now: onDay(1) });
+      const summary = dream(d.e.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: onDay(1),
+        configPath: defaultConfigPath(),
+      });
       expect(summary.topics).toBeDefined();
       counts.push(readTopicPlanOutcome(d.e.configPath)?.unassigned ?? 0);
       const topicText = [

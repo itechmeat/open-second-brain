@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,7 +55,10 @@ function basePref(
 
 describe("Brain artifact schema metadata", () => {
   test("preference writer omits schema_type unless supplied", () => {
-    const res = writePreference(vault, basePref("legacy"), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(vault, basePref("legacy"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const text = readFileSync(res.path, "utf8");
 
     expect(text).not.toContain("schema_type:");
@@ -68,7 +72,7 @@ describe("Brain artifact schema metadata", () => {
       basePref("custom", {
         schema_type: "Research",
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     expect(readFileSync(res.path, "utf8")).toContain("schema_type: research");
@@ -114,7 +118,7 @@ describe("Brain artifact schema metadata", () => {
       basePref("retire-me", {
         schema_type: "research",
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const retired = moveToRetired(vault, res.path, BRAIN_RETIRED_REASON.userRejected, {

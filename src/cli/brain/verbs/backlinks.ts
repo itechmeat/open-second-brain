@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { buildBacklinkIndex } from "../../../core/brain/backlinks.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
@@ -36,7 +37,7 @@ export async function cmdBrainBacklinks(argv: string[]): Promise<number> {
   // byte-identical.
   const index = buildBacklinkIndex(
     vault,
-    gatedOwnerScopeView(vault, resolveBrainAgent(flags, config)).scope,
+    gatedOwnerScopeView(vault, resolveBrainAgent(flags, config), defaultConfigPath()).scope,
   );
   // The reserved-token rule, asked here as `brain_backlinks` asks it, so
   // the two mirrors cannot drift on what a ref discloses. This verb runs

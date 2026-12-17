@@ -138,6 +138,8 @@ export interface BenchHost {
 
 export interface BenchRunOptions {
   readonly fixture: BenchFixture;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly runsDir: string;
@@ -288,11 +290,18 @@ interface RetrievedQuestion {
  */
 export function benchSearchConfig(
   vault: string,
+  configPath: string,
   pinnedKnobs: BenchPinnedKnobs = DEFAULT_BENCH_KNOB_PIN,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
 ): ReturnType<typeof resolveSearchConfig> {
-  return resolveSearchConfig({ vault, overrides: pinnedKnobs, protectToOwner, platformDirsEnv });
+  return resolveSearchConfig({
+    vault,
+    configPath,
+    overrides: pinnedKnobs,
+    protectToOwner,
+    platformDirsEnv,
+  });
 }
 
 /** Char budget per evidence excerpt a judged question carries. */
@@ -361,7 +370,13 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
   // will run under.
   const runDir = benchRunDirPath(opts.runsDir, opts.resume ?? freshRunId!);
   const vault = benchVaultDir(runDir);
-  const config = benchSearchConfig(vault, pinnedKnobs, opts.protectToOwner, opts.platformDirsEnv);
+  const config = benchSearchConfig(
+    vault,
+    opts.configPath,
+    pinnedKnobs,
+    opts.protectToOwner,
+    opts.platformDirsEnv,
+  );
   // The capability gate: the semantic lane is reachable only when the
   // run's suite declared the embeddings capability, so a pin can never
   // silently arm a lane the suite never asked for. Same ordering rule:

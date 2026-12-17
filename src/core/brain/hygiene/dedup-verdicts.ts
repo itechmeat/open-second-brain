@@ -103,9 +103,10 @@ export async function annotateDedupFindings(
   vault: string,
   findings: ReadonlyArray<HygieneFinding>,
   opts: AdvisoryDecisionOptions,
+  configPath: string,
 ): Promise<ReadonlyArray<AnnotatedItem<HygieneFinding>> | null> {
   if (!findings.some((f) => f.detector === "dedup" && f.targets.length === 2)) return null;
-  const cfg = advisoryDecisionConfig(vault, opts);
+  const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "dedup")) return null;
 
   const candidates: Array<{ index: number; pair: VerdictPairInput }> = [];

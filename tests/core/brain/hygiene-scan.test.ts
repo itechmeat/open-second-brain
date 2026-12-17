@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Hygiene kernel: scan over pure detectors
  * (continuity-hygiene-freshness suite, Task 8; kanban t_698db8f7 /
@@ -85,7 +86,11 @@ describe("conflicts detector", () => {
       },
       { resolveDeviceId },
     );
-    const report = runHygieneScan(vault, { detectors: ["conflicts"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["conflicts"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.findings).toHaveLength(1);
     const finding = report.findings[0]!;
     expect(finding.detector).toBe("conflicts");
@@ -95,7 +100,11 @@ describe("conflicts detector", () => {
   });
 
   test("no conflicts means no findings", () => {
-    const report = runHygieneScan(vault, { detectors: ["conflicts"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["conflicts"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.findings).toHaveLength(0);
   });
 });
@@ -114,7 +123,11 @@ describe("usefulness detector", () => {
       resultCount: 1,
       topArtifacts: [{ id: "pref-recalled" }],
     });
-    const report = runHygieneScan(vault, { detectors: ["usefulness"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["usefulness"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.findings).toHaveLength(1);
     const finding = report.findings[0]!;
     expect(finding.detector).toBe("usefulness");
@@ -141,7 +154,11 @@ describe("freshness detector", () => {
     );
     writeFileSync(join(vault, "notes-src.md"), "alpha CHANGED", "utf8");
 
-    const report = runHygieneScan(vault, { detectors: ["freshness"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["freshness"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const byAction = new Map(report.findings.map((f) => [f.proposed_action, f]));
     expect(byAction.get("recompile")?.targets[0]?.endsWith("stale.md")).toBe(true);
     expect(byAction.get("review")?.targets[0]?.endsWith("orphan.md")).toBe(true);
@@ -150,7 +167,7 @@ describe("freshness detector", () => {
 
 describe("scan composition", () => {
   test("runs every requested detector, freezes the digest, reports counts", () => {
-    const report = runHygieneScan(vault, { now: NOW });
+    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
     expect(report.detectors_run).toEqual([
       "conflicts",
       "dedup",
@@ -172,7 +189,11 @@ describe("scan composition", () => {
       "---\nid: pref-fm\ntags: [bad tag]\n---\n\nbody\n",
       "utf8",
     );
-    const report = runHygieneScan(vault, { detectors: ["tags", "frontmatter-tags"], now: NOW });
+    const report = runHygieneScan(vault, {
+      detectors: ["tags", "frontmatter-tags"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).toEqual(["tags", "frontmatter-tags"]);
     expect(report.counts["frontmatter-tags"]).toBe(1);
     expect(report.counts.tags).toBe(0);
@@ -182,8 +203,16 @@ describe("scan composition", () => {
 
   test("finding ids are deterministic across runs", () => {
     writePref("never-recalled", "2026-01-01T00:00:00Z");
-    const first = runHygieneScan(vault, { detectors: ["usefulness"], now: NOW });
-    const second = runHygieneScan(vault, { detectors: ["usefulness"], now: NOW });
+    const first = runHygieneScan(vault, {
+      detectors: ["usefulness"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+    const second = runHygieneScan(vault, {
+      detectors: ["usefulness"],
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(first.findings[0]?.id).toBe(second.findings[0]?.id);
   });
 });

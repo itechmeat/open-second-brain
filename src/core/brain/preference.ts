@@ -377,7 +377,7 @@ export interface WritePreferenceOptions {
    * started with `--config`, any `o2b brain` verb - passes its own, so
    * the stamped owner is the identity that surface answers under.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Platform directories of the host, for the agent-identity read. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
@@ -841,7 +841,7 @@ function withResolvedOwner(
   vault: string | null,
   path: string,
   input: WritePreferenceInput,
-  configPath: string | undefined,
+  configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): WritePreferenceInput {
@@ -869,7 +869,7 @@ export function resolvedOwnerFor(
   vault: string | null,
   path: string,
   explicit: string | undefined,
-  configPath: string | undefined,
+  configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): string | undefined {
@@ -877,7 +877,7 @@ export function resolvedOwnerFor(
   if (given) return gateNamedOwner(vault, path, given, configPath, platformDirsEnv, subject);
   let mode: string;
   try {
-    mode = loadIntegrityConfigForWrite(vault).owner_scope_delivery;
+    mode = loadIntegrityConfigForWrite(vault, configPath).owner_scope_delivery;
   } catch (err) {
     throw new Error(
       `preference owner cannot be resolved: Brain/_brain.yaml exists but could not be ` +
@@ -949,7 +949,7 @@ function gateNamedOwner(
   vault: string | null,
   path: string,
   given: string,
-  configPath: string | undefined,
+  configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): string {
@@ -957,7 +957,7 @@ function gateNamedOwner(
   // (write-side-trust, Task 7): a token's owner gate answers for the
   // token's agent, never for whoever the process config names.
   const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
-  const gateMode = loadIntegrityConfigSafe(vault).owner_scope_writes;
+  const gateMode = loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
   // The permissions document: the operator's shared setting, or the legacy
   // file on an unswitched machine (document-source.ts).
   const { document } = loadPermissionsDocumentFor(vault, configPath);
@@ -1125,6 +1125,7 @@ export function wouldRewritePreference(
   vault: string | null,
   input: WritePreferenceInput,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): boolean {
   const slug = validateSlug(input.slug);
   const path = preferencePathOf(vault, slug);
@@ -1134,7 +1135,7 @@ export function wouldRewritePreference(
     try {
       const found = storePreferenceEntry(slug);
       if (found === undefined || isRetiredEntry(found)) return true;
-      const owned = withResolvedOwner(vault, path, input, undefined, platformDirsEnv);
+      const owned = withResolvedOwner(vault, path, input, configPath, platformDirsEnv);
       const frontmatter = preferenceFrontmatter(owned, `pref-${slug}`);
       const written = withGuidance(
         storeFieldsOf(frontmatter),
@@ -1156,7 +1157,7 @@ export function wouldRewritePreference(
     // forward, and a render that omitted it would never match the bytes
     // on disk. No config path is needed - the file exists, so the
     // resolution can only carry forward, never stamp.
-    const owned = withResolvedOwner(vault, path, input, undefined, platformDirsEnv);
+    const owned = withResolvedOwner(vault, path, input, configPath, platformDirsEnv);
     const rendered = preferenceFrontmatter(owned, id);
     const body = renderPreferenceBody(owned);
     // The same tier merge the overwrite write performs, or this

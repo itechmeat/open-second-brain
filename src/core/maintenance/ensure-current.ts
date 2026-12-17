@@ -235,7 +235,7 @@ export interface EnsureCurrentOptions {
    * `defaultConfigPath()`. Threading this ensures the index that is checked and
    * (re)built matches the one the caller's server actually uses, e.g. under
    * `o2b mcp --config <custom>`. */
-  readonly configPath?: string;
+  readonly configPath: string;
   /** Test seam: replaces the detached spawn of a freshen-on-read run. */
   readonly freshenSpawn?: (argv: string[]) => void;
   readonly protectToOwner: OwnerProtection;
@@ -743,7 +743,7 @@ async function ensureVaultCurrentJudged(
   // layout. Its index steps still run once a store is set up.
   const mode = storeOnlyMode({
     vault,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.configPath,
   });
   const switched = mode.storeOnly;
 
@@ -822,7 +822,7 @@ async function ensureVaultCurrentJudged(
       try {
         runAutoStoreMigration(vault, {
           host: opts.storeMigrationHost,
-          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+          configPath: opts.configPath,
         });
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       } catch (e) {
@@ -846,7 +846,7 @@ async function ensureVaultCurrentJudged(
       } else {
         runAutoStoreMigration(vault, {
           host: opts.storeMigrationHost,
-          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+          configPath: opts.configPath,
         });
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       }
@@ -943,7 +943,7 @@ async function ensureVaultCurrentJudged(
   //    gate closed). Skipped when the kill switch says all.
   if (background && !migrationOwnsUpgrade(migrationSpawn)) {
     repairsAtStart({
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath: opts.configPath,
       launcher: hostDetachedLauncher(),
     });
   }

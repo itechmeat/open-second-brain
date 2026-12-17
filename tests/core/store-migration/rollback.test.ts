@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `--rollback` (task 2.6): migrate, write new records after the switch,
  * receive a remote record from before the switch late, roll back, and

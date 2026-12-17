@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
@@ -56,7 +57,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = renderDigest(vault, opts);
+    result = renderDigest(vault, opts, defaultConfigPath());
   } catch (exc) {
     return fail(`digest failed: ${(exc as Error).message ?? exc}`);
   }
@@ -69,7 +70,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
   const digestDate = isoDate(untilDate ?? new Date());
   const jsonContent = flags["json"]
     ? result.content
-    : renderDigest(vault, { ...opts, format: "json" }).content;
+    : renderDigest(vault, { ...opts, format: "json" }, defaultConfigPath()).content;
   try {
     delta = captureReportDelta(
       vault,

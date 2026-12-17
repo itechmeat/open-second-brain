@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The operator's standing rules and scoped rules on a switched vault
  * whose legacy `Brain/` tree was removed: the migration imports them into
@@ -61,7 +62,7 @@ test("standing and scoped rules read back whole from the store after the legacy 
   expect(before?.text).toBe(CONSTITUTION.trim());
   expect(scopedBefore.files.map((f) => f.key)).toEqual(["o2b", "claude-code"]);
 
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
 
@@ -87,7 +88,7 @@ test("standing and scoped rules read back whole from the store after the legacy 
 test("on a switched machine whose legacy tree is still there, the store is the truth", () => {
   bench = migratedBench();
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   // A stale legacy file edited after the switch is not what is in force.
   writeFileSync(join(vault, "Brain", "standing-rules.md"), "Stale text after the switch.\n");
   rmSync(join(vault, "Brain", "standing-rules", "harness"), { recursive: true });

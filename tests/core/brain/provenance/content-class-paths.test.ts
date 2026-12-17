@@ -191,6 +191,7 @@ describe("operator-authored CLI writes stay unmarked", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/ByHand.md",
       content: "operator words",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(true);
     const text = readFileSync(join(vault, "Notes/ByHand.md"), "utf8");

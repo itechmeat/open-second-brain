@@ -141,9 +141,13 @@ export function listSchemaPacks(vault: string): {
   };
 }
 
-export function buildSchemaStats(vault: string, reads: SchemaReportReads): SchemaStats {
+export function buildSchemaStats(
+  vault: string,
+  reads: SchemaReportReads,
+  configPath: string,
+): SchemaStats {
   const pack = loadSchemaPack(vault);
-  const report = buildSchemaReport(vault, reads);
+  const report = buildSchemaReport(vault, reads, configPath);
   const declared = emptyCounts();
   const vocabulary = emptyCounts();
   const used = emptyCounts();
@@ -183,13 +187,16 @@ export interface SchemaLintOptions {
 export function buildSchemaLint(
   vault: string,
   opts: SchemaLintOptions,
+  configPath: string,
 ): {
   findings: ReadonlyArray<SchemaReportFinding>;
 } {
   if (typeof opts?.readBlockedRelationRows !== "function") {
     throw new TypeError("buildSchemaLint: the read of the index's blocked edges is required");
   }
-  const findings: SchemaReportFinding[] = [...buildSchemaReport(vault, opts.reportReads).findings];
+  const findings: SchemaReportFinding[] = [
+    ...buildSchemaReport(vault, opts.reportReads, configPath).findings,
+  ];
   if (opts.dbPath !== undefined) {
     // Link-constraint enforcement happens in the indexer's
     // materialization post-pass; lint reads the blocked edges back
@@ -265,10 +272,11 @@ export function explainSchemaToken(
   vault: string,
   rawToken: string,
   reads: SchemaReportReads,
+  configPath: string,
 ): SchemaExplanation {
   const token = normalizeSchemaToken(rawToken);
   const pack = loadSchemaPack(vault);
-  const report = buildSchemaReport(vault, reads);
+  const report = buildSchemaReport(vault, reads, configPath);
   const categories = SCHEMA_VOCAB_CATEGORIES.filter((category) =>
     pack.vocabulary[category].includes(token),
   );
@@ -309,13 +317,17 @@ export function explainSchemaToken(
  * hand the caller a confident orphan list computed over a partial
  * corpus, which is the shape a-label-is-not-a-boundary exists to remove.
  */
-export function reviewSchemaOrphans(vault: string, reads: SchemaReportReads): SchemaOrphanReport {
+export function reviewSchemaOrphans(
+  vault: string,
+  reads: SchemaReportReads,
+  configPath: string,
+): SchemaOrphanReport {
   const reported: ReadonlyArray<SchemaReportFinding["kind"]> = [
     "unused-declaration",
     "unreadable-artifact",
   ];
   return {
-    orphans: buildSchemaReport(vault, reads).findings.filter((finding) =>
+    orphans: buildSchemaReport(vault, reads, configPath).findings.filter((finding) =>
       reported.includes(finding.kind),
     ),
   };

@@ -157,7 +157,8 @@ export interface SetExpirationResult {
 }
 
 export interface SetExpirationOptions {
-  /** Agent stamped on the audit event; defaults to the surface's own name. */
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string /** Agent stamped on the audit event; defaults to the surface's own name. */;
   readonly agent?: string;
   /** Injected clock, so a run stays reproducible. */
   readonly now?: Date;
@@ -325,7 +326,7 @@ export function setExpiration(
   vault: string,
   id: string,
   expires: string,
-  opts: SetExpirationOptions = {},
+  opts: SetExpirationOptions,
 ): SetExpirationResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -434,7 +435,7 @@ export function setExpiration(
   } finally {
     // The preference write is authoritative even if its audit append throws.
     if (preferenceWritten && trimmed.startsWith("pref-")) {
-      regenerateActiveQuiet(vault, { now, legacyOnly: true });
+      regenerateActiveQuiet(vault, { configPath: opts.configPath, now, legacyOnly: true });
     }
   }
 

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A displaced item on every surface (design D2, D5, D7.4, D7.6; spec
  * `pulse-board` "Items raised under 2.2.0 keep their numbers",
@@ -132,7 +133,10 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
 
   test("the tool's compact board marks the displaced item, and a read by spelling lists the items in the page's order", () => {
     const read = on(board.root, "dev-a", () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: agentIn(ALPHA) }, {}),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller: agentIn(ALPHA), configPath: defaultConfigPath() },
+        {},
+      ),
     );
     expect(read).toMatchObject({
       status: "ok",
@@ -150,7 +154,7 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
     // (design D2, D5); the displaced form names the other.
     const byNumber = on(board.root, "dev-a", () =>
       pulseRead(
-        { view: PULSE_VIEW_OPERATIONS, caller: agentIn(ALPHA) },
+        { view: PULSE_VIEW_OPERATIONS, caller: agentIn(ALPHA), configPath: defaultConfigPath() },
         { tokens: ["1", "1@dev-b"] },
       ),
     );
@@ -225,7 +229,7 @@ describe("a token collision before and after its renumber", () => {
       "=al1 (number is changing) notice: on b",
     );
     const before = on(a.root, a.device, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, {}),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, {}),
     );
     expect(before).toMatchObject({
       groups: [
@@ -248,7 +252,7 @@ describe("a token collision before and after its renumber", () => {
     deliver(b, a);
     expect(lineOf(blockOn(a.root, a.device, "alpha"), "on b")).toBe("=al2 (was al1) notice: on b");
     const after = on(a.root, a.device, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, {}),
+      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, {}),
     );
     expect(after).toMatchObject({
       groups: [
@@ -266,7 +270,10 @@ describe("a token collision before and after its renumber", () => {
     const shown = await o2bOn(a, ["show", "al2"], parent);
     expect(shown.stdout).toContain("  was al1");
     const full = on(a.root, a.device, () =>
-      pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { tokens: ["al2"] }),
+      pulseRead(
+        { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+        { tokens: ["al2"] },
+      ),
     );
     expect(full).toMatchObject({ items: [{ token: "al2", was: "al1" }] });
   });

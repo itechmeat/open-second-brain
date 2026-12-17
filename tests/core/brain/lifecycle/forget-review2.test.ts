@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Review round 2 (CodeRabbit) on the forget verbs: each case reproduces one
  * finding, verb by verb, on the layout it concerns.
@@ -127,7 +128,9 @@ describe("4650588369: retire and expire resolve a store record address to its en
     expect(
       readSignals({ vault: e.vault }, { states: "all" }).find((s) => s.id === a.id)?.state,
     ).toBe("retired");
-    setExpiration(e.vault, `store:shared/${captureRecordId(e, b.id)}`, "2026-12-01");
+    setExpiration(e.vault, `store:shared/${captureRecordId(e, b.id)}`, "2026-12-01", {
+      configPath: defaultConfigPath(),
+    });
     expect(frontmatter(e, b.id)?.["expiration_date"]).toBe("2026-12-01");
   });
 });
@@ -164,6 +167,7 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
       path: "twin",
       reason: "r",
       readable: notPledges,
+      configPath: defaultConfigPath(),
     });
     expect(res.path).toBe("Brain/dead-ends/twin.md");
     expect(
@@ -176,6 +180,7 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
         path: "twin",
         reason: "r",
         readable: () => true,
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       expect((err as Error).message).toContain("Brain/pledges/twin.md");
@@ -196,6 +201,7 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
       path: "twin",
       reason: "r",
       readable: notPledges,
+      configPath: defaultConfigPath(),
     });
     expect(res.path).toBe("Brain/dead-ends/twin.md");
   });
@@ -211,6 +217,7 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
       vault: e.vault,
       path: `[[store:shared/${captureRecordId(e, sig.id)}]]`,
       reason: "r",
+      configPath: defaultConfigPath(),
     });
     expect(res.path).toBe(`Brain/inbox/${sig.id}.md`);
   });
@@ -221,9 +228,15 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
     const name = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     mkdirSync(join(e.vault, "Brain", "dead-ends"), { recursive: true });
     writeFrontmatter(join(e.vault, "Brain", "dead-ends", `${name}.md`), { kind: "x" }, "Body.");
-    expect(tombstone({ host: LIFECYCLE_HOST, vault: e.vault, path: name, reason: "r" }).path).toBe(
-      `Brain/dead-ends/${name}.md`,
-    );
+    expect(
+      tombstone({
+        host: LIFECYCLE_HOST,
+        vault: e.vault,
+        path: name,
+        reason: "r",
+        configPath: defaultConfigPath(),
+      }).path,
+    ).toBe(`Brain/dead-ends/${name}.md`);
   });
 });
 
@@ -241,6 +254,7 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
       vault: link,
       path: `Brain/inbox/${sig.id}.md`,
       reason: "r",
+      configPath: defaultConfigPath(),
     });
     expect(res.path).toBe(`Brain/inbox/${sig.id}.md`);
     // Classified as the signal it is: its record is dual-written.
@@ -265,6 +279,7 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
         vault: e.vault,
         path: "sig-2026-11-20-escape",
         reason: "r",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(TombstoneError);
     expect(readFileSync(target, "utf8")).not.toContain("tombstoned");
@@ -292,6 +307,7 @@ describe("4650588402: a lane entry keeps the partition it lives in", () => {
       vault: e.vault,
       path: "Brain/.archives/abc.txt",
       reason: "r",
+      configPath: defaultConfigPath(),
     });
     const latest = records(e, "lane-entry").filter((r) => r.body["entry"] === "abc.txt");
     expect(latest.map((r) => r.partition)).toEqual(["shared", "shared"]);
@@ -326,10 +342,12 @@ describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
     writePreference(e.vault, prefInput("pred-rule"), {
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     writePreference(e.vault, prefInput("succ-rule"), {
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     storeWrite(
       () =>
@@ -359,6 +377,7 @@ describe("4650588377: correct appends no claim for a retirement that would not a
     writePreference(e.vault, prefInput("claimed-rule"), {
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
+      configPath: defaultConfigPath(),
     });
     storeWrite(
       () =>
@@ -390,6 +409,7 @@ describe("4650588377: correct appends no claim for a retirement that would not a
           flatlyWrong: true,
           dryRun: false,
           now: NOW,
+          configPath: defaultConfigPath(),
         }),
       ).toThrow(/not be applied|not applied/);
     }

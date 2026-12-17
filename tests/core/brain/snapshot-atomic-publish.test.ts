@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A snapshot archive appears under its final name only once it is complete.
  *
@@ -111,7 +112,12 @@ describe.skipIf(process.platform === "win32")("publishing a zstd snapshot", () =
     fakeZstd(`[ -e '${final}' ] && exit 9\nprintf 'archive-bytes' > "$out"`);
     process.env["PATH"] = bin;
 
-    const snap = createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade });
+    const snap = createSnapshot(
+      vault,
+      RUN_ID,
+      { reason: BRAIN_SNAPSHOT_REASON.upgrade },
+      defaultConfigPath(),
+    );
 
     const target = readFileSync(join(root, "zstd-target"), "utf8");
     expect(target).not.toBe(final);
@@ -127,9 +133,9 @@ describe.skipIf(process.platform === "win32")("publishing a zstd snapshot", () =
     fakeZstd(`printf 'torn' > "$out"\nexit 3`);
     process.env["PATH"] = bin;
 
-    expect(() => createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade })).toThrow(
-      /zstd exited with status 3/,
-    );
+    expect(() =>
+      createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade }, defaultConfigPath()),
+    ).toThrow(/zstd exited with status 3/);
 
     expect(snapshotEntries()).toEqual([]);
   });
@@ -171,9 +177,9 @@ describe.skipIf(process.platform === "win32")("publishing a zstd snapshot", () =
     fakeZstd(`printf 'mine' > "$out"`);
     process.env["PATH"] = bin;
 
-    expect(() => createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade })).toThrow(
-      /refusing to overwrite an existing archive/,
-    );
+    expect(() =>
+      createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade }, defaultConfigPath()),
+    ).toThrow(/refusing to overwrite an existing archive/);
 
     expect(readFileSync(final, "utf8")).toBe("someone-else");
     expect(snapshotEntries()).toEqual([`${RUN_ID}.tar.zst`]);
@@ -206,9 +212,9 @@ describe.skipIf(process.platform === "win32")("a compressor that never exits", (
     process.env[SNAPSHOT_TOOL_TIMEOUT_ENV] = "300";
 
     const started = Date.now();
-    expect(() => createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade })).toThrow(
-      /zstd did not finish within 300 ms and was stopped/,
-    );
+    expect(() =>
+      createSnapshot(vault, RUN_ID, { reason: BRAIN_SNAPSHOT_REASON.upgrade }, defaultConfigPath()),
+    ).toThrow(/zstd did not finish within 300 ms and was stopped/);
 
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(snapshotEntries()).toEqual([]);

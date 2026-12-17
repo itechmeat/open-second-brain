@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The lanes whose records a topic names by a looser identity than the
  * exact title (preferences, by `topicKey`; captured ideas, by keying
@@ -55,7 +56,7 @@ function rule(vault: string | null, slug: string, topic: string) {
       confirmed_at: "2026-11-02T00:00:00Z",
       evidenced_by: ["[[sig-x]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

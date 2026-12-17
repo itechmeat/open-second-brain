@@ -77,15 +77,19 @@ function machine(device: string): StoreHandle {
 }
 
 function silent(at: number) {
-  const report = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: new Date(at),
-  });
+  const report = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: new Date(at),
+    },
+    defaultConfigPath(),
+  );
   return [...report.warnings, ...report.errors].filter((i) => i.code === VIEW_WRITER_SILENT_CODE);
 }
 

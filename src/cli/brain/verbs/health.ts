@@ -20,14 +20,18 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = runDoctor(vault, {
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-    });
+    result = runDoctor(
+      vault,
+      {
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return fail(`health failed: ${(exc as Error).message ?? exc}`);
   }

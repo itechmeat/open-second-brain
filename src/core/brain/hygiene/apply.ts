@@ -62,7 +62,7 @@ export interface HygieneApplyOptions {
    */
   readonly subject?: WriteSubject;
   /** The configuration the store is read with (the reach check of each action). */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The read of this device's id a `supersede` executor appends its claim
    * with (`ResolveClaimDeviceId` of `../truth/store.ts`), supplied by the
@@ -105,6 +105,7 @@ async function executeFinding(
         throw new Error("merge finding must carry exactly two targets");
       }
       const plan = mergePreferences(vault, keep, drop, {
+        configPath: opts.configPath,
         now: opts.now,
         agentName: opts.agent,
         platformDirsEnv: opts.platformDirsEnv,
@@ -145,11 +146,12 @@ async function executeFinding(
     }
     case "recompile": {
       const page = finding.targets[0];
-      const plan = planRecompile(vault);
+      const plan = planRecompile(vault, { configPath: opts.configPath });
       const scoped = Object.freeze({
         entries: Object.freeze(plan.entries.filter((entry) => entry.page === page)),
       });
       const result = await executeRecompile(vault, scoped, {
+        configPath: opts.configPath,
         agent: opts.agent,
         now: opts.now,
       });
@@ -187,6 +189,7 @@ async function executeFinding(
         throw new Error("retire finding names no retired copy besides the canonical");
       }
       const result = retireDocumentCopies(vault, copies, {
+        configPath: opts.configPath,
         agent: opts.agent,
         now: opts.now,
         platformDirsEnv: opts.platformDirsEnv,

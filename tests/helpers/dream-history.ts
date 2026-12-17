@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -373,6 +374,7 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
     for (const [name, value] of Object.entries(options.settings ?? {})) {
       setBrainSetting(
         {
+          configPath: defaultConfigPath(),
           forgetDreamOwnerCheck: () => {},
           vault: env.vault,
           authority: "human",
@@ -427,7 +429,10 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
       for (const event of visible) {
         if (event.kind === "evidence" && event.device !== undefined) continue;
         if (event.kind === "preference")
-          writePreference(env.vault, event.input, { platformDirsEnv: processDirsEnv() });
+          writePreference(env.vault, event.input, {
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          });
         else if (event.kind === "retire") {
           moveToRetired(
             env.vault,
@@ -468,7 +473,7 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
           }
         }
       }
-      dream(env.vault, { platformDirsEnv: processDirsEnv(), now });
+      dream(env.vault, { platformDirsEnv: processDirsEnv(), now, configPath: defaultConfigPath() });
     };
     if (options.replay) {
       for (let day = 0; day <= coveredDay; day++) dailyPass(day);
@@ -479,6 +484,7 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
         dream(env.vault, {
           platformDirsEnv: processDirsEnv(),
           now: passInstant(replayDay, passAt),
+          configPath: defaultConfigPath(),
         });
       }
     } else {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Lifecycle review: pre-dream intent review, retention lifecycle, dream dry-run preview, and staleness scan.
  *
@@ -36,7 +37,7 @@ import { processDirsEnv } from "../../core/platform-dirs.ts";
  */
 function reviewView(ctx: ServerContext): ArtifactRefView {
   return everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     reachView(ctx.vault, contextReach(ctx)),
   );
 }
@@ -51,10 +52,14 @@ async function toolBrainIntentReview(
   // rejected retired records the caller may read only, and a withheld one
   // moves no topic, count or decision (a-label-is-not-a-boundary, U3).
   const readable = readableAtContextReachOrUndefined(ctx);
-  const report = buildIntentReview(ctx.vault, {
-    now: nowDate ?? new Date(),
-    ...(readable !== undefined ? { readable } : {}),
-  });
+  const report = buildIntentReview(
+    ctx.vault,
+    {
+      now: nowDate ?? new Date(),
+      ...(readable !== undefined ? { readable } : {}),
+    },
+    defaultConfigPath(),
+  );
   return {
     schema_version: report.schema_version,
     generated_at: report.generated_at,
@@ -110,7 +115,7 @@ async function toolBrainReviewCandidates(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
-      configPath: ctx.configPath ?? undefined,
+      configPath: ctx.configPath ?? defaultConfigPath(),
     });
   } catch {
     searchConfig = undefined;
@@ -129,22 +134,27 @@ async function toolBrainReviewCandidates(
     const slug = brainArtifactSlug(id);
     return [`pref-${slug}`, `ret-${slug}`];
   };
-  const report = await buildReviewCandidates(ctx.vault, {
-    platformDirsEnv: processDirsEnv(),
-    ...(readable !== undefined ? { readable } : {}),
-    // The stored-vector tier probes only the retires `would_retire` keeps,
-    // so `retire_siblings_semantic` reflects no hidden retire.
-    retiringVisible: (id) => view.row(...bothSpellings(id)),
-    // The gate honours the server's own config file, as the write side does.
-    retireSiblingsEnabled: resolveNearDuplicateRetireSiblingsEnabled(ctx.configPath ?? undefined),
-    // The projection is read-only, but it runs a full dry-run
-    // consolidation pass to produce it - the same pass, and so the same
-    // budget, as `brain_dream`.
-    safeguard: toolSafeguard(ctx, OPERATION.dream),
-    ...(onProgress ? { onProgress } : {}),
-    ...(nowDate ? { now: nowDate } : {}),
-    ...(searchConfig !== undefined ? { searchConfig } : {}),
-  });
+  const report = await buildReviewCandidates(
+    ctx.vault,
+    {
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      platformDirsEnv: processDirsEnv(),
+      ...(readable !== undefined ? { readable } : {}),
+      // The stored-vector tier probes only the retires `would_retire` keeps,
+      // so `retire_siblings_semantic` reflects no hidden retire.
+      retiringVisible: (id) => view.row(...bothSpellings(id)),
+      // The gate honours the server's own config file, as the write side does.
+      retireSiblingsEnabled: resolveNearDuplicateRetireSiblingsEnabled(ctx.configPath ?? undefined),
+      // The projection is read-only, but it runs a full dry-run
+      // consolidation pass to produce it - the same pass, and so the same
+      // budget, as `brain_dream`.
+      safeguard: toolSafeguard(ctx, OPERATION.dream),
+      ...(onProgress ? { onProgress } : {}),
+      ...(nowDate ? { now: nowDate } : {}),
+      ...(searchConfig !== undefined ? { searchConfig } : {}),
+    },
+    defaultConfigPath(),
+  );
   // A retire-sibling pair names two preferences; it is kept only when the
   // caller may see both, in both spellings, and the list is filtered
   // before anything is counted, so a withheld page moves no number.
@@ -235,7 +245,7 @@ async function toolBrainStaleScan(
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   void _args;
-  const cfg = loadTemporalConfigSafe(ctx.vault);
+  const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
   // Every stale row names its artifact by id, topic and vault-relative
   // path (a-label-is-not-a-boundary, U3). Log shards are named by date
   // and shared by construction, so they carry no ownership to read.

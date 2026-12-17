@@ -552,12 +552,17 @@ export function planExtractSignals(
   vault: string,
   sessionId: string,
   opts: PlanExtractSignalsOptions,
+  configPath: string,
 ): SignalExtractionPlan {
   const trimmed = sessionId.trim();
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
   }
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: opts.platformDirsEnv },
+    configPath,
+  );
   const boundaryDecision = boundary.sessionDecision(trimmed);
   if (boundaryDecision !== "capture") {
     throw new ExtractSignalsError(
@@ -725,12 +730,17 @@ export function commitExtractedSignals(
   sessionId: string,
   payload: unknown,
   opts: CommitExtractedSignalsOptions,
+  configPath: string,
 ): CommitExtractedSignalsResult {
   const trimmed = sessionId.trim();
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
   }
-  const boundary = buildCaptureBoundary(vault, { platformDirsEnv: opts.platformDirsEnv });
+  const boundary = buildCaptureBoundary(
+    vault,
+    { platformDirsEnv: opts.platformDirsEnv },
+    configPath,
+  );
   const boundaryDecision = boundary.sessionDecision(trimmed);
   if (boundaryDecision !== "capture") {
     throw new ExtractSignalsError(

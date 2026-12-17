@@ -36,7 +36,7 @@ export async function cmdBrainProfile(argv: string[]): Promise<number> {
       else ok("profile is fresh (use --force to regenerate)");
       return 0;
     }
-    const result = writeProfileDoc(vault, { now });
+    const result = writeProfileDoc(vault, { now }, defaultConfigPath());
     if (json) {
       okJson({
         ok: true,

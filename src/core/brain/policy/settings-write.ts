@@ -88,7 +88,8 @@ export {
 export interface BrainSettingsReadContext {
   /** The vault (`null`: none configured, which reads the store). */
   readonly vault: string | null;
-  readonly configPath?: string;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /**
    * The store a caller opened and checked (the pulse board's owner
    * settings): the settings are read from it and written to it, and the
@@ -154,7 +155,7 @@ function modeOf(ctx: BrainSettingsReadContext): BrainSettingsMode {
   if (ctx.vault === null) return "store";
   const mode = storeOnlyMode({
     vault: ctx.vault,
-    ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath,
   });
   return mode.storeOnly ? "store" : "legacy";
 }
@@ -210,7 +211,7 @@ function commitFrom(ctx: BrainSettingsWriteContext, read: SharedRead): SettingsC
 /** The raw settings a candidate is validated against: those of the store the decision was read from. */
 function rawSettingsOf(ctx: BrainSettingsReadContext, read: SharedRead): Record<string, unknown> {
   return readRawBrainSettingsFromStore({
-    ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath,
     ...(read.store !== undefined ? { store: read.store } : {}),
   });
 }

@@ -351,15 +351,19 @@ export function triggerQueueArgs(
     const now = new Date();
     const scan = scanTriggers(vault, {
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       now,
     });
     if (terminal) {
@@ -382,7 +386,9 @@ export function triggerQueueArgs(
 export function hygieneApplyArgs(vault: string): Record<string, unknown> {
   return {
     mode: "apply",
-    ids: runHygieneScan(vault, { now: new Date() }).findings.map((f) => f.id),
+    ids: runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() }).findings.map(
+      (f) => f.id,
+    ),
   };
 }
 

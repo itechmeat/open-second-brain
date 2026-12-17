@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../core/config.ts";
 /**
  * The request plumbing every `o2b://` resource reader shares (task
  * 3.19): the visibility view and the delivery binding built once per
@@ -78,7 +79,7 @@ export interface ResourceContent {
 export const MIME_MARKDOWN = "text/markdown";
 
 export function requestView(ctx: ResourceContext): RequestView {
-  const owner = gatedOwnerScopeView(ctx.vault, ctx.agentName);
+  const owner = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
   const reach = reachView(ctx.vault, resolvedTransportReach(ctx.reach));
   return Object.freeze({
     ownerScope: owner.scope,

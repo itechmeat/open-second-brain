@@ -61,7 +61,7 @@ afterEach(() => {
 
 function start(m: VaultMachine): ReturnType<typeof runAutoStoreMigration> {
   m.use();
-  return runAutoStoreMigration(m.vault, { settleMs: 0 });
+  return runAutoStoreMigration(m.vault, { settleMs: 0, configPath: defaultConfigPath() });
 }
 
 function capture(m: VaultMachine, slug: string): void {
@@ -124,7 +124,11 @@ function expectNoDeviceLocalState(m: VaultMachine): void {
 function switchedOn200(a: VaultMachine): void {
   a.use();
   initStore({ root: a.externalStore });
-  const outcome = migrateStore(a.vault, { resume: true, settleMs: 0 });
+  const outcome = migrateStore(a.vault, {
+    resume: true,
+    settleMs: 0,
+    configPath: defaultConfigPath(),
+  });
   expect(outcome.mode).toBe("migration");
   expect(a.root()).toBe(a.externalStore);
 }
@@ -320,38 +324,51 @@ describe("a transport that drops hidden folders", () => {
     expect(existsSync(b.vaultStore)).toBe(false);
 
     b.use();
-    const first = collectRuntimeNotices(b.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      oneTime: true,
-    });
+    const first = collectRuntimeNotices(
+      b.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        oneTime: true,
+      },
+      defaultConfigPath(),
+    );
     const line = first.find((n) => n.code === "store_migration_waiting");
     expect(line?.message).toContain(STORE_VAULT_DIR);
     expect(line?.message).toContain("hidden folders");
     expect(line?.message).toContain("dev-a");
     // Once a day: the next session start the same day says nothing more.
-    const second = collectRuntimeNotices(b.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      oneTime: true,
-    });
+    const second = collectRuntimeNotices(
+      b.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        oneTime: true,
+      },
+      defaultConfigPath(),
+    );
     expect(second.some((n) => n.code === "store_migration_waiting")).toBe(false);
     // The status block and the doctor say it every time.
     const status = JSON.stringify(
       buildStoreStatusBlock(
         { vault: b.vault, configPath: null },
         { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
       ),
     );
     expect(status).toContain("hidden folders");
-    const report = await runDoctor(b.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const report = await runDoctor(
+      b.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     expect(JSON.stringify(report)).toContain("hidden folders");
 
     // A transport that carries hidden folders ends the wait.

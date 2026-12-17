@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The schema pack's store fields round-trip the rendered entries exactly:
  * an entry the general YAML parser would read otherwise (a ` #` inside
@@ -22,7 +23,13 @@ afterEach(() => {
 test("an entry holding a comment marker is stored as rendered", () => {
   env = makeStoreEnv("o2b-schema-roundtrip-", { legacyTree: false, configureVault: false });
   writeSchemaPackToStore(
-    { forgetDreamOwnerCheck: () => {}, vault: null, authority: "human", agent: "@t" },
+    {
+      forgetDreamOwnerCheck: () => {},
+      vault: null,
+      authority: "human",
+      agent: "@t",
+      configPath: defaultConfigPath(),
+    },
     "schema:\n  expert_routing:\n    - review=docs #style\n  link_types:\n    - cites\n",
     "schema:\n  {}\n",
     { fields: {}, decidedBy: {} },

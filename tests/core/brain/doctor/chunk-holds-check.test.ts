@@ -206,15 +206,19 @@ describe("the registered instance and its exits", () => {
   });
 
   test("a semantic vault whose index is absent produces no held finding from runDoctor", () => {
-    const result = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-      configPath,
-    });
+    const result = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+        configPath,
+      },
+      defaultConfigPath(),
+    );
     expect(result.warnings.filter((i) => i.code === CHUNK_HOLDS_ACTIVE_CODE)).toEqual([]);
   });
 

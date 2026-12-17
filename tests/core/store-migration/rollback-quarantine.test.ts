@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A rollback with a quarantined pending blob (change store-hardening,
  * spec `store-shard-gaps`, "Rollback with a quarantined pending blob"): the

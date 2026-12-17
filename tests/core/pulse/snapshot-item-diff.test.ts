@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A pulse snapshot file whose item carries a malformed `diff` (design D5,
  * D15): no `diff`, a `diff` that is not an array, or an array holding
@@ -44,7 +45,7 @@ const caller = {
 function raise(summary: string): string {
   const answer: PulseWriteAnswer = withDeviceId(DEVICE, () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller },
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
       withChangeText({
         changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
       }),

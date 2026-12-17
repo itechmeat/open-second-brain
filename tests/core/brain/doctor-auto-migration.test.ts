@@ -77,15 +77,19 @@ afterEach(() => {
 });
 
 function codes(now: Date = NOW) {
-  const result = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now,
-  });
+  const result = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now,
+    },
+    defaultConfigPath(),
+  );
   return { result, all: [...result.warnings, ...(result.uncertain ?? [])] };
 }
 
@@ -140,6 +144,7 @@ describe("the store status block", () => {
     const block = buildStoreStatusBlock(
       { vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     const migration = block["migration"] as { automatic: { state: string; next_start: string } };
     expect(migration.automatic.state).toBe("pending");
@@ -151,6 +156,7 @@ describe("the store status block", () => {
     const block = buildStoreStatusBlock(
       { vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     const migration = block["migration"] as {
       automatic: { state: string; automatic: boolean; setting_problem?: string };

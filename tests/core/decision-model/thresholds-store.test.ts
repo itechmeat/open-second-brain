@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The local per-model thresholds store (issue #264): file shape,
  * append-only history, per-vault overrides, and the enforce gate keyed by
@@ -89,15 +90,18 @@ const COMPATIBLE_ENFORCE = {
 };
 
 function resolveWithStore(config: Record<string, string>, vault: string | null = null) {
-  return resolveDecisionModelConfig({
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    env: { O2B_TEST_THR_KEY: "unused" } as NodeJS.ProcessEnv,
-    config,
-    vault,
-    thresholdsPath: storePath,
-    measuredTunedMark: null,
-  });
+  return resolveDecisionModelConfig(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: { O2B_TEST_THR_KEY: "unused" } as NodeJS.ProcessEnv,
+      config,
+      vault,
+      thresholdsPath: storePath,
+      measuredTunedMark: null,
+    },
+    defaultConfigPath(),
+  );
 }
 
 describe("the thresholds store file", () => {
@@ -243,19 +247,22 @@ describe("the enforce gate keys on the model id", () => {
   });
 
   test("the baseline family keeps enforcing with no store at all", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { TYPESAFE_API_KEY: "unused" } as NodeJS.ProcessEnv,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "typesafe",
-        decision_model_uses: "dedup:enforce",
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { TYPESAFE_API_KEY: "unused" } as NodeJS.ProcessEnv,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "typesafe",
+          decision_model_uses: "dedup:enforce",
+        },
+        vault: null,
+        thresholdsPath: storePath,
+        measuredTunedMark: null,
       },
-      vault: null,
-      thresholdsPath: storePath,
-      measuredTunedMark: null,
-    });
+      defaultConfigPath(),
+    );
     expect(cfg.uses.dedup).toBe("enforce");
     expect(cfg.shadowOnlyUses).toEqual([]);
   });
@@ -291,15 +298,18 @@ describe("the enforce gate keys on the model id", () => {
       values: { low_priority_min: 0.85 },
       source: "set",
     });
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: { O2B_TEST_THR_KEY: "unused" } as NodeJS.ProcessEnv,
-      config: COMPATIBLE_ENFORCE,
-      vault: null,
-      thresholdsPath: null,
-      measuredTunedMark: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: { O2B_TEST_THR_KEY: "unused" } as NodeJS.ProcessEnv,
+        config: COMPATIBLE_ENFORCE,
+        vault: null,
+        thresholdsPath: null,
+        measuredTunedMark: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.uses.dedup).toBe("shadow");
   });
 });

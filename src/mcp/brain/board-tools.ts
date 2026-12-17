@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_board` (change task-board, WP7; design D9.1, D9.9, L2, L3, D27.5,
  * D27.6, D26 `BOARD_TOOLS`, `BOARD_LOCAL_REACH_ONLY`, `boardCallContext`):
@@ -289,7 +290,7 @@ function toolBrainBoard(
   }
   const request = requestOf(args, action as BoardAction);
   // Without the private partition: the refusal before the workspace is resolved (L2).
-  if (!boardHeldHere(ctx.configPath ?? undefined, BOARD_HOST.view)) {
+  if (!boardHeldHere(ctx.configPath ?? defaultConfigPath(), BOARD_HOST.view)) {
     return serializeBoardAnswer(boardNotHeldAnswer(request.action));
   }
   let call: BoardCallContext;

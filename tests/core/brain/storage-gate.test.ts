@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The capacity gate decision (`evaluateCapacityGate`).
  *
@@ -49,7 +50,7 @@ function configureCap(capBytes: number): void {
 }
 
 function resolvedCap(): number | null {
-  return resolveStorage(loadBrainConfig(vault)).cap_bytes;
+  return resolveStorage(loadBrainConfig(vault, defaultConfigPath())).cap_bytes;
 }
 
 function writePages(name: string, totalBytes: number): void {

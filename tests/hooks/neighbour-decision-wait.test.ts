@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The neighbour-updates lane's decision wait, without a subprocess: the
  * request gets the rest of the lane's budget and never more than half the
@@ -55,22 +56,25 @@ describe("the neighbour lane's decision wait", () => {
     server = await startFakeSystemOne();
     server.setReply(() => ({ hang: true }));
     const env = { O2B_TEST_WAIT_KEY: FAKE_DECISION_KEY };
-    const config = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: env as NodeJS.ProcessEnv,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: server.url,
-        decision_model_id: "nb-model",
-        decision_model_env_key: "O2B_TEST_WAIT_KEY",
-        decision_model_uses: "neighbour_relevant:enforce",
-        decision_model_hook_budget_ms: "60000",
+    const config = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: env as NodeJS.ProcessEnv,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: server.url,
+          decision_model_id: "nb-model",
+          decision_model_env_key: "O2B_TEST_WAIT_KEY",
+          decision_model_uses: "neighbour_relevant:enforce",
+          decision_model_hook_budget_ms: "60000",
+        },
+        vault,
+        thresholdsPath: null,
       },
-      vault,
-      thresholdsPath: null,
-    });
+      defaultConfigPath(),
+    );
     // The hook's start, as the lane sees it: nothing elapsed yet.
     const remainingMs = neighbourDecisionWaitMs(SMALL_CEILING_MS, 0);
     expect(remainingMs).toBeGreaterThanOrEqual(MIN_REQUEST_MS);

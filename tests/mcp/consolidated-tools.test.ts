@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Consolidated read tools (token-diet, t_3920db77): `brain_brief`,
  * `brain_analytics`, and `schema_inspect` dispatch by `view`. The
@@ -51,7 +52,7 @@ beforeEach(() => {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   ctx = { vault, configPath, protectToOwner: restrictToOwner } as unknown as ServerContext;
 });

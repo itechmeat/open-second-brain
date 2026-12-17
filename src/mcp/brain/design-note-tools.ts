@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * One-shot design-note tool (salience-lifecycle-enrichment, unit 7,
  * t_c87644b4).
@@ -46,7 +47,7 @@ async function toolBrainDesignNote(
       const report = planDesignNote(vault, topic, {
         now: new Date(),
         reads: DESIGN_NOTE_READS,
-        ownerScope: gatedOwnerScopeView(vault, ctx.agentName).scope,
+        ownerScope: gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()).scope,
         readable: readableAtContextReach(ctx),
       });
       const g = report.grounding;

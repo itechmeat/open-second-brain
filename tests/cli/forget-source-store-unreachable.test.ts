@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain forget-source` and `brain_delete_by_source` on a switched
  * vault (the vault's memory lives in the store) whose `events` shards
@@ -51,7 +52,7 @@ function lockedSwitchedVault(): MigrationBench {
     `---\nid: sig-leaked\ntopic: leaked\nprinciple: Leaked rule\n_status: active\n` +
       `source_path: ${SOURCE}\n---\n`,
   );
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
 

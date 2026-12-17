@@ -4,6 +4,7 @@ import * as real from "../../src/core/brain/dream.ts";
 import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { defaultConfigPath } from "../../src/core/config.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/brain/dream-types.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
@@ -11,12 +12,18 @@ export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core
 
 export function dream(
   vault: string | null,
-  opts: DreamOptions = { platformDirsEnv: processDirsEnv() },
+  opts: Partial<DreamOptions> = {},
   host?: DreamHost,
 ): DreamRunSummary {
+  const resolved = {
+    platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
+    ...opts,
+  } as DreamOptions;
   return real.dream(
     vault,
-    opts,
-    host ?? (opts.dryRun === true ? undefined : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS)),
+    resolved,
+    host ??
+      (resolved.dryRun === true ? undefined : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS)),
   );
 }

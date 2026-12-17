@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Root C: a withheld read answers exactly as an absent one
  * (private-is-not-a-suggestion, unit 5).
@@ -129,7 +130,7 @@ function makePref(slug: string, topic?: string): void {
       evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
       confirmed_at: "2026-05-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The activity digest and the lessons digest answer at the caller's reach.
  *
@@ -98,7 +99,7 @@ function confirmed(vault: string, slug: string, principle: string): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -172,7 +173,7 @@ function fixture(withPrivate: boolean, evidenceAgeMs = EVIDENCE_AGE_MS): Fixture
     });
     reserve(vault, vaultRelative(deadEnd.entry.path, vault));
   }
-  regenerateLessons(vault);
+  regenerateLessons(vault, defaultConfigPath());
   return { base, configPath, vault };
 }
 

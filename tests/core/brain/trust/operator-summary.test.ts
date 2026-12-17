@@ -52,15 +52,19 @@ describe("buildOperatorSummary - structural envelope", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       dreamSummary: emptyDream(),
     });
     expect(r.trust_verdict).toBe("clean");
@@ -89,15 +93,19 @@ describe("buildOperatorSummary - structural envelope", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       dreamSummary: emptyDream(),
       guardrails: {
         promotion_min_signals: 2,
@@ -126,15 +134,19 @@ describe("buildOperatorSummary - structural envelope", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
     });
     expect(r.verification_delta.summary.confirmed).toBe(0);
     expect(r.verification_delta.entries).toEqual([]);
@@ -146,15 +158,19 @@ describe("buildOperatorSummary - structural envelope", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       dreamSummary: emptyDream(),
     });
     expect(Object.isFrozen(r)).toBe(true);
@@ -172,15 +188,19 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
     });
     // The break can refuse more than one scan on this surface (the lint
     // resolver shares the directory); the row is about WHAT refused, so
@@ -201,15 +221,19 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       readable: () => true,
     });
     const errors = r.collect_errors ?? [];
@@ -225,15 +249,19 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
     });
     expect(r.collect_errors).toBeUndefined();
   });
@@ -247,15 +275,19 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         storePagesIn,
         maintenance: OPERATOR_SUMMARY_MAINTENANCE,
         doctorPass: (target, options) =>
-          runDoctor(target, {
-            protectToOwner: restrictToOwner,
-            platformDirsEnv: processDirsEnv(),
-            readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
-            env: process.env,
-            ...options,
-            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          }),
+          runDoctor(
+            target,
+            {
+              protectToOwner: restrictToOwner,
+              platformDirsEnv: processDirsEnv(),
+              readIndexStamp: attestationIndexStamp,
+              configPath: defaultConfigPath(),
+              env: process.env,
+              ...options,
+              readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            },
+            defaultConfigPath(),
+          ),
       }),
     );
     expect(md).toContain("## Collection errors");
@@ -269,15 +301,19 @@ describe("renderOperatorSummaryMarkdown", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       dreamSummary: emptyDream(),
     });
     const md = renderOperatorSummaryMarkdown(r);
@@ -293,15 +329,19 @@ describe("renderOperatorSummaryMarkdown", () => {
       storePagesIn,
       maintenance: OPERATOR_SUMMARY_MAINTENANCE,
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        runDoctor(
+          target,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       dreamSummary: emptyDream(),
       guardrails: {
         promotion_min_signals: 2,

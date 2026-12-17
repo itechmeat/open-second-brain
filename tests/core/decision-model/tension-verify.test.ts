@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `brain_tension verify` (issue #213, Part 5, use `tension`) through the
  * MCP tool, the real config resolution, the `systemone` adapter and a
@@ -34,7 +35,6 @@ import {
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 
@@ -205,14 +205,19 @@ describe("tension verify privacy and writes", () => {
   test("a private subject note is never sent and its tension gets no verdict", async () => {
     note("notes/spaces.md", "Never use tabs.", ["visibility: private"]);
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), {
-      noteWalk: TENSION_NOTE_WALK,
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: enforce(),
-      provider,
-    });
+    const out = await verifyTensions(
+      vault,
+      listTensions(vault),
+      {
+        noteWalk: TENSION_NOTE_WALK,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.available).toBe(true);
     const clash = out.rows.find((r) => r.item.slug === clashSlug)!;
     expect(clash.verdict).toBeNull();
@@ -222,14 +227,19 @@ describe("tension verify privacy and writes", () => {
   test("an unresolvable subject is never sent", async () => {
     const orphan = seed("notes/gone.md", "notes/tabs.md", "Gone quote", "Always use tabs.");
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), {
-      noteWalk: TENSION_NOTE_WALK,
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: enforce(),
-      provider,
-    });
+    const out = await verifyTensions(
+      vault,
+      listTensions(vault),
+      {
+        noteWalk: TENSION_NOTE_WALK,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.rows.find((r) => r.item.slug === orphan)!.verdict).toBeNull();
     expect(JSON.stringify(provider.requests)).not.toContain("Gone quote");
   });
@@ -245,14 +255,19 @@ describe("tension verify privacy and writes", () => {
     const twin = seed("note-twin", "note-solo", "Use tabs here.", "Keep spaces.");
     const solo = seed("note-solo", "notes/tabs.md", "Keep spaces.", "Always use tabs.");
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), {
-      noteWalk: TENSION_NOTE_WALK,
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: enforce(),
-      provider,
-    });
+    const out = await verifyTensions(
+      vault,
+      listTensions(vault),
+      {
+        noteWalk: TENSION_NOTE_WALK,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.rows.find((r) => r.item.slug === twin)!.verdict).toBeNull();
     expect(out.rows.find((r) => r.item.slug === solo)!.verdict?.verdict).toBe("contradicts");
     expect(JSON.stringify(provider.requests)).not.toContain("Use tabs here.");
@@ -263,14 +278,19 @@ describe("tension verify privacy and writes", () => {
       const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }), {
         fail: reason,
       });
-      const out = await verifyTensions(vault, listTensions(vault), {
-        noteWalk: TENSION_NOTE_WALK,
-        configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        config: enforce(),
-        provider,
-      });
+      const out = await verifyTensions(
+        vault,
+        listTensions(vault),
+        {
+          noteWalk: TENSION_NOTE_WALK,
+          configPath: defaultConfigPath(),
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: enforce(),
+          provider,
+        },
+        defaultConfigPath(),
+      );
       expect(out).toMatchObject({ available: false, reason });
       expect(out.rows.every((r) => r.verdict === null)).toBe(true);
     });
@@ -293,14 +313,19 @@ describe("tension verify privacy and writes", () => {
     });
     resetDecisionSpendCache();
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
-    const out = await verifyTensions(vault, listTensions(vault), {
-      noteWalk: TENSION_NOTE_WALK,
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: { ...enforce(), dailyCostGateUsd: 0.5 },
-      provider,
-    });
+    const out = await verifyTensions(
+      vault,
+      listTensions(vault),
+      {
+        noteWalk: TENSION_NOTE_WALK,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: { ...enforce(), dailyCostGateUsd: 0.5 },
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out).toMatchObject({ available: false, reason: "cost_gate" });
     expect(provider.requests).toHaveLength(0);
   });
@@ -308,14 +333,19 @@ describe("tension verify privacy and writes", () => {
   test("the vault tree is unchanged apart from the accounting log", async () => {
     const before = treeEntries(vault);
     const provider = new FakeChoiceProvider(() => ({ choice: "unrelated", p: 0.99 }));
-    const out = await verifyTensions(vault, listTensions(vault), {
-      noteWalk: TENSION_NOTE_WALK,
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: enforce(),
-      provider,
-    });
+    const out = await verifyTensions(
+      vault,
+      listTensions(vault),
+      {
+        noteWalk: TENSION_NOTE_WALK,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: enforce(),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(out.rows.every((r) => r.lowPriority)).toBe(true);
     const after = treeEntries(vault);
     for (const key of Array.from(after.keys()))

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A refused note create leaves no disposition row (change
  * `lane-reach-residuals`, the requirement "A refusal below local reach
@@ -40,7 +41,13 @@ async function staged(name: string): Promise<LaneEnv> {
   const e = makeLaneEnv("store", `o2b-lane-create-note-ledger-${name}-`);
   lanes.push(e);
   setBrainSetting(
-    { forgetDreamOwnerCheck: () => {}, vault: e.vault, authority: "human", agent: "operator" },
+    {
+      configPath: defaultConfigPath(),
+      forgetDreamOwnerCheck: () => {},
+      vault: e.vault,
+      authority: "human",
+      agent: "operator",
+    },
     PERMISSIONS_DOCUMENT_SETTING,
     "version: 1\ndefault_action: ask\n",
   );

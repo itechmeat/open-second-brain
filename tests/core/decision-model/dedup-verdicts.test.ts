@@ -207,18 +207,23 @@ describe("brain_hygiene scan: activation", () => {
     writePref("tabs-b", "indent", "always indent code with tabs not spaces in every file please", [
       "visibility: private",
     ]);
-    const report = runHygieneScan(vault, { now: new Date() });
+    const report = runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() });
     const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
-    const annotated = await annotateDedupFindings(vault, report.findings, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: activeDecisionConfig({
-        vault,
-        uses: { ...activeDecisionConfig().uses, rerank: "off", dedup: "enforce" },
-      }),
-      provider,
-    });
+    const annotated = await annotateDedupFindings(
+      vault,
+      report.findings,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: activeDecisionConfig({
+          vault,
+          uses: { ...activeDecisionConfig().uses, rerank: "off", dedup: "enforce" },
+        }),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     const tabs = annotated!.find((a) => a.item.targets.includes("pref-tabs-a"))!;
     expect(tabs.verdict).toBeNull();
     const docs = annotated!.find((a) => a.item.targets.includes("pref-docs-a"))!;
@@ -229,20 +234,25 @@ describe("brain_hygiene scan: activation", () => {
 
 describe("dedup verdicts write nothing", () => {
   test("the vault tree is unchanged apart from the accounting log, in enforce", async () => {
-    const report = runHygieneScan(vault, { now: new Date() });
+    const report = runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() });
     const before = treeEntries(vault);
     const provider = new FakeChoiceProvider(() => ({ choice: "different", p: 0.99 }));
     const cfg = activeDecisionConfig({
       vault,
       uses: { ...activeDecisionConfig().uses, rerank: "off", dedup: "enforce" },
     });
-    const annotated = await annotateDedupFindings(vault, report.findings, {
-      configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: cfg,
-      provider,
-    });
+    const annotated = await annotateDedupFindings(
+      vault,
+      report.findings,
+      {
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: cfg,
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(annotated).not.toBeNull();
     expect(annotated!.length).toBe(report.findings.length);
     const after = treeEntries(vault);
@@ -310,14 +320,18 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Globex LLC");
     entity("Globex Inc");
     await withEntityDedup(async () => {
-      const warnings = runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings;
+      const warnings = runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings;
       const candidates = warnings.filter((w) => w.code === "entity-alias-candidate");
       expect(candidates.length).toBeGreaterThanOrEqual(2);
       const provider = new FakeChoiceProvider((id, _o, req) => {
@@ -329,13 +343,18 @@ describe("entity alias candidates in the doctor output", () => {
           ? { choice: "different", p: 0.97 }
           : { choice: "same", p: 0.9 };
       });
-      const annotated = await annotateEntityAliasIssues(vault, warnings, {
-        configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        config: cfgWith("enforce"),
-        provider,
-      });
+      const annotated = await annotateEntityAliasIssues(
+        vault,
+        warnings,
+        {
+          configPath: defaultConfigPath(),
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: cfgWith("enforce"),
+          provider,
+        },
+        defaultConfigPath(),
+      );
       expect(annotated).not.toBeNull();
       expect(annotated!.map((a) => a.item.message).toSorted()).toEqual(
         warnings.map((w) => w.message).toSorted(),
@@ -355,33 +374,47 @@ describe("entity alias candidates in the doctor output", () => {
     entity("Acme LLC");
     makePrivate(entity("Acme Inc"));
     await withEntityDedup(async () => {
-      const warnings = runDoctor(vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      }).warnings;
+      const warnings = runDoctor(
+        vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings;
       expect(warnings.some((w) => w.code === "entity-alias-candidate")).toBe(true);
       const provider = new FakeChoiceProvider(() => ({ choice: "same", p: 0.9 }));
       expect(
-        await annotateEntityAliasIssues(vault, warnings, {
+        await annotateEntityAliasIssues(
+          vault,
+          warnings,
+          {
+            configPath: defaultConfigPath(),
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            config: cfgWith("off"),
+            provider,
+          },
+          defaultConfigPath(),
+        ),
+      ).toBeNull();
+      expect(provider.requests).toHaveLength(0);
+      const annotated = await annotateEntityAliasIssues(
+        vault,
+        warnings,
+        {
           configPath: defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
-          config: cfgWith("off"),
+          config: cfgWith("enforce"),
           provider,
-        }),
-      ).toBeNull();
-      expect(provider.requests).toHaveLength(0);
-      const annotated = await annotateEntityAliasIssues(vault, warnings, {
-        configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        config: cfgWith("enforce"),
-        provider,
-      });
+        },
+        defaultConfigPath(),
+      );
       expect(annotated!.every((a) => a.verdict === null)).toBe(true);
       expect(provider.requests).toHaveLength(0);
     });

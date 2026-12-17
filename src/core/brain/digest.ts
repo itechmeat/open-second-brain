@@ -74,7 +74,11 @@ export type {
 
 // ----- Entry point ----------------------------------------------------------
 
-export function renderDigest(vault: string, opts: RenderDigestOptions): RenderDigestResult {
+export function renderDigest(
+  vault: string,
+  opts: RenderDigestOptions,
+  configPath: string,
+): RenderDigestResult {
   const format = opts.format ?? "markdown";
   const now = opts.now ?? new Date();
   const until = opts.until ?? now;
@@ -95,6 +99,7 @@ export function renderDigest(vault: string, opts: RenderDigestOptions): RenderDi
     opts.agentScope,
     readerRefView(vault, opts.readable, opts.withholdsPrivate === true),
     opts.storePagesIn,
+    configPath,
   );
   // A digest rendered for a reader below local reach (a `readable`
   // filter) names a failed scan without its raised message, which can

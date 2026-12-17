@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Spawn-based tests for the Stop hygiene-digest hook
  * (context-injection-pipeline, lane B, task B3).
@@ -235,7 +236,10 @@ describe("hygiene-digest hook", () => {
    */
   async function fixtureEligibleFindings() {
     const { runHygieneScan } = await import("../../src/core/brain/hygiene/scan.ts");
-    const findings = runHygieneScan(vault, { now: new Date() }).findings;
+    const findings = runHygieneScan(vault, {
+      now: new Date(),
+      configPath: defaultConfigPath(),
+    }).findings;
     expect(
       findings.filter((f) => HYGIENE_DIGEST_SEVERITIES.includes(f.severity)).map((f) => f.detector),
     ).toEqual(["conflicts"]);

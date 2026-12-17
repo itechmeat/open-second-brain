@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The feedback check on an unswitched vault (change `lane-reach-residuals`,
  * package 19; owed by 2.0.4, fifth closure round, finding 7b).
@@ -65,7 +66,7 @@ function unswitched(visibility: ReadonlyArray<string>): Vault {
       evidenced_by: [],
       visibility,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   expect(judgesFromStore(vault, configPath)).toBe(false);
   expect(readStoreEntities(configPath)).toBeNull();

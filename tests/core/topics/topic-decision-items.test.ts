@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A decision the agent recorded with an explicit kind (`brain_decision`
  * record, or resolve of an open decision) shows as a decision item of the
@@ -80,7 +81,7 @@ function switchedFleet(names: ReadonlyArray<string>): Machine {
   const a = fleet.machine(names[0]!);
   a.use();
   process.env[VIEW_TARGET_ENV] = join(fleet.parent, `view-${a.name}`);
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const store = a.store();
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));

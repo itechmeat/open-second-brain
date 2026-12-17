@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain inbox-drain` (Knowledge intake suite, I2, t_b0bba8cb): the
  * classify-and-route pass over staged captures.
@@ -62,7 +63,7 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
     now: new Date(),
     configPath: config,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    stageIdeaHub: createIdeaHubStager(),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
   });

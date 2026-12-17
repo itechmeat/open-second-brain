@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Why every write is refused while a migration of the vault holds the gate,
  * rather than only the writes the migration's passes would not pick up.
@@ -70,6 +71,7 @@ test("a device-local write after the last pass would be lost, so the writer is r
         writeFileSync(path, `${JSON.stringify(late, null, 2)}\n`);
       },
     },
+    configPath: defaultConfigPath(),
   });
   expect(result.ok).toBe(true);
   expect(refused).toBeInstanceOf(MigrationInProgressError);

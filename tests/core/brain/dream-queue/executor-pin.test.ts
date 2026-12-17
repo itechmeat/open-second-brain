@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The pin of the seven topic operations' executors (change task-board,
  * lead ruling on the report of WP14's second part, part A point 4): what
@@ -172,15 +173,19 @@ function served(): Record<string, { question: unknown; shape: unknown; options: 
 /** The uses the decision executor asked under `env` (sorted, once each), or its status. */
 async function decided(env: Record<string, string | undefined>): Promise<string[] | string> {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
-  const result = await runDecisionExecutor(f.queue, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    until: Number.POSITIVE_INFINITY,
-    clock: f.still,
-    configPath: f.configPath,
-    provider,
-    env,
-  });
+  const result = await runDecisionExecutor(
+    f.queue,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      until: Number.POSITIVE_INFINITY,
+      clock: f.still,
+      configPath: f.configPath,
+      provider,
+      env,
+    },
+    defaultConfigPath(),
+  );
   if (result.status !== "ran") return result.status;
   return [...new Set(provider.requests.map((r) => r.use as string))].toSorted();
 }
@@ -194,13 +199,17 @@ function offered(env: Record<string, string | undefined>): string[] {
 
 /** The status view of the seven under `env`: use, reasons and executor per operation. */
 function viewed(env: Record<string, string | undefined>): Record<string, unknown> {
-  const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    configPath: f.configPath,
-    env,
-    now: f.still(),
-  });
+  const groups = waitingByOperation(
+    queueStatusAt(f.m.root("dev-a"), { now: f.still() }),
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath: f.configPath,
+      env,
+      now: f.still(),
+    },
+    defaultConfigPath(),
+  );
   return Object.fromEntries(
     groups
       .filter((g) => (SEVEN as readonly string[]).includes(g.operation))
@@ -210,12 +219,16 @@ function viewed(env: Record<string, string | undefined>): Record<string, unknown
           use: g.use,
           count: g.count,
           reasons: g.reasons,
-          executor: executorFor(g.operation, {
-            platformDirsEnv: processDirsEnv(),
-            protectToOwner: restrictToOwner,
-            configPath: f.configPath,
-            env,
-          }),
+          executor: executorFor(
+            g.operation,
+            {
+              platformDirsEnv: processDirsEnv(),
+              protectToOwner: restrictToOwner,
+              configPath: f.configPath,
+              env,
+            },
+            defaultConfigPath(),
+          ),
         },
       ]),
   );

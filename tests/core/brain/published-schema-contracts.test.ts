@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The published `schemas/brain/*.schema.json` contracts, checked against the
  * REAL output of the report generators they describe.
@@ -245,7 +246,11 @@ describe("brain.intent_review.v1", () => {
   });
 
   test("buildIntentReview output matches the published schema", () => {
-    const report = buildIntentReview(vault, { now: new Date("2026-05-28T00:00:00Z") });
+    const report = buildIntentReview(
+      vault,
+      { now: new Date("2026-05-28T00:00:00Z") },
+      defaultConfigPath(),
+    );
     // Guard against a vacuous pass on an empty review list.
     expect(new Set(report.reviews.map((r) => r.decision)).size).toBeGreaterThanOrEqual(3);
     expectValid(loadSchema("intent-review.schema.json"), report);
@@ -275,7 +280,7 @@ describe("brain.retention_review.v1", () => {
         violated_count: 0,
         last_evidence_at: "2026-05-20T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     moveToRetired(
       vault,

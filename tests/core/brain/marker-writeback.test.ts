@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for the `@o2b set` marker write-back engine (today-operator-
  * surface, Task 6). Covers the report/apply mode contract, the
@@ -122,6 +123,7 @@ describe("report mode", () => {
       apply: false,
       agent: "claude-dev-agent",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(report.apply).toBe(false);
@@ -152,6 +154,7 @@ describe("report mode", () => {
       apply: false,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(report.guardrailEnabled).toBe(false);
     expect(report.entries[0]!.status).toBe("would-apply");
@@ -172,6 +175,7 @@ describe("guardrail gate", () => {
         apply: true,
         agent: "a",
         now: NOW,
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       caught = err;
@@ -198,6 +202,7 @@ describe("apply mode - happy path", () => {
       apply: true,
       agent: "claude-dev-agent",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(report.apply).toBe(true);
@@ -235,6 +240,7 @@ describe("apply mode - happy path", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const second = await applyMarkerWritebacks(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -242,6 +248,7 @@ describe("apply mode - happy path", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(second.entries).toHaveLength(0);
@@ -263,6 +270,7 @@ describe("apply mode - happy path", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const report = await applyMarkerWritebacks(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -270,6 +278,7 @@ describe("apply mode - happy path", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(report.entries[0]!.priorValue).toBe("queued");
@@ -295,6 +304,7 @@ describe("apply mode - log redaction", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const report = await applyMarkerWritebacks(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -302,6 +312,7 @@ describe("apply mode - log redaction", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(report.entries[0]!.status).toBe("applied");
@@ -360,6 +371,7 @@ describe("apply mode - cross-file line shift", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     // Both markers applied.
@@ -391,6 +403,7 @@ describe("apply mode - cross-file line shift", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(second.entries).toHaveLength(0);
     expect(second.appliedCount).toBe(0);
@@ -417,6 +430,7 @@ describe("apply mode - per-marker isolation", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     const ambiguous = report.entries.find((e) => e.rawTarget === "paper")!;
@@ -447,6 +461,7 @@ describe("apply mode - per-marker isolation", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(report.entries).toHaveLength(1);
@@ -474,6 +489,7 @@ describe("apply mode - per-marker isolation", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
 
     expect(report.entries[0]!.status).toBe("invalid-field");
@@ -515,6 +531,7 @@ describe("governance refusals are per-marker verdicts", () => {
       apply: false,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(report.entries.map((e) => [e.rawTarget, e.status])).toEqual([
       ["Notes/outside.md", "refused"],
@@ -535,6 +552,7 @@ describe("governance refusals are per-marker verdicts", () => {
       apply: true,
       agent: "a",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(report.entries.map((e) => [e.rawTarget, e.status])).toEqual([
       ["Notes/outside.md", "refused"],
@@ -579,6 +597,7 @@ describe("apply mode - consumption failure surfaces applied-unconsumed", () => {
           apply: true,
           agent: "a",
           now: NOW,
+          configPath: defaultConfigPath(),
         });
 
         // Honest partial status: not counted as a clean apply.

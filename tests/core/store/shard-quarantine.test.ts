@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The device-local quarantine of a shard line (change store-hardening,
  * design D4; spec `store-shard-gaps`): a line recorded by its byte offset
@@ -600,21 +601,27 @@ describe("capture", () => {
     setting(5);
     const path = setting(6);
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "any-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("any-1"),
     ).toBe("capture");
     editLine(path, 1, (line) => line.replace('"value":5', '"value":7'));
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "any-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("any-1"),
     ).toBe("ignore");
     quarantine(env, path, offsetOfLine(path, 1));
     expect(
-      buildCaptureBoundary(env.vault, { platformDirsEnv: processDirsEnv() }).sessionDecision(
-        "any-1",
-      ),
+      buildCaptureBoundary(
+        env.vault,
+        { platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).sessionDecision("any-1"),
     ).toBe("capture");
   });
 });

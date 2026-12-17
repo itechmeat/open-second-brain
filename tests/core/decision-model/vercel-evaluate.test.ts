@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `vercel-evaluate`: the Vercel AI Gateway `/v1/evaluate` field mapping,
  * both ways (issue #213, Part 7). Loopback fake server only.
@@ -146,17 +147,20 @@ describe("vercel-evaluate mapping", () => {
 describe("vercel-evaluate preset", () => {
   test("resolves to the evaluate adapter on the gateway with the Jev profile", () => {
     const env = { AI_GATEWAY_API_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "vercel-evaluate",
-        decision_model_uses: "rerank:enforce",
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "vercel-evaluate",
+          decision_model_uses: "rerank:enforce",
+        },
+        vault: null,
       },
-      vault: null,
-    });
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.adapter).toBe("vercel-evaluate");
     expect(cfg.baseUrl).toBe("https://ai-gateway.vercel.sh");

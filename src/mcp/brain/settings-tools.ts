@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_settings`: the agent's front door to the shared brain settings
  * (`../../core/brain/policy/settings-write.ts`), the MCP twin of
@@ -87,7 +88,7 @@ async function toolBrainSettings(
   }
   const read = {
     vault: contextVault(ctx),
-    ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+    configPath: ctx.configPath ?? defaultConfigPath(),
   };
   try {
     switch (action) {

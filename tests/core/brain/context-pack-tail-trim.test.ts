@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Score-aware tail trim for delivered evidence (t_cb6a5558).
  *
@@ -52,7 +53,7 @@ const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processD
 const packWithHost = (
   vault: string,
   opts: Omit<Parameters<typeof packContext>[1], "protectToOwner" | "platformDirsEnv">,
-) => packContext(vault, { ...host(), ...opts });
+) => packContext(vault, { ...host(), ...opts }, defaultConfigPath());
 
 let vault: string;
 

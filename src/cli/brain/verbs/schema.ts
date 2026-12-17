@@ -112,7 +112,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
   try {
     switch (subcommand) {
       case "report": {
-        const report = buildSchemaReport(vault, SCHEMA_REPORT_READS);
+        const report = buildSchemaReport(vault, SCHEMA_REPORT_READS, defaultConfigPath());
         // The report used to describe the ontology without saying whether
         // it is still the ontology that was applied. An intact pack, a
         // hand-edited one, and one nothing ever sealed rendered the same.
@@ -123,22 +123,26 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
       }
       case "stats":
         return writeResult(
-          buildSchemaStats(vault, SCHEMA_REPORT_READS),
+          buildSchemaStats(vault, SCHEMA_REPORT_READS, defaultConfigPath()),
           Boolean(flags["json"]),
           renderGenericText,
         );
       case "lint":
         return writeResult(
-          buildSchemaLint(vault, {
-            readBlockedRelationRows,
-            reportReads: SCHEMA_REPORT_READS,
-            dbPath: resolveSearchConfig({
-              protectToOwner: restrictToOwner,
-              platformDirsEnv: processDirsEnv(),
-              vault,
-              configPath: config ?? undefined,
-            }).dbPath,
-          }),
+          buildSchemaLint(
+            vault,
+            {
+              readBlockedRelationRows,
+              reportReads: SCHEMA_REPORT_READS,
+              dbPath: resolveSearchConfig({
+                protectToOwner: restrictToOwner,
+                platformDirsEnv: processDirsEnv(),
+                vault,
+                configPath: config ?? defaultConfigPath(),
+              }).dbPath,
+            },
+            defaultConfigPath(),
+          ),
           Boolean(flags["json"]),
           renderGenericText,
         );
@@ -148,14 +152,14 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         const token = positional[0];
         if (!token) throw new Error("schema explain requires a token");
         return writeResult(
-          explainSchemaToken(vault, token, SCHEMA_REPORT_READS),
+          explainSchemaToken(vault, token, SCHEMA_REPORT_READS, defaultConfigPath()),
           Boolean(flags["json"]),
           renderGenericText,
         );
       }
       case "orphans":
         return writeResult(
-          reviewSchemaOrphans(vault, SCHEMA_REPORT_READS),
+          reviewSchemaOrphans(vault, SCHEMA_REPORT_READS, defaultConfigPath()),
           Boolean(flags["json"]),
           renderGenericText,
         );
@@ -187,6 +191,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         }
         const reason = flags["reason"] as string | undefined;
         const result = await applySchemaAdminMutations(vault, mutations, {
+          configPath: defaultConfigPath(),
           host: SCHEMA_MUTATION_HOST,
           actor: flags["actor"] as string,
           ...(reason !== undefined ? { reason } : {}),

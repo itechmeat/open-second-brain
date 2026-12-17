@@ -89,12 +89,14 @@ export function normalisePrefix(rel: string): string {
  */
 export function resolveNoteRoots(
   vault: string,
+  configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   explicitPaths?: ReadonlyArray<string>,
 ): string[] {
   const explicit = (explicitPaths ?? []).filter((p) => p.trim().length > 0);
-  const vaultMap = loadVaultMap(vault, platformDirsEnv);
-  const base = explicit.length > 0 ? explicit : [...loadNotesConfigSafe(vault).read_paths];
+  const vaultMap = loadVaultMap(vault, platformDirsEnv, configPath);
+  const base =
+    explicit.length > 0 ? explicit : [...loadNotesConfigSafe(vault, configPath).read_paths];
   return base
     .map((p) => resolveTokens(vaultMap, p))
     .map(normalisePrefix)
@@ -114,9 +116,10 @@ export function resolveNoteRoots(
  */
 export function buildNoteWalkRules(
   vault: string,
+  configPath: string,
   excludePrefixes?: ReadonlyArray<string>,
 ): VaultScopeRules {
-  const scope = resolveVaultScope(vault);
+  const scope = resolveVaultScope(vault, configPath);
   return {
     ignore: [
       ...scope.rules.ignore,
@@ -206,11 +209,16 @@ export function* walkMarkdownFiles(
  * {@link buildNoteWalkRules}, built when the walk is asked for.
  */
 export const TENSION_NOTE_WALK: TensionNoteWalk = Object.freeze({
-  roots: (vault: string, platformDirsEnv: PlatformDirsEnv, paths?: ReadonlyArray<string>) =>
-    resolveNoteRoots(vault, platformDirsEnv, paths),
+  roots: (
+    vault: string,
+    configPath: string,
+    platformDirsEnv: PlatformDirsEnv,
+    paths?: ReadonlyArray<string>,
+  ) => resolveNoteRoots(vault, configPath, platformDirsEnv, paths),
   files: (
     vault: string,
+    configPath: string,
     roots: ReadonlyArray<string>,
     opts?: { readonly maxFileSizeBytes?: number },
-  ) => walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault), opts),
+  ) => walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault, configPath), opts),
 });

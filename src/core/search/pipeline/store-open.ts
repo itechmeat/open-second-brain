@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../config.ts";
 /**
  * Read-open policy for the query hot path: how a stale, absent, or
  * unreadable index heals itself instead of failing the search.

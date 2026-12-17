@@ -98,30 +98,39 @@ describe("a moved root whose relocation marker cannot be read", () => {
     const marker = join(a.externalStore, STORE_RELOCATED_FILE);
     writeFileSync(marker, "{");
     a.use();
-    const line = collectRuntimeNotices(a.vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      oneTime: true,
-    }).find((n) => n.code === "store_relocation_unreadable");
+    const line = collectRuntimeNotices(
+      a.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        oneTime: true,
+      },
+      defaultConfigPath(),
+    ).find((n) => n.code === "store_relocation_unreadable");
     expect(line?.message).toContain(marker);
     expect(
       JSON.stringify(
         buildStoreStatusBlock(
           { vault: a.vault, configPath: null },
           { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+          defaultConfigPath(),
         ),
       ),
     ).toContain(STORE_RELOCATED_FILE);
     expect(
       JSON.stringify(
-        await runDoctor(a.vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        await runDoctor(
+          a.vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
       ),
     ).toContain(STORE_RELOCATED_FILE);
   });

@@ -56,8 +56,8 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     if (withholdsPrivate(ctx)) return;
-    if (ctx.vault === null || !brainConfigExists(ctx.vault)) return;
-    const config = loadBrainConfig(ctx.vault).discipline_report;
+    if (ctx.vault === null || !brainConfigExists(ctx.vault, ctx.configPath)) return;
+    const config = loadBrainConfig(ctx.vault, ctx.configPath).discipline_report;
     if (!config?.enabled) return;
     const date = yesterdayWindow(ctx.now, config.timezone).localDate;
     const path = cachePath(ctx.vault, date);
@@ -78,7 +78,11 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
           emit(status, date, ctx.vault, out);
           return;
         }
-        const result = disciplineReport.runDisciplineReport({ vault: ctx.vault, now: ctx.now });
+        const result = disciplineReport.runDisciplineReport({
+          configPath: ctx.configPath,
+          vault: ctx.vault,
+          now: ctx.now,
+        });
         if (result.status === "disabled" || result.localDate !== date) return;
         atomicWriteFileSync(
           path,

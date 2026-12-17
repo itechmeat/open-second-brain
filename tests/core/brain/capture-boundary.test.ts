@@ -137,10 +137,14 @@ describe("compileCaptureBoundary", () => {
 describe("buildCaptureBoundary (vault + machine-local union)", () => {
   test("reads the vault sessions policy", () => {
     appendBrainConfig(["sessions:", "  ignore_patterns:", '    - "cron-*"'].join("\n"));
-    const b = buildCaptureBoundary(vault, {
-      localConfigPath: configPath,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const b = buildCaptureBoundary(
+      vault,
+      {
+        localConfigPath: configPath,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(b.sessionDecision("cron-x")).toBe("ignore");
   });
 
@@ -150,10 +154,14 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
       configPath,
       `vault: ${vault}\nsessions_ignore_patterns: "local-*, scratch-?"\n`,
     );
-    const b = buildCaptureBoundary(vault, {
-      localConfigPath: configPath,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const b = buildCaptureBoundary(
+      vault,
+      {
+        localConfigPath: configPath,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(b.sessionDecision("cron-x")).toBe("ignore"); // vault policy intact
     expect(b.sessionDecision("local-y")).toBe("ignore"); // local addition
     expect(b.sessionDecision("scratch-1")).toBe("ignore");
@@ -161,10 +169,14 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
 
   test("a broken vault config fails soft to capture-everything", () => {
     atomicWriteFileSync(brainConfigPath(vault), "schema_version: [broken\n");
-    const b = buildCaptureBoundary(vault, {
-      localConfigPath: configPath,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const b = buildCaptureBoundary(
+      vault,
+      {
+        localConfigPath: configPath,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(b.sessionDecision("anything")).toBe("capture");
   });
 });
@@ -173,14 +185,18 @@ describe("doctor invalid-capture-pattern lint", () => {
   test("an invalid message regex in the vault policy surfaces in doctor", async () => {
     appendBrainConfig(["sessions:", "  ignore_message_patterns:", '    - "([unclosed"'].join("\n"));
     const { runDoctor } = await import("../../../src/core/brain/doctor.ts");
-    const hits = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    }).warnings.filter((i) => i.code === "invalid-capture-pattern");
+    const hits = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    ).warnings.filter((i) => i.code === "invalid-capture-pattern");
     expect(hits).toHaveLength(1);
     expect(hits[0]!.message).toContain("([unclosed");
   });

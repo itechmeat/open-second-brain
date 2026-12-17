@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The ownership boundary, on the OTHER protocol verb
  * (a-label-is-not-a-boundary, U3).
@@ -100,7 +101,7 @@ function makePref(slug: string, owner?: string, topic?: string): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -241,7 +242,7 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
       status: BRAIN_PREFERENCE_STATUS.unconfirmed,
       evidenced_by: ["[[sig-digest-window-active]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   writePreference(
     vault,
@@ -261,7 +262,7 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
       confidence_value: 0.8,
       owner: OWNER_A,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 
   setGate(GATE_MODE.off);

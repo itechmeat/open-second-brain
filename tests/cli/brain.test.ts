@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * CLI tests for `o2b brain *` (Task 6, Step 25).
  *
@@ -649,7 +650,7 @@ describe("brain query", () => {
 describe("brain refresh", () => {
   test("previews and rebuilds a stale active preference digest", async () => {
     await bootstrap();
-    const path = regenerateActive(vault).path;
+    const path = regenerateActive(vault, { configPath: defaultConfigPath() }).path;
     const stale = readFileSync(path, "utf8").replace("## Confirmed (0)", "## Confirmed (1)");
     writeFileSync(path, stale, "utf8");
     const opts = { env: { OPEN_SECOND_BRAIN_CONFIG: config } };
@@ -687,7 +688,7 @@ describe("brain reject", () => {
       { env: { OPEN_SECOND_BRAIN_CONFIG: config } },
     );
     expect(seed.returncode).toBe(0);
-    const digestPath = regenerateActive(vault).path;
+    const digestPath = regenerateActive(vault, { configPath: defaultConfigPath() }).path;
     expect(readFileSync(digestPath, "utf8")).toContain("## Confirmed (1)");
     const r = await runCli(
       [

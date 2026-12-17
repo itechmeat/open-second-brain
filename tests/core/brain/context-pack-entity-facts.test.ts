@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The conditional `entityFacts` pack section (dated commitments,
  * t_43b0a379): canonical-scope entities anchored from the pack query,
@@ -63,17 +64,25 @@ describe("packContext entityFacts", () => {
   test("the option absent and false both keep the report byte-identical", () => {
     seedPerson("Ada Lovelace");
     writePref("notes", "Pair with Ada Lovelace on the engine");
-    const absent = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-    });
-    const off = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      entityFacts: false,
-    });
+    const absent = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+      },
+      defaultConfigPath(),
+    );
+    const off = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        entityFacts: false,
+      },
+      defaultConfigPath(),
+    );
     expect(off.entityFacts).toBeUndefined();
     expect(JSON.stringify(off)).toBe(JSON.stringify(absent));
   });
@@ -82,14 +91,18 @@ describe("packContext entityFacts", () => {
     seedPerson("Ada Lovelace");
     writePref("notes", "Pair with Ada Lovelace on the engine");
     writePref("other", "An unrelated page about caching");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "prepare the meeting with Ada Lovelace",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "prepare the meeting with Ada Lovelace",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.entityFacts).toBeDefined();
     expect([...r.entityFacts!.entities]).toEqual([
       {
@@ -103,14 +116,18 @@ describe("packContext entityFacts", () => {
   test("an alias anchors the entity too", () => {
     seedPerson("Ada Lovelace", ["the Countess"]);
     writePref("notes", "The Countess reviewed the draft");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "ask the Countess for the review notes",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "ask the Countess for the review notes",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).toEqual(["ent-people-ada-lovelace"]);
   });
 
@@ -120,14 +137,18 @@ describe("packContext entityFacts", () => {
     // rollup asks whether the body anchors the ENTITY, so whichever name
     // the query used must not decide the item ids.
     writePref("notes", "Pair with Ada Lovelace on the engine");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "ask the Countess for the review notes",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "ask the Countess for the review notes",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.entityFacts!.entities[0]!.itemIds).toEqual(["pref-notes"]);
   });
 
@@ -150,13 +171,17 @@ describe("packContext entityFacts", () => {
         "Grace Hopper preferred the compiler notes",
       ].join("\n"),
     );
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Grace Hopper",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Grace Hopper",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual(["pref-grace"]);
     expect(r.entityFacts!.entities.map((e) => e.entityId)).toEqual(["ent-people-grace-hopper"]);
     expect(r.entityFacts!.entities[0]!.itemIds).toEqual(["pref-grace"]);
@@ -172,14 +197,18 @@ describe("packContext entityFacts", () => {
       platformDirsEnv: processDirsEnv(),
     });
     writePref("notes", "Quarantined Person sent a message");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Quarantined Person",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Quarantined Person",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect([...r.entityFacts!.entities]).toEqual([]);
   });
 
@@ -187,14 +216,18 @@ describe("packContext entityFacts", () => {
     const id = seedPerson("Retired Person");
     archiveEntity(vault, { query: "Retired Person" }, { now: NOW });
     writePref("notes", "Retired Person used to own the build");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Retired Person",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Retired Person",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).not.toContain(id);
     expect([...r.entityFacts!.entities]).toEqual([]);
   });
@@ -203,15 +236,19 @@ describe("packContext entityFacts", () => {
     const id = seedPerson("Hidden Person");
     writePref("notes", "Hidden Person owns the deploy pipeline");
     const entityPath = join(vault, "Brain", "entities", "people", "ent-people-hidden-person.md");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Hidden Person",
-      queryMode: "ranked",
-      entityFacts: true,
-      visible: (abs) => abs !== entityPath,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Hidden Person",
+        queryMode: "ranked",
+        entityFacts: true,
+        visible: (abs) => abs !== entityPath,
+      },
+      defaultConfigPath(),
+    );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).not.toContain(id);
     expect([...r.entityFacts!.entities]).toEqual([]);
   });
@@ -225,14 +262,18 @@ describe("packContext entityFacts", () => {
       `Kept Person ${"filler prose about nothing in particular ".repeat(60)}`,
       "2026-05-02T00:00:00Z",
     );
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 60,
-      query: "Kept Person",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 60,
+        query: "Kept Person",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     const keptIds = r.items.map((i) => i.id);
     expect(keptIds).toContain("pref-small");
     expect(keptIds).not.toContain("pref-large");
@@ -243,15 +284,19 @@ describe("packContext entityFacts", () => {
     seedPerson("Withheld Person");
     writePref("notes", "Withheld Person runs the oncall rotation");
     const withheld = join(vault, "Brain", "preferences", "pref-notes.md");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Withheld Person",
-      queryMode: "ranked",
-      entityFacts: true,
-      visible: (abs) => abs !== withheld,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Withheld Person",
+        queryMode: "ranked",
+        entityFacts: true,
+        visible: (abs) => abs !== withheld,
+      },
+      defaultConfigPath(),
+    );
     expect(r.items.map((i) => i.id)).toEqual([]);
     expect([...r.entityFacts!.entities]).toEqual([
       { entityId: "ent-people-withheld-person", name: "Withheld Person", itemIds: [] },
@@ -261,14 +306,18 @@ describe("packContext entityFacts", () => {
   test("an anchored entity with no kept item still lists, with empty item ids", () => {
     seedPerson("Solo Person");
     writePref("notes", "Nothing about anyone relevant here");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Solo Person",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Solo Person",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect([...r.entityFacts!.entities]).toEqual([
       { entityId: "ent-people-solo-person", name: "Solo Person", itemIds: [] },
     ]);
@@ -280,14 +329,18 @@ describe("packContext entityFacts", () => {
     seedPerson("Ccc Person");
     seedPerson("Ddd Person");
     writePref("notes", "Aaa Person Bbb Person Ccc Person Ddd Person in one page");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "Aaa Person Bbb Person Ccc Person Ddd Person",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "Aaa Person Bbb Person Ccc Person Ddd Person",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).toEqual([
       "ent-people-aaa-person",
       "ent-people-bbb-person",
@@ -298,12 +351,16 @@ describe("packContext entityFacts", () => {
   test("a pack without a query anchors nothing", () => {
     seedPerson("Ada Lovelace");
     writePref("notes", "Pair with Ada Lovelace on the engine");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     expect([...r.entityFacts!.entities]).toEqual([]);
   });
 
@@ -314,14 +371,18 @@ describe("packContext entityFacts", () => {
     // where the rollup reads it.
     rmSync(join(vault, "Brain", "entities"), { recursive: true, force: true });
     writeFileSync(join(vault, "Brain", "entities"), "not a directory\n");
-    const r = packContext(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      maxTokens: 10_000,
-      query: "prepare the meeting with Ada Lovelace",
-      queryMode: "ranked",
-      entityFacts: true,
-    });
+    const r = packContext(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        maxTokens: 10_000,
+        query: "prepare the meeting with Ada Lovelace",
+        queryMode: "ranked",
+        entityFacts: true,
+      },
+      defaultConfigPath(),
+    );
     // The rollup is an OPTIONAL section, so a broken entity store must not
     // fail the pack: the pack still answers, and the section is present
     // and empty.

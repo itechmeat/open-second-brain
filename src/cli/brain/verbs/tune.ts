@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain tune run|status|reset` (t_ae973491): opt-in self-tuning
  * recall. `run` grid-evaluates the bounded parameter space against a
@@ -57,7 +58,7 @@ export async function cmdBrainTune(argv: string[]): Promise<number> {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
-        configPath: config ?? undefined,
+        configPath: config ?? defaultConfigPath(),
       });
       if (asJson) {
         okJson({
@@ -109,7 +110,7 @@ export async function cmdBrainTune(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     });
     const now = new Date();
     const report = await tuneRecall(searchConfig, dataset, {

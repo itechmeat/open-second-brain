@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import {
   HealthBaselineError,
   readHealthBaseline,
@@ -41,7 +42,7 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
   if (sub === "get") {
     const { vault } = brainVerbContext(flags);
     try {
-      const baseline = readHealthBaseline(vault);
+      const baseline = readHealthBaseline(vault, defaultConfigPath());
       if (json) okJson(baseline === null ? { present: false } : { present: true, baseline });
       else ok(baseline === null ? "no health baseline set" : baseline);
       return 0;
@@ -73,8 +74,8 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
   if (sub === "clear") {
     const { vault, config } = brainVerbContext(flags);
     try {
-      const existed = readHealthBaseline(vault) !== null;
-      await writeHealthBaseline(vault, null, resolveBrainAgent(flags, config));
+      const existed = readHealthBaseline(vault, config) !== null;
+      await writeHealthBaseline(vault, config, null, resolveBrainAgent(flags, config));
       if (json) okJson({ cleared: existed });
       else ok(existed ? "health baseline cleared" : "no health baseline set");
       return 0;

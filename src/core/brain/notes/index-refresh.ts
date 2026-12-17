@@ -129,7 +129,7 @@ export interface NoteRefreshOperations {
   readIndexEvidence: (
     vault: string,
     wrote: boolean,
-    configPath: string | undefined,
+    configPath: string,
     protectToOwner: OwnerProtection,
     platformDirsEnv: PlatformDirsEnv,
   ) => Promise<IndexEvidence>;
@@ -139,8 +139,8 @@ export interface NoteRefreshOperations {
     protectToOwner: OwnerProtection,
     platformDirsEnv: PlatformDirsEnv,
     spawn: (argv: string[]) => void,
+    configPath: string,
     now?: Date,
-    configPath?: string,
   ) => Promise<PostWriteRefreshClaim>;
 }
 

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Identity is resolved, never echoed (a-label-is-not-a-boundary, U2).
  *
@@ -163,7 +164,7 @@ function makePref(slug: string, owner?: string): void {
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

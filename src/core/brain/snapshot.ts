@@ -963,6 +963,7 @@ export function createSnapshot(
   vault: string,
   runId: string,
   opts: CreateSnapshotOptions,
+  configPath: string,
 ): CreateSnapshotResult {
   // The log event names the caller's vault; the archive is of the state root.
   const logVault = vault;
@@ -984,7 +985,7 @@ export function createSnapshot(
   // refusal must leave nothing behind - running it before the tar is
   // written is what makes "no partial archive" a property of the order
   // rather than of a cleanup path that could be forgotten.
-  const derivedStore = coverDerivedStore(vault, logVault, runId, tools, opts);
+  const derivedStore = coverDerivedStore(vault, logVault, runId, tools, opts, configPath);
 
   // The top-level entries of Brain/ to capture, listed again at every
   // attempt below (a temp file renamed onto its final name between two
@@ -1280,11 +1281,12 @@ function coverDerivedStore(
   runId: string,
   tools: ToolAvailability,
   opts: SnapshotStoreOptions & { readonly heldStoreLock?: StoreLockToken },
+  configPath: string,
 ): BrainManifestDerivedStore {
   // The policy and the live store are the caller's vault's (the search
   // index is keyed by the real vault), never the mapped state root's; the
   // archive lands beside the tree it goes with (`vault`).
-  const policy = opts.derivedStore ?? loadSnapshotDerivedStorePolicySafe(liveVault);
+  const policy = opts.derivedStore ?? loadSnapshotDerivedStorePolicySafe(liveVault, configPath);
   // Resolved through the search layer's resolver, never re-derived here.
   const sourcePath = opts.derivedStorePath ?? liveDerivedStorePath(liveVault);
   const liveSize = fileSizeOrNull(sourcePath);

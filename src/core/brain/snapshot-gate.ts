@@ -108,6 +108,8 @@ export interface WithDestructiveSnapshotResult<T> {
 
 /** Options of both entry points here, since both mint one run id. */
 export interface WithDestructiveSnapshotOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** The write lane the snapshot's guards check (`CreateSnapshotOptions.lane`). */
   readonly lane?: WriteLane;
   /**
@@ -293,8 +295,11 @@ export function createUniqueSnapshot(
 export function takeSnapshot(
   vault: string,
   reason: BrainSnapshotReason,
-  opts: WithDestructiveSnapshotOptions = {},
+  opts?: WithDestructiveSnapshotOptions,
 ): DestructiveSnapshot {
+  if (opts === undefined || typeof opts.configPath !== "string") {
+    throw new TypeError("takeSnapshot requires opts.configPath from host or entry code");
+  }
   // Resolved once and used for both the run id and the audit line, so the
   // two can never name different instants.
   const now = opts.now ?? new Date();
@@ -313,21 +318,28 @@ export function takeSnapshot(
     vault,
     baseRunId,
     (runId) =>
-      createSnapshot(vault, runId, {
-        reason,
-        now,
-        ...(opts.lane ? { lane: opts.lane } : {}),
-        ...(opts.heldStoreLock !== undefined ? { heldStoreLock: opts.heldStoreLock } : {}),
-        ...(opts.derivedStorePath !== undefined ? { derivedStorePath: opts.derivedStorePath } : {}),
-        ...(opts.derivedStore !== undefined ? { derivedStore: opts.derivedStore } : {}),
-      }).path,
+      createSnapshot(
+        vault,
+        runId,
+        {
+          reason,
+          now,
+          ...(opts.lane ? { lane: opts.lane } : {}),
+          ...(opts.heldStoreLock !== undefined ? { heldStoreLock: opts.heldStoreLock } : {}),
+          ...(opts.derivedStorePath !== undefined
+            ? { derivedStorePath: opts.derivedStorePath }
+            : {}),
+          ...(opts.derivedStore !== undefined ? { derivedStore: opts.derivedStore } : {}),
+        },
+        opts.configPath,
+      ).path,
     MAX_SNAPSHOT_ID_ATTEMPTS,
     opts.available,
   );
 
   let prune: PruneSnapshotsResult | null = null;
   try {
-    prune = pruneSnapshots(vault, loadSnapshotRetentionSafe(vault), {
+    prune = pruneSnapshots(vault, loadSnapshotRetentionSafe(vault, opts.configPath), {
       // This archive, plus whatever else the caller is standing on: the
       // rollback is mid-restore and still reading the archive it is
       // restoring out of the same directory.
@@ -400,8 +412,11 @@ export function withDestructiveSnapshot<T>(
   vault: string,
   reason: BrainSnapshotReason,
   op: (snapshot: DestructiveSnapshot) => T,
-  opts: WithDestructiveSnapshotOptions = {},
+  opts?: WithDestructiveSnapshotOptions,
 ): WithDestructiveSnapshotResult<T> {
+  if (opts === undefined || typeof opts.configPath !== "string") {
+    throw new TypeError("withDestructiveSnapshot requires opts.configPath from host or entry code");
+  }
   // The one snapshot path, shared with the standalone entry point. A
   // throw here aborts before `op` runs - the destructive work never
   // happens.
@@ -480,8 +495,13 @@ export interface RestoreWithRecoveryPointResult extends RestoreSnapshotResult {
 export function restoreSnapshotWithRecoveryPoint(
   vault: string,
   runId: string,
-  opts: RestoreSnapshotOptions & WithDestructiveSnapshotOptions = {},
+  opts?: RestoreSnapshotOptions & WithDestructiveSnapshotOptions,
 ): RestoreWithRecoveryPointResult {
+  if (opts === undefined || typeof opts.configPath !== "string") {
+    throw new TypeError(
+      "restoreSnapshotWithRecoveryPoint requires opts.configPath from host or entry code",
+    );
+  }
   let recoveryPoint: DestructiveSnapshot | null = null;
   const result = restoreSnapshot(vault, runId, {
     ...opts,

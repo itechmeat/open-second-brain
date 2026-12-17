@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Knowledge packs (upstream task t_d037251c): subset export with private
  * content blocked, preview with integrity and conflicts, tamper refusal,
@@ -89,7 +90,7 @@ function pref(vault: string, over: Partial<WritePreferenceInput> & { slug: strin
       pinned: true,
       ...over,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -303,9 +304,9 @@ describe("preview", () => {
     expect(pack.integrity.verified).toBe(false);
     expect(pack.integrity.problems.join("\n")).toContain("concepts/runbook.md");
     expect(pack.integrity.problems.join("\n")).toContain("concepts/extra.md");
-    expect(() => installKnowledgePack(dest, pack, { platformDirsEnv: processDirsEnv() })).toThrow(
-      KnowledgePackError,
-    );
+    expect(() =>
+      installKnowledgePack(dest, pack, { platformDirsEnv: processDirsEnv() }, defaultConfigPath()),
+    ).toThrow(KnowledgePackError);
     expect(existsSync(join(dest, OKF_REVIEW_REL))).toBe(false);
     expect(readdirSync(brainDirs(dest).preferences)).toEqual([]);
 
@@ -326,10 +327,15 @@ describe("install", () => {
     exportPack(["topic:writing", "tag:ops"]);
     const now = new Date("2026-07-01T00:00:00Z");
 
-    const result = installKnowledgePack(dest, readKnowledgePack(packDir), {
-      platformDirsEnv: processDirsEnv(),
-      now,
-    });
+    const result = installKnowledgePack(
+      dest,
+      readKnowledgePack(packDir),
+      {
+        platformDirsEnv: processDirsEnv(),
+        now,
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.preferences.installed).toEqual(["pref-writing-rule"]);
     expect(result.pages.written).toEqual([`${OKF_REVIEW_REL}/Notes/runbook.md`]);
@@ -364,9 +370,14 @@ describe("install", () => {
     pref(dest, { slug: "writing-rule", topic: "writing", principle: "the local wording" });
     const before = readFileSync(preferencePath(dest, "writing-rule"), "utf8");
 
-    const result = installKnowledgePack(dest, readKnowledgePack(packDir), {
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = installKnowledgePack(
+      dest,
+      readKnowledgePack(packDir),
+      {
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
 
     expect(result.preferences.installed).toEqual([]);
     expect(result.preferences.conflicts.map((c) => c.reason)).toEqual(["id_exists"]);
@@ -446,10 +457,15 @@ describe("install", () => {
       knowledge_pack: "victim@bbbbbbbbbbbb",
     });
 
-    const result = installKnowledgePack(dest, readKnowledgePack(packDir), {
-      platformDirsEnv: processDirsEnv(),
-      now: new Date("2026-07-01T00:00:00Z"),
-    });
+    const result = installKnowledgePack(
+      dest,
+      readKnowledgePack(packDir),
+      {
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-07-01T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
 
     const [meta] = parseFrontmatter(join(dest, OKF_REVIEW_REL, "Notes", "planted.md"));
     expect(meta["knowledge_pack"]).toBe(result.stamp);
@@ -521,9 +537,14 @@ describe("uninstall", () => {
     exportPack(["topic:writing", "tag:ops"]);
     pref(dest, { slug: "local-rule", topic: "local" });
     page(dest, "Notes/local.md", "mine\n");
-    const result = installKnowledgePack(dest, readKnowledgePack(packDir), {
-      platformDirsEnv: processDirsEnv(),
-    });
+    const result = installKnowledgePack(
+      dest,
+      readKnowledgePack(packDir),
+      {
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(result.preferences.installed.toSorted()).toEqual([
       "pref-second-rule",
       "pref-writing-rule",
@@ -582,7 +603,12 @@ describe("uninstall", () => {
     page(src, "Notes/checklist.md", "---\ntags: [ops]\n---\nCheck the queue depth.\n");
     page(src, "Notes/triage.md", "---\ntags: [ops]\n---\nTriage by severity.\n");
     exportPack(["tag:ops"]);
-    installKnowledgePack(dest, readKnowledgePack(packDir), { platformDirsEnv: processDirsEnv() });
+    installKnowledgePack(
+      dest,
+      readKnowledgePack(packDir),
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
 
     const staged = (rel: string): string => join(dest, OKF_REVIEW_REL, "Notes", rel);
     const [installedMeta] = parseFrontmatter(staged("runbook.md"));
@@ -627,7 +653,12 @@ describe("uninstall", () => {
       `---\ntags: [ops]\nknowledge_pack_sha: ${"0".repeat(64)}\n---\nForged.\n`,
     );
     exportPack(["tag:ops"]);
-    installKnowledgePack(dest, readKnowledgePack(packDir), { platformDirsEnv: processDirsEnv() });
+    installKnowledgePack(
+      dest,
+      readKnowledgePack(packDir),
+      { platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
     const [meta] = parseFrontmatter(join(dest, OKF_REVIEW_REL, "Notes", "forged.md"));
     expect(meta["knowledge_pack_sha"]).not.toBe("0".repeat(64));
   });

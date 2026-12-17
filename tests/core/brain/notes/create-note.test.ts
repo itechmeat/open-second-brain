@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * createNote primitive (Brain Portability & Interop suite, Unit D).
  *
@@ -38,6 +39,7 @@ describe("createNote", () => {
       path: "Notes/New.md",
       frontmatter: { title: "New", tags: ["a", "b"] },
       content: "Hello body.",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(true);
     expect(res.path).toBe("Notes/New.md");
@@ -47,12 +49,21 @@ describe("createNote", () => {
   });
 
   test("creates intermediate directories", () => {
-    createNote(vault, { platformDirsEnv: processDirsEnv(), path: "A/B/C/Deep.md", content: "x" });
+    createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "A/B/C/Deep.md",
+      content: "x",
+      configPath: defaultConfigPath(),
+    });
     expect(existsSync(join(vault, "A/B/C/Deep.md"))).toBe(true);
   });
 
   test("allows a note with no frontmatter and no content", () => {
-    const res = createNote(vault, { platformDirsEnv: processDirsEnv(), path: "Notes/Empty.md" });
+    const res = createNote(vault, {
+      platformDirsEnv: processDirsEnv(),
+      path: "Notes/Empty.md",
+      configPath: defaultConfigPath(),
+    });
     expect(res.created).toBe(true);
     expect(existsSync(join(vault, "Notes/Empty.md"))).toBe(true);
   });
@@ -63,20 +74,31 @@ describe("createNote", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/data.json",
         content: "x",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
   });
 
   test("rejects path traversal with a typed error", () => {
     expect(() =>
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "../escape.md", content: "x" }),
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "../escape.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(CreateNoteError);
     expect(existsSync(join(vault, "..", "escape.md"))).toBe(false);
   });
 
   test("rejects an absolute path with a typed error", () => {
     expect(() =>
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "/etc/evil.md", content: "x" }),
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "/etc/evil.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(CreateNoteError);
   });
 
@@ -86,6 +108,7 @@ describe("createNote", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Brain/sneaky.md",
         content: "x",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
     expect(existsSync(join(vault, "Brain/sneaky.md"))).toBe(false);
@@ -96,7 +119,12 @@ describe("createNote", () => {
     // defaults, so a case-sensitive compare is not a wall there.
     for (const path of ["brain/sneaky.md", "BRAIN/sneaky.md", "bRaIn/deep/sneaky.md"]) {
       expect(() =>
-        createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x" }),
+        createNote(vault, {
+          platformDirsEnv: processDirsEnv(),
+          path,
+          content: "x",
+          configPath: defaultConfigPath(),
+        }),
       ).toThrow(/Brain machinery root/);
     }
     expect(existsSync(join(vault, "brain"))).toBe(false);
@@ -109,6 +137,7 @@ describe("createNote", () => {
         platformDirsEnv: processDirsEnv(),
         path: ".obsidian/plugins/x.md",
         content: "x",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(/excluded by vault\.ignore_paths \(\.obsidian\)/);
     expect(() =>
@@ -116,6 +145,7 @@ describe("createNote", () => {
         platformDirsEnv: processDirsEnv(),
         path: ".obsidian/plugins/x.md",
         content: "x",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
   });
@@ -131,13 +161,22 @@ describe("createNote", () => {
       "utf8",
     );
     expect(() =>
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "Archive/x.md", content: "x" }),
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Archive/x.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(/outside vault\.include_paths \(Notes\)/);
     expect(existsSync(join(vault, "Archive/x.md"))).toBe(false);
     // Inside the allowlist the same write lands.
     expect(
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "Notes/x.md", content: "x" })
-        .created,
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "Notes/x.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      }).created,
     ).toBe(true);
   });
 
@@ -149,6 +188,7 @@ describe("createNote", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Dup.md",
         content: "new",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(CreateNoteError);
     // The original content is untouched.
@@ -157,7 +197,12 @@ describe("createNote", () => {
 
   test("the typed error carries a machine-readable code", () => {
     try {
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path: "../escape.md", content: "x" });
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path: "../escape.md",
+        content: "x",
+        configPath: defaultConfigPath(),
+      });
       throw new Error("expected throw");
     } catch (err) {
       expect(err).toBeInstanceOf(CreateNoteError);
@@ -188,7 +233,12 @@ describe("a caller-named path is read with this host's separator only", () => {
       () => {
         let caught: CreateNoteError | null = null;
         try {
-          createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x" });
+          createNote(vault, {
+            platformDirsEnv: processDirsEnv(),
+            path,
+            content: "x",
+            configPath: defaultConfigPath(),
+          });
         } catch (err) {
           caught = err as CreateNoteError;
         }
@@ -204,6 +254,7 @@ describe("a caller-named path is read with this host's separator only", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Projects/evil.md",
       content: "x",
+      configPath: defaultConfigPath(),
     });
     expect(res.path).toBe("Projects/evil.md");
     expect(existsSync(join(vault, "Projects", "evil.md"))).toBe(true);
@@ -213,7 +264,12 @@ describe("a caller-named path is read with this host's separator only", () => {
 describe("createNote refuses a target it cannot resolve on disk", () => {
   function refusal(path: string): CreateNoteError {
     try {
-      createNote(vault, { platformDirsEnv: processDirsEnv(), path, content: "x" });
+      createNote(vault, {
+        platformDirsEnv: processDirsEnv(),
+        path,
+        content: "x",
+        configPath: defaultConfigPath(),
+      });
     } catch (err) {
       if (err instanceof CreateNoteError) return err;
       throw err;

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A writer refused by a live migration in its first seconds (the settle
  * wait after the gate closes, the checks the run makes again under it)
@@ -39,6 +40,7 @@ describe("a write refused right after the gate closed", () => {
           if (step === MIGRATION_STEP.gateTaken) refused = migrationGateRefusal(a.vault);
         },
       },
+      configPath: defaultConfigPath(),
     });
 
     expect(result.ok).toBe(true);

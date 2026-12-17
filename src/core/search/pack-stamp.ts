@@ -41,7 +41,7 @@ const BRAIN_TREE_DIGEST_CHARS = 16;
  * guaranteed stable across filesystems, and an unstable digest would
  * invalidate every cache entry at random.
  */
-function brainTreeToken(vault: string): string {
+function brainTreeToken(vault: string, configPath: string): string {
   const dirs = brainDirs(vault);
   const lines: string[] = [];
   for (const dir of [dirs.preferences, dirs.retired]) {
@@ -52,7 +52,9 @@ function brainTreeToken(vault: string): string {
   // The config the pack reads. Always digested, present or not: an
   // ABSENT config is a state, and creating one must move the token.
   lines.push(
-    brainSettingsFromStore(vault) ? storeSettingsLine() : digestLine(vault, brainConfigPath(vault)),
+    brainSettingsFromStore(vault, configPath)
+      ? storeSettingsLine(configPath)
+      : digestLine(vault, brainConfigPath(vault)),
   );
   lines.sort();
   return createHash("sha256")
@@ -67,11 +69,11 @@ function brainTreeToken(vault: string): string {
  * setting changed in the store moves the token as an edited `_brain.yaml`
  * does. Settings that cannot be read are a state of their own.
  */
-function storeSettingsLine(): string {
+function storeSettingsLine(configPath: string): string {
   let digest = UNSTATTABLE;
   try {
     digest = createHash("sha256")
-      .update(JSON.stringify(readBrainSettingsFromStore().config))
+      .update(JSON.stringify(readBrainSettingsFromStore({ configPath }).config))
       .digest("hex");
   } catch {
     /* recorded as UNSTATTABLE above - a state, not an omission */
@@ -113,11 +115,16 @@ export interface PackStampSourceOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
-   * Config file to resolve the index location through. Defaults to the
-   * process's own config path; passed explicitly by callers that have
-   * one, and by tests, which must not read the operator's.
+   * Config file to resolve the index location and the settings through.
+   * Defaults to the config path the required platform directories name;
+   * passed explicitly by callers that have one, and by tests.
    */
   readonly configPath?: string;
+}
+
+/** The config path this stamp resolves from the supplied host input. */
+function packConfigPath(opts: PackStampSourceOptions): string {
+  return opts.configPath ?? resolveDefaultConfigPath(opts.platformDirsEnv);
 }
 
 /**
@@ -133,13 +140,13 @@ export interface PackStampSourceOptions {
  */
 function packIndexPath(
   vault: string,
-  configPath: string | undefined,
+  configPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
 ): string {
   return resolveSearchConfig({
     vault,
-    configPath: configPath ?? resolveDefaultConfigPath(platformDirsEnv),
+    configPath,
     protectToOwner,
     platformDirsEnv,
   }).dbPath;
@@ -147,8 +154,9 @@ function packIndexPath(
 
 /** The live tokens for `vault`, right now. */
 export function packStampTokens(vault: string, opts: PackStampSourceOptions): StampTokens {
+  const configPath = packConfigPath(opts);
   const peek = peekCorpusGenerationSync(
-    packIndexPath(vault, opts.configPath, opts.protectToOwner, opts.platformDirsEnv),
+    packIndexPath(vault, configPath, opts.protectToOwner, opts.platformDirsEnv),
   );
   const corpusGeneration =
     peek.kind === "read"
@@ -158,7 +166,7 @@ export function packStampTokens(vault: string, opts: PackStampSourceOptions): St
         : null;
   return Object.freeze({
     [PACK_STAMP_FIELD.corpusGeneration]: corpusGeneration,
-    [PACK_STAMP_FIELD.brainTree]: brainTreeToken(vault),
+    [PACK_STAMP_FIELD.brainTree]: brainTreeToken(vault, configPath),
   });
 }
 
@@ -176,7 +184,10 @@ export function buildPackStamp(
   now: Date,
   opts: PackStampSourceOptions,
 ): ContextPackStamp {
-  const validitySeconds = loadIntegrityConfigSafe(vault).pack_validity_seconds;
+  const validitySeconds = loadIntegrityConfigSafe(
+    vault,
+    packConfigPath(opts),
+  ).pack_validity_seconds;
   return Object.freeze({
     tokens: packStampTokens(vault, opts),
     generatedAt: now.toISOString(),

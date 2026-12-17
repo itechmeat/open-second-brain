@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Cross-type tombstone + supersede + correct lifecycle MCP tool (Belief
  * lifecycle suite, Track A anchor, t_7d5a3589; correct verb from
@@ -90,6 +91,7 @@ async function toolBrainLifecycle(
           ...(supersededBy ? { supersededBy } : {}),
           ...(agent ? { agent } : {}),
           ...reachOpt,
+          configPath: ctx.configPath ?? defaultConfigPath(),
         });
         return {
           action,
@@ -111,6 +113,7 @@ async function toolBrainLifecycle(
           ...(reason ? { reason } : {}),
           ...(agent ? { agent } : {}),
           ...reachOpt,
+          configPath: ctx.configPath ?? defaultConfigPath(),
         });
         return {
           action,
@@ -131,6 +134,7 @@ async function toolBrainLifecycle(
           at,
           ...(agent ? { agent } : {}),
           ...reachOpt,
+          configPath: ctx.configPath ?? defaultConfigPath(),
         });
         return {
           action,
@@ -176,6 +180,7 @@ async function toolBrainLifecycle(
           dryRun,
           ...(agent ? { agent } : {}),
           ...reachOpt,
+          configPath: ctx.configPath ?? defaultConfigPath(),
         });
         return {
           action,
@@ -206,7 +211,7 @@ async function toolBrainLifecycle(
         // A row's key is the page path or the memory id; a row naming a
         // page the caller may not see is left out.
         const view = everyArtifactRefView(
-          gatedOwnerScopeView(ctx.vault, ctx.agentName),
+          gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
           reachView(ctx.vault, contextReach(ctx)),
         );
         const rows = (entries: ReadonlyArray<CuratorEntry>) =>

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * CLI smoke tests for `o2b brain health-baseline` - the acknowledge-before
  * watermark setter over `health.silence_before` in `_brain.yaml`.
@@ -57,7 +58,7 @@ describe("o2b brain health-baseline", () => {
     expect(get.stdout).toContain("2026-01-01");
 
     // The written config still parses and keeps the neighbouring knob.
-    const resolved = resolveHealth(loadBrainConfig(vault));
+    const resolved = resolveHealth(loadBrainConfig(vault, defaultConfigPath()));
     expect(resolved.silence_before).toBe("2026-01-01");
     expect(resolved.concept_gap_min_frequency).toBe(3);
   });
@@ -65,7 +66,7 @@ describe("o2b brain health-baseline", () => {
   test("set now stores a full ISO timestamp", async () => {
     const set = await runCli(["brain", "health-baseline", "set", "now"], { env: env() });
     expect(set.returncode).toBe(0);
-    const resolved = resolveHealth(loadBrainConfig(vault));
+    const resolved = resolveHealth(loadBrainConfig(vault, defaultConfigPath()));
     expect(resolved.silence_before).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
@@ -73,15 +74,17 @@ describe("o2b brain health-baseline", () => {
     await runCli(["brain", "health-baseline", "set", "2026-01-01"], { env: env() });
     const clear = await runCli(["brain", "health-baseline", "clear"], { env: env() });
     expect(clear.returncode).toBe(0);
-    expect(resolveHealth(loadBrainConfig(vault)).silence_before).toBeNull();
+    expect(resolveHealth(loadBrainConfig(vault, defaultConfigPath())).silence_before).toBeNull();
     // The other health key must survive the clear.
-    expect(resolveHealth(loadBrainConfig(vault)).concept_gap_min_frequency).toBe(3);
+    expect(
+      resolveHealth(loadBrainConfig(vault, defaultConfigPath())).concept_gap_min_frequency,
+    ).toBe(3);
   });
 
   test("an invalid date is a usage error (exit 2), no write", async () => {
     const r = await runCli(["brain", "health-baseline", "set", "2026-13-99"], { env: env() });
     expect(r.returncode).toBe(2);
-    expect(resolveHealth(loadBrainConfig(vault)).silence_before).toBeNull();
+    expect(resolveHealth(loadBrainConfig(vault, defaultConfigPath())).silence_before).toBeNull();
   });
 
   test("--json set emits the baseline", async () => {
@@ -107,7 +110,7 @@ describe("o2b brain health-baseline", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true },
+        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
       );
     }
 

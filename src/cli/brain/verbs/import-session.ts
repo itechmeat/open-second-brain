@@ -370,6 +370,7 @@ async function sweep(req: SweepRequest): Promise<number> {
     let mining: SessionMiningCensus | { readonly error: string };
     try {
       mining = buildMiningCensus(req.vault, {
+        configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
         safeguard: createSafeguard({
           operation: OPERATION.sessions,
@@ -476,6 +477,7 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
   try {
     turnIndex = buildSessionTurnIndex(req.vault);
     census = buildMiningCensus(req.vault, {
+      configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       safeguard: createSafeguard({
         operation: OPERATION.sessions,
@@ -491,7 +493,11 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
     return fail(`session mining census failed: ${(exc as Error).message ?? exc}`);
   }
 
-  const boundary = buildCaptureBoundary(req.vault, { platformDirsEnv: processDirsEnv() });
+  const boundary = buildCaptureBoundary(
+    req.vault,
+    { platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
   const candidates: BacklogCandidate[] = [];
   const miningSteps: Array<{
     readonly sessionId: string;

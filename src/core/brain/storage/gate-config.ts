@@ -60,15 +60,18 @@ export class StorageGateConfigError extends Error {
  * {@link evaluateIngestAdmission}), so they apply one rule: refuse on a
  * storage block they cannot see through, ignore every other block.
  */
-export function loadGateStorageConfig(vault: string): ResolvedBrainStorageConfig {
+export function loadGateStorageConfig(
+  vault: string,
+  configPath: string,
+): ResolvedBrainStorageConfig {
   // A vault switched to the store keeps its settings as store records:
   // the cap is read there, from the merged settings with only the
   // `storage:` block validated, as below; settings it cannot read at all
   // refuse by name as an unreadable file does.
-  if (brainSettingsFromStore(vault)) {
+  if (brainSettingsFromStore(vault, configPath)) {
     let merged: Record<string, unknown>;
     try {
-      merged = readRawBrainSettingsFromStore();
+      merged = readRawBrainSettingsFromStore({ configPath });
     } catch (err) {
       // Only the errno code of a machine config that cannot be read, as
       // for `_brain.yaml` below: the read error's text names its path.

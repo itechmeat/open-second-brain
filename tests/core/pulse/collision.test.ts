@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Two and three machines that raise in one project at the same time
  * (design D2; spec `pulse-board` "Items raised at the same time in one
@@ -156,7 +157,10 @@ describe("two machines raise the same number (A4)", () => {
       const before = recordsOn(m).length;
       expect(
         on(m.root, m.device, () =>
-          pulseRead({ view: PULSE_VIEW_OPERATIONS, caller }, { scope: "all" }),
+          pulseRead(
+            { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+            { scope: "all" },
+          ),
         ).status,
       ).toBe("ok");
       snapshotOn(m);
@@ -430,7 +434,10 @@ function legacyCollision(group: string) {
 /** The items a read of `tokens` names on `m`, by summary. */
 const namedBy = (m: Machine, tokens: string[]): unknown[] => {
   const answer = on(m.root, m.device, () =>
-    pulseRead({ view: PULSE_VIEW_OPERATIONS, caller: owner }, { tokens }),
+    pulseRead(
+      { view: PULSE_VIEW_OPERATIONS, caller: owner, configPath: defaultConfigPath() },
+      { tokens },
+    ),
   ) as unknown as {
     readonly items: ReadonlyArray<{ readonly summary: string }>;
   };
@@ -479,7 +486,11 @@ describe("a 2.2.0 item that lost its number (design D2, D5)", () => {
     tick(10 * MINUTE);
     const store = openStore({ root: a.root, device: a.device });
     const result = on(a.root, a.device, () =>
-      runWatchTick(store, { view: PULSE_VIEW_OPERATIONS, now: () => clock }),
+      runWatchTick(store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: () => clock,
+        configPath: defaultConfigPath(),
+      }),
     );
     expect(result.renumbered).toBe(1);
     expect(recordsOfKind(a, PULSE_RENUMBER_KIND).map((r) => r.body)).toEqual([

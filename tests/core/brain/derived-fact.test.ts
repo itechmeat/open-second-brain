@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Derived-fact synthesis with premise provenance (Knowledge Provenance suite).
  * The agent reasons the conclusion; O2B validates premises and commits the
@@ -54,7 +55,7 @@ function seedPremise(slug: string): void {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -72,7 +73,7 @@ describe("provenance round-trips through write/parse", () => {
         evidenced_by: ["[[pref-a]]"],
         provenance: "inferred",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(parsePreference(preferencePath(vault, "derived")).provenance).toBe("inferred");
 
@@ -95,6 +96,7 @@ describe("deriveFact", () => {
         level: "deduced",
       },
       { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+      defaultConfigPath(),
     );
     expect(res.id).toBe("pref-because-a-and-b");
     const pref = parsePreference(preferencePath(vault, "because-a-and-b"));
@@ -110,6 +112,7 @@ describe("deriveFact", () => {
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a", "ghost"], level: "inferred" },
         { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+        defaultConfigPath(),
       ),
     ).toThrow(DeriveFactError);
   });
@@ -124,14 +127,24 @@ describe("deriveFact", () => {
       level: "inferred" as const,
     };
     expect(() =>
-      deriveFact(vault, input, { platformDirsEnv: processDirsEnv(), host: {} as never, now: NOW }),
+      deriveFact(
+        vault,
+        input,
+        { platformDirsEnv: processDirsEnv(), host: {} as never, now: NOW },
+        defaultConfigPath(),
+      ),
     ).toThrow(TypeError);
     expect(() =>
-      deriveFact(vault, input, {
-        platformDirsEnv: processDirsEnv(),
-        host: { memoryPageExists: DERIVE_FACT_HOST.memoryPageExists } as never,
-        now: NOW,
-      }),
+      deriveFact(
+        vault,
+        input,
+        {
+          platformDirsEnv: processDirsEnv(),
+          host: { memoryPageExists: DERIVE_FACT_HOST.memoryPageExists } as never,
+          now: NOW,
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(TypeError);
   });
 
@@ -142,6 +155,7 @@ describe("deriveFact", () => {
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a"], level: "stated" },
         { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+        defaultConfigPath(),
       ),
     ).toThrow(DeriveFactError);
   });

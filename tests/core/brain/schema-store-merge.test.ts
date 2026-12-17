@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Concurrent schema applies on two store-only machines (task 3.12, design
  * D19 item 1): each apply writes one `setting-entry` record per entry it
@@ -55,6 +56,7 @@ async function apply(m: Machine, mutations: SchemaMutation[]): Promise<void> {
     actor: m.device,
     now,
     authority: "human",
+    configPath: defaultConfigPath(),
   });
 }
 

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Kernel 2 vocabulary extension (W2, t_7718ab22): apply_evidence and
  * append_log_line operations, plus the mixed all-or-nothing contract
@@ -60,7 +61,7 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
           },
         },
       ],
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(res.applied).toBe(1);
     const only = res.results[0]!;
@@ -83,7 +84,7 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
             },
           },
         ],
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -109,7 +110,7 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
             },
           },
         ],
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       ),
     ).toThrow(WriteBatchError);
   });
@@ -118,7 +119,7 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "append_log_line", input: { text: "shipped v1.35.0", agent: "claude" } }],
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(res.applied).toBe(1);
     expect(res.results[0]!.kind).toBe("append_log_line");
@@ -128,6 +129,7 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
     try {
       applyWriteBatch(vault, [{ kind: "append_log_line", input: { text: "   " } }], {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       });
       throw new Error("expected throw");
     } catch (err) {
@@ -155,7 +157,7 @@ describe("applyWriteBatch mixed all-or-nothing", () => {
           },
         },
       ],
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(res.applied).toBe(3);
     expect(existsSync(join(vault, "Notes/A.md"))).toBe(true);
@@ -175,7 +177,7 @@ describe("applyWriteBatch mixed all-or-nothing", () => {
             input: { pref_id: "ghost", artifact: "[[x]]", result: "applied", agent: "claude" },
           },
         ],
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       ),
     ).toThrow(WriteBatchError);
     // Op 0's note must NOT have been created because op 1 failed validation.
@@ -194,6 +196,7 @@ describe("applyWriteBatch request receipts for log-writing operations (t_b34439d
     const first = applyWriteBatch(vault, [EVIDENCE_OP], {
       platformDirsEnv: processDirsEnv(),
       requestId: "evidence-1",
+      configPath: defaultConfigPath(),
     });
     const firstPath = (first.results[0] as { log_path: string }).log_path;
     expect(firstPath.startsWith(vault)).toBe(true);
@@ -208,6 +211,7 @@ describe("applyWriteBatch request receipts for log-writing operations (t_b34439d
     const retry = applyWriteBatch(vault, [EVIDENCE_OP], {
       platformDirsEnv: processDirsEnv(),
       requestId: "evidence-1",
+      configPath: defaultConfigPath(),
     });
     expect(retry.receipt.status).toBe("duplicate");
     expect((retry.results[0] as { log_path: string }).log_path).toBe(firstPath);

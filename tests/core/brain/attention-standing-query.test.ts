@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Operator-editable standing-query attention layer (Knowledge Provenance
  * suite). Extends the existing attention-flows mechanism with a
@@ -53,7 +54,7 @@ function writeConfirmed(slug: string, scope?: string): void {
       evidenced_by: [],
       ...(scope !== undefined ? { scope } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

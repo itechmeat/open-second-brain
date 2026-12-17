@@ -80,6 +80,8 @@ const RECENTLY_RETIRED_COUNT = 3;
 const FRONTMATTER_KIND = "brain-active";
 
 export interface RegenerateActiveOptions {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
   readonly now?: Date;
 }
@@ -124,12 +126,6 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
    * events of the store's `private` partition. Never reaches the write.
    */
   readonly withholdsPrivate?: boolean;
-  /**
-   * The machine configuration whose store orders the rules (the person
-   * rules first, the owner's own rules on a tie); the default
-   * configuration when omitted, as the rules themselves are read.
-   */
-  readonly configPath?: string;
 }
 
 /** Who is reading the shared digest: the two read-time narrowings. */
@@ -192,7 +188,7 @@ export interface RegenerateActiveResult {
  * the agent's view of every healthy rule. Corruption is the domain of
  * `brain_doctor`; this render's job is to surface what is knowable.
  */
-export function renderActive(vault: string | null, opts: RenderActiveOptions = {}): ActiveRender {
+export function renderActive(vault: string | null, opts: RenderActiveOptions): ActiveRender {
   return renderActiveAt(vault, opts);
 }
 
@@ -204,14 +200,16 @@ function renderActiveAt(
   const now = opts.now ?? new Date();
 
   const readable = opts.readable ?? READ_EVERYTHING;
-  const preferences = filterExpired(readActivePreferences(vault, opts.agentScope, readable), {
-    now: expirationNow ?? now,
-  });
+  const preferences = filterExpired(
+    readActivePreferences(vault, opts.agentScope, readable, opts.configPath),
+    { now: expirationNow ?? now },
+  );
   const retiredRecent = readRecentlyRetired(
     vault,
     RECENTLY_RETIRED_COUNT,
     opts.agentScope,
     readable,
+    opts.configPath,
   );
 
   // Confirmed prefs sort by confidence then id. When provenance trust
@@ -224,7 +222,7 @@ function renderActiveAt(
     .toSorted((a, b) => compareForDigest(a, b, order));
   const confirmed = sortByProvenanceTrust(
     confirmedByConfidence,
-    loadGuardrailsConfigSafe(vault).provenance_trust_ordering,
+    loadGuardrailsConfigSafe(vault, opts.configPath).provenance_trust_ordering,
   );
   const quarantine = preferences
     .filter((p) => p.status === BRAIN_PREFERENCE_STATUS.quarantine)
@@ -242,7 +240,7 @@ function renderActiveAt(
   let windowDays = MOST_APPLIED_WINDOW_DAYS_DEFAULT;
   let limit = MOST_APPLIED_LIMIT_DEFAULT;
   try {
-    const cfg = loadBrainConfig(vault);
+    const cfg = loadBrainConfig(vault, opts.configPath);
     if (cfg.active?.most_applied) {
       windowDays = cfg.active.most_applied.window_days;
       limit = cfg.active.most_applied.limit;
@@ -290,9 +288,13 @@ function renderActiveAt(
  * case - a local reader with no enforced scope - is served the file's own
  * bytes, unchanged.
  */
-export function readerNarrowsActive(vault: string | null, opts: ActiveReaderOptions): boolean {
+export function readerNarrowsActive(
+  vault: string | null,
+  opts: ActiveReaderOptions,
+  configPath: string,
+): boolean {
   if (opts.restricted === true) return true;
-  return resolveOwnerScopeDelivery(vault, opts.agentScope).enforcedScope !== null;
+  return resolveOwnerScopeDelivery(vault, opts.agentScope, configPath).enforcedScope !== null;
 }
 
 /**
@@ -304,6 +306,7 @@ export function readerNarrowsActive(vault: string | null, opts: ActiveReaderOpti
 export function renderActiveForReader(
   vault: string | null,
   opts: ActiveReaderOptions,
+  configPath: string,
 ): ActiveRender {
   const generatedAt = readGeneratedAt(compiledDigestPath(vault, "active"));
   return renderActive(vault, {
@@ -311,6 +314,7 @@ export function renderActiveForReader(
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(generatedAt !== null ? { generatedAt } : {}),
     withholdsPrivate: opts.restricted === true,
+    configPath,
   });
 }
 
@@ -319,9 +323,13 @@ export function renderActiveForReader(
  * itself for a local reader with no enforced scope, the reader render
  * otherwise. The file must exist; the caller regenerates it first.
  */
-export function readActiveForReader(vault: string | null, opts: ActiveReaderOptions): string {
-  return readerNarrowsActive(vault, opts)
-    ? renderActiveForReader(vault, opts).document
+export function readActiveForReader(
+  vault: string | null,
+  opts: ActiveReaderOptions,
+  configPath: string,
+): string {
+  return readerNarrowsActive(vault, opts, configPath)
+    ? renderActiveForReader(vault, opts, configPath).document
     : readFileSync(compiledDigestPath(vault, "active"), "utf8");
 }
 
@@ -333,7 +341,7 @@ export function readActiveForReader(vault: string | null, opts: ActiveReaderOpti
  */
 export function activeDigestPathForRead(
   vault: string | null,
-  opts: RegenerateActiveOptions = {},
+  opts: RegenerateActiveOptions,
 ): string {
   if (vault !== null && !digestsRenderedOnDemand(vault)) return brainActivePath(vault);
   // The cached generation stands while a render at its own instant still
@@ -350,10 +358,14 @@ export function activeDigestPathForRead(
       if (stamp !== null && !Number.isNaN(stampMs)) {
         // Keep the log window at the cached generation, but do not keep serving
         // a preference whose explicit expiration has passed since then.
-        const atStamp = renderActiveAt(vault, { now: new Date(stampMs) }, now);
+        const atStamp = renderActiveAt(
+          vault,
+          { now: new Date(stampMs), configPath: opts.configPath },
+          now,
+        );
         if (readExistingBody(path) === atStamp.body.trim()) return path;
       }
-      return regenerateActive(vault, { now }).path;
+      return regenerateActive(vault, { now, configPath: opts.configPath }).path;
     }),
   );
 }
@@ -368,7 +380,7 @@ export function activeDigestPathForRead(
  */
 export function regenerateActive(
   vault: string | null,
-  opts: RegenerateActiveOptions = {},
+  opts: RegenerateActiveOptions,
 ): RegenerateActiveResult {
   const now = opts.now ?? new Date();
   const onDemand = digestsRenderedOnDemand(vault);
@@ -378,7 +390,9 @@ export function regenerateActive(
   // The file is shared with every later reader, so it is rendered with
   // nothing withheld even for a caller below local reach (who is served
   // its own render, `renderActiveForReader`).
-  const rendered = withPrivateShown(() => renderActive(vault, { now }));
+  const rendered = withPrivateShown(() =>
+    renderActive(vault, { now, configPath: opts.configPath }),
+  );
 
   // `readExistingBody` returns the trimmed body (parseFrontmatter
   // trims internally), so compare against the trimmed render for an
@@ -408,7 +422,7 @@ export function regenerateActive(
  */
 export function regenerateActiveQuiet(
   vault: string | null,
-  opts: RegenerateActiveOptions & { legacyOnly?: boolean } = {},
+  opts: RegenerateActiveOptions & { legacyOnly?: boolean },
 ): void {
   try {
     if (opts.legacyOnly && digestsRenderedOnDemand(vault)) return;
@@ -442,6 +456,7 @@ function readActivePreferences(
   vault: string | null,
   agentScope: string | undefined,
   readable: (rel: string) => boolean,
+  configPath: string,
 ): BrainPreference[] {
   // With no vault the folders are the store's (design D14).
   const dirs = brainDirsOf(vault);
@@ -451,7 +466,7 @@ function readActivePreferences(
   // it. See the module docblock for the rationale.
   const out: BrainPreference[] = [];
   for (const { name, pref } of collectPreferences(dirs.preferences, {
-    ownerScope: resolveOwnerScopeDelivery(vault, agentScope),
+    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath),
   }).entries) {
     if (!readable(posix.join(BRAIN_PREFERENCES_REL, name))) continue;
     // Belief lifecycle suite (t_7d5a3589): a tombstoned (incl.
@@ -482,13 +497,14 @@ function readRecentlyRetired(
   limit: number,
   agentScope: string | undefined,
   readable: (rel: string) => boolean,
+  configPath: string,
 ): BrainRetired[] {
   // Store pages on a store-only machine; only an unswitched machine
   // resolves (and guards) the legacy folder, so a read never trips the
   // write guard (frozen vault, migration in progress) for a folder it
   // does not read.
   const pages = storeMemoryPages(vault, "retired") ?? legacyRetiredPages(vault);
-  const scope = resolveOwnerScopeDelivery(vault, agentScope).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(vault, agentScope, configPath).enforcedScope;
   const out: BrainRetired[] = [];
   // The serve-with-correction chain index, built on the first
   // pointer-bearing record and reused for the rest of the walk: a vault
@@ -663,11 +679,16 @@ function renderDocument(body: string, generatedAt: string): string {
 }
 
 /** Find an existing stale vault digest using the same body comparison as regeneration. */
-export function legacyActiveIsStale(vault: string, path: string, now: Date): boolean {
+export function legacyActiveIsStale(
+  vault: string,
+  configPath: string,
+  path: string,
+  now: Date,
+): boolean {
   if (!existsSync(path) || digestsRenderedOnDemand(vault, undefined, { persistSwitch: false })) {
     return false;
   }
-  return readExistingBody(path) !== renderActive(vault, { now }).body.trim();
+  return readExistingBody(path) !== renderActive(vault, { now, configPath }).body.trim();
 }
 
 function readExistingBody(path: string): string | null {

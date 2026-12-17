@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `brain_maintenance status` at the caller's reach (storage-lifecycle
  * self-review).
@@ -218,7 +219,7 @@ describe("brain_status store group at the caller's reach (t_cfe2ce5d)", () => {
     // throw shape (ELOOP, beside the EACCES the audit quotes) and the
     // snapshot reads it `unknown` with the reason carrying the fs error -
     // whose message embeds the full host path.
-    const lockPath = `${resolveSearchConfig({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: ctx.configPath ?? undefined }).dbPath}.lock`;
+    const lockPath = `${resolveSearchConfig({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: ctx.configPath ?? defaultConfigPath() }).dbPath}.lock`;
     mkdirSync(dirname(lockPath), { recursive: true });
     symlinkSync(lockPath, lockPath);
 

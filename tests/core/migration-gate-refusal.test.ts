@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * What a writer refused by the migration gate is told, for each run that
  * holds the gate (a migration, its rollback, the removal of the legacy
@@ -306,6 +307,7 @@ describe("a migration that is running", () => {
       const result = runMigration(bench.vault, {
         settleMs: 0,
         hooks: { afterBackup: note, beforeVerify: note },
+        configPath: defaultConfigPath(),
       });
       expect(result.ok).toBe(true);
       expect(messages).toHaveLength(2);

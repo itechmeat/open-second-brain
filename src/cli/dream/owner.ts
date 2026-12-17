@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `o2b dream owner` (change `agent-neutral-dream`, design D4): show the
  * dream owner, or move it.
@@ -153,17 +154,25 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
   const configOpt = configPath !== undefined ? { configPath } : {};
 
   if (!here && !release) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: true });
-    const queue = queueStatus(vault, {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    });
-    const waiting = waitingByOperation(queue, {
-      ...configOpt,
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const status = dreamOwnerStatus(vault, { ...configOpt, look: true }, defaultConfigPath());
+    const queue = queueStatus(
+      vault,
+      {
+        ...configOpt,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
+    const waiting = waitingByOperation(
+      queue,
+      {
+        ...configOpt,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     const replay = replayStatus(vault, { ...configOpt, queue });
     if (json)
       writeJson({
@@ -187,7 +196,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
 
   const opened = openDreamOwnerStore(vault, configPath);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: false });
+    const status = dreamOwnerStatus(vault, { ...configOpt, look: false }, defaultConfigPath());
     return refuse(describeDreamOwnerStatus(status)[0]!, json, { reason: opened.reason });
   }
   const store = opened.store;

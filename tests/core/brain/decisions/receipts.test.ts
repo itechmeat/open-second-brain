@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -151,6 +152,7 @@ describe("lifecycle hook", () => {
       predecessor: "Brain/preferences/pref-old.md",
       successor: "pref-new",
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     const { receipts } = readDecisionChangeReceipts(vault);
     expect(receipts.length).toBe(1);

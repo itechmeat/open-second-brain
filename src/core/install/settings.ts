@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../config.ts";
 /**
  * Resolution of the settings that parameterise GENERATED install and
  * hook output, with the layer that produced each one.
@@ -153,7 +154,7 @@ function resolveLayered<T>(
   fallback: T,
 ): ResolvedInstallSetting<T> {
   // Raises on an unreadable `_brain.yaml`; absent yields `undefined`.
-  const block = loadInstallBlockSafe(source.vault);
+  const block = loadInstallBlockSafe(source.vault, defaultConfigPath());
   const declared = block === undefined ? undefined : fromVault(block);
   if (declared !== undefined) {
     return { value: declared, origin: CONFIG_ORIGIN.vaultConfig };

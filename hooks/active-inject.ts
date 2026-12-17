@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * SessionStart / PostCompact hook: inject the current `Brain/active.md`
  * digest as `additionalContext` so the agent sees the live set of
@@ -310,6 +311,7 @@ async function main(): Promise<void> {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,
+        configPath: defaultConfigPath(),
       }).catch(() => {
         // opportunistic; must never disrupt the session
       });
@@ -749,7 +751,7 @@ function ledgerHasConsumer(vault: string): boolean {
   if (resolveRecallInjectEnabled() || resolveRegroundPartsEnabled()) return true;
   if (!resolveQuoteCheckEnabled()) return false;
   try {
-    return resolveAnswerQuoteCheckModes(vault).active !== "off";
+    return resolveAnswerQuoteCheckModes(vault, defaultConfigPath()).active !== "off";
   } catch {
     return true;
   }

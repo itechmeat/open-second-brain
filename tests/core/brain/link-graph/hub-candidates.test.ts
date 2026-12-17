@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Hub candidates at inbox-drain (t_23bd347d): the deterministic selection of
  * a routed page's area hub and the staged candidate store the repair lane
@@ -100,7 +101,7 @@ describe("selectHubCandidate", () => {
   test("a unique scope-matching hub yields a full-confidence candidate naming the hub", () => {
     writeRouted();
     writeHub("Brain/areas/ops.md", "Ops Hub");
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("candidate");
     if (selection.outcome !== "candidate") return;
     expect(selection.candidate.source).toBe(ROUTED);
@@ -117,7 +118,7 @@ describe("selectHubCandidate", () => {
       { kind: "brain-note", title: "Prose" },
       "plain prose that links nothing and is no hub",
     );
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-no-hub");
@@ -129,7 +130,7 @@ describe("selectHubCandidate", () => {
     writeRouted();
     writeHub("Brain/areas/beta-hub.md", "Beta Hub");
     writeHub("Brain/areas/alpha-hub.md", "Alpha Hub");
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-ambiguous-hub");
@@ -144,7 +145,7 @@ describe("selectHubCandidate", () => {
     writeRouted({ project: "atlas" });
     writeHub("Brain/areas/ops.md", "Ops Hub", { project: "other" });
     writeHub("Brain/areas/atlas-hub.md", "Atlas Hub", { project: "atlas" });
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("candidate");
     if (selection.outcome !== "candidate") return;
     expect(selection.candidate.target).toBe("Brain/areas/atlas-hub.md");
@@ -153,7 +154,7 @@ describe("selectHubCandidate", () => {
   test("a scopeless routed page matches scopeless hubs only", () => {
     writeRouted();
     writeHub("Brain/areas/ops.md", "Ops Hub", { project: "atlas" });
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-no-hub");
@@ -161,7 +162,7 @@ describe("selectHubCandidate", () => {
 
   test("the routed page is never its own hub", () => {
     writeHub(ROUTED, "Ops Hub");
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-no-hub");
@@ -180,14 +181,16 @@ describe("selectHubCandidate", () => {
       { kind: "brain-note", title: "Small Hub" },
       "[[alpha]] [[beta]]",
     );
-    const selection = selectHubCandidate(vault, ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
     expect(selection.outcome).toBe("candidate");
     if (selection.outcome !== "candidate") return;
     expect(selection.candidate.target).toBe("Brain/areas/small-hub.md");
   });
 
   test("a routed page that does not exist is a named error, never a silent refusal", () => {
-    expect(() => selectHubCandidate(vault, "captured/missing.md")).toThrow(HubCandidateError);
+    expect(() => selectHubCandidate(vault, defaultConfigPath(), "captured/missing.md")).toThrow(
+      HubCandidateError,
+    );
   });
 });
 

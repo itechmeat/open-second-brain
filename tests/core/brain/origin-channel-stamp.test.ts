@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Unit C — the four record families that carry the origin channel.
  *
@@ -202,7 +203,10 @@ describe("family 3 — continuity records", () => {
 describe("family 4 — caller-named notes", () => {
   test("the shared envelope resolves the channel for all four caller-named tools", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
-    expect(resolveNoteTarget(vault, "Notes/Target.md", processDirsEnv()).originChannel).toBe("cli");
+    expect(
+      resolveNoteTarget(vault, "Notes/Target.md", processDirsEnv(), defaultConfigPath())
+        .originChannel,
+    ).toBe("cli");
   });
 
   test("createNote stamps it into the written frontmatter", () => {
@@ -212,6 +216,7 @@ describe("family 4 — caller-named notes", () => {
       path: "Notes/Stamped.md",
       frontmatter: { title: "T" },
       content: "body",
+      configPath: defaultConfigPath(),
     });
     const text = readFileSync(join(vault, "Notes", "Stamped.md"), "utf8");
     expect(text).toContain(`${ORIGIN_CHANNEL_FIELD}: cli`);
@@ -225,6 +230,7 @@ describe("family 4 — caller-named notes", () => {
       path: "Notes/Liar.md",
       frontmatter: { [ORIGIN_CHANNEL_FIELD]: "mcp-tool" },
       content: "body",
+      configPath: defaultConfigPath(),
     });
     const text = readFileSync(join(vault, "Notes", "Liar.md"), "utf8");
     expect(text).toContain(`${ORIGIN_CHANNEL_FIELD}: cli`);
@@ -236,6 +242,7 @@ describe("family 4 — caller-named notes", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Unclaimed.md",
       content: "body",
+      configPath: defaultConfigPath(),
     });
     expect(readFileSync(join(vault, "Notes", "Unclaimed.md"), "utf8")).toContain(
       `${ORIGIN_CHANNEL_FIELD}: ${ORIGIN_CHANNEL_UNSET}`,

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Safeguard wiring (t_06784b8d): every long-running operation accepts
  * an optional Safeguard and aborts cleanly at a checkpoint once the
@@ -94,7 +95,11 @@ describe("dream", () => {
   test("aborts under a tripped guard", () => {
     bootstrapBrain(vault, { configPath });
     expect(() =>
-      dream(vault, { platformDirsEnv: processDirsEnv(), safeguard: trippedGuard("dream") }),
+      dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        safeguard: trippedGuard("dream"),
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(SafeguardTimeoutError);
   });
 });
@@ -102,23 +107,27 @@ describe("dream", () => {
 describe("maintenance lane", () => {
   test("a timed-out task is classified timed_out and the lane survives", async () => {
     bootstrapBrain(vault, { configPath });
-    const result = await runMaintenance(vault, {
-      now: new Date("2026-06-05T03:00:00Z"),
-      holder: "test@1",
-      force: true,
-      tasks: [
-        {
-          name: "dream",
-          run: async () => {
-            trippedGuard("dream").checkpoint();
+    const result = await runMaintenance(
+      vault,
+      {
+        now: new Date("2026-06-05T03:00:00Z"),
+        holder: "test@1",
+        force: true,
+        tasks: [
+          {
+            name: "dream",
+            run: async () => {
+              trippedGuard("dream").checkpoint();
+            },
           },
-        },
-        {
-          name: "reindex",
-          run: async () => {},
-        },
-      ],
-    });
+          {
+            name: "reindex",
+            run: async () => {},
+          },
+        ],
+      },
+      defaultConfigPath(),
+    );
     expect(result.verdict).toBe("run");
     const dreamTask = result.tasks.find((t) => t.name === "dream")!;
     expect(dreamTask.ok).toBe(false);
@@ -130,19 +139,23 @@ describe("maintenance lane", () => {
 
   test("oversized task error strings are capped with a marker", async () => {
     bootstrapBrain(vault, { configPath });
-    const result = await runMaintenance(vault, {
-      now: new Date("2026-06-05T03:00:00Z"),
-      holder: "test@1",
-      force: true,
-      tasks: [
-        {
-          name: "dream",
-          run: async () => {
-            throw new Error("x".repeat(10_000));
+    const result = await runMaintenance(
+      vault,
+      {
+        now: new Date("2026-06-05T03:00:00Z"),
+        holder: "test@1",
+        force: true,
+        tasks: [
+          {
+            name: "dream",
+            run: async () => {
+              throw new Error("x".repeat(10_000));
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      defaultConfigPath(),
+    );
     const task = result.tasks[0]!;
     expect(task.ok).toBe(false);
     expect(task.error!.length).toBeLessThan(5_000);

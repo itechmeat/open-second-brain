@@ -102,10 +102,12 @@ function clustersStaleness(vault: string, nowMs: number): StalenessResult {
  * that config loudly, and `--if-stale` was the one path that did not.
  */
 function materializeMaxAgeMs(vault: string): number {
-  if (!brainConfigExists(vault)) {
+  if (!brainConfigExists(vault, defaultConfigPath())) {
     return BRAIN_HEALTH_DEFAULTS.materialize_max_age_days * MS_PER_DAY;
   }
-  return resolveHealth(loadBrainConfig(vault)).materialize_max_age_days * MS_PER_DAY;
+  return (
+    resolveHealth(loadBrainConfig(vault, defaultConfigPath())).materialize_max_age_days * MS_PER_DAY
+  );
 }
 
 /**
@@ -247,7 +249,7 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
-      configPath: config ?? undefined,
+      configPath: config ?? defaultConfigPath(),
     });
     let store: Store;
     try {

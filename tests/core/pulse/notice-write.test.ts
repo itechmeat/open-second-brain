@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Notice semantics in the writer (change pulse-notices, design D4; spec
  * `pulse-board` "A deadline on a notice is refused where a change sets
@@ -57,7 +58,10 @@ const owner: PulseCaller = { project: null, agent: "agent-1", session: null, aut
 /** A write whose changes each carry a plain change text unless they name one. */
 function write(input: PulseWriteInput, caller: PulseCaller = agent()): PulseWriteAnswer {
   return withDeviceId(BOARD_DEVICE, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText(input)),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText(input),
+    ),
   );
 }
 
@@ -597,7 +601,7 @@ describe("the notice refusal is judged after the other refusals of a change", ()
     const answer = refused(
       withDeviceId(BOARD_DEVICE, () =>
         pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller: agent() },
+          { view: PULSE_VIEW_OPERATIONS, caller: agent(), configPath: defaultConfigPath() },
           { changes: [{ action: "close", number: token }] },
         ),
       ),

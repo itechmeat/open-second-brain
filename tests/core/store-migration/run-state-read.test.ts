@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The run state of this device is read once, and that one read answers
  * absent, unreadable or the parsed run: no second look at the file
@@ -117,6 +118,7 @@ describe("the run state is read once", () => {
           if (step === MIGRATION_STEP.deviceSwitched) throw new Error("fault injection");
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(stopped.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(true);
@@ -132,7 +134,7 @@ describe("the run state is read once", () => {
     });
     let run;
     try {
-      run = runAutoStoreMigration(bench.vault, { settleMs: 0 });
+      run = runAutoStoreMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() });
     } finally {
       spy.mockRestore();
     }

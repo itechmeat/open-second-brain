@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The rename of a project's letters (design D3; spec `pulse-board` "Only
  * the owner's word renames letters", "Answers, reasons, labels and work
@@ -634,7 +635,7 @@ describe("renames on two machines", () => {
       }
       const shown = on(b.root, b.device, () =>
         pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller: owner },
+          { view: PULSE_VIEW_OPERATIONS, caller: owner, configPath: defaultConfigPath() },
           { changes: [{ action: "answer", number: "gf5", text: "ok" }] },
         ),
       );

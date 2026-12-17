@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_dream` (task 3.19): the dream pass and its dry-run preview,
  * with the gate overrides, the reach-scoped rows and the change list the
@@ -179,7 +180,7 @@ export async function toolBrainDream(
   const stepArg = coerceStr(args, "step", false);
   // One view for the whole call: every branch below reports preference
   // and signal ids, and the staged lifecycle reports them twice.
-  const dreamView = gatedOwnerScopeView(vault, ctx.agentName);
+  const dreamView = gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath());
   // The rollup step's link candidates leave out a page the caller may not
   // read at its reach, exactly as an absent page.
   const readable = readableAtContextReach(ctx);
@@ -194,7 +195,7 @@ export async function toolBrainDream(
   }
   const previewScope = previewReadable !== undefined ? { previewReadable } : {};
   // The machine config the dream owner gate reads (`dream-owner/gate.ts`).
-  const configOpt = ctx.configPath ? { configPath: ctx.configPath } : {};
+  const configOpt = { configPath: ctx.configPath ?? defaultConfigPath() };
 
   // Single-step requests (no-dead-ends, Unit E - operator surface).
   // Deliberately checked before any environment work: a step the pass
@@ -346,7 +347,7 @@ export async function toolBrainDream(
         return {
           action,
           run_id: runIdArg,
-          removed: discardDreamBundle(ctx.vault, runIdArg!, configOpt),
+          removed: discardDreamBundle(ctx.vault, configOpt.configPath, runIdArg!),
         };
       }
       default: {
@@ -377,7 +378,7 @@ export async function toolBrainDream(
   // The retire-siblings key honours the server's own config file, as
   // `brain_review_candidates` does.
   const retireSiblingsEnabled = resolveNearDuplicateRetireSiblingsEnabled(
-    ctx.configPath ?? undefined,
+    ctx.configPath ?? defaultConfigPath(),
   );
   // Only pay for a preview pass when a guard is actually requested; otherwise
   // the run is byte-identical to before.
@@ -385,6 +386,7 @@ export async function toolBrainDream(
     const preview = dream(
       vault,
       {
+        configPath: configOpt.configPath,
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
         safeguard,
@@ -424,7 +426,7 @@ export async function toolBrainDream(
     platformDirsEnv: processDirsEnv(),
     boardHost: BOARD_HOST,
     o2bCommand,
-    ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+    configPath: configOpt.configPath,
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
     ...(agent ? { agent } : {}),
@@ -441,11 +443,13 @@ export async function toolBrainDream(
   // front door, as the pass lock refuses a second pass.
   const releaseRunClaim = dryRun
     ? () => {}
-    : holdDreamRunClaim(ctx.configPath ?? undefined, callerEnv());
+    : holdDreamRunClaim(ctx.configPath ?? defaultConfigPath(), callerEnv());
   let summary: ReturnType<typeof dream>;
   try {
     const closedQuestions =
-      dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
+      dryRun || deadlineMs === 0
+        ? undefined
+        : await prepareClosedQuestions(vault, decideOptions, defaultConfigPath());
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
     const boardReads = dryRun
@@ -456,7 +460,7 @@ export async function toolBrainDream(
       recordDreamOutcome(vault, {
         protectToOwner: ctx.protectToOwner,
         platformDirsEnv: processDirsEnv(),
-        ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+        configPath: configOpt.configPath,
         startedAt: passStartedAt,
         result,
         by: "mcp",
@@ -478,7 +482,7 @@ export async function toolBrainDream(
           ...(agent ? { agentName: agent } : {}),
           ...(gates !== undefined ? { gates } : {}),
           ...(onProgress ? { onProgress } : {}),
-          ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+          configPath: configOpt.configPath,
         },
         dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
       );

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The command line and the transport hand the destructive note and source
  * operations their effects: the snapshot gate that takes the recovery
@@ -58,7 +59,7 @@ function switchedVault(): MigrationBench {
     join(vault, DERIVED),
     `---\nkind: brain-source\nsource_path: ${NOTE}\nsource: ["[[leaked]]"]\n---\n\nSummary of the leaked note.\n`,
   );
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
   return made;
@@ -176,7 +177,7 @@ function teamPack(parent: string): string {
       confirmed_at: "2026-11-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
   const packDir = join(parent, "pack");
@@ -255,7 +256,7 @@ test("o2b brain writes revert --apply on a migrated vault restores the bytes beh
   // on disk, and the migration imports those images into the store, so
   // removing the legacy tree (or seeding before the migration) would
   // refuse every target as image-missing before the gate runs.
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   seedNoteWrite(vault, { bytes: "v0", agent: "seed", at: "2026-03-04T01:00:00Z" });
   seedNoteWrite(vault, { bytes: "v1", agent: "claude", at: "2026-03-04T02:00:00Z" });
   seedNoteWrite(vault, { bytes: "v2", agent: "claude", at: "2026-03-04T03:00:00Z" });

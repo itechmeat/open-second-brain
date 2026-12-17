@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The snapshot of the pulse board (design D5, the diff of D7; spec
  * `pulse-page` "Every machine keeps a snapshot of the board", "The
@@ -114,7 +115,10 @@ const caller = {
 
 function write(changes: ReadonlyArray<PulseChangeInput>): PulseWriteAnswer {
   return withDeviceId(DEVICE, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, withChangeText({ changes })),
+    pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      withChangeText({ changes }),
+    ),
   );
 }
 
@@ -182,7 +186,11 @@ function raisedOnDevB(summary: string): string {
   process.env[STORE_ROOT_ENV] = store.root;
   const answer = on(other.root, "dev-b", () =>
     pulseWrite(
-      { view: PULSE_VIEW_OPERATIONS, caller: { ...caller, agent: "agent-b" } },
+      {
+        view: PULSE_VIEW_OPERATIONS,
+        caller: { ...caller, agent: "agent-b" },
+        configPath: defaultConfigPath(),
+      },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
@@ -588,7 +596,11 @@ describe("agents named like members of Object.prototype", () => {
     for (const agent of NAMES) {
       const answer = withDeviceId(DEVICE, () =>
         pulseWrite(
-          { view: PULSE_VIEW_OPERATIONS, caller: { ...caller, agent } },
+          {
+            view: PULSE_VIEW_OPERATIONS,
+            caller: { ...caller, agent },
+            configPath: defaultConfigPath(),
+          },
           withChangeText({
             changes: [{ action: "raise", kind: "notice", summary: `raised by ${agent}` }],
           }),
@@ -1389,6 +1401,7 @@ function raiseIn(project: string | "outside", summary: string): void {
           ...caller,
           project: project === "outside" ? "outside" : repoProject(project),
         },
+        configPath: defaultConfigPath(),
       },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),

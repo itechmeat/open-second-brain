@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * MCP integration tests for the `brain_context` tool (v0.10.10).
  *
@@ -172,7 +173,7 @@ describe("brain_context tool — Brain present", () => {
         confidence: "medium",
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     // The verbatim-body contract is the LOCAL face (delivery-trust, lane
@@ -207,7 +208,7 @@ describe("brain_context tool — Brain present", () => {
         last_evidence_at: null,
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
 
     const server = new MCPServer({ vault, configPath });

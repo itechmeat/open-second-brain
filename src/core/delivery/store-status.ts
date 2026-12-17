@@ -46,12 +46,13 @@ function errorOf(err: unknown): { error: string } {
 function indexBlock(
   source: StoreStatusSource,
   opts: StoreStatusOptions,
+  configPath: string,
 ): Record<string, unknown> | null {
   if (source.vault === null) return null;
   try {
     const config = resolveSearchConfig({
       vault: source.vault,
-      configPath: source.configPath ?? undefined,
+      configPath,
       protectToOwner: opts.protectToOwner,
       platformDirsEnv: opts.platformDirsEnv,
     });
@@ -92,10 +93,10 @@ function relocationBlock(configPath: string | undefined): Record<string, unknown
  * answer the doctor gives): the legacy tree is in the vault and this
  * device has not recorded its switch, with the commands to run next.
  */
-function migrationBlock(source: StoreStatusSource): Record<string, unknown> {
+function migrationBlock(source: StoreStatusSource, configPath: string): Record<string, unknown> {
   const m = migrationAvailability({
     vault: source.vault,
-    configPath: source.configPath ?? undefined,
+    configPath,
   });
   return {
     available: m.available,
@@ -111,7 +112,7 @@ function migrationBlock(source: StoreStatusSource): Record<string, unknown> {
         : autoMigrationReportJson(
             autoMigrationReport({
               vault: source.vault,
-              configPath: source.configPath ?? undefined,
+              configPath,
               availability: m,
             }),
           ),
@@ -155,6 +156,7 @@ export interface StoreStatusOptions {
 export function buildStoreStatusBlock(
   source: StoreStatusSource,
   opts: StoreStatusOptions,
+  configPath: string,
 ): Record<string, unknown> {
   const facts = readStoreStatusFacts(source);
   if (!("location" in facts)) return { error: facts.error };
@@ -169,8 +171,8 @@ export function buildStoreStatusBlock(
     view_target: describeViewTarget(facts.source, location.root.path),
     device_id: facts.deviceId,
     dual_write_enabled: isDualWriteEnabled(source.configPath ?? undefined),
-    index: indexBlock(source, opts),
-    migration: migrationBlock(source),
+    index: indexBlock(source, opts, configPath),
+    migration: migrationBlock(source, configPath),
     topics: topicsBlock(source),
     error: location.error,
   };

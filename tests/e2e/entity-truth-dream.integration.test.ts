@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Entity Truth & Self-Improving Dream Suite - end-to-end integration
  * over one vault: atomic decomposition feeding the claim ledger
@@ -145,7 +146,7 @@ test("the suite composes end to end on one vault", async () => {
       confidence_value: null,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   for (const day of [1, 2]) {
     appendApplyEvidence(
@@ -160,7 +161,11 @@ test("the suite composes end to end on one vault", async () => {
       { platformDirsEnv: processDirsEnv(), now: new Date(`2026-06-0${day}T10:00:00Z`) },
     );
   }
-  const dreamRun = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+  const dreamRun = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
   expect(dreamRun.outcome_regressions).toHaveLength(1);
   expect(dreamRun.outcome_regressions[0]!.id).toBe("pref-risky-rule");
 

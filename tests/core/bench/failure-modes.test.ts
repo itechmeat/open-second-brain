@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The four-failure-mode conformance suite (t_72d6eb23).
  *
@@ -101,6 +102,7 @@ describe("the committed failure-mode fixture", () => {
       protectToOwner: restrictToOwner,
       fixture: fixture(),
       runsDir,
+      configPath: defaultConfigPath(),
     });
     expect(report.quality.passed).toBe(report.quality.total);
     expect(report.quality.by_category["proactive_recall"]).toEqual({ passed: 4, total: 4 });
@@ -124,6 +126,7 @@ describe("the committed failure-mode fixture", () => {
       protectToOwner: restrictToOwner,
       fixture: fixture(),
       runsDir,
+      configPath: defaultConfigPath(),
     });
     const second = await runMemoryBench({
       host: benchHost(),
@@ -132,6 +135,7 @@ describe("the committed failure-mode fixture", () => {
       protectToOwner: restrictToOwner,
       fixture: fixture(),
       runsDir: otherRunsDir,
+      configPath: defaultConfigPath(),
     });
     rmSync(otherRunsDir, { recursive: true, force: true });
     expect(second.fixture_hash).toBe(first.fixture_hash);
@@ -156,6 +160,7 @@ describe("the harness holds its own determinism", () => {
       process.env["OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER"] = "openai-compat";
       expect(
         resolveSearchConfig({
+          configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault: runsDir,
@@ -163,8 +168,13 @@ describe("the harness holds its own determinism", () => {
       ).toBe(true);
       // Same shell, same vault - the harness refuses the lane anyway.
       expect(
-        benchSearchConfig(runsDir, DEFAULT_BENCH_KNOB_PIN, restrictToOwner, processDirsEnv())
-          .semantic.enabled,
+        benchSearchConfig(
+          runsDir,
+          defaultConfigPath(),
+          DEFAULT_BENCH_KNOB_PIN,
+          restrictToOwner,
+          processDirsEnv(),
+        ).semantic.enabled,
       ).toBe(false);
     } finally {
       for (const [key, value] of [
@@ -188,6 +198,7 @@ describe("metric 1: proactive know-to-ask, with the anti-gaming term", () => {
     const loaded = fixture();
     materializeBenchVault(loaded, vault);
     const config = resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -279,6 +290,7 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
       protectToOwner: restrictToOwner,
       fixture: broken,
       runsDir,
+      configPath: defaultConfigPath(),
     });
     expect(report.quality.passed).toBe(0);
     expect(report.questions[0]!.failure).toContain("confidence_score");
@@ -292,6 +304,7 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
       protectToOwner: restrictToOwner,
       fixture: fixture(),
       runsDir,
+      configPath: defaultConfigPath(),
     });
     const notEnglish = report.questions.find((q) => q.id === "q-fidelity-not-english")!;
     expect(notEnglish.pass).toBe(true);
@@ -324,6 +337,7 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
       protectToOwner: restrictToOwner,
       fixture: defaultGate,
       runsDir,
+      configPath: defaultConfigPath(),
     });
     // Under the shipped `off` default no scope is evaluated at all, so the
     // other agent's memory is delivered. A gate asserted under that
@@ -366,6 +380,7 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
       protectToOwner: restrictToOwner,
       fixture: overreaching,
       runsDir,
+      configPath: defaultConfigPath(),
     });
     expect(report.quality.passed).toBe(0);
     expect(report.questions[0]!.failure).toContain("pref-own");

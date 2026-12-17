@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A rules file with frontmatter that a release before the `raw` field
  * migrated is a `lane-entry` record of fields and text only, so the store
@@ -57,7 +58,7 @@ function migrated(): MigrationBench {
   const made = makeMigrationBench("o2b-rules-pre-raw-");
   mkdirSync(join(made.vault, "Brain", "standing-rules", "project"), { recursive: true });
   writeFileSync(join(made.vault, "Brain", "standing-rules", "project", "o2b.md"), PROJECT_RULE);
-  expect(runMigration(made.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(made.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   return made;
 }
 

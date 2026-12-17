@@ -23,7 +23,7 @@ export async function cmdVaultMap(argv: ReadonlyArray<string>): Promise<number> 
   }
 
   try {
-    const map = loadVaultMap(vault, processDirsEnv());
+    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
     if (flags["json"]) {
       writeJson(map);
       return 0;

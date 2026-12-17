@@ -29,6 +29,7 @@ afterEach(() => {
 
 test("SessionEnd auto-clears that session's scoped focus only", async () => {
   const cfg = resolveSearchConfig({
+    configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -57,6 +58,7 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
 
 test("non-SessionEnd events never clear focus", async () => {
   const cfg = resolveSearchConfig({
+    configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,

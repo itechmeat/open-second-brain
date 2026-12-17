@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `detectTensionsInVault` - the production entry point that
  * scans the configured note corpus (`notes.read_paths`) and persists
@@ -68,6 +69,7 @@ describe("detectTensionsInVault", () => {
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     expect(res.scannedFiles).toBe(2);
     expect(res.created).toBe(1);
@@ -91,12 +93,14 @@ describe("detectTensionsInVault", () => {
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     const second = detectTensionsInVault(vault, {
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     expect(second.created).toBe(0);
     expect(second.updated).toBe(1);
@@ -122,6 +126,7 @@ describe("detectTensionsInVault", () => {
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     expect(res.created).toBe(1);
     const persisted = listTensions(vault);
@@ -139,6 +144,7 @@ describe("detectTensionsInVault", () => {
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     expect(res.scannedFiles).toBe(0);
     expect(res.created).toBe(0);
@@ -154,6 +160,7 @@ describe("detectTensionsInVault", () => {
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     expect(res.scannedFiles).toBe(2);
     expect(res.created).toBe(0);
@@ -174,6 +181,7 @@ describe("detectTensionsInVault", () => {
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
       agent: "tester",
+      configPath: defaultConfigPath(),
     });
     expect(res.scannedFiles).toBe(1);
     expect(res.created).toBe(0);

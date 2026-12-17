@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The agent-attribution and provenance tools of the query family (task
  * 3.19): `brain_agent_diff`, `brain_backlinks`, `brain_audit` and
@@ -49,7 +50,7 @@ export async function toolBrainAgentDiff(
   // tool declares no such argument, so it takes the GATED server
   // identity, which is `null` unless the operator set
   // `integrity.owner_scope_delivery: fail` (a-label-is-not-a-boundary, U3).
-  const ownerScope = gatedOwnerScopeView(ctx.vault, ctx.agentName).scope;
+  const ownerScope = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope;
   const limit = coerceInt(args, "limit", 50, 1, 500);
   const offset = cursorOffsetArg("brain_agent_diff", args);
   // Like `brain_agent_query`, the page is cut at this layer: the core
@@ -146,9 +147,13 @@ export async function toolBrainBacklinks(
   // published another owner's preference and retired ids to any caller
   // (a-label-is-not-a-boundary, U3). The scope is the gated one: no
   // argument exists on this tool, and under `off` the view hides nothing.
-  const index = buildBacklinkIndex(ctx.vault, gatedOwnerScopeView(ctx.vault, ctx.agentName).scope, {
-    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-  });
+  const index = buildBacklinkIndex(
+    ctx.vault,
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+    {
+      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+    },
+  );
   // The same reasoning one rule over: a ref names the artifact that WROTE
   // it, so an index unfiltered by reach publishes the id of a page
   // reserved against remote reads. A withheld TARGET answers as an absent

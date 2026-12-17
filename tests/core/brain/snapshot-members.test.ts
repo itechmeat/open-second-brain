@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The member list a snapshot hands to tar (`--no-recursion --null -T`).
  *
@@ -94,7 +95,7 @@ describe("sortedMembers", () => {
   test("the archive carries its members in exactly that order", () => {
     const inbox = brainDirs(vault).inbox;
     for (const n of ["b.md", "C.md", "a.md"]) writeFileSync(join(inbox, n), n);
-    const res = createSnapshot(vault, "dream-order", { reason: DREAM });
+    const res = createSnapshot(vault, "dream-order", { reason: DREAM }, defaultConfigPath());
     const inArchive = listSnapshotArchive(res.path)
       .split(/\r?\n/)
       .map((l) => l.replace(/\/$/, ""))
@@ -115,9 +116,9 @@ describe("sortedMembers", () => {
       expect(() => sortedMembers(vault, Buffer.from("Brain/inbox"), "t")).toThrow(
         BrainSnapshotError,
       );
-      expect(() => createSnapshot(vault, "dream-locked", { reason: DREAM })).toThrow(
-        /cannot read Brain\/inbox\/locked/,
-      );
+      expect(() =>
+        createSnapshot(vault, "dream-locked", { reason: DREAM }, defaultConfigPath()),
+      ).toThrow(/cannot read Brain\/inbox\/locked/);
     } finally {
       chmodSync(locked, 0o755);
     }
@@ -136,9 +137,9 @@ describe("sortedMembers", () => {
     const deny = spawnSync(icacls, [locked, "/deny", `*${sid}:(RD)`], { encoding: "utf8" });
     expect(deny.status).toBe(0);
     try {
-      expect(() => createSnapshot(vault, "dream-locked", { reason: DREAM })).toThrow(
-        /cannot read Brain\/inbox\/locked/,
-      );
+      expect(() =>
+        createSnapshot(vault, "dream-locked", { reason: DREAM }, defaultConfigPath()),
+      ).toThrow(/cannot read Brain\/inbox\/locked/);
     } finally {
       spawnSync(icacls, [locked, "/remove:d", `*${sid}`]);
     }
@@ -158,7 +159,7 @@ describe("sortedMembers", () => {
       ]);
       writeFileSync(latin1, "bytes");
 
-      const res = createSnapshot(vault, "dream-latin1", { reason: DREAM });
+      const res = createSnapshot(vault, "dream-latin1", { reason: DREAM }, defaultConfigPath());
       const out = mkdtempSync(join(tmpdir(), "o2b-snap-latin1-"));
       try {
         extractSnapshotArchive(res.path, out);
@@ -193,7 +194,7 @@ describe("the entries the snapshot family never touches", () => {
     writeFileSync(join(artifacts, "cache.json"), "{}");
     writeFileSync(join(dirs.brain, "kept.md"), "kept");
 
-    const res = createSnapshot(vault, "dream-excluded", { reason: DREAM });
+    const res = createSnapshot(vault, "dream-excluded", { reason: DREAM }, defaultConfigPath());
     const members = listSnapshotArchive(res.path)
       .split(/\r?\n/)
       .map((l) => l.replace(/\/$/, ""))

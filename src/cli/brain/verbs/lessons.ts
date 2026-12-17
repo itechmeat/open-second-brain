@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain lessons` - operator-approved lesson promotion (t_1e952e43,
  * task C2). Thin CLI wrapper over the promotion kernel
@@ -157,7 +158,11 @@ function qualify(
   configPath: string,
   approvals: ReadonlyArray<LessonApprovalRow>,
 ): Qualification {
-  const inputs = gatherLessonsPromotionInputs(vault, { configPath, env: process.env });
+  const inputs = gatherLessonsPromotionInputs(
+    vault,
+    { configPath, env: process.env },
+    defaultConfigPath(),
+  );
   const { promotable, blocked } = lessonPromotionCandidates(
     inputs.preferences,
     inputs.lessons,
@@ -220,7 +225,9 @@ function canonicalRenderFor(
 ): RenderedLessonsBlock | null {
   const qualified = qualifiedForFile(promotable, approvals, file);
   if (qualified.length === 0) return null;
-  return renderLessonsBlockWithDrops(qualified, { limit: lessonsBlockLimit(vault) });
+  return renderLessonsBlockWithDrops(qualified, {
+    limit: lessonsBlockLimit(vault, defaultConfigPath()),
+  });
 }
 
 /** Canonical block body for one target file, or null when nothing qualifies. */
@@ -500,7 +507,11 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // any simulation, write or ledger row (see resolvePromotionScopesStrict).
   let inputs: ReturnType<typeof gatherLessonsPromotionInputs>;
   try {
-    inputs = gatherLessonsPromotionInputs(vault, { configPath: config, env: process.env });
+    inputs = gatherLessonsPromotionInputs(
+      vault,
+      { configPath: config, env: process.env },
+      defaultConfigPath(),
+    );
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }
@@ -659,7 +670,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // Name the cap's shortfall: a just-approved lesson that sorts past the
   // `lessons.limit` cut stays approved and recorded, and the result says
   // so by name instead of going quiet while the block omits it.
-  const limit = lessonsBlockLimit(vault);
+  const limit = lessonsBlockLimit(vault, defaultConfigPath());
   const dropped: string[] = [];
   for (const target of targets.targets) {
     for (const id of canonicalRenderFor(sim.promotable, simulated, target, vault)?.droppedIds ??
@@ -718,7 +729,11 @@ async function lessonsDeny(argv: string[]): Promise<number> {
   // anything is recorded (see resolvePromotionScopesStrict).
   let inputs: ReturnType<typeof gatherLessonsPromotionInputs>;
   try {
-    inputs = gatherLessonsPromotionInputs(vault, { configPath: config, env: process.env });
+    inputs = gatherLessonsPromotionInputs(
+      vault,
+      { configPath: config, env: process.env },
+      defaultConfigPath(),
+    );
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }

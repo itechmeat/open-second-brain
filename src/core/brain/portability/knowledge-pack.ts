@@ -1046,6 +1046,7 @@ export function installKnowledgePack(
   vault: string,
   pack: ReadKnowledgePack,
   opts: InstallKnowledgePackOptions,
+  configPath: string,
 ): KnowledgePackInstallResult {
   if (!pack.integrity.verified) {
     throw new KnowledgePackError(
@@ -1068,6 +1069,7 @@ export function installKnowledgePack(
     platformDirsEnv: opts.platformDirsEnv,
     agent: opts.agent?.trim() ? opts.agent.trim() : KNOWLEDGE_PACK_DEFAULT_AGENT,
     knowledgePack: stamp,
+    configPath,
     now: () => now,
   });
 

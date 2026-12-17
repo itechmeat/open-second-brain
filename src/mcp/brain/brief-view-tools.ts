@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The per-view brief handlers (task 3.19): the morning brief, the
  * compiled digest, the daily, weekly and monthly reviews, the operator
@@ -99,18 +100,22 @@ export async function toolBrainMorningBrief(
   const now = new Date();
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
-  const brief = buildMorningBrief(ctx.vault, {
-    now,
-    topK,
-    ...(agentScope !== undefined ? { agentScope } : {}),
-    ...(readable !== undefined ? { readable } : {}),
-    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-    // The board's quiet questions at local reach only (change task-board, design L4.4).
-    includePrivateBoard: contextReach(ctx) === TRANSPORT_REACH.local,
-    lookbackDays,
-    ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
-    ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
-  });
+  const brief = buildMorningBrief(
+    ctx.vault,
+    {
+      now,
+      topK,
+      ...(agentScope !== undefined ? { agentScope } : {}),
+      ...(readable !== undefined ? { readable } : {}),
+      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      // The board's quiet questions at local reach only (change task-board, design L4.4).
+      includePrivateBoard: contextReach(ctx) === TRANSPORT_REACH.local,
+      lookbackDays,
+      ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
+      ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
+    },
+    defaultConfigPath(),
+  );
   // Pending-trigger section (t_cd1fee79): renders only when a trigger
   // scan persisted surfaceable triggers; included triggers are marked
   // delivered so a prompt shows once per cooldown window.
@@ -222,19 +227,27 @@ export async function toolBrainDigest(
   // The enforced ownership scope (null unless
   // `integrity.owner_scope_delivery` is `fail` with a resolved identity)
   // decides the snapshot boundary below, beside the reach.
-  const enforcedScope = resolveOwnerScopeDelivery(ctx.vault, agentScope).enforcedScope;
+  const enforcedScope = resolveOwnerScopeDelivery(
+    ctx.vault,
+    agentScope,
+    defaultConfigPath(),
+  ).enforcedScope;
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
-    renderDigest(ctx.vault, {
-      storePagesIn,
-      ...(since ? { since } : {}),
-      until: effectiveUntil,
-      format: renderFormat,
-      linkOutputFormat: resolveLinkOutputFormat(ctx.configPath ?? undefined),
-      ...(agentScope !== undefined ? { agentScope } : {}),
-      ...(readable !== undefined ? { readable } : {}),
-      ...(restricted ? { withholdsPrivate: true } : {}),
-      ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-    });
+    renderDigest(
+      ctx.vault,
+      {
+        storePagesIn,
+        ...(since ? { since } : {}),
+        until: effectiveUntil,
+        format: renderFormat,
+        linkOutputFormat: resolveLinkOutputFormat(ctx.configPath ?? undefined),
+        ...(agentScope !== undefined ? { agentScope } : {}),
+        ...(readable !== undefined ? { readable } : {}),
+        ...(restricted ? { withholdsPrivate: true } : {}),
+        ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+      },
+      defaultConfigPath(),
+    );
   const result = renderFor(format, readableAtContextReachOrUndefined(ctx));
 
   const envelope: Record<string, unknown> = {
@@ -308,7 +321,7 @@ export function periodRowsAtReach(
   window: { readonly since: string; readonly until: string },
 ): PeriodRowsView | null {
   const refs = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     requestRefView(ctx),
   );
   if (refs.filtersNothing) return null;
@@ -363,7 +376,7 @@ export async function toolBrainDailyBrief(
   const dateRaw = args["date"];
   const dateCoerced = coerceIsoTimestampOrDate("brain_daily_brief", "date", dateRaw, "date-only");
   const date = dateCoerced ?? new Date().toISOString().slice(0, 10);
-  const cfg = loadTemporalConfigSafe(ctx.vault);
+  const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
   const index = buildTimelineIndex(ctx.vault, {
     withholdsPrivate: requestRefView(ctx).withholdsPrivate === true,
   });
@@ -415,7 +428,7 @@ export async function toolBrainWeeklySynthesis(
     "date-only",
   );
   const weekEnd = weekEndCoerced ?? new Date().toISOString().slice(0, 10);
-  const cfg = loadTemporalConfigSafe(ctx.vault);
+  const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
   const index = buildTimelineIndex(ctx.vault, {
     withholdsPrivate: requestRefView(ctx).withholdsPrivate === true,
   });
@@ -560,6 +573,7 @@ export async function toolBrainOperatorSummary(
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
       // so it is the slow half of an operator summary on a large vault.
       dreamSummary = dream(ctx.vault, {
+        configPath: ctx.configPath ?? defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
         // A dry run is still a full synchronous pass over the Brain tree,
@@ -583,7 +597,7 @@ export async function toolBrainOperatorSummary(
   // dream's own warning, uncertain and quarantined counts are taken over
   // the whole Brain layer and name no record.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const readable = readableAtContextReachOrUndefined(ctx);
@@ -660,6 +674,7 @@ export async function toolBrainToday(
   // when the caller may read them, before the totals.
   const readable = readableAtContextReachOrUndefined(ctx);
   const dashboard = buildTodayDashboard(ctx.vault, {
+    configPath: ctx.configPath ?? defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     now: new Date(),
     // The board section at local reach only (task-board WP11, design L4).

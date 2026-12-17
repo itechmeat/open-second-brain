@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * `promoteHostMemory` on a machine switched to the brain store (task 2.10,
  * design D14 items 1 and 9): the promoted preference is a store record and
@@ -25,7 +26,7 @@ import {
 import { preferencesStoreOnly } from "../../../../src/core/brain/preference-store.ts";
 import { preferencePresence, resolvedOwnerFor } from "../../../../src/core/brain/preference.ts";
 import { writePreferencePageText } from "../../../../src/core/brain/preference-page-write.ts";
-import { takeSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
+import { takeSnapshot } from "../../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
 
 const NOW = new Date("2026-07-01T12:00:00Z");
@@ -58,25 +59,35 @@ function seedHostMemory(): string {
 describe("promoteHostMemory on a switched machine", () => {
   test("lands the preference in the store, with no snapshot and no page on disk", () => {
     const id = seedHostMemory();
-    const res = promoteHostMemory({
-      resolveAgent: () => resolveAgentName(),
-      loadManifest: loadPromotionsManifest,
-      saveManifest: savePromotionsManifest,
-      preferencesStoreOnly,
-      preferencePresence,
-      resolvedOwnerFor: (
-        vault: string,
-        path: string,
-        explicit: string | undefined,
-        configPath: string | undefined,
-      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
-      existingPreferencePageText,
-      writePreferencePageText,
-      takeSnapshot,
-      vault,
-      mode: "apply",
-      now: NOW,
-    });
+    const res = promoteHostMemory(
+      {
+        resolveAgent: () => resolveAgentName(),
+        loadManifest: loadPromotionsManifest,
+        saveManifest: savePromotionsManifest,
+        preferencesStoreOnly,
+        preferencePresence,
+        resolvedOwnerFor: (
+          vault: string,
+          path: string,
+          explicit: string | undefined,
+          configPath: string | undefined,
+        ) =>
+          resolvedOwnerFor(
+            vault,
+            path,
+            explicit,
+            configPath ?? defaultConfigPath(),
+            processDirsEnv(),
+          ),
+        existingPreferencePageText,
+        writePreferencePageText,
+        takeSnapshot,
+        vault,
+        mode: "apply",
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     expect(res.plans.map((p) => p.action)).toEqual(["CREATE"]);
     expect(res.snapshotRunId).toBeNull();
     expect(existsSync(preferencePath(vault, hostRef(id)))).toBe(false);
@@ -90,68 +101,98 @@ describe("promoteHostMemory on a switched machine", () => {
   test("writes no byte under Brain/ (the promotions sidecar included)", () => {
     seedHostMemory();
     const before = brainTreeDigest(vault);
-    promoteHostMemory({
-      resolveAgent: () => resolveAgentName(),
-      loadManifest: loadPromotionsManifest,
-      saveManifest: savePromotionsManifest,
-      preferencesStoreOnly,
-      preferencePresence,
-      resolvedOwnerFor: (
-        vault: string,
-        path: string,
-        explicit: string | undefined,
-        configPath: string | undefined,
-      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
-      existingPreferencePageText,
-      writePreferencePageText,
-      takeSnapshot,
-      vault,
-      mode: "apply",
-      now: NOW,
-    });
+    promoteHostMemory(
+      {
+        resolveAgent: () => resolveAgentName(),
+        loadManifest: loadPromotionsManifest,
+        saveManifest: savePromotionsManifest,
+        preferencesStoreOnly,
+        preferencePresence,
+        resolvedOwnerFor: (
+          vault: string,
+          path: string,
+          explicit: string | undefined,
+          configPath: string | undefined,
+        ) =>
+          resolvedOwnerFor(
+            vault,
+            path,
+            explicit,
+            configPath ?? defaultConfigPath(),
+            processDirsEnv(),
+          ),
+        existingPreferencePageText,
+        writePreferencePageText,
+        takeSnapshot,
+        vault,
+        mode: "apply",
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     expect(brainTreeDigest(vault)).toBe(before);
   });
 
   test("a second run over unchanged content is SKIP_UNCHANGED, not a new landing", () => {
     seedHostMemory();
-    promoteHostMemory({
-      resolveAgent: () => resolveAgentName(),
-      loadManifest: loadPromotionsManifest,
-      saveManifest: savePromotionsManifest,
-      preferencesStoreOnly,
-      preferencePresence,
-      resolvedOwnerFor: (
-        vault: string,
-        path: string,
-        explicit: string | undefined,
-        configPath: string | undefined,
-      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
-      existingPreferencePageText,
-      writePreferencePageText,
-      takeSnapshot,
-      vault,
-      mode: "apply",
-      now: NOW,
-    });
-    const second = promoteHostMemory({
-      resolveAgent: () => resolveAgentName(),
-      loadManifest: loadPromotionsManifest,
-      saveManifest: savePromotionsManifest,
-      preferencesStoreOnly,
-      preferencePresence,
-      resolvedOwnerFor: (
-        vault: string,
-        path: string,
-        explicit: string | undefined,
-        configPath: string | undefined,
-      ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
-      existingPreferencePageText,
-      writePreferencePageText,
-      takeSnapshot,
-      vault,
-      mode: "apply",
-      now: new Date("2026-07-02T12:00:00Z"),
-    });
+    promoteHostMemory(
+      {
+        resolveAgent: () => resolveAgentName(),
+        loadManifest: loadPromotionsManifest,
+        saveManifest: savePromotionsManifest,
+        preferencesStoreOnly,
+        preferencePresence,
+        resolvedOwnerFor: (
+          vault: string,
+          path: string,
+          explicit: string | undefined,
+          configPath: string | undefined,
+        ) =>
+          resolvedOwnerFor(
+            vault,
+            path,
+            explicit,
+            configPath ?? defaultConfigPath(),
+            processDirsEnv(),
+          ),
+        existingPreferencePageText,
+        writePreferencePageText,
+        takeSnapshot,
+        vault,
+        mode: "apply",
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
+    const second = promoteHostMemory(
+      {
+        resolveAgent: () => resolveAgentName(),
+        loadManifest: loadPromotionsManifest,
+        saveManifest: savePromotionsManifest,
+        preferencesStoreOnly,
+        preferencePresence,
+        resolvedOwnerFor: (
+          vault: string,
+          path: string,
+          explicit: string | undefined,
+          configPath: string | undefined,
+        ) =>
+          resolvedOwnerFor(
+            vault,
+            path,
+            explicit,
+            configPath ?? defaultConfigPath(),
+            processDirsEnv(),
+          ),
+        existingPreferencePageText,
+        writePreferencePageText,
+        takeSnapshot,
+        vault,
+        mode: "apply",
+        now: new Date("2026-07-02T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(second.plans.map((p) => p.action)).toEqual(["SKIP_UNCHANGED"]);
     expect(second.applied).toHaveLength(0);
   });

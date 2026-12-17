@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Dream readers on a switched machine (task 2.10): the scan, the refresh
  * inputs and the archive scan answer from the store's folds what they
@@ -64,6 +65,7 @@ describe("a dream pass", () => {
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
         now: FIXTURE_NOW,
+        configPath: defaultConfigPath(),
       });
       return normalized(
         {
@@ -94,6 +96,7 @@ describe("a dream pass", () => {
       const summary = dream(own.switched.vault, {
         platformDirsEnv: processDirsEnv(),
         now: FIXTURE_NOW,
+        configPath: defaultConfigPath(),
       });
       // The pass had work to do (the unconfirmed preference is past its
       // window), so an unchanged tree is not an idle pass.

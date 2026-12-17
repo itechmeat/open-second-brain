@@ -35,10 +35,7 @@ export const DREAM_OWNER_AGENT_DIFFERS_CODE = "dream-owner-agent-differs";
 export const dreamOwnerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamOwnerStatus(ctx.vault, {
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
-      look: false,
-    });
+    const status = dreamOwnerStatus(ctx.vault, { look: false }, ctx.configPath);
     if (!status.enforced) return;
     const owner = status.owner;
     if (owner === null) {

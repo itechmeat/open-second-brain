@@ -59,9 +59,10 @@ interface RejectedRetiredSuppressor {
 export function buildIntentReview(
   vault: string | null,
   options: BuildIntentReviewOptions,
+  configPath: string,
 ): BrainIntentReviewReport {
   const now = options.now;
-  const config = loadBrainConfig(vault);
+  const config = loadBrainConfig(vault, configPath);
   const admit = options.readable;
   // Expiration filter (C5): a signal past its caller-set `expiration_date`
   // counts toward no topic here, the same window the query read path honours

@@ -87,6 +87,7 @@ export function writeBatchPrivacy(
   requestId: string | undefined,
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): OperationPrivacy {
   // Nothing is read from the operations until a record is written: the
   // batch validates every operation first, and a malformed one must
@@ -97,7 +98,13 @@ export function writeBatchPrivacy(
     inherit: [
       () =>
         operations.some((op) => {
-          const verdict = operationVerdict(vault, op as JudgedOperation, readable, platformDirsEnv);
+          const verdict = operationVerdict(
+            vault,
+            op as JudgedOperation,
+            readable,
+            platformDirsEnv,
+            configPath,
+          );
           return typeof verdict === "function" ? verdict() : verdict;
         }),
     ],
@@ -109,6 +116,7 @@ function operationVerdict(
   op: JudgedOperation,
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): PrivacyVerdict {
   switch (op.kind) {
     case "apply_evidence":
@@ -120,13 +128,13 @@ function operationVerdict(
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>
-          pageIsPrivate(vault, op.path, platformDirsEnv) ||
+          pageIsPrivate(vault, op.path, platformDirsEnv, configPath) ||
           isPrivateFrontmatter(op.frontmatter ?? {}),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path, platformDirsEnv),
+        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath),
         content: [text({ content: op.content })],
       });
     default:
@@ -139,10 +147,15 @@ function text(value: unknown): JudgedContent {
 }
 
 /** A page that cannot be resolved, found or read counts as private. */
-function pageIsPrivate(vault: string, path: string, platformDirsEnv: PlatformDirsEnv): boolean {
+function pageIsPrivate(
+  vault: string,
+  path: string,
+  platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
+): boolean {
   let abs: string;
   try {
-    abs = resolveNoteTarget(vault, path, platformDirsEnv).abs;
+    abs = resolveNoteTarget(vault, path, platformDirsEnv, configPath).abs;
   } catch {
     return true;
   }

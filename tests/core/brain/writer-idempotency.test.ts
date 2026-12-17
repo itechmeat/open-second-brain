@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * C1 (t_213f356b): the write path honours an optional client-supplied
  * `idempotency_key` on writeSignal / writePreference / appendApplyEvidence.
@@ -122,11 +123,14 @@ describe("writePreference idempotency key", () => {
       evidenced_by: ["[[sig-1]]"],
       idempotency_key: "pref-key",
     };
-    const first = writePreference(vault, base, { platformDirsEnv: processDirsEnv() });
+    const first = writePreference(vault, base, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const second = writePreference(
       vault,
       { ...base, created_at: "2026-05-14T12:00:00Z" },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     expect(second.deduped).toBe(true);
     expect(second.id).toBe(first.id);
@@ -143,12 +147,15 @@ describe("writePreference idempotency key", () => {
       evidenced_by: ["[[sig-1]]"],
       idempotency_key: "pref-key-b",
     };
-    writePreference(vault, base, { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, base, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     expect(() =>
       writePreference(
         vault,
         { ...base, principle: "prefer Y" },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       ),
     ).toThrow(IdempotencyPayloadMismatchError);
   });
@@ -165,11 +172,18 @@ describe("writePreference idempotency key", () => {
       idempotency_key: "pref-key-owner",
       owner: "alice",
     };
-    writePreference(vault, base, { platformDirsEnv: processDirsEnv() });
+    writePreference(vault, base, {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     // `owner` drives owner-scoped visibility, so a retry that only changes it
     // must raise the mismatch rather than silently deduping under the old owner.
     expect(() =>
-      writePreference(vault, { ...base, owner: "bob" }, { platformDirsEnv: processDirsEnv() }),
+      writePreference(
+        vault,
+        { ...base, owner: "bob" },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      ),
     ).toThrow(IdempotencyPayloadMismatchError);
   });
 });
@@ -187,7 +201,7 @@ describe("appendApplyEvidence idempotency key", () => {
         status: "confirmed",
         evidenced_by: ["[[sig-1]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   });
 

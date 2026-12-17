@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Lessons away from the legacy tree (task 2.10, design D14 items 1 and 7):
  * on a switched machine the approvals ledger lives in the device-local
@@ -77,7 +78,7 @@ describe("lessons with no vault", () => {
           evidenced_by: ["[[sig-x]]"],
           confidence_value: 0.9,
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
       for (const artifact of ["[[a]]", "[[b]]"]) {
         appendApplyEvidence(
@@ -92,15 +93,19 @@ describe("lessons with no vault", () => {
         );
       }
     }
-    const path = lessonsDigestPathForRead(null);
+    const path = lessonsDigestPathForRead(null, defaultConfigPath());
     expect(path.startsWith(env.parent)).toBe(true);
     expect(path.startsWith(env.vault)).toBe(false);
     const shared = readFileSync(path, "utf8");
     expect(shared).toContain("pref-seen");
     expect(shared).toContain("pref-hidden");
-    const narrowed = renderLessonsForReader(null, {
-      readable: (rel) => !rel.includes("pref-hidden"),
-    });
+    const narrowed = renderLessonsForReader(
+      null,
+      {
+        readable: (rel) => !rel.includes("pref-hidden"),
+      },
+      defaultConfigPath(),
+    );
     expect(narrowed.document).toContain("pref-seen");
     expect(narrowed.document).not.toContain("pref-hidden");
   });
@@ -120,7 +125,7 @@ describe("lessons with no vault", () => {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     withOperationPrivacy(true, () => {
       for (const artifact of ["[[a]]", "[[b]]"]) {
@@ -136,9 +141,9 @@ describe("lessons with no vault", () => {
         );
       }
     });
-    expect(renderLessonsForReader(null, {}).document).toContain("pref-quiet");
-    expect(renderLessonsForReader(null, { withholdsPrivate: true }).document).not.toContain(
-      "pref-quiet",
-    );
+    expect(renderLessonsForReader(null, {}, defaultConfigPath()).document).toContain("pref-quiet");
+    expect(
+      renderLessonsForReader(null, { withholdsPrivate: true }, defaultConfigPath()).document,
+    ).not.toContain("pref-quiet");
   });
 });

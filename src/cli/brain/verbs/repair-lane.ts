@@ -190,10 +190,11 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
     "include-inferred": { type: "boolean" },
     json: { type: "boolean" },
   });
-  const { vault } = brainVerbContext(flags);
+  const { config, vault } = brainVerbContext(flags);
   const asJson = flags["json"] === true;
   const apply = flags["apply"] === true;
   const laneOptions = {
+    configPath: config,
     includeInferred: flags["include-inferred"] === true,
     platformDirsEnv: processDirsEnv(),
   };

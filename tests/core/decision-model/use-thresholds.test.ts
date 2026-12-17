@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `appliedThreshold` (design D10, D13): the stored value of the answering
  * model decides, but only a probability. A value outside 0..1 (a
@@ -34,21 +35,24 @@ function configWith(values: Record<string, number>) {
   const path = decisionThresholdsPath(join(dir, "config.yaml"));
   writeThresholdEntry(path, "kind-model", "event_kind", { values, source: "set" });
   resetThresholdsStoreCache();
-  return resolveDecisionModelConfig({
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    env: { O2B_TEST_UT_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
-    config: {
-      decision_model_enabled: "true",
-      decision_model_provider: "compatible",
-      decision_model_base_url: "https://decide.invalid/v1",
-      decision_model_id: "kind-model",
-      decision_model_env_key: "O2B_TEST_UT_KEY",
-      decision_model_uses: "event_kind:enforce",
+  return resolveDecisionModelConfig(
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      env: { O2B_TEST_UT_KEY: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
+      config: {
+        decision_model_enabled: "true",
+        decision_model_provider: "compatible",
+        decision_model_base_url: "https://decide.invalid/v1",
+        decision_model_id: "kind-model",
+        decision_model_env_key: "O2B_TEST_UT_KEY",
+        decision_model_uses: "event_kind:enforce",
+      },
+      vault: null,
+      thresholdsPath: path,
     },
-    vault: null,
-    thresholdsPath: path,
-  })!;
+    defaultConfigPath(),
+  )!;
 }
 
 describe("appliedThreshold", () => {

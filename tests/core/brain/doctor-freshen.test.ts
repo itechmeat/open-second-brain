@@ -67,15 +67,19 @@ function failures(n: number): void {
 }
 
 function freshenWarnings() {
-  return runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    dbPath: join(derived, "brain.sqlite"),
-  }).warnings.filter((w) => w.code === "freshen-failing");
+  return runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      dbPath: join(derived, "brain.sqlite"),
+    },
+    defaultConfigPath(),
+  ).warnings.filter((w) => w.code === "freshen-failing");
 }
 
 test("three failed background runs in a row are a warning naming the last error", () => {
@@ -104,6 +108,7 @@ test("the repair plan lists a failing freshen as not auto-repairable", () => {
     env: process.env,
     dryRun: true,
     dbPath: join(derived, "brain.sqlite"),
+    configPath: defaultConfigPath(),
   });
   expect(outcome.unfixable.map((u) => u.code)).toContain("freshen-failing");
 });

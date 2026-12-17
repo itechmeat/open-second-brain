@@ -494,9 +494,9 @@ export function renderLessonsBlockBody(
  * A config that cannot be read resolves the shared default - config
  * errors are doctor's surface, and this is a bound, not a veto.
  */
-export function lessonsBlockLimit(vault: string): number {
+export function lessonsBlockLimit(vault: string, configPath: string): number {
   try {
-    const cfg = loadBrainConfig(vault);
+    const cfg = loadBrainConfig(vault, configPath);
     return cfg.lessons?.limit ?? LESSONS_LIMIT_DEFAULT;
   } catch {
     return LESSONS_LIMIT_DEFAULT;
@@ -794,6 +794,7 @@ export interface GatherLessonsPromotionInputsOptions {
 export function gatherLessonsPromotionInputs(
   vault: string,
   opts: GatherLessonsPromotionInputsOptions,
+  configPath: string,
 ): LessonsPromotionInputs {
   const preferences = readActivePreferencesForPromotion(vault);
   const deadEnds = listDeadEnds(vault).entries;
@@ -802,7 +803,7 @@ export function gatherLessonsPromotionInputs(
   let corroborationMin = LESSONS_CORROBORATION_MIN_DEFAULT;
   let limit = LESSONS_LIMIT_DEFAULT;
   try {
-    const cfg = loadBrainConfig(vault);
+    const cfg = loadBrainConfig(vault, configPath);
     if (cfg.lessons) {
       halfLifeDays = cfg.lessons.half_life_days ?? halfLifeDays;
       corroborationMin = cfg.lessons.corroboration_min ?? corroborationMin;
@@ -885,13 +886,18 @@ export function planLessonsBlock(
   vault: string,
   file: string,
   opts: PlanLessonsBlockOptions,
+  configPath: string,
 ): LessonsBlockPlan {
   const ledger = readLessonApprovals(vault);
-  const inputs = gatherLessonsPromotionInputs(vault, {
-    ...(opts.now !== undefined ? { now: opts.now } : {}),
-    configPath: opts.configPath,
-    env: opts.env,
-  });
+  const inputs = gatherLessonsPromotionInputs(
+    vault,
+    {
+      ...(opts.now !== undefined ? { now: opts.now } : {}),
+      configPath: opts.configPath,
+      env: opts.env,
+    },
+    configPath,
+  );
   const { promotable, blocked } = lessonPromotionCandidates(
     inputs.preferences,
     inputs.lessons,
@@ -910,7 +916,7 @@ export function planLessonsBlock(
   const render =
     qualified.length === 0
       ? null
-      : renderLessonsBlockWithDrops(qualified, { limit: lessonsBlockLimit(vault) });
+      : renderLessonsBlockWithDrops(qualified, { limit: lessonsBlockLimit(vault, configPath) });
   return {
     file,
     body: render === null ? null : render.body,

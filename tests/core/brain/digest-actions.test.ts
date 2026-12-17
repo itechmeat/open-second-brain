@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Coverage for the v0.10.15 ranked maintenance actions surfaced via
  * `brain_digest`. Confirms the JSON payload carries an `actions`
@@ -78,12 +79,16 @@ afterEach(() => {
 
 describe("brain_digest collect_errors surface (review M10)", () => {
   test("a healthy vault renders no collect_errors row", () => {
-    const res = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date("2026-05-24T00:00:00Z"),
-      until: new Date("2026-05-25T00:00:00Z"),
-    });
+    const res = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date("2026-05-24T00:00:00Z"),
+        until: new Date("2026-05-25T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(res.content) as { collect_errors?: unknown };
     expect(payload.collect_errors).toBeUndefined();
   });
@@ -91,12 +96,16 @@ describe("brain_digest collect_errors surface (review M10)", () => {
   test("a failed scan is rendered as a named collect_errors row", () => {
     failDedup = true;
     try {
-      const res = renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date("2026-05-24T00:00:00Z"),
-        until: new Date("2026-05-25T00:00:00Z"),
-      });
+      const res = renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date("2026-05-24T00:00:00Z"),
+          until: new Date("2026-05-25T00:00:00Z"),
+        },
+        defaultConfigPath(),
+      );
       const payload = JSON.parse(res.content) as {
         collect_errors?: ReadonlyArray<{ scan: string; message: string }>;
       };
@@ -114,13 +123,17 @@ describe("brain_digest collect_errors surface (review M10)", () => {
   test("below local reach (a readable filter) the row is the closed form, never the host path", () => {
     failDedup = true;
     try {
-      const res = renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date("2026-05-24T00:00:00Z"),
-        until: new Date("2026-05-25T00:00:00Z"),
-        readable: () => true,
-      });
+      const res = renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date("2026-05-24T00:00:00Z"),
+          until: new Date("2026-05-25T00:00:00Z"),
+          readable: () => true,
+        },
+        defaultConfigPath(),
+      );
       const payload = JSON.parse(res.content) as {
         collect_errors?: ReadonlyArray<{ scan: string; message: string }>;
       };
@@ -136,22 +149,30 @@ describe("brain_digest collect_errors surface (review M10)", () => {
 
 describe("brain_digest actions surface", () => {
   test("empty vault renders no Actions section in markdown", () => {
-    const res = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      since: new Date("2026-05-24T00:00:00Z"),
-      until: new Date("2026-05-25T00:00:00Z"),
-    });
+    const res = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        since: new Date("2026-05-24T00:00:00Z"),
+        until: new Date("2026-05-25T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(res.content).not.toContain("## Actions");
   });
 
   test("empty vault still carries an empty actions array in JSON", () => {
-    const res = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date("2026-05-24T00:00:00Z"),
-      until: new Date("2026-05-25T00:00:00Z"),
-    });
+    const res = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date("2026-05-24T00:00:00Z"),
+        until: new Date("2026-05-25T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(res.content) as { actions: unknown };
     expect(Array.isArray(payload.actions)).toBe(true);
     expect((payload.actions as Array<unknown>).length).toBe(0);
@@ -178,12 +199,16 @@ describe("brain_digest actions surface", () => {
       principle: "Use imperative voice",
       created_at: "2026-02-01T00:00:00Z",
     });
-    const res = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      since: new Date("2026-05-24T00:00:00Z"),
-      until: new Date("2026-05-25T00:00:00Z"),
-    });
+    const res = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        since: new Date("2026-05-24T00:00:00Z"),
+        until: new Date("2026-05-25T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(res.content).toContain("## Actions");
     expect(res.content).toContain("[dedup]");
     expect(res.content).toContain("pref-alpha");
@@ -204,12 +229,16 @@ describe("brain_digest actions surface", () => {
       principle: "y",
       created_at: "2026-02-01T00:00:00Z",
     });
-    const json = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date("2026-05-24T00:00:00Z"),
-      until: new Date("2026-05-25T00:00:00Z"),
-    });
+    const json = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date("2026-05-24T00:00:00Z"),
+        until: new Date("2026-05-25T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(json.content) as {
       actions: Array<{ category: string; impact: number }>;
     };
@@ -264,13 +293,17 @@ describe("digest actions honor the caller's agent scope", () => {
     seedTwoOwnerStalePages();
     setGate(GATE_MODE.fail);
 
-    const json = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date(OLD),
-      until: new Date("2024-01-02T00:00:00Z"),
-      agentScope: "agent-b",
-    });
+    const json = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date(OLD),
+        until: new Date("2024-01-02T00:00:00Z"),
+        agentScope: "agent-b",
+      },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(json.content) as {
       actions: Array<{ id: string; category: string; title: string; target?: string }>;
     };
@@ -283,36 +316,48 @@ describe("digest actions honor the caller's agent scope", () => {
     ).toBe(true);
 
     // The markdown renderer draws from the same filtered rows.
-    const md = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      since: new Date(OLD),
-      until: new Date("2024-01-02T00:00:00Z"),
-      agentScope: "agent-b",
-    });
+    const md = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        since: new Date(OLD),
+        until: new Date("2024-01-02T00:00:00Z"),
+        agentScope: "agent-b",
+      },
+      defaultConfigPath(),
+    );
     expect(md.content).toContain("## Actions");
     expect(md.content).toContain(`pref-${OURS}`);
     expect(md.content).not.toContain(THEIRS);
 
     // Its own owner still sees the maintenance suggestion.
-    const asOwner = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date(OLD),
-      until: new Date("2024-01-02T00:00:00Z"),
-      agentScope: "agent-a",
-    });
+    const asOwner = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date(OLD),
+        until: new Date("2024-01-02T00:00:00Z"),
+        agentScope: "agent-a",
+      },
+      defaultConfigPath(),
+    );
     expect(asOwner.content).toContain(THEIRS);
   });
 
   test("a scope requested under off or warn changes no action", () => {
     seedTwoOwnerStalePages();
-    const unscoped = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date(OLD),
-      until: new Date("2024-01-02T00:00:00Z"),
-    });
+    const unscoped = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date(OLD),
+        until: new Date("2024-01-02T00:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     const baseline = JSON.parse(unscoped.content).actions;
     // The fixture really does rank both pages, so the comparison below
     // is not an agreement over an empty list.
@@ -321,13 +366,17 @@ describe("digest actions honor the caller's agent scope", () => {
 
     for (const mode of [GATE_MODE.off, GATE_MODE.warn]) {
       setGate(mode);
-      const scoped = renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date(OLD),
-        until: new Date("2024-01-02T00:00:00Z"),
-        agentScope: "agent-b",
-      });
+      const scoped = renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date(OLD),
+          until: new Date("2024-01-02T00:00:00Z"),
+          agentScope: "agent-b",
+        },
+        defaultConfigPath(),
+      );
       expect(JSON.parse(scoped.content).actions).toEqual(baseline);
     }
   });
@@ -370,13 +419,17 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     setGate(GATE_MODE.fail);
 
     const scoped = actionsOf(
-      renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date(OLDER),
-        until: new Date("2024-01-02T00:00:00Z"),
-        agentScope: "agent-b",
-      }).content,
+      renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date(OLDER),
+          until: new Date("2024-01-02T00:00:00Z"),
+          agentScope: "agent-b",
+        },
+        defaultConfigPath(),
+      ).content,
     );
     expect(scoped).toHaveLength(10);
     for (const action of scoped) expect(action.target).not.toContain("theirs");
@@ -385,12 +438,16 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     // predicate existed: the cap is filled by the top-ranked hidden
     // pages, so the caller who asked for nothing sees no change.
     const unscoped = actionsOf(
-      renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date(OLDER),
-        until: new Date("2024-01-02T00:00:00Z"),
-      }).content,
+      renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date(OLDER),
+          until: new Date("2024-01-02T00:00:00Z"),
+        },
+        defaultConfigPath(),
+      ).content,
     );
     expect(unscoped).toHaveLength(10);
     for (const action of unscoped) expect(action.target).toContain("pref-theirs-");
@@ -398,13 +455,17 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     // And a scope requested without the gate still changes nothing.
     setGate(GATE_MODE.off);
     const off = actionsOf(
-      renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date(OLDER),
-        until: new Date("2024-01-02T00:00:00Z"),
-        agentScope: "agent-b",
-      }).content,
+      renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date(OLDER),
+          until: new Date("2024-01-02T00:00:00Z"),
+          agentScope: "agent-b",
+        },
+        defaultConfigPath(),
+      ).content,
     );
     expect(JSON.stringify(off)).toBe(JSON.stringify(unscoped));
   });
@@ -431,13 +492,17 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       created_at: "2025-03-01T00:00:00Z",
     });
 
-    const scopedJson = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: new Date("2025-04-01T00:00:00Z"),
-      until: new Date("2025-04-02T00:00:00Z"),
-      readable: (rel) => !rel.includes("dup-hidden"),
-    });
+    const scopedJson = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: new Date("2025-04-01T00:00:00Z"),
+        until: new Date("2025-04-02T00:00:00Z"),
+        readable: (rel) => !rel.includes("dup-hidden"),
+      },
+      defaultConfigPath(),
+    );
     const scoped = actionsOf(scopedJson.content);
     const dedup = scoped.find((a) => (a as { category?: string }).category === "dedup");
     expect(dedup).toBeDefined();
@@ -446,12 +511,16 @@ describe("digest actions are visibility-filtered before they are capped", () => 
 
     // A caller at full reach still counts both duplicates.
     const unscoped = actionsOf(
-      renderDigest(vault, {
-        storePagesIn,
-        format: "json",
-        since: new Date("2025-04-01T00:00:00Z"),
-        until: new Date("2025-04-02T00:00:00Z"),
-      }).content,
+      renderDigest(
+        vault,
+        {
+          storePagesIn,
+          format: "json",
+          since: new Date("2025-04-01T00:00:00Z"),
+          until: new Date("2025-04-02T00:00:00Z"),
+        },
+        defaultConfigPath(),
+      ).content,
     );
     const openDedup = unscoped.find((a) => (a as { category?: string }).category === "dedup");
     expect((openDedup as { title?: string }).title).toBe(
@@ -539,13 +608,17 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     seedShifts();
     setGate(GATE_MODE.fail);
 
-    const json = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: SINCE,
-      until: UNTIL,
-      agentScope: "agent-b",
-    });
+    const json = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: SINCE,
+        until: UNTIL,
+        agentScope: "agent-b",
+      },
+      defaultConfigPath(),
+    );
     const scoped = rows(json.content);
     expect(scoped.shifts.map((r) => r.id)).toEqual([`pref-${OURS}`]);
     expect(scoped.contradictions.map((r) => r.id)).toEqual([`pref-${OURS}`]);
@@ -558,13 +631,17 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     expect(scoped.contradictions[0]!.description).toContain("conflicts with the recorded evidence");
 
     // Its own owner still reads both rows.
-    const asOwner = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      since: SINCE,
-      until: UNTIL,
-      agentScope: "agent-a",
-    });
+    const asOwner = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        since: SINCE,
+        until: UNTIL,
+        agentScope: "agent-a",
+      },
+      defaultConfigPath(),
+    );
     const owned = rows(asOwner.content);
     expect(owned.shifts.map((r) => r.id)).toEqual([`pref-${THEIRS}`, `pref-${OURS}`]);
     expect(owned.contradictions.map((r) => r.id)).toEqual([`pref-${THEIRS}`, `pref-${OURS}`]);
@@ -573,7 +650,11 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
   test("a scope requested under off or warn changes no shift or contradiction row", () => {
     seedShifts();
     const unscoped = rows(
-      renderDigest(vault, { storePagesIn, format: "json", since: SINCE, until: UNTIL }).content,
+      renderDigest(
+        vault,
+        { storePagesIn, format: "json", since: SINCE, until: UNTIL },
+        defaultConfigPath(),
+      ).content,
     );
     // The fixture really does carry both owners' rows on both lists.
     expect(unscoped.shifts.map((r) => r.id)).toEqual([`pref-${THEIRS}`, `pref-${OURS}`]);
@@ -582,13 +663,17 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     for (const mode of [GATE_MODE.off, GATE_MODE.warn]) {
       setGate(mode);
       const scoped = rows(
-        renderDigest(vault, {
-          storePagesIn,
-          format: "json",
-          since: SINCE,
-          until: UNTIL,
-          agentScope: "agent-b",
-        }).content,
+        renderDigest(
+          vault,
+          {
+            storePagesIn,
+            format: "json",
+            since: SINCE,
+            until: UNTIL,
+            agentScope: "agent-b",
+          },
+          defaultConfigPath(),
+        ).content,
       );
       expect(scoped.shifts).toEqual(unscoped.shifts);
       expect(scoped.contradictions).toEqual(unscoped.contradictions);

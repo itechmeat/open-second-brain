@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A snapshot keeps every file whatever the script of its name: create,
  * list, extract and restore, on every platform.
@@ -117,13 +118,13 @@ function craftedSnapshot(runId: string, files: ReadonlyArray<readonly [string, s
 
 describe("a snapshot of names in any script", () => {
   test("is created and listed", () => {
-    const snap = createSnapshot(vault, "dream-unicode-list", DREAM);
+    const snap = createSnapshot(vault, "dream-unicode-list", DREAM, defaultConfigPath());
     expect(listSnapshots(vault).snapshots.map((s) => s.run_id)).toContain("dream-unicode-list");
     expect(existsSync(snap.path)).toBe(true);
   });
 
   test("extracts every file under its own name, with its bytes", () => {
-    createSnapshot(vault, "dream-unicode-extract", DREAM);
+    createSnapshot(vault, "dream-unicode-extract", DREAM, defaultConfigPath());
     const extracted = extractSnapshotToTemp(vault, "dream-unicode-extract");
     try {
       const dir = join(extracted.brainRoot, DIR);
@@ -137,7 +138,7 @@ describe("a snapshot of names in any script", () => {
   });
 
   test("is restored over a tree that lost and changed them", () => {
-    createSnapshot(vault, "dream-unicode-restore", DREAM);
+    createSnapshot(vault, "dream-unicode-restore", DREAM, defaultConfigPath());
     rmSync(join(brain, DIR, FILES[0]![0]));
     writeFileSync(join(brain, DIR, FILES[1]![0]), "changed\n");
     restoreSnapshot(vault, "dream-unicode-restore");

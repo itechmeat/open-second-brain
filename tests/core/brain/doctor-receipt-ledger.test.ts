@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Receipt-ledger growth doctor check (storage-lifecycle, Lane 3 task 3.3).
  *
@@ -10,7 +11,6 @@
  * own code, like every other measurement the doctor could not take.
  */
 
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,7 +34,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
-import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
 const NOW = new Date("2026-09-25T00:00:00Z");
@@ -57,15 +57,19 @@ function continuityLine(kind: string, createdAt: string): string {
 }
 
 function receiptIssues(): Array<{ code: string; message: string; path?: string }> {
-  const doctor = runDoctor(vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    configPath: defaultConfigPath(),
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    now: NOW,
-  });
+  const doctor = runDoctor(
+    vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   return [...doctor.errors, ...doctor.warnings].filter(
     (issue) => issue.code === RECEIPT_LEDGER_GROWTH_CODE,
   );
@@ -149,15 +153,19 @@ describe("receiptLedgerCheck", () => {
     // scan cannot enumerate it.
     rmSync(continuityLogDir(vault), { recursive: true, force: true });
     writeFileSync(continuityLogDir(vault), "not a directory\n", "utf8");
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     const uncertain = doctor.uncertain ?? [];
     const entry = uncertain.find((e) => e.code === RECEIPT_LEDGER_UNMEASURED_CODE);
     expect(entry).toBeDefined();
@@ -190,15 +198,19 @@ describe("receiptLedgerCheck", () => {
       chmodSync(continuity, 0o000);
       chmodSync(metrics, 0o000);
       try {
-        const doctor = runDoctor(vault, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          now: NOW,
-        });
+        const doctor = runDoctor(
+          vault,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            now: NOW,
+          },
+          defaultConfigPath(),
+        );
         const unmeasured = (doctor.uncertain ?? []).filter(
           (entry) => entry.code === RECEIPT_LEDGER_UNMEASURED_CODE,
         );

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain batch-plan --reconcile` and `brain_ingest_batch_plan` with
  * `reconcile` hand the reconciliation the read-back census of the content
@@ -45,7 +46,7 @@ function ingestedSwitchedVault(): MigrationBench {
   const made = makeMigrationBench("o2b-batch-reconcile-");
   bench = made;
   const { vault } = made;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
   for (const rel of SOURCES) {

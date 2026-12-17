@@ -488,7 +488,9 @@ describe("a worker that exited before it started", () => {
     expect(report.state).toBe("failed");
     expect(report.message).toContain("exited before it started");
     expect(report.manualCommand).toBe("o2b brain migrate-store");
-    const notices = renderRuntimeNotices(collectRuntimeNotices(vault, { ...host(), configPath }));
+    const notices = renderRuntimeNotices(
+      collectRuntimeNotices(vault, { ...host(), configPath }, defaultConfigPath()),
+    );
     expect(notices).toContain("exited before it started");
     expect(notices).toContain("o2b brain migrate-store");
     rmSync(lockPath, { force: true });
@@ -625,12 +627,16 @@ describe("the managed-file upgrade and the migration", () => {
     try {
       const report = autoMigrationReport({ vault, configPath });
       const uncertain =
-        runDoctor(vault, {
-          ...doctorHost(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          configPath,
-        }).uncertain ?? [];
+        runDoctor(
+          vault,
+          {
+            ...doctorHost(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            configPath,
+          },
+          defaultConfigPath(),
+        ).uncertain ?? [];
       const available = uncertain.find((u) => u.code === "migration-available");
       const lock = uncertain.find(
         (u) => u.code === "stale-lock" && u.path === selfHealUpgradeLockPath(vault),
@@ -686,12 +692,18 @@ describe("the worker entry point's lock handling", () => {
     expect(token).not.toBeNull();
 
     // A wrong token means the claim was taken over by another process.
-    const notOurs = runAutoStoreMigration(vault, { lockToken: FOREIGN_CLAIM });
+    const notOurs = runAutoStoreMigration(vault, {
+      lockToken: FOREIGN_CLAIM,
+      configPath: defaultConfigPath(),
+    });
     expect(notOurs.outcome).toBe(AUTO_MIGRATION_OUTCOME.running);
     expect(existsSync(autoMigrationLockPath(vault))).toBe(true);
 
     // The real claim runs the attempt in this process.
-    const ours = runAutoStoreMigration(vault, { lockToken: token! });
+    const ours = runAutoStoreMigration(vault, {
+      lockToken: token!,
+      configPath: defaultConfigPath(),
+    });
     expect(ours.outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
     // A handed claim covers the whole process: it is released on exit,
     // not here, so the test releases it itself. It is where it was taken,

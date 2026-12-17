@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Per-scope page dedup (t_37c05a34): identical rule text under different
  * composite scopes must NOT be collapsed, while identical text in one scope
@@ -77,7 +78,7 @@ test("N2 idempotency: a second dedup pass over pre-existing scopeless rows re-co
   expect(first.candidates).toHaveLength(1);
   expect(first.candidates[0]!.secondaries).toHaveLength(1);
   for (const c of first.candidates) {
-    for (const s of c.secondaries) mergePage(vault, s.id, c.canonical.id);
+    for (const s of c.secondaries) mergePage(vault, s.id, c.canonical.id, defaultConfigPath());
   }
 
   // Pass 2: rerun over the same rows. The scope key is still unaffected by

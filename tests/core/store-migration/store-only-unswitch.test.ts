@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The store-only predicate honours a rollback (task 2.6): a device that
  * switched reads store-only, and after its `device-unswitched` record and
@@ -26,7 +27,7 @@ test("a rolled-back device is no longer store-only, and its sticky marker is gon
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(storeOnlyMode({ vault: a.vault })).toMatchObject({
     storeOnly: true,
     reason: "device-switched",
@@ -43,7 +44,7 @@ test("a rollback whose marker cannot be cleared fails instead of reporting succe
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
-  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   // A store-only answer makes the switch sticky in the marker.
   expect(storeOnlyMode({ vault: a.vault }).storeOnly).toBe(true);
   const marker = join(storesStateDir(processDirsEnv()), "store-only.json");
@@ -81,7 +82,7 @@ describe("the switch is sticky per machine", () => {
       fleet = makeFleet(["dev-a"]);
       const a = fleet.machine("dev-a");
       a.use();
-      expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+      expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
       // No store-only question was asked yet: the migration itself must
       // have recorded the switch on this machine.
       const shards = settingsShards(a.storeRoot);
@@ -98,8 +99,10 @@ describe("the switch is sticky per machine", () => {
     fleet = makeFleet(["dev-a"]);
     const a = fleet.machine("dev-a");
     a.use();
-    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     for (const shard of settingsShards(a.storeRoot)) rmSync(shard);
-    expect(() => runMigration(a.vault, { settleMs: 0 })).toThrow(/already switched/);
+    expect(() => runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() })).toThrow(
+      /already switched/,
+    );
   });
 });

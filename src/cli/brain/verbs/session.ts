@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain session <op>` (Agent Write Contract Suite, t_bc36a8a2):
  * the CLI face of the write-session kernel. Envelopes are printed as
@@ -134,6 +135,7 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
           return 2;
         }
         const env = dispatchSubmit(vault, {
+          configPath: defaultConfigPath(),
           sessionId: id,
           text: readBody(flags["file"] as string | undefined),
         });
@@ -148,7 +150,7 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
         }
         const env =
           op === "approve"
-            ? approveSession(vault, { sessionId: id })
+            ? approveSession(vault, { sessionId: id }, defaultConfigPath())
             : abandonSession(vault, { sessionId: id });
         return emitEnvelope(env, asJson);
       }

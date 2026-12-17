@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * no-dead-ends, task 8: the applier capability table.
  *
@@ -13,7 +14,6 @@
  * fail on any disagreement in either direction.
  */
 
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -267,6 +267,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: true,
+        configPath: defaultConfigPath(),
       }).dryRun,
     ).toBe(true);
     expect(
@@ -277,6 +278,7 @@ describe("write-guard placement is identical across the three appliers", () => {
           dryRun: true,
           agent: "t",
           now,
+          configPath: defaultConfigPath(),
         })
       ).dry_run,
     ).toBe(true);
@@ -298,6 +300,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: false,
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(VaultIdentityMismatchError);
     await expect(
@@ -307,6 +310,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         dryRun: false,
         agent: "t",
         now,
+        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(VaultIdentityMismatchError);
     expect(() =>

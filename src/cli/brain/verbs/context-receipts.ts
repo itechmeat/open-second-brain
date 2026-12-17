@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import {
   getContextReceipt,
   isContextReceiptTrigger,
@@ -141,7 +142,7 @@ function verifyReceipt(argv: string[]): number {
     );
     return 1;
   }
-  const verification = verifyContextReceipt(vault, receipt);
+  const verification = verifyContextReceipt(vault, receipt, defaultConfigPath());
 
   if (flags["json"]) {
     process.stdout.write(JSON.stringify(verification, null, 2) + "\n");

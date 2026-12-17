@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Shared setup of the record-project tests: a switched machine that holds
  * the view writer role, an MCP server launched in a given directory at a
@@ -23,7 +24,9 @@ export function switchedMachine(): { fleet: Fleet; machine: Machine } {
   const fleet = makeFleet(["dev-a"]);
   const machine = fleet.machine("dev-a");
   machine.use();
-  expect(runMigration(machine.vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(machine.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(
+    true,
+  );
   const store = machine.store();
   claimViewWriter(store, { agent: "t" });
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));

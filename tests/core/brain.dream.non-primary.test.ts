@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Non-primary dream warning channel.
  *
@@ -88,6 +89,7 @@ describe("dream — non-primary warning channel", () => {
       platformDirsEnv: processDirsEnv(),
       agentName: "claude-vps-agent",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     const codes = r.warnings.map((w) => w.code);
     expect(codes).toContain("non-primary-dream-run");
@@ -103,6 +105,7 @@ describe("dream — non-primary warning channel", () => {
       platformDirsEnv: processDirsEnv(),
       agentName: "hermes-vps",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(r.warnings.find((w) => w.code === "non-primary-dream-run")).toBeUndefined();
   });
@@ -114,6 +117,7 @@ describe("dream — non-primary warning channel", () => {
       platformDirsEnv: processDirsEnv(),
       agentName: "anyone-at-all",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(r.warnings).toEqual([]);
   });
@@ -121,14 +125,23 @@ describe("dream — non-primary warning channel", () => {
   test("absent agentName option does not warn (back-compat)", () => {
     setPrimaryAgent(vault, "hermes-vps");
     seedSignals();
-    const r = dream(vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const r = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(r.warnings).toEqual([]);
   });
 
   test("non_primary_agent payload row appears in the dream log event", () => {
     setPrimaryAgent(vault, "hermes-vps");
     seedSignals();
-    dream(vault, { platformDirsEnv: processDirsEnv(), agentName: "claude-vps-agent", now: NOW });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      agentName: "claude-vps-agent",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const log = readTodayLog();
     expect(log).toMatch(/^- non_primary_agent: claude-vps-agent$/m);
   });
@@ -136,7 +149,12 @@ describe("dream — non-primary warning channel", () => {
   test("matching agent leaves the log without non_primary_agent row", () => {
     setPrimaryAgent(vault, "hermes-vps");
     seedSignals();
-    dream(vault, { platformDirsEnv: processDirsEnv(), agentName: "hermes-vps", now: NOW });
+    dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      agentName: "hermes-vps",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     const log = readTodayLog();
     expect(log).not.toMatch(/^- non_primary_agent:/m);
   });
@@ -147,6 +165,7 @@ describe("dream — non-primary warning channel", () => {
       platformDirsEnv: processDirsEnv(),
       agentName: "claude-vps-agent",
       now: NOW,
+      configPath: defaultConfigPath(),
     });
     expect(r.changed).toBe(false);
     expect(r.warnings.map((w) => w.code)).toContain("non-primary-dream-run");

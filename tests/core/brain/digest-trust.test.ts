@@ -52,14 +52,18 @@ afterEach(() => {
 
 describe("digest trust integration", () => {
   test("JSON: trust_verdict + counts populate when inputs supplied", () => {
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const dream = emptyDream({
       uncertain: [{ code: "u", message: "m" }] as DreamRunSummary["uncertain"],
       quarantined: [
@@ -72,12 +76,16 @@ describe("digest trust integration", () => {
         },
       ] as DreamRunSummary["quarantined"],
     });
-    const r = renderDigest(vault, {
-      storePagesIn,
-      format: "json",
-      doctorResult: doctor,
-      dreamSummary: dream,
-    });
+    const r = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "json",
+        doctorResult: doctor,
+        dreamSummary: dream,
+      },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(r.content) as DigestJson;
     expect(payload.trust_verdict).toBe("clean");
     expect(payload.uncertain_count).toBe(1);
@@ -85,27 +93,35 @@ describe("digest trust integration", () => {
   });
 
   test("markdown shows the Trust section when input supplied", () => {
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const dream = emptyDream();
-    const r = renderDigest(vault, {
-      storePagesIn,
-      format: "markdown",
-      doctorResult: doctor,
-      dreamSummary: dream,
-    });
+    const r = renderDigest(
+      vault,
+      {
+        storePagesIn,
+        format: "markdown",
+        doctorResult: doctor,
+        dreamSummary: dream,
+      },
+      defaultConfigPath(),
+    );
     expect(r.content).toContain("## Trust");
     expect(r.content).toContain("clean");
   });
 
   test("no trust inputs: digest stays bit-identical to v0.10.15 surface", () => {
-    const r = renderDigest(vault, { storePagesIn, format: "json" });
+    const r = renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
     const payload = JSON.parse(r.content) as DigestJson;
     expect(payload.trust_verdict).toBeUndefined();
     expect(payload.uncertain_count).toBe(0);

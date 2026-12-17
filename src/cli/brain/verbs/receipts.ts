@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain receipts` - scan / compact over the receipt ledgers
  * (storage-lifecycle, Lane 3 task 3.4).
@@ -195,7 +196,8 @@ export async function cmdBrainReceipts(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
         refuseDocumentDeny(vault, lane, platformDirsEnv, subject),
-      withDestructiveSnapshot,
+      withDestructiveSnapshot: (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
     });
   } catch (exc) {
     return fail(`receipt compaction failed: ${(exc as Error).message ?? exc}`);

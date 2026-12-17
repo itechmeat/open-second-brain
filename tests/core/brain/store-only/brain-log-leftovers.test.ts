@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The last writers under `Brain/log/` and `Brain/search/` on a store-only
  * machine (task 2.10, design D14 items 1, 6 and 11): a dream pass, recall
@@ -106,7 +107,11 @@ describe("a switched machine writes nothing under the vault", () => {
     const before = treeEntries(env.vault);
     seedPromotion(env.vault);
     expect(changed(before, treeEntries(env.vault))).toEqual([]);
-    const summary = dream(env.vault, { platformDirsEnv: processDirsEnv(), now: NOW });
+    const summary = dream(env.vault, {
+      platformDirsEnv: processDirsEnv(),
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(summary.changed).toBe(true);
     expect(changed(before, treeEntries(env.vault))).toEqual([]);
     expect(existsSync(dreamRunsDir(env.vault))).toBe(false);
@@ -171,7 +176,13 @@ describe("the device-local surfaces live in the machine state", () => {
       { name: "api_key", value: "s3cret", agent: "tester", now: NOW },
       restrictToOwner,
     );
-    expect(dream(env.vault, { platformDirsEnv: processDirsEnv(), now: NOW }).changed).toBe(true);
+    expect(
+      dream(env.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }).changed,
+    ).toBe(true);
     expect(digestVaultTree(env.vault)).toBe(before);
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
     expect(existsSync(join(env.vault, ".open-second-brain"))).toBe(false);
@@ -198,7 +209,13 @@ describe("an unswitched machine keeps its vault files", () => {
   test("a dream pass keeps its workrun under the Brain log", () => {
     env = makeStoreEnv("o2b-wp7a-brain-log-legacy-dream-", { dualWrite: false });
     seedPromotion(env.vault);
-    expect(dream(env.vault, { platformDirsEnv: processDirsEnv(), now: NOW }).changed).toBe(true);
+    expect(
+      dream(env.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }).changed,
+    ).toBe(true);
     expect(readdirSync(dreamRunsDir(env.vault)).length).toBeGreaterThan(0);
   });
 });

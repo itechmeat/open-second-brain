@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * C5 (t_a82b674e): caller-settable per-memory expiration on preferences.
  *
@@ -56,6 +57,7 @@ describe("writePreference — expiration_date frontmatter", () => {
   test("stamps expiration_date into the frontmatter when supplied", () => {
     const res = writePreference(vault, basePref("with-expiry", { expiration_date: "2026-07-15" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const text = readFileSync(res.path, "utf8");
     expect(text).toContain("expiration_date: 2026-07-15");
@@ -64,6 +66,7 @@ describe("writePreference — expiration_date frontmatter", () => {
   test("does NOT emit expiration_date when the caller omits it (byte-identical)", () => {
     const res = writePreference(vault, basePref("no-expiry"), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const text = readFileSync(res.path, "utf8");
     expect(text).not.toContain("expiration_date");
@@ -72,6 +75,7 @@ describe("writePreference — expiration_date frontmatter", () => {
   test("parsePreference reads the expiration_date back", () => {
     const res = writePreference(vault, basePref("roundtrip", { expiration_date: "2026-07-15" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const parsed = parsePreference(res.path);
     expect(parsed.expiration_date).toBe("2026-07-15");
@@ -80,6 +84,7 @@ describe("writePreference — expiration_date frontmatter", () => {
   test("a preference without an expiration parses with expiration_date undefined", () => {
     const res = writePreference(vault, basePref("no-expiry-parse"), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const parsed = parsePreference(res.path);
     expect(parsed.expiration_date).toBeUndefined();
@@ -89,6 +94,7 @@ describe("writePreference — expiration_date frontmatter", () => {
     expect(() =>
       writePreference(vault, basePref("bad", { expiration_date: "someday" }), {
         platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
       }),
     ).toThrow();
   });
@@ -100,6 +106,7 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
   function seedExpiredPreference(): void {
     writePreference(vault, basePref("expired-rule", { expiration_date: "2026-07-15" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     // A signal so the topic is populated regardless of the preference filter.
     writeSignal(
@@ -133,6 +140,7 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
   test("a still-live preference is returned by the default query", () => {
     writePreference(vault, basePref("live-rule", { expiration_date: "2026-12-31" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const res = queryByRuleTopic(vault, "deploy", { now });
     expect(res.preference?.id).toBe("pref-live-rule");

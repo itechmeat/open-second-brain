@@ -83,14 +83,18 @@ function setup(prefix: string, isSwitched: boolean, ago: number): StoreEnv {
 
 /** The capture-silent findings of a doctor pass on the vault of `e`. */
 const silentFindings = (e: StoreEnv) => {
-  const result = runDoctor(e.vault, {
-    protectToOwner: restrictToOwner,
-    platformDirsEnv: processDirsEnv(),
-    readIndexStamp: attestationIndexStamp,
-    env: process.env,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    configPath: e.configPath,
-  });
+  const result = runDoctor(
+    e.vault,
+    {
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      readIndexStamp: attestationIndexStamp,
+      env: process.env,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      configPath: e.configPath,
+    },
+    defaultConfigPath(),
+  );
   return [...result.warnings, ...result.errors, ...(result.uncertain ?? [])].filter(
     (f) => f.code === BOARD_CAPTURE_SILENT_CODE,
   );

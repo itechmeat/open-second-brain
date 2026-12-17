@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The store migration's lines on the runtime notices channel (change
  * auto-store-migration, design D6): at most one short line about a failed
@@ -69,13 +70,17 @@ function seedLegacy(): void {
 }
 
 const migrationNotices = (oneTime = false) =>
-  collectRuntimeNotices(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    configPath,
-    env: {},
-    oneTime,
-  }).filter((n) => n.code.startsWith("store_migration"));
+  collectRuntimeNotices(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      configPath,
+      env: {},
+      oneTime,
+    },
+    defaultConfigPath(),
+  ).filter((n) => n.code.startsWith("store_migration"));
 
 describe("one line of the update a day at session start", () => {
   test("a session start shows it once a day; status shows it every time", () => {
@@ -101,13 +106,17 @@ describe("one line of the update a day at session start", () => {
     seedLegacy();
     recordAutoMigrationNotice(vault, { snapshot: "store-migration-run" }, NOW);
     recordAutoMigrationWaiting(vault, { missing: [], firstMachines: ["dev-b"] }, NOW);
-    const first = collectRuntimeNotices(vault, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath,
-      env: {},
-      oneTime: true,
-    });
+    const first = collectRuntimeNotices(
+      vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath,
+        env: {},
+        oneTime: true,
+      },
+      defaultConfigPath(),
+    );
     const update = first.filter((n) => n.code.startsWith("store_"));
     expect(update.map((n) => n.code)).toEqual(["store_migration_done"]);
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_expire` (task 3.19): the post-creation expiration mutation,
  * addressed by id rather than by the vault-relative path a lifecycle
@@ -55,6 +56,7 @@ export async function toolBrainExpire(
   const readable = readableAtContextReachOrUndefined(ctx);
   try {
     const res = setExpiration(ctx.vault, id, expires, {
+      configPath: ctx.configPath ?? defaultConfigPath(),
       ...(effectiveAgent ? { agent: effectiveAgent } : {}),
       ...(readable !== undefined ? { readable } : {}),
     });

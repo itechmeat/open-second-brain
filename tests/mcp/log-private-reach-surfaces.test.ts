@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Every reader with a remote surface withholds the log events of the
  * store's `private` partition below local reach (change store-hardening,
@@ -205,7 +206,7 @@ function confirmedPreference(slug = PREF_SLUG): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

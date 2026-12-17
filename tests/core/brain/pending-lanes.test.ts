@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The multi-lane pending queue (write-side trust, Task 9).
  *
@@ -824,6 +825,7 @@ describe("createNote under a permissions document", () => {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Denied.md",
         content: "x",
+        configPath: defaultConfigPath(),
       }),
     ).toThrow(WriteRefusedError);
     expect(existsSync(join(vault, "Notes/Denied.md"))).toBe(false);
@@ -840,6 +842,7 @@ describe("createNote under a permissions document", () => {
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Ask First.md",
       content: "reviewed bytes",
+      configPath: defaultConfigPath(),
     });
     expect(res.outcome).toBe("staged");
     if (res.outcome !== "staged") throw new Error("unreachable");

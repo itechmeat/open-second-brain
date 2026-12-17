@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +39,9 @@ describe("runBrainWatchdog", () => {
     const previous = process.env.OPEN_SECOND_BRAIN_SEARCH_DB;
     process.env.OPEN_SECOND_BRAIN_SEARCH_DB = relocated;
     try {
-      const result = runBrainWatchdog(relocatedVault, { now: new Date("2026-05-30T12:00:00Z") });
+      const result = runBrainWatchdog(relocatedVault, defaultConfigPath(), {
+        now: new Date("2026-05-30T12:00:00Z"),
+      });
       expect(result.report.checks).toContainEqual(
         expect.objectContaining({ name: "search-index", status: "ok" }),
       );
@@ -52,7 +55,7 @@ describe("runBrainWatchdog", () => {
   test("reports healthy probes with backoff and audit metadata", () => {
     seedHealthyVault();
 
-    const result = runBrainWatchdog(vault, {
+    const result = runBrainWatchdog(vault, defaultConfigPath(), {
       now: new Date("2026-05-30T12:00:00Z"),
       attempt: 2,
     });
@@ -67,7 +70,7 @@ describe("runBrainWatchdog", () => {
     bootstrapBrain(vault);
     rmSync(brainDirs(vault).inbox, { recursive: true, force: true });
 
-    const result = runBrainWatchdog(vault, {
+    const result = runBrainWatchdog(vault, defaultConfigPath(), {
       now: new Date("2026-05-30T12:05:00Z"),
     });
 
@@ -91,7 +94,7 @@ describe("runBrainWatchdog", () => {
     const indexPath = join(vault, ".open-second-brain", "brain.sqlite");
     mkdirSync(indexPath, { recursive: true });
 
-    const result = runBrainWatchdog(vault, {
+    const result = runBrainWatchdog(vault, defaultConfigPath(), {
       now: new Date("2026-05-30T12:07:00Z"),
     });
 
@@ -108,7 +111,7 @@ describe("runBrainWatchdog", () => {
     bootstrapBrain(vault);
     rmSync(brainDirs(vault).processed, { recursive: true, force: true });
 
-    const result = runBrainWatchdog(vault, {
+    const result = runBrainWatchdog(vault, defaultConfigPath(), {
       remediate: true,
       now: new Date("2026-05-30T12:10:00Z"),
     });
@@ -125,7 +128,7 @@ describe("runBrainWatchdog", () => {
   test("refuses snapshot restore unless restore and force are explicit", () => {
     bootstrapBrain(vault);
 
-    const refused = runBrainWatchdog(vault, {
+    const refused = runBrainWatchdog(vault, defaultConfigPath(), {
       restoreRunId: "run-1",
       now: new Date("2026-05-30T12:15:00Z"),
     });
@@ -134,7 +137,7 @@ describe("runBrainWatchdog", () => {
       expect.objectContaining({ name: "snapshot-restore", status: "critical" }),
     );
 
-    const allowed = runBrainWatchdog(vault, {
+    const allowed = runBrainWatchdog(vault, defaultConfigPath(), {
       restoreRunId: "run-1",
       forceRestore: true,
       now: new Date("2026-05-30T12:16:00Z"),
@@ -142,7 +145,7 @@ describe("runBrainWatchdog", () => {
     expect(allowed.restore.refused).toBe(false);
     expect(allowed.restore.command).toBe("o2b brain rollback run-1 --yes --force-rollback");
 
-    const invalid = runBrainWatchdog(vault, {
+    const invalid = runBrainWatchdog(vault, defaultConfigPath(), {
       restoreRunId: "run-1;rm",
       forceRestore: true,
       now: new Date("2026-05-30T12:17:00Z"),

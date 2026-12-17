@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Folds never call a model (task 4.1, the "Verify" line): the topic
  * fold, the store folds, the planner and the view renderers read stored
@@ -130,13 +131,16 @@ describe("folds never call a model", () => {
       }
       resetThresholdsStoreCache();
       // The configuration every call below discovers is the armed one.
-      const cfg = resolveDecisionModelConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        env: process.env,
-        config: discoverConfig().data,
-        vault: null,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          env: process.env,
+          config: discoverConfig().data,
+          vault: null,
+        },
+        defaultConfigPath(),
+      );
       expect(cfg.status).toBe("active");
       for (const use of DECISION_MODEL_USES) {
         expect(`${use}:${decisionModelModeFor(cfg, use)}`).toBe(`${use}:enforce`);
@@ -153,10 +157,14 @@ describe("folds never call a model", () => {
       readPinnedContext(vault);
       reviewTopics(fold, AUTO_NOW, 30);
       buildPages(store, read);
-      expect(dream(vault, { platformDirsEnv: processDirsEnv() }).topics?.report.status).toBe(
-        "waiting-for-claim",
-      );
-      const second = dream(vault, { platformDirsEnv: processDirsEnv() });
+      expect(
+        dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }).topics
+          ?.report.status,
+      ).toBe("waiting-for-claim");
+      const second = dream(vault, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      });
       expect(["planned", "not-writer", "no-writer"]).toContain(
         second.topics?.report.status ?? "none",
       );

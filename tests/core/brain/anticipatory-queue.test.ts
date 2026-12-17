@@ -134,12 +134,16 @@ function recordingRefresh(onCall?: (index: number) => void): {
  * flag (`queued: true`): never debounced, never back in event time.
  */
 const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
-  refreshAnticipatoryCache(vault, {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    ...request,
-    queued: true,
-  });
+  refreshAnticipatoryCache(
+    vault,
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      ...request,
+      queued: true,
+    },
+    defaultConfigPath(),
+  );
 };
 
 function workerHolderPath(vault: string): string {
@@ -203,7 +207,7 @@ function assertReturnsPromptly(vault: string, stuckPath: string): void {
 }
 
 function cachePath(vault: string): string {
-  return anticipatoryCachePath(vault, "root-1");
+  return anticipatoryCachePath(vault, defaultConfigPath(), "root-1");
 }
 
 function cacheSignal(vault: string): string | undefined {
@@ -370,11 +374,15 @@ describe("drainAnticipatoryQueue", () => {
     // stamp file times, so its pack stamps and reads the same.
     const twin = vaultEnv();
     expect(
-      refreshAnticipatoryCache(twin.vault, {
-        ...request,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      }).refreshed,
+      refreshAnticipatoryCache(
+        twin.vault,
+        {
+          ...request,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      ).refreshed,
     ).toBe(true);
     const inlineBytes = readFileSync(cachePath(twin.vault), "utf8");
     expect(cacheSignal(twin.vault)).toBe("debugging the indexer");
@@ -431,13 +439,17 @@ describe("drainAnticipatoryQueue", () => {
       // An inline refresh (the dedup worker, the CLI) for the later event.
       const later = new Date(T0.getTime() + 120_000);
       expect(
-        refreshAnticipatoryCache(vault, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          sessionId: SESSION,
-          signalText: "later",
-          now: later,
-        }).refreshed,
+        refreshAnticipatoryCache(
+          vault,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            sessionId: SESSION,
+            signalText: "later",
+            now: later,
+          },
+          defaultConfigPath(),
+        ).refreshed,
       ).toBe(true);
       const before = readFileSync(cachePath(vault), "utf8");
       const earlier = new Date(T0.getTime() + 60_000);
@@ -693,8 +705,8 @@ describe("drainAnticipatoryQueue", () => {
       ).toBe(true);
       // The resolved path names the same cache file as the slashed one, so
       // the worker's refresh lands where the inline refresh would.
-      expect(anticipatoryCachePath(`${vault}/`, "root-1")).toBe(
-        anticipatoryCachePath(vault, "root-1"),
+      expect(anticipatoryCachePath(`${vault}/`, defaultConfigPath(), "root-1")).toBe(
+        anticipatoryCachePath(vault, defaultConfigPath(), "root-1"),
       );
       const targets: string[] = [];
       const { calls } = recordingRefresh();
@@ -818,7 +830,7 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
     );
     expect(seen).toEqual([{ sessionId: SESSION, signalText: prompt.prompt, now: T0 }]);
     // The fixture's lineage: the session's root is `root-1`.
-    expect(existsSync(anticipatoryCachePath(vault, "root-1"))).toBe(false);
+    expect(existsSync(anticipatoryCachePath(vault, defaultConfigPath(), "root-1"))).toBe(false);
   });
 
   test("a callback that refuses leaves the inline refresh as it was", async () => {
@@ -836,6 +848,6 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
         deferAnticipatoryRefresh: () => false,
       },
     );
-    expect(existsSync(anticipatoryCachePath(vault, "root-1"))).toBe(true);
+    expect(existsSync(anticipatoryCachePath(vault, defaultConfigPath(), "root-1"))).toBe(true);
   });
 });

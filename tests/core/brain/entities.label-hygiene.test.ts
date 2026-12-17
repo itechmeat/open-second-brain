@@ -31,7 +31,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
-import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 
 let vault: string;
 let configHome: string;
@@ -258,14 +258,18 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(existsSync(nasa)).toBe(true);
     expect(existsSync(notes)).toBe(true);
 
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const advisoryLints = doctor.warnings.filter((i) => i.code === "entity-label-malformed");
     expect(advisoryLints).toHaveLength(2);
     const doctorCodes = [...doctor.warnings, ...doctor.errors].map((i) => i.code);
@@ -288,14 +292,18 @@ describe("findMalformedEntityLabels - lexicon-aware re-admission (recall-quality
     expect(existsSync(nasa)).toBe(false);
     expect(existsSync(notes)).toBe(false);
 
-    const clean = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const clean = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const codes = [...clean.warnings, ...clean.errors].map((i) => i.code);
     expect(codes).not.toContain("entity-label-malformed");
     expect(codes).not.toContain("broken-entity-relation");
@@ -365,14 +373,18 @@ describe("pruneEntityLabels", () => {
 
     // No orphaned references remain: the inbound edge was stripped, so the
     // doctor reports neither a broken relation nor a malformed-label lint.
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const codes = [...doctor.warnings, ...doctor.errors].map((i) => i.code);
     expect(codes).not.toContain("broken-entity-relation");
     expect(codes).not.toContain("entity-label-malformed");
@@ -395,14 +407,18 @@ describe("pruneEntityLabels", () => {
 describe("doctor entity-label-malformed lint", () => {
   test("surfaces a malformed node as a warning prune candidate", () => {
     writeEntityNode("people", "ent-people-junk", "***");
-    const doctor = runDoctor(vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const doctor = runDoctor(
+      vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
     const lint = doctor.warnings.find((i) => i.code === "entity-label-malformed");
     expect(lint).toBeDefined();
     expect(lint!.severity).toBe("warning");

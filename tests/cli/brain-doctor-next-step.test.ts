@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain doctor` names its exits (no-dead-ends, task 4).
  *
@@ -79,7 +80,7 @@ function seedRegisteredIssues(): void {
       status: "unconfirmed",
       evidenced_by: ["[[sig-does-not-exist]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -101,7 +102,7 @@ function seedUnregisteredIssue(): void {
       status: "unconfirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
   writeFileSync(

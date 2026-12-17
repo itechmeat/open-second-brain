@@ -85,9 +85,13 @@ function profileCounts(vault: string): {
 }
 
 /** Assemble the profile document. Read-only; deterministic given `now`. */
-export function buildProfileDoc(vault: string, opts: ProfileDocOptions): ProfileDoc {
+export function buildProfileDoc(
+  vault: string,
+  opts: ProfileDocOptions,
+  configPath: string,
+): ProfileDoc {
   const generatedAt = opts.now.toISOString();
-  const brief = buildMorningBrief(vault, { now: opts.now, topK: opts.topK ?? 10 });
+  const brief = buildMorningBrief(vault, { now: opts.now, topK: opts.topK ?? 10 }, configPath);
 
   const { confirmed, signals, logDays } = profileCounts(vault);
 
@@ -146,11 +150,15 @@ export interface WriteProfileResult {
 export const PROFILE_STORE_NAME = "store:lanes/profile";
 
 /** Materialize `Brain/profile.md` and the `.o2bfs` root marker. */
-export function writeProfileDoc(vault: string, opts: ProfileDocOptions): WriteProfileResult {
+export function writeProfileDoc(
+  vault: string,
+  opts: ProfileDocOptions,
+  configPath: string,
+): WriteProfileResult {
   // Vault-identity write guard (context-integrity-gates, Unit J) on an
   // unswitched machine; a store-only one writes a lane-entry record.
   assertLaneWrite(vault);
-  const doc = buildProfileDoc(vault, opts);
+  const doc = buildProfileDoc(vault, opts, configPath);
   const path = join(vault, PROFILE_DOC_REL);
   const inStore = lanePagesInStore(vault);
   // The page lists the top principles, private ones included, as plain

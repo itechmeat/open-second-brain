@@ -23,6 +23,8 @@ import { yesterdayWindow } from "./window.ts";
 import { collectTranscriptActivity } from "./transcripts/index.ts";
 
 export interface RunDisciplineReportOpts {
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
   readonly vault: string;
   readonly now?: Date;
 }
@@ -42,7 +44,7 @@ export function runDisciplineReport(opts: RunDisciplineReportOpts): DisciplineRe
   // false` — so the Hermes cron stays silent instead of posting empty
   // messages on every tick.
   // A switched vault keeps its settings in the store: never absent there.
-  if (!brainConfigExists(opts.vault)) {
+  if (!brainConfigExists(opts.vault, opts.configPath)) {
     return {
       status: "disabled",
       text: "",
@@ -51,7 +53,7 @@ export function runDisciplineReport(opts: RunDisciplineReportOpts): DisciplineRe
       activity: null,
     };
   }
-  const cfg = loadBrainConfig(opts.vault);
+  const cfg = loadBrainConfig(opts.vault, opts.configPath);
   const d = cfg.discipline_report;
   if (!d || !d.enabled) {
     return {

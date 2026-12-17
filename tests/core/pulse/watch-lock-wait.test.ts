@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /** The listener refuses busy writes promptly while tools keep their lock wait. */
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -143,7 +144,10 @@ test("a tool write still waits for the configured board lock budget", () => {
   const release = hold(join(w.store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK));
   try {
     const start = performance.now();
-    const answer = pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller }, {});
+    const answer = pulseWrite(
+      { view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() },
+      {},
+    );
     expect(performance.now() - start).toBeGreaterThanOrEqual(95);
     expect(answer).toMatchObject({ status: "refused", reason: "busy" });
     expect(recordsOn(w.machine)).toEqual([]);

@@ -481,6 +481,7 @@ describe("the migration", () => {
           renameSync(join(bench!.vault, L.temp), real);
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(result.ok).toBe(true);
     expect(result.passes).toBeGreaterThan(1);
@@ -503,7 +504,11 @@ describe("the migration", () => {
     expect(child.success).toBe(false);
     expect(child.exitCode).not.toBe(3);
     resetFreezeMarkerCache();
-    const result = runMigration(bench.vault, { ...FAST, resume: true });
+    const result = runMigration(bench.vault, {
+      ...FAST,
+      resume: true,
+      configPath: defaultConfigPath(),
+    });
     expect(result.ok).toBe(true);
     for (const [key, records] of bench.byKey()) expect([key, records.length]).toEqual([key, 1]);
     expect(auditRecords(bench.records(), "s-4")).toHaveLength(1);

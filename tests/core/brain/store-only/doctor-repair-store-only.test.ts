@@ -54,7 +54,7 @@ afterEach(() => {
 test("a dead evidenced_by of a stored preference is pruned in the store", () => {
   bench = makeMigrationBench("o2b-doctor-repair-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   writePreference(
     vault,
     {
@@ -66,7 +66,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const legacyPage = join(vault, "Brain", "preferences", "pref-gamma.md");
   expect(existsSync(legacyPage)).toBe(false);
@@ -79,6 +79,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     env: process.env,
     dryRun: true,
     now: new Date("2026-07-18T12:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   const planned = preview.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference);
   expect(planned.map((f) => f.target)).toEqual([
@@ -94,6 +95,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(out.applied.map((f) => f.target)).toContain(planned[0]!.target);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual([]);
@@ -105,6 +107,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:05:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(again.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
 });
@@ -112,7 +115,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
 test("a held private preference stays private when its evidence is pruned", () => {
   bench = makeMigrationBench("o2b-doctor-repair-private-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   // The preference was first written with a private region, so the store
   // holds it in `private/`. A later edit drops the region: its fields now
   // carry no privacy marker, and the preference stays private, one entity
@@ -128,12 +131,12 @@ test("a held private preference stays private when its evidence is pruned", () =
   writePreference(
     vault,
     { ...base, principle: "rule <private>home address</private>" },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   writePreference(
     vault,
     { ...base, principle: "rule" },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
   const ofDelta = () =>
     bench!.records().filter((r) => JSON.stringify(r.body).includes('"pref-delta"'));
@@ -148,6 +151,7 @@ test("a held private preference stays private when its evidence is pruned", () =
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(out.applied.map((f) => f.target)).toContain(
     "Brain/preferences/pref-delta.md::_evidenced_by::sig-never-existed",
@@ -161,7 +165,7 @@ test("a held private preference stays private when its evidence is pruned", () =
 test("the prune writes nothing while the fold it reads may miss a record", () => {
   bench = makeMigrationBench("o2b-doctor-repair-gap-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   writePreference(
     vault,
     {
@@ -173,7 +177,7 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 
   // A peer's events shard, read once, then gone: whatever it held is
@@ -195,6 +199,7 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
@@ -214,13 +219,13 @@ const PROSE_PAGE = "Brain/preferences/pref-epsilon.md";
 test("a pruned evidence link leaves the stored prose of the preference too", () => {
   bench = makeMigrationBench("o2b-doctor-repair-prose-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   // Guidance makes the page body prose the fold stores as `text`, with the
   // `## Origin` list it was written with.
   writePreference(
     vault,
     { ...PROSE_RULE, evidenced_by: ["[[sig-never-existed]]"] },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   expect(storeMemoryPageAt(vault, PROSE_PAGE)?.body).toContain("[[sig-never-existed]]");
 
@@ -231,6 +236,7 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
     env: process.env,
     dryRun: false,
     now: new Date("2026-07-18T12:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(out.applied.map((f) => f.target)).toContain(
     `${PROSE_PAGE}::_evidenced_by::sig-never-existed`,
@@ -244,11 +250,11 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
 test("a rewrite that changes the evidence list re-renders the Origin of the stored prose", () => {
   bench = makeMigrationBench("o2b-pref-prose-origin-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   writePreference(
     vault,
     { ...PROSE_RULE, evidenced_by: ["[[sig-first]]"] },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   // A later rewrite without guidance (a dream refresh, a merge) carries a
   // longer evidence list: the prose keeps its guidance, and its Origin
@@ -257,7 +263,7 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
   writePreference(
     vault,
     { ...withoutGuidance, evidenced_by: ["[[sig-first]]", "[[sig-second]]"] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
   const body = storeMemoryPageAt(vault, PROSE_PAGE)?.body ?? "";
   expect(body).toContain("- [[sig-first]]");
@@ -267,7 +273,7 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
   writePreference(
     vault,
     { ...withoutGuidance, evidenced_by: [] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
   const emptied = storeMemoryPageAt(vault, PROSE_PAGE)?.body ?? "";
   expect(emptied).not.toContain("## Origin");
@@ -277,7 +283,7 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
 test("the pruned evidence list stays the agent's, so a later dream refresh supersedes it", () => {
   bench = makeMigrationBench("o2b-doctor-repair-authority-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const rule = {
     slug: "zeta",
     topic: "zeta",
@@ -289,7 +295,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
   writePreference(
     vault,
     { ...rule, evidenced_by: ["[[sig-never-existed]]"] },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   // A person runs the repair: the CLI is the human channel.
   setOriginChannel(ORIGIN_CHANNEL.cli);
@@ -301,6 +307,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
   } finally {
     clearOriginChannel();
@@ -317,7 +324,12 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
   writePreference(
     vault,
     { ...rule, evidenced_by: ["[[sig-later]]"] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, authority: "agent" },
+    {
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   expect(loadPreference(vault, "zeta")?.evidenced_by).toEqual(["[[sig-later]]"]);
 });
@@ -325,7 +337,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
 test("a heading inside a fenced example of the guidance is not the Origin section", () => {
   bench = makeMigrationBench("o2b-pref-prose-fence-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const guidance = [
     "Write the page like this:",
     "",
@@ -344,13 +356,13 @@ test("a heading inside a fenced example of the guidance is not the Origin sectio
   writePreference(
     vault,
     { ...PROSE_RULE, howToApply: guidance, evidenced_by: ["[[sig-first]]"] },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const { howToApply: _guidance, ...withoutGuidance } = PROSE_RULE;
   writePreference(
     vault,
     { ...withoutGuidance, evidenced_by: ["[[sig-first]]", "[[sig-second]]"] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true },
+    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
   );
   const body = storeMemoryPageAt(vault, PROSE_PAGE)?.body ?? "";
   expect(body).toContain("- [[sig-second]]");
@@ -380,11 +392,11 @@ function originBullets(body: string): string[] {
 test("a retired rule whose prose an earlier release stored with its list shows the pruned list", () => {
   bench = makeMigrationBench("o2b-doctor-repair-retired-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   writePreference(
     vault,
     { ...PROSE_RULE, slug: "eta", evidenced_by: ["[[sig-never-existed]]"] },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   retireRule(vault, "eta");
   // The previous release stored the prose with the Origin list in it.
@@ -420,6 +432,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
       env: process.env,
       dryRun: false,
       now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     expect(out.applied.map((f) => f.target)).toContain(`${page}::_evidenced_by::sig-never-existed`);
   } finally {
@@ -435,7 +448,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
 test("a rule retired by this release shows its evidence list beside its prose and Retired section", () => {
   bench = makeMigrationBench("o2b-pref-retired-origin-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   writePreference(
     vault,
     {
@@ -443,7 +456,7 @@ test("a rule retired by this release shows its evidence list beside its prose an
       slug: "theta",
       evidenced_by: ["[[sig-a]]", "[[sig-b]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   retireRule(vault, "theta");
   const body = storeMemoryPageAt(vault, "Brain/retired/ret-theta.md")?.body ?? "";
@@ -456,11 +469,11 @@ test("a rule retired by this release shows its evidence list beside its prose an
 test("a retired rule keeps its list, prose and Retired section through a rollback and a new migration", () => {
   bench = makeMigrationBench("o2b-pref-retired-roundtrip-");
   const { vault } = bench;
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   writePreference(
     vault,
     { ...PROSE_RULE, slug: "iota", evidenced_by: ["[[sig-a]]"] },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   retireRule(vault, "iota");
   const before = storeMemoryPageAt(vault, "Brain/retired/ret-iota.md")?.body ?? "";
@@ -471,7 +484,7 @@ test("a retired rule keeps its list, prose and Retired section through a rollbac
   expect(file).toContain("Ask before acting.");
   expect(file.match(/^## Retired$/gm)).toHaveLength(1);
 
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   const after = storeMemoryPageAt(vault, "Brain/retired/ret-iota.md")?.body ?? "";
   // The same page, up to the final newline the file writer adds.
   expect(after.trimEnd()).toBe(before.trimEnd());

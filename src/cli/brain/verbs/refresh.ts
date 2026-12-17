@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain refresh` - targeted recompile of stale derived pages
  * (continuity-hygiene-freshness suite).
@@ -30,8 +31,13 @@ export async function cmdBrainRefresh(argv: string[]): Promise<number> {
   let result;
   try {
     const now = new Date();
-    plan = planRecompile(vault, { now, includeActiveDigest: true });
+    plan = planRecompile(vault, {
+      configPath: defaultConfigPath(),
+      now,
+      includeActiveDigest: true,
+    });
     result = await executeRecompile(vault, plan, {
+      configPath: defaultConfigPath(),
       dryRun: Boolean(flags["dry-run"]),
       agent: resolveBrainAgent(flags, config),
       now,

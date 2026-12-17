@@ -135,9 +135,10 @@ function resolveConfiguredProvider(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): EmbeddingProvider | null {
   try {
-    const config = resolveSearchConfig({ vault, protectToOwner, platformDirsEnv });
+    const config = resolveSearchConfig({ vault, configPath, protectToOwner, platformDirsEnv });
     // The consent travels with the configuration that would spend it:
     // this semantic configuration was resolved env-only (no config path),
     // so the consent reads the same source instead of whatever file the
@@ -159,17 +160,18 @@ function resolveConfiguredProvider(
 export async function detectSemanticDedup(
   vault: string,
   opts: SemanticDedupOptions,
+  configPath: string,
 ): Promise<SemanticDedupResult> {
   const provider =
     opts.provider === undefined
-      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv)
+      ? resolveConfiguredProvider(vault, opts.protectToOwner, opts.platformDirsEnv, configPath)
       : opts.provider;
   const lexical = (): SemanticDedupResult =>
     Object.freeze({
       method: "lexical" as const,
       findings: detectDedup(
         vault,
-        { now: new Date(0) },
+        { now: new Date(0), configPath },
         opts.lexicalThreshold !== undefined ? { lexicalThreshold: opts.lexicalThreshold } : {},
       ),
     });

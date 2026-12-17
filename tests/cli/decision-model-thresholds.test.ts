@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b decision-model thresholds fit|list|set` (issue #264) and the
  * shadow messaging: check and report name the model that has no stored
@@ -411,21 +412,24 @@ describe("o2b decision-model thresholds fit", () => {
 
 describe("shadow messaging", () => {
   test("check names the model without stored thresholds and the tuning command", async () => {
-    const report = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "http://127.0.0.1:9",
-        decision_model_id: MODEL,
-        decision_model_env_key: KEY_VAR,
-        decision_model_uses: "dedup:enforce",
+    const report = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "http://127.0.0.1:9",
+          decision_model_id: MODEL,
+          decision_model_env_key: KEY_VAR,
+          decision_model_uses: "dedup:enforce",
+        },
+        vault: null,
+        env: cliEnv() as unknown as NodeJS.ProcessEnv,
+        markSource: null,
       },
-      vault: null,
-      env: cliEnv() as unknown as NodeJS.ProcessEnv,
-      markSource: null,
-    });
+      defaultConfigPath(),
+    );
     expect(report.shadow_only_uses).toEqual(["dedup"]);
     const text = renderDecisionModelCheck(report);
     expect(text).toContain("enforce runs as shadow for dedup");
@@ -452,42 +456,48 @@ describe("shadow messaging", () => {
       { env: cliEnv() },
     );
     expect(set.returncode).toBe(0);
-    const report = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "http://127.0.0.1:9",
-        decision_model_id: MODEL,
-        decision_model_env_key: KEY_VAR,
-        decision_model_uses: "dedup:enforce",
+    const report = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "http://127.0.0.1:9",
+          decision_model_id: MODEL,
+          decision_model_env_key: KEY_VAR,
+          decision_model_uses: "dedup:enforce",
+        },
+        vault: null,
+        env: cliEnv() as unknown as NodeJS.ProcessEnv,
+        markSource: null,
       },
-      vault: null,
-      env: cliEnv() as unknown as NodeJS.ProcessEnv,
-      markSource: null,
-    });
+      defaultConfigPath(),
+    );
     expect(report.shadow_only_uses).toEqual([]);
     expect(report.uses.dedup).toBe("enforce");
     expect(renderDecisionModelCheck(report)).not.toContain("enforce runs as shadow");
 
     // Another model on the same preset is still shadow: the key is the
     // model id, never the provider preset.
-    const other = await buildDecisionModelCheck({
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      config: {
-        decision_model_enabled: "true",
-        decision_model_provider: "compatible",
-        decision_model_base_url: "http://127.0.0.1:9",
-        decision_model_id: "other-model",
-        decision_model_env_key: KEY_VAR,
-        decision_model_uses: "dedup:enforce",
+    const other = await buildDecisionModelCheck(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "http://127.0.0.1:9",
+          decision_model_id: "other-model",
+          decision_model_env_key: KEY_VAR,
+          decision_model_uses: "dedup:enforce",
+        },
+        vault: null,
+        env: cliEnv() as unknown as NodeJS.ProcessEnv,
+        markSource: null,
       },
-      vault: null,
-      env: cliEnv() as unknown as NodeJS.ProcessEnv,
-      markSource: null,
-    });
+      defaultConfigPath(),
+    );
     expect(other.shadow_only_uses).toEqual(["dedup"]);
   });
 

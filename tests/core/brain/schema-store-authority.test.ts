@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Who may change a schema field list on a store-only machine (task 3.12,
  * design D19 item 1): each entry folds as its own register, human over
@@ -50,6 +51,7 @@ async function apply(
     host: SCHEMA_MUTATION_HOST,
     actor: authority,
     authority,
+    configPath: defaultConfigPath(),
   });
 }
 
@@ -58,6 +60,7 @@ const agentCtx = (e: StoreEnv) => ({
   authority: "agent" as const,
   agent: "bot",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 function storeOnly(prefix: string): StoreEnv {
@@ -116,7 +119,10 @@ describe("an agent's whole-list write of a field folded per entry", () => {
     await apply(env, "agent", [type("add_type", "memo")]);
     const result = setBrainSetting(agentCtx(env), "schema.page_types", ["memo", "Memo", "person"]);
     expect(result.changed).toBe(true);
-    const inForce = getBrainSetting({ vault: env.vault }, "schema.page_types").value;
+    const inForce = getBrainSetting(
+      { configPath: defaultConfigPath(), vault: env.vault },
+      "schema.page_types",
+    ).value;
     expect(result.value).toEqual(inForce);
     expect(inForce).toEqual(["Memo", "person"]);
   });

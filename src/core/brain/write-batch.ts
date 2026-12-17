@@ -426,7 +426,7 @@ export interface ApplyWriteBatchOptions {
    * a caller that knows which config it runs under passes it so the
    * record names the agent the caller is.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The credential-minted subject of the caller (write-side-trust, Task
    * 7), when the transport resolved one. It WINS over the config
@@ -527,6 +527,7 @@ export function applyWriteBatch(
     requestId,
     opts.readable,
     opts.platformDirsEnv,
+    opts.configPath,
   );
   // Every store record written from here on, by the batch or by any
   // writer it calls (a note's owner-write decision row included), carries
@@ -743,10 +744,11 @@ function reserveNoteTarget(
   index: number,
   noteTargets: Set<string>,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): { readonly relPath: string; readonly abs: string } {
   let target;
   try {
-    target = resolveNoteTarget(vault, path, platformDirsEnv);
+    target = resolveNoteTarget(vault, path, platformDirsEnv, configPath);
   } catch (err) {
     throw envelopeError(err, index);
   }
@@ -770,7 +772,14 @@ function projectCreateNote(
   opts: ApplyWriteBatchOptions,
   privacy: OperationPrivacy,
 ): PlannedOperation {
-  const target = reserveNoteTarget(vault, op.path, index, noteTargets, opts.platformDirsEnv);
+  const target = reserveNoteTarget(
+    vault,
+    op.path,
+    index,
+    noteTargets,
+    opts.platformDirsEnv,
+    opts.configPath,
+  );
   // The owner gate at PROJECTION (write-side-trust, Task 13): a
   // foreign-owner create is refused before ANY operation commits, which
   // is the all-or-nothing contract the kernel sells. The create writer
@@ -806,6 +815,7 @@ function projectCreateNote(
     commit: () => {
       try {
         const res = createNote(vault, {
+          configPath: opts.configPath,
           path: op.path,
           ...(op.frontmatter !== undefined ? { frontmatter: op.frontmatter } : {}),
           ...(op.content !== undefined ? { content: op.content } : {}),
@@ -953,7 +963,14 @@ function projectUpdateNote(
       `operation ${index}: update_note requires 'frontmatter' or 'body'`,
     );
   }
-  const target = reserveNoteTarget(vault, op.path, index, noteTargets, opts.platformDirsEnv);
+  const target = reserveNoteTarget(
+    vault,
+    op.path,
+    index,
+    noteTargets,
+    opts.platformDirsEnv,
+    opts.configPath,
+  );
   // The document-deny consult rides the same seam ahead of the
   // existing-note read (write-side trust): the review boundary is ENTRY,
   // so an admitted note is never re-staged, but a caller the document
@@ -1117,7 +1134,14 @@ function projectAppendNote(
       `operation ${index}: append_note requires non-empty 'content'`,
     );
   }
-  const target = reserveNoteTarget(vault, op.path, index, noteTargets, opts.platformDirsEnv);
+  const target = reserveNoteTarget(
+    vault,
+    op.path,
+    index,
+    noteTargets,
+    opts.platformDirsEnv,
+    opts.configPath,
+  );
   // The same deny-only consult the update runs (write-side trust): an
   // append mutates an admitted note, so the document's deny refuses it,
   // while an ask and an allow leave the append exactly as it was.

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The automatic worker never runs the manual transition import. A worker
  * of vault B passes its checks on the legacy layout; a migration of vault
@@ -58,9 +59,9 @@ describe("the automatic worker stays out of the manual transition import", () =>
   test("the migrator refuses the transition for an automatic call", () => {
     expect(migrateStore(bench.vault, FAST).ok).toBe(true);
     const before = bench.records().length;
-    expect(() => migrateStore(b.vault, { ...FAST, automatic: true })).toThrow(
-      MigrationSwitchedError,
-    );
+    expect(() =>
+      migrateStore(b.vault, { ...FAST, automatic: true, configPath: defaultConfigPath() }),
+    ).toThrow(MigrationSwitchedError);
     expect(bench.records().length).toBe(before);
     expect(vaultBindingStatus(b.vault).state).not.toBe("match");
   });
@@ -79,6 +80,7 @@ describe("the automatic worker stays out of the manual transition import", () =>
           switchedAt = bench.records().length;
         },
       },
+      configPath: defaultConfigPath(),
     });
     expect(switchedAt).toBeGreaterThan(0);
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);

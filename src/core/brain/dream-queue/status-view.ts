@@ -52,6 +52,7 @@ export function queueStatus(
     readonly protectToOwner: OwnerProtection;
     readonly platformDirsEnv: PlatformDirsEnv;
   },
+  configPath: string,
 ): DreamQueueStatus {
   const status = readQueueStatus(vault, options);
   if (!status.available) return status;
@@ -63,7 +64,7 @@ export function queueStatus(
   return {
     ...status,
     executor: Object.fromEntries(
-      Object.keys(status.executor).map((op) => [op, executorFor(op, opts)]),
+      Object.keys(status.executor).map((op) => [op, executorFor(op, opts, configPath)]),
     ),
   };
 }
@@ -163,16 +164,22 @@ type WaitingOptions = {
 };
 
 /** The reason of one waiting item under this machine's settings, resolved once. */
-function waitingReasons(options: WaitingOptions): (item: DreamQueueListing) => DreamWaitingReason {
+function waitingReasons(
+  options: WaitingOptions,
+  configPath: string,
+): (item: DreamQueueListing) => DreamWaitingReason {
   const now = options.now ?? Date.now();
   const env = options.env ?? process.env;
-  const cfg = resolveDecisionModelConfig({
-    env,
-    config: discoverConfig(options.configPath).data,
-    vault: resolveVault(options.configPath),
-    protectToOwner: options.protectToOwner,
-    platformDirsEnv: options.platformDirsEnv,
-  });
+  const cfg = resolveDecisionModelConfig(
+    {
+      env,
+      config: discoverConfig(options.configPath).data,
+      vault: resolveVault(options.configPath),
+      protectToOwner: options.protectToOwner,
+      platformDirsEnv: options.platformDirsEnv,
+    },
+    configPath,
+  );
   const agent = agentReach(options.configPath, env);
   return (item) => waitingReason(item, cfg, now, agent);
 }
@@ -197,6 +204,7 @@ const ANSWERABLE_REASONS: ReadonlySet<DreamWaitingReason> = new Set([
 export function readyByAnswerability(
   status: DreamQueueStatus,
   options: WaitingOptions,
+  configPath: string,
 ): {
   readonly answerable: Readonly<Record<string, number>>;
   readonly unanswerable: Readonly<Record<string, number>>;
@@ -204,7 +212,7 @@ export function readyByAnswerability(
   const answerable: Record<string, number> = {};
   const unanswerable: Record<string, number> = {};
   if (!status.available) return { answerable, unanswerable };
-  const reasonOf = waitingReasons(options);
+  const reasonOf = waitingReasons(options, configPath);
   for (const item of status.items) {
     if (!item.ready) continue;
     const into = ANSWERABLE_REASONS.has(reasonOf(item)) ? answerable : unanswerable;
@@ -220,9 +228,10 @@ export function readyByAnswerability(
 export function waitingByOperation(
   status: DreamQueueStatus,
   options: WaitingOptions,
+  configPath: string,
 ): DreamWaitingGroup[] {
   if (!status.available) return [];
-  const reasonOf = waitingReasons(options);
+  const reasonOf = waitingReasons(options, configPath);
   const groups = new Map<
     string,
     { count: number; oldest: number; reasons: Partial<Record<DreamWaitingReason, number>> }
@@ -424,18 +433,22 @@ export function executorFor(
     readonly configPath?: string;
     readonly env?: Readonly<Record<string, string | undefined>>;
   },
+  configPath: string,
 ): boolean {
   const env = options.env ?? process.env;
   const ask = dreamWorkAsk(operation);
   const use = ask?.use;
   if (use !== undefined) {
-    const cfg = resolveDecisionModelConfig({
-      env,
-      config: discoverConfig(options.configPath).data,
-      vault: resolveVault(options.configPath),
-      protectToOwner: options.protectToOwner,
-      platformDirsEnv: options.platformDirsEnv,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        env,
+        config: discoverConfig(options.configPath).data,
+        vault: resolveVault(options.configPath),
+        protectToOwner: options.protectToOwner,
+        platformDirsEnv: options.platformDirsEnv,
+      },
+      configPath,
+    );
     if (cfg.status === "active" && decisionModelModeFor(cfg, use) !== "off") return true;
   } else if (!isTextOperation(operation) && ask === null) {
     return false;

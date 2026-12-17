@@ -92,7 +92,7 @@ export interface ApplyUpgradeOptions {
   readonly plan?: UpgradePlan;
   readonly agent?: string;
   /** The machine config the store-only decision reads (default: the configured one). */
-  readonly configPath?: string;
+  readonly configPath: string;
   readonly now?: Date;
 }
 
@@ -215,7 +215,7 @@ export function upgradeBlockedByStore(vault: string, configPath?: string): boole
   return storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) }).storeOnly;
 }
 
-export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions = {}): UpgradeApplyResult {
+export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeApplyResult {
   if (upgradeBlockedByStore(vault, opts.configPath)) throw new BrainUpgradeStoreOnlyError();
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -268,7 +268,10 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions = {}): Upg
   // held 911 of them. The gate also mints a collision-safe run id under
   // the same `upgrade-` prefix, so two applies in one second no longer
   // refuse each other.
-  const snap = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.upgrade, { now });
+  const snap = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.upgrade, {
+    now,
+    configPath: opts.configPath,
+  });
   const runId = snap.runId;
 
   const updated: string[] = [];
@@ -349,7 +352,7 @@ function planBrainYaml(vault: string): UpgradeFilePlan {
   // is surfaced as `error` so the operator fixes it manually before
   // `--apply` runs — a half-merged YAML is worse than a refusal.
   try {
-    loadBrainConfig(vault);
+    loadBrainConfig(vault, defaultConfigPath());
   } catch (err) {
     if (err instanceof BrainConfigError) {
       return makeError(rel, err.message);

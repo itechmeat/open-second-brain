@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dual-written records whose text carries a `<private>` region, or the
  * placeholder a stripped region leaves, go to `private` only: a Brain log
@@ -108,7 +109,7 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): void
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

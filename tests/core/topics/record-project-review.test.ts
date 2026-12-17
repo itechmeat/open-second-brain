@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * One rule owns a record's project from the writer to every reader: the
  * scoped-rules key of the linked directory's name (`scopedRuleKey`), which
@@ -191,6 +192,7 @@ test("below local reach the topic counts of status leave the private records out
     buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     ) as { topics: Topics }
   ).topics;
   const remote = withPrivateWithheld(
@@ -199,6 +201,7 @@ test("below local reach the topic counts of status leave the private records out
       buildStoreStatusBlock(
         { vault: a.vault, configPath: null },
         { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
       ) as { topics: Topics },
   ).topics;
   expect(local.unassigned - remote.unassigned).toBe(3);

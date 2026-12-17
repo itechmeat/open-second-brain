@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -129,6 +130,7 @@ describe("applySchemaMutations", () => {
       host: SCHEMA_MUTATION_HOST,
       actor: "tester",
       now: new Date("2026-05-30T12:00:00.000Z"),
+      configPath: defaultConfigPath(),
     });
 
     expect(result.applied).toBe(13);
@@ -150,7 +152,7 @@ describe("applySchemaMutations", () => {
       applySchemaMutations(
         vault,
         [{ op: "add_type", category: "preference_types", token: "123bad" }],
-        { host: SCHEMA_MUTATION_HOST, actor: "tester" },
+        { host: SCHEMA_MUTATION_HOST, actor: "tester", configPath: defaultConfigPath() },
       ),
     ).rejects.toThrow("schema.preference_types");
 
@@ -169,7 +171,7 @@ describe("applySchemaMutations", () => {
             new_token: "renamed",
           },
         ],
-        { host: SCHEMA_MUTATION_HOST, actor: "tester" },
+        { host: SCHEMA_MUTATION_HOST, actor: "tester", configPath: defaultConfigPath() },
       ),
     ).rejects.toThrow("schema.preference_types: missing is not declared");
   });
@@ -185,7 +187,7 @@ describe("applySchemaMutations", () => {
             expert: "schema-author\nother",
           },
         ],
-        { host: SCHEMA_MUTATION_HOST, actor: "tester" },
+        { host: SCHEMA_MUTATION_HOST, actor: "tester", configPath: defaultConfigPath() },
       ),
     ).rejects.toThrow("expert must be a single line");
   });
@@ -199,6 +201,7 @@ describe("applySchemaMutations", () => {
         actor: "tester",
         now: new Date("2026-05-30T12:00:00.000Z"),
         reason: "api_key=secret-value",
+        configPath: defaultConfigPath(),
       },
     );
 
@@ -212,7 +215,12 @@ describe("applySchemaMutations", () => {
     const result = await applySchemaMutations(
       vault,
       [{ op: "add_type", category: "preference_types", token: DECISION }],
-      { host: SCHEMA_MUTATION_HOST, actor: "tester", now: new Date("2026-05-30T12:00:00.000Z") },
+      {
+        host: SCHEMA_MUTATION_HOST,
+        actor: "tester",
+        now: new Date("2026-05-30T12:00:00.000Z"),
+        configPath: defaultConfigPath(),
+      },
     );
 
     // The record said which mutations were requested and nothing about the
@@ -232,7 +240,7 @@ describe("applySchemaMutations", () => {
     const result = await applySchemaMutations(
       vault,
       [{ op: "add_type", category: "preference_types", token: DECISION }],
-      { host: SCHEMA_MUTATION_HOST, actor: "tester" },
+      { host: SCHEMA_MUTATION_HOST, actor: "tester", configPath: defaultConfigPath() },
     );
 
     expect(
@@ -268,7 +276,7 @@ describe("previewSchemaMutations", () => {
     await applySchemaMutations(
       vault,
       [{ op: "set_expert_routing", token: RESEARCH, expert: "first-expert" }],
-      { host: SCHEMA_MUTATION_HOST, actor: "tester" },
+      { host: SCHEMA_MUTATION_HOST, actor: "tester", configPath: defaultConfigPath() },
     );
     const snapshot = snapshotConfig(vault);
 
@@ -370,6 +378,7 @@ describe("previewSchemaMutations", () => {
         await applySchemaMutations(vault, rejected.mutations, {
           host: SCHEMA_MUTATION_HOST,
           actor: "tester",
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         applyMessage = (err as Error).message;

@@ -259,10 +259,11 @@ function safeCacheKey(rootId: string): string {
  */
 export function anticipatoryCachePath(
   vault: string,
+  configPath: string,
   rootSessionId: string,
   agentScope?: string | null,
 ): string {
-  const scope = resolveOwnerScopeDelivery(vault, agentScope ?? undefined).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(vault, agentScope ?? undefined, configPath).enforcedScope;
   const key = safeCacheKey(scope === null ? rootSessionId : `${rootSessionId}\u0000${scope}`);
   return machineStatePath(vault, BRAIN_ANTICIPATORY_REL, `${key}.json`);
 }
@@ -317,6 +318,8 @@ interface BuildBundleInput {
   readonly now: Date;
   /** Candidate filter handed to the pack (absolute paths); absent keeps every candidate. */
   readonly visible?: (absPath: string) => boolean;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
 }
 
 interface BuiltBundle {
@@ -325,18 +328,22 @@ interface BuiltBundle {
 }
 
 function buildBundle(vault: string, input: BuildBundleInput): BuiltBundle {
-  const pack = packContext(vault, {
-    protectToOwner: input.protectToOwner,
-    platformDirsEnv: input.platformDirsEnv,
-    maxTokens: input.maxTokens,
-    ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
-    ...(input.visible !== undefined ? { visible: input.visible } : {}),
-    stamp: {
-      now: input.now,
+  const pack = packContext(
+    vault,
+    {
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
+      maxTokens: input.maxTokens,
+      ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
+      ...(input.visible !== undefined ? { visible: input.visible } : {}),
+      stamp: {
+        now: input.now,
+        protectToOwner: input.protectToOwner,
+        platformDirsEnv: input.platformDirsEnv,
+      },
     },
-  });
+    input.configPath,
+  );
   const signal = input.signalText?.trim() ?? "";
   const hits =
     signal.length > 0
@@ -403,10 +410,10 @@ interface DerivedWindowBudget {
   readonly disclosed: number | undefined;
 }
 
-function deriveWindowBudget(vault: string): DerivedWindowBudget | undefined {
+function deriveWindowBudget(vault: string, configPath: string): DerivedWindowBudget | undefined {
   let operatorWindow: number | undefined;
   try {
-    operatorWindow = loadBrainConfig(vault).context?.window_tokens;
+    operatorWindow = loadBrainConfig(vault, configPath).context?.window_tokens;
   } catch {
     operatorWindow = undefined;
   }
@@ -449,13 +456,14 @@ function deriveWindowBudget(vault: string): DerivedWindowBudget | undefined {
 export function refreshAnticipatoryCache(
   vault: string,
   input: RefreshAnticipatoryCacheInput,
+  configPath: string,
 ): RefreshAnticipatoryCacheResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const rootId = resolveRootId(vault, input.sessionId);
-  const path = anticipatoryCachePath(vault, rootId, input.agentScope);
+  const path = anticipatoryCachePath(vault, configPath, rootId, input.agentScope);
   const ttlMs = (input.ttlSeconds ?? DEFAULT_ANTICIPATORY_TTL_SECONDS) * 1_000;
-  const derived = input.maxTokens === undefined ? deriveWindowBudget(vault) : undefined;
+  const derived = input.maxTokens === undefined ? deriveWindowBudget(vault, configPath) : undefined;
   const maxTokens = input.maxTokens ?? derived?.budget ?? DEFAULT_ANTICIPATORY_MAX_TOKENS;
   const disclosure =
     derived?.disclosed !== undefined ? { derivedMaxTokens: derived.disclosed } : {};
@@ -494,6 +502,7 @@ export function refreshAnticipatoryCache(
       }
     }
     const bundle = buildBundle(vault, {
+      configPath: configPath,
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
@@ -569,11 +578,12 @@ export function refreshAnticipatoryCache(
 export function readAnticipatoryContext(
   vault: string,
   input: ReadAnticipatoryContextInput,
+  configPath: string,
 ): ReadAnticipatoryContextResult {
   const rootId = resolveRootId(vault, input.sessionId);
-  const path = anticipatoryCachePath(vault, rootId, input.agentScope);
+  const path = anticipatoryCachePath(vault, configPath, rootId, input.agentScope);
   const ttlMs = (input.ttlSeconds ?? DEFAULT_ANTICIPATORY_TTL_SECONDS) * 1_000;
-  const derived = input.maxTokens === undefined ? deriveWindowBudget(vault) : undefined;
+  const derived = input.maxTokens === undefined ? deriveWindowBudget(vault, configPath) : undefined;
   const requestedTokens = input.maxTokens ?? derived?.budget ?? DEFAULT_ANTICIPATORY_MAX_TOKENS;
   const disclosure =
     derived?.disclosed !== undefined ? { derived_max_tokens: derived.disclosed } : {};
@@ -606,6 +616,7 @@ export function readAnticipatoryContext(
         root_session_id: rootId,
         cache_refusal: refusal,
         context: buildBundle(vault, {
+          configPath: configPath,
           protectToOwner: input.protectToOwner,
           platformDirsEnv: input.platformDirsEnv,
           sessionId: input.sessionId,
@@ -621,6 +632,7 @@ export function readAnticipatoryContext(
       cache_state: "stale" as const,
       root_session_id: rootId,
       context: buildBundle(vault, {
+        configPath: configPath,
         protectToOwner: input.protectToOwner,
         platformDirsEnv: input.platformDirsEnv,
         sessionId: input.sessionId,
@@ -636,6 +648,7 @@ export function readAnticipatoryContext(
     cache_state: "miss" as const,
     root_session_id: rootId,
     context: buildBundle(vault, {
+      configPath: configPath,
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,
@@ -669,14 +682,16 @@ export interface BuildReaderAnticipatoryContextInput extends ReadAnticipatoryCon
 export function buildReaderAnticipatoryContext(
   vault: string,
   input: BuildReaderAnticipatoryContextInput,
+  configPath: string,
 ): ReadAnticipatoryContextResult {
   const rootId = resolveRootId(vault, input.sessionId);
   const signal = input.signalText?.trim();
-  const derived = input.maxTokens === undefined ? deriveWindowBudget(vault) : undefined;
+  const derived = input.maxTokens === undefined ? deriveWindowBudget(vault, configPath) : undefined;
   return Object.freeze({
     cache_state: "miss" as const,
     root_session_id: rootId,
     context: buildBundle(vault, {
+      configPath: configPath,
       protectToOwner: input.protectToOwner,
       platformDirsEnv: input.platformDirsEnv,
       sessionId: input.sessionId,

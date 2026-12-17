@@ -167,6 +167,7 @@ export function assignNoteLabel(
   vault: string,
   relPath: string,
   opts: AssignNoteLabelOptions,
+  configPath: string,
 ): NoteLabelResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -182,7 +183,7 @@ export function assignNoteLabel(
   // binding's own authority (`Brain/_brain.yaml`) and the operator's
   // declared write binding. Without this, a caller-named label write
   // rewrote frontmatter anywhere in the vault regardless of the binding.
-  governCallerNamedWritePath(vault, relPath, LABEL_ASSIGN_SURFACE);
+  governCallerNamedWritePath(vault, relPath, LABEL_ASSIGN_SURFACE, configPath);
   const assignment = validateLabelAssignment(opts.pack, opts.dimension, opts.value);
   const path = resolveNotePath(
     vault,
@@ -229,13 +230,14 @@ export function removeNoteLabel(
   vault: string,
   relPath: string,
   opts: RemoveNoteLabelOptions,
+  configPath: string,
 ): RemoveNoteLabelResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // Removal rewrites the same frontmatter with the same overwrite, so it
   // is the same write and takes the same refusals.
   assertStandingRulesNotTargeted(vault, relPath, LABEL_REMOVE_SURFACE);
-  governCallerNamedWritePath(vault, relPath, LABEL_REMOVE_SURFACE);
+  governCallerNamedWritePath(vault, relPath, LABEL_REMOVE_SURFACE, configPath);
   const dimension = normalizeSchemaToken(opts.dimension);
   const path = resolveNotePath(
     vault,

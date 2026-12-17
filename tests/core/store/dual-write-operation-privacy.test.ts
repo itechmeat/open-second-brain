@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * One privacy verdict per write operation: every brain store record one
  * writer operation produces (the main record, the split preference
@@ -143,7 +144,7 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): void
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -280,7 +281,7 @@ const CASES: Record<string, Case> = {
           idempotency_key: nextKey(),
           ...(trigger === "target" ? { visibility: ["private"] } : {}),
         },
-        { platformDirsEnv: processDirsEnv(), authority: "human" },
+        { platformDirsEnv: processDirsEnv(), authority: "human", configPath: defaultConfigPath() },
       );
     },
   },
@@ -303,7 +304,7 @@ const CASES: Record<string, Case> = {
           owner: identity(trigger),
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
     },
   },
@@ -325,7 +326,7 @@ const CASES: Record<string, Case> = {
           confidence: "high",
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
     },
   },
@@ -399,7 +400,11 @@ const CASES: Record<string, Case> = {
             input: { text: TEXT[trigger], agent: identity(trigger) },
           },
         ],
-        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
+        {
+          platformDirsEnv: processDirsEnv(),
+          requestId: nextKey(),
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -421,7 +426,11 @@ const CASES: Record<string, Case> = {
             content: "plain body",
           },
         ],
-        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
+        {
+          platformDirsEnv: processDirsEnv(),
+          requestId: nextKey(),
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -447,7 +456,7 @@ const CASES: Record<string, Case> = {
           idempotency_key: nextKey(),
           ...(trigger === "target" ? { visibility: ["private"] } : {}),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
     },
   },
@@ -470,7 +479,11 @@ const CASES: Record<string, Case> = {
             content: "plain body",
           },
         ],
-        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
+        {
+          platformDirsEnv: processDirsEnv(),
+          requestId: nextKey(),
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -488,6 +501,7 @@ const CASES: Record<string, Case> = {
           ...(trigger === "target" ? { visibility: ["private"] } : {}),
         },
         content: "plain body",
+        configPath: defaultConfigPath(),
       });
     },
   },
@@ -500,7 +514,10 @@ const CASES: Record<string, Case> = {
         ...(trigger === "target" ? { visibility: ["private"] } : {}),
       }),
     run: () => {
-      setPinned(vault, "pref-rule", true, { agent: identity("open") });
+      setPinned(vault, "pref-rule", true, {
+        agent: identity("open"),
+        configPath: defaultConfigPath(),
+      });
     },
   },
 };
@@ -581,6 +598,7 @@ describe("a malformed batch is refused by index before any privacy judge", () =>
             applyWriteBatch(vault, operations as never, {
               platformDirsEnv: processDirsEnv(),
               requestId: nextKey(),
+              configPath: defaultConfigPath(),
             });
           } catch (err) {
             thrown = err;
@@ -677,7 +695,11 @@ const FIELD_CASES: Record<string, FieldCase> = {
       owner: "@claude-devbox-agent",
       idempotency_key: nextKey(),
     }),
-    run: (input) => writePreference(vault, input as never, { platformDirsEnv: processDirsEnv() }),
+    run: (input) =>
+      writePreference(vault, input as never, {
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
     opaque: new Set(["slug", "created_at", "unconfirmed_until", "confirmed_at", "idempotency_key"]),
     refuses: new Set(["slug", "status", "scope"]),
   },
@@ -712,7 +734,10 @@ const FIELD_CASES: Record<string, FieldCase> = {
     seed: () => seedPreference("rule"),
     input: () => ({ prefId: "pref-rule", agent: "@claude-devbox-agent" }),
     run: (input) =>
-      setPinned(vault, input["prefId"] as string, true, { agent: input["agent"] as string }),
+      setPinned(vault, input["prefId"] as string, true, {
+        agent: input["agent"] as string,
+        configPath: defaultConfigPath(),
+      }),
     opaque: new Set(),
     refuses: new Set(["prefId"]),
   },
@@ -752,6 +777,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
       applyWriteBatch(vault, input["operations"] as never, {
         platformDirsEnv: processDirsEnv(),
         requestId: input["requestId"] as string,
+        configPath: defaultConfigPath(),
       }),
     opaque: new Set(["requestId", "kind", "idempotency_key"]),
     refuses: new Set(["kind", "pref_id", "result", "path"]),
@@ -825,6 +851,7 @@ describe("the host environment is a local setting, never judged as content", () 
         path: "Notes/owned.md",
         frontmatter: { owner: "agent-cross-owner" },
         content: "plain body",
+        configPath: defaultConfigPath(),
       }),
     );
     expect(added.length).toBeGreaterThan(0);
@@ -837,7 +864,11 @@ describe("the host environment is a local setting, never judged as content", () 
       applyWriteBatch(
         vault,
         [{ kind: "append_log_line", input: { text: TEXT.open, agent: identity("open") } }],
-        { platformDirsEnv: processDirsEnv(), requestId: nextKey() },
+        {
+          platformDirsEnv: processDirsEnv(),
+          requestId: nextKey(),
+          configPath: defaultConfigPath(),
+        },
       ),
     );
     expect(added.length).toBeGreaterThan(0);

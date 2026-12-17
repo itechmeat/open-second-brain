@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for the read-only `findMergeCandidates` detector that feeds
  * the `## Merge suggestions` digest section and the `o2b brain merge`
@@ -63,7 +64,7 @@ function makePref(opts: MakePrefOpts): void {
       confidence_value: 0.8,
       ...(opts.scope ? { scope: opts.scope } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 

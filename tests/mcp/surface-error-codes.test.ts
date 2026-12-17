@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Per-surface error codes at the MCP boundary.
  *
@@ -194,7 +195,7 @@ describe("workspace refusals", () => {
         confidence_value: 0.8,
         owner: OWNER_A,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     const { created } = createTriggers(vault, [candidate("pref-owned-by-a")], { now: TRIGGER_NOW });
     const hiddenId = created[0]!.id;

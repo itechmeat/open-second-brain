@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Per-type attribute fields (t_f5633190): the schema pack's
  * `attributes` field declares, per page type, a small set of fields
@@ -112,12 +113,22 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
   });
 
   test("assignment reads the note's type, persists sorted field=value entries", () => {
-    assignNoteAttribute(vault, "notes/paper.md", { field: "year", value: "2026", pack: PACK });
-    const result = assignNoteAttribute(vault, "notes/paper.md", {
-      field: "status",
-      value: "queued",
-      pack: PACK,
-    });
+    assignNoteAttribute(
+      vault,
+      "notes/paper.md",
+      { field: "year", value: "2026", pack: PACK },
+      defaultConfigPath(),
+    );
+    const result = assignNoteAttribute(
+      vault,
+      "notes/paper.md",
+      {
+        field: "status",
+        value: "queued",
+        pack: PACK,
+      },
+      defaultConfigPath(),
+    );
     expect(result.attributes).toEqual(["status=queued", "year=2026"]);
     const [fm, body] = parseFrontmatter(join(vault, "notes", "paper.md"));
     expect(fm["attributes"]).toEqual(["status=queued", "year=2026"]);
@@ -126,38 +137,73 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
   });
 
   test("reassigning a field replaces its value", () => {
-    assignNoteAttribute(vault, "notes/paper.md", { field: "status", value: "queued", pack: PACK });
-    const result = assignNoteAttribute(vault, "notes/paper.md", {
-      field: "status",
-      value: "finished",
-      pack: PACK,
-    });
+    assignNoteAttribute(
+      vault,
+      "notes/paper.md",
+      { field: "status", value: "queued", pack: PACK },
+      defaultConfigPath(),
+    );
+    const result = assignNoteAttribute(
+      vault,
+      "notes/paper.md",
+      {
+        field: "status",
+        value: "finished",
+        pack: PACK,
+      },
+      defaultConfigPath(),
+    );
     expect(result.attributes).toEqual(["status=finished"]);
   });
 
   test("a note without a type cannot take attributes", () => {
     expect(() =>
-      assignNoteAttribute(vault, "notes/untyped.md", {
-        field: "status",
-        value: "queued",
-        pack: PACK,
-      }),
+      assignNoteAttribute(
+        vault,
+        "notes/untyped.md",
+        {
+          field: "status",
+          value: "queued",
+          pack: PACK,
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/declares no type/);
   });
 
   test("removal drops one field and reports presence", () => {
-    assignNoteAttribute(vault, "notes/paper.md", { field: "status", value: "queued", pack: PACK });
-    const removed = removeNoteAttribute(vault, "notes/paper.md", { field: "status" });
+    assignNoteAttribute(
+      vault,
+      "notes/paper.md",
+      { field: "status", value: "queued", pack: PACK },
+      defaultConfigPath(),
+    );
+    const removed = removeNoteAttribute(
+      vault,
+      "notes/paper.md",
+      { field: "status" },
+      defaultConfigPath(),
+    );
     expect(removed.removed).toBe(true);
     expect(removed.attributes).toEqual([]);
     const [fm] = parseFrontmatter(join(vault, "notes", "paper.md"));
     expect(fm["attributes"]).toBeUndefined();
-    const again = removeNoteAttribute(vault, "notes/paper.md", { field: "status" });
+    const again = removeNoteAttribute(
+      vault,
+      "notes/paper.md",
+      { field: "status" },
+      defaultConfigPath(),
+    );
     expect(again.removed).toBe(false);
   });
 
   test("readAttributes parses field=value entries", () => {
-    assignNoteAttribute(vault, "notes/paper.md", { field: "year", value: "2026", pack: PACK });
+    assignNoteAttribute(
+      vault,
+      "notes/paper.md",
+      { field: "year", value: "2026", pack: PACK },
+      defaultConfigPath(),
+    );
     const [fm] = parseFrontmatter(join(vault, "notes", "paper.md"));
     expect(readAttributes(fm)).toEqual({ year: "2026" });
   });
@@ -169,11 +215,16 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     const configPath = join(vault, "Brain", "_brain.yaml");
     writeFileSync(configPath, "schema_version: 1\n", "utf8");
     expect(() =>
-      assignNoteAttribute(vault, "Brain/_brain.yaml", { field: "status", value: "x", pack: PACK }),
+      assignNoteAttribute(
+        vault,
+        "Brain/_brain.yaml",
+        { field: "status", value: "x", pack: PACK },
+        defaultConfigPath(),
+      ),
     ).toThrow(/config/);
-    expect(() => removeNoteAttribute(vault, "Brain/_brain.yaml", { field: "status" })).toThrow(
-      /config/,
-    );
+    expect(() =>
+      removeNoteAttribute(vault, "Brain/_brain.yaml", { field: "status" }, defaultConfigPath()),
+    ).toThrow(/config/);
     expect(readFileSync(configPath, "utf8")).toBe("schema_version: 1\n");
   });
 
@@ -182,11 +233,16 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     const rulesPath = join(vault, "Brain", "standing-rules.md");
     writeFileSync(rulesPath, "# Rules\n\nhands off\n", "utf8");
     expect(() =>
-      assignNoteAttribute(vault, "Brain/standing-rules.md", {
-        field: "status",
-        value: "x",
-        pack: PACK,
-      }),
+      assignNoteAttribute(
+        vault,
+        "Brain/standing-rules.md",
+        {
+          field: "status",
+          value: "x",
+          pack: PACK,
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/standing-rules/);
     expect(readFileSync(rulesPath, "utf8")).toContain("hands off");
   });
@@ -196,19 +252,29 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     const idPath = join(vault, "Brain", "vault-id.json");
     writeFileSync(idPath, '{"id":"v"}\n', "utf8");
     expect(() =>
-      assignNoteAttribute(vault, "Brain/vault-id.json", {
-        field: "status",
-        value: "x",
-        pack: PACK,
-      }),
+      assignNoteAttribute(
+        vault,
+        "Brain/vault-id.json",
+        {
+          field: "status",
+          value: "x",
+          pack: PACK,
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(/Brain machinery|not a Markdown note/);
-    expect(() => removeNoteAttribute(vault, "BRAIN/vault-id.json", { field: "status" })).toThrow(
-      /Brain machinery|not a Markdown note/,
-    );
+    expect(() =>
+      removeNoteAttribute(vault, "BRAIN/vault-id.json", { field: "status" }, defaultConfigPath()),
+    ).toThrow(/Brain machinery|not a Markdown note/);
     expect(readFileSync(idPath, "utf8")).toBe('{"id":"v"}\n');
     writeFileSync(join(vault, "_vault-map.yaml"), "roles: {}\n", "utf8");
     expect(() =>
-      assignNoteAttribute(vault, "_vault-map.yaml", { field: "status", value: "x", pack: PACK }),
+      assignNoteAttribute(
+        vault,
+        "_vault-map.yaml",
+        { field: "status", value: "x", pack: PACK },
+        defaultConfigPath(),
+      ),
     ).toThrow(/not a Markdown note/);
     expect(readFileSync(join(vault, "_vault-map.yaml"), "utf8")).toBe("roles: {}\n");
   });
@@ -237,14 +303,19 @@ describe("schema explain surface", () => {
   });
 
   test("explainSchemaToken renders declared attribute descriptors", () => {
-    const explanation = explainSchemaToken(vault, "paper", SCHEMA_REPORT_READS);
+    const explanation = explainSchemaToken(
+      vault,
+      "paper",
+      SCHEMA_REPORT_READS,
+      defaultConfigPath(),
+    );
     expect(explanation.attributes).toEqual({
       status: "reading status, e.g. queued or finished",
     });
   });
 
   test("a token without attributes explains with an empty descriptor map", () => {
-    const explanation = explainSchemaToken(vault, "note", SCHEMA_REPORT_READS);
+    const explanation = explainSchemaToken(vault, "note", SCHEMA_REPORT_READS, defaultConfigPath());
     expect(explanation.attributes).toEqual({});
   });
 });

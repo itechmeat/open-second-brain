@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A machine in the owner's 2.0.0 state for the relocation tests: switched
  * to the store, its store at the 2.0.0 default root outside the vault
@@ -28,7 +29,11 @@ export function machineOnOldDefault(): OldDefaultMachine {
   const a = fleet.machine("dev-a");
   a.use();
   initStore({ root: a.externalStore });
-  const outcome = migrateStore(a.vault, { resume: true, settleMs: 0 });
+  const outcome = migrateStore(a.vault, {
+    resume: true,
+    settleMs: 0,
+    configPath: defaultConfigPath(),
+  });
   if (outcome.mode !== "migration") {
     fleet.cleanup();
     throw new Error(`the fixture's migration did not run: ${outcome.mode}`);

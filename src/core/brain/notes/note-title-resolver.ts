@@ -67,6 +67,7 @@ export function resolveNoteTarget(
   vault: string,
   rawTarget: string,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): string {
   const raw = rawTarget ?? "";
   const body = extractTargetBody(raw);
@@ -82,7 +83,7 @@ export function resolveNoteTarget(
   if (title.length === 0) {
     throw new NoteTitleResolutionError("empty_target", "note target must not be empty");
   }
-  return resolveByTitle(vault, title, platformDirsEnv);
+  return resolveByTitle(vault, title, platformDirsEnv, configPath);
 }
 
 /**
@@ -121,8 +122,13 @@ function resolveByPath(vault: string, body: string): string {
   return relPath;
 }
 
-function resolveByTitle(vault: string, title: string, platformDirsEnv: PlatformDirsEnv): string {
-  const candidates = collectNoteBasenames(vault, platformDirsEnv)
+function resolveByTitle(
+  vault: string,
+  title: string,
+  platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
+): string {
+  const candidates = collectNoteBasenames(vault, platformDirsEnv, configPath)
     .filter((entry) => entry.title === title)
     .map((entry) => entry.relPath)
     .toSorted((a, b) => a.localeCompare(b));
@@ -160,11 +166,12 @@ interface NoteBasenameEntry {
 function collectNoteBasenames(
   vault: string,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): ReadonlyArray<NoteBasenameEntry> {
-  const roots = resolveNoteRoots(vault, platformDirsEnv);
+  const roots = resolveNoteRoots(vault, configPath, platformDirsEnv);
   if (roots.length === 0) return [];
 
-  const rules = buildNoteWalkRules(vault);
+  const rules = buildNoteWalkRules(vault, configPath);
 
   const out: NoteBasenameEntry[] = [];
   for (const { relPath } of walkMarkdownFiles(vault, roots, rules)) {

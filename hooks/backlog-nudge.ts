@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * SessionStart hook: opt-in undistilled backlog nudge (session-mining-economy,
  * t_0358af42).
@@ -78,6 +79,7 @@ async function main(): Promise<void> {
       count = buildMiningCensus(vault, {
         platformDirsEnv: processDirsEnv(),
         safeguard: ceilingSafeguard(ceilingMs),
+        configPath: defaultConfigPath(),
       }).undistilled;
     } catch (err) {
       // Never block, never guess: a census that cannot verify its ledgers

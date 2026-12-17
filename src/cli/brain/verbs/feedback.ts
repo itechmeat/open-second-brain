@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
@@ -85,7 +86,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   // only when the call passes no explicit --scope. Compute one effective
   // scope so the signal, its mirror, and any force-confirmed preference
   // all land on the same scope.
-  const defaultScope = loadFeedbackDefaultScopeSafe(vault);
+  const defaultScope = loadFeedbackDefaultScopeSafe(vault, defaultConfigPath());
   const effectiveScope = resolveEffectiveScope(flags["scope"] as string | undefined, defaultScope);
   const writeOpts = {
     platformDirsEnv: processDirsEnv(),

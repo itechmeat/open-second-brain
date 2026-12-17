@@ -176,19 +176,22 @@ export function extractPrefilterActive(
  */
 export function resolveExtractPrefilterConfig(
   vault: string,
-  configPath: string | undefined,
+  configPath: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
   env: Readonly<Record<string, string | undefined>>,
 ): ResolvedDecisionModelConfig | null {
   try {
-    const cfg = resolveDecisionModelConfig({
-      env,
-      config: pluginConfigData(platformDirsEnv, configPath),
-      vault,
-      protectToOwner,
-      platformDirsEnv,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        env,
+        config: pluginConfigData(platformDirsEnv, configPath),
+        vault,
+        protectToOwner,
+        platformDirsEnv,
+      },
+      configPath,
+    );
     return extractPrefilterActive(cfg) ? cfg : null;
   } catch {
     return null;
@@ -323,8 +326,9 @@ export async function planExtractSignalsPrefiltered(
   vault: string,
   sessionId: string,
   opts: PrefilteredPlanOptions,
+  configPath: string,
 ): Promise<PrefilteredSignalExtractionPlan> {
-  const plan = await planPrefilteredEnvelope(vault, sessionId, opts);
+  const plan = await planPrefilteredEnvelope(vault, sessionId, opts, configPath);
   // A plan that hands out an envelope records what it surveyed, so the
   // commit that answers it without relaying the hash can still tell
   // whether the session changed in between (session-mining-surveys.ts).
@@ -347,16 +351,22 @@ async function planPrefilteredEnvelope(
   vault: string,
   sessionId: string,
   opts: PrefilteredPlanOptions,
+  configPath: string,
 ): Promise<PrefilteredSignalExtractionPlan> {
   const cfg = opts.decisionModel;
   const force = opts.force === true;
   if (!extractPrefilterActive(cfg)) {
     return miningTombstoneGate(
       vault,
-      planExtractSignals(vault, sessionId, {
-        now: opts.now,
-        platformDirsEnv: opts.platformDirsEnv,
-      }),
+      planExtractSignals(
+        vault,
+        sessionId,
+        {
+          now: opts.now,
+          platformDirsEnv: opts.platformDirsEnv,
+        },
+        configPath,
+      ),
       force,
     );
   }
@@ -366,19 +376,29 @@ async function planPrefilteredEnvelope(
   if (provider === null) {
     return miningTombstoneGate(
       vault,
-      planExtractSignals(vault, sessionId, {
-        now: opts.now,
-        platformDirsEnv: opts.platformDirsEnv,
-      }),
+      planExtractSignals(
+        vault,
+        sessionId,
+        {
+          now: opts.now,
+          platformDirsEnv: opts.platformDirsEnv,
+        },
+        configPath,
+      ),
       force,
     );
   }
 
-  const planned = planExtractSignals(vault, sessionId, {
-    now: opts.now,
-    platformDirsEnv: opts.platformDirsEnv,
-    sourceTurnHint: true,
-  });
+  const planned = planExtractSignals(
+    vault,
+    sessionId,
+    {
+      now: opts.now,
+      platformDirsEnv: opts.platformDirsEnv,
+      sourceTurnHint: true,
+    },
+    configPath,
+  );
   const suppressed = miningTombstoneGate(vault, planned, force);
   if (suppressed.skipped !== undefined) return suppressed;
   // The gate passed the plan through unchanged, so `full` is the base
@@ -438,10 +458,15 @@ async function planPrefilteredEnvelope(
       },
     );
     if (run.status === "off")
-      return planExtractSignals(vault, sessionId, {
-        now: opts.now,
-        platformDirsEnv: opts.platformDirsEnv,
-      });
+      return planExtractSignals(
+        vault,
+        sessionId,
+        {
+          now: opts.now,
+          platformDirsEnv: opts.platformDirsEnv,
+        },
+        configPath,
+      );
     if (run.status === "empty") continue;
     mode = run.mode === "enforce" ? "enforce" : "shadow";
     if (run.status === "degraded") {

@@ -203,7 +203,7 @@ describe("a token minted for a placeholder name", () => {
         evidenced_by: [],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
     await start(TOOL_SCOPE.full);
     const told = namedAgent(await httpInstructions(tokenMaterial));

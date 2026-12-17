@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The `o2b://preferences/active` resource decides on the reader, not on
  * what the vault withholds.
@@ -83,7 +84,7 @@ function confirmed(vault: string, slug: string, principle: string): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -130,7 +131,7 @@ function staleFixture(withPrivate: boolean): Fixture {
       { deviceId: "" },
     );
   }
-  regenerateActive(vault, { now: GENERATED_AT });
+  regenerateActive(vault, { now: GENERATED_AT, configPath: defaultConfigPath() });
   confirmed(vault, "late", LATE_PRINCIPLE);
   return { base, vault };
 }

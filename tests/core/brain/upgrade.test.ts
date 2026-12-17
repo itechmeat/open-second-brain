@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `src/core/brain/upgrade.ts`.
  *
@@ -221,7 +222,7 @@ describe("planUpgrade", () => {
 describe("applyUpgrade", () => {
   test("nothing to do → no snapshot, no log row", () => {
     const before = listSnapshots(vault).snapshots.length;
-    const res = applyUpgrade(vault, { agent: "claude-vps-agent" });
+    const res = applyUpgrade(vault, { agent: "claude-vps-agent", configPath: defaultConfigPath() });
     expect(res.files_updated).toEqual([]);
     expect(res.run_id).toBe("");
     expect(listSnapshots(vault).snapshots.length).toBe(before);
@@ -229,7 +230,7 @@ describe("applyUpgrade", () => {
 
   test("pending update → snapshot, files rewritten, idempotent re-run", () => {
     atomicWriteFileSync(brainManualPath(vault), "stale operator copy\n");
-    const res = applyUpgrade(vault, { agent: "claude-vps-agent" });
+    const res = applyUpgrade(vault, { agent: "claude-vps-agent", configPath: defaultConfigPath() });
     expect(res.run_id.startsWith("upgrade-")).toBe(true);
     expect(res.files_updated).toContain("Brain/_BRAIN.md");
     // Snapshot exists with the upgrade prefix.
@@ -238,7 +239,10 @@ describe("applyUpgrade", () => {
     // The live file is now the canonical template body.
     expect(readFileSync(brainManualPath(vault), "utf8")).not.toBe("stale operator copy\n");
     // Idempotent re-run: plan is now empty.
-    const res2 = applyUpgrade(vault, { agent: "claude-vps-agent" });
+    const res2 = applyUpgrade(vault, {
+      agent: "claude-vps-agent",
+      configPath: defaultConfigPath(),
+    });
     expect(res2.files_updated).toEqual([]);
   });
 
@@ -247,6 +251,7 @@ describe("applyUpgrade", () => {
     const res = applyUpgrade(vault, {
       agent: "claude-vps-agent",
       now: new Date("2026-05-18T10:00:00Z"),
+      configPath: defaultConfigPath(),
     });
     const logPath = join(vault, "Brain", "log", "2026-05-18.md");
     expect(existsSync(logPath)).toBe(true);
@@ -264,14 +269,16 @@ describe("applyUpgrade", () => {
   test("malformed _brain.yaml refuses to apply (no snapshot taken)", () => {
     atomicWriteFileSync(brainConfigPath(vault), "not: a valid: brain yaml\n");
     const before = listSnapshots(vault).snapshots.length;
-    expect(() => applyUpgrade(vault, { agent: "claude" })).toThrow(/upgrade aborted/);
+    expect(() => applyUpgrade(vault, { agent: "claude", configPath: defaultConfigPath() })).toThrow(
+      /upgrade aborted/,
+    );
     expect(listSnapshots(vault).snapshots.length).toBe(before);
   });
 
   test("can rollback to upgrade-<ts> snapshot to undo the apply", () => {
     atomicWriteFileSync(brainManualPath(vault), "stale operator copy\n");
     const beforeBytes = readFileSync(brainManualPath(vault), "utf8");
-    const res = applyUpgrade(vault, { agent: "claude" });
+    const res = applyUpgrade(vault, { agent: "claude", configPath: defaultConfigPath() });
     expect(res.files_updated.length).toBeGreaterThan(0);
     // Smoke: snapshot is restorable. We don't run restoreSnapshot
     // directly here — that path has its own coverage; we just verify
@@ -364,7 +371,7 @@ describe("planUpgrade / applyUpgrade — preference principle repair", () => {
 
   test("apply rewrites the corrupted file once and is idempotent", () => {
     const path = writeCorruptedPref("broken");
-    const res = applyUpgrade(vault, { agent: "claude-dev-agent" });
+    const res = applyUpgrade(vault, { agent: "claude-dev-agent", configPath: defaultConfigPath() });
     expect(res.files_updated).toContain(`${PREF_DIR}/pref-broken.md`);
 
     const bytes = readFileSync(path, "utf8");
@@ -380,7 +387,10 @@ describe("planUpgrade / applyUpgrade — preference principle repair", () => {
     // Second pass: nothing pending.
     const plan2 = planUpgrade(vault);
     expect(plan2.files.filter((f) => f.path.startsWith(PREF_DIR))).toEqual([]);
-    const res2 = applyUpgrade(vault, { agent: "claude-dev-agent" });
+    const res2 = applyUpgrade(vault, {
+      agent: "claude-dev-agent",
+      configPath: defaultConfigPath(),
+    });
     expect(res2.files_updated).toEqual([]);
   });
 });

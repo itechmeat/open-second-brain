@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The vault adapter (design D14 item 8, task 2.10): `.base` files only for
  * what this machine may use, wikilink audits and note tools refuse with
@@ -71,7 +72,9 @@ describe("vault adapter activation", () => {
   });
 
   test("wikilink audits and note tools refuse with no vault", () => {
-    expect(() => auditMoc(null, "x")).toThrow(VaultAdapterRequiredError);
+    expect(() => auditMoc(null, "x", { configPath: defaultConfigPath() })).toThrow(
+      VaultAdapterRequiredError,
+    );
     expect(() => findUnlinkedMentions(null, "x")).toThrow(VaultAdapterRequiredError);
     expect(() => buildAliasIndex(null)).toThrow(VaultAdapterRequiredError);
     expect(() => buildConceptCluster(null, "x")).toThrow(VaultAdapterRequiredError);

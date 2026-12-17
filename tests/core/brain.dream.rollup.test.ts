@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Count-triggered fact rollup ladder in the dream synthesize phase
  * (S3, t_c5263e27): below threshold the dream output stays byte-identical
@@ -58,7 +59,7 @@ function seedPref(slug: string): void {
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -93,6 +94,7 @@ test("below threshold the dream output carries no rollup and writes no ledger", 
   const res = dream(vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-05-14T20:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(res.changed).toBe(true);
   expect(res.rollups).toHaveLength(0);
@@ -106,6 +108,7 @@ test("a no-op run stays a no-op with the ladder wired in", () => {
   const res = dream(vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-05-14T20:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(res.changed).toBe(false);
   expect(res.rollups).toHaveLength(0);
@@ -117,7 +120,11 @@ test("a colliding-second rerun rebuilds the rollup so target_path matches the co
   seedPref("alpha");
   seedPref("beta");
   const now = new Date("2026-05-14T20:00:00Z");
-  const first = dream(vault, { platformDirsEnv: processDirsEnv(), now });
+  const first = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now,
+    configPath: defaultConfigPath(),
+  });
   expect(first.rollups).toHaveLength(1);
   expect(first.rollups[0]!.envelope.target_path).toContain(first.run_id);
 
@@ -125,7 +132,11 @@ test("a colliding-second rerun rebuilds the rollup so target_path matches the co
   // uses the identical `now`, so its run id collides and is corrected.
   seedPref("gamma");
   seedPref("delta");
-  const second = dream(vault, { platformDirsEnv: processDirsEnv(), now });
+  const second = dream(vault, {
+    platformDirsEnv: processDirsEnv(),
+    now,
+    configPath: defaultConfigPath(),
+  });
 
   expect(second.run_id).toBe(`${first.run_id}-2`);
   expect(second.rollups).toHaveLength(1);
@@ -144,6 +155,7 @@ test("reaching the threshold fires one rollup envelope and records the reset", (
   const res = dream(vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-05-14T20:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(res.changed).toBe(true);
   expect(res.rollups).toHaveLength(1);
@@ -161,6 +173,7 @@ test("reaching the threshold fires one rollup envelope and records the reset", (
   const again = dream(vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-05-15T20:00:00Z"),
+    configPath: defaultConfigPath(),
   });
   expect(again.rollups).toHaveLength(0);
 });

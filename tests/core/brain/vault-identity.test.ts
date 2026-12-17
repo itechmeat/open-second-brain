@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Unit J - guard against writes to an unexpected memory-store location.
  *
@@ -8,7 +9,6 @@
  * live process is unambiguous and refuses.
  */
 
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -506,18 +506,18 @@ describe("the guard fires on Brain write paths", () => {
     },
     {
       name: "regenerateActive",
-      write: (v) => void regenerateActive(v),
+      write: (v) => void regenerateActive(v, { configPath: defaultConfigPath() }),
     },
     {
       name: "regenerateLessons",
-      write: (v) => void regenerateLessons(v),
+      write: (v) => void regenerateLessons(v, defaultConfigPath()),
     },
     {
       // Every watchdog run appends an audit record under `Brain/log/`,
       // so the probe form is a write path too - not only the remediating
       // one, which also creates and replaces directories.
       name: "runBrainWatchdog",
-      write: (v) => void runBrainWatchdog(v, { remediate: true }),
+      write: (v) => void runBrainWatchdog(v, defaultConfigPath(), { remediate: true }),
     },
 
     // ----- Writers that reach the tree through a `paths.ts` builder -----
@@ -527,12 +527,21 @@ describe("the guard fires on Brain write paths", () => {
     // writer in the system, and the one the first cut of the guard missed.
     {
       name: "writePreference",
-      write: (v) => void writePreference(v, PREF_INPUT, { platformDirsEnv: processDirsEnv() }),
+      write: (v) =>
+        void writePreference(v, PREF_INPUT, {
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        }),
     },
     {
       name: "setPinned",
-      seed: (v) => void writePreference(v, PREF_INPUT, { platformDirsEnv: processDirsEnv() }),
-      write: (v) => void setPinned(v, `pref-${PREF_INPUT.slug}`, true),
+      seed: (v) =>
+        void writePreference(v, PREF_INPUT, {
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        }),
+      write: (v) =>
+        void setPinned(v, `pref-${PREF_INPUT.slug}`, true, { configPath: defaultConfigPath() }),
     },
     {
       name: "appendPrefAudit",
@@ -712,7 +721,7 @@ describe("the guard fires on Brain write paths", () => {
         void applyWriteBatch(
           v,
           [{ kind: "create_note", path: "guard-note.md", content: "guarded" }],
-          { platformDirsEnv: processDirsEnv() },
+          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
         ),
     },
 
@@ -815,6 +824,7 @@ describe("the guard fires on Brain write paths", () => {
           host: SCHEMA_MUTATION_HOST,
           actor: "test-agent",
           now: NOW,
+          configPath: defaultConfigPath(),
         });
       },
     },
@@ -832,6 +842,7 @@ describe("the guard fires on Brain write paths", () => {
           resolveDeviceId,
           agent: "test-agent",
           now: NOW,
+          configPath: defaultConfigPath(),
         });
       },
     },
@@ -874,6 +885,7 @@ describe("the guard fires on Brain write paths", () => {
           platformDirsEnv: processDirsEnv(),
           path: "notes/guard-created.md",
           content: "x",
+          configPath: defaultConfigPath(),
         }),
     },
     {
@@ -971,14 +983,19 @@ describe("the guard fires on Brain write paths", () => {
       name: "assignNoteLabel",
       seed: (v) => void writeGuardPage(v),
       write: (v) =>
-        void assignNoteLabel(v, GUARD_PAGE_REL, {
-          dimension: "priority",
-          value: "high",
-          pack: LABEL_PACK,
-          agent: "test-agent",
-          now: NOW,
-          platformDirsEnv: processDirsEnv(),
-        }),
+        void assignNoteLabel(
+          v,
+          GUARD_PAGE_REL,
+          {
+            dimension: "priority",
+            value: "high",
+            pack: LABEL_PACK,
+            agent: "test-agent",
+            now: NOW,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        ),
     },
     {
       name: "writeHandoffNote",
@@ -1007,13 +1024,17 @@ describe("the guard fires on Brain write paths", () => {
           lineage: { rootId: "guard-root", parentId: "guard-root", depth: 1, source: "payload" },
         }),
       write: (v) =>
-        void refreshAnticipatoryCache(v, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          sessionId: "guard-child",
-          signalText: "guarding the write path",
-          now: NOW,
-        }),
+        void refreshAnticipatoryCache(
+          v,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            sessionId: "guard-child",
+            signalText: "guarding the write path",
+            now: NOW,
+          },
+          defaultConfigPath(),
+        ),
     },
   ];
 
@@ -1094,16 +1115,20 @@ describe("the guard stays off read paths", () => {
     {
       name: "runDoctor",
       read: (v) =>
-        void runDoctor(v, {
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-          configPath: defaultConfigPath(),
-          env: process.env,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        }),
+        void runDoctor(
+          v,
+          {
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          },
+          defaultConfigPath(),
+        ),
     },
-    { name: "computeBrainStatus", read: (v) => void computeBrainStatus(v) },
+    { name: "computeBrainStatus", read: (v) => void computeBrainStatus(v, defaultConfigPath()) },
     { name: "collectExportRows", read: (v) => void collectExportRows(v) },
   ];
 

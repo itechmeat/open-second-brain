@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A run releases only the gate it holds. Two processes resume the same
  * run (the same run id): one holds the gate and runs, the other is
@@ -96,16 +97,18 @@ describe("a refused contender of the same run leaves the live holder's gate", ()
   test("a resumed migration refused at the gate leaves it to the holder", async () => {
     runInProgress();
     const pid = await liveHolder();
-    expect(() => runMigration(bench.vault, { resume: true, settleMs: 0 })).toThrow(
-      MigrationGateBusyError,
-    );
+    expect(() =>
+      runMigration(bench.vault, { resume: true, settleMs: 0, configPath: defaultConfigPath() }),
+    ).toThrow(MigrationGateBusyError);
     expect(readMigrationGate()?.pid).toBe(pid);
   });
 });
 
 describe("finishing an interrupted switch takes the gate of its run", () => {
   test("a live holder of that gate refuses it, and its gate and the run stay as they are", async () => {
-    expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
+    expect(runMigration(bench.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(
+      true,
+    );
     // Killed after its switch record: the device is switched, the run in progress.
     const dir = migrationDir(bench.store());
     const finished = runStateOf(dir)!;

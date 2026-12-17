@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Decision-model turn pre-filter before the `extract-signals` envelope
  * (issue #213, Part 4, use `extract_prefilter`). Claims pinned here:
@@ -134,7 +135,12 @@ function byText(scores: Record<string, ScriptedAnswer>) {
 }
 
 function offPlan() {
-  return planExtractSignals(vault, SESSION, { now: NOW, platformDirsEnv: processDirsEnv() });
+  return planExtractSignals(
+    vault,
+    SESSION,
+    { now: NOW, platformDirsEnv: processDirsEnv() },
+    defaultConfigPath(),
+  );
 }
 
 describe("off", () => {
@@ -150,13 +156,18 @@ describe("off", () => {
       config("off"),
     ];
     for (const decisionModel of configs) {
-      const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        now: NOW,
-        decisionModel,
-        provider,
-      });
+      const plan = await planExtractSignalsPrefiltered(
+        vault,
+        SESSION,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          now: NOW,
+          decisionModel,
+          provider,
+        },
+        defaultConfigPath(),
+      );
       expect(JSON.stringify(plan)).toBe(JSON.stringify(offPlan()));
     }
     expect(provider.requests).toHaveLength(0);
@@ -209,18 +220,28 @@ describe("shadow", () => {
     const provider = new FakeDecisionProvider({
       answer: byText({ t1: 0.9, t3: 0.01, t5: 0.8, t7: 0.02 }),
     });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("shadow"),
-      provider,
-    });
-    const full = planExtractSignals(vault, SESSION, {
-      now: NOW,
-      sourceTurnHint: true,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("shadow"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
+    const full = planExtractSignals(
+      vault,
+      SESSION,
+      {
+        now: NOW,
+        sourceTurnHint: true,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     expect(JSON.stringify(plan)).toBe(JSON.stringify(full));
     expect(plan.turnsDropped).toBeUndefined();
     expect(plan.skipped).toBeUndefined();
@@ -250,13 +271,18 @@ describe("enforce", () => {
     const provider = new FakeDecisionProvider({
       answer: byText({ t1: 0.9, t3: 0.05, t5: EXTRACT_PREFILTER_DROP_BELOW, t7: 0.02 }),
     });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(plan.turnsMined.map((t) => t.turnId)).toEqual(["t1", "t5"]);
     expect(plan.turnsDropped).toEqual(["t3", "t7"]);
     expect(plan.skipped).toBeUndefined();
@@ -273,27 +299,37 @@ describe("enforce", () => {
     const provider = new FakeDecisionProvider({
       answer: byText({ t1: { invalid: true }, t3: 0.01, t5: 0.01, t7: 0.01 }),
     });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(plan.turnsMined.map((t) => t.turnId)).toEqual(["t1"]);
     expect(plan.turnsDropped).toEqual(["t3", "t5", "t7"]);
   });
 
   test("every turn below the threshold skips the envelope", async () => {
     const provider = new FakeDecisionProvider({ answer: () => 0.01 });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-      tokenImpactEnabled: true,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+        tokenImpactEnabled: true,
+      },
+      defaultConfigPath(),
+    );
     expect(plan.llmStep).toBeNull();
     expect(plan.skipped).toEqual({ reason: EXTRACT_PREFILTER_SKIP_REASON, turnsDropped: 4 });
     expect(plan.turnsDropped).toEqual(["t1", "t3", "t5", "t7"]);
@@ -314,14 +350,19 @@ describe("enforce", () => {
     const provider = new FakeDecisionProvider({
       answer: byText({ t1: 0.9, t3: 0.01, t5: 0.9, t7: 0.9 }),
     });
-    await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-      tokenImpactEnabled: true,
-    });
+    await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+        tokenImpactEnabled: true,
+      },
+      defaultConfigPath(),
+    );
     const s = listContinuityRecords(vault, { kind: "token_impact" })[0]!.payload;
     expect(s["packed_tokens"] as number).toBeGreaterThan(0);
     expect(s["packed_tokens"] as number).toBeLessThan(s["baseline_tokens"] as number);
@@ -330,13 +371,18 @@ describe("enforce", () => {
 
   test("without the ledger opt-in no token_impact sample is written", async () => {
     const provider = new FakeDecisionProvider({ answer: () => 0.01 });
-    await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-    });
+    await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(listContinuityRecords(vault, { kind: "token_impact" })).toHaveLength(0);
   });
 });
@@ -348,13 +394,18 @@ describe("budget split", () => {
     const provider = new FakeDecisionProvider({
       answer: byText({ t1: 0.9, t3: 0.01, t5: 0.9, t7: 0.01 }),
     });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce", { maxStateTokens }),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce", { maxStateTokens }),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(provider.requests.length).toBeGreaterThan(1);
     expect(provider.requests.length).toBeLessThan(4);
     for (const req of provider.requests) {
@@ -379,13 +430,18 @@ describe("budget split", () => {
       createdAt: NOW.toISOString(),
     });
     const provider = new FakeDecisionProvider({ answer: () => 0.01 });
-    const plan = await planExtractSignalsPrefiltered(vault, "sess-big", {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce", { maxStateTokens: 256 + 40 }),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      "sess-big",
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce", { maxStateTokens: 256 + 40 }),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     // The short turns are scored and dropped; the oversized one is kept.
     expect(plan.turnsMined.map((t) => t.turnId)).toEqual(["big"]);
     expect(plan.turnsDropped).toEqual(["a", "b"]);
@@ -407,18 +463,28 @@ describe("failure", () => {
   for (const reason of reasons) {
     test(`${reason}: all turns go into the envelope and the reason is named`, async () => {
       for (const mode of ["shadow", "enforce"] as const) {
-        const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          now: NOW,
-          decisionModel: config(mode),
-          provider: new FakeDecisionProvider({ fail: reason }),
-        });
-        const full = planExtractSignals(vault, SESSION, {
-          now: NOW,
-          sourceTurnHint: true,
-          platformDirsEnv: processDirsEnv(),
-        });
+        const plan = await planExtractSignalsPrefiltered(
+          vault,
+          SESSION,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            now: NOW,
+            decisionModel: config(mode),
+            provider: new FakeDecisionProvider({ fail: reason }),
+          },
+          defaultConfigPath(),
+        );
+        const full = planExtractSignals(
+          vault,
+          SESSION,
+          {
+            now: NOW,
+            sourceTurnHint: true,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        );
         expect(plan.decisionModel).toEqual({ degraded: reason });
         expect(JSON.stringify(plan.llmStep)).toBe(JSON.stringify(full.llmStep));
         expect(plan.turnsMined).toEqual(full.turnsMined);
@@ -433,22 +499,32 @@ describe("failure", () => {
 
   test("cost gate: nothing is sent and all turns are kept", async () => {
     const provider = new FakeDecisionProvider({ answer: () => 0.01 });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce", { dailyCostGateUsd: 1e-12 }),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce", { dailyCostGateUsd: 1e-12 }),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     // The first plan spends; the gate then refuses the next one.
     expect(plan.llmStep).toBeNull();
-    const gated = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce", { dailyCostGateUsd: 1e-12 }),
-      provider,
-    });
+    const gated = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce", { dailyCostGateUsd: 1e-12 }),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(gated.decisionModel).toEqual({ degraded: "cost_gate" });
     expect(gated.turnsMined).toHaveLength(4);
     expect(provider.requests).toHaveLength(1);
@@ -465,13 +541,18 @@ test("private regions never reach the provider", async () => {
     createdAt: NOW.toISOString(),
   });
   const provider = new FakeDecisionProvider({ answer: () => 0.9 });
-  await planExtractSignalsPrefiltered(vault, "sess-private", {
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    now: NOW,
-    decisionModel: config("shadow"),
-    provider,
-  });
+  await planExtractSignalsPrefiltered(
+    vault,
+    "sess-private",
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      now: NOW,
+      decisionModel: config("shadow"),
+      provider,
+    },
+    defaultConfigPath(),
+  );
   expect(provider.requests).toHaveLength(1);
   expect(JSON.stringify(provider.requests[0]!.state)).not.toContain("secret-lane");
   expect(JSON.stringify(provider.requests[0]!.state)).toContain("Prefer tabs.");
@@ -491,10 +572,15 @@ function seedTombstone(
   sessionId: string,
   outcome = { written: 0, staged: 0, deduped: 2, durabilityRejected: 1 },
 ): void {
-  const full = planExtractSignals(vault, sessionId, {
-    now: NOW,
-    platformDirsEnv: processDirsEnv(),
-  });
+  const full = planExtractSignals(
+    vault,
+    sessionId,
+    {
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    },
+    defaultConfigPath(),
+  );
   recordSessionMiningOutcome(
     vault,
     { sessionId, minedContentHash: minedTurnsHash(full.turnsMined), outcome },
@@ -506,13 +592,18 @@ describe("mining tombstone", () => {
   test("a matching tombstone suppresses the plan before any pre-filter request", async () => {
     seedTombstone(SESSION);
     const provider = new FakeDecisionProvider({ answer: () => 0.9 });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(plan.llmStep).toBeNull();
     expect(plan.skipped).toEqual({
       reason: EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
@@ -530,13 +621,18 @@ describe("mining tombstone", () => {
     seedTombstone(SESSION);
     const suppresses = async (decisionModel: ResolvedDecisionModelConfig | null): Promise<void> => {
       const provider = new FakeDecisionProvider({ answer: () => 0.9 });
-      const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        now: NOW,
-        decisionModel,
-        provider,
-      });
+      const plan = await planExtractSignalsPrefiltered(
+        vault,
+        SESSION,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          now: NOW,
+          decisionModel,
+          provider,
+        },
+        defaultConfigPath(),
+      );
       expect(plan.llmStep).toBeNull();
       expect(plan.skipped?.reason).toBe(EXTRACT_MINING_TOMBSTONE_SKIP_REASON);
       expect(provider.requests).toHaveLength(0);
@@ -553,13 +649,18 @@ describe("mining tombstone", () => {
       createdAt: NOW.toISOString(),
     });
     const provider = new FakeDecisionProvider({ answer: () => 0.9 });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("shadow"),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("shadow"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(plan.skipped).toBeUndefined();
     expect(plan.llmStep).not.toBeNull();
     expect(provider.requests).toHaveLength(1);
@@ -589,13 +690,18 @@ describe("mining tombstone", () => {
     );
     const provider = new FakeDecisionProvider({ answer: () => 0.9 });
     await expect(
-      planExtractSignalsPrefiltered(vault, "sess-quiet", {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        now: NOW,
-        decisionModel: config("enforce"),
-        provider,
-      }),
+      planExtractSignalsPrefiltered(
+        vault,
+        "sess-quiet",
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          now: NOW,
+          decisionModel: config("enforce"),
+          provider,
+        },
+        defaultConfigPath(),
+      ),
     ).rejects.toThrow(/user/);
     expect(provider.requests).toHaveLength(0);
   });
@@ -605,10 +711,15 @@ describe("mining tombstone", () => {
     // material. That is the census's distilled evidence, not a tombstone,
     // so the plan still runs (and a re-mine re-records over the same
     // hash).
-    const full = planExtractSignals(vault, SESSION, {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    });
+    const full = planExtractSignals(
+      vault,
+      SESSION,
+      {
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
     recordSessionMiningOutcome(
       vault,
       {
@@ -619,13 +730,18 @@ describe("mining tombstone", () => {
       NOW,
     );
     const provider = new FakeDecisionProvider({ answer: () => 0.9 });
-    const plan = await planExtractSignalsPrefiltered(vault, SESSION, {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      now: NOW,
-      decisionModel: config("enforce"),
-      provider,
-    });
+    const plan = await planExtractSignalsPrefiltered(
+      vault,
+      SESSION,
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        now: NOW,
+        decisionModel: config("enforce"),
+        provider,
+      },
+      defaultConfigPath(),
+    );
     expect(plan.skipped).toBeUndefined();
     expect(plan.llmStep).not.toBeNull();
     expect(provider.requests).toHaveLength(1);
@@ -640,13 +756,18 @@ describe("mining tombstone", () => {
     writeFileSync(sessionMiningLedgerPath(vault), "{ truncated");
     for (const force of [false, true]) {
       try {
-        await planExtractSignalsPrefiltered(vault, SESSION, {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          now: NOW,
-          decisionModel: null,
-          force,
-        });
+        await planExtractSignalsPrefiltered(
+          vault,
+          SESSION,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            now: NOW,
+            decisionModel: null,
+            force,
+          },
+          defaultConfigPath(),
+        );
         throw new Error(`expected the plan to refuse (force: ${String(force)})`);
       } catch (err) {
         expect((err as Error).message).toContain("session mining ledger is corrupted JSON");

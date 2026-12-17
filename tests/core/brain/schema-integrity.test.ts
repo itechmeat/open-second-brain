@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,6 +76,7 @@ async function seal(): Promise<void> {
   await applySchemaMutations(vault, [{ op: "add_link_type", token: SUPPORTS }], {
     host: SCHEMA_MUTATION_HOST,
     actor: "tester",
+    configPath: defaultConfigPath(),
   });
 }
 
@@ -148,6 +150,7 @@ describe("assessSchemaPackIntegrity", () => {
     const applied = await applySchemaMutations(vault, [{ op: "add_link_type", token: SUPPORTS }], {
       host: SCHEMA_MUTATION_HOST,
       actor: "tester",
+      configPath: defaultConfigPath(),
     });
 
     expect(applied.pack_digest).toBe(computeSchemaPackDigest(applied.pack));

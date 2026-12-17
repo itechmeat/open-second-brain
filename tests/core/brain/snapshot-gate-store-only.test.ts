@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The snapshot gate on a machine switched to the brain store (task 2.10,
  * design D14 item 1): the archive and its `.snapshots/` folder are machine
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 
 import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
-import { takeSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { takeSnapshot } from "../../helpers/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -30,8 +31,14 @@ afterEach(() => env.cleanup());
 describe("snapshots on a switched machine", () => {
   test("land in the device-local state, never under the vault, and collide onto a new id", () => {
     const before = digestVaultTree(env.vault);
-    const first = takeSnapshot(env.vault, BRAIN_SNAPSHOT_REASON.dream, { now: NOW });
-    const second = takeSnapshot(env.vault, BRAIN_SNAPSHOT_REASON.dream, { now: NOW });
+    const first = takeSnapshot(env.vault, BRAIN_SNAPSHOT_REASON.dream, {
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+    const second = takeSnapshot(env.vault, BRAIN_SNAPSHOT_REASON.dream, {
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(second.runId).not.toBe(first.runId);
     for (const snap of [first, second]) {
       expect(existsSync(snap.path)).toBe(true);

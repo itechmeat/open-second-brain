@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The nine topic and agent-context uses (brain-store-and-topics, design
  * D10): registered in the contract in order after `recall_inject`, off
@@ -132,14 +133,17 @@ describe("the shipped baseline covers the eight original uses only", () => {
   const allNineEnforce = `${TOPIC_USES.map((use) => `${use}:enforce`).join(",")}`;
 
   test("a new use set to enforce runs shadow on jev-1.13 without a store entry", () => {
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: typesafeConfig(allNineEnforce),
-      vault: null,
-      thresholdsPath: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: typesafeConfig(allNineEnforce),
+        vault: null,
+        thresholdsPath: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.thresholdProfile).toBe("jev-1.13");
     expect(cfg.shadowOnlyUses).toEqual([...TOPIC_USES]);
@@ -154,14 +158,17 @@ describe("the shipped baseline covers the eight original uses only", () => {
 
   test("the eight original uses still enforce on jev-1.13", () => {
     const allEnforce = `${DECISION_MODEL_USES.map((use) => `${use}:enforce`).join(",")}`;
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: typesafeConfig(allEnforce),
-      vault: null,
-      thresholdsPath: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: typesafeConfig(allEnforce),
+        vault: null,
+        thresholdsPath: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.shadowOnlyUses).toEqual([...TOPIC_USES]);
     for (const use of BASELINE_USES) expect(decisionModelModeFor(cfg, use)).toBe("enforce");
@@ -171,27 +178,33 @@ describe("the shipped baseline covers the eight original uses only", () => {
   test("a thresholds-store entry for the model and the use lets it enforce", () => {
     // The store keys on the model id the server reports (here the hosted
     // baseline family's), never the preset name.
-    const probe = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: typesafeConfig("topic_route:enforce"),
-      vault: null,
-      thresholdsPath: null,
-    });
+    const probe = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: typesafeConfig("topic_route:enforce"),
+        vault: null,
+        thresholdsPath: null,
+      },
+      defaultConfigPath(),
+    );
     writeThresholdEntry(storePath, String(probe.model), "topic_route", {
       values: { route_min: 0.6 },
       source: "set",
     });
     resetThresholdsStoreCache();
-    const cfg = resolveDecisionModelConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      env: ENV,
-      config: typesafeConfig("topic_route:enforce"),
-      vault: null,
-      thresholdsPath: storePath,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        env: ENV,
+        config: typesafeConfig("topic_route:enforce"),
+        vault: null,
+        thresholdsPath: storePath,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.shadowOnlyUses).toEqual([]);
     expect(decisionModelModeFor(cfg, "topic_route")).toBe("enforce");

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain label <path> <dimension>=<value> | --remove <dimension> | --show
  *  | --suggest [--dimensions a,b]`
@@ -82,13 +83,18 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         .split(",")
         .map((d) => d.trim())
         .filter((d) => d.length > 0);
-      const result = await suggestNoteLabels(vault, relPath, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        pack,
-        ...(dimensions.length > 0 ? { dimensions } : {}),
-        configPath: config,
-      });
+      const result = await suggestNoteLabels(
+        vault,
+        relPath,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          pack,
+          ...(dimensions.length > 0 ? { dimensions } : {}),
+          configPath: config,
+        },
+        defaultConfigPath(),
+      );
       if (asJson) okJson({ ...result });
       else if (!result.available) ok(`label suggestions not available: ${result.reason}`);
       else {
@@ -104,7 +110,12 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
       return 0;
     }
     if (remove !== undefined) {
-      const result = removeNoteLabel(vault, relPath, { dimension: remove, pack });
+      const result = removeNoteLabel(
+        vault,
+        relPath,
+        { dimension: remove, pack },
+        defaultConfigPath(),
+      );
       if (asJson) okJson({ ...result });
       else if (result.removed) ok(`label removed: ${remove} (now: ${renderSet(result.labels)})`);
       else ok(`label not present: ${remove}`);
@@ -116,14 +127,19 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
       process.stderr.write(`brain label: assignment must be <dimension>=<value>\n${USAGE}\n`);
       return 2;
     }
-    const result = assignNoteLabel(vault, relPath, {
-      platformDirsEnv: processDirsEnv(),
-      dimension: assignment!.slice(0, eq),
-      value: assignment!.slice(eq + 1),
-      pack,
-      agent: (flags["agent"] as string | undefined)?.trim() || resolveAgentName(config),
-      now: new Date(),
-    });
+    const result = assignNoteLabel(
+      vault,
+      relPath,
+      {
+        platformDirsEnv: processDirsEnv(),
+        dimension: assignment!.slice(0, eq),
+        value: assignment!.slice(eq + 1),
+        pack,
+        agent: (flags["agent"] as string | undefined)?.trim() || resolveAgentName(config),
+        now: new Date(),
+      },
+      defaultConfigPath(),
+    );
     if (asJson) okJson({ ...result });
     else ok(`labels: ${renderSet(result.labels)}${result.changed ? "" : " (unchanged)"}`);
     return 0;

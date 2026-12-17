@@ -34,7 +34,7 @@ import {
 const DETECTORS: Readonly<Record<HygieneDetectorId, HygieneDetector>> = Object.freeze({
   conflicts: (vault) => detectConflicts(vault),
   dedup: (vault, ctx) => detectDedup(vault, ctx),
-  "document-dedup": (vault, ctx) => detectDocumentDedup(vault, ctx),
+  "document-dedup": (vault, ctx) => detectDocumentDedup(vault, ctx, { configPath: ctx.configPath }),
   freshness: (vault) => detectFreshness(vault),
   usefulness: (vault, ctx) => detectUsefulness(vault, ctx),
   "slug-collisions": (vault) => detectSlugCollisions(vault),
@@ -54,8 +54,8 @@ export interface RunHygieneScanOptions {
   readonly now: Date;
   /** Handed to every detector; see `HygieneDetectorContext.readable`. */
   readonly readable?: (rel: string) => boolean;
-  /** The machine configuration whose store the rule subjects' counts read (default: the default one). */
-  readonly configPath?: string;
+  /** The machine configuration whose store the rule subjects' counts read. */
+  readonly configPath: string;
 }
 
 export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): HygieneScanReport {
@@ -72,6 +72,7 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
     try {
       const detected = DETECTORS[id](vault, {
         now: opts.now,
+        configPath: opts.configPath,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
       });
       counts[id] = detected.length;

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A write decision taken from the narrowed view (identity-preference): a
  * `brain_feedback` on a topic whose rule an older release filed under the
@@ -55,7 +56,7 @@ function seed(): { e: LaneEnv; old: string } {
       confirmed_at: "2026-11-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const held = readStoreEntities()?.preferences.get(`pref-${old}`);
   expect(held?.private).toBe(true);

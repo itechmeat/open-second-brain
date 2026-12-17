@@ -135,15 +135,19 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       ...(config ? { configPath: config } : {}),
       doctorPass: (target, options) =>
-        runDoctor(target, {
-          configPath: defaultConfigPath(),
-          env: process.env,
-          ...options,
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
-        }),
+        runDoctor(
+          target,
+          {
+            configPath: defaultConfigPath(),
+            env: process.env,
+            ...options,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+          },
+          defaultConfigPath(),
+        ),
     });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);

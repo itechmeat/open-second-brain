@@ -57,6 +57,8 @@ export interface ExecuteRecompileOptions {
   readonly dryRun?: boolean;
   readonly agent: string;
   readonly now: Date;
+  /** The machine config path host or entry code resolved. */
+  readonly configPath: string;
 }
 
 export interface RecompileResult {
@@ -77,14 +79,17 @@ function resolveSource(vault: string, source: string): string {
  */
 export function planRecompile(
   vault: string,
-  options: { now?: Date; includeActiveDigest?: boolean } = {},
+  options: { now?: Date; includeActiveDigest?: boolean; configPath: string },
 ): RecompilePlan {
   const freshness = scanFreshness(vault);
   const entries: RecompileEntry[] = [];
   // Comparing the shared digest reads preferences from the whole vault.
   // Only the operator's CLI refresh opts in; scoped planners keep their existing scope.
   const activePath = options.includeActiveDigest ? brainActivePath(vault) : null;
-  if (activePath !== null && legacyActiveIsStale(vault, activePath, options.now ?? new Date())) {
+  if (
+    activePath !== null &&
+    legacyActiveIsStale(vault, options.configPath, activePath, options.now ?? new Date())
+  ) {
     entries.push(
       Object.freeze({
         kind: "rederive-active" as const,
@@ -274,7 +279,7 @@ export async function executeRecompile(
         });
         rederived.push(entry.page);
       } else if (entry.kind === "rederive-active") {
-        const digest = regenerateActive(vault, { now: opts.now });
+        const digest = regenerateActive(vault, { configPath: opts.configPath, now: opts.now });
         if (digest.changed) rederived.push(digest.path);
       } else {
         archived.push(archivePage(vault, entry.page, opts.now));

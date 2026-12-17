@@ -176,12 +176,9 @@ export interface CreateNoteInput {
   readonly templateVariables?: NoteTemplateVariables;
   /**
    * Config file that names the writing agent, for the note-write record
-   * (who-wrote-what, Task A). Absent falls back to the same discovery
-   * every other Brain writer uses; a caller that KNOWS which config it
-   * is running under passes it, so the record names the agent the caller
-   * is, not the one the machine default happens to name.
+   * (who-wrote-what, Task A), supplied by host or entry code.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
   /**
    * The credential-minted subject of the caller (write-side-trust, Task
    * 7), when the transport resolved one. When present it WINS over the
@@ -427,6 +424,7 @@ export function resolveNoteTarget(
   vault: string,
   path: string,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): ResolvedNoteTarget {
   if (!path.toLowerCase().endsWith(".md")) {
     throw new CreateNoteError("invalid_path", `note path must end in .md: ${path}`);
@@ -448,7 +446,7 @@ export function resolveNoteTarget(
   // inspectPath normalises the relative path and throws on `..` traversal;
   // an absolute path also has no place here. Translate both into a typed
   // CreateNoteError so callers get one error surface.
-  const scope = withConfigFault(() => resolveVaultScope(vault));
+  const scope = withConfigFault(() => resolveVaultScope(vault, configPath));
   let inspected;
   try {
     inspected = inspectPath(path, scope, vault);
@@ -520,7 +518,7 @@ export function resolveNoteTarget(
   // exactly once, before any directory is created or byte written. The
   // refusal is composed in the binding module, never here; absent
   // declaration returns null and this whole branch is inert.
-  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath));
+  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath, configPath));
   if (refusal !== null) {
     throw new CreateNoteError("write_binding", refusal.message);
   }
@@ -665,7 +663,7 @@ export interface NoteOwnerGateOutcome extends NoteOwnerGateResult {
 export function noteOwnerGateVerdict(
   vault: string,
   frontmatter: FrontmatterMap | undefined,
-  configPath: string | undefined,
+  configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): NoteOwnerGateOutcome {
@@ -678,7 +676,7 @@ export function noteOwnerGateVerdict(
   // (write-side-trust, Task 7): a token's owner gate answers for the
   // token's agent, never for whoever the process config names.
   const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
-  const gateMode = loadIntegrityConfigSafe(vault).owner_scope_writes;
+  const gateMode = loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
   const { document } = loadPermissionsDocumentFor(vault, configPath);
   const verdict = refuseCrossOwnerWrite({
     frontmatterOwner: named,
@@ -713,7 +711,7 @@ export function gateNoteOwnerFrontmatter(
   vault: string,
   relPath: string,
   frontmatter: FrontmatterMap | undefined,
-  configPath: string | undefined,
+  configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
 ): NoteOwnerGateResult {
@@ -793,6 +791,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
     vault,
     input.path,
     input.platformDirsEnv,
+    input.configPath,
   );
   const callerFrontmatter = input.frontmatter ?? {};
   // The owner-write gate runs BEFORE the body resolves, before validation,

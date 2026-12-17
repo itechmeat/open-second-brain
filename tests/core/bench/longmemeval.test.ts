@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * LongMemEval bench suite adapter (recall-quality wave, t_607d429d):
  * parser with named errors, converter with abstention exclusion and the
@@ -557,6 +558,7 @@ describe("the longmemeval suite", () => {
       // local provider matches them to their haystack notes, which is
       // the lane the suite exists for.
       pinnedKnobs: { semantic: { enabled: true, provider: "local" } },
+      configPath: defaultConfigPath(),
     });
     expect(report.embeddings).toBeDefined();
     expect(report.quality.passed).toBe(report.quality.total);
@@ -576,6 +578,7 @@ describe("the longmemeval suite", () => {
       runsDir,
       suite: "longmemeval",
       suiteReceipt: receipt,
+      configPath: defaultConfigPath(),
     });
     // The keyword lane requires every query token to hit, so a natural
     // question scores zero notes - this is why the suite declares the
@@ -596,6 +599,7 @@ describe("the longmemeval suite", () => {
       protectToOwner: restrictToOwner,
       fixture,
       runsDir,
+      configPath: defaultConfigPath(),
     });
     expect(report.schema).toBe(BENCH_REPORT_SCHEMA);
     expect(report.fixture).toBe("longmemeval-sample");
@@ -619,6 +623,7 @@ describe("the longmemeval suite", () => {
       runsDir,
       capabilities: { embeddings: true },
       pinnedKnobs: { semantic: { enabled: true, provider: "local" } },
+      configPath: defaultConfigPath(),
     });
     expect(report.embeddings).toBeDefined();
     expect(report.embeddings!.provider).toBe("local");
@@ -642,13 +647,25 @@ describe("the longmemeval suite", () => {
     materializeBenchVault(fixture, vaultB);
     const pin: BenchPinnedKnobs = { semantic: { enabled: true, provider: "local" } };
     const first = await embedBenchVaultIndex({
-      config: benchSearchConfig(vaultA, pin, restrictToOwner, processDirsEnv()),
+      config: benchSearchConfig(
+        vaultA,
+        defaultConfigPath(),
+        pin,
+        restrictToOwner,
+        processDirsEnv(),
+      ),
       runsDir,
     });
     expect(first.cache_hits).toBe(0);
     expect(first.cache_misses).toBeGreaterThan(0);
     const second = await embedBenchVaultIndex({
-      config: benchSearchConfig(vaultB, pin, restrictToOwner, processDirsEnv()),
+      config: benchSearchConfig(
+        vaultB,
+        defaultConfigPath(),
+        pin,
+        restrictToOwner,
+        processDirsEnv(),
+      ),
       runsDir,
     });
     expect(second.cache_hits).toBe(first.cache_misses);
@@ -668,6 +685,7 @@ describe("the longmemeval suite", () => {
       runsDir,
       suite: "longmemeval",
       suiteReceipt: receipt,
+      configPath: defaultConfigPath(),
     });
     // The sample's three retrieval questions all find their gold
     // sessions inside the cutoff; one abstention question was excluded.
@@ -686,6 +704,7 @@ describe("the longmemeval suite", () => {
       fixture,
       runsDir,
       suite: "longmemeval",
+      configPath: defaultConfigPath(),
     });
     // A direct caller that skips the conversion receipt must not get a
     // report asserting zero exclusions: unknown is null, and a reader
@@ -704,6 +723,7 @@ describe("the longmemeval suite", () => {
       protectToOwner: restrictToOwner,
       fixture,
       runsDir,
+      configPath: defaultConfigPath(),
     });
     expect(report.longmemeval).toBeUndefined();
   }, 30_000);
@@ -749,6 +769,7 @@ describe("the longmemeval suite", () => {
       fixture,
       runsDir,
       judgeCmd,
+      configPath: defaultConfigPath(),
     });
     expect(report.judge.status).toBe("ran");
     for (const question of report.questions) {
@@ -800,6 +821,7 @@ describe("the longmemeval suite", () => {
       fixture: native,
       runsDir,
       judgeCmd,
+      configPath: defaultConfigPath(),
     });
     expect(report.judge.status).toBe("ran");
     const payload = JSON.parse(readFileSync(stdinCapture, "utf8")) as {
@@ -893,6 +915,7 @@ describe("seeded sampling", () => {
       runsDir,
       suite: "longmemeval",
       suiteReceipt: receipt,
+      configPath: defaultConfigPath(),
     });
     expect(report.quality.total).toBe(3);
     // The sampled bookkeeping - selected count, population and the
@@ -946,6 +969,7 @@ describe("seeded sampling", () => {
       runsDir,
       suite: "longmemeval",
       suiteReceipt: receipt,
+      configPath: defaultConfigPath(),
     });
     // Spread-omission, not manufactured zeros: the unsampled report's
     // family names exactly the strict fields and nothing else. The key

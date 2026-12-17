@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The writers of a display name (change pulse-project-names, design D4.4
  * and D5; spec `pulse-board` "The board's writers of the name read it
@@ -55,7 +56,12 @@ afterEach(async () => {
   store.cleanup();
 });
 
-const ctx = { vault: null, agent: "owner-agent", forgetDreamOwnerCheck: () => {} } as const;
+const ctx = {
+  vault: null,
+  agent: "owner-agent",
+  forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
+} as const;
 const asDevice = <T>(fn: () => T): T => withDeviceId(DEVICE, fn);
 
 function raise(project: string, summary: string): void {
@@ -69,6 +75,7 @@ function raise(project: string, summary: string): void {
           session: null,
           authority: "agent",
         },
+        configPath: defaultConfigPath(),
       },
       withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
@@ -188,6 +195,7 @@ describe("a name is one entry record of the owner", () => {
         vault,
         agent: "owner-agent",
         forgetDreamOwnerCheck: () => {},
+        configPath: defaultConfigPath(),
       }),
     );
     expect(written.kind).toBe("private");

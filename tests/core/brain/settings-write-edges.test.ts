@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Edges of the brain settings writer: an unset of a top-level scalar in
  * `_brain.yaml` removes the key, `list` works on a vault with no settings
@@ -28,12 +29,14 @@ const human = (vault: string | null) => ({
   authority: "human" as const,
   agent: "t",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 const agent = (vault: string | null) => ({
   vault,
   authority: "agent" as const,
   agent: "t",
   forgetDreamOwnerCheck: () => {},
+  configPath: defaultConfigPath(),
 });
 
 describe("the settings writer on an unswitched machine", () => {
@@ -42,7 +45,9 @@ describe("the settings writer on an unswitched machine", () => {
     setBrainSetting(human(env.vault), "primary_agent", "claude");
     unsetBrainSetting(human(env.vault), "primary_agent");
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).not.toMatch(/^primary_agent:/m);
-    expect(getBrainSetting({ vault: env.vault }, "primary_agent").set).toBe(false);
+    expect(
+      getBrainSetting({ configPath: defaultConfigPath(), vault: env.vault }, "primary_agent").set,
+    ).toBe(false);
   });
 
   test("a key its block parser reads under another name is a setting", () => {
@@ -60,7 +65,9 @@ describe("the settings writer on an unswitched machine", () => {
   test("list answers on a vault with no settings file yet", () => {
     env = makeStoreEnv("o2b-settings-list-nofile-");
     rmSync(brainConfigPath(env.vault));
-    expect(listBrainSettings({ vault: env.vault }).settings).toEqual([]);
+    expect(
+      listBrainSettings({ configPath: defaultConfigPath(), vault: env.vault }).settings,
+    ).toEqual([]);
   });
 
   test("a write does not run while a schema mutation holds the file lock", () => {
@@ -75,7 +82,12 @@ describe("the settings writer on an unswitched machine", () => {
       release();
     }
     setBrainSetting(human(env.vault), "dream.candidate_threshold", 7);
-    expect(getBrainSetting({ vault: env.vault }, "dream.candidate_threshold").value).toBe(7);
+    expect(
+      getBrainSetting(
+        { configPath: defaultConfigPath(), vault: env.vault },
+        "dream.candidate_threshold",
+      ).value,
+    ).toBe(7);
   });
 });
 
@@ -101,6 +113,6 @@ describe("the settings writer once switched", () => {
     expect(() =>
       setBrainSetting(withoutCheck as unknown as ReturnType<typeof human>, name, value),
     ).toThrow(TypeError);
-    expect(getBrainSetting({ vault: null }, name).set).toBe(false);
+    expect(getBrainSetting({ configPath: defaultConfigPath(), vault: null }, name).set).toBe(false);
   });
 });

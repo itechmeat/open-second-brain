@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Decision-model config resolution: the feature is active only when it is
  * explicitly enabled AND the named key variable is set; everything else is
@@ -57,7 +58,10 @@ function vaultWithBrainYaml(yaml: string): string {
 
 describe("decision-model config", () => {
   test("no config: disabled, every use off", () => {
-    const cfg = resolveDecisionModelConfig({ ...host(), env: {}, config: {}, vault: null });
+    const cfg = resolveDecisionModelConfig(
+      { ...host(), env: {}, config: {}, vault: null },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("disabled");
     expect(cfg.errors).toEqual([]);
     expect(decisionModelModeFor(cfg, "rerank")).toBe("off");
@@ -65,13 +69,19 @@ describe("decision-model config", () => {
 
   test("a key in the environment without enabling stays disabled", () => {
     const { decision_model_enabled: _, ...rest } = ENABLED;
-    const cfg = resolveDecisionModelConfig({ ...host(), env: WITH_KEY, config: rest, vault: null });
+    const cfg = resolveDecisionModelConfig(
+      { ...host(), env: WITH_KEY, config: rest, vault: null },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("disabled");
     expect(decisionModelModeFor(cfg, "rerank")).toBe("off");
   });
 
   test("enabled without the key variable is no_key, not an error", () => {
-    const cfg = resolveDecisionModelConfig({ ...host(), env: {}, config: ENABLED, vault: null });
+    const cfg = resolveDecisionModelConfig(
+      { ...host(), env: {}, config: ENABLED, vault: null },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("no_key");
     expect(cfg.errors).toEqual([]);
     expect(cfg.envKey).toBe(KEY_VAR);
@@ -80,22 +90,28 @@ describe("decision-model config", () => {
   });
 
   test("an empty key variable counts as missing", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: { [KEY_VAR]: "  " } as NodeJS.ProcessEnv,
-      config: ENABLED,
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: { [KEY_VAR]: "  " } as NodeJS.ProcessEnv,
+        config: ENABLED,
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("no_key");
   });
 
   test("enabled with the key is active and takes the preset defaults", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: ENABLED,
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: ENABLED,
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.baseUrl).toBe("https://api.typesafe.ai");
     expect(cfg.model).toBe("jev-1.13.0");
@@ -109,37 +125,46 @@ describe("decision-model config", () => {
 
   test("the preset's default key variable name is used when none is configured", () => {
     const { decision_model_env_key: _, ...rest } = ENABLED;
-    const cfg = resolveDecisionModelConfig({ ...host(), env: {}, config: rest, vault: null });
+    const cfg = resolveDecisionModelConfig(
+      { ...host(), env: {}, config: rest, vault: null },
+      defaultConfigPath(),
+    );
     expect(cfg.envKey).toBe("TYPESAFE_API_KEY");
   });
 
   test("environment overrides win over the config file", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: {
-        ...WITH_KEY,
-        OPEN_SECOND_BRAIN_DECISION_MODEL_USES: "rerank:enforce",
-        OPEN_SECOND_BRAIN_DECISION_MODEL_TIMEOUT_MS: "1500",
-      } as NodeJS.ProcessEnv,
-      config: ENABLED,
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: {
+          ...WITH_KEY,
+          OPEN_SECOND_BRAIN_DECISION_MODEL_USES: "rerank:enforce",
+          OPEN_SECOND_BRAIN_DECISION_MODEL_TIMEOUT_MS: "1500",
+        } as NodeJS.ProcessEnv,
+        config: ENABLED,
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.uses.rerank).toBe("enforce");
     expect(cfg.timeoutMs).toBe(1500);
   });
 
   test("invalid values are errors naming the key, and the status is invalid (off)", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: {
-        ...ENABLED,
-        decision_model_uses: "rerank:loud,nope:shadow",
-        decision_model_timeout_ms: "soon",
-        decision_model_cost_gate_usd: "-1",
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: {
+          ...ENABLED,
+          decision_model_uses: "rerank:loud,nope:shadow",
+          decision_model_timeout_ms: "soon",
+          decision_model_cost_gate_usd: "-1",
+        },
+        vault: null,
       },
-      vault: null,
-    });
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(decisionModelModeFor(cfg, "rerank")).toBe("off");
     const all = cfg.errors.join("\n");
@@ -150,31 +175,40 @@ describe("decision-model config", () => {
   });
 
   test("an unknown provider and a moving model alias are refused", () => {
-    const unknown = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: { ...ENABLED, decision_model_provider: "somewhere" },
-      vault: null,
-    });
+    const unknown = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: { ...ENABLED, decision_model_provider: "somewhere" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(unknown.status).toBe("invalid");
     expect(unknown.errors.join()).toContain("decision_model_provider");
-    const alias = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: { ...ENABLED, decision_model_id: "jev-latest" },
-      vault: null,
-    });
+    const alias = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: { ...ENABLED, decision_model_id: "jev-latest" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(alias.status).toBe("invalid");
     expect(alias.errors.join()).toContain("decision_model_id");
   });
 
   test("compatible needs a base URL and a model id", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: { ...ENABLED, decision_model_provider: "compatible" },
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: { ...ENABLED, decision_model_provider: "compatible" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.errors.join()).toContain("decision_model_base_url is required");
     expect(cfg.errors.join()).toContain("decision_model_id is required");
@@ -187,31 +221,40 @@ describe("decision-model config", () => {
       decision_model_base_url: "http://decisions.example.com",
       decision_model_id: "m-1",
     };
-    const refused = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: base,
-      vault: null,
-    });
+    const refused = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: base,
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(refused.status).toBe("invalid");
     expect(refused.errors.join()).toContain("decision_model_allow_insecure_http");
-    const loopback = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: { ...base, decision_model_base_url: "http://127.0.0.1:8080" },
-      vault: null,
-    });
+    const loopback = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: { ...base, decision_model_base_url: "http://127.0.0.1:8080" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(loopback.status).toBe("active");
   });
 
   test("an env_key that is not a variable name is invalid and never repeated", () => {
     const pasted = FAKE_DECISION_KEY;
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: { [pasted]: "x" } as NodeJS.ProcessEnv,
-      config: { ...ENABLED, decision_model_env_key: pasted },
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: { [pasted]: "x" } as NodeJS.ProcessEnv,
+        config: { ...ENABLED, decision_model_env_key: pasted },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.envKey).toBeNull();
     expect(cfg.keyPresent).toBe(false);
@@ -220,17 +263,20 @@ describe("decision-model config", () => {
   });
 
   test("a base_url with user:password@ is invalid and printed without them", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: {
-        ...ENABLED,
-        decision_model_provider: "compatible",
-        decision_model_id: "m-1",
-        decision_model_base_url: "https://someone:hunter22@decisions.example.com/api",
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: {
+          ...ENABLED,
+          decision_model_provider: "compatible",
+          decision_model_id: "m-1",
+          decision_model_base_url: "https://someone:hunter22@decisions.example.com/api",
+        },
+        vault: null,
       },
-      vault: null,
-    });
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.errors.join()).toContain("must not carry user:password@");
     expect(cfg.baseUrl).toBe("https://decisions.example.com/api");
@@ -239,24 +285,30 @@ describe("decision-model config", () => {
 
   test("a disabled config still reports the uses it would run", () => {
     const { decision_model_enabled: _, ...notEnabled } = ENABLED;
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: notEnabled,
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: notEnabled,
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("disabled");
     expect(cfg.uses.rerank).toBe("off");
     expect(cfg.configuredUses.rerank).toBe("shadow");
   });
 
   test("max_state_tokens is clamped to the preset maximum", () => {
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: { ...ENABLED, decision_model_max_state_tokens: "100000" },
-      vault: null,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: { ...ENABLED, decision_model_max_state_tokens: "100000" },
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.maxStateTokens).toBe(32_000);
     expect(cfg.notes.join()).toContain("clamped");
   });
@@ -265,7 +317,10 @@ describe("decision-model config", () => {
 describe("vault opt-out", () => {
   test("decision_model: { enabled: false } in _brain.yaml disables every use", () => {
     const vault = vaultWithBrainYaml("schema_version: 1\ndecision_model:\n  enabled: false\n");
-    const cfg = resolveDecisionModelConfig({ ...host(), env: WITH_KEY, config: ENABLED, vault });
+    const cfg = resolveDecisionModelConfig(
+      { ...host(), env: WITH_KEY, config: ENABLED, vault },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("disabled_by_vault");
     expect(decisionModelModeFor(cfg, "rerank")).toBe("off");
   });
@@ -275,16 +330,22 @@ describe("vault opt-out", () => {
       "schema_version: 1\ndecision_model:\n  enabled: true\n  uses: rerank:enforce\n" +
         "  base_url: https://elsewhere.example.com\n",
     );
-    const { warnings, config } = loadBrainConfigDetailed(vault);
+    const { warnings, config } = loadBrainConfigDetailed(vault, defaultConfigPath());
     expect(config.decision_model).toEqual({});
     const text = warnings.map((w) => w.message).join("\n");
     expect(text).toContain("decision_model.enabled: true ignored");
     expect(text).toContain("decision_model.uses");
     expect(text).toContain("decision_model.base_url");
     // The machine config is what decides; the vault widened nothing.
-    const off = resolveDecisionModelConfig({ ...host(), env: {}, config: {}, vault });
+    const off = resolveDecisionModelConfig(
+      { ...host(), env: {}, config: {}, vault },
+      defaultConfigPath(),
+    );
     expect(off.status).toBe("disabled");
-    const on = resolveDecisionModelConfig({ ...host(), env: WITH_KEY, config: ENABLED, vault });
+    const on = resolveDecisionModelConfig(
+      { ...host(), env: WITH_KEY, config: ENABLED, vault },
+      defaultConfigPath(),
+    );
     expect(on.status).toBe("active");
     expect(on.baseUrl).toBe("https://api.typesafe.ai");
     expect(on.uses.rerank).toBe("shadow");
@@ -292,7 +353,10 @@ describe("vault opt-out", () => {
 
   test("an unreadable _brain.yaml keeps the feature off for that vault", () => {
     const vault = vaultWithBrainYaml("schema_version: 99\n");
-    const cfg = resolveDecisionModelConfig({ ...host(), env: WITH_KEY, config: ENABLED, vault });
+    const cfg = resolveDecisionModelConfig(
+      { ...host(), env: WITH_KEY, config: ENABLED, vault },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("disabled_by_vault");
   });
 });
@@ -324,13 +388,16 @@ describe("decision-model key through the custody store", () => {
       { name: "dm_key", value: STORED_DM_KEY, agent: "tester", now: NOW },
       restrictToOwner,
     );
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: { [KEY_VAR]: REF_VALUE } as NodeJS.ProcessEnv,
-      config: ENABLED,
-      vault: null,
-      secretsVault: vault,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: { [KEY_VAR]: REF_VALUE } as NodeJS.ProcessEnv,
+        config: ENABLED,
+        vault: null,
+        secretsVault: vault,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("active");
     expect(cfg.keyPresent).toBe(true);
     expect(cfg.errors).toEqual([]);
@@ -338,32 +405,41 @@ describe("decision-model key through the custody store", () => {
 
   test("a plain key value keeps resolving exactly as before", () => {
     const vault = tempCustodyVault();
-    const without = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: ENABLED,
-      vault: null,
-    });
-    const withVaultOpt = resolveDecisionModelConfig({
-      ...host(),
-      env: WITH_KEY,
-      config: ENABLED,
-      vault: null,
-      secretsVault: vault,
-    });
+    const without = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: ENABLED,
+        vault: null,
+      },
+      defaultConfigPath(),
+    );
+    const withVaultOpt = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: WITH_KEY,
+        config: ENABLED,
+        vault: null,
+        secretsVault: vault,
+      },
+      defaultConfigPath(),
+    );
     expect(withVaultOpt).toEqual(without);
     expect(withVaultOpt.status).toBe("active");
   });
 
   test("an unresolvable reference is a named error, not a silent empty key", () => {
     const vault = tempCustodyVault();
-    const cfg = resolveDecisionModelConfig({
-      ...host(),
-      env: { [KEY_VAR]: "$secret:absent_name" } as NodeJS.ProcessEnv,
-      config: ENABLED,
-      vault: null,
-      secretsVault: vault,
-    });
+    const cfg = resolveDecisionModelConfig(
+      {
+        ...host(),
+        env: { [KEY_VAR]: "$secret:absent_name" } as NodeJS.ProcessEnv,
+        config: ENABLED,
+        vault: null,
+        secretsVault: vault,
+      },
+      defaultConfigPath(),
+    );
     expect(cfg.status).toBe("invalid");
     expect(cfg.keyPresent).toBe(false);
     expect(cfg.errors.join("\n")).toContain("absent_name");
@@ -398,13 +474,16 @@ describe("decision-model check (diagnostics) through the custody store", () => {
     );
     const fake = await startFakeSystemOne();
     try {
-      const report = await buildDecisionModelCheck({
-        ...host(),
-        env: REF_ENV,
-        config: { ...ENABLED, decision_model_base_url: fake.url },
-        vault,
-        ping: true,
-      });
+      const report = await buildDecisionModelCheck(
+        {
+          ...host(),
+          env: REF_ENV,
+          config: { ...ENABLED, decision_model_base_url: fake.url },
+          vault,
+          ping: true,
+        },
+        defaultConfigPath(),
+      );
       expect(report.status).toBe("active");
       expect(report.key_set).toBe(true);
       expect(report.ping?.ok).toBe(true);
@@ -417,12 +496,15 @@ describe("decision-model check (diagnostics) through the custody store", () => {
 
   test("an unresolvable reference degrades the check to invalid with the named error", async () => {
     const vault = diagnosticsCustodyVault();
-    const report = await buildDecisionModelCheck({
-      ...host(),
-      env: { [KEY_VAR]: "$secret:absent_name" } as NodeJS.ProcessEnv,
-      config: ENABLED,
-      vault,
-    });
+    const report = await buildDecisionModelCheck(
+      {
+        ...host(),
+        env: { [KEY_VAR]: "$secret:absent_name" } as NodeJS.ProcessEnv,
+        config: ENABLED,
+        vault,
+      },
+      defaultConfigPath(),
+    );
     // Before the custody thread this reported `active` with key_set true,
     // deferring the failure to the use site.
     expect(report.status).toBe("invalid");
@@ -447,13 +529,16 @@ describe("decision-model check (diagnostics) through the custody store", () => {
     clearHeldKey(kp);
     const fake = await startFakeSystemOne();
     try {
-      const report = await buildDecisionModelCheck({
-        ...host(),
-        env: REF_ENV,
-        config: { ...ENABLED, decision_model_base_url: fake.url },
-        vault,
-        ping: true,
-      });
+      const report = await buildDecisionModelCheck(
+        {
+          ...host(),
+          env: REF_ENV,
+          config: { ...ENABLED, decision_model_base_url: fake.url },
+          vault,
+          ping: true,
+        },
+        defaultConfigPath(),
+      );
       expect(report.status).toBe("invalid");
       expect(report.errors.join("\n")).toContain("locked");
       expect(report.ping?.ok).toBe(false);
@@ -480,13 +565,16 @@ describe("decision-model check (diagnostics) through the custody store", () => {
     rmSync(join(secretsDir(vault, restrictToOwner), "keyfile"));
     const fake = await startFakeSystemOne();
     try {
-      const report = await buildDecisionModelCheck({
-        ...host(),
-        env: REF_ENV,
-        config: { ...ENABLED, decision_model_base_url: fake.url },
-        vault,
-        ping: true,
-      });
+      const report = await buildDecisionModelCheck(
+        {
+          ...host(),
+          env: REF_ENV,
+          config: { ...ENABLED, decision_model_base_url: fake.url },
+          vault,
+          ping: true,
+        },
+        defaultConfigPath(),
+      );
       expect(report.status).toBe("invalid");
       expect(report.errors.join("\n")).toContain("missing");
       expect(report.ping?.ok).toBe(false);
@@ -514,13 +602,16 @@ function factoryCustodyVault(): string {
 
 /** Active config for the reference env value, pointed at an explicit base URL. */
 function activeReferenceConfig(baseUrl: string) {
-  return resolveDecisionModelConfig({
-    ...host(),
-    env: { [KEY_VAR]: "$secret:dm_key" } as NodeJS.ProcessEnv,
-    config: { ...ENABLED, decision_model_base_url: baseUrl },
-    vault: null,
-    secretsVault: undefined,
-  });
+  return resolveDecisionModelConfig(
+    {
+      ...host(),
+      env: { [KEY_VAR]: "$secret:dm_key" } as NodeJS.ProcessEnv,
+      config: { ...ENABLED, decision_model_base_url: baseUrl },
+      vault: null,
+      secretsVault: undefined,
+    },
+    defaultConfigPath(),
+  );
 }
 
 describe("decision-model provider factory through the custody store", () => {
@@ -580,12 +671,15 @@ describe("decision-model provider factory through the custody store", () => {
     const vault = factoryCustodyVault();
     const fake = await startFakeSystemOne();
     try {
-      const cfg = resolveDecisionModelConfig({
-        ...host(),
-        env: { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
-        config: { ...ENABLED, decision_model_base_url: fake.url },
-        vault: null,
-      });
+      const cfg = resolveDecisionModelConfig(
+        {
+          ...host(),
+          env: { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv,
+          config: { ...ENABLED, decision_model_base_url: fake.url },
+          vault: null,
+        },
+        defaultConfigPath(),
+      );
       expect(cfg.status).toBe("active");
       const env = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
       await makeDecisionProvider(cfg, env, restrictToOwner)!.decide(REQUEST, { timeoutMs: 2000 });

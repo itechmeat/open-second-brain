@@ -49,9 +49,9 @@ export async function cmdVaultInspect(argv: ReadonlyArray<string>): Promise<numb
   let result: ReturnType<typeof inspectPath>;
   let binding: ReturnType<typeof resolveWriteBinding>;
   try {
-    const scope = resolveVaultScope(vault);
+    const scope = resolveVaultScope(vault, defaultConfigPath());
     result = inspectPath(relpath, scope, vault);
-    binding = resolveWriteBinding(vault);
+    binding = resolveWriteBinding(vault, defaultConfigPath());
   } catch (exc) {
     process.stderr.write(`error: ${(exc as Error).message ?? exc}\n`);
     return 2;

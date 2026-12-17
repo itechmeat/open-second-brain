@@ -123,6 +123,7 @@ async function toolBrainTension(
           jaccard = rawJaccard;
         }
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
+          configPath: ctx.configPath ?? defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
           noteWalk: TENSION_NOTE_WALK,
           resolveAgentName,
@@ -187,12 +188,17 @@ async function toolBrainTension(
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
-        const verified = await verifyTensions(vault, records, {
-          noteWalk: TENSION_NOTE_WALK,
-          configPath: ctx.configPath ?? defaultConfigPath(),
-          protectToOwner: ctx.protectToOwner,
-          platformDirsEnv: processDirsEnv(),
-        });
+        const verified = await verifyTensions(
+          vault,
+          records,
+          {
+            noteWalk: TENSION_NOTE_WALK,
+            configPath: ctx.configPath ?? defaultConfigPath(),
+            protectToOwner: ctx.protectToOwner,
+            platformDirsEnv: processDirsEnv(),
+          },
+          defaultConfigPath(),
+        );
         return {
           action,
           available: verified.available,

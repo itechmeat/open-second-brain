@@ -196,12 +196,17 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
         } else {
           records = listUnresolvedTensions(vault);
         }
-        const verified = await verifyTensions(vault, records, {
-          noteWalk: TENSION_NOTE_WALK,
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          configPath: config,
-        });
+        const verified = await verifyTensions(
+          vault,
+          records,
+          {
+            noteWalk: TENSION_NOTE_WALK,
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            configPath: config,
+          },
+          defaultConfigPath(),
+        );
         if (wantsJson) {
           okJson({
             available: verified.available,

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Consolidated analytics dispatcher: timeline, belief evolution, concept synthesis, and attention flows behind the brain_analytics view parameter.
  *
@@ -88,7 +89,7 @@ async function toolBrainTimeline(
   // record the caller cannot read (under its pref- or ret- spelling) is
   // dropped, and a dream shared with one is kept while a transition it
   // names is readable.
-  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName);
+  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
   const visible = eventsAtReach(
     requestRefView(ctx),
     view.keep(events, (ev) => [ev.source.path, ev.prefId, ev.artifact]),
@@ -158,7 +159,7 @@ async function toolBrainBeliefEvolution(
   // At the caller's reach every row is asked under each spelling its
   // records answer to, and a pref_id target the caller cannot read is
   // answered as an absent one: no row at all.
-  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName);
+  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
   const targetShown = !hasPref || recordReadable(refs, (prefIdRaw as string).trim());
   const shown = <T>(
     rows: ReadonlyArray<T>,
@@ -230,7 +231,7 @@ async function toolBrainConceptSynthesis(
   const refs = requestRefView(ctx);
   const cluster = buildConceptCluster(ctx.vault, targetId, {
     includeUnlinked,
-    ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName).scope,
+    ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
     withholdsPrivate: refs.withholdsPrivate === true,
   });
   const targetShown = recordReadable(refs, cluster.targetId);
@@ -309,7 +310,7 @@ async function toolBrainDedup(
   // owner-taggable (a-label-is-not-a-boundary, U3). The totals and the
   // per-run trend beside it are folds over ingest RUNS with no artifact
   // in them, so they stay as measured.
-  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName);
+  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
   return {
     vault_path: vaultPathField(ctx),
     ...summary,

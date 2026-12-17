@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../config.ts";
 import { createHash } from "node:crypto";
 
 import { privateRegionTexts } from "../redactor.ts";
@@ -952,7 +953,7 @@ function rankTopicMatches(
  */
 function loadSessionPayloadPolicy(vault: string): ResolvedSessionPayloadPolicy {
   try {
-    return resolveSessionPayloadPolicy(loadBrainConfigDetailed(vault).config);
+    return resolveSessionPayloadPolicy(loadBrainConfigDetailed(vault, defaultConfigPath()).config);
   } catch {
     return BRAIN_SESSION_PAYLOAD_DEFAULTS;
   }

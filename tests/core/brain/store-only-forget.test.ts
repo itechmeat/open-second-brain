@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Forgetting on a switched vault whose legacy `Brain/` tree was removed:
  * the forget plan and `delete_by_source` find the store records derived
@@ -52,7 +53,7 @@ function switchedBench(): MigrationBench {
     `---\nid: sig-leaked\ntopic: leaked\nprinciple: Leaked rule\n_status: active\n` +
       `source_path: ${SOURCE}\n---\n`,
   );
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
   return made;
@@ -76,7 +77,7 @@ test("a lane entry's plan id is the store page's, not a stale legacy file's", ()
     join(vault, "Brain", "sources", "leaked.md"),
     `---\nid: source-current\nkind: brain-source\nsource_path: ${SOURCE}\n---\n\nSummary.\n`,
   );
-  expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   // The legacy tree is still on disk, with a stale id the store does not hold.
   writeFileSync(
     join(vault, "Brain", "sources", "leaked.md"),

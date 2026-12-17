@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The door and the product read and write one store (design Decision 7,
  * "Product integration"): what the CLI creates and writes reads through
@@ -176,7 +177,7 @@ function servedStore(marker: string | null) {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
     );
   }
   const restore = () => {

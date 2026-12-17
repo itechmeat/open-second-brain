@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The end-of-turn ask check (change stale-session-after-update, design
  * D7.2; spec `pulse-owner-asks`): what an agent asks the owner in its
@@ -679,7 +680,13 @@ export async function pulseAskVerdict(
         ? resolveHookModelVault(configPath)
         : { vault: options.vault ?? null, examinable: options.vaultUnexaminable !== true };
     const config = examinable
-      ? askVerdictConfig(configPath, vault, restrictToOwner, processDirsEnv(), options.env)
+      ? askVerdictConfig(
+          configPath ?? defaultConfigPath(),
+          vault,
+          restrictToOwner,
+          processDirsEnv(),
+          options.env,
+        )
       : null;
     const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
     if (questions.length === 0 && !modelOn) return null;

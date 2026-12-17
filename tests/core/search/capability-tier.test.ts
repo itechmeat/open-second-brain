@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The semantic capability tier is resolved ONCE and agreed on by every
  * surface that reports it (provenance-at-the-boundary, unit F).
@@ -263,6 +264,7 @@ describe("the four sites agree with the resolver", () => {
           protectToOwner: restrictToOwner,
           vault: tmp,
           config: configPath,
+          configPath: defaultConfigPath(),
         });
         const blocked = c.tier !== SEMANTIC_CAPABILITY_TIER.configured;
         expect(`${c.tier}: ${verdict.status === "skipped"}`).toBe(`${c.tier}: ${blocked}`);
@@ -411,11 +413,15 @@ describe("the capability predicate replaces the name sentinel", () => {
       writePref("b", "doc-tone", "Do not use exclamation marks in documentation");
 
       const provider = new SentinelNamedProvider();
-      const result = await detectSemanticDedup(prefVault, {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        provider,
-      });
+      const result = await detectSemanticDedup(
+        prefVault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          provider,
+        },
+        defaultConfigPath(),
+      );
       // Under the old `provider.name === "null"` sentinel this provider
       // passed the guard, embedded both principles, and the report read
       // `embedding`.

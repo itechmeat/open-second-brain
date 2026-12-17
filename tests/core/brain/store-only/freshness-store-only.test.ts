@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Source freshness on a switched vault with no `Brain/` tree. The pages
  * that carry a freshness contract are derived pages the brain writes
@@ -57,7 +58,7 @@ test("the recompile plan re-derives a stale handoff lane page from its transcrip
   writeLanePage(vault, handoff, { session_id: "s1", ...stamp }, "Handoff.\n", { overwrite: true });
   writeFileSync(transcript, "{}\n{}\n");
 
-  expect(planRecompile(vault).entries).toEqual([
+  expect(planRecompile(vault, { configPath: defaultConfigPath() }).entries).toEqual([
     {
       kind: "rederive-handoff",
       page: handoff,

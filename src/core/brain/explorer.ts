@@ -477,7 +477,7 @@ export function buildLiveServer(
     doctorPass: options.doctorPass,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
-    ...(configPath === undefined ? {} : { configPath }),
+    configPath: configPath ?? "",
   };
   const server = Bun.serve({
     hostname: "127.0.0.1",

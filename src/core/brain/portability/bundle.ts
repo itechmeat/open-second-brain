@@ -225,6 +225,7 @@ export function importBankBundle(
     agent?: string;
     trustedRestore?: boolean;
   },
+  configPath: string,
 ): BankImportResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "importBankBundle");
   if (bundle === null || typeof bundle !== "object") {
@@ -239,6 +240,7 @@ export function importBankBundle(
   const graphInput = bundle.graph ?? { nodes: [] };
   const graph = importVaultGraph(vault, graphInput, {
     platformDirsEnv: opts.platformDirsEnv,
+    configPath,
     mode: opts.mode ?? "skip",
   });
   // An absent section carried nothing. A present section that is not an
@@ -250,6 +252,7 @@ export function importBankBundle(
     platformDirsEnv: opts.platformDirsEnv,
     ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
     ...(opts.trustedRestore !== undefined ? { trustedRestore: opts.trustedRestore } : {}),
+    configPath,
   });
 
   return {

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A snapshot never holds the whole tar stream in memory.
  *
@@ -107,9 +108,14 @@ describe("a tar stream larger than the old 256 MB capture buffer", () => {
       // path that used to hold the whole stream AND a compressed copy.
       process.env["PATH"] = oversizedTarPath(PRODUCED_BYTES);
 
-      const snap = createSnapshot(vault, "upgrade-stream-oversized", {
-        reason: BRAIN_SNAPSHOT_REASON.upgrade,
-      });
+      const snap = createSnapshot(
+        vault,
+        "upgrade-stream-oversized",
+        {
+          reason: BRAIN_SNAPSHOT_REASON.upgrade,
+        },
+        defaultConfigPath(),
+      );
 
       expect(magic(snap.path)).toEqual([0x1f, 0x8b]);
       expect(statSync(snap.path).size).toBeLessThan(PRODUCED_BYTES / 100);
@@ -138,7 +144,12 @@ describe("the gzip fallback on a real tree", () => {
     const big = randomBytes(20 * 1024 * 1024);
     writeFileSync(join(vault, "Brain", "log", "big.md"), big);
 
-    createSnapshot(vault, "upgrade-stream-members", { reason: BRAIN_SNAPSHOT_REASON.upgrade });
+    createSnapshot(
+      vault,
+      "upgrade-stream-members",
+      { reason: BRAIN_SNAPSHOT_REASON.upgrade },
+      defaultConfigPath(),
+    );
 
     const extracted = extractSnapshotToTemp(vault, "upgrade-stream-members");
     try {

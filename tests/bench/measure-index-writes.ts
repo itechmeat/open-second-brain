@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Measure how many bytes an incremental index run writes, per pass.
  *
@@ -72,6 +73,7 @@ async function measured(label: string, vault: string): Promise<void> {
   const t0 = performance.now();
   const stats = await indexVault(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -114,6 +116,7 @@ try {
   console.log(`copied ${source} -> ${vault}; building the index...`);
   await indexVault(
     resolveSearchConfig({
+      configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Coverage for the per-page `_lifecycle` frontmatter emission added
  * in v0.10.15. Default-case absence is the backwards-compat anchor:
@@ -55,7 +56,10 @@ function basePref(
 
 describe("writePreference — _lifecycle emission", () => {
   test("does NOT emit _lifecycle when caller omits the field", () => {
-    const res = writePreference(vault, basePref("legacy"), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(vault, basePref("legacy"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const yaml = readFileSync(res.path, "utf8");
     expect(yaml).not.toContain("_lifecycle:");
     expect(yaml).not.toContain("lifecycle:");
@@ -64,13 +68,17 @@ describe("writePreference — _lifecycle emission", () => {
   test("emits _lifecycle when caller supplies it", () => {
     const res = writePreference(vault, basePref("modern", { lifecycle: "verified" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const yaml = readFileSync(res.path, "utf8");
     expect(yaml).toContain("_lifecycle: verified");
   });
 
   test("default lifecycle for parsed legacy file is stable (via readLifecycle)", () => {
-    const res = writePreference(vault, basePref("legacy2"), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(vault, basePref("legacy2"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const pref = parsePreference(res.path);
     expect(pref).toBeDefined();
     // Confirm the actual default contract: the read-side helper
@@ -82,11 +90,15 @@ describe("writePreference — _lifecycle emission", () => {
   });
 
   test("byte-identical second write when lifecycle is omitted both times", () => {
-    const res = writePreference(vault, basePref("idem"), { platformDirsEnv: processDirsEnv() });
+    const res = writePreference(vault, basePref("idem"), {
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
     const first = readFileSync(res.path, "utf8");
     writePreference(vault, basePref("idem"), {
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
+      configPath: defaultConfigPath(),
     });
     const second = readFileSync(res.path, "utf8");
     expect(second).toBe(first);
@@ -95,11 +107,13 @@ describe("writePreference — _lifecycle emission", () => {
   test("byte-identical second write when lifecycle is supplied both times", () => {
     const res = writePreference(vault, basePref("idem-mod", { lifecycle: "verified" }), {
       platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
     });
     const first = readFileSync(res.path, "utf8");
     writePreference(vault, basePref("idem-mod", { lifecycle: "verified" }), {
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
+      configPath: defaultConfigPath(),
     });
     const second = readFileSync(res.path, "utf8");
     expect(second).toBe(first);

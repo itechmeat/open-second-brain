@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The `brain_brief` views that build their envelopes themselves - daily,
  * weekly, monthly and today - answer at the caller's enforced ownership
@@ -124,7 +125,7 @@ function makePref(slug: string, owner?: string): void {
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
 }
 
@@ -501,7 +502,7 @@ describe("brain_brief view=digest answers the same caller as the digest resource
     // With no resolved identity nothing is narrowed, so the tool's render is
     // the renderer's own - the pre-gate output, byte for byte.
     expect(toolMarkdown).toBe(
-      renderDigest(vault, { storePagesIn, until: new Date(until) }).content,
+      renderDigest(vault, { storePagesIn, until: new Date(until) }, defaultConfigPath()).content,
     );
   });
 });
@@ -550,7 +551,7 @@ describe("the brain_brief report snapshots follow the caller's scope", () => {
           evidenced_by: [`[[sig-${slug}]]`],
           ...(owner !== undefined ? { owner } : {}),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
       );
     }
     return until;

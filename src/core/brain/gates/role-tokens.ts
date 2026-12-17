@@ -76,8 +76,8 @@ function tokenKey(token: string): string {
  * The operator's vault map text in the shared setting, or `null` when it
  * is not set (or only an agent ever won it).
  */
-function storedVaultMapText(vault: string): string | null {
-  const view = getBrainSetting({ vault }, VAULT_MAP_SETTING);
+function storedVaultMapText(vault: string, configPath: string): string | null {
+  const view = getBrainSetting({ vault, configPath }, VAULT_MAP_SETTING);
   if (!view.set || view.authority !== "human") return null;
   return typeof view.value === "string" ? view.value : null;
 }
@@ -102,8 +102,12 @@ function carryAgent(platformDirsEnv: PlatformDirsEnv): string {
 }
 
 /** The vault map text in force for `vault` on this machine (module docblock). */
-function vaultMapText(vault: string, platformDirsEnv: PlatformDirsEnv): string | null {
-  const stored = storedVaultMapText(vault);
+function vaultMapText(
+  vault: string,
+  platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
+): string | null {
+  const stored = storedVaultMapText(vault, configPath);
   if (stored !== null) return stored;
   if (!isStoreOnly({ vault })) {
     const path = join(vault, ...VAULT_MAP_REL.split("/"));
@@ -120,6 +124,7 @@ function vaultMapText(vault: string, platformDirsEnv: PlatformDirsEnv): string |
   const carried = carryOverBrainSetting(
     {
       vault,
+      configPath,
       authority: "human" as const,
       agent: carryAgent(platformDirsEnv),
       forgetDreamOwnerCheck: () => {
@@ -133,7 +138,7 @@ function vaultMapText(vault: string, platformDirsEnv: PlatformDirsEnv): string |
   // process set or unset it since the read above). Its value is the
   // answer: the operator's map, or null after an unset (the built-in
   // names), never the built-in names over a map that is in force.
-  return carried ? archived : storedVaultMapText(vault);
+  return carried ? archived : storedVaultMapText(vault, configPath);
 }
 
 /**
@@ -144,9 +149,10 @@ function vaultMapText(vault: string, platformDirsEnv: PlatformDirsEnv): string |
 export function loadVaultMap(
   vault: string,
   platformDirsEnv: PlatformDirsEnv,
+  configPath: string,
 ): Record<string, string> {
   const map: Record<string, string> = { ...DEFAULT_ROLE_TOKENS };
-  const text = vaultMapText(vault, platformDirsEnv);
+  const text = vaultMapText(vault, platformDirsEnv, configPath);
   if (text === null) return map;
   let raw: Record<string, string>;
   try {

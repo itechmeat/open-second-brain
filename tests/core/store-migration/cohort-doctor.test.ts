@@ -61,15 +61,19 @@ function migrated(): Machine {
 describe("doctor on the migration cohort", () => {
   test("lists each device: switched, pending with its date, retired by silence with the threshold", () => {
     const a = migrated();
-    const result = runDoctor(a.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const result = runDoctor(
+      a.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-b still writes the legacy Brain/ tree");
     expect(pending?.message).toContain("dev-a switched");
@@ -85,15 +89,19 @@ describe("doctor on the migration cohort", () => {
   test("nothing pending: advice that the tree can leave the vault, with the command", () => {
     const a = migrated();
     setSilenceDays(a, 10);
-    const result = runDoctor(a.vault, {
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-      now: NOW,
-    });
+    const result = runDoctor(
+      a.vault,
+      {
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     const uncertain = result.uncertain ?? [];
     expect(uncertain.map((u) => u.code)).not.toContain(LEGACY_DEVICES_PENDING_CODE);
     const leave = uncertain.find((u) => u.code === LEGACY_TREE_CAN_LEAVE_CODE);
@@ -109,15 +117,19 @@ describe("doctor on the migration cohort", () => {
     const a = migrated();
     setSilenceDays(a, 10);
     const before =
-      runDoctor(a.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: NOW,
-      }).uncertain ?? [];
+      runDoctor(
+        a.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: NOW,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? [];
     expect(before.map((u) => u.code)).not.toContain(LEGACY_DEVICES_PENDING_CODE);
     expect(before.find((u) => u.code === LEGACY_TREE_CAN_LEAVE_CODE)?.message).toContain(
       "dev-c retired by silence (last evidence 2026-09-01",
@@ -127,15 +139,19 @@ describe("doctor on the migration cohort", () => {
       `${JSON.stringify({ ts: "2026-11-18T09:00:00Z", event_type: "note", text: "back" })}\n`,
     );
     const uncertain =
-      runDoctor(a.vault, {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: attestationIndexStamp,
-        configPath: defaultConfigPath(),
-        env: process.env,
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        now: NOW,
-      }).uncertain ?? [];
+      runDoctor(
+        a.vault,
+        {
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: NOW,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? [];
     const pending = uncertain.find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-c pending (last evidence 2026-11-18)");
     expect(uncertain.map((u) => u.code)).not.toContain(LEGACY_TREE_CAN_LEAVE_CODE);
@@ -150,6 +166,7 @@ describe("the store status block on the migration cohort", () => {
     const block = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     const migration = block["migration"] as Record<string, unknown>;
     expect(migration["cohort"]).toMatchObject({
@@ -171,6 +188,7 @@ describe("the store status block on the migration cohort", () => {
     const block = buildStoreStatusBlock(
       { vault: a.vault, configPath: null },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
     );
     expect((block["migration"] as Record<string, unknown>)["cohort"]).toBeNull();
   });

@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Decision panel as a write-session kind
  * (Agent Write Contract Suite, t_0cc6fdff on the t_bc36a8a2 kernel).
@@ -46,14 +47,30 @@ function openPanel(over: Record<string, unknown> = {}) {
 }
 
 function drivePersonas(sessionId: string): ReturnType<typeof submitToPanelSession> {
-  let env = submitToPanelSession(vault, {
-    sessionId,
-    text: "Technically feasible with bounded effort.",
-    now: NOW,
-  });
-  env = submitToPanelSession(vault, { sessionId, text: "Strategically sound.", now: NOW });
-  env = submitToPanelSession(vault, { sessionId, text: "Risk is acceptable.", now: NOW });
-  env = submitToPanelSession(vault, { sessionId, text: "Users benefit immediately.", now: NOW });
+  let env = submitToPanelSession(
+    vault,
+    {
+      sessionId,
+      text: "Technically feasible with bounded effort.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
+  env = submitToPanelSession(
+    vault,
+    { sessionId, text: "Strategically sound.", now: NOW },
+    defaultConfigPath(),
+  );
+  env = submitToPanelSession(
+    vault,
+    { sessionId, text: "Risk is acceptable.", now: NOW },
+    defaultConfigPath(),
+  );
+  env = submitToPanelSession(
+    vault,
+    { sessionId, text: "Users benefit immediately.", now: NOW },
+    defaultConfigPath(),
+  );
   return env;
 }
 
@@ -116,11 +133,15 @@ test("open walks persona steps in order, then synthesis, then commits the note",
   expect(afterPersonas.prompt).toContain("Technically feasible");
   expect(afterPersonas.prompt).toContain("Users benefit immediately.");
 
-  const done = submitToPanelSession(vault, {
-    sessionId: opened.session_id,
-    text: "Adopt it; risks are manageable.",
-    now: NOW,
-  });
+  const done = submitToPanelSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      text: "Adopt it; risks are manageable.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(done.status).toBe("done");
 
   const note = readFileSync(join(vault, done.target_path), "utf8");
@@ -140,15 +161,23 @@ test("open walks persona steps in order, then synthesis, then commits the note",
 
 test("an empty persona answer is a correction, not an advance", () => {
   const opened = openPanel();
-  const env = submitToPanelSession(vault, { sessionId: opened.session_id, text: "  ", now: NOW });
+  const env = submitToPanelSession(
+    vault,
+    { sessionId: opened.session_id, text: "  ", now: NOW },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("needs-correction");
   expect(env.step).toBe("persona:technical");
   expect(env.errors.map((e) => e.code)).toContain("step-empty");
-  const retry = submitToPanelSession(vault, {
-    sessionId: opened.session_id,
-    text: "Feasible.",
-    now: NOW,
-  });
+  const retry = submitToPanelSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      text: "Feasible.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(retry.step).toBe("persona:strategic");
   expect(retry.attempts_left).toBe(3);
 });
@@ -156,11 +185,15 @@ test("an empty persona answer is a correction, not an advance", () => {
 test("a persona subset can be requested at open", () => {
   const opened = openPanel({ personas: ["risk", "technical"] });
   expect(opened.step).toBe("persona:risk");
-  const next = submitToPanelSession(vault, {
-    sessionId: opened.session_id,
-    text: "Low risk.",
-    now: NOW,
-  });
+  const next = submitToPanelSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      text: "Low risk.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(next.step).toBe("persona:technical");
 });
 
@@ -171,14 +204,22 @@ test("unknown persona selection is a structured error", () => {
 test("require_review parks the rendered note for operator approval", () => {
   const opened = openPanel({ requireReview: true });
   drivePersonas(opened.session_id);
-  const parked = submitToPanelSession(vault, {
-    sessionId: opened.session_id,
-    text: "Adopt.",
-    now: NOW,
-  });
+  const parked = submitToPanelSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      text: "Adopt.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(parked.status).toBe("needs-review");
   expect(existsSync(join(vault, parked.target_path))).toBe(false);
-  const approved = approveSession(vault, { sessionId: opened.session_id, now: NOW });
+  const approved = approveSession(
+    vault,
+    { sessionId: opened.session_id, now: NOW },
+    defaultConfigPath(),
+  );
   expect(approved.status).toBe("done");
   expect(readFileSync(join(vault, parked.target_path), "utf8")).toContain("## Synthesis");
 });
@@ -188,12 +229,20 @@ test("panel synthesis never overwrites an existing target", () => {
   mkdirSync(join(vault, "Brain", "decisions", "panels"), { recursive: true });
   writeFileSync(join(vault, target), "PRECIOUS\n");
   const opened = openPanel({ targetPath: target, personas: ["technical"] });
-  submitToPanelSession(vault, { sessionId: opened.session_id, text: "Feasible.", now: NOW });
-  const env = submitToPanelSession(vault, {
-    sessionId: opened.session_id,
-    text: "Adopt.",
-    now: NOW,
-  });
+  submitToPanelSession(
+    vault,
+    { sessionId: opened.session_id, text: "Feasible.", now: NOW },
+    defaultConfigPath(),
+  );
+  const env = submitToPanelSession(
+    vault,
+    {
+      sessionId: opened.session_id,
+      text: "Adopt.",
+      now: NOW,
+    },
+    defaultConfigPath(),
+  );
   expect(env.status).toBe("needs-correction");
   expect(env.errors.map((e) => e.code)).toContain("target-exists");
   expect(readFileSync(join(vault, target), "utf8")).toBe("PRECIOUS\n");
@@ -201,9 +250,14 @@ test("panel synthesis never overwrites an existing target", () => {
 
 test("dispatchSubmit routes by session kind", () => {
   const panel = openPanel();
-  expect(dispatchSubmit(vault, { sessionId: panel.session_id, text: "Fine.", now: NOW }).step).toBe(
-    "persona:strategic",
-  );
+  expect(
+    dispatchSubmit(vault, {
+      sessionId: panel.session_id,
+      text: "Fine.",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    }).step,
+  ).toBe("persona:strategic");
   const artifact = openArtifactSession(vault, {
     agent: "fixture-agent",
     targetPath: "Brain/notes/x.md",
@@ -213,13 +267,18 @@ test("dispatchSubmit routes by session kind", () => {
     sessionId: artifact.session_id,
     text: "---\nkind: note\n---\n\n# X\n",
     now: NOW,
+    configPath: defaultConfigPath(),
   });
   expect(env.status).toBe("done");
 });
 
 test("panel responses survive process restarts via the session file", () => {
   const opened = openPanel();
-  submitToPanelSession(vault, { sessionId: opened.session_id, text: "Feasible.", now: NOW });
+  submitToPanelSession(
+    vault,
+    { sessionId: opened.session_id, text: "Feasible.", now: NOW },
+    defaultConfigPath(),
+  );
   const probe = readWriteSession(vault, opened.session_id, NOW);
   expect(probe.session!.responses["persona:technical"]).toBe("Feasible.");
   expect(probe.session!.step).toBe("persona:strategic");

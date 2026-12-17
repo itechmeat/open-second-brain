@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The note-lane owner-frontmatter guard (write-side-trust, Task 13).
  *
@@ -150,7 +151,7 @@ describe("two-state probe: an update naming a foreign owner", () => {
     const vault = makeVault("probe-fail", GATE_MODE.fail);
     applyWriteBatch(vault, [createOp("notes/probe.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     const before = readFileSync(join(vault, "notes/probe.md"), "utf8");
 
@@ -158,7 +159,7 @@ describe("two-state probe: an update naming a foreign owner", () => {
     try {
       applyWriteBatch(vault, [updateOp("notes/probe.md", { owner: CROSS_OWNER_MARKER })], {
         platformDirsEnv: processDirsEnv(),
-        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
       });
     } catch (err) {
       caught = err;
@@ -177,13 +178,16 @@ describe("two-state probe: an update naming a foreign owner", () => {
     const vault = makeVault("probe-warn", GATE_MODE.warn);
     applyWriteBatch(vault, [createOp("notes/probe.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
 
     const result = applyWriteBatch(
       vault,
       [updateOp("notes/probe.md", { owner: CROSS_OWNER_MARKER })],
-      { platformDirsEnv: processDirsEnv(), configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] },
+      {
+        platformDirsEnv: processDirsEnv(),
+        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
+      },
     );
     expect(result.applied).toBe(1);
     expect(ownerOf(vault, "notes/probe.md")).toBe(CROSS_OWNER_MARKER);
@@ -201,7 +205,7 @@ describe("two-state probe: an update naming a foreign owner", () => {
     // The skipped rewrite is a write that did not happen, so it owes no
     // warn row: the ledger counts watched WRITES, not watched attempts.
     const vault = makeVault("probe-warn-skip", GATE_MODE.warn);
-    const opts = { configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] };
+    const opts = { configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath() };
     applyWriteBatch(vault, [createOp("notes/probe.md")], {
       ...opts,
       platformDirsEnv: processDirsEnv(),
@@ -226,13 +230,16 @@ describe("two-state probe: an update naming a foreign owner", () => {
     const vault = makeVault("probe-off");
     applyWriteBatch(vault, [createOp("notes/probe.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
 
     const result = applyWriteBatch(
       vault,
       [updateOp("notes/probe.md", { owner: CROSS_OWNER_MARKER })],
-      { platformDirsEnv: processDirsEnv(), configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] },
+      {
+        platformDirsEnv: processDirsEnv(),
+        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
+      },
     );
     expect(result.applied).toBe(1);
     expect(ownerOf(vault, "notes/probe.md")).toBe(CROSS_OWNER_MARKER);
@@ -251,7 +258,7 @@ describe("two-state probe: a create carrying a foreign owner", () => {
     const vault = makeVault("create-fail", GATE_MODE.fail);
     applyWriteBatch(vault, [createOp("notes/occupied.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
 
     for (const path of ["notes/fresh.md", "notes/occupied.md"]) {
@@ -262,6 +269,7 @@ describe("two-state probe: a create carrying a foreign owner", () => {
           path,
           frontmatter: { owner: CROSS_OWNER_MARKER },
           content: "claimed\n",
+          configPath: defaultConfigPath(),
         });
       } catch (err) {
         caught = err;
@@ -282,6 +290,7 @@ describe("two-state probe: a create carrying a foreign owner", () => {
       path: "notes/claimed.md",
       frontmatter: { owner: CROSS_OWNER_MARKER },
       content: "claimed\n",
+      configPath: defaultConfigPath(),
     });
     expect(result.outcome).toBe("created");
     expect(ownerOf(vault, "notes/claimed.md")).toBe(CROSS_OWNER_MARKER);
@@ -295,6 +304,7 @@ describe("two-state probe: a create carrying a foreign owner", () => {
       path: "notes/claimed.md",
       frontmatter: { owner: CROSS_OWNER_MARKER },
       content: "claimed\n",
+      configPath: defaultConfigPath(),
     });
     expect(result.outcome).toBe("created");
     expect(ownerOf(vault, "notes/claimed.md")).toBe(CROSS_OWNER_MARKER);
@@ -310,6 +320,7 @@ describe("matching-identity and unnamed owners always pass", () => {
       path: "notes/own.md",
       frontmatter: { owner: SELF },
       content: "own\n",
+      configPath: defaultConfigPath(),
     });
     expect(ownerOf(vault, "notes/own.md")).toBe(SELF);
   });
@@ -318,11 +329,11 @@ describe("matching-identity and unnamed owners always pass", () => {
     const vault = makeVault("update-own", GATE_MODE.fail);
     applyWriteBatch(vault, [createOp("notes/own.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     const result = applyWriteBatch(vault, [updateOp("notes/own.md", { owner: SELF })], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     expect(result.applied).toBe(1);
     expect(ownerOf(vault, "notes/own.md")).toBe(SELF);
@@ -338,7 +349,7 @@ describe("matching-identity and unnamed owners always pass", () => {
     const vault = makeVault("carry", GATE_MODE.fail);
     applyWriteBatch(vault, [createOp("notes/carried.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     // Stamp the foreign owner by hand, the way a page that predates the
     // gate (or arrived through a sync) would carry it.
@@ -348,7 +359,7 @@ describe("matching-identity and unnamed owners always pass", () => {
 
     const result = applyWriteBatch(vault, [updateOp("notes/carried.md", { body: "rewritten\n" })], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     expect(result.applied).toBe(1);
     expect(ownerOf(vault, "notes/carried.md")).toBe(CROSS_OWNER_MARKER);
@@ -363,7 +374,10 @@ describe("the batch kernel", () => {
       applyWriteBatch(
         vault,
         [createOp("notes/first.md"), createOp("notes/claimed.md", { owner: CROSS_OWNER_MARKER })],
-        { platformDirsEnv: processDirsEnv(), configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] },
+        {
+          platformDirsEnv: processDirsEnv(),
+          configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
+        },
       );
     } catch (err) {
       caught = err;
@@ -379,13 +393,13 @@ describe("the batch kernel", () => {
     const vault = makeVault("batch-update", GATE_MODE.fail);
     applyWriteBatch(vault, [createOp("notes/probe.md")], {
       platformDirsEnv: processDirsEnv(),
-      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
     });
     let caught: unknown;
     try {
       applyWriteBatch(vault, [updateOp("notes/probe.md", { owner: CROSS_OWNER_MARKER })], {
         platformDirsEnv: processDirsEnv(),
-        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
       });
     } catch (err) {
       caught = err;
@@ -402,7 +416,7 @@ describe("the refusal never answers the existence question", () => {
     try {
       applyWriteBatch(vault, [updateOp("notes/absent.md", { owner: CROSS_OWNER_MARKER })], {
         platformDirsEnv: processDirsEnv(),
-        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"],
+        configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? defaultConfigPath(),
       });
     } catch (err) {
       caught = err;
@@ -431,6 +445,7 @@ describe("the document composes with the note lane", () => {
         path: "notes/denied.md",
         frontmatter: { owner: SELF },
         content: "denied\n",
+        configPath: defaultConfigPath(),
       });
     } catch (err) {
       caught = err;

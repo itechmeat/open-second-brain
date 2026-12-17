@@ -467,7 +467,9 @@ export async function probeRetrievalCorpus(
     const status = await indexStatus(config);
     // No vault: no note roots to cover (design D14).
     const authorizedRoots =
-      config.vault === null ? [] : resolveNoteRoots(config.vault, config.platformDirsEnv);
+      config.vault === null
+        ? []
+        : resolveNoteRoots(config.vault, config.configPath!, config.platformDirsEnv);
     // Skip the second open when there is nothing it could answer: no
     // index to read, or no note root the operator authorized.
     const indexedRoots =

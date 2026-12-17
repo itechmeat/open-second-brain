@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * `promoteHostMemory` - the host-memory readback path (issue #277):
  * continuity `host_memory_write` records re-rendered as unconfirmed
@@ -52,7 +53,7 @@ import {
   existingPreferencePageText,
   writePreferencePageText,
 } from "../../../../src/core/brain/preference-page-write.ts";
-import { takeSnapshot } from "../../../../src/core/brain/snapshot-gate.ts";
+import { takeSnapshot } from "../../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
 
 /** The subject reads and writes the promotion receives from its caller, as the command supplies them. */
@@ -68,7 +69,8 @@ function promotionDeps() {
       path: string,
       explicit: string | undefined,
       configPath: string | undefined,
-    ) => resolvedOwnerFor(vault, path, explicit, configPath, processDirsEnv()),
+    ) =>
+      resolvedOwnerFor(vault, path, explicit, configPath ?? defaultConfigPath(), processDirsEnv()),
     existingPreferencePageText,
     writePreferencePageText,
     takeSnapshot,
@@ -147,7 +149,10 @@ function promotionOf(recordId: string) {
 describe("promoteHostMemory", () => {
   test("dry-run plans and writes nothing", () => {
     const record = writeHostMemory("User prefers dark mode");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
 
     expect(res.mode).toBe("dry-run");
     expect(res.total).toBe(1);
@@ -162,17 +167,20 @@ describe("promoteHostMemory", () => {
 
   test("apply creates a page under the trial window with ledger provenance", () => {
     const record = writeHostMemory("User prefers dark mode");
-    const windowDays = loadBrainConfig(vault).dream.unconfirmed_window_days;
+    const windowDays = loadBrainConfig(vault, defaultConfigPath()).dream.unconfirmed_window_days;
     const expectedUntil = isoSecond(new Date(NOW.getTime() + windowDays * 24 * 60 * 60 * 1000));
     const owner = resolvedOwnerFor(
       vault,
       preferencePath(vault, hostRef(record.id)),
       undefined,
-      undefined,
+      defaultConfigPath(),
       processDirsEnv(),
     );
 
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.applied).toHaveLength(1);
     expect(res.snapshotRunId).not.toBeNull();
 
@@ -204,7 +212,7 @@ describe("promoteHostMemory", () => {
     const opts = { ...withoutResolver, vault, mode: "apply", now: NOW } as unknown as Parameters<
       typeof promoteHostMemory
     >[0];
-    expect(() => promoteHostMemory(opts)).toThrow(/resolveAgent/);
+    expect(() => promoteHostMemory(opts, defaultConfigPath())).toThrow(/resolveAgent/);
     expect(existsSync(preferencePath(vault, hostRef(record.id)))).toBe(false);
     expect(existsSync(promotionsJson())).toBe(false);
     expect(promoteSnapshots()).toEqual([]);
@@ -216,7 +224,7 @@ describe("promoteHostMemory", () => {
       brainConfigPath(vault),
       "schema_version: 1\ndream:\n  unconfirmed_window_days: 3\n",
     );
-    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW }, defaultConfigPath());
     const page = readFileSync(preferencePath(vault, hostRef(record.id)), "utf8");
     expect(page).toContain('unconfirmed_until: "2026-07-04T12:00:00Z"');
   });
@@ -228,23 +236,26 @@ describe("promoteHostMemory", () => {
       "schema_version: 1\nintegrity:\n  owner_scope_delivery: warn\n",
     );
     const record = writeHostMemory("User prefers dark mode");
-    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW }, defaultConfigPath());
     const page = readFileSync(preferencePath(vault, hostRef(record.id)), "utf8");
     expect(page).toContain("owner: promote-agent");
   });
 
   test("a second run over unchanged content plans SKIP_UNCHANGED and writes nothing", () => {
     const record = writeHostMemory("User prefers dark mode");
-    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW }, defaultConfigPath());
     const prefFile = preferencePath(vault, hostRef(record.id));
     const pageBefore = readFileSync(prefFile, "utf8");
 
-    const second = promoteHostMemory({
-      ...promotionDeps(),
-      vault,
-      mode: "apply",
-      now: new Date("2026-07-02T12:00:00Z"),
-    });
+    const second = promoteHostMemory(
+      {
+        ...promotionDeps(),
+        vault,
+        mode: "apply",
+        now: new Date("2026-07-02T12:00:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(second.plans.map((p) => p.action)).toEqual(["SKIP_UNCHANGED"]);
     expect(second.applied).toHaveLength(0);
     expect(second.skippedUnchanged).toHaveLength(1);
@@ -268,7 +279,10 @@ describe("promoteHostMemory", () => {
 
     let thrown: PromoteConflictsError | undefined;
     try {
-      promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+      promoteHostMemory(
+        { ...promotionDeps(), vault, mode: "apply", now: NOW },
+        defaultConfigPath(),
+      );
     } catch (err) {
       if (err instanceof PromoteConflictsError) thrown = err;
     }
@@ -285,7 +299,7 @@ describe("promoteHostMemory", () => {
 
   test("UPDATE re-renders the page and preserves accumulated evidence fields", () => {
     const record = writeHostMemory("User prefers dark mode");
-    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW }, defaultConfigPath());
     const prefFile = preferencePath(vault, hostRef(record.id));
 
     // Simulate accumulated evidence.
@@ -308,12 +322,15 @@ describe("promoteHostMemory", () => {
     manifest.promotions[record.id]!.sha256 = sha256Hex("stale");
     atomicWriteFileSync(promotionsJson(), JSON.stringify(manifest, null, 2) + "\n");
 
-    const res = promoteHostMemory({
-      ...promotionDeps(),
-      vault,
-      mode: "apply",
-      now: new Date("2026-07-01T12:00:01Z"),
-    });
+    const res = promoteHostMemory(
+      {
+        ...promotionDeps(),
+        vault,
+        mode: "apply",
+        now: new Date("2026-07-01T12:00:01Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(res.plans.map((p) => p.action)).toEqual(["UPDATE"]);
     const after = readFileSync(prefFile, "utf8");
     expect(after).toContain("_applied_count: 7");
@@ -323,7 +340,10 @@ describe("promoteHostMemory", () => {
 
   test("private records never promote and are counted through the store door", () => {
     writeHostMemory(`note <private>${PRIVATE_BODY}</private> end`);
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
 
     expect(res.total).toBe(1);
     expect(res.privateCount).toBe(1);
@@ -347,7 +367,10 @@ describe("promoteHostMemory", () => {
     expect(record.redacted).toBe(true);
     expect(record.private).toBe(false);
 
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.redactedCount).toBe(1);
     expect(res.applied).toHaveLength(1);
     const page = readFileSync(preferencePath(vault, hostRef(record.id)), "utf8");
@@ -361,7 +384,10 @@ describe("promoteHostMemory", () => {
       createdAt: "2026-06-20T10:00:00Z",
       payload: { action: "add", target: "user", content: "   " },
     });
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.skipped).toEqual([{ id: record.id, reason: "empty content" }]);
     expect(res.plans).toHaveLength(0);
   });
@@ -375,13 +401,16 @@ describe("promoteHostMemory", () => {
       payload: { action: "add", target: "user", content: `x <private>${PRIVATE_BODY}</private>` },
     });
 
-    const res = promoteHostMemory({
-      ...promotionDeps(),
-      vault,
-      mode: "dry-run",
-      month: "2026-06",
-      now: NOW,
-    });
+    const res = promoteHostMemory(
+      {
+        ...promotionDeps(),
+        vault,
+        mode: "dry-run",
+        month: "2026-06",
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     expect(res.total).toBe(1);
     expect(res.plans).toHaveLength(1);
     expect(res.plans.map((p) => p.basename)).not.toContain(july.id);
@@ -391,27 +420,36 @@ describe("promoteHostMemory", () => {
 
   test("an approval digest mismatch throws and writes nothing", () => {
     const record = writeHostMemory("User prefers dark mode");
-    const dry = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const dry = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     // The ledger moves between the approved dry run and the apply.
     writeHostMemory("A later fact", "2026-06-21T10:00:00Z");
 
     expect(() =>
-      promoteHostMemory({
-        ...promotionDeps(),
-        vault,
-        mode: "apply",
-        approvalDigest: dry.digest,
-        now: NOW,
-      }),
+      promoteHostMemory(
+        {
+          ...promotionDeps(),
+          vault,
+          mode: "apply",
+          approvalDigest: dry.digest,
+          now: NOW,
+        },
+        defaultConfigPath(),
+      ),
     ).toThrow(PromoteApprovalDigestError);
     try {
-      promoteHostMemory({
-        ...promotionDeps(),
-        vault,
-        mode: "apply",
-        approvalDigest: dry.digest,
-        now: NOW,
-      });
+      promoteHostMemory(
+        {
+          ...promotionDeps(),
+          vault,
+          mode: "apply",
+          approvalDigest: dry.digest,
+          now: NOW,
+        },
+        defaultConfigPath(),
+      );
     } catch (err) {
       // The remedy must be a command that exists: the verb has no
       // --dry-run flag, the default IS the dry run (M5).
@@ -423,21 +461,30 @@ describe("promoteHostMemory", () => {
     expect(promotionOf(record.id)).toBeUndefined();
 
     // The fresh digest the new dry run prints is what the next apply takes.
-    const fresh = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const fresh = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(fresh.digest).not.toBe(dry.digest);
-    const applied = promoteHostMemory({
-      ...promotionDeps(),
-      vault,
-      mode: "apply",
-      approvalDigest: fresh.digest,
-      now: NOW,
-    });
+    const applied = promoteHostMemory(
+      {
+        ...promotionDeps(),
+        vault,
+        mode: "apply",
+        approvalDigest: fresh.digest,
+        now: NOW,
+      },
+      defaultConfigPath(),
+    );
     expect(applied.applied).toHaveLength(2);
   });
 
   test("apply without a digest works - the interactive path", () => {
     writeHostMemory("User prefers dark mode");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.applied).toHaveLength(1);
     expect(existsSync(preferencePath(vault, hostRef(res.applied[0]!.basename)))).toBe(true);
   });
@@ -448,11 +495,14 @@ describe("promoteHostMemory", () => {
     // a numeric first line cannot break the tag rule; it rides along as
     // the `principle` display text.
     writeHostMemory("42");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.plans.map((p) => p.action)).toEqual(["CREATE"]);
     expect(res.skipped).toHaveLength(0);
     const recordId = res.plans[0]!.basename;
-    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW }, defaultConfigPath());
     const page = readFileSync(preferencePath(vault, hostRef(recordId)), "utf8");
     expect(page).toContain(`topic: ${hostRef(recordId)}`);
     expect(page).toContain('principle: "42"');
@@ -464,7 +514,10 @@ describe("promoteHostMemory", () => {
     const shared = "aaaaaaaaaaaaaaaa";
     writeRawHostRecord(`ctn_20260620000000_${shared}`, "First fact");
     writeRawHostRecord(`ctn_20260621000000_${shared}`, "Second fact");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.plans).toHaveLength(1);
     expect(res.skipped).toHaveLength(1);
     expect(res.skipped[0]!.reason).toContain("already claimed by record");
@@ -472,11 +525,14 @@ describe("promoteHostMemory", () => {
 
   test("a retired page is never resurrected by a re-run", () => {
     const record = writeHostMemory("User prefers dark mode");
-    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW }, defaultConfigPath());
     // The operator (or the dream pass) retires the promoted page.
     renameSync(preferencePath(vault, hostRef(record.id)), retiredPath(vault, hostRef(record.id)));
 
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.plans).toHaveLength(0);
     expect(res.skipped).toHaveLength(1);
     expect(res.skipped[0]!.reason).toContain("retired copy exists");
@@ -485,7 +541,10 @@ describe("promoteHostMemory", () => {
 
   test("apply writes the promote-host-memory snapshot and log event", () => {
     writeHostMemory("User prefers dark mode");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
 
     expect(res.snapshotRunId).not.toBeNull();
     expect(res.snapshotRunId!).toStartWith("promote-host-memory-");
@@ -503,7 +562,10 @@ describe("promoteHostMemory", () => {
     const urlCred = `postgres://deploy:${fakeCredential("Hunter2", "-Fake")}@db.example.test:5432/app`;
     const content = `DB is ${urlCred} and the key is ${FAKE_VENDOR_KEY}`;
     const record = writeHostMemory(content);
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
 
     // The write-time flag stays false (the ledger redacts under the loose
     // defaults), and the strict re-scan is what caught these.
@@ -532,7 +594,10 @@ describe("promoteHostMemory", () => {
       "June 23",
     );
     writeRawHostRecord("ctn_20260623!:000000_feeddadfeeddad1", "Bad id row");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.plans.map((p) => p.action)).toEqual(["CREATE"]);
     expect(res.plans[0]!.basename).toBe(good.id);
     const reasons = res.skipped.map((s) => s.reason).toSorted();
@@ -547,15 +612,21 @@ describe("promoteHostMemory", () => {
       '{"version": 1, "promotions": {"ctn_2026',
       "utf8",
     );
-    const dry = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
+    const dry = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
     expect(dry.manifestCorrupt).toBe(true);
     // The plan computed against the empty history names the loss: the
     // landed page (none here) would show CONFLICT, the row plans CREATE.
     expect(dry.plans.map((p) => p.action)).toEqual(["CREATE"]);
 
-    expect(() => promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW })).toThrow(
-      PromoteManifestCorruptError,
-    );
+    expect(() =>
+      promoteHostMemory(
+        { ...promotionDeps(), vault, mode: "apply", now: NOW },
+        defaultConfigPath(),
+      ),
+    ).toThrow(PromoteManifestCorruptError);
     expect(promoteSnapshots()).toEqual([]);
     // The garbage file is not flattened to an empty set by the run.
     expect(
@@ -567,7 +638,10 @@ describe("promoteHostMemory", () => {
     writeHostMemory("User prefers dark mode", "2026-06-20T10:00:00Z");
     writeHostMemory("User prefers dark mode", "2026-06-21T10:00:00Z");
     writeHostMemory("User prefers dark mode", "2026-06-22T10:00:00Z");
-    const res = promoteHostMemory({ ...promotionDeps(), vault, mode: "apply", now: NOW });
+    const res = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "apply", now: NOW },
+      defaultConfigPath(),
+    );
     expect(res.plans).toHaveLength(1);
     expect(res.skipped).toHaveLength(2);
     for (const skip of res.skipped) {
@@ -581,13 +655,19 @@ describe("promoteHostMemory", () => {
 
   test("the same content seals identically across runs - the approval binds the plan", () => {
     writeHostMemory("User prefers dark mode");
-    const first = promoteHostMemory({ ...promotionDeps(), vault, mode: "dry-run", now: NOW });
-    const second = promoteHostMemory({
-      ...promotionDeps(),
-      vault,
-      mode: "dry-run",
-      now: new Date("2026-08-15T08:30:00Z"),
-    });
+    const first = promoteHostMemory(
+      { ...promotionDeps(), vault, mode: "dry-run", now: NOW },
+      defaultConfigPath(),
+    );
+    const second = promoteHostMemory(
+      {
+        ...promotionDeps(),
+        vault,
+        mode: "dry-run",
+        now: new Date("2026-08-15T08:30:00Z"),
+      },
+      defaultConfigPath(),
+    );
     expect(second.digest).toBe(first.digest);
     expect(second.localDate).toBe("2026-08-15");
   });

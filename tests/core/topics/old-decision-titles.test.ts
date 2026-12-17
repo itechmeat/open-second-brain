@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Decisions a release recorded before decision events carried a title
  * (field check, fourth rerun item 16): every surface that names a decision
@@ -56,7 +57,8 @@ function machineWithOldDecisions(layout: Layout): Machine {
   const a = fleet.machine("dev-a");
   a.use();
   for (const [rel, text] of Object.entries(oldLegacyFiles())) a.write(rel, text);
-  if (layout === "switched") expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  if (layout === "switched")
+    expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   else appendOldDualWrites(a.store());
   const store = a.store();
   claimViewWriter(store, { agent: "t" });

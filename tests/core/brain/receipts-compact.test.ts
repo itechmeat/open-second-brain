@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Receipt fold engine (storage-lifecycle, Lane 3 task 3.2).
  *
@@ -59,7 +60,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { withDeviceId, useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
-import { withDestructiveSnapshot } from "../../../src/core/brain/snapshot-gate.ts";
+import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -936,13 +937,19 @@ describe("compactReceiptLedgers", () => {
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
     };
-    compactReceiptLedgers(vault, { platformDirsEnv: processDirsEnv(), ...input, dryRun: true });
+    compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
+      ...input,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(resolved).toBe(0);
     compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       ...input,
       dryRun: false,
       expect: 2,
+      configPath: defaultConfigPath(),
     });
     expect(resolved).toBe(1);
   });

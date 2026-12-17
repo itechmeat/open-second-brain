@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The page-dedup apply loop is fail-soft per merge attempt (Lane 5, Task
  * 5.2): one cluster's MergeChainError - or any other per-attempt failure -
@@ -98,7 +99,7 @@ describe("applyDedupCandidates", () => {
     const sabotaged = first.secondaries[0]!;
     unlinkSync(join(vault, "Brain", "preferences", `${sabotaged.id}.md`));
 
-    const applied = applyDedupCandidates(vault, report.candidates);
+    const applied = applyDedupCandidates(vault, report.candidates, defaultConfigPath());
 
     // The failure is named by cluster key, SECONDARY (review L8 - a cluster
     // can hold several secondaries, and the report must say which one
@@ -121,7 +122,11 @@ describe("applyDedupCandidates", () => {
     writePoolPage("preferences", "a", "topic-one", "the first rule", "see also [[pref-b]]");
     writePoolPage("preferences", "b", "topic-one", "the first rule");
 
-    const applied = applyDedupCandidates(vault, findDuplicateCandidates(vault).candidates);
+    const applied = applyDedupCandidates(
+      vault,
+      findDuplicateCandidates(vault).candidates,
+      defaultConfigPath(),
+    );
     expect(applied.failures).toEqual([]);
     expect(applied.merged).toBe(1);
   });
@@ -140,7 +145,7 @@ describe("applyDedupCandidates", () => {
     const notesDir = join(vault, "Brain", "notes");
     chmodSync(notesDir, 0o555);
     try {
-      const applied = applyDedupCandidates(vault, report.candidates);
+      const applied = applyDedupCandidates(vault, report.candidates, defaultConfigPath());
 
       expect(applied.failures).toHaveLength(1);
       expect(applied.failures[0]!.key).toBe(report.candidates[0]!.key);

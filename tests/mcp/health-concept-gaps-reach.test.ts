@@ -1,3 +1,4 @@
+import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The semantic-health readers count concept gaps over the principles the
  * caller may read.
@@ -67,7 +68,7 @@ function withheldPreference(vault: string, index: number): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
   );
   const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
   const text = readFileSync(path, "utf8");
