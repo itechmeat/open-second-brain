@@ -485,23 +485,17 @@ Core SHALL import no entry. Cross-entry imports SHALL match exactly the active s
 
 ### Requirement: Storage has no feature imports
 
-All files assigned to storage by the module catalogue SHALL be free of imports of domain modules, including undeclared units and claimed flat-root files, except the two temporary pairs listed below, each only until its end condition holds. Storage SHALL preserve write refusal, visibility, ordering, recovery and fold semantics for every caller.
+All files assigned to storage by the module catalogue SHALL be free of imports of domain modules, including undeclared units and claimed flat-root files. Storage SHALL preserve write refusal, visibility, ordering, recovery and fold semantics for every caller.
 
-#### Scenario: Temporary storage imports
+#### Scenario: Storage imports
 
 - **WHEN** verification checks the storage imports of domain modules under corrected ownership
-- **THEN** only the following pairs may remain, each exactly as listed
-- **AND** any other pair, including a different importer, target or imported name, fails
+- **THEN** no pair remains, and any pair, including a different importer, target or imported name, fails
 
-| Pair relative to `src/core/` | End condition | Removed by |
-| --- | --- | --- |
-| `store/appender.ts` to `repairs/requirement-gate.ts`, for the mandatory batch check of append | The kernel text door admits the version comparison and its parser, so storage can own the requirements reader and the refusal | `kernel-door-sweep` |
-| `store/partition-leave.ts` to `board/session-paths.ts`, for the purge of a lost board page | The cycle between the board and the dream is cut, so the dream owner gate can take the board's cleanup from the board | `cut-remaining-cycles` |
+#### Scenario: The temporary storage pairs have ended
 
-#### Scenario: A temporary storage import outlives its condition
-
-- **WHEN** the end condition of a listed pair holds
-- **THEN** the same change removes the import, its list entry and its cycle cut line, and a listed pair that is gone while its entry remains fails verification
+- **WHEN** verification checks `store/appender.ts` and `store/partition-leave.ts` under `src/core/`
+- **THEN** neither imports `repairs/requirement-gate.ts` or `board/session-paths.ts`, storage owning the requirement gate and the purge of a lost board page
 
 #### Scenario: A feature is behind a door
 
