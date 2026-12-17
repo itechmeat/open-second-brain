@@ -99,6 +99,8 @@ Record on current main, which holds both parts. 5.3: `bun run verify:models` and
 - [x] 11.1 With implementation complete, mark the archive boxes for the archived copy and run `openspec archive store-door --yes`. Require exactly the bookkeeping paths of the archive row.
 - [x] 11.2 Run `openspec validate store-door --type spec --strict` and compare the resulting requirements with the delta. If the archive or validation fails, correct the discrepancy and leave no false completion mark.
 
+Record of the archive. 11.1: the archive moved `changes/store-door/` to `changes/archive/2026-12-18-store-door/` and added `specs/store-door/spec.md`, the paths of the archive row. Deviation with its reason: the same pull request archives `decouple-store-and-diagnostics`, `decouple-storage-and-diagnostics` and `relocate-serving-and-migration` and carries the test isolation changes their records name, in `tests/setup.ts`, `tests/core/brain/trust/operator-summary.test.ts`, `tests/core/brain/secrets/owner-protection.test.ts` and `tests/core/brain/store-only/freeze-pending-marker.test.ts`, because the whole-suite run of 5.4 and 9.1 needed them. 11.2: `openspec validate store-door --type spec --strict` passes, and the requirements and scenarios of `specs/store-door/spec.md` equal the delta apart from one addition made in review of that pull request: the requirement names the four door values beyond the Decision 2 table, `buildRecord`, `initPreflight`, `createFileOnce` and `writeBlob`, in a scenario of their own, as 10.1 records them.
+
 ## After CI of each part
 
 Read the completed Windows and Linux shard summaries independently. Verify the Linux model job ran the store checks and self-test. Missing or failed coverage leaves acceptance incomplete.
