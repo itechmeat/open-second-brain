@@ -202,6 +202,7 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/text",
   "core/integrity",
   "core/egress",
+  STORAGE_ROW,
   "core/machine",
   "cli",
   "core/brain/secrets",
@@ -308,34 +309,6 @@ const HELD_BY_SHIMS: ReadonlyArray<PairRecord> = [];
 
 /** The proposals the cut list does not hold that are neither exceptions nor held by shims. */
 const UNLISTED: ReadonlyArray<PairRecord> = [
-  pair("module", "src/core/brain/anticipatory-queue.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/brain/anticipatory-queue.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/brain/dream-trigger/due.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/brain/dream-trigger/outcome.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/pulse/outdated-facts.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/pulse/outdated-marks.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/pulse/outdated-marks.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/pulse/trigger-run.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/pulse/trigger-run.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/pulse/trigger.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/pulse/trigger.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/pulse/watch-state.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/pulse/watch.ts", "src/core/runtime/process-identity.ts"),
-  // Held by the shim exceptions until group 7 removed them; each ends once the closing
-  // edges of owners not yet complete stop keeping core/store-migration in a cycle with
-  // core/machine.
-  pair("module", "src/core/store-migration/auto-removal.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/auto-state.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/auto-worker.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/device-config.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/store-migration/gate-state.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/gate-state.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/owner-only-copy.ts", "src/core/runtime/owner-acl.ts"),
-  pair("module", "src/core/store-migration/quiesce.ts", "src/core/runtime/process-alive.ts"),
-  pair("module", "src/core/store-migration/quiesce.ts", "src/core/runtime/process-identity.ts"),
-  pair("module", "src/core/store-migration/spill-map.ts", "src/core/runtime/process-alive.ts"),
   // Ends with the class 3 cut of the lazy load from pipeline/store-open.ts to index.ts.
   pair("file", "src/core/search/feedback-capture.ts", "src/core/search/search.ts"),
 ];

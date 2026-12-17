@@ -33,3 +33,5 @@ export {
 export { TAG_RE, extractTagValues, isObsidianTagValue, stripCode } from "./tags.ts";
 export { TAG_VALUE_RULE_TEXT, TagSyntaxError, requireObsidianTagValue } from "./tag-value.ts";
 export { chunkTokenStarts, countChunkTokens } from "./chunk-tokens.ts";
+export { compareVersions, parseVersion } from "./semver.ts";
+export type { SemVer } from "./semver.ts";

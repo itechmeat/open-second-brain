@@ -26,6 +26,7 @@ import { dirname } from "node:path";
 
 import { isoSecond } from "../time.ts";
 import { CAPTURE_DECISION_LEDGER_STEM, captureDecisionLogPath } from "../paths.ts";
+import { resolveAppendShardId } from "../ledger-shards.ts";
 import { ledgerRowRecord } from "../../store/dual-write-records.ts";
 import { rowNamesPrivatePage } from "../../store/reference-privacy.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
@@ -216,7 +217,7 @@ function appendDecision(vault: string, decision: CaptureDecision): void {
     );
     return;
   }
-  const path = captureDecisionLogPath(vault);
+  const path = captureDecisionLogPath(vault, resolveAppendShardId());
   mkdirSync(dirname(path), { recursive: true });
   appendFileSync(path, `${JSON.stringify(decision)}\n`, { encoding: "utf8" });
 }

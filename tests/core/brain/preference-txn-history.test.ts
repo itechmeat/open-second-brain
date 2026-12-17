@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brainDirs, preferenceHistoryPath } from "../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
 import { readEditHistory } from "../../../src/core/brain/lifecycle/edit-history.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
@@ -90,6 +91,8 @@ describe("writePreferenceTxn edit-history", () => {
 
   test("omitting the history option creates no sidecar", () => {
     writePreferenceTxn(vault, baseInput(), [], { platformDirsEnv: processDirsEnv() });
-    expect(existsSync(preferenceHistoryPath(vault, "test-rule"))).toBe(false);
+    expect(existsSync(preferenceHistoryPath(vault, "test-rule", resolveAppendShardId()))).toBe(
+      false,
+    );
   });
 });

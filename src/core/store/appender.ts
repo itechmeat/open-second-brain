@@ -18,7 +18,7 @@
 
 import { basename, dirname } from "node:path";
 
-import { assertKindsAllowed } from "../repairs/requirement-gate.ts";
+import { assertKindsAllowed } from "./requirement-gate.ts";
 import {
   appendRecords as appendRecordsEngine,
   appendedBeforeFailure as appendedBeforeFailureEngine,

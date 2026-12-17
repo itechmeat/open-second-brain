@@ -17,6 +17,7 @@ import {
   type EditHistoryEntry,
 } from "../../../../src/core/brain/lifecycle/edit-history.ts";
 import { preferenceHistoryPath } from "../../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainTreeDigest, ledgerRows, switchDevice } from "./fixtures.ts";
@@ -63,7 +64,9 @@ describe("edit history once switched", () => {
     expect(rows(env)).toEqual([{ slug: "alpha", entry: ENTRY }]);
     expect(readEditHistory(env.vault, "alpha")).toEqual([ENTRY]);
     expect(readEditHistory(env.vault, "beta")).toEqual([]);
-    expect(existsSync(preferenceHistoryPath(env.vault, "alpha"))).toBe(false);
+    expect(existsSync(preferenceHistoryPath(env.vault, "alpha", resolveAppendShardId()))).toBe(
+      false,
+    );
     expect(brainTreeDigest(env.vault)).toBe(before);
   });
 
@@ -85,7 +88,9 @@ describe("edit history on an unswitched machine", () => {
     env = makeStoreEnv("o2b-wp7a-edit-history-legacy-", { dualWrite: false });
     markVault(env.vault, "vault-a");
     expect(appendEditHistory(env.vault, "alpha", [ENTRY], processDirsEnv())).toBe(1);
-    expect(existsSync(preferenceHistoryPath(env.vault, "alpha"))).toBe(true);
+    expect(existsSync(preferenceHistoryPath(env.vault, "alpha", resolveAppendShardId()))).toBe(
+      true,
+    );
     expect(rows(env)).toEqual([]);
     markVault(env.vault, "vault-b");
     expect(() =>

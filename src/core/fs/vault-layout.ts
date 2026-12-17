@@ -7,3 +7,13 @@
 
 /** Vault-relative root of the Brain layer. */
 export const BRAIN_ROOT_REL = "Brain";
+
+/**
+ * The reserved hidden folder in the vault root that is the default store
+ * root of an installation with a vault, so the store travels with the
+ * sync that already carries the vault. Never inside `Brain/` or the
+ * vault's device-local `.open-second-brain/` folder, which the legacy-tree
+ * removal and the device-local rules treat as their own. The note tools,
+ * the walkers, the search index and the view writer skip it.
+ */
+export const STORE_VAULT_DIR = ".open-second-brain-store";

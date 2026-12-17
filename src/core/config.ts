@@ -190,6 +190,7 @@ export function resolveViewTargetDir(
 
 /** The view target operations host code hands to portable callers. */
 export const VIEW_TARGET_HOST: ViewTargetHost = Object.freeze({
+  platform: process.platform,
   configuredViewTargetDir: (configPath?: string) => configuredViewTargetDir(configPath),
   resolveViewTargetDir: (storeRoot: string, configPath: string | undefined, vault: string | null) =>
     resolveViewTargetDir(storeRoot, configPath, vault),

@@ -11,6 +11,7 @@ import {
   skillProposalPendingPath,
   skillProposalRejectedPath,
 } from "../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -34,7 +35,7 @@ describe("procedural learning paths", () => {
     const rejected = skillProposalRejectedPath(vault, "release-notes");
     const procedure = procedurePath(vault, "release-notes");
     const index = proceduralMemoryIndexPath(vault);
-    const recurrence = proceduralRecurrencePath(vault);
+    const recurrence = proceduralRecurrencePath(vault, resolveAppendShardId());
 
     expect(pending).toBe(
       join(vault, "Brain", "skill-proposals", "pending", "prop-release-notes.md"),

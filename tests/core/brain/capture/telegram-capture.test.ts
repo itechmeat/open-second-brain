@@ -29,6 +29,7 @@ import {
   readCatchupWatermark,
 } from "../../../../src/core/brain/capture/capture-note.ts";
 import { captureDecisionLogPath } from "../../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
@@ -340,11 +341,13 @@ test("every handled update writes exactly one decision to the ledger", () => {
     ...baseOpts(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
-  const log = readFileSync(captureDecisionLogPath(vault), "utf8").trim().split("\n");
+  const log = readFileSync(captureDecisionLogPath(vault, resolveAppendShardId()), "utf8")
+    .trim()
+    .split("\n");
   expect(log).toHaveLength(2);
   const kinds = log.map((line) => (JSON.parse(line) as { result: string }).result);
   expect(kinds).toEqual(["captured", "rejected-chat"]);
-  expect(existsSync(captureDecisionLogPath(vault))).toBe(true);
+  expect(existsSync(captureDecisionLogPath(vault, resolveAppendShardId()))).toBe(true);
 });
 
 test("two capture hosts append to their own decision shards (t_774dea61)", () => {
@@ -451,7 +454,9 @@ test("the refusal decision lands in the decision ledger like every other", () =>
     ...baseOpts(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
   });
-  const log = readFileSync(captureDecisionLogPath(vault), "utf8").trim().split("\n");
+  const log = readFileSync(captureDecisionLogPath(vault, resolveAppendShardId()), "utf8")
+    .trim()
+    .split("\n");
   expect(log).toHaveLength(1);
   const row = JSON.parse(log[0]!) as { result: string; reason: string };
   expect(row.result).toBe("refused-contract");

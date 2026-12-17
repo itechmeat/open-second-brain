@@ -37,7 +37,7 @@ import { clamp01 } from "../math.ts";
 import { REDACTION_PLACEHOLDER, redactRawOutput } from "../redactor.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import { BRAIN_LOG_REL } from "./path-constants.ts";
-import { jsonlLedgerGrammar, readShardedLines } from "./ledger-shards.ts";
+import { jsonlLedgerGrammar, readShardedLines, resolveAppendShardId } from "./ledger-shards.ts";
 import { QUERY_DEMAND_LEDGER_STEM, queryDemandLogPath } from "./paths.ts";
 import { acquireLockSync } from "./sync-lockfile.ts";
 import {
@@ -286,7 +286,7 @@ function appendLegacyDemand(vault: string, record: QueryDemandRecord): void {
   // Per-device shard (t_774dea61): this device appends to a file no other
   // device writes, and the per-file lock plus the in-place compaction are
   // scoped to that one shard.
-  const path = queryDemandLogPath(vault);
+  const path = queryDemandLogPath(vault, resolveAppendShardId());
   mkdirSync(dirname(path), { recursive: true });
   const handle = acquireLockSync(path);
   try {

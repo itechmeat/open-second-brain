@@ -30,7 +30,7 @@ import { basename as pathBasename, dirname, join, posix, resolve, sep } from "no
 import { isFileAlreadyExists } from "../fs-atomic.ts";
 import { ensureInsideVault, vaultRelative } from "../path-safety.ts";
 import type { DegradationNotice } from "../integrity/degradation.ts";
-import { resolveAppendShardId, shardedFileName } from "./ledger-shards.ts";
+import { shardedFileName } from "../paths/index.ts";
 import {
   BRAIN_ACTIVE_FILE,
   BRAIN_ARCHIVED_SIGNALS_REL,
@@ -489,13 +489,13 @@ export function reportPagePath(vault: string, date: string, slug: string): strin
  * Lives next to the preference file; never enters the search index
  * because the walker only yields `.md` files.
  */
-export function preferenceHistoryPath(vault: string, slug: string): string {
+export function preferenceHistoryPath(vault: string, slug: string, shardId: string): string {
   // Per-device shard (t_774dea61): each machine appends to its own
   // history file; the empty device id keeps the legacy un-sharded name.
   return ensureInsideVault(
     join(
       brainDirs(vault).preferences,
-      shardedFileName(preferenceHistoryStem(slug), resolveAppendShardId(), JSONL_LEDGER_EXT),
+      shardedFileName(preferenceHistoryStem(slug), shardId, JSONL_LEDGER_EXT),
     ),
     vault,
   );
@@ -673,9 +673,9 @@ export const CAPTURE_DECISION_LEDGER_STEM = "capture-decisions";
  * legacy un-sharded name, so a vault without a device id writes the same
  * file it always did.
  */
-function brainLogLedgerPath(vault: string, stem: string): string {
+function brainLogLedgerPath(vault: string, stem: string, shardId: string): string {
   return ensureInsideVault(
-    join(vault, BRAIN_LOG_REL, shardedFileName(stem, resolveAppendShardId(), JSONL_LEDGER_EXT)),
+    join(vault, BRAIN_LOG_REL, shardedFileName(stem, shardId, JSONL_LEDGER_EXT)),
     vault,
   );
 }
@@ -684,8 +684,8 @@ function brainLogLedgerPath(vault: string, stem: string): string {
  * Recurrence support ledger, this device's shard:
  * `Brain/log/recurrence-support[.<deviceId>].jsonl`.
  */
-export function proceduralRecurrencePath(vault: string): string {
-  return brainLogLedgerPath(vault, RECURRENCE_LEDGER_STEM);
+export function proceduralRecurrencePath(vault: string, shardId: string): string {
+  return brainLogLedgerPath(vault, RECURRENCE_LEDGER_STEM, shardId);
 }
 
 /**
@@ -695,8 +695,8 @@ export function proceduralRecurrencePath(vault: string): string {
  * their result count and IDF-weighted coverage, aggregated to surface
  * recurring queries the vault answers poorly (unmet demand).
  */
-export function queryDemandLogPath(vault: string): string {
-  return brainLogLedgerPath(vault, QUERY_DEMAND_LEDGER_STEM);
+export function queryDemandLogPath(vault: string, shardId: string): string {
+  return brainLogLedgerPath(vault, QUERY_DEMAND_LEDGER_STEM, shardId);
 }
 
 /** Inbound-capture staging dir: `Brain/captures/` (seam 1, t_f8f5ef6a). */
@@ -725,10 +725,10 @@ export function captureArchivePath(vault: string, id: string): string {
  * One JSON line per inbound update the bot handled - accepted, rejected, or
  * malformed - so no update is ever silently dropped.
  */
-export function captureDecisionLogPath(vault: string): string {
+export function captureDecisionLogPath(vault: string, shardId: string): string {
   // Per-device shard (t_774dea61): the capture host on each machine appends
   // to its own file; the empty device id keeps the legacy name.
-  return brainLogLedgerPath(vault, CAPTURE_DECISION_LEDGER_STEM);
+  return brainLogLedgerPath(vault, CAPTURE_DECISION_LEDGER_STEM, shardId);
 }
 
 /** Log file for the given UTC date: `Brain/log/<YYYY-MM-DD>.md`. */
@@ -841,11 +841,7 @@ export function prefAuditPrefDir(vault: string, prefId: string): string {
  * still has a name, and so the shared shard grammar names this file the
  * same way it names every other ledger's.
  */
-export function prefAuditPath(
-  vault: string,
-  prefId: string,
-  shardId: string = resolveAppendShardId(),
-): string {
+export function prefAuditPath(vault: string, prefId: string, shardId: string): string {
   return ensureInsideVault(
     join(
       prefAuditPrefDir(vault, prefId),

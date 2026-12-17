@@ -46,7 +46,7 @@
  * per-call channel at every reader would duplicate that, not add to it.
  */
 
-import { STORE_VAULT_DIR } from "./store/constants.ts";
+import { STORE_VAULT_DIR } from "./fs/index.ts";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
