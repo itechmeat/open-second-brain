@@ -13,7 +13,7 @@ the module carries.
 
 ### Requirement: One portable storage boundary
 
-Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engine/index.ts`. Its declaration and catalogue row SHALL agree. The door SHALL expose exactly the Decision 2 surface and share one protocol with legacy callers. The engine SHALL have no feature, host or entry dependency, even through a shim. Implementation SHALL follow the Decision 8 allowlist without an R1 exception, whole-file relocation or new shim.
+Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engine/index.ts`. Its declaration and catalogue row SHALL agree. The door SHALL expose exactly the Decision 2 surface and the four legacy adapter values below, and share one protocol with legacy callers. The engine SHALL have no feature, host or entry dependency, even through a shim. Implementation SHALL follow the Decision 8 allowlist without an R1 exception, whole-file relocation or new shim.
 
 #### Scenario: The implementation diff is checked
 
@@ -24,6 +24,11 @@ Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engi
 
 - **WHEN** a source or test uses a private engine file directly, even in a type position
 - **THEN** the change fails acceptance even if the first declaration could record that edge
+
+#### Scenario: The legacy adapter values
+
+- **WHEN** the surface check compares the door with Decision 2 of the archived change `2026-12-18-store-door`
+- **THEN** it requires the four values the legacy adapters use beyond that table, `buildRecord`, `initPreflight`, `createFileOnce` and `writeBlob`, with no signature changed
 
 #### Scenario: The door spreads
 
