@@ -463,7 +463,6 @@ export async function cmdBrainBench(argv: string[]): Promise<number> {
   let report: BenchReport;
   try {
     report = await runMemoryBench({
-      configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       backgroundBuild: reindexStartInput(),

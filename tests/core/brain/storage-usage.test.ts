@@ -341,9 +341,8 @@ describe("the configured store location", () => {
           now: NOW,
           holder: "tester",
           tasks: [],
-          configPath,
         },
-        defaultConfigPath(),
+        configPath,
       );
       expect(lane.capacity?.tier).toBe("critical");
     } finally {

@@ -150,7 +150,8 @@ function unconfirmedWindowDays(vault: string, configPath: string): number {
  * and that every premise preference exists, then writes an unconfirmed
  * preference with the provenance level and premise wikilinks. Throws
  * {@link DeriveFactError} with no write on any validation failure, and a
- * `TypeError` when the required host is missing or partial.
+ * `TypeError` when the required host is missing or partial or the config
+ * path is missing.
  */
 export function deriveFact(
   vault: string,
@@ -163,6 +164,9 @@ export function deriveFact(
     typeof opts.host.writePreference !== "function"
   ) {
     throw new TypeError("derived fact: the premise read and the preference write are required");
+  }
+  if (typeof configPath !== "string") {
+    throw new TypeError("derived fact requires the config path from host or entry code");
   }
   const level = requireDerivationLevel(input.level);
   if (!input.slug.trim()) throw new DeriveFactError("derived fact missing slug");

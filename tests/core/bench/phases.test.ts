@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Bench phase pipeline (Memory Observability Suite, t_882c396a):
  * ingest -> index -> retrieve -> evaluate -> report over a disposable
@@ -20,7 +19,11 @@ import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
 import { countQuestionResults } from "../../../src/core/bench/guards.ts";
 import { loadLongMemEvalFixture } from "../../../src/core/bench/longmemeval.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
-import { benchSearchConfig, runMemoryBench } from "../../../src/core/bench/phases.ts";
+import {
+  benchMachineConfigPath,
+  benchSearchConfig,
+  runMemoryBench,
+} from "../../../src/core/bench/phases.ts";
 import { completeBenchPhase, createBenchRun } from "../../../src/core/bench/run-store.ts";
 import {
   BENCH_REPORT_SCHEMA,
@@ -142,12 +145,35 @@ describe("runMemoryBench", () => {
     // hold whatever the surrounding environment configures.
     const config = benchSearchConfig(
       runsDir,
-      defaultConfigPath(),
       DEFAULT_BENCH_KNOB_PIN,
       restrictToOwner,
       processDirsEnv(),
     );
     expect(config.semantic.enabled).toBe(false);
+  });
+
+  test("the bench config reads no machine config", () => {
+    // A key in the process's machine config must not reach the disposable
+    // bench vault: the run resolves against a config path it never writes.
+    const machineConfig = join(runsDir, "machine.yaml");
+    writeFileSync(machineConfig, "search_chunk_size: 7\n");
+    const saved = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = machineConfig;
+    try {
+      const vault = join(runsDir, "run", "vault");
+      const config = benchSearchConfig(
+        vault,
+        DEFAULT_BENCH_KNOB_PIN,
+        restrictToOwner,
+        processDirsEnv(),
+      );
+      expect(config.configPath).toBe(benchMachineConfigPath(vault));
+      expect(existsSync(benchMachineConfigPath(vault))).toBe(false);
+      expect(config.chunkSize).not.toBe(7);
+    } finally {
+      if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+      else process.env["OPEN_SECOND_BRAIN_CONFIG"] = saved;
+    }
   });
 
   test("full pipeline produces a diffable report with separate metric families", async () => {
@@ -158,7 +184,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     expect(report.schema).toBe(BENCH_REPORT_SCHEMA);
     expect(report.fixture).toBe("phase-suite");
@@ -217,7 +242,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: regression,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     expect(report.quality.passed).toBe(0);
     const q = report.questions.find((entry) => entry.id === "q-stale")!;
@@ -233,7 +257,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     // Remove the disposable vault: a resumed run must NOT need to
     // re-ingest or re-search - evaluation reuses stored results.
@@ -246,7 +269,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       resume: first.run_id,
-      configPath: defaultConfigPath(),
     });
     expect(resumed.run_id).toBe(first.run_id);
     expect(resumed.quality).toEqual(first.quality);
@@ -261,7 +283,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     // Change the fixture CONTENT while keeping every referenced note path:
     // the preflight's cross-reference guard (P7) must stay out of the way
@@ -280,7 +301,6 @@ describe("runMemoryBench", () => {
         fixture: changed,
         runsDir,
         resume: first.run_id,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/refused \(checkpoint_fixture_mismatch\).*same fixture, seed and cap/s);
   }, 30_000);
@@ -318,7 +338,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: seedA.fixture,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     await expect(
       runMemoryBench({
@@ -329,7 +348,6 @@ describe("runMemoryBench", () => {
         fixture: seedB.fixture,
         runsDir,
         resume: first.run_id,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/refused \(checkpoint_fixture_mismatch\)/);
   }, 30_000);
@@ -343,13 +361,7 @@ describe("runMemoryBench", () => {
       keywordWeight: 0.6,
       semantic: { enabled: false, provider: "local" },
     };
-    const config = benchSearchConfig(
-      runsDir,
-      defaultConfigPath(),
-      pin,
-      restrictToOwner,
-      processDirsEnv(),
-    );
+    const config = benchSearchConfig(runsDir, pin, restrictToOwner, processDirsEnv());
     expect(config.keywordWeight).toBe(0.6);
     expect(config.semantic.enabled).toBe(false);
     expect(config.semantic.provider).toBe("local");
@@ -364,7 +376,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       pinnedKnobs: { semantic: { enabled: false }, keywordWeight: 0.6 },
-      configPath: defaultConfigPath(),
     });
     const second = await runMemoryBench({
       host: benchHost(),
@@ -374,7 +385,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       pinnedKnobs: { semantic: { enabled: false }, keywordWeight: 0.5 },
-      configPath: defaultConfigPath(),
     });
     expect(first.run_id).not.toBe(second.run_id);
   }, 30_000);
@@ -387,7 +397,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     await expect(
       runMemoryBench({
@@ -399,7 +408,6 @@ describe("runMemoryBench", () => {
         runsDir,
         resume: first.run_id,
         pinnedKnobs: { semantic: { enabled: false }, keywordWeight: 0.6 },
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/run identity mismatch/);
   }, 30_000);
@@ -414,7 +422,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       pinnedKnobs: pin,
-      configPath: defaultConfigPath(),
     });
     const resumed = await runMemoryBench({
       host: benchHost(),
@@ -425,7 +432,6 @@ describe("runMemoryBench", () => {
       runsDir,
       resume: first.run_id,
       pinnedKnobs: pin,
-      configPath: defaultConfigPath(),
     });
     expect(resumed.run_id).toBe(first.run_id);
     expect(resumed.quality).toEqual(first.quality);
@@ -447,7 +453,6 @@ describe("runMemoryBench", () => {
           fixture: FIXTURE,
           runsDir,
           recallFloor: floor,
-          configPath: defaultConfigPath(),
         }),
       ).rejects.toThrow(/recallFloor .* is outside \[0, 1\]/);
     }
@@ -464,7 +469,6 @@ describe("runMemoryBench", () => {
         fixture: FIXTURE,
         runsDir,
         recallFloor: 1,
-        configPath: defaultConfigPath(),
       }),
     ).resolves.toBeDefined();
   }, 60_000);
@@ -489,7 +493,6 @@ describe("runMemoryBench", () => {
           fixture: FIXTURE,
           runsDir,
           sample,
-          configPath: defaultConfigPath(),
         }),
       ).rejects.toThrow(/bench run refused/);
     }
@@ -508,7 +511,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       sample: { seed: "seed-1", cap: 5 },
-      configPath: defaultConfigPath(),
     });
     const second = await runMemoryBench({
       host: benchHost(),
@@ -518,7 +520,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       sample: { seed: "seed-2", cap: 5 },
-      configPath: defaultConfigPath(),
     });
     expect(first.run_id).not.toBe(second.run_id);
     // Resuming with the same sampling options reuses the run.
@@ -531,7 +532,6 @@ describe("runMemoryBench", () => {
       runsDir,
       resume: first.run_id,
       sample: { seed: "seed-1", cap: 5 },
-      configPath: defaultConfigPath(),
     });
     expect(resumed.run_id).toBe(first.run_id);
     expect(readdirSync(runsDir)).toHaveLength(2);
@@ -546,7 +546,6 @@ describe("runMemoryBench", () => {
       fixture: FIXTURE,
       runsDir,
       sample: { seed: "seed-1", cap: 5 },
-      configPath: defaultConfigPath(),
     });
     await expect(
       runMemoryBench({
@@ -558,7 +557,6 @@ describe("runMemoryBench", () => {
         runsDir,
         resume: first.run_id,
         sample: { seed: "seed-1", cap: 3 },
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/run identity mismatch/);
     // And so does resuming a sampled run with no sampling options.
@@ -571,7 +569,6 @@ describe("runMemoryBench", () => {
         fixture: FIXTURE,
         runsDir,
         resume: first.run_id,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/run identity mismatch/);
   }, 30_000);
@@ -584,7 +581,6 @@ describe("runMemoryBench", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     // The guards add no field: the serialized top-level key order IS the
     // published shape a baseline diffs.
@@ -628,7 +624,6 @@ describe("runMemoryBench", () => {
         protectToOwner: restrictToOwner,
         fixture: FIXTURE,
         runsDir,
-        configPath: defaultConfigPath(),
       });
     } finally {
       process.stdout.write = original;
@@ -659,7 +654,6 @@ describe("the integrity guards wired in", () => {
         fixture: FIXTURE,
         runsDir,
         resume: "..",
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/all dots/);
     expect(readdirSync(runsDir)).toEqual([]);
@@ -677,7 +671,6 @@ describe("the integrity guards wired in", () => {
           protectToOwner: restrictToOwner,
           fixture: FIXTURE,
           runsDir,
-          configPath: defaultConfigPath(),
         }),
       ).rejects.toThrow(/embedding_provider must be/);
     } finally {
@@ -696,7 +689,6 @@ describe("the integrity guards wired in", () => {
         fixture: FIXTURE,
         runsDir,
         pinnedKnobs: { semantic: { enabled: true, provider: "local" } },
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/embeddings capability/);
     expect(readdirSync(runsDir)).toEqual([]);
@@ -718,7 +710,6 @@ describe("the integrity guards wired in", () => {
       fixture: FIXTURE,
       runsDir,
       now,
-      configPath: defaultConfigPath(),
     });
     const checkpointBefore = readFileSync(join(runsDir, first.run_id, "checkpoint.json"), "utf8");
     await expect(
@@ -730,7 +721,6 @@ describe("the integrity guards wired in", () => {
         fixture: FIXTURE,
         runsDir,
         now,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(new RegExp(`refused \\(run_dir_exists\\).*--resume ${first.run_id}`));
     expect(readFileSync(join(runsDir, first.run_id, "checkpoint.json"), "utf8")).toBe(
@@ -748,7 +738,6 @@ describe("the integrity guards wired in", () => {
       runsDir,
       resume: first.run_id,
       now,
-      configPath: defaultConfigPath(),
     });
     expect(resumed.run_id).toBe(first.run_id);
   }, 60_000);
@@ -769,7 +758,6 @@ describe("the integrity guards wired in", () => {
         fixture: FIXTURE,
         runsDir,
         resume: run.runId,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/refused \(run_artifact_missing\)/);
     // Refused before scoring: no results and no report exist.
@@ -785,7 +773,6 @@ describe("the integrity guards wired in", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     rmSync(join(runsDir, first.run_id, "results", "q-multi.json"));
     await expect(
@@ -797,7 +784,6 @@ describe("the integrity guards wired in", () => {
         fixture: FIXTURE,
         runsDir,
         resume: first.run_id,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/refused \(run_artifact_missing\).*q-multi\.json/s);
   }, 60_000);
@@ -925,7 +911,6 @@ describe("the embeddings capability path", () => {
         fixture: SEMANTIC_FIXTURE,
         runsDir,
         pinnedKnobs: SEMANTIC_PIN,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/embeddings capability/);
   }, 30_000);
@@ -953,7 +938,6 @@ describe("the embeddings capability path", () => {
         runsDir,
         capabilities: CAPABILITIES,
         pinnedKnobs: pin,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/spend gate/);
   }, 30_000);
@@ -968,7 +952,6 @@ describe("the embeddings capability path", () => {
       runsDir,
       capabilities: CAPABILITIES,
       pinnedKnobs: SEMANTIC_PIN,
-      configPath: defaultConfigPath(),
     });
     expect(report.quality.passed).toBe(report.quality.total);
     const receipt = report.embeddings;
@@ -1025,7 +1008,6 @@ describe("the embeddings capability path", () => {
       capabilities: CAPABILITIES,
       pinnedKnobs: SEMANTIC_PIN,
       now: t0,
-      configPath: defaultConfigPath(),
     });
     const cacheAfterFirst = readFileSync(join(runsDir, "embedding-cache.json"), "utf8");
     const second = await runMemoryBench({
@@ -1038,7 +1020,6 @@ describe("the embeddings capability path", () => {
       capabilities: CAPABILITIES,
       pinnedKnobs: SEMANTIC_PIN,
       now: new Date(t0.getTime() + 60_000),
-      configPath: defaultConfigPath(),
     });
     expect(second.run_id).not.toBe(first.run_id);
     expect(second.embeddings!.cache_misses).toBe(0);
@@ -1066,7 +1047,6 @@ describe("the embeddings capability path", () => {
         capabilities: CAPABILITIES,
         pinnedKnobs: SEMANTIC_PIN,
         now,
-        configPath: defaultConfigPath(),
       });
     };
     writeFileSync(
@@ -1093,7 +1073,6 @@ describe("the embeddings capability path", () => {
       runsDir,
       capabilities: CAPABILITIES,
       pinnedKnobs: SEMANTIC_PIN,
-      configPath: defaultConfigPath(),
     });
     expect(report.quality.passed).toBe(report.quality.total);
     const semanticQuestions = report.questions.filter((q) => q.category === "single_hop");
@@ -1113,7 +1092,6 @@ describe("the embeddings capability path", () => {
       protectToOwner: restrictToOwner,
       fixture: FIXTURE,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     // No question attempted the semantic lane, so no question carries the
     // figure - the latency block keeps exactly the keys it always had.

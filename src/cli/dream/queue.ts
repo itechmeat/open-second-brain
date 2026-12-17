@@ -97,7 +97,7 @@ function list(
   if (state !== undefined && !(DREAM_WORK_STATES as ReadonlyArray<string>).includes(state)) {
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
-  const configOpt = configPath !== undefined ? { configPath } : {};
+  const configOpt = { configPath: configPath ?? defaultConfigPath() };
   const status = queueStatus(
     vault,
     {
@@ -105,7 +105,7 @@ function list(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     },
-    defaultConfigPath(),
+    configOpt.configPath,
   );
   const waiting = waitingByOperation(
     status,
@@ -114,7 +114,7 @@ function list(
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     },
-    defaultConfigPath(),
+    configOpt.configPath,
   );
   if (json) {
     if (!status.available) writeJson(status);

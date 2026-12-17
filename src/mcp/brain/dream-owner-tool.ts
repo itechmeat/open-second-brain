@@ -65,10 +65,10 @@ async function toolBrainDreamOwner(
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   if (operation !== "status" && !local) throw new MCPError(INVALID_PARAMS, LOCAL_REACH_ONLY);
   const vault = contextVault(ctx);
-  const configOpt = ctx.configPath ? { configPath: ctx.configPath } : {};
+  const configOpt = { configPath: ctx.configPath ?? defaultConfigPath() };
 
   if (operation === "status") {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: local }, defaultConfigPath());
+    const status = dreamOwnerStatus(vault, { look: local }, configOpt.configPath);
     return {
       operation,
       enforced: status.enforced,
@@ -93,7 +93,7 @@ async function toolBrainDreamOwner(
               protectToOwner: ctx.protectToOwner,
               platformDirsEnv: processDirsEnv(),
             },
-            defaultConfigPath(),
+            configOpt.configPath,
           ),
         ))(
         queueStatus(
@@ -104,7 +104,7 @@ async function toolBrainDreamOwner(
             protectToOwner: ctx.protectToOwner,
             platformDirsEnv: processDirsEnv(),
           },
-          defaultConfigPath(),
+          configOpt.configPath,
         ),
       ),
       replay: replayStatusJson(
@@ -118,7 +118,7 @@ async function toolBrainDreamOwner(
               protectToOwner: ctx.protectToOwner,
               platformDirsEnv: processDirsEnv(),
             },
-            defaultConfigPath(),
+            configOpt.configPath,
           ),
         }),
       ),
@@ -128,7 +128,7 @@ async function toolBrainDreamOwner(
 
   const opened = openDreamOwnerStore(vault, ctx.configPath ?? undefined);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: false }, defaultConfigPath());
+    const status = dreamOwnerStatus(vault, { look: false }, configOpt.configPath);
     throw new MCPError(
       INVALID_PARAMS,
       `brain_dream_owner: ${describeDreamOwnerStatus(status)[0]!}`,

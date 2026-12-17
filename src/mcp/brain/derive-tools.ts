@@ -55,11 +55,10 @@ async function toolBrainDeriveFact(
         platformDirsEnv: processDirsEnv(),
         host: { memoryPageExists, writePreference },
         ...(readable !== undefined ? { readable } : {}),
-        // The ownership stamp resolves the writing identity from the
-        // server's own config, not from anything the caller sent.
-        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
       },
-      defaultConfigPath(),
+      // The ownership stamp resolves the writing identity from the
+      // server's own config, not from anything the caller sent.
+      ctx.configPath ?? defaultConfigPath(),
     );
     return { id: res.id, level: input.level, premises: input.premises };
   });

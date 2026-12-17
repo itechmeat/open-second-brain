@@ -49,7 +49,7 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../agent-identity.ts";
-import { resolveAgentName, defaultConfigPath } from "../config.ts";
+import { resolveAgentName } from "../config.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { vaultRelative } from "../path-safety.ts";
@@ -639,7 +639,7 @@ function collectDoctorIssues(
   const doctor = runDoctor(
     vault,
     {
-      configPath: defaultConfigPath(),
+      configPath,
       env,
       ...(readable !== undefined ? { readable } : {}),
       ...(dbPath !== undefined ? { dbPath } : {}),
@@ -717,7 +717,10 @@ export interface ApplyRepairOptions {
   readonly now?: Date;
   /** Agent identity recorded on each event. Resolver default when blank. */
   readonly agent?: string;
-  /** Config path for the agent-name resolver. */
+  /**
+   * The machine config path host or entry code resolved: the agent-name
+   * resolver, the settings reads and the doctor pass all read it.
+   */
   readonly configPath: string;
   /** Environment record the doctor pass resolves its runtime gates against. Required. */
   readonly env: Readonly<Record<string, string | undefined>>;

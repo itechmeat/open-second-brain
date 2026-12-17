@@ -867,6 +867,7 @@ export async function importSession(
           ? { summaryGroupSize: opts.recallSummaryGroupSize }
           : {}),
         ...(lineage.source !== "flat" ? { lineage } : {}),
+        configPath: opts.configPath,
       });
       recallTurnsImported = recalled.rawTurns.length;
       recallSummaryNodes = recalled.summaryNodes.length;

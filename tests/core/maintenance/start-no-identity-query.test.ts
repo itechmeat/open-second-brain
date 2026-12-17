@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A session start (or a server start) pays no subprocess for the automatic
  * store migration (change auto-store-migration): reading a process's start
@@ -162,10 +161,9 @@ async function start(): Promise<string | null> {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       oneTime: true,
     },
-    defaultConfigPath(),
+    configPath,
   );
   return result.migrationSpawn;
 }

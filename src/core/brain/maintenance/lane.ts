@@ -172,6 +172,7 @@ export interface EvaluateGatesOptions {
   /**
    * The explicit machine-config file the caller resolved from, so the
    * default census measures the store a `search_db_path` in it names.
+   * {@link runMaintenance} names its own `configPath` argument instead.
    */
   readonly configPath?: string;
 }
@@ -493,6 +494,10 @@ function evaluateStorageCapacityGate(
 export async function runMaintenance(
   vault: string,
   opts: RunMaintenanceOptions,
+  /**
+   * The machine config the policy, storage and capacity reads resolve
+   * from. It names the capacity gate's config too, whatever the options hold.
+   */
   configPath: string,
 ): Promise<RunMaintenanceResult> {
   const nowIso = opts.now.toISOString();
@@ -511,7 +516,7 @@ export async function runMaintenance(
       ...(opts.busy !== undefined ? { busy: opts.busy } : {}),
       ...(opts.readPressure !== undefined ? { readPressure: opts.readPressure } : {}),
       ...(opts.readCapacity !== undefined ? { readCapacity: opts.readCapacity } : {}),
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath,
       ...resolvePressureGate(opts.pressure, policy.host_pressure_percent),
       ...resolveCapacityGate(opts.capacity, storage),
     };

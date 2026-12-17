@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
@@ -53,14 +52,11 @@ export function buildLaneTasks(
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
   },
 ): lane.LaneTaskSet {
-  return lane.buildLaneTasks(
-    {
-      ...options,
-      o2bCommand: options.o2bCommand ?? o2bCommand,
-      dreamHost: options.dreamHost ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
-    },
-    defaultConfigPath(),
-  );
+  return lane.buildLaneTasks({
+    ...options,
+    o2bCommand: options.o2bCommand ?? o2bCommand,
+    dreamHost: options.dreamHost ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+  });
 }
 
 export function prepareClosedQuestions(
@@ -70,15 +66,11 @@ export function prepareClosedQuestions(
     boardHost?: decide.PrepareClosedQuestionsOptions["boardHost"];
   },
 ): Promise<Awaited<ReturnType<typeof decide.prepareClosedQuestions>>> {
-  return decide.prepareClosedQuestions(
-    vault,
-    {
-      ...options,
-      o2bCommand: options.o2bCommand ?? o2bCommand,
-      boardHost: options.boardHost ?? BOARD_HOST,
-    },
-    defaultConfigPath(),
-  );
+  return decide.prepareClosedQuestions(vault, {
+    ...options,
+    o2bCommand: options.o2bCommand ?? o2bCommand,
+    boardHost: options.boardHost ?? BOARD_HOST,
+  });
 }
 
 const healEnrichment: DreamHealEnrichment = (vault, options) => runHealEnrichment(vault, options);

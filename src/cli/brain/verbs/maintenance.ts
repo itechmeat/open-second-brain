@@ -384,31 +384,28 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // inside the task and receipts what the phase priced. `--force-cost`
       // bypasses a positive gate for this run and is recorded on the
       // receipt when it did override one.
-      const lane = buildLaneTasks(
-        {
-          env: process.env,
-          o2bCommand,
-          dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
-          vault,
-          configPath: config,
-          searchConfig,
-          protectToOwner: searchConfig.ownerProtection,
-          platformDirsEnv: searchConfig.platformDirsEnv,
-          now,
-          forceCost: flags["force-cost"] === true,
-          relinkApply: flags["relink-apply"] === true,
-          safeguardFor: laneSafeguard,
-          signal: interrupt.signal,
-          ...laneProgress,
-          ...(asJson
-            ? {}
-            : {
-                onBanner: (preview: EmbeddingSpendPreview) =>
-                  ok(formatSpendBanner(preview, searchConfig.semantic.costGateUsd)),
-              }),
-        },
-        defaultConfigPath(),
-      );
+      const lane = buildLaneTasks({
+        env: process.env,
+        o2bCommand,
+        dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        vault,
+        configPath: config,
+        searchConfig,
+        protectToOwner: searchConfig.ownerProtection,
+        platformDirsEnv: searchConfig.platformDirsEnv,
+        now,
+        forceCost: flags["force-cost"] === true,
+        relinkApply: flags["relink-apply"] === true,
+        safeguardFor: laneSafeguard,
+        signal: interrupt.signal,
+        ...laneProgress,
+        ...(asJson
+          ? {}
+          : {
+              onBanner: (preview: EmbeddingSpendPreview) =>
+                ok(formatSpendBanner(preview, searchConfig.semantic.costGateUsd)),
+            }),
+      });
       // Named, never dropped: a refused declaration journals nothing, and
       // the valid tasks still run.
       for (const reason of lane.custom.errors) {
@@ -438,10 +435,9 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           ...(window !== undefined ? { window } : {}),
           busy: { minutes: busyMinutes, threshold: busyThreshold },
           ...(retryTasks.length > 0 ? { retryTasks } : {}),
-          configPath: config,
           tasks: lane.tasks,
         },
-        defaultConfigPath(),
+        config,
       );
 
       // The run-level spend block: the banner this run announced and the

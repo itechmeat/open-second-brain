@@ -57,11 +57,11 @@ function declaredPrimaryAgent(vault: string | null, configPath: string): string 
  */
 export function dreamOwnerStatus(
   vault: string | null,
-  options: { readonly configPath?: string; readonly look: boolean },
+  options: { readonly look: boolean },
   configPath: string,
 ): DreamOwnerStatus {
   const declared = declaredPrimaryAgent(vault, configPath);
-  const opened = openDreamOwnerStore(vault, options.configPath);
+  const opened = openDreamOwnerStore(vault, configPath);
   if (opened.store === null) {
     return {
       enforced: false,
@@ -82,10 +82,7 @@ export function dreamOwnerStatus(
   let unsettled = false;
   try {
     if (options.look) {
-      const look = lookAtDreamOwner(
-        store,
-        options.configPath !== undefined ? { configPath: options.configPath } : {},
-      );
+      const look = lookAtDreamOwner(store, { configPath });
       state = look.state;
       releasedTo = look.released;
       unsettled = !look.settled;

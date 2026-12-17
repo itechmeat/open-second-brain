@@ -14,7 +14,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { loadNormalizedContinuityRecords } from "../brain/continuity/read-model.ts";
@@ -138,8 +138,6 @@ export interface BenchHost {
 
 export interface BenchRunOptions {
   readonly fixture: BenchFixture;
-  /** The machine config path host or entry code resolved. */
-  readonly configPath: string;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly runsDir: string;
@@ -263,45 +261,30 @@ interface RetrievedQuestion {
  * provider it does not recognise makes this throw. That is a loud, named
  * failure rather than a silently different bench.
  */
-/**
- * The search configuration every phase uses, driven by the run's knob
- * pin.
- *
- * `resolveSearchConfig` still reads `process.env`, and overrides are
- * applied last and win, so the pin is what makes the harness's network-
- * freedom an invariant instead of an inherited accident. The default pin
- * ({@link DEFAULT_BENCH_KNOB_PIN}) is the hardcoded semantic-off override
- * this function always applied - a named value now, so the default run
- * identity is deterministic and locomo report numbers stay identical. A
- * suite that declares the embeddings capability may pin the semantic
- * lane on (the deterministic local provider keeps the run network-free).
- *
- * Exported so the invariant is assertable directly. It has to be: a test
- * that sets the env vars and compares two reports passes whether or not
- * the override is there, because reaching the embedding lane also needs
- * an index built with embeddings, which the default harness does not
- * build. The resolved config is where the difference is real, so that is
- * what the test reads.
- *
- * One residual, named rather than implied: `resolveSearchConfig` parses
- * the provider name BEFORE merging overrides, so an env var naming a
- * provider it does not recognise makes this throw. That is a loud, named
- * failure rather than a silently different bench.
- */
 export function benchSearchConfig(
   vault: string,
-  configPath: string,
   pinnedKnobs: BenchPinnedKnobs = DEFAULT_BENCH_KNOB_PIN,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
 ): ReturnType<typeof resolveSearchConfig> {
   return resolveSearchConfig({
     vault,
-    configPath,
+    configPath: benchMachineConfigPath(vault),
     overrides: pinnedKnobs,
     protectToOwner,
     platformDirsEnv,
   });
+}
+
+/**
+ * The machine config path the bench resolves its search settings against:
+ * a file beside the disposable vault that the harness never writes. The
+ * bench reads no operator config, so no machine key (index path, chunking,
+ * store root, provider) reaches a run, and a report does not depend on the
+ * machine it ran on.
+ */
+export function benchMachineConfigPath(vault: string): string {
+  return join(dirname(vault), "bench-machine-config.absent");
 }
 
 /** Char budget per evidence excerpt a judged question carries. */
@@ -370,13 +353,7 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
   // will run under.
   const runDir = benchRunDirPath(opts.runsDir, opts.resume ?? freshRunId!);
   const vault = benchVaultDir(runDir);
-  const config = benchSearchConfig(
-    vault,
-    opts.configPath,
-    pinnedKnobs,
-    opts.protectToOwner,
-    opts.platformDirsEnv,
-  );
+  const config = benchSearchConfig(vault, pinnedKnobs, opts.protectToOwner, opts.platformDirsEnv);
   // The capability gate: the semantic lane is reachable only when the
   // run's suite declared the embeddings capability, so a pin can never
   // silently arm a lane the suite never asked for. Same ordering rule:

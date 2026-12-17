@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The `standing_instruction` bench category (recall-lane-latency):
  * the standing-instruction facet lane measured end to end over a
@@ -254,7 +253,6 @@ describe("bench standing_instruction category", () => {
       protectToOwner: restrictToOwner,
       fixture: keywordFixture(),
       runsDir,
-      configPath: defaultConfigPath(),
     });
     const serialized = JSON.stringify(report, null, 2);
     // No standing_instruction key anywhere: the category is absent from
@@ -286,7 +284,6 @@ describe("bench standing_instruction category", () => {
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),
       runsDir,
-      configPath: defaultConfigPath(),
     });
     expect(report.quality.by_category["standing_instruction"]).toEqual({ passed: 1, total: 2 });
     const passing = report.questions.find((question) => question.id === "q-standing")!;
@@ -305,7 +302,6 @@ describe("bench standing_instruction category", () => {
       protectToOwner: restrictToOwner,
       fixture: standingFixture(),
       runsDir,
-      configPath: defaultConfigPath(),
     });
     const unresolved = report.questions.find(
       (question) => question.id === "q-standing-unresolved",
@@ -353,7 +349,6 @@ describe("bench standing_instruction category", () => {
       protectToOwner: restrictToOwner,
       fixture: nearMiss,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     const failing = report.questions.find((question) => question.id === "q-standing")!;
     expect(failing.pass).toBe(false);
@@ -372,7 +367,6 @@ describe("bench standing_instruction category", () => {
       protectToOwner: restrictToOwner,
       fixture: mixedFixture(),
       runsDir,
-      configPath: defaultConfigPath(),
     });
     // The retrieval question alone is the headline: both facet questions
     // fail, yet passed/total/pass_rate count only q-coffee. Adding facet
@@ -401,7 +395,6 @@ describe("bench standing_instruction category", () => {
       fixture: standingFixture(),
       runsDir,
       pinnedKnobs: laneOffPin,
-      configPath: defaultConfigPath(),
     });
     // The plain lane emitted only the legacy strings, so both facet-key
     // expectations fail, naming the missing facet keys.
@@ -431,7 +424,6 @@ describe("bench standing_instruction category", () => {
       fixture: standingFixture(),
       runsDir,
       pinnedKnobs: laneOnPin,
-      configPath: defaultConfigPath(),
     });
     // The marker rides the checkpoint verbatim ...
     const checkpoint = JSON.parse(
@@ -451,7 +443,6 @@ describe("bench standing_instruction category", () => {
         fixture: standingFixture(),
         runsDir,
         resume: first.run_id,
-        configPath: defaultConfigPath(),
       }),
     ).rejects.toThrow(/run identity mismatch/);
     // ... and resuming under the same marker reuses the run.
@@ -464,7 +455,6 @@ describe("bench standing_instruction category", () => {
       runsDir,
       resume: first.run_id,
       pinnedKnobs: laneOnPin,
-      configPath: defaultConfigPath(),
     });
     expect(resumed.run_id).toBe(first.run_id);
     expect(resumed.quality).toEqual(first.quality);

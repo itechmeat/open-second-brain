@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The committed baseline for the four-failure-mode suite (t_72d6eb23).
  *
@@ -98,7 +97,6 @@ describe("failure-mode baseline", () => {
       protectToOwner: restrictToOwner,
       fixture: loadBenchFixture(FIXTURE_PATH),
       runsDir,
-      configPath: defaultConfigPath(),
     });
     const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<string, unknown>;
     expect(comparable(report)).toEqual(baseline);
@@ -135,7 +133,6 @@ describe("failure-mode baseline", () => {
       protectToOwner: restrictToOwner,
       fixture,
       runsDir,
-      configPath: defaultConfigPath(),
     });
     expect(calibrated.context_cost.avg_injected_tokens).toBeGreaterThan(0);
     expect(calibrated.failure_modes.false_fire_rate).toBe(0);
@@ -147,7 +144,6 @@ describe("failure-mode baseline", () => {
       fixture,
       runsDir: join(runsDir, "permissive"),
       recallFloor: 0,
-      configPath: defaultConfigPath(),
     });
     expect(permissive.failure_modes.false_fire_rate).toBeGreaterThan(0);
   }, 60_000);

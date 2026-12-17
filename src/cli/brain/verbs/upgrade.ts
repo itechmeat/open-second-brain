@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../core/config.ts";
 import {
   planUpgrade,
   applyUpgrade,
@@ -110,7 +109,10 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
 
   const selfHealToken = flags["self-heal"] as string | undefined;
   if (selfHealToken !== undefined) {
-    runSelfHealUpgrade(vault, { lockToken: selfHealToken });
+    runSelfHealUpgrade(vault, {
+      lockToken: selfHealToken,
+      configPath: config,
+    });
     return 0;
   }
 
@@ -155,7 +157,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
 
   let plan: UpgradePlan;
   try {
-    plan = planUpgrade(vault);
+    plan = planUpgrade(vault, config);
   } catch (exc) {
     return fail(`upgrade plan failed: ${(exc as Error).message ?? exc}`);
   }
@@ -240,7 +242,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     // The plan computed (and, interactively, confirmed) above, not a
     // re-plan: a file that changed since it was read is refused by name
     // instead of overwritten.
-    result = applyUpgrade(vault, { plan, now, configPath: defaultConfigPath() });
+    result = applyUpgrade(vault, { plan, now, configPath: config });
   } catch (exc) {
     // Recorded as the automatic path records it, so `o2b doctor` shows
     // the latest failure and the automatic retry waits its cooldown.

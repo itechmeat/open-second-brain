@@ -102,10 +102,10 @@ export function dreamModelBudgetMs(vault: string | null, configPath: string): nu
 export async function prepareClosedQuestions(
   vault: string | null,
   options: PrepareClosedQuestionsOptions,
-  configPath: string,
 ): Promise<ClosedQuestionsRun | undefined> {
   try {
-    const configOpt = { configPath: options.configPath };
+    const configPath = options.configPath;
+    const configOpt = { configPath };
     const gate = assertDreamOwner(vault, { live: true, ...configOpt });
     if (gate.status !== "owner") return undefined;
     if (readDeviceId(options.configPath) === null) return undefined;
@@ -140,7 +140,7 @@ export async function prepareClosedQuestions(
         ...(options.env !== undefined ? { env: options.env } : {}),
         ...(options.provider !== undefined ? { provider: options.provider } : {}),
       },
-      configPath,
+      options.configPath,
     );
     // The launched agent (change `dream-launched-agent`, design D4): what
     // only an agent may answer, under its own budget, clamped to what the

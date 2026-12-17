@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Operations on a switched machine judge no legacy item they only match by
  * key and checksum (change migration-sync-conflict-copies, follow-up 8):

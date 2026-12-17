@@ -52,7 +52,7 @@ export function dreamDayStatus(
 ): DreamDayStatus {
   const env = options.env ?? process.env;
   const today = isoDate(new Date(options.now ?? Date.now()));
-  const owner = dreamOwnerStatus(vault, { configPath, look: false }, configPath);
+  const owner = dreamOwnerStatus(vault, { look: false }, configPath);
   let setting: boolean | null = null;
   const opened = openDreamOwnerStore(vault, configPath);
   if (opened.store !== null && opened.store.partitions.has("shared")) {

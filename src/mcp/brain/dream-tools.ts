@@ -447,9 +447,7 @@ export async function toolBrainDream(
   let summary: ReturnType<typeof dream>;
   try {
     const closedQuestions =
-      dryRun || deadlineMs === 0
-        ? undefined
-        : await prepareClosedQuestions(vault, decideOptions, defaultConfigPath());
+      dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
     const boardReads = dryRun

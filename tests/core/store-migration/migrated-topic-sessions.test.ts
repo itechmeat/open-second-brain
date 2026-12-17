@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A migrated history forms topics by the ordinary thresholds. Topic
  * planning counts sessions by the record's `session`, else its

@@ -265,7 +265,7 @@ describe("a device that is not the owner", () => {
             },
           ],
         },
-        defaultConfigPath(),
+        configPath,
       );
       const row = result.tasks.find((t) => t.name === LANE_TASK.dream)!;
       expect(row.ok).toBe(true);
@@ -322,7 +322,7 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
           force: true,
           tasks: [dreamTask],
         },
-        defaultConfigPath(),
+        configPath,
       );
       expect(spy).toHaveBeenCalledTimes(1);
       const row = result.tasks.find((t) => t.name === LANE_TASK.dream)!;

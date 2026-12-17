@@ -77,6 +77,11 @@ export interface ImportSessionRecallInput {
    * cannot be read - an unreadable config must not store blobs inline.
    */
   readonly payloadPolicy?: ResolvedSessionPayloadPolicy;
+  /**
+   * The machine config path the `sessions:` block is read from when no
+   * `payloadPolicy` is given. Absent reads the process's own config.
+   */
+  readonly configPath?: string;
 }
 
 export interface ImportSessionRecallResult {
@@ -166,7 +171,8 @@ export function importSessionRecall(
   const createdAt = input.createdAt ?? new Date().toISOString();
   const lineage =
     input.lineage !== undefined && input.lineage.source !== "flat" ? input.lineage : undefined;
-  const policy = input.payloadPolicy ?? loadSessionPayloadPolicy(vault);
+  const policy =
+    input.payloadPolicy ?? loadSessionPayloadPolicy(vault, input.configPath ?? defaultConfigPath());
   const registry = new PayloadRegistry({
     vault,
     maxInlineChars: policy.max_inline_chars,
@@ -951,9 +957,9 @@ function rankTopicMatches(
  * from failing an import, and falling back to the DEFAULTS rather than to
  * "no bound" keeps it from storing blobs inline either.
  */
-function loadSessionPayloadPolicy(vault: string): ResolvedSessionPayloadPolicy {
+function loadSessionPayloadPolicy(vault: string, configPath: string): ResolvedSessionPayloadPolicy {
   try {
-    return resolveSessionPayloadPolicy(loadBrainConfigDetailed(vault, defaultConfigPath()).config);
+    return resolveSessionPayloadPolicy(loadBrainConfigDetailed(vault, configPath).config);
   } catch {
     return BRAIN_SESSION_PAYLOAD_DEFAULTS;
   }

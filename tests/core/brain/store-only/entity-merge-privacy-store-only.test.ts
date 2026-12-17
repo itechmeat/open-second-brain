@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * An entity merge and a label prune on a store-only machine (task 2.10):
  * one privacy verdict per operation, so when any page the operation reads

@@ -662,9 +662,7 @@ async function brainDream(argv: string[]): Promise<number> {
   }
   let summary;
   try {
-    const closedQuestions = dryRun
-      ? undefined
-      : await prepareClosedQuestions(vault, decideOptions, defaultConfigPath());
+    const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs (bounded, never throws; change task-board).
     const boardReads = dryRun
       ? undefined

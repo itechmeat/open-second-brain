@@ -456,6 +456,7 @@ describe("buildLiveServer JSON routes", () => {
     });
     const server = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -545,10 +546,11 @@ describe("buildLiveServer JSON routes", () => {
     } finally {
       await server.close();
     }
-    // Without the options object no config path reaches the snapshot,
-    // so the profile lookup reads as none.
+    // The default machine config names no profile, so the profile lookup
+    // reads as none.
     const bare = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -575,6 +577,7 @@ describe("buildLiveServer JSON routes", () => {
   test("unknown routes still answer 404", async () => {
     const server = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -606,6 +609,7 @@ describe("buildLiveServer JSON routes", () => {
     writeFileSync(join(vault, "Brain", "reports"), "not a directory");
     const server = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -638,6 +642,7 @@ describe("buildLiveServer JSON routes", () => {
     // graph route and the new JSON routes alike.
     const server = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -683,6 +688,7 @@ describe("buildLiveServer JSON routes", () => {
     // build the operator snapshot.
     const server = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
@@ -724,6 +730,7 @@ describe("buildLiveServer JSON routes", () => {
     });
     const server = buildLiveServer(vault, 0, {
       ...hostInputs(),
+      configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,

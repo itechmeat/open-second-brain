@@ -15,7 +15,6 @@
  * Each test has one store environment, switched, whose home folder holds
  * the host roots (`fixtures/dream.ts`).
  */
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
   describe,

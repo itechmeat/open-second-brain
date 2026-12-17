@@ -17,12 +17,8 @@ async function toolBrainStorage(
 ): Promise<Record<string, unknown>> {
   const format = coerceFormat(args);
   const report = buildStorageReport(
-    {
-      vault: ctx.vault,
-      reach: contextReach(ctx),
-      ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-    },
-    defaultConfigPath(),
+    { vault: ctx.vault, reach: contextReach(ctx) },
+    ctx.configPath ?? defaultConfigPath(),
   );
   return { format, ...report };
 }

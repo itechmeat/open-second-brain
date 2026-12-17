@@ -427,20 +427,16 @@ async function runOnePass(
   const closedQuestions =
     deadlineMs === 0
       ? undefined
-      : await prepareClosedQuestions(
-          vault,
-          {
-            platformDirsEnv: processDirsEnv(),
-            protectToOwner: restrictToOwner,
-            boardHost: BOARD_HOST,
-            o2bCommand,
-            ...configOpt,
-            background: true,
-            ...(deadlineMs !== undefined ? { deadlineMs } : {}),
-            ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
-          },
-          defaultConfigPath(),
-        );
+      : await prepareClosedQuestions(vault, {
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          boardHost: BOARD_HOST,
+          o2bCommand,
+          ...configOpt,
+          background: true,
+          ...(deadlineMs !== undefined ? { deadlineMs } : {}),
+          ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
+        });
   // The board's reads of this machine's session logs (bounded, never throws; change task-board).
   const boardReads = (await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined;
   const safeguard = runSafeguard ?? createSafeguard({ operation: OPERATION.dream, timeoutMs });

@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain apply-markers` - `@o2b set` marker write-back verb
  * (today-operator-surface, t_d7be2a0c).

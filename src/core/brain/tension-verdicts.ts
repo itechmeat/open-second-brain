@@ -154,8 +154,8 @@ export async function verifyTensions(
   vault: string,
   records: ReadonlyArray<TensionRecord>,
   opts: VerifyTensionsOptions,
-  configPath: string,
 ): Promise<TensionVerifyResult> {
+  const configPath = opts.configPath;
   if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
     throw new TypeError("verifyTensions: the note walk is required");
   }

@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `--rollback` keeps the late legacy writes of a machine still on the old
  * release (design D11a): lines and pages another device wrote into its

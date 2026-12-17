@@ -89,7 +89,6 @@ function notice(code: string, severity: RuntimeNoticeSeverity, message: string):
 }
 
 export interface RuntimeNoticeOptions {
-  readonly configPath?: string;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: Record<string, string | undefined>;
@@ -225,13 +224,13 @@ function collectRuntimeNoticesJudged(
   // a day (`pickUpdateLine`), so an update is told in one plain line.
   const update: UpdateLine[] = [];
   try {
-    const line = storeMigrationNotice(vault, opts.oneTime === true, opts.configPath);
+    const line = storeMigrationNotice(vault, opts.oneTime === true, configPath);
     if (line !== null) update.push({ notice: line, commit: () => {} });
   } catch {
     // best-effort
   }
   try {
-    const line = storeRelocationNotice(opts.configPath);
+    const line = storeRelocationNotice(configPath);
     if (line !== null) update.push(line);
   } catch {
     // best-effort
@@ -241,7 +240,7 @@ function collectRuntimeNoticesJudged(
   // longer possible.
   if (opts.oneTime === true) {
     try {
-      const removal = peekAutoRemovalNotice(vault, opts.configPath);
+      const removal = peekAutoRemovalNotice(vault, configPath);
       if (removal !== null) {
         const done = update.findIndex((u) => u.notice.code === STORE_MIGRATION_DONE_CODE);
         if (removal.line.code === "legacy_tree_removed" && done >= 0) {

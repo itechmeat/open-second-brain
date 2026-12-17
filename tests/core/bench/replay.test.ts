@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Surfacing-replay bench suite (t_107a3249, lane C Task 16).
  *
@@ -198,7 +197,6 @@ test("a notes-less fixture runs end to end: an empty vault can only miss or abst
     protectToOwner: restrictToOwner,
     fixture: replayToBenchFixture(replay),
     runsDir,
-    configPath: defaultConfigPath(),
   });
   expect(report.quality.total).toBe(2);
   // Nothing in the vault, so nothing is injected: the abstain turn costs
@@ -243,7 +241,6 @@ test("a replayed duplicate of the previous prompt structurally abstains", async 
     protectToOwner: restrictToOwner,
     fixture,
     runsDir,
-    configPath: defaultConfigPath(),
   });
   const q = report.questions.find((entry) => entry.id === "turn-dup")!;
   expect(q.pass).toBe(true);
@@ -288,7 +285,6 @@ test("a replayed slash command with a recorded previous prompt structurally abst
     protectToOwner: restrictToOwner,
     fixture,
     runsDir,
-    configPath: defaultConfigPath(),
   });
   const q = report.questions.find((entry) => entry.id === "turn-slash")!;
   expect(q.pass).toBe(true);
@@ -312,7 +308,6 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
     protectToOwner: restrictToOwner,
     fixture,
     runsDir,
-    configPath: defaultConfigPath(),
   });
   expect(calibrated.failure_modes.false_fire_rate).toBe(0);
   expect(calibrated.failure_modes.know_to_ask_failure_rate).toBe(0);
@@ -327,7 +322,6 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
     fixture,
     runsDir: otherRunsDir,
     recallFloor: 0,
-    configPath: defaultConfigPath(),
   });
   expect(permissive.failure_modes.false_fire_rate).toBeGreaterThan(0);
   // Both arms share one denominator (four decisions), the anti-gaming term.
@@ -343,7 +337,6 @@ test("per-turn injected_tokens: an abstain injects nothing and costs zero", asyn
     protectToOwner: restrictToOwner,
     fixture,
     runsDir,
-    configPath: defaultConfigPath(),
   });
   const byId = new Map(calibrated.questions.map((q) => [q.id, q]));
   // A speaking turn reports its real cost.
@@ -366,7 +359,6 @@ test("checkpoint and resume: a resumed run reports the same persisted decisions"
     protectToOwner: restrictToOwner,
     fixture,
     runsDir,
-    configPath: defaultConfigPath(),
   });
   const resumed = await runMemoryBench({
     host: benchHost(),
@@ -376,7 +368,6 @@ test("checkpoint and resume: a resumed run reports the same persisted decisions"
     fixture,
     runsDir,
     resume: first.run_id,
-    configPath: defaultConfigPath(),
   });
   expect(resumed.run_id).toBe(first.run_id);
   expect(resumed.failure_modes).toEqual(first.failure_modes);

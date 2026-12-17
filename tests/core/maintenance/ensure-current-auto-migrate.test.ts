@@ -488,9 +488,7 @@ describe("a worker that exited before it started", () => {
     expect(report.state).toBe("failed");
     expect(report.message).toContain("exited before it started");
     expect(report.manualCommand).toBe("o2b brain migrate-store");
-    const notices = renderRuntimeNotices(
-      collectRuntimeNotices(vault, { ...host(), configPath }, defaultConfigPath()),
-    );
+    const notices = renderRuntimeNotices(collectRuntimeNotices(vault, { ...host() }, configPath));
     expect(notices).toContain("exited before it started");
     expect(notices).toContain("o2b brain migrate-store");
     rmSync(lockPath, { force: true });

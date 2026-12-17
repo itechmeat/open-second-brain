@@ -504,6 +504,9 @@ export function regenerateLessons(
   configPath: string,
   opts: RegenerateLessonsOptions = {},
 ): RegenerateLessonsResult {
+  if (typeof configPath !== "string") {
+    throw new TypeError("regenerateLessons requires the config path from host or entry code");
+  }
   const now = opts.now ?? new Date();
   const path = compiledDigestPath(vault, "lessons");
   const rendered = renderLessons(vault, { now, generatedAt: isoSecond(now) }, configPath);

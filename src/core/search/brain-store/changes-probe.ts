@@ -38,10 +38,7 @@ export interface BuildBrainChangesOptions {
 }
 
 /** Run the probe, or name the reach refusal. Throws `SearchError` for bad input. */
-export async function buildBrainChanges(
-  opts: BuildBrainChangesOptions,
-  configPath: string,
-): Promise<BrainChangesView> {
+export async function buildBrainChanges(opts: BuildBrainChangesOptions): Promise<BrainChangesView> {
   if (opts.reach !== TRANSPORT_REACH.local) {
     return {
       measured: false,
@@ -51,7 +48,7 @@ export async function buildBrainChanges(
   }
   const config = resolveSearchConfig({
     vault: opts.vault,
-    configPath,
+    configPath: opts.configPath,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
   });

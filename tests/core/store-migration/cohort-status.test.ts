@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The state of each migration cohort device (change
  * stale-device-retirement, design D5, D7): switched, retired by a human,

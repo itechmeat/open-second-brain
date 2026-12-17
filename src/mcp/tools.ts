@@ -234,7 +234,7 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
       buildStoreStatusBlock(
         { vault: vaultExists ? served : null, configPath: ctx.configPath },
         { protectToOwner: ctx.protectToOwner, platformDirsEnv: processDirsEnv() },
-        defaultConfigPath(),
+        ctx.configPath ?? defaultConfigPath(),
       ),
     ),
   };

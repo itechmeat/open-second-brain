@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * An import of late legacy writes reads what changed, not the whole tree
  * (change migration-sync-conflict-copies, follow-up 5): a file whose

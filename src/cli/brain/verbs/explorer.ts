@@ -133,7 +133,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     server = buildLiveServer(vault, port, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
-      ...(config ? { configPath: config } : {}),
+      configPath: config ?? defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,

@@ -107,6 +107,9 @@ export function setPinned(
   if (typeof value !== "boolean") {
     throw new Error(`setPinned: 'value' must be a boolean; got ${JSON.stringify(value)}`);
   }
+  if (typeof opts?.configPath !== "string") {
+    throw new TypeError("setPinned requires the config path from host or entry code");
+  }
 
   const trimmed = prefId.trim();
   const slug = trimmed.startsWith("pref-") ? trimmed.slice("pref-".length) : trimmed;

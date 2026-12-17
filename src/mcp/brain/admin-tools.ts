@@ -208,28 +208,25 @@ async function toolBrainMaintenance(
   // opt-in, the preview computed inside the task so a gated-out run reports
   // no banner, `force_cost` recorded on the receipt - cannot drift between
   // the two surfaces. Declared custom tasks ride after the built-ins.
-  const lane = buildLaneTasks(
-    {
-      env: callerEnv(),
-      o2bCommand,
-      dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
-      vault: ctx.vault,
-      configPath: ctx.configPath ?? defaultConfigPath(),
-      searchConfig,
-      protectToOwner: searchConfig.ownerProtection,
-      platformDirsEnv: searchConfig.platformDirsEnv,
-      now,
-      // One boolean rule per call: force_cost rides the same coercion
-      // relink_apply does, so the string spelling applies and a junk value
-      // is refused by name instead of silently spending the caller's
-      // default.
-      forceCost: coerceOptionalBool(args, "force_cost") === true,
-      relinkApply: coerceOptionalBool(args, "relink_apply") === true,
-      safeguardFor: laneSafeguard,
-      ...(onProgress ? { onProgress } : {}),
-    },
-    defaultConfigPath(),
-  );
+  const lane = buildLaneTasks({
+    env: callerEnv(),
+    o2bCommand,
+    dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+    vault: ctx.vault,
+    configPath: ctx.configPath ?? defaultConfigPath(),
+    searchConfig,
+    protectToOwner: searchConfig.ownerProtection,
+    platformDirsEnv: searchConfig.platformDirsEnv,
+    now,
+    // One boolean rule per call: force_cost rides the same coercion
+    // relink_apply does, so the string spelling applies and a junk value
+    // is refused by name instead of silently spending the caller's
+    // default.
+    forceCost: coerceOptionalBool(args, "force_cost") === true,
+    relinkApply: coerceOptionalBool(args, "relink_apply") === true,
+    safeguardFor: laneSafeguard,
+    ...(onProgress ? { onProgress } : {}),
+  });
   // Refused BY NAME, exactly as the CLI refuses a `--retry` typo: a name
   // this lane does not dispatch retries nothing, and silently accepting
   // it would leave the caller reading a refusal it believed it had just
@@ -256,12 +253,11 @@ async function toolBrainMaintenance(
       busy,
       ...(retryTasks.length > 0 ? { retryTasks } : {}),
       ...(window !== undefined ? { window } : {}),
-      // The server's own config file, so the capacity gate measures the
-      // store a search_db_path in it names.
-      configPath: ctx.configPath ?? defaultConfigPath(),
       tasks: lane.tasks,
     },
-    defaultConfigPath(),
+    // The server's own config file, so the capacity gate measures the
+    // store a search_db_path in it names.
+    ctx.configPath ?? defaultConfigPath(),
   );
   // The run-level spend block, the CLI JSON payload's shape.
   const spend = lane.reindex.spendBlock(result.tasks);

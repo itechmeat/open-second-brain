@@ -53,7 +53,6 @@ test("a healthy, indexed, lexical-only vault yields no notices", () => {
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath,
         env: {},
       },
       configPath,
@@ -77,7 +76,6 @@ test("semantic enabled without a resolvable key yields a degraded notice", () =>
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -96,7 +94,6 @@ test("a missing search index yields an index notice", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -114,7 +111,6 @@ test.skipIf(CHMOD_CANNOT_DENY)("a read-only vault yields a read-only notice", ()
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -130,7 +126,6 @@ test("the opt-out env suppresses all notices", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: { OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false" },
     },
     configPath,
@@ -158,7 +153,6 @@ test("an initialized vault with no identity marker yields a marker notice", () =
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -176,7 +170,6 @@ test("a vault with no Brain tree yields no marker notice", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -194,7 +187,6 @@ test("a marked vault yields no marker notice", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -213,7 +205,6 @@ test("an unreadable _brain.yaml is named rather than silently defaulted", () => 
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -251,7 +242,6 @@ test("a registered notice code carries its command as a structured field", () =>
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -274,7 +264,6 @@ test("a notice code with no registered exit carries no command and invents none"
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -296,7 +285,6 @@ test("no notice embeds its command in prose", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -320,7 +308,6 @@ test("the rendered block still names the command, byte-identically", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -344,7 +331,6 @@ test("the index notice describes the self-healing read path, not a dead end", ()
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -371,7 +357,6 @@ test("a readable _brain.yaml yields no config notice", () => {
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
     },
     configPath,
@@ -394,7 +379,6 @@ test("an index the first build is still building names the build and how far it 
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath,
         env: {},
       },
       configPath,
@@ -419,7 +403,6 @@ test("an index the first build is still building names the build and how far it 
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath,
         env: {},
       },
       configPath,

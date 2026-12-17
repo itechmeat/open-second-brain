@@ -128,9 +128,9 @@ export class BrainUpgradeError extends Error {
  * `_BRAIN.md`. This is the order the CLI renders the per-file diff
  * so the operator's eye lands at the same spot on every run.
  */
-export function planUpgrade(vault: string): UpgradePlan {
+export function planUpgrade(vault: string, configPath: string = defaultConfigPath()): UpgradePlan {
   const files: UpgradeFilePlan[] = [
-    planBrainYaml(vault),
+    planBrainYaml(vault, configPath),
     planManagedPath(
       vault,
       brainManualPath(vault),
@@ -219,7 +219,7 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   if (upgradeBlockedByStore(vault, opts.configPath)) throw new BrainUpgradeStoreOnlyError();
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
-  const plan = opts.plan ?? planUpgrade(vault);
+  const plan = opts.plan ?? planUpgrade(vault, opts.configPath);
   // The seal is checked FIRST - before the error rows, the no-op
   // return, the byte-drift check and the snapshot. A plan object that
   // fails its own digest is a plan somebody edited after it was shown;
@@ -330,7 +330,7 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
 
 // ----- Internal helpers ----------------------------------------------------
 
-function planBrainYaml(vault: string): UpgradeFilePlan {
+function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
   const path = brainConfigPath(vault);
   const rel = vaultRelative(path, vault);
   let before: string;
@@ -352,7 +352,7 @@ function planBrainYaml(vault: string): UpgradeFilePlan {
   // is surfaced as `error` so the operator fixes it manually before
   // `--apply` runs — a half-merged YAML is worse than a refusal.
   try {
-    loadBrainConfig(vault, defaultConfigPath());
+    loadBrainConfig(vault, configPath);
   } catch (err) {
     if (err instanceof BrainConfigError) {
       return makeError(rel, err.message);

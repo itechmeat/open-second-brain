@@ -188,17 +188,12 @@ async function toolBrainTension(
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
-        const verified = await verifyTensions(
-          vault,
-          records,
-          {
-            noteWalk: TENSION_NOTE_WALK,
-            configPath: ctx.configPath ?? defaultConfigPath(),
-            protectToOwner: ctx.protectToOwner,
-            platformDirsEnv: processDirsEnv(),
-          },
-          defaultConfigPath(),
-        );
+        const verified = await verifyTensions(vault, records, {
+          noteWalk: TENSION_NOTE_WALK,
+          configPath: ctx.configPath ?? defaultConfigPath(),
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+        });
         return {
           action,
           available: verified.available,

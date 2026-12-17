@@ -44,7 +44,7 @@ import { brainConfigPath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { parseBrainYaml } from "../yaml-parse.ts";
 import { BrainConfigError } from "./errors.ts";
-import { readRawBrainSettingsFromStore } from "./settings-source.ts";
+import { readRawBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";
 import {
   BrainSettingError,
   defaultOf,
@@ -152,6 +152,7 @@ export interface BrainSettingWrite {
 }
 
 function modeOf(ctx: BrainSettingsReadContext): BrainSettingsMode {
+  requireConfigPath(ctx.configPath, "brain settings");
   if (ctx.vault === null) return "store";
   const mode = storeOnlyMode({
     vault: ctx.vault,
@@ -178,6 +179,7 @@ interface SharedRead {
 }
 
 function sharedRead(ctx: BrainSettingsReadContext): SharedRead {
+  requireConfigPath(ctx.configPath, "brain settings");
   let store: StoreInspection | null;
   if (ctx.store !== undefined) return sharedReadOf(ctx.store);
   try {
@@ -757,6 +759,7 @@ function write(
   target: SettingTarget,
   value: unknown,
 ): BrainSettingWrite {
+  requireConfigPath(ctx.configPath, "brain settings");
   refuseOperatorOnly(target, ctx.authority);
   const removing = value === REMOVE_KEY;
   const native = target.native !== undefined;

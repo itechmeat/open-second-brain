@@ -33,18 +33,15 @@ async function toolBrainChanges(
   const since = coerceStr(args, "since", false) ?? undefined;
   const limit = coerceInt(args, "limit", CHANGES_DEFAULT_LIMIT, 1, CHANGES_MAX_LIMIT);
   try {
-    const view = await buildBrainChanges(
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        vault: contextVault(ctx),
-        reach: contextReach(ctx),
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        ...(since !== undefined ? { since } : {}),
-        limit,
-      },
-      ctx.configPath ?? defaultConfigPath(),
-    );
+    const view = await buildBrainChanges({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: contextVault(ctx),
+      reach: contextReach(ctx),
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      ...(since !== undefined ? { since } : {}),
+      limit,
+    });
     return { ...view };
   } catch (e) {
     if (e instanceof SearchError && e.code === "INVALID_INPUT") {

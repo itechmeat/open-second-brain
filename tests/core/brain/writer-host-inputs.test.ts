@@ -225,8 +225,8 @@ describe("a reader without the platform directories refuses rather than answerin
   test("verifyTensions refuses by name instead of leaving every subject unresolved", async () => {
     const vault = mkTemp("o2b-reader-host-inputs-");
     bootstrapBrain(vault);
-    await expect(
-      verifyTensions(vault, [], { noteWalk: EMPTY_WALK } as never, defaultConfigPath()),
-    ).rejects.toThrow(refusalOf("verifyTensions"));
+    await expect(verifyTensions(vault, [], { noteWalk: EMPTY_WALK } as never)).rejects.toThrow(
+      refusalOf("verifyTensions"),
+    );
   });
 });

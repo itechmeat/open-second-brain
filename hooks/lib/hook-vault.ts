@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Vault resolution for the hooks (design D14 item 1, task 2.10).
  *

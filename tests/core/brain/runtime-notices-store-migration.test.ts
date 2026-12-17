@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The store migration's lines on the runtime notices channel (change
  * auto-store-migration, design D6): at most one short line about a failed
@@ -75,11 +74,10 @@ const migrationNotices = (oneTime = false) =>
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath,
       env: {},
       oneTime,
     },
-    defaultConfigPath(),
+    configPath,
   ).filter((n) => n.code.startsWith("store_migration"));
 
 describe("one line of the update a day at session start", () => {
@@ -111,11 +109,10 @@ describe("one line of the update a day at session start", () => {
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath,
         env: {},
         oneTime: true,
       },
-      defaultConfigPath(),
+      configPath,
     );
     const update = first.filter((n) => n.code.startsWith("store_"));
     expect(update.map((n) => n.code)).toEqual(["store_migration_done"]);

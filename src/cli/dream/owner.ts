@@ -151,10 +151,10 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
-  const configOpt = configPath !== undefined ? { configPath } : {};
+  const configOpt = { configPath: configPath ?? defaultConfigPath() };
 
   if (!here && !release) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: true }, defaultConfigPath());
+    const status = dreamOwnerStatus(vault, { look: true }, configOpt.configPath);
     const queue = queueStatus(
       vault,
       {
@@ -162,7 +162,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       },
-      defaultConfigPath(),
+      configOpt.configPath,
     );
     const waiting = waitingByOperation(
       queue,
@@ -171,7 +171,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       },
-      defaultConfigPath(),
+      configOpt.configPath,
     );
     const replay = replayStatus(vault, { ...configOpt, queue });
     if (json)
@@ -196,7 +196,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
 
   const opened = openDreamOwnerStore(vault, configPath);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { ...configOpt, look: false }, defaultConfigPath());
+    const status = dreamOwnerStatus(vault, { look: false }, configOpt.configPath);
     return refuse(describeDreamOwnerStatus(status)[0]!, json, { reason: opened.reason });
   }
   const store = opened.store;

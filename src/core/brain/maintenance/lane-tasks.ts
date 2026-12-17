@@ -101,7 +101,7 @@ export interface LaneTaskSet {
   relinkReport(): RelinkAnchorsReport | undefined;
 }
 
-export function buildLaneTasks(opts: LaneTaskBuildOptions, configPath: string): LaneTaskSet {
+export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
   const { vault, now, searchConfig, safeguardFor } = opts;
   const laneProgress = opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {};
   // The relink report is captured by the task body and read by the
@@ -160,19 +160,15 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions, configPath: string): 
           const closedQuestions =
             deadlineMs === 0
               ? undefined
-              : await prepareClosedQuestions(
-                  vault,
-                  {
-                    protectToOwner: opts.protectToOwner,
-                    platformDirsEnv: opts.platformDirsEnv,
-                    boardHost: opts.dreamHost.boardHost,
-                    o2bCommand: opts.o2bCommand,
-                    configPath: opts.configPath,
-                    runAt: now,
-                    ...(deadlineMs !== undefined ? { deadlineMs } : {}),
-                  },
-                  configPath,
-                );
+              : await prepareClosedQuestions(vault, {
+                  protectToOwner: opts.protectToOwner,
+                  platformDirsEnv: opts.platformDirsEnv,
+                  boardHost: opts.dreamHost.boardHost,
+                  o2bCommand: opts.o2bCommand,
+                  configPath: opts.configPath,
+                  runAt: now,
+                  ...(deadlineMs !== undefined ? { deadlineMs } : {}),
+                });
           // The board's reads of this machine's session logs (bounded, never throws; change task-board).
           const boardReads =
             (await readBoardDreamLogs(vault, { boardHost: opts.dreamHost.boardHost })) ?? undefined;

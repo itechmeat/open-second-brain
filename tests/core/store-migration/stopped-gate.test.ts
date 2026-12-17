@@ -250,11 +250,10 @@ function failureNotice(): string {
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: bench.env["OPEN_SECOND_BRAIN_CONFIG"]!,
         env: {},
         oneTime: false,
       },
-      defaultConfigPath(),
+      bench.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     ).find((n) => n.code === "store_migration_failed")?.message ?? ""
   );
 }

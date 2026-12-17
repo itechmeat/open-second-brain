@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The store a migration fills is never read whole (change migration-
  * memory-peak): the migration, the import of a late legacy write, the

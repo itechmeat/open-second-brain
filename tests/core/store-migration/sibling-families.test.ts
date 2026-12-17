@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Files this product itself leaves beside a legacy file (change
  * migration-sync-conflict-copies, follow-up): the search index store's

@@ -160,7 +160,7 @@ async function cmdStatus(argv: string[]): Promise<number> {
         configPath: (flags["config"] as string | undefined) ?? null,
       },
       { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
-      defaultConfigPath(),
+      (flags["config"] as string | undefined) ?? defaultConfigPath(),
     );
   } catch (exc) {
     store = { error: exc instanceof Error ? exc.message : String(exc) };

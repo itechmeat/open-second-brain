@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
 import { test, expect, afterEach } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,7 +54,6 @@ test("running the LoCoMo suite produces an o2b.bench.v1 report deterministically
     protectToOwner: restrictToOwner,
     fixture,
     runsDir,
-    configPath: defaultConfigPath(),
   });
   expect(report.schema).toBe(BENCH_REPORT_SCHEMA);
   expect(report.fixture).toBe("locomo-sample");
