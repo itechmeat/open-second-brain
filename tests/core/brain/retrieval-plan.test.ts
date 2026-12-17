@@ -22,8 +22,8 @@ import {
   STOP_MAX_EXTRA_FRACTION,
   STOP_P95_SCALE_MS,
 } from "../../../src/core/brain/retrieval-plan.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
 import type { ContextPackItem, ContextPackReport } from "../../../src/core/brain/context-pack.ts";
+import { defaultRetrievalPlanPack } from "../../../src/mcp/brain/retrieval-plan-pack.ts";
 import type { TokenImpactSummary } from "../../../src/core/brain/token-impact.ts";
 import type { McpRouteLatencySummary } from "../../../src/core/brain/mcp-route-metrics.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -259,14 +259,7 @@ test("the real composition is read-only (no config or store writes)", () => {
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     tokenBudget: 1500,
-    pack: (target, budget, scope, protectToOwner, platformDirsEnv) =>
-      packContext(target, {
-        protectToOwner,
-        platformDirsEnv,
-        maxTokens: budget,
-        densityRanking: true,
-        ...(scope !== undefined ? { agentScope: scope } : {}),
-      }),
+    pack: defaultRetrievalPlanPack,
   });
   expect(plan.question).toBe("how do i configure staging deploys");
   expect(plan.allocation.tokenBudget).toBe(1500);
