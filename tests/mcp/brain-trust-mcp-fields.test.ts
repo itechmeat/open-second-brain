@@ -12,7 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resetVaultIdentityPins, writeVaultIdentity } from "../../src/core/brain/vault-identity.ts";
 

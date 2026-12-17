@@ -70,7 +70,8 @@ import {
 import { processStartIdentity } from "../core/runtime/process-identity.ts";
 import { hasLegacyTree, storeOnlyAnswer } from "../core/store/store-only.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 
 /** The refusal token, named in the message and carried in `data`. */
 export const STALE_SERVER_REFUSAL = "server_outdated";

@@ -12,7 +12,8 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 const ENV_KEYS = [VIEW_TARGET_ENV, "VAULT_AGENT_NAME", "VAULT_DIR", "OPEN_SECOND_BRAIN_CONFIG"];
 const saved = new Map<string, string | undefined>();

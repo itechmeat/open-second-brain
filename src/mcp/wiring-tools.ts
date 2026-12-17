@@ -52,7 +52,8 @@ import { defaultRegistry } from "../core/install/registry.ts";
 import "../core/install/adapters/all.ts";
 import type { VerifyResult } from "../core/install/types.ts";
 import { dispatchByView } from "./brain/shared.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "./tool-contract.ts";
 import {
   type HostPathPolicySource,

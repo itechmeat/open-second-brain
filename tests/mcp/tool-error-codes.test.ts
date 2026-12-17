@@ -60,7 +60,7 @@ import {
   INVALID_REQUEST,
   METHOD_NOT_FOUND,
   PARSE_ERROR,
-} from "../../src/mcp/protocol.ts";
+} from "../../src/core/serving/index.ts";
 import { REACH_REFUSAL } from "../../src/mcp/reach-refusal.ts";
 import { STALE_SERVER_REFUSAL } from "../../src/mcp/stale-server.ts";
 import {

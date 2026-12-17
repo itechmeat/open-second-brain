@@ -30,7 +30,8 @@ import {
 } from "../core/brain/log.ts";
 import type { BrainPreference, BrainRetired } from "../core/brain/types.ts";
 import { deliveryRelForBrainArtifact, signalDeliveryRel } from "./brain/reach-events.ts";
-import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
 import { MIME_MARKDOWN, deliveryFor, notFound, readMarkdown } from "./resources-shared.ts";
 

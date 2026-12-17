@@ -5,7 +5,8 @@ import {
   validateOutputContract,
   type OutputSchema,
 } from "../../src/mcp/output-contract.ts";
-import { JSONRPC_VERSION, MCPServer } from "../../src/mcp/index.ts";
+import { MCPServer } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 
 describe("validateOutputContract", () => {

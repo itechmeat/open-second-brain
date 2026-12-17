@@ -39,8 +39,9 @@ import {
   type ProgressReason,
   type ProgressSink,
 } from "../core/brain/progress.ts";
-import { INVALID_PARAMS, JSONRPC_VERSION, MCPError } from "./protocol.ts";
-import type { JsonRpcNotification } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS, JSONRPC_VERSION } from "../core/serving/index.ts";
+import type { JsonRpcNotification } from "../core/serving/index.ts";
 
 /** Spec method name for a progress notification. */
 export const PROGRESS_NOTIFICATION_METHOD = "notifications/progress";

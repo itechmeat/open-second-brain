@@ -24,7 +24,8 @@ import {
 } from "../../src/core/brain/provenance/capture-scope.ts";
 import { DISTILL_CLAIMS_MAX } from "../../src/core/brain/distill/distill-source.ts";
 import { QUOTE_CHECK_OUTCOME } from "../../src/core/brain/distill/quote-verdict.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { PROPERTY_DESCRIPTION_MAX, TOOL_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";

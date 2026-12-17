@@ -14,7 +14,8 @@ import { join } from "node:path";
 
 import { writeSignal } from "../../src/core/brain/signal.ts";
 import { readSignals } from "../../src/core/store/read/signals.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { runCli } from "../helpers/run-cli.ts";

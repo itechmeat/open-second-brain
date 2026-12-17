@@ -16,7 +16,8 @@ import { listNoteWrites, isLegacyPairDevice } from "../../core/brain/notes/write
 import { listWriteDestinations } from "../../core/brain/notes/write-destinations.ts";
 import { LogWindowBoundError } from "../../core/brain/notes/log-window.ts";
 import { NOTE_WRITE_OP, isNoteWriteOp } from "../../core/brain/notes/write-record.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceInt, unknownOperationError } from "../coerce.ts";

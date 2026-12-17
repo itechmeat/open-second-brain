@@ -19,7 +19,8 @@ import {
   writeDreamTriggerRecord,
 } from "../../src/core/brain/dream-trigger/record.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
 
 let f: TriggerFixture;

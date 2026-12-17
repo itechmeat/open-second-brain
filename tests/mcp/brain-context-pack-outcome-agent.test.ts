@@ -38,7 +38,8 @@ import { listContextPackEvidence } from "../../src/core/brain/context-pack-evide
 import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
 import { listTokenImpactOutcomes } from "../../src/core/brain/token-impact.ts";
 import { CONTINUITY_AGENT_ID_KEY } from "../../src/core/brain/continuity/types.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 /** The identity a client asserts. Self-asserted, like every identity here. */
 const ACTING_AGENT = "claude-dev-agent";

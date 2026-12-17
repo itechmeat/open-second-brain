@@ -21,7 +21,8 @@ import {
   resolveModelContextWindowTokens,
   type ResolvedModelWindow,
 } from "../../core/brain/model-window.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { searchErrorToMcp } from "../search-tools.ts";
 import { coerceBool } from "../coerce.ts";
 import { optionalStringArg } from "./shared.ts";

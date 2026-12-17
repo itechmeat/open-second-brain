@@ -99,7 +99,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
-import { MCPServer, type JsonRpcRequest } from "../../src/mcp/server.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+import { type JsonRpcRequest } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
 

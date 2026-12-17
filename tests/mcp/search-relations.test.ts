@@ -12,7 +12,8 @@ import { join } from "node:path";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 

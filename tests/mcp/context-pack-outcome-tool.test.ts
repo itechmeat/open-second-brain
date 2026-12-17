@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { listContextPackOutcomes } from "../../src/core/brain/context-pack-outcome.ts";
 import { listTokenImpactOutcomes } from "../../src/core/brain/token-impact.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 
 let tmp: string;

@@ -16,7 +16,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { redactErrorForCaller } from "../../src/mcp/error-redaction.ts";
-import { JSONRPC_VERSION, MCPServer } from "../../src/mcp/index.ts";
+import { MCPServer } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 describe("redactErrorForCaller", () => {

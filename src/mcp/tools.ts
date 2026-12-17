@@ -50,14 +50,15 @@ import {
   writerTools,
 } from "./registrations/compose.ts";
 import { TOOL_OWNERS } from "./registrations/owners.ts";
-import { normalizeAgentArgument, PLACEHOLDER_AGENT_VALUES } from "../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../core/agent-identity.ts";
 import { vaultRelative } from "../core/path-safety.ts";
 import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/graph/agent-scope.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/degradation.ts";
 import { TOOL_CEILING_KINDS } from "../core/runtime/host-facts.ts";
 import { inventoryStateSurfaces } from "../core/state/surfaces.ts";
-import { INVALID_PARAMS, METHOD_NOT_FOUND, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS, METHOD_NOT_FOUND } from "../core/serving/index.ts";
 import { AGENT_SCOPE_SCHEMA, coerceAgentScope, coerceStr, coerceInt } from "./coerce.ts";
 import type { OutputSchema } from "./output-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
@@ -81,11 +82,9 @@ import { processDirsEnv } from "../core/platform-dirs.ts";
 // Entry code wires the named-secret resolver before any configuration use.
 installNamedSecretResolver({ resolveNamedSecret });
 
-// PLACEHOLDER_AGENT_VALUES + normalizeAgentArgument live in
-// `src/core/agent-identity.ts` so the OpenClaw native plugin can import
-// the same constants without reaching across to the MCP module. Re-exported
-// at the bottom of this file for callers that previously imported them
-// from here.
+// normalizeAgentArgument lives in `src/core/agent-identity.ts` so the
+// OpenClaw native plugin shares the same normalisation without reaching
+// across to the MCP module.
 
 /**
  * Wrapper that swallows path-escape errors and returns the raw input —
@@ -698,8 +697,3 @@ export function findTool(tools: ReadonlyArray<ToolDefinition>, name: string): To
   }
   return tool;
 }
-
-// Re-export for callers that previously imported these from here. The
-// canonical home is `src/core/agent-identity.ts`; new code should import
-// from there.
-export { PLACEHOLDER_AGENT_VALUES, normalizeAgentArgument };

@@ -20,7 +20,8 @@ import { payloadsDir } from "../../src/core/state/machine-state-paths.ts";
 import { PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 let vault: string;
 

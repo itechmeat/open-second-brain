@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { expect } from "bun:test";
 
 import { MCPServer } from "../../../../src/mcp/server.ts";
-import { JSONRPC_VERSION } from "../../../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import {
   TRANSPORT_REACH,
   type TransportReach,

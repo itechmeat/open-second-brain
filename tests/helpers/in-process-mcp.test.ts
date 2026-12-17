@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import type { JsonRpcResponse } from "../../src/mcp/server.ts";
+import type { JsonRpcResponse } from "../../src/core/serving/index.ts";
 import { GUARDED_ENV } from "./env-leak-guard.ts";
 import { ConcurrentInProcessRunError, runInProcess } from "./in-process-cli.ts";
 import { mcpHarness, toolOutcome } from "./in-process-mcp.ts";

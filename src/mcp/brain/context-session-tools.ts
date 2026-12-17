@@ -22,7 +22,8 @@ import { listWriteSessions, readWriteSession } from "../../core/brain/write-sess
 import type { WriteSessionEnvelope } from "../../core/brain/write-session/types.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "../tool-error-codes.ts";
 import { type ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceInt, unknownOperationError } from "../coerce.ts";

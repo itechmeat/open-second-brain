@@ -22,7 +22,8 @@ import {
   findUnknownArguments,
   type UnknownArgumentData,
 } from "../../src/mcp/argument-guard.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
 

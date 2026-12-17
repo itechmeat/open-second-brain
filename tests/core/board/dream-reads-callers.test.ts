@@ -39,7 +39,8 @@ import * as dreamModule from "../../../src/core/brain/dream.ts";
 import type { DreamRunSummary } from "../../../src/core/brain/dream-types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../../../src/core/search/index.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import {

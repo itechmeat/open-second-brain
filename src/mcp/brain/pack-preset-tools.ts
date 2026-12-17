@@ -28,7 +28,8 @@ import {
   type ResolvedModelWindow,
 } from "../../core/brain/model-window.ts";
 import { extractPreCompactRecords } from "../../core/brain/pre-compact-extract.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";

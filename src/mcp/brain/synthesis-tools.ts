@@ -33,7 +33,8 @@ import {
 } from "../../core/brain/idea-lineage.ts";
 import { decomposeNoteHistory } from "../../core/brain/note-history.ts";
 import { coerceStringOptional, unknownOperationError } from "../coerce.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import {
   contextReach,

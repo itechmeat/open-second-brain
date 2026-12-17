@@ -46,8 +46,10 @@ import {
   serializeBoardAnswer,
 } from "../../src/mcp/brain/board-tools.ts";
 import { httpBindReach } from "../../src/core/serving/http.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { auditSchemaCompleteness, auditToolDescriptions } from "../../src/mcp/registry-guard.ts";
 import { STALE_SERVER_REFUSAL, StaleServerGuard } from "../../src/mcp/stale-server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

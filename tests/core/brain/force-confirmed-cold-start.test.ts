@@ -36,7 +36,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
 import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";

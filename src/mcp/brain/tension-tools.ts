@@ -31,7 +31,8 @@ import {
 import { verifyTensions } from "../../core/brain/tension-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { vaultRelative } from "../../core/path-safety.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";

@@ -65,7 +65,8 @@ import {
 } from "../../core/search/link-ratchet.ts";
 import { coerceBool, coerceStr } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shared.ts";

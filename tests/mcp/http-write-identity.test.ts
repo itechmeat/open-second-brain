@@ -37,7 +37,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { queryDecisionLedger } from "../../src/core/brain/permissions/ledger.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
-import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

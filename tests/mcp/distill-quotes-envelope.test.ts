@@ -17,12 +17,8 @@ import { QUOTE_UNVERIFIED_CODE } from "../../src/core/brain/distill/quote-verdic
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../src/core/brain/path-constants.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import {
-  INVALID_PARAMS,
-  JSONRPC_VERSION,
-  MCPServer,
-  PROTOCOL_VERSION,
-} from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { INVALID_PARAMS, JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
 
 const TOOL = "brain_distill_source";

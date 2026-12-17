@@ -30,7 +30,8 @@ import {
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { coerceBoolOptional, coerceStr } from "../coerce.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";

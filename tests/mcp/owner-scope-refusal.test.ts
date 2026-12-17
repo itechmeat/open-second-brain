@@ -44,7 +44,8 @@ import {
 } from "../../src/mcp/owner-scope-refusal.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
-import { MCPServer, type JsonRpcResponse } from "../../src/mcp/server.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+import { type JsonRpcResponse } from "../../src/core/serving/index.ts";
 import { toPosix } from "../../src/core/path-safety.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

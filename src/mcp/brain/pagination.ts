@@ -11,7 +11,8 @@
 
 import { OFFSET_CURSOR_MAX_LENGTH, decodeOffsetCursor } from "../../core/brain/offset-cursor.ts";
 import { coerceStringOptional } from "../coerce.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 
 /** The `cursor` input property every offset-paginated tool declares. */
 export const CURSOR_SCHEMA = {

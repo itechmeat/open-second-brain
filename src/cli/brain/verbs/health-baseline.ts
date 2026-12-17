@@ -3,7 +3,7 @@ import {
   readHealthBaseline,
   writeHealthBaseline,
 } from "../../../core/brain/health-baseline.ts";
-import { isValidIsoInstant } from "../../../core/brain/health/iso-time.ts";
+import { isValidIsoInstant } from "../../../core/text/index.ts";
 import {
   brainVerbContext,
   resolveBrainAgent,

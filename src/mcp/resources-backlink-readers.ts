@@ -9,7 +9,8 @@ import type { BacklinkRef } from "../core/brain/backlinks.ts";
 import { normaliseWikilinkTarget } from "../core/brain/wikilink.ts";
 import { recordRefs } from "../core/brain/log-events-at-reach.ts";
 import { deliveryRelForBrainArtifact, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
 import { MIME_MARKDOWN, deliveryFor } from "./resources-shared.ts";
 

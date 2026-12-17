@@ -24,7 +24,8 @@ import {
   type HostMemoryWriteInput,
 } from "../../core/brain/host-memory-write.ts";
 import type { ContinuityRecord } from "../../core/brain/continuity/types.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceStr } from "../coerce.ts";
 

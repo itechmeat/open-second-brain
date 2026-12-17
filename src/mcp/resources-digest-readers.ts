@@ -26,7 +26,8 @@ import {
 } from "../core/brain/status.ts";
 import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_ROOT_REL } from "../core/brain/paths.ts";
 import { TRANSPORT_REACH, resolvedTransportReach } from "../core/graph/transport-reach.ts";
-import { INTERNAL_ERROR, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INTERNAL_ERROR } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
 import { MIME_MARKDOWN, deliveryFor, readMarkdown } from "./resources-shared.ts";
 import { withPrivateShown } from "../core/store/caller-reach.ts";

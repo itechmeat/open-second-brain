@@ -28,7 +28,8 @@ import {
   payloadIdFromRef,
 } from "../../core/brain/payload-registry.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";

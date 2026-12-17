@@ -29,7 +29,8 @@ import {
   type ClaimNode,
 } from "../../core/brain/claim-graph.ts";
 import { storeRecordPages } from "../../core/brain/memory-pages.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";

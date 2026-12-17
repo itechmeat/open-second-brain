@@ -18,7 +18,8 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";

@@ -28,7 +28,8 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { RECEIPT_COMPACT_REACH_REASON, RECEIPT_TOOLS } from "../../src/mcp/brain/receipt-tools.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { digestVaultTree } from "../helpers/vault-digest.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 const LEDGER_MONTH = "2026-08";
 

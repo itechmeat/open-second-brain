@@ -10,7 +10,8 @@ import {
   listContextPackEvidence,
 } from "../../src/core/brain/context-pack-evidence.ts";
 import { continuityLogPath } from "../../src/core/brain/continuity/store.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
 let tmp: string;
 let vault: string;

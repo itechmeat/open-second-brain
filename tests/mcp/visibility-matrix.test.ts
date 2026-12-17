@@ -92,7 +92,7 @@ import {
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
-import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { PROGRESS_META_KEY } from "../../src/mcp/progress.ts";
 

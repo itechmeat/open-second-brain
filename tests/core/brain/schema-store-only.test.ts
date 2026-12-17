@@ -26,7 +26,8 @@ import {
   SETTING_UNSET_KIND,
 } from "../../../src/core/store/constants.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {

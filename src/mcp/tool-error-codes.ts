@@ -98,7 +98,7 @@ import {
   type JsonRpcErrorCode,
   METHOD_NOT_FOUND,
   PARSE_ERROR,
-} from "./protocol.ts";
+} from "../core/serving/index.ts";
 import { OutputContractError } from "./output-contract.ts";
 import { REACH_REFUSAL } from "./reach-refusal.ts";
 import { STALE_SERVER_REFUSAL } from "./stale-server.ts";

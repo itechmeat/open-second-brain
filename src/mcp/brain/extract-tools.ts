@@ -25,7 +25,8 @@ import {
   defaultConfigPath,
 } from "../../core/config.ts";
 import { coerceStr } from "../coerce.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";

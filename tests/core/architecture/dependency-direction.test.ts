@@ -701,21 +701,6 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
 ];
 
 /**
- * The pairs to the ISO time parser of `core/brain/health/iso-time.ts`.
- * The parser body is the kernel `core/text/iso-time.ts` fact; the health
- * path forwards it by name. The two policy pairs left when their blocks
- * took the kernel parser through the text door. Until the relocation
- * lands each remaining pair must stay exactly as listed: a new one
- * fails, and so does a listed one that left without its entry being
- * removed here.
- */
-const PENDING_ISO_TIME_PAIRS: ReadonlyArray<Pair> = [
-  { from: "src/cli/brain/verbs/health-baseline.ts", to: "src/core/brain/health/iso-time.ts" },
-  { from: "src/cli/brain/verbs/query.ts", to: "src/core/brain/health/iso-time.ts" },
-  { from: "src/mcp/brain/query-tools.ts", to: "src/core/brain/health/iso-time.ts" },
-];
-
-/**
  * The seven pairs the first change handed over, with the two type-only
  * pairs that left with the first of them (design Decision 3, "Rows the
  * first change handed over"). Written relative to `src/`, like
@@ -1397,11 +1382,6 @@ describe("the named composition bindings on synthetic trees", () => {
   });
 });
 
-/** Whether a pair is one of {@link PENDING_ISO_TIME_PAIRS}. */
-function pendingIsoTimePair(pair: Pair): boolean {
-  return PENDING_ISO_TIME_PAIRS.some((listed) => samePair(listed, pair));
-}
-
 /** Pairs in the order of their importers. */
 function byImporter(a: Pair, b: Pair): number {
   return a.from < b.from ? -1 : a.from > b.from ? 1 : 0;
@@ -1417,17 +1397,10 @@ describe("the doctor rule on the source tree", () => {
     expect(doctorOwnershipDrift(sourceDoctorTree)).toEqual([]);
   });
 
+  // The ISO time parser relocated to the kernel `core/text/iso-time.ts`:
+  // an import of the old health path from another owner is rejected here.
   test("no file of another owner imports the doctor outside a named binding", () => {
-    expect(report.rejected.filter((pair) => !pendingIsoTimePair(pair))).toEqual([]);
-  });
-
-  test("the pairs to the ISO time parser remain exactly as listed until its relocation", () => {
-    expect(
-      report.rejected
-        .filter(pendingIsoTimePair)
-        .map(({ from, to }) => ({ from, to }))
-        .toSorted(byImporter),
-    ).toEqual(PENDING_ISO_TIME_PAIRS.map(({ from, to }) => ({ from, to })).toSorted(byImporter));
+    expect(report.rejected).toEqual([]);
   });
 
   test("every binding is used, and no import beside it names anything else", () => {
@@ -2016,40 +1989,14 @@ describe("the serving door on the source tree", () => {
     expect(forwardsOutside(SERVING_DOOR, tree.sourceOf, SERVING_DIR)).toEqual([]);
   });
 
-  test("the MCP door re-exports files of MCP, and forwards only the pending JSON-RPC facts through them", () => {
+  test("the MCP door re-exports files of MCP and forwards nothing another unit declares", () => {
     expect(doorFaults(MCP_DOOR, tree.sourceOf(MCP_DOOR)!, MCP_DIR)).toEqual([]);
-    expect(forwardsOutside(MCP_DOOR, tree.sourceOf, MCP_DIR)).toEqual([
-      ...MCP_DOOR_PENDING_FORWARDS,
-    ]);
+    expect(forwardsOutside(MCP_DOOR, tree.sourceOf, MCP_DIR)).toEqual([]);
   });
 });
 
 const MCP_DIR = "src/mcp/";
 const MCP_DOOR = "src/mcp/index.ts";
-
-/** Where the serving unit declares the JSON-RPC facts. */
-const JSON_RPC_FACTS = "src/core/serving/json-rpc.ts";
-
-/**
- * The names the MCP door still forwards from another unit, as `main`
- * forwarded them before the change (finding 39 of the change's review,
- * task 2.3): the JSON-RPC facts of the serving unit, which reach the door
- * through `src/mcp/protocol.ts` and `src/mcp/server.ts`, and the agent
- * placeholder values of `core/paths/agent-identity.ts`, which reach it through
- * `src/mcp/tools.ts`. The list may shrink and never grow.
- */
-const MCP_DOOR_PENDING_FORWARDS: ReadonlyArray<Forward> = [
-  { name: "INTERNAL_ERROR", declaredIn: JSON_RPC_FACTS },
-  { name: "INVALID_PARAMS", declaredIn: JSON_RPC_FACTS },
-  { name: "INVALID_REQUEST", declaredIn: JSON_RPC_FACTS },
-  { name: "JSONRPC_VERSION", declaredIn: JSON_RPC_FACTS },
-  { name: "JsonRpcNotification", declaredIn: JSON_RPC_FACTS },
-  { name: "JsonRpcRequest", declaredIn: JSON_RPC_FACTS },
-  { name: "JsonRpcResponse", declaredIn: JSON_RPC_FACTS },
-  { name: "METHOD_NOT_FOUND", declaredIn: JSON_RPC_FACTS },
-  { name: "PARSE_ERROR", declaredIn: JSON_RPC_FACTS },
-  { name: "PLACEHOLDER_AGENT_VALUES", declaredIn: "src/core/paths/agent-identity.ts" },
-];
 
 /** The parsed source of `text`, as the file at `path`. */
 function parse(path: string, text: string): ts.SourceFile {

@@ -30,7 +30,8 @@
  */
 
 import { normalizeReservedName } from "../core/validate.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 
 /** The refusal token, named in the message and carried in `data`. */

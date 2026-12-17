@@ -19,8 +19,10 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
 import { serveStdio } from "../../src/core/serving/stdio.ts";
-import { MCPServer, type JsonRpcRequest, type JsonRpcResponse } from "../../src/mcp/server.ts";
-import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+import { type JsonRpcRequest, type JsonRpcResponse } from "../../src/core/serving/index.ts";
+import { PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 

@@ -10,7 +10,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { brainPinnedPath } from "../../src/core/brain/paths.ts";
 import { MAX_PINNED_CONTEXT_LEN } from "../../src/core/brain/pinned.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";

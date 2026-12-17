@@ -9,7 +9,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { resolveTimeBounds } from "../../src/mcp/brain/time-bounds.ts";
-import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
+import { MCPError } from "../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 
 describe("resolveTimeBounds", () => {
   test("absent bounds stay open", () => {

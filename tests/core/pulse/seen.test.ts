@@ -34,7 +34,8 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/loc
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import { INVALID_PARAMS, MCPError } from "../../../src/mcp/protocol.ts";
+import { MCPError } from "../../../src/mcp/protocol.ts";
+import { INVALID_PARAMS } from "../../../src/core/serving/index.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";

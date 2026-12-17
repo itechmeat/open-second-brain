@@ -17,7 +17,8 @@ import { catchUpBrainStore } from "../../src/core/search/brain-store/catch-up.ts
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
-import { JSONRPC_VERSION, MCPServer } from "../../src/mcp/index.ts";
+import { MCPServer } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import {
   fixtureConfig,
   fixtureDirs,

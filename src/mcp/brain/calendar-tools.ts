@@ -24,7 +24,8 @@ import {
   type AgendaSnapshot,
 } from "../../core/brain/agenda.ts";
 import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, coerceStrList, unknownOperationError } from "../coerce.ts";

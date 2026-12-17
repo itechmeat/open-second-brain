@@ -11,7 +11,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { continuityLogPath, listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 

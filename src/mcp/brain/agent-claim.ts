@@ -15,7 +15,8 @@
  * for.
  */
 
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { RequestIdentity } from "../tool-contract.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";

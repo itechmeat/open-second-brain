@@ -32,7 +32,8 @@
  */
 
 import { nearestName } from "../core/text/nearest-name.ts";
-import { INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { MCPError } from "./protocol.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 import { TOOL_ERROR_CODE } from "./tool-error-codes.ts";
 

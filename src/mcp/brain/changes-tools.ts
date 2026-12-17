@@ -16,7 +16,8 @@ import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT } from "../../core/search/brai
 import { buildBrainChanges } from "../../core/search/brain-store/changes-probe.ts";
 import { SearchError } from "../../core/search/types.ts";
 import { coerceInt, coerceStr } from "../coerce.ts";
-import { INVALID_PARAMS, MCPError } from "../protocol.ts";
+import { MCPError } from "../protocol.ts";
+import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import {
   contextReach,
   contextVault,
