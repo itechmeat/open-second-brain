@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { shellWord } from "../../../src/core/shell-quote.ts";
 /**
  * The dream pass runs topic planning before its render (task 3.4): on the
  * view writer the summary lists the topic it created with the command
@@ -103,7 +104,7 @@ describe("topic planning in a dream pass", () => {
     expect(report.created.map((c) => [c.title, c.undo])).toEqual([
       [
         "Release notes list",
-        `o2b topic undo ${report.created[0]!.record} --config ${defaultConfigPath()}`,
+        `o2b topic undo ${report.created[0]!.record} --config ${shellWord(defaultConfigPath())}`,
       ],
     ]);
     expect(first.topics?.summary).toContain("1 topic(s) created");
