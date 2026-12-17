@@ -20,6 +20,7 @@ import {
   renderPrefAuditLine,
 } from "../../../src/core/brain/pref-audit.ts";
 import { prefAuditPath } from "../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import { PREF_AUDIT_OP } from "../../../src/core/brain/types.ts";
 
 let vault: string;
@@ -88,7 +89,7 @@ describe("appendPrefAudit", () => {
       { now },
     );
     expect(wrote).toBe(true);
-    const path = prefAuditPath(vault, "pref-foo");
+    const path = prefAuditPath(vault, "pref-foo", resolveAppendShardId());
     expect(existsSync(path)).toBe(true);
     const { records, warnings } = readPrefAudit(vault, "pref-foo");
     expect(warnings).toHaveLength(0);
@@ -113,7 +114,7 @@ describe("appendPrefAudit", () => {
       { now },
     );
     expect(wrote).toBe(false);
-    expect(existsSync(prefAuditPath(vault, "pref-foo"))).toBe(false);
+    expect(existsSync(prefAuditPath(vault, "pref-foo", resolveAppendShardId()))).toBe(false);
   });
 
   test("accumulates records across calls in chronological order", () => {
@@ -158,7 +159,7 @@ describe("readPrefAudit", () => {
   });
 
   test("tolerates an unknown op kind, keeping the raw string", () => {
-    const path = prefAuditPath(vault, "pref-future");
+    const path = prefAuditPath(vault, "pref-future", resolveAppendShardId());
     mkdirSync(dirname(path), { recursive: true });
     appendFileSync(
       path,
@@ -181,7 +182,7 @@ describe("readPrefAudit", () => {
   });
 
   test("surfaces a malformed JSONL line as a warning without aborting", () => {
-    const path = prefAuditPath(vault, "pref-mixed");
+    const path = prefAuditPath(vault, "pref-mixed", resolveAppendShardId());
     mkdirSync(dirname(path), { recursive: true });
     appendFileSync(path, "{ not json\n", "utf8");
     appendFileSync(

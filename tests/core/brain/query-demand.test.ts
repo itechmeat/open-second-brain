@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { queryDemandLogPath } from "../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import {
   DEMAND_LOG_MAX_BYTES,
   DEMAND_MAX_TERMS_PER_RECORD,
@@ -116,7 +117,7 @@ describe("recordQueryDemand", () => {
     expect(record!.results).toBe(0);
     expect(record!.coverage).toBe(0.1);
 
-    const raw = readFileSync(queryDemandLogPath(vault), "utf8");
+    const raw = readFileSync(queryDemandLogPath(vault, resolveAppendShardId()), "utf8");
     expect(raw).not.toContain("deployment rollback procedure");
     expect(raw.trim().split("\n")).toHaveLength(1);
   });
@@ -130,7 +131,7 @@ describe("recordQueryDemand", () => {
     // Punctuation only: nothing to bucket in any language.
     const record = recordQueryDemand(vault, { query: "?!? ...", resultCount: 5 });
     expect(record).toBeNull();
-    expect(existsSync(queryDemandLogPath(vault))).toBe(false);
+    expect(existsSync(queryDemandLogPath(vault, resolveAppendShardId()))).toBe(false);
   });
 
   test("clamps out-of-range coverage and negative result counts", () => {
@@ -294,7 +295,7 @@ describe("aggregateQueryDemand", () => {
 
 describe("rolling cap", () => {
   test("compacts the log once it exceeds the byte budget", () => {
-    const path = queryDemandLogPath(vault);
+    const path = queryDemandLogPath(vault, resolveAppendShardId());
     // Reach the 1MB cap with FAT records rather than many small ones: the
     // branch under test is byte-budget-driven, so a record built out to the
     // documented per-record maximum (DEMAND_MAX_TERMS_PER_RECORD terms of
@@ -372,7 +373,7 @@ describe("query-demand per-device shards (t_774dea61)", () => {
     writeFileSync(peerShard, overBudget, "utf8");
 
     withDeviceId("a", () => {
-      expect(queryDemandLogPath(vault)).toBe(ownShard);
+      expect(queryDemandLogPath(vault, resolveAppendShardId())).toBe(ownShard);
       recordQueryDemand(vault, INPUT);
     });
 

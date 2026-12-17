@@ -24,13 +24,19 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import {
+  readJsonObject,
+  repairsDir,
+  repairsPath,
+  REPAIRS_DIR,
+  REQUIREMENTS_FILE,
+} from "../store/device-state-files.ts";
 
-export const REPAIRS_DIR = "repairs";
+export { readJsonObject, repairsDir, repairsPath, REPAIRS_DIR, REQUIREMENTS_FILE };
 export const FINGERPRINT_FILE = "fingerprint.json";
 export const JOURNAL_FILE = "journal.jsonl";
 export const RULES_STATE_FILE = "rules.json";
 export const BATCHES_FILE = "batches.json";
-export const REQUIREMENTS_FILE = "requirements.json";
 export const TOLD_FILE = "told.json";
 export const ATTIC_DIR = "attic";
 export const WORKER_LOCK = "worker";
@@ -44,26 +50,6 @@ export const ATTIC_KEEP_DAYS = 14;
 export const BACKOFF_FIRST_MS = 60 * 60_000;
 /** The longest back-off. */
 export const BACKOFF_MAX_MS = 24 * 60 * 60_000;
-
-export function repairsDir(deviceStateDir: string): string {
-  return join(deviceStateDir, REPAIRS_DIR);
-}
-
-export function repairsPath(deviceStateDir: string, file: string): string {
-  return join(repairsDir(deviceStateDir), file);
-}
-
-/** Read a JSON object, `null` when missing or not an object. */
-export function readJsonObject(path: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Write a JSON object atomically, creating the folder. */
 export function writeJsonObject(path: string, value: Record<string, unknown>): void {

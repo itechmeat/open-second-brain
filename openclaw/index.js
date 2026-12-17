@@ -679,7 +679,7 @@ var init_unexaminable = __esm(() => {
 });
 
 // src/core/fs/vault-layout.ts
-var BRAIN_ROOT_REL = "Brain";
+var BRAIN_ROOT_REL = "Brain", STORE_VAULT_DIR = ".open-second-brain-store";
 
 // src/core/fs/path-inside.ts
 import { realpathSync } from "node:fs";
@@ -1259,6 +1259,62 @@ var init_tag_value = __esm(() => {
 // src/core/text/chunk-tokens.ts
 var init_chunk_tokens = () => {};
 
+// src/core/text/semver.ts
+function parseVersion(value) {
+  const match = VERSION_RE.exec(value);
+  if (match === null)
+    return null;
+  return Object.freeze({
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ?? "",
+    version: match[5] === undefined ? value : value.slice(0, value.length - match[5].length - 1)
+  });
+}
+function compareNumbers(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function compareIdentifiers(a, b) {
+  const numericA = /^\d+$/.test(a);
+  const numericB = /^\d+$/.test(b);
+  if (numericA && numericB)
+    return compareNumbers(Number(a), Number(b));
+  if (numericA !== numericB)
+    return numericA ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function compareVersions(a, b) {
+  const left = parseVersion(a);
+  const right = parseVersion(b);
+  if (left === null || right === null)
+    return null;
+  for (const key of ["major", "minor", "patch"]) {
+    const order = compareNumbers(left[key], right[key]);
+    if (order !== 0)
+      return order;
+  }
+  if (left.prerelease === right.prerelease)
+    return 0;
+  if (left.prerelease === "")
+    return 1;
+  if (right.prerelease === "")
+    return -1;
+  const leftParts = left.prerelease.split(".");
+  const rightParts = right.prerelease.split(".");
+  const shared = Math.min(leftParts.length, rightParts.length);
+  for (let index = 0;index < shared; index += 1) {
+    const order = compareIdentifiers(leftParts[index] ?? "", rightParts[index] ?? "");
+    if (order !== 0)
+      return order;
+  }
+  return compareNumbers(leftParts.length, rightParts.length);
+}
+var VERSION_RE;
+var init_semver = __esm(() => {
+  VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+});
+
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_citation_markers();
@@ -1273,6 +1329,7 @@ var init_text = __esm(() => {
   init_tags();
   init_tag_value();
   init_chunk_tokens();
+  init_semver();
 });
 
 // src/core/paths/host-memory-facts.ts
@@ -1295,6 +1352,24 @@ var AGENT_NAME_ENV = "VAULT_AGENT_NAME";
 var init_host_config = __esm(() => {
   init_config_file();
   init_config_values();
+});
+
+// src/core/paths/sharded-file-name.ts
+function shardedFileName(base, shardId, ext) {
+  if (shardId !== "" && !LEDGER_SHARD_ID_RE.test(shardId)) {
+    throw new Error(`invalid ledger shard id ${JSON.stringify(shardId)} - ` + "expected a lowercase slug matching the device_id config shape");
+  }
+  return shardId === "" ? `${base}.${ext}` : `${base}.${shardId}.${ext}`;
+}
+var LEDGER_SHARD_ID_RE;
+var init_sharded_file_name = __esm(() => {
+  LEDGER_SHARD_ID_RE = /^[a-z0-9-]{1,32}$/;
+});
+
+// src/core/paths/destination-refusal.ts
+var init_destination_refusal = __esm(() => {
+  init_fs();
+  init_board_host();
 });
 
 // src/core/paths/index.ts
@@ -1322,6 +1397,8 @@ var init_paths = __esm(() => {
   init_visibility();
   init_host_memory_facts();
   init_host_config();
+  init_sharded_file_name();
+  init_destination_refusal();
 });
 
 // src/core/platform-dirs.ts
@@ -3554,8 +3631,9 @@ var init_format_wikilink = __esm(() => {
 });
 
 // src/core/store/constants.ts
-var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, GC_HINT_EVERY = 32768, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
+var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, GC_HINT_EVERY = 32768, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
 var init_constants = __esm(() => {
+  init_fs();
   STORE_PARTITIONS = Object.freeze(["shared", "private"]);
   STORE_STREAMS = Object.freeze([
     "events",
@@ -3922,6 +4000,7 @@ var init_config = __esm(() => {
   CONFIG_VALUE_REJECTED_CHARS = ['"', "\\", `
 `, "\r"];
   VIEW_TARGET_HOST = Object.freeze({
+    platform: process.platform,
     configuredViewTargetDir: (configPath) => configuredViewTargetDir(configPath),
     resolveViewTargetDir: (storeRoot, configPath, vault) => resolveViewTargetDir(storeRoot, configPath, vault)
   });
@@ -4746,12 +4825,6 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
 });
 
 // src/core/brain/ledger-shards.ts
-function shardedFileName(base, shardId, ext) {
-  if (shardId !== "" && !LEDGER_SHARD_ID_RE.test(shardId)) {
-    throw new Error(`invalid ledger shard id ${JSON.stringify(shardId)} - ` + "expected a lowercase slug matching the device_id config shape");
-  }
-  return shardId === "" ? `${base}.${ext}` : `${base}.${shardId}.${ext}`;
-}
 function resolveAppendShardId() {
   try {
     return resolveDeviceId();
@@ -4759,11 +4832,12 @@ function resolveAppendShardId() {
     return "";
   }
 }
-var LEDGER_SHARD_ID_RE, SYNC_CONFLICT_SHARD_PREFIX = "sync-conflict", SYNC_CONFLICT_MARKER, NAME_RE_CACHE;
+var SYNC_CONFLICT_SHARD_PREFIX = "sync-conflict", SYNC_CONFLICT_MARKER, NAME_RE_CACHE;
 var init_ledger_shards = __esm(() => {
   init_config();
+  init_paths();
   init_path_constants();
-  LEDGER_SHARD_ID_RE = /^[a-z0-9-]{1,32}$/;
+  init_paths();
   SYNC_CONFLICT_MARKER = `.${SYNC_CONFLICT_SHARD_PREFIX}-`;
   NAME_RE_CACHE = new Map;
 });
@@ -11364,7 +11438,7 @@ var WINDOWS_RESERVED_BASENAME_RE, FOLD_PATH_CASE;
 var init_paths2 = __esm(() => {
   init_fs_atomic();
   init_path_safety();
-  init_ledger_shards();
+  init_paths();
   init_path_constants();
   init_vault_identity();
   init_paths();
@@ -11903,7 +11977,7 @@ function splitInlineArray(inner) {
 }
 var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
-  init_constants();
+  init_fs();
   init_wikilink();
   init_fs_atomic();
   init_fs_utils();
@@ -12831,62 +12905,6 @@ var init_held_ledger = __esm(() => {
   init_store_paths();
 });
 
-// src/core/install/semver.ts
-function parseVersion(value) {
-  const match = VERSION_RE.exec(value);
-  if (match === null)
-    return null;
-  return Object.freeze({
-    major: Number(match[1]),
-    minor: Number(match[2]),
-    patch: Number(match[3]),
-    prerelease: match[4] ?? "",
-    version: match[5] === undefined ? value : value.slice(0, value.length - match[5].length - 1)
-  });
-}
-function compareNumbers(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-function compareIdentifiers(a, b) {
-  const numericA = /^\d+$/.test(a);
-  const numericB = /^\d+$/.test(b);
-  if (numericA && numericB)
-    return compareNumbers(Number(a), Number(b));
-  if (numericA !== numericB)
-    return numericA ? -1 : 1;
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-function compareVersions(a, b) {
-  const left = parseVersion(a);
-  const right = parseVersion(b);
-  if (left === null || right === null)
-    return null;
-  for (const key of ["major", "minor", "patch"]) {
-    const order = compareNumbers(left[key], right[key]);
-    if (order !== 0)
-      return order;
-  }
-  if (left.prerelease === right.prerelease)
-    return 0;
-  if (left.prerelease === "")
-    return 1;
-  if (right.prerelease === "")
-    return -1;
-  const leftParts = left.prerelease.split(".");
-  const rightParts = right.prerelease.split(".");
-  const shared = Math.min(leftParts.length, rightParts.length);
-  for (let index = 0;index < shared; index += 1) {
-    const order = compareIdentifiers(leftParts[index] ?? "", rightParts[index] ?? "");
-    if (order !== 0)
-      return order;
-  }
-  return compareNumbers(leftParts.length, rightParts.length);
-}
-var VERSION_RE;
-var init_semver = __esm(() => {
-  VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-});
-
 // package.json
 var version = "2.6.4";
 var init_package = () => {};
@@ -12898,8 +12916,8 @@ var init_version = __esm(() => {
   OPEN_SECOND_BRAIN_VERSION = version;
 });
 
-// src/core/repairs/local-state.ts
-import { appendFileSync, mkdirSync as mkdirSync20, readFileSync as readFileSync27 } from "node:fs";
+// src/core/store/device-state-files.ts
+import { readFileSync as readFileSync27 } from "node:fs";
 import { join as join39 } from "node:path";
 function repairsDir(deviceStateDir) {
   return join39(deviceStateDir, REPAIRS_DIR);
@@ -12915,14 +12933,10 @@ function readJsonObject(path) {
     return null;
   }
 }
-var REPAIRS_DIR = "repairs", REQUIREMENTS_FILE = "requirements.json", BACKOFF_FIRST_MS, BACKOFF_MAX_MS;
-var init_local_state = __esm(() => {
-  init_fs_atomic();
-  BACKOFF_FIRST_MS = 60 * 60000;
-  BACKOFF_MAX_MS = 24 * 60 * 60000;
-});
+var REPAIRS_DIR = "repairs", REQUIREMENTS_FILE = "requirements.json";
+var init_device_state_files = () => {};
 
-// src/core/repairs/requirement-gate.ts
+// src/core/store/requirement-gate.ts
 import { statSync as statSync20 } from "node:fs";
 function readKeptRequirements(deviceStateDir) {
   const raw = readJsonObject(repairsPath(deviceStateDir, REQUIREMENTS_FILE));
@@ -12990,9 +13004,9 @@ function assertKindsAllowed(deviceStateDir, inputs) {
 }
 var NEVER_GATED_STREAM = "settings", NEVER_GATED_KINDS, StoreRequirementError, memo;
 var init_requirement_gate = __esm(() => {
-  init_semver();
+  init_text();
   init_version();
-  init_local_state();
+  init_device_state_files();
   NEVER_GATED_KINDS = Object.freeze(new Set([
     "store-requirement",
     "device-release",
@@ -14151,7 +14165,7 @@ var init_reference_privacy = __esm(() => {
 });
 
 // src/core/vault-adapter/vault-binding.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync21, readFileSync as readFileSync29, realpathSync as realpathSync6, renameSync as renameSync3, statSync as statSync25 } from "node:fs";
+import { existsSync as existsSync11, mkdirSync as mkdirSync20, readFileSync as readFileSync29, realpathSync as realpathSync6, renameSync as renameSync3, statSync as statSync25 } from "node:fs";
 import { dirname as dirname29, join as join42, resolve as resolve24 } from "node:path";
 function vaultBindingPath() {
   return join42(storesStateDir(processDirsEnv()), VAULT_BINDING_FILE);
@@ -14563,7 +14577,7 @@ var init_dual_write = __esm(() => {
 });
 
 // src/core/store/store-identity.ts
-import { mkdirSync as mkdirSync22, readFileSync as readFileSync31 } from "node:fs";
+import { mkdirSync as mkdirSync21, readFileSync as readFileSync31 } from "node:fs";
 import { dirname as dirname30, join as join43 } from "node:path";
 function storeIdentityPath() {
   return join43(storesStateDir(processDirsEnv()), STORE_IDENTITY_FILE2);
@@ -14621,7 +14635,7 @@ function assertStoreIdentityForWrite(root, storeId, device) {
   let binding = bindings.find((b) => b.root === root);
   if (binding === undefined) {
     try {
-      mkdirSync22(dirname30(path), { recursive: true });
+      mkdirSync21(dirname30(path), { recursive: true });
       binding = withLocalLock(path, () => {
         const again = readBindingsStrict(path);
         if (again === null)
@@ -14667,7 +14681,7 @@ var init_store_identity = __esm(() => {
 });
 
 // src/core/store/store-write.ts
-import { mkdirSync as mkdirSync23, readFileSync as readFileSync32 } from "node:fs";
+import { mkdirSync as mkdirSync22, readFileSync as readFileSync32 } from "node:fs";
 import { dirname as dirname31, join as join44 } from "node:path";
 function asStoreWriteError(err) {
   if (err instanceof StoreWriteError)
@@ -14774,7 +14788,7 @@ function recordFailOpen(error) {
   const shared = failedOnlyInShared(error);
   try {
     const path = storeWriteStatusPath();
-    mkdirSync23(dirname31(path), { recursive: true });
+    mkdirSync22(dirname31(path), { recursive: true });
     withLockWaitReserve(() => withLocalLock(path, () => {
       const current = readStoreWriteStatus(path);
       const at = new Date().toISOString();
@@ -14844,7 +14858,7 @@ var init_store_write = __esm(() => {
 });
 
 // src/core/reliability/audit.ts
-import { closeSync as closeSync17, fsyncSync as fsyncSync7, mkdirSync as mkdirSync24, openSync as openSync13, writeFileSync as writeFileSync6 } from "node:fs";
+import { closeSync as closeSync17, fsyncSync as fsyncSync7, mkdirSync as mkdirSync23, openSync as openSync13, writeFileSync as writeFileSync6 } from "node:fs";
 import { basename as basename16, join as join45 } from "node:path";
 function appendAuditRecord(auditRoot, record, vault, options = {}) {
   const timestamp = new Date(record.timestamp);
@@ -15134,7 +15148,7 @@ function trailInsideVault(auditRoot, vault) {
   return vault !== undefined && vault.trim() !== "" && isPathInsideResolved(auditRoot, vault, process.platform);
 }
 function appendLegacyAuditLine(auditRoot, timestamp, line) {
-  mkdirSync24(auditRoot, { recursive: true });
+  mkdirSync23(auditRoot, { recursive: true });
   const path = join45(auditRoot, shardedFileName(isoWeekLabel(timestamp), resolveAppendShardId(), JSONL_LEDGER_EXT));
   const fileDescriptor = openSync13(path, "a", 384);
   try {
@@ -15561,7 +15575,7 @@ import {
   chmodSync as chmodSync4,
   closeSync as closeSync19,
   existsSync as existsSync12,
-  mkdirSync as mkdirSync25,
+  mkdirSync as mkdirSync24,
   openSync as openSync15,
   readFileSync as readFileSync34,
   writeFileSync as writeFileSync7,
@@ -15605,7 +15619,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
     }
     return key;
   }
-  mkdirSync25(keyDir, { recursive: true, mode: 448 });
+  mkdirSync24(keyDir, { recursive: true, mode: 448 });
   protectToOwner(keyDir, "directory");
   ensureSyncExclusionMarker(keyDir);
   const key = randomBytes8(KEY_BYTES);
@@ -15635,11 +15649,11 @@ var init_crypto = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-copy.ts
-import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync26 } from "node:fs";
+import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync25 } from "node:fs";
 import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
-  mkdirSync26(root, { recursive: true, mode: DIR_MODE });
+  mkdirSync25(root, { recursive: true, mode: DIR_MODE });
   if (process.platform === "win32")
     protectToOwner(root, "directory");
   else
@@ -15655,7 +15669,7 @@ function foldersFrom(root, dir) {
   return out;
 }
 function copyOwnerOnly(source, target, root) {
-  mkdirSync26(dirname34(target), { recursive: true, mode: DIR_MODE });
+  mkdirSync25(dirname34(target), { recursive: true, mode: DIR_MODE });
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname34(target)))
       chmodSync5(folder, DIR_MODE);
@@ -16370,9 +16384,10 @@ function installOrigin() {
   return { kind: classifyOrigin(root), root, version: manifest.version };
 }
 
+// src/core/install/semver.ts
+init_text();
+
 // src/core/install/installed-version.ts
-init_semver();
-init_semver();
 var PACKAGE_NAME = "open-second-brain";
 var RECORD_NAME = "installed_plugins.json";
 var RECORD_MAX_BYTES = 1024 * 1024;
@@ -17113,7 +17128,7 @@ import {
   existsSync as existsSync18,
   fchmodSync,
   lstatSync as lstatSync16,
-  mkdirSync as mkdirSync27,
+  mkdirSync as mkdirSync26,
   openSync as openSync17,
   readFileSync as readFileSync38,
   rmSync as rmSync2,
@@ -17538,7 +17553,7 @@ function checkConfigWriteable(config) {
   try {
     const dir = dirname39(config);
     const dirExisted = existsSync18(dir);
-    mkdirSync27(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
+    mkdirSync26(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
     if (!dirExisted && process.platform !== "win32")
       chmodSync7(dir, 448);
     if (!existsSync18(config))

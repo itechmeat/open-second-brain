@@ -1,7 +1,12 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { interleaveShardRows, jsonlLedgerGrammar, readShardLinesByShard } from "./ledger-shards.ts";
+import {
+  interleaveShardRows,
+  jsonlLedgerGrammar,
+  readShardLinesByShard,
+  resolveAppendShardId,
+} from "./ledger-shards.ts";
 import { BRAIN_LOG_REL } from "./path-constants.ts";
 import { proceduralRecurrencePath, RECURRENCE_LEDGER_STEM } from "./paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -251,7 +256,7 @@ function appendEvent(vault: string, event: RecurrenceEvent): void {
       // Vault-identity write guard (context-integrity-gates, Unit J).
       assertVaultIdentityForWrite(vault);
       // This device's shard (t_774dea61); the path helper confines it to the vault.
-      const path = proceduralRecurrencePath(vault);
+      const path = proceduralRecurrencePath(vault, resolveAppendShardId());
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, `${JSON.stringify(event)}\n`, { encoding: "utf8" });
     },

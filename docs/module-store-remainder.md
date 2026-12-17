@@ -63,6 +63,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/device-retirement.ts | compatibility | latestRetirements | core/store-engine | symbols-gone | Shared through the door for seen-shard exemptions |
 | src/core/store/device-retirement.ts | portable | lastRecords, returnedAfterRetirement, wroteAfter | core/store-engine | symbols-gone | Roster projections kept in the former adapter; device id predicate from host configuration |
 | src/core/store/device-roster.ts | portable | * | core/store-engine | file-gone | Roster functions over retirement records; reads the configured device |
+| src/core/store/device-state-files.ts | portable | * | core/store-engine | file-gone | Device-local repairs file names and JSON reads the append requirement gate shares |
 | src/core/store/device-state-scan.ts | portable | * | core/store-engine | file-gone | Foreign device entries of the device-local state directory; reads the configured device |
 | src/core/store/digest-streams.ts | portable | * | core/store-engine | file-gone | Stream refs of a partition and the digest cut entry type; ledger names read from the partition folder |
 | src/core/store/dual-write-records.ts | domain | DUAL_WRITE_LEDGERS, auditRowRecord, ledgerRowRecord, logEventRecord | core/audit | symbols-gone | Log, audit and ledger row builders |
@@ -138,8 +139,10 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/relocation-target.ts | compatibility | * | core/store-engine | file-gone | Legacy one-hop relocation reads |
 | src/core/store/removal-backlog.ts | domain | * | core/rules | unit-declared:core/rules | Removal tracking of tombstoned entities |
 | src/core/store/repair-records.ts | domain | * | core/repairs | unit-declared:core/repairs | Repair undo and quarantine folds |
+| src/core/store/requirement-gate.ts | portable | * | core/store-engine | file-gone | Append refusal of record kinds a store requirement reserves for a newer version |
 | src/core/store/safe-fs.ts | compatibility | * | core/store-engine | file-gone | Legacy safe file primitives and the door error re-export |
 | src/core/store/seen-shards.ts | compatibility | * | core/store-engine | file-gone | Legacy seen shard ledger; keeps pending writes per process |
+| src/core/store/session-paths-clear.ts | portable | * | core/store-engine | file-gone | Device-local transcript path index names and the clear of its file when the private partition leaves |
 | src/core/store/setting-grammar.ts | domain | normalizeSchemaToken, splitCompoundSchemaKey | core/claims | symbols-gone | Schema key grammar |
 | src/core/store/setting-grammar.ts | domain | PULSE_LINE_BREAK_CHARS, PULSE_NAMES_MAX, PULSE_NAME_MARKS_MAX, PULSE_NAME_MAX, PULSE_NAME_SEPARATOR, PulseNameEntry, isPulseGroupKey, pulseNameEntryProblem, pulseNameProblem, pulseNamesValueProblem, pulseTrimName, splitPulseNameEntry | core/pulse | symbols-gone | Pulse project name grammar |
 | src/core/store/setting-grammar.ts | domain | SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey | core/rules | symbols-gone | Scoped rule key grammar |

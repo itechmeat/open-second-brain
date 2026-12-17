@@ -50,6 +50,7 @@ import {
   brainStateDir,
   captureDecisionLogPath,
 } from "../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import {
   brainArtifactsDir,
   claimGraphPath,
@@ -338,9 +339,9 @@ const RESOLVER_BINDINGS: ReadonlyArray<readonly [StateSurfaceId, (vault: string)
     ["continuity_ledger", (v) => dirname(continuityLogPath(v, "2026-08"))],
     ["dream_runs", (v) => dreamRunsDir(v)],
     ["pref_audit", (v) => prefAuditDir(v)],
-    ["recurrence_ledger", (v) => proceduralRecurrencePath(v)],
-    ["query_demand_ledger", (v) => queryDemandLogPath(v)],
-    ["capture_decision_log", (v) => captureDecisionLogPath(v)],
+    ["recurrence_ledger", (v) => proceduralRecurrencePath(v, resolveAppendShardId())],
+    ["query_demand_ledger", (v) => queryDemandLogPath(v, resolveAppendShardId())],
+    ["capture_decision_log", (v) => captureDecisionLogPath(v, resolveAppendShardId())],
     ["capture_watermark", (v) => captureWatermarkPath(v)],
     ["proposal_watermark", (v) => proposalWatermarkPath(v)],
     ["procedural_usage", (v) => proceduralMemoryUsagePath(v)],

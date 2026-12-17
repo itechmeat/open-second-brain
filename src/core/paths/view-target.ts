@@ -85,6 +85,8 @@ export interface ViewTargetSource {
  * reads no environment or configuration file itself.
  */
 export interface ViewTargetHost {
+  /** The platform of this process (`process.platform`). */
+  readonly platform: string;
   /** The configured view folder of this process at `configPath`, or `null` when none. */
   configuredViewTargetDir(configPath?: string): string | null;
   /** The checked view folder of `storeRoot` and `vault`, or `null` when none. */

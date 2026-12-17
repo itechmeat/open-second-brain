@@ -44,8 +44,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { clearSessionPaths } from "../board/session-paths.ts";
 import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
+import { clearSessionPaths } from "./session-paths-clear.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "./local-lock.ts";

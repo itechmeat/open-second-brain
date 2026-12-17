@@ -45,7 +45,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { readOwnRegularFile } from "../fs/index.ts";
-import { isPathInside } from "../store/store-paths.ts";
+import { isPathInside } from "../fs/index.ts";
 import { repositoryRoot } from "../fs/index.ts";
 import { findVaultPointer } from "../paths/index.ts";
 import { scopedRuleKey } from "../text/index.ts";

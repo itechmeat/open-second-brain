@@ -14,7 +14,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { jsonlLedgerGrammar, readShardedLines } from "../ledger-shards.ts";
+import { jsonlLedgerGrammar, readShardedLines, resolveAppendShardId } from "../ledger-shards.ts";
 import { preferenceHistoryPath, preferenceHistoryStem } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -90,7 +90,7 @@ export function readEditHistory(vault: string | null, slug: string): EditHistory
 }
 
 function readLegacyEditHistory(vault: string, slug: string): EditHistoryEntry[] {
-  const dir = dirname(preferenceHistoryPath(vault, slug));
+  const dir = dirname(preferenceHistoryPath(vault, slug, resolveAppendShardId()));
   const out: EditHistoryEntry[] = [];
   for (const line of readShardedLines(dir, historyGrammar(slug))) {
     try {
@@ -139,7 +139,7 @@ export function appendEditHistory(
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   if (entries.length === 0) return 0;
-  const path = preferenceHistoryPath(vault, slug);
+  const path = preferenceHistoryPath(vault, slug, resolveAppendShardId());
   const appended = newEntries(readEditHistory(vault, slug), entries);
   if (appended.length === 0) return 0;
   mkdirSync(dirname(path), { recursive: true });

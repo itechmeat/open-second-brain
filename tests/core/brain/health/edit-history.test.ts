@@ -21,6 +21,7 @@ import {
   type EditHistoryEntry,
 } from "../../../../src/core/brain/lifecycle/edit-history.ts";
 import { preferenceHistoryPath } from "../../../../src/core/brain/paths.ts";
+import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 
 let vault: string;
@@ -84,7 +85,7 @@ describe("appendEditHistory / readEditHistory", () => {
   });
 
   test("read skips malformed lines", () => {
-    const path = preferenceHistoryPath(vault, "tabs");
+    const path = preferenceHistoryPath(vault, "tabs", resolveAppendShardId());
     writeFileSync(
       path,
       [

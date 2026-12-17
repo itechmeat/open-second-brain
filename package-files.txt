@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8816702 bytes
-# Maximum unpacked size: 29961523 bytes
+# Maximum packed size: 8817933 bytes
+# Maximum unpacked size: 29967166 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1580,6 +1580,7 @@ src/core/paths/board-host.ts
 src/core/paths/config-file.ts
 src/core/paths/config-values.ts
 src/core/paths/context.ts
+src/core/paths/destination-refusal.ts
 src/core/paths/device-state.ts
 src/core/paths/freeze-lane.ts
 src/core/paths/frontmatter-block.ts
@@ -1594,6 +1595,7 @@ src/core/paths/platform-dirs.ts
 src/core/paths/privacy-markers.ts
 src/core/paths/scoped-rule-axis.ts
 src/core/paths/session-adapter.ts
+src/core/paths/sharded-file-name.ts
 src/core/paths/skill-benchmark-path.ts
 src/core/paths/time.ts
 src/core/paths/transport-reach.ts
@@ -2044,6 +2046,7 @@ src/core/store/constants.ts
 src/core/store/content-write-gates.ts
 src/core/store/device-retirement.ts
 src/core/store/device-roster.ts
+src/core/store/device-state-files.ts
 src/core/store/device-state-scan.ts
 src/core/store/digest-streams.ts
 src/core/store/dual-write-records.ts
@@ -2106,8 +2109,10 @@ src/core/store/relocation-marker.ts
 src/core/store/relocation-target.ts
 src/core/store/removal-backlog.ts
 src/core/store/repair-records.ts
+src/core/store/requirement-gate.ts
 src/core/store/safe-fs.ts
 src/core/store/seen-shards.ts
+src/core/store/session-paths-clear.ts
 src/core/store/setting-grammar.ts
 src/core/store/shard-list.ts
 src/core/store/shard-quarantine-write.ts
@@ -2153,6 +2158,7 @@ src/core/text/nearest-name.ts
 src/core/text/normalize.ts
 src/core/text/plain-text.ts
 src/core/text/scoped-key.ts
+src/core/text/semver.ts
 src/core/text/session-scope.ts
 src/core/text/session-stamp.ts
 src/core/text/slug.ts

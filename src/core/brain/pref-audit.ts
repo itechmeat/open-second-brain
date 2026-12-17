@@ -59,6 +59,7 @@ import {
   listShardedFiles,
   literalBase,
   mergeShardedRows,
+  resolveAppendShardId,
   type LedgerShardGrammar,
   type ShardedRow,
 } from "./ledger-shards.ts";
@@ -195,7 +196,7 @@ export function appendPrefAudit(
       // Vault-identity write guard (context-integrity-gates, Unit J).
       const root = legacyVaultOf(vault, "appendPrefAudit");
       assertVaultIdentityForWrite(root);
-      const path = prefAuditPath(root, input.pref_id);
+      const path = prefAuditPath(root, input.pref_id, resolveAppendShardId());
       mkdirSync(dirname(path), { recursive: true });
       appendFileSync(path, renderPrefAuditLine(record), "utf8");
     },

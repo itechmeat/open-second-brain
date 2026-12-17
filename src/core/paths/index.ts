@@ -204,3 +204,10 @@ export {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
 } from "./host-config.ts";
+export {
+  LEDGER_SHARD_ID_PATTERN,
+  LEDGER_SHARD_ID_RE,
+  shardedFileName,
+} from "./sharded-file-name.ts";
+export { destinationRefusal, destinationRefused } from "./destination-refusal.ts";
+export type { DestinationRefusalOptions } from "./destination-refusal.ts";

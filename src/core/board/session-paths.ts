@@ -82,18 +82,31 @@
  * none throws into the capture.
  */
 
-import { chmodSync, mkdirSync, rmSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { chmodSync, rmSync, statSync } from "node:fs";
+import { dirname, isAbsolute } from "node:path";
 
 import { isoSecond } from "../brain/time.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { LockDirectoryRefusedError } from "../fs-lock.ts";
-import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
-import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "../store/local-lock.ts";
-import { deviceStateDirFor } from "../store/store-paths.ts";
+import { requireViewTargetHost } from "../paths/index.ts";
+import {
+  clearSessionPaths,
+  sessionPathsAbsent,
+  sessionPathsFolderRefused,
+  sessionPathsLockTarget,
+  sessionPathsPath,
+  underSessionPathsLock,
+  type SessionPathsClearOptions,
+  type SessionPathsHome,
+} from "../store/session-paths-clear.ts";
 
 import { isOwnRegularFile, readOwnRegularFile } from "./regular-file.ts";
-import { destinationRefused } from "./state-destination.ts";
+
+export {
+  clearSessionPaths,
+  sessionPathsLockTarget,
+  sessionPathsPath,
+} from "../store/session-paths-clear.ts";
+export type { SessionPathsClearOptions, SessionPathsHome } from "../store/session-paths-clear.ts";
 
 /** The schema of the index file; a file of another number reads as empty. */
 export const SESSION_PATHS_SCHEMA_VERSION = 1;
@@ -140,22 +153,6 @@ export interface SessionPaths {
   readonly sessions: Readonly<Record<string, SessionPathEntry>>;
 }
 
-/**
- * Where a store's index lives and what it must stay out of: the store's
- * id (it names the device state folder), its root, its vault and the
- * machine config whose view folder is refused too.
- */
-export interface SessionPathsHome {
-  readonly storeId: string;
-  readonly storeRoot: string;
-  /** The vault the store serves; `null` on a machine with none. */
-  readonly vault: string | null;
-  /** The machine config file; omitted, the default one. */
-  readonly configPath?: string;
-  /** The view target resolution this machine supplies from its caller. */
-  readonly view: ViewTargetHost;
-}
-
 /** How long a write may take, and the board it asks again under the lock. */
 export interface SessionPathsWriteOptions {
   /** Whether this machine still holds the board's private partition; asked once more under the lock, before the rename. */
@@ -169,42 +166,7 @@ export interface SessionPathsWriteOptions {
   readonly budgetMs?: number;
 }
 
-/** How a clear waits for the lock. */
-export interface SessionPathsClearOptions {
-  /** Longest wait for the index's lock; the store's budget when omitted. */
-  readonly lockWaitMs?: number;
-}
-
 const EMPTY: SessionPaths = Object.freeze({ sessions: Object.freeze({}) });
-
-/** `<device state>/board/session-paths.json` of the store `storeId`. */
-export function sessionPathsPath(storeId: string): string {
-  return join(deviceStateDirFor(storeId), "board", "session-paths.json");
-}
-
-/** The target of the index's lock: the lock directory is `<target>.lock`, beside the file. */
-export function sessionPathsLockTarget(storeId: string): string {
-  return join(deviceStateDirFor(storeId), "board", "session-paths");
-}
-
-/**
- * Whether the index's folder lies in the vault, the store or the view
- * folder of `home` (links followed). A read and a write ask it
- * `failClosed`: with a machine config that cannot be read, where the view
- * folder lies is unknown, and the index is neither read nor written. The
- * clear does not: a refused folder is cleared without the lock, and a
- * broken config must not take the leave's lock away from it.
- */
-function refused(home: SessionPathsHome, failClosed: boolean): boolean {
-  return destinationRefused(
-    dirname(sessionPathsPath(home.storeId)),
-    home.storeRoot,
-    home.vault,
-    home.configPath,
-    home.view,
-    { failClosed },
-  );
-}
 
 function fits(value: string, maxBytes: number): boolean {
   return value.length > 0 && Buffer.byteLength(value, "utf8") <= maxBytes;
@@ -320,65 +282,6 @@ function parseIndex(path: string): SessionPaths | null {
   }
 }
 
-/** Whether nothing is at `path`: only a `stat` that answers "no such file" says so. */
-function absent(path: string): boolean {
-  try {
-    statSync(path);
-    return false;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "ENOENT";
-  }
-}
-
-/** The codes of a folder that refuses this user new entries (permissions, a read-only mount). */
-const UNWRITABLE_FOLDER_CODES: ReadonlySet<string> = new Set(["EACCES", "EPERM", "EROFS"]);
-
-/**
- * What {@link underLock} answers when the lock cannot be made because the
- * index folder refuses new entries ({@link UNWRITABLE_FOLDER_CODES}): no
- * writer can publish an index into that folder either.
- */
-const FOLDER_UNWRITABLE: unique symbol = Symbol("index folder unwritable");
-
-/**
- * Run `fn` under the index's lock of `storeId`, waited for within
- * `budgetMs` and never past `deadline` (a write's one deadline, which the
- * lock's holder record spends too); {@link FOLDER_UNWRITABLE} when the
- * lock cannot be made because the folder refuses new entries, `null` when
- * the lock is not got by then or cannot be made for any other reason.
- */
-function underLock<T>(
-  storeId: string,
-  wait: { readonly budgetMs: number; readonly deadline?: number },
-  fn: () => T,
-): T | typeof FOLDER_UNWRITABLE | null {
-  try {
-    mkdirSync(dirname(sessionPathsPath(storeId)), { recursive: true, mode: 0o700 });
-  } catch {
-    return null;
-  }
-  let release: () => void;
-  try {
-    release = acquireDirLock(sessionPathsLockTarget(storeId), {
-      staleMs: STORE_LOCK_STALE_MS,
-      budgetMs: wait.budgetMs,
-      ...(wait.deadline !== undefined ? { deadline: wait.deadline } : {}),
-      label: "transcript path index lock",
-      remedy: "retry once the board's index of transcript paths is no longer being written",
-    });
-  } catch (err) {
-    if (err instanceof LockDirectoryRefusedError && UNWRITABLE_FOLDER_CODES.has(err.code)) {
-      return FOLDER_UNWRITABLE;
-    }
-    return null;
-  }
-  try {
-    return fn();
-  } finally {
-    release();
-  }
-}
-
 /**
  * The index of the store of `home`: empty when the file is absent or reads
  * as no index (the hooks learn it again), and when its folder lies in the
@@ -389,9 +292,9 @@ function underLock<T>(
 export function readSessionPaths(home: SessionPathsHome): SessionPaths {
   requireViewTargetHost(home.view, "readSessionPaths");
   try {
-    if (refused(home, true)) return EMPTY;
+    if (sessionPathsFolderRefused(home, true)) return EMPTY;
     const path = sessionPathsPath(home.storeId);
-    return absent(path) ? EMPTY : (parseIndex(path) ?? EMPTY);
+    return sessionPathsAbsent(path) ? EMPTY : (parseIndex(path) ?? EMPTY);
   } catch {
     return EMPTY;
   }
@@ -438,17 +341,17 @@ export function recordSessionTranscriptPath(
     return false;
   }
   try {
-    if (refused(home, true)) return false;
+    if (sessionPathsFolderRefused(home, true)) return false;
     const storeId = home.storeId;
     const file = sessionPathsPath(storeId);
     const stamp = isoSecond(now);
-    const written = underLock(
+    const written = underSessionPathsLock(
       storeId,
       { budgetMs: deadline - Date.now(), deadline },
       (): boolean => {
         // The lock's wait and its holder record may have spent the time.
         if (passed()) return false;
-        const current = absent(file) ? {} : (parseIndex(file)?.sessions ?? {});
+        const current = sessionPathsAbsent(file) ? {} : (parseIndex(file)?.sessions ?? {});
         const kept = current[sessionId];
         if (kept !== undefined && kept.path === path) {
           if (now.getTime() - stampOf(kept) < SESSION_PATHS_REFRESH_MS) return false;
@@ -468,7 +371,7 @@ export function recordSessionTranscriptPath(
         if (passed()) return false;
         // Something that is no file of its own name at the file's place (a
         // folder, a FIFO) reads as no index and goes before the rename.
-        if (!absent(file) && !isOwnRegularFile(file))
+        if (!sessionPathsAbsent(file) && !isOwnRegularFile(file))
           rmSync(file, { force: true, recursive: true });
         // The rename is not started once the deadline has passed (a slow
         // temporary file), and a sharing violation is retried only until it.
@@ -477,58 +380,6 @@ export function recordSessionTranscriptPath(
       },
     );
     return written === true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Remove the index of the store of `home`: the leave of `private` and the
- * purge of a lost private partition call it. Under the index's lock, waited
- * for within `options.lockWaitMs` (the store's budget when omitted), so a
- * write in flight finishes first or is refused its turn; a lock that stays
- * busy answers `false` and removes nothing, and the caller tries again. The
- * lock is taken even when no file is there yet (review round 2, finding
- * 13): a hook's first write that passed its held check before the
- * partition went still holds the lock and has not renamed its file into
- * place. Only a missing index folder takes no lock and makes none: a
- * writer makes the folder before it takes the lock, which lives there, and
- * asks `held` only under it, by when both callers have the partition's
- * identity file gone. A file in a refused folder (the vault, the store,
- * the view) is removed without a lock, since nothing is written there.
- * And a folder that refuses the lock's entry to this user (`EACCES`,
- * `EPERM`, `EROFS`; review round 3) answers cleared when no file is
- * there: no writer can publish an index into a folder it cannot write.
- * With a file there it answers `false`, since the file cannot be removed
- * either; any other failure of the lock answers `false` as before.
- * Whether none is left; never throws once its view target host is given:
- * without one it refuses by name ({@link ViewTargetHostMissingError})
- * before anything is read.
- */
-export function clearSessionPaths(
-  home: SessionPathsHome,
-  options: SessionPathsClearOptions = {},
-): boolean {
-  requireViewTargetHost(home.view, "clearSessionPaths");
-  try {
-    const file = sessionPathsPath(home.storeId);
-    if (refused(home, false)) {
-      rmSync(file, { force: true, recursive: true });
-      return absent(file);
-    }
-    if (absent(dirname(file))) return true;
-    const cleared = underLock(
-      home.storeId,
-      { budgetMs: options.lockWaitMs ?? storeLockWaitMs() },
-      (): boolean => {
-        rmSync(file, { force: true, recursive: true });
-        return absent(file);
-      },
-    );
-    // A folder that refuses the lock refuses a writer's index too: with no
-    // file there, nothing is left to clear and none can come.
-    if (cleared === FOLDER_UNWRITABLE) return absent(file);
-    return cleared === true;
   } catch {
     return false;
   }
