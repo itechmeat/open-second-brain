@@ -46,7 +46,7 @@ import {
 } from "./provenance/epistemic.ts";
 import { estimateTokens } from "./text/tokenizer.ts";
 import { densityScore } from "./context-density.ts";
-import { normalizeForDedup } from "./text/normalize.ts";
+import { normalizeForDedup } from "../text/index.ts";
 import { jaccard, tokenise } from "./similarity.ts";
 import {
   allocateRecallBudget,

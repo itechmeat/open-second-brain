@@ -61,7 +61,7 @@ import {
   STORE_PARTITIONS,
   type StorePartition,
 } from "../../store/constants.ts";
-import { formatHlc, HLC_MAX_DRIFT_MS, type Hlc } from "../../store/hlc.ts";
+import { formatHlc, HLC_MAX_DRIFT_MS, type Hlc } from "../../store-engine/index.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
 import { isDualWriteEnabled, readDualWriteStatus } from "../../store/dual-write.ts";
 import { checkStateDigests } from "../../store/state-digest-check.ts";

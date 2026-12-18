@@ -59,7 +59,7 @@ import {
   type RegisterState,
   type RejectedRecord,
 } from "../store/fold.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {

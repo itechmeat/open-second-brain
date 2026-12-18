@@ -19,7 +19,7 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { stampKey } from "../fs-stamp.ts";
+import { stampKey } from "../fs/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import type { Locator } from "./destinations.ts";

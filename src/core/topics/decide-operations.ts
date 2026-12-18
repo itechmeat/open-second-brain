@@ -49,7 +49,7 @@ import {
 } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {

@@ -33,7 +33,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 
-import { sameDevIno } from "../../fs-identity.ts";
+import { sameDevIno } from "../../fs/index.ts";
 
 import type { StorePartition } from "../constants.ts";
 import type { StoreRecord } from "../envelope.ts";

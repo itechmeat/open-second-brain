@@ -33,7 +33,7 @@ import { dirname, join } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { renameWithRetry } from "../../fs-atomic.ts";
-import { stampKey } from "../../fs-stamp.ts";
+import { stampKey } from "../../fs/index.ts";
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";

@@ -54,7 +54,7 @@ import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { RACY_WINDOW_MS as RACY_WINDOW_MS_VALUE } from "../fs-stamp.ts";
+import { RACY_WINDOW_MS as RACY_WINDOW_MS_VALUE } from "../fs/index.ts";
 import type { Safeguard } from "../integrity/index.ts";
 import { APP_DIR_NAME, cacheBaseDir } from "../platform-dirs.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
@@ -72,7 +72,7 @@ import {
 const CACHE_VERSION = 1;
 
 /** A timestamp this close to the build is not trusted (racy-clean rule, `fs-stamp.ts`). */
-export { RACY_WINDOW_MS } from "../fs-stamp.ts";
+export { RACY_WINDOW_MS } from "../fs/index.ts";
 
 const CACHE_DIR_ENV = "OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR";
 const CACHE_SWITCH_ENV = "OPEN_SECOND_BRAIN_DEDUP_CACHE";

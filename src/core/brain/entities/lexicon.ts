@@ -39,7 +39,7 @@ import { join, resolve } from "node:path";
 import { EXCLUDED_DIRS, listVaultPages, parseFrontmatter } from "../../vault.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import { stampKey } from "../../fs-stamp.ts";
+import { stampKey } from "../../fs/index.ts";
 import { isoSecond } from "../time.ts";
 import {
   deriveDatasetHash,

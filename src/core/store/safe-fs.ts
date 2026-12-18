@@ -26,7 +26,7 @@
  * dual write counts it as a failure and keeps the legacy write.
  */
 
-import { sameDevIno } from "../fs-identity.ts";
+import { sameDevIno } from "../fs/index.ts";
 import {
   type BigIntStats,
   closeSync,

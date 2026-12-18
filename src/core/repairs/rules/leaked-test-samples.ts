@@ -41,7 +41,7 @@
  * owner's authority is left as it is and named as a proposal.
  */
 
-import { parseHlc } from "../../store/hlc.ts";
+import { parseHlc } from "../../store-engine/index.ts";
 import { LOG_EVENT_KIND } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import {

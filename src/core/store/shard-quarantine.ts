@@ -44,10 +44,10 @@ import { closeSync, readFileSync, readSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { STORE_LINE_CAP_BYTES, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
-import { parseHlc } from "./hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { storesStateDir } from "./store-paths.ts";
-import { stampKey } from "../fs-stamp.ts";
+import { stampKey } from "../fs/index.ts";
 
 /** Folder of the ledgers under the stores state folder. */
 export const SHARD_QUARANTINE_DIR = "shard-quarantine";

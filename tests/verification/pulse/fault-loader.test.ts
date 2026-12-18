@@ -109,7 +109,7 @@ describe("the loader of the pulse faults", () => {
     const root = mkTemp("o2b-pulse-stage-");
     const same = replacing(PREPARE, PREPARE);
     expect(() => stageFold(root, same)).toThrow("changes nothing");
-    const importLine = 'import { parseHlc } from "../store/hlc.ts";';
+    const importLine = 'import { parseHlc } from "../store-engine/index.ts";';
     expect(() =>
       stageFold(
         mkTemp("o2b-pulse-stage-"),

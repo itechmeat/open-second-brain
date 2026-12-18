@@ -48,7 +48,7 @@ import { join } from "node:path";
 import { COMPACTED_KIND, STORE_LINE_CAP_BYTES, STORE_PARTITIONS } from "./constants.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { gcHintTick } from "./gc-hint.ts";
-import { compareHlc, parseHlc, type Hlc } from "./hlc.ts";
+import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
 import { replacedShards, scanShard, shardScanGap, type Compaction } from "./reader.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { trackSeenShards } from "./seen-shards.ts";

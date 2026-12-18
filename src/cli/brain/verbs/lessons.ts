@@ -41,7 +41,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { computeContentHash } from "../../../core/brain/content-hash.ts";
+import { computeContentHash } from "../../../core/integrity/index.ts";
 import {
   LESSON_PROMOTION_BLOCKED,
   currentApprovalFor,

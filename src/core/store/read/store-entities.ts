@@ -31,7 +31,7 @@
 
 import { lstatSync, statSync } from "node:fs";
 
-import { identityOfStats, sameDevIno } from "../../fs-identity.ts";
+import { identityOfStats, sameDevIno } from "../../fs/index.ts";
 
 import {
   PINNED_CLEAR_KIND,

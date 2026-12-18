@@ -35,7 +35,7 @@ import {
 } from "../store/constants.ts";
 import { latestRetirements } from "../store/device-retirement.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";

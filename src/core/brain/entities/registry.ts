@@ -24,7 +24,7 @@ import { statSync } from "node:fs";
 import type { FrontmatterMap } from "../../types.ts";
 import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
-import { stampKey } from "../../fs-stamp.ts";
+import { stampKey } from "../../fs/index.ts";
 import { isoSecond } from "../time.ts";
 import { entityPath } from "../paths.ts";
 import {

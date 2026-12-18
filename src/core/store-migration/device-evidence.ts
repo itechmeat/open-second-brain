@@ -24,7 +24,7 @@ import { closeSync, fstatSync, openSync, readdirSync, readSync, type Dirent } fr
 import { join } from "node:path";
 
 import { parseShardedName } from "../brain/ledger-shards.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "../store/newest-records.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { migrationCatalogue } from "./catalogue.ts";

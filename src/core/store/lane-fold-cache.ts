@@ -42,7 +42,7 @@ import { processDirsEnv, stateRootDir } from "../platform-dirs.ts";
 import { privateWithheld } from "./caller-reach.ts";
 import { STORE_PARTITIONS, type Authority, type StorePartition } from "./constants.ts";
 import type { StoreRecord } from "./envelope.ts";
-import { parseHlc } from "./hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import {
   foldLaneEntries,
   LANE_ENTRY_KIND,

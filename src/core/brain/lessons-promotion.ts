@@ -51,7 +51,7 @@ import { discoverConfigAt } from "../paths/index.ts";
 import { LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../paths/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "./trust/rules-block-id.ts";
-import { computeContentHash } from "./content-hash.ts";
+import { computeContentHash } from "../integrity/index.ts";
 import { listDeadEnds } from "./dead-ends.ts";
 import { LESSON_TIER, computeLessons, type LessonEntry, type LessonTier } from "./lessons.ts";
 import { DERIVED_STORE_DIR } from "./path-constants.ts";

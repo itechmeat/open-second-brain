@@ -50,7 +50,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { atomicWriteText } from "../fs-atomic.ts";
-import { stampKey } from "../fs-stamp.ts";
+import { stampKey } from "../fs/index.ts";
 import { compareCodeUnits } from "./compare.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { SEEN_SHARDS_FILE, STORE_PARTITIONS, type StorePartition } from "./constants.ts";

@@ -80,7 +80,7 @@
  * the file surface - no destructive snapshot is taken for a move.
  */
 
-import { pathIdentity, sameIdentity } from "../../fs-identity.ts";
+import { pathIdentity, sameIdentity } from "../../fs/index.ts";
 import {
   existsSync,
   lstatSync,

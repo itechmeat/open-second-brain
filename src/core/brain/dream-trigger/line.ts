@@ -13,7 +13,7 @@
  * nothing: unknown is not silent.
  */
 
-import { parseHlc } from "../../store/hlc.ts";
+import { parseHlc } from "../../store-engine/index.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../dream-owner/constants.ts";
 import type { DreamOwner } from "../dream-owner/fold.ts";
 import { resolveDreamAgentConfig } from "../dream-queue/agent-config.ts";

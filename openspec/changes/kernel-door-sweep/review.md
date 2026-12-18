@@ -200,3 +200,69 @@ Changes of both rounds incorporated. Confirmation pending.
 | covered | `hooks/` | A |
 | covered | `scripts/` | A |
 | covered | `plugins/` | A |
+| covered | `src/cli/brain/verbs/lessons.ts` | B |
+| covered | `src/core/agent-context/topic-tail.ts` | B |
+| covered | `src/core/board/fold-card.ts` | B |
+| covered | `src/core/board/write.ts` | B |
+| covered | `src/core/brain/context-pack.ts` | B |
+| covered | `src/core/brain/dedup-index-cache.ts` | B |
+| covered | `src/core/brain/doctor/preference-hygiene.ts` | B |
+| covered | `src/core/brain/doctor/store-check.ts` | B |
+| covered | `src/core/brain/doctor/view-writer-check.ts` | B |
+| covered | `src/core/brain/dream-owner/owner.ts` | B |
+| covered | `src/core/brain/dream-queue/fold.ts` | B |
+| covered | `src/core/brain/dream-queue/queue.ts` | B |
+| covered | `src/core/brain/dream-trigger/line.ts` | B |
+| covered | `src/core/brain/entities/index-builder.ts` | B |
+| covered | `src/core/brain/entities/lexicon.ts` | B |
+| covered | `src/core/brain/entities/registry.ts` | B |
+| covered | `src/core/brain/health/remediation.ts` | B |
+| covered | `src/core/brain/lessons-promotion.ts` | B |
+| covered | `src/core/brain/merge.ts` | B |
+| covered | `src/core/brain/notes/folder-lifecycle.ts` | B |
+| covered | `src/core/brain/notes/lifecycle.ts` | B |
+| covered | `src/core/brain/page-dedup.ts` | B |
+| covered | `src/core/brain/policy/settings-source.ts` | B |
+| covered | `src/core/brain/preference-txn.ts` | B |
+| covered | `src/core/brain/preference.ts` | B |
+| covered | `src/core/brain/secrets/token-store.ts` | B |
+| covered | `src/core/brain/sync-lockfile.ts` | B |
+| covered | `src/core/brain/vault-identity.ts` | B |
+| covered | `src/core/pulse/adopt.ts` | B |
+| covered | `src/core/pulse/fold.ts` | B |
+| covered | `src/core/pulse/handler.ts` | B |
+| covered | `src/core/pulse/move.ts` | B |
+| covered | `src/core/repairs/rules/leaked-test-samples.ts` | B |
+| covered | `src/core/search/brain-store/catch-up.ts` | B |
+| covered | `src/core/search/brain-store/shard-scan.ts` | B |
+| covered | `src/core/search/store.ts` | B |
+| covered | `src/core/store-migration/cohort-in-flight.ts` | B |
+| covered | `src/core/store-migration/device-evidence.ts` | B |
+| covered | `src/core/store-migration/migration-records.ts` | B |
+| covered | `src/core/store-migration/rollback.ts` | B |
+| covered | `src/core/store-migration/transition-watermark.ts` | B |
+| covered | `src/core/store/catch-up.ts` | B |
+| covered | `src/core/store/clock-store.ts` | B |
+| covered | `src/core/store/device-roster.ts` | B |
+| covered | `src/core/store/fold-preferences.ts` | B |
+| covered | `src/core/store/lane-fold-cache.ts` | B |
+| covered | `src/core/store/newest-records.ts` | B |
+| covered | `src/core/store/partition-view.ts` | B |
+| covered | `src/core/store/read/events-mark.ts` | B |
+| covered | `src/core/store/read/read-view.ts` | B |
+| covered | `src/core/store/read/shards-from.ts` | B |
+| covered | `src/core/store/read/store-entities.ts` | B |
+| covered | `src/core/store/read/stream-read.ts` | B |
+| covered | `src/core/store/safe-fs.ts` | B |
+| covered | `src/core/store/seen-shards.ts` | B |
+| covered | `src/core/store/shard-quarantine.ts` | B |
+| covered | `src/core/store/state-digest-compare.ts` | B |
+| covered | `src/core/store/state-digest.ts` | B |
+| covered | `src/core/topics/candidates.ts` | B |
+| covered | `src/core/topics/decide-operations.ts` | B |
+
+## Created
+
+| Class | Path |
+| --- | --- |
+| created | `src/core/brain/dedup-index-cache.ts` |

@@ -23,7 +23,7 @@ import {
   readMergedInto,
   setMergedInto,
 } from "./page-meta/page-id.ts";
-import { normalizeForDedup } from "./text/normalize.ts";
+import { normalizeForDedup } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface PageRecord {

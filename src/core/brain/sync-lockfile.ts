@@ -63,7 +63,7 @@
 
 import { LOCK_SIBLING_SUFFIX } from "../fs-atomic.ts";
 import { tryCreateLockName, type LockSettleBound } from "../fs-lock.ts";
-import { identityOfStats, sameDevIno } from "../fs-identity.ts";
+import { identityOfStats, sameDevIno } from "../fs/index.ts";
 import {
   allowedLockWaitMs,
   lockWaitAllowanceLeft,

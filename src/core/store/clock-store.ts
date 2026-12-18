@@ -42,7 +42,7 @@ import {
   receiveHlc,
   receiveRaises,
   type Hlc,
-} from "./hlc.ts";
+} from "../store-engine/index.ts";
 import { withLocalLock } from "./local-lock.ts";
 
 /** Wall clock in milliseconds; injectable so tests can move time. */

@@ -8,7 +8,7 @@
 
 import type { RecordBody, StoreRecord } from "../store/envelope.ts";
 import { isAuthority } from "../store/fold.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import {
   BOARD_UNDO_KIND,
   CARD_ACK_KIND,

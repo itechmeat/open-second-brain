@@ -16,7 +16,7 @@
 
 import { lstatSync } from "node:fs";
 
-import { sameDevIno } from "../../fs-identity.ts";
+import { sameDevIno } from "../../fs/index.ts";
 import type { StorePartition } from "../constants.ts";
 import { readShard, shardReadGap } from "../reader.ts";
 import { listShards } from "../shard-list.ts";

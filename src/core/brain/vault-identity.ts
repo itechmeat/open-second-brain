@@ -89,7 +89,7 @@ import {
   atomicWriteFileSync,
   FileAlreadyExistsError,
 } from "../fs-atomic.ts";
-import { stampOfStats, stampVouches, type FileStamp } from "../fs-stamp.ts";
+import { stampOfStats, stampVouches, type FileStamp } from "../fs/index.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import {
   DEGRADATION_CODE,
@@ -97,8 +97,8 @@ import {
   emitDegradationNotice,
   formatDegradationNotice,
   type DegradationNotice,
-} from "../integrity/degradation.ts";
-import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/stamp.ts";
+} from "../integrity/index.ts";
+import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 import { assertVaultNotFrozen, WRITE_LANE, type WriteLane } from "./freeze-marker.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";

@@ -50,7 +50,7 @@
 import type { StorePartition } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { prepareRecords, type RejectedRecord } from "../../store/fold.ts";
-import { parseHlc } from "../../store/hlc.ts";
+import { parseHlc } from "../../store-engine/index.ts";
 import { DREAM_OWNER_KINDS, foldDreamOwner, type DreamOwner } from "../dream-owner/fold.ts";
 import {
   DREAM_WORK_ANSWER_KIND,

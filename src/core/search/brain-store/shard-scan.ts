@@ -19,7 +19,7 @@
 import { lstatSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { RACY_WINDOW_MS } from "../../fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../fs/index.ts";
 import {
   LEDGER_STREAM,
   STORE_STREAMS,

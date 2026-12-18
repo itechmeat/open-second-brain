@@ -142,7 +142,7 @@
  *     user notes outside the envelope every other note write obeys.
  */
 
-import { identityOfStats, sameIdentity } from "../../fs-identity.ts";
+import { identityOfStats, sameIdentity } from "../../fs/index.ts";
 import {
   constants,
   copyFileSync,

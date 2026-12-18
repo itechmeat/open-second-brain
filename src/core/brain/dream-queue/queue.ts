@@ -28,7 +28,7 @@ import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts"
 import type { StoreRecord } from "../../store/envelope.ts";
 import { observeClock } from "../../store/clock-store.ts";
 import { compareRecords } from "../../store/envelope.ts";
-import { parseHlc } from "../../store/hlc.ts";
+import { parseHlc } from "../../store-engine/index.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { acquireProcessLock } from "../../store/process-lock.ts";
 import { lostHeldPartitions } from "../../store/held-ledger.ts";
