@@ -423,6 +423,21 @@ describe("load reasons stay", () => {
     expectStays(root, "hooks/user.ts", "load");
   });
 
+  test.each([
+    ["a helper beside it", `import { boot } from "./boot.ts";\n`],
+    ["a package", `import boot from "left-pad";\n`],
+  ])("a forwarder outside src that loads %s the graph does not record stays", (_, helper) => {
+    const root = doorsTree({
+      "hooks/lib/fwd.ts":
+        `import { now } from "../../src/core/paths/index.ts";\n` +
+        helper +
+        `export { now };\nexport const b = boot;\n`,
+      "hooks/lib/boot.ts": `export const boot = 1;\nconsole.log("boot");\n`,
+      "hooks/user.ts": `import { now } from "./lib/fwd.ts";\nexport const u = now;\n`,
+    });
+    expectStays(root, "hooks/user.ts", "load");
+  });
+
   test("a forwarder outside src whose door reaches another module retargets", () => {
     const root = doorsTree({
       "src/core/paths/index.ts": `export { now } from "./time.ts";\nexport { heavy } from "../loose/heavy.ts";\n`,

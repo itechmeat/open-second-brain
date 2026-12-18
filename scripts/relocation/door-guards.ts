@@ -13,7 +13,7 @@ import { isRunTime } from "../boundaries/cycles.ts";
 import type { DeclaredModule } from "../boundaries/declarations.ts";
 import { directionFaults } from "../boundaries/directions.ts";
 import { moduleOfPath } from "../boundaries/doors.ts";
-import { isDynamicImport } from "../boundaries/imports.ts";
+import { collectImports, isDynamicImport } from "../boundaries/imports.ts";
 import { doorOf } from "../boundaries/source-facts.ts";
 import type { ShimTargets } from "../boundaries/shims.ts";
 import { compareCodeUnits, type ImportEdge, type ModuleGraph } from "../boundaries/types.ts";
@@ -517,6 +517,24 @@ export function hasTopLevelEffect(workspace: Workspace, path: string): boolean {
   return parseSource(path, text).statements.some(statementHasEffect);
 }
 
+/**
+ * Whether a file outside `src/` holds a run-time import the graph does
+ * not record. The graph keeps only the edges of such a file to source
+ * files, so a helper beside it or a package it loads is out of sight of
+ * the reach; a `node:` built-in may be dropped and counts as recorded.
+ */
+function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
+  if (ctx.fileSet.has(path)) return false;
+  const bytes = ctx.workspace.read(path);
+  const text = bytes === null ? null : textOf(bytes);
+  if (text === null) return true;
+  return collectImports(parseSource(path, text)).imports.some((raw) => {
+    if (raw.kind === "type" || raw.specifier.startsWith("node:")) return false;
+    const target = resolvedPath(path, raw.specifier);
+    return target === null || !ctx.fileSet.has(target);
+  });
+}
+
 /** Whether retargeting to the door changes what loads only inside the door module. */
 function loadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
   const doorReach = runtimeReach(ctx, [candidate.door]);
@@ -528,6 +546,7 @@ function loadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
     if (!oldReach.externals.has(target) && !ALLOWED_ADDED_EXTERNALS.has(target)) return false;
   }
   for (const file of oldReach.files) {
+    if (hasUnrecordedImport(ctx, file)) return false;
     if (!doorReach.files.has(file) && hasTopLevelEffect(ctx.workspace, file)) return false;
   }
   for (const target of oldReach.externals) {
