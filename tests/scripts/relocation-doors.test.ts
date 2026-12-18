@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
 import { declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import {
   candidateOf,
   doorsFixtures,
@@ -159,7 +160,7 @@ describe("the doors command retargets servable statements", () => {
   });
 
   // A read-only file refuses its write only where permissions bind the user.
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  test.skipIf(CHMOD_CANNOT_DENY)(
     "a write that fails surfaces its error instead of an unreadable tree",
     () => {
       const root = doorsTree({ "src/cli/user.ts": USER });
