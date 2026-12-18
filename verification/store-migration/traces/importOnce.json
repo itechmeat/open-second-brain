@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "schedule": "importOnce",
+  "row": "importOnce",
+  "maxSteps": 3,
+  "initial": "ready",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "runCrashA"
+    },
+    {
+      "act": "resume",
+      "choice": "resume"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "ready",
+      "vars": {
+        "state": {
+          "gateAlive": false,
+          "gatePresent": false,
+          "gateStart": "",
+          "journalA": 0,
+          "journalB": 0,
+          "phase": "idle",
+          "procStart": "",
+          "recordsA": 0,
+          "recordsB": 0,
+          "secondRefused": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "runCrashA",
+      "vars": {
+        "state": {
+          "gateAlive": false,
+          "gatePresent": false,
+          "gateStart": "",
+          "journalA": 0,
+          "journalB": 0,
+          "phase": "in-progress",
+          "procStart": "",
+          "recordsA": 1,
+          "recordsB": 0,
+          "secondRefused": false
+        }
+      }
+    },
+    {
+      "action": "resume",
+      "choice": "resume",
+      "vars": {
+        "state": {
+          "gateAlive": false,
+          "gatePresent": false,
+          "gateStart": "",
+          "journalA": 0,
+          "journalB": 1,
+          "phase": "done",
+          "procStart": "",
+          "recordsA": 1,
+          "recordsB": 1,
+          "secondRefused": false
+        }
+      }
+    }
+  ]
+}

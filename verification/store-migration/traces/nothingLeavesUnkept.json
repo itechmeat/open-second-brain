@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "schedule": "nothingLeavesUnkept",
+  "row": "nothingLeavesUnkept",
+  "maxSteps": 5,
+  "initial": "two",
+  "steps": [
+    {
+      "act": "deliver",
+      "choice": "collide"
+    },
+    {
+      "act": "attempt",
+      "choice": "remove"
+    },
+    {
+      "act": "deliver",
+      "choice": "clear"
+    },
+    {
+      "act": "attempt",
+      "choice": "resume"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "two",
+      "vars": {
+        "state": {
+          "allRoots": [".open-second-brain", "Brain"],
+          "archiveRoots": [],
+          "blocked": "none",
+          "interrupted": false,
+          "journal": false,
+          "marker": false,
+          "vaultRoots": [".open-second-brain", "Brain"]
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "collide",
+      "vars": {
+        "state": {
+          "allRoots": [".open-second-brain", "Brain"],
+          "archiveRoots": [],
+          "blocked": "Brain",
+          "interrupted": false,
+          "journal": false,
+          "marker": false,
+          "vaultRoots": [".open-second-brain", "Brain"]
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "remove",
+      "vars": {
+        "state": {
+          "allRoots": [".open-second-brain", "Brain"],
+          "archiveRoots": [".open-second-brain"],
+          "blocked": "Brain",
+          "interrupted": true,
+          "journal": true,
+          "marker": false,
+          "vaultRoots": ["Brain"]
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "clear",
+      "vars": {
+        "state": {
+          "allRoots": [".open-second-brain", "Brain"],
+          "archiveRoots": [".open-second-brain"],
+          "blocked": "none",
+          "interrupted": true,
+          "journal": true,
+          "marker": false,
+          "vaultRoots": ["Brain"]
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "resume",
+      "vars": {
+        "state": {
+          "allRoots": [".open-second-brain", "Brain"],
+          "archiveRoots": [".open-second-brain", "Brain"],
+          "blocked": "none",
+          "interrupted": false,
+          "journal": false,
+          "marker": true,
+          "vaultRoots": []
+        }
+      }
+    }
+  ]
+}

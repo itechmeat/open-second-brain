@@ -1,0 +1,11 @@
+--- a/src/core/store-migration/later.ts
++++ b/src/core/store-migration/later.ts
+@@ -197,7 +197,7 @@
+     const shards = shardsOf(partition);
+     for (const entry of cut) {
+       const held = shards.get(entry.shard);
+-      if (held === undefined || held.count < entry.count || !held.ids.has(entry.last)) {
++      if (false) {
+         miss(`${partition}/${entry.shard}`, device);
+       }
+     }

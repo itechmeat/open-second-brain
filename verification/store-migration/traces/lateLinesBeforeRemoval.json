@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "schedule": "lateLinesBeforeRemoval",
+  "row": "lateLinesBeforeRemoval",
+  "maxSteps": 4,
+  "initial": "sharedOnly",
+  "steps": [
+    {
+      "act": "deliver",
+      "choice": "privatePage"
+    },
+    {
+      "act": "attempt",
+      "choice": "remove"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "sharedOnly",
+      "vars": {
+        "state": {
+          "archivePages": 0,
+          "archived": false,
+          "hasPrivate": false,
+          "journal": false,
+          "marker": false,
+          "refused": false,
+          "vaultIntact": true,
+          "vaultPages": 0
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "privatePage",
+      "vars": {
+        "state": {
+          "archivePages": 0,
+          "archived": false,
+          "hasPrivate": false,
+          "journal": false,
+          "marker": false,
+          "refused": false,
+          "vaultIntact": true,
+          "vaultPages": 1
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "remove",
+      "vars": {
+        "state": {
+          "archivePages": 0,
+          "archived": false,
+          "hasPrivate": false,
+          "journal": false,
+          "marker": false,
+          "refused": true,
+          "vaultIntact": true,
+          "vaultPages": 1
+        }
+      }
+    }
+  ]
+}

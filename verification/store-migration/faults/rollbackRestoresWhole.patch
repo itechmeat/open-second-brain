@@ -1,0 +1,11 @@
+--- a/src/core/store-migration/rollback.ts
++++ b/src/core/store-migration/rollback.ts
+@@ -656,7 +656,7 @@
+     const scope = journalScopeFor(vault, store.device, dir, vaultId);
+     let state = readState(dir);
+     let legacyTreeKept: string | null = null;
+-    if (state === null || !state.restored) {
++    if (true) {
+       // Late legacy writes first, as the removal does (design D11a): what a
+       // machine on the old release wrote into this tree since the last
+       // transition import is in neither the snapshot nor the store yet, so

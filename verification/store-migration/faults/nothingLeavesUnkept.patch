@@ -1,0 +1,29 @@
+--- a/src/core/store-migration/removal.ts
++++ b/src/core/store-migration/removal.ts
+@@ -604,6 +604,26 @@
+     };
+     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
+   }
++  appendRecord(store, {
++    partition: "shared",
++    stream: MIGRATION_STREAM,
++    kind: LEGACY_TREE_REMOVED_KIND,
++    agent: options.agent,
++    body: {
++      [AUTHORITY_FIELD]: "human",
++      vault_id: vaultId,
++      device: store.device,
++      forced,
++      stopped: [...stopped],
++      // Why the tree left while these cohort devices had not switched.
++      retired_by_silence: silence.retired_by_silence.map((d) => ({ ...d })),
++      silence_threshold_days: silence.silence_threshold_days,
++      as_of: silence.as_of,
++      // A cleanup of this machine's leftovers moved no tree: its silence
++      // verdict is the one it read, never the one later cleanups take.
++      tree_already_left: treeLeft,
++    },
++  });
+   for (const top of roots) moveTree(join(vault, top), join(archive, top));
+   // Every root in the archive, a resumed run's earlier moves included.
+   const moved = readdirSync(archive).toSorted();

@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "schedule": "backupBeforeImport",
+  "row": "backupBeforeImport",
+  "maxSteps": 4,
+  "initial": "two",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "verifyBackup"
+    },
+    {
+      "act": "attempt",
+      "choice": "importRecords"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "two",
+      "vars": {
+        "state": {
+          "backupTaken": false,
+          "copies": {
+            "s1": "",
+            "s2": "",
+            "s3": ""
+          },
+          "imported": false,
+          "manifest": {
+            "s1": "",
+            "s2": "",
+            "s3": ""
+          },
+          "records": 0,
+          "refused": false,
+          "sources": {
+            "s1": "v1",
+            "s2": "v2",
+            "s3": "v3"
+          },
+          "surfaces": 3,
+          "testRestored": false,
+          "verified": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "verifyBackup",
+      "vars": {
+        "state": {
+          "backupTaken": true,
+          "copies": {
+            "s1": "v1",
+            "s2": "v2",
+            "s3": "v3"
+          },
+          "imported": false,
+          "manifest": {
+            "s1": "h1",
+            "s2": "h2",
+            "s3": "h3"
+          },
+          "records": 0,
+          "refused": false,
+          "sources": {
+            "s1": "v1",
+            "s2": "v2",
+            "s3": "v3"
+          },
+          "surfaces": 3,
+          "testRestored": true,
+          "verified": true
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "importRecords",
+      "vars": {
+        "state": {
+          "backupTaken": true,
+          "copies": {
+            "s1": "v1",
+            "s2": "v2",
+            "s3": "v3"
+          },
+          "imported": true,
+          "manifest": {
+            "s1": "h1",
+            "s2": "h2",
+            "s3": "h3"
+          },
+          "records": 2,
+          "refused": false,
+          "sources": {
+            "s1": "v1",
+            "s2": "v2",
+            "s3": "v3"
+          },
+          "surfaces": 3,
+          "testRestored": true,
+          "verified": true
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "schedule": "removalAfterVerifiedCopy",
+  "row": "removalAfterVerifiedCopy",
+  "maxSteps": 4,
+  "initial": "two",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "importRecords"
+    },
+    {
+      "act": "deliver",
+      "choice": "loseShard"
+    },
+    {
+      "act": "attempt",
+      "choice": "verifyImport"
+    },
+    {
+      "act": "attempt",
+      "choice": "remove"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "two",
+      "vars": {
+        "state": {
+          "journaled": 0,
+          "legacyItems": 2,
+          "migrated": false,
+          "refused": false,
+          "removeTried": false,
+          "removed": false,
+          "stored": 0,
+          "switched": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "importRecords",
+      "vars": {
+        "state": {
+          "journaled": 2,
+          "legacyItems": 2,
+          "migrated": true,
+          "refused": false,
+          "removeTried": false,
+          "removed": false,
+          "stored": 2,
+          "switched": false
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "loseShard",
+      "vars": {
+        "state": {
+          "journaled": 2,
+          "legacyItems": 2,
+          "migrated": true,
+          "refused": false,
+          "removeTried": false,
+          "removed": false,
+          "stored": 0,
+          "switched": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "verifyImport",
+      "vars": {
+        "state": {
+          "journaled": 2,
+          "legacyItems": 2,
+          "migrated": true,
+          "refused": true,
+          "removeTried": false,
+          "removed": false,
+          "stored": 0,
+          "switched": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "remove",
+      "vars": {
+        "state": {
+          "journaled": 2,
+          "legacyItems": 2,
+          "migrated": true,
+          "refused": true,
+          "removeTried": true,
+          "removed": false,
+          "stored": 0,
+          "switched": false
+        }
+      }
+    }
+  ]
+}
