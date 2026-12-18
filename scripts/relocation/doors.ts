@@ -594,7 +594,8 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
   const createdForwardersOf = (edited: ReadonlyMap<string, string>): string[] => {
     const created: string[] = [];
     for (const path of [...edited.keys()].toSorted(compareCodeUnits)) {
-      if (candidateByPath.has(path)) continue;
+      // A forwarder lies outside every declared module by definition.
+      if (candidateByPath.has(path) || moduleOfPath(path, declaredSet) !== null) continue;
       const text = edited.get(path)!;
       if (detectForwarder(path, text, doorByPath) !== null) created.push(path);
     }

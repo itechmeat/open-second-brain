@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
-import { shim } from "../helpers/boundaries-modules-fixture.ts";
+import { declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
 import {
   candidateOf,
   doorsFixtures,
@@ -250,6 +250,20 @@ describe("a forwarder created by the run", () => {
     expect(report.createdForwarders).toEqual(["src/core/loose/reexport.ts"]);
     const second = doorsReport(runDoors(root, ["--from", TIME_SHIM]));
     expect(second.edited).toEqual([]);
+  });
+
+  test("a door of another module that takes the door is no created forwarder", () => {
+    const root = doorsTree({
+      "src/core/sessions/module.json": declaration("domain", ["core/paths"]),
+      "src/core/sessions/index.ts": `export { now } from "../brain/time.ts";\n`,
+    });
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/core/sessions/index.ts")).toBe(
+      `export { now } from "../paths/index.ts";\n`,
+    );
+    expect(report.createdForwarders).toEqual([]);
   });
 
   test("an unfiltered run afterwards lists the created forwarder and its importer", () => {
