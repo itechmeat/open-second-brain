@@ -1,10 +1,10 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DreamRunSummary } from "../../../helpers/dream.ts";
+import { tempDirs } from "../../../helpers/temp-dir.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import {
   buildOperatorSummary,
@@ -18,15 +18,48 @@ import { attestationIndexStamp } from "../../../../src/core/search/attestation-i
 import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
 import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../../src/core/brain/maintenance/collect.ts";
 
+const mkTemp = tempDirs();
+/**
+ * The per-user roots the doctor reads through the platform directories:
+ * the state base (the store's device-local state and its fail-open
+ * counters), the config, data and cache bases, and the two app-data roots
+ * of Windows. Each test gets its own, under its temporary root, and puts
+ * the process values back after it: the roots the preload gives the
+ * process are shared by every file of it, and a failed dual write that a
+ * test of another file counts there is a doctor finding of this one.
+ */
+const USER_ROOT_KEYS = [
+  "XDG_STATE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_CACHE_HOME",
+  "LOCALAPPDATA",
+  "APPDATA",
+] as const;
 let vault: string;
+let configPath: string;
+const savedEnv = new Map<string, string | undefined>();
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "o2b-op-summary-"));
+  for (const key of USER_ROOT_KEYS) savedEnv.set(key, process.env[key]);
+  const root = mkTemp("o2b-op-summary-");
+  vault = join(root, "vault");
+  mkdirSync(vault);
+  configPath = join(root, "config.yaml");
+  writeFileSync(configPath, "");
+  savedEnv.set("OPEN_SECOND_BRAIN_CONFIG", process.env["OPEN_SECOND_BRAIN_CONFIG"]);
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
+  // Left uncreated: a machine that has never written any of them.
+  for (const key of USER_ROOT_KEYS) process.env[key] = join(root, "user", key.toLowerCase());
   bootstrapBrain(vault);
 });
 
 afterEach(() => {
-  rmSync(vault, { recursive: true, force: true });
+  for (const key of savedEnv.keys()) {
+    const value = savedEnv.get(key);
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });
 
 function emptyDream(over: Partial<DreamRunSummary> = {}): DreamRunSummary {
@@ -58,12 +91,12 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
       dreamSummary: emptyDream(),
     });
@@ -99,12 +132,12 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
       dreamSummary: emptyDream(),
       guardrails: {
@@ -140,12 +173,12 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
     });
     expect(r.verification_delta.summary.confirmed).toBe(0);
@@ -164,12 +197,12 @@ describe("buildOperatorSummary - structural envelope", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
       dreamSummary: emptyDream(),
     });
@@ -194,12 +227,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
     });
     // The break can refuse more than one scan on this surface (the lint
@@ -227,12 +260,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
       readable: () => true,
     });
@@ -255,12 +288,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
     });
     expect(r.collect_errors).toBeUndefined();
@@ -281,12 +314,12 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
-              configPath: defaultConfigPath(),
+              configPath,
               env: process.env,
               ...options,
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             },
-            defaultConfigPath(),
+            configPath,
           ),
       }),
     );
@@ -307,12 +340,12 @@ describe("renderOperatorSummaryMarkdown", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
       dreamSummary: emptyDream(),
     });
@@ -335,12 +368,12 @@ describe("renderOperatorSummaryMarkdown", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            configPath: defaultConfigPath(),
+            configPath,
             env: process.env,
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           },
-          defaultConfigPath(),
+          configPath,
         ),
       dreamSummary: emptyDream(),
       guardrails: {

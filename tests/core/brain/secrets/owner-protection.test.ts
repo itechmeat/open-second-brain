@@ -38,6 +38,7 @@ import * as tokenStore from "../../../../src/core/brain/secrets/token-store.ts";
 import * as config from "../../../../src/core/config.ts";
 import * as search from "../../../../src/core/search/index.ts";
 import * as resolver from "../../../../src/core/secret-resolver.ts";
+import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
@@ -55,14 +56,41 @@ const allowAll = stand(() => true);
 const ABSENT = undefined as never;
 
 let vault: string;
+let xdgRoot: string;
+let storeRoot: string;
+const savedXdg = new Map<string, string | undefined>();
 
 beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-owner-protection-"));
+  xdgRoot = mkdtempSync(join(tmpdir(), "o2b-owner-protection-xdg-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
+  // The three per-user roots an entry reaches through the running process,
+  // private to each test: the snapshot below compares them entry by entry,
+  // and a whole-suite run fills the shared roots of the preload with the
+  // files of earlier files, a walk that outgrew the time budget of the test.
+  // Every entry resolves them when it runs, so a write lands in these roots.
+  for (const key of ["XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"]) {
+    savedXdg.set(key, process.env[key]);
+    const dir = join(xdgRoot, key.toLowerCase());
+    mkdirSync(dir);
+    process.env[key] = dir;
+  }
+  // The store root is the one root an entry could create in that no
+  // per-user variable names: the preload points it at a folder that does
+  // not exist, beside the per-user roots rather than below one of them.
+  const root = process.env[STORE_ROOT_ENV];
+  if (root === undefined) throw new Error("the preload names no store root");
+  storeRoot = root;
 });
 
 afterEach(() => {
+  for (const [key, value] of savedXdg) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  savedXdg.clear();
   rmSync(vault, { recursive: true, force: true });
+  rmSync(xdgRoot, { recursive: true, force: true });
 });
 
 describe("requireOwnerProtection", () => {
@@ -75,19 +103,27 @@ describe("requireOwnerProtection", () => {
   });
 });
 
-/** Every path below `dir`, relative to it; empty when `dir` does not exist. */
+/**
+ * `dir` itself, then every path below it, relative to it; empty when `dir`
+ * does not exist, so a root an entry creates empty differs from one absent.
+ */
 function treeOf(dir: string | undefined): string[] {
   if (dir === undefined || !existsSync(dir)) return [];
-  return (readdirSync(dir, { recursive: true }) as string[]).map(String).toSorted();
+  return [".", ...(readdirSync(dir, { recursive: true }) as string[]).map(String).toSorted()];
 }
 
-/** The trees a custody entry could write to: the vault and the per-user roots of the preload. */
+/**
+ * The trees a custody entry could write to: the vault (the config path
+ * handed to the entries lies inside it), the three per-user roots and the
+ * store root. No entry derives a path below any other root.
+ */
 function writableTrees(): Record<string, string[]> {
   return {
     vault: treeOf(vault),
     state: treeOf(process.env["XDG_STATE_HOME"]),
     config: treeOf(process.env["XDG_CONFIG_HOME"]),
     data: treeOf(process.env["XDG_DATA_HOME"]),
+    store: treeOf(storeRoot),
   };
 }
 

@@ -2,10 +2,10 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A freeze marker that waits at a source the settling lookup of the
  * machine state would adopt or restore (the migration backup, the folder
- * of all stores, a fresh-vault folder) on a switched machine. The content
- * writers above the store door settle it, so the marker is brought in and
- * refuses the write; the store door admission moves no file and still
- * refuses, leaving the marker where it waits.
+ * of all stores, a fresh-vault folder) on a switched machine or a bare
+ * vault. The content writers above the store door settle it, so the marker
+ * is brought in and refuses the write; the store door admission moves no
+ * file and still refuses, leaving the marker where it waits.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 
 import { assertLifecycleWrite } from "../../../../src/core/brain/lifecycle/memory-target.ts";
 import { storeCommit } from "../../../../src/core/brain/policy/settings-store-commit.ts";
+import { resolveSettingName } from "../../../../src/core/brain/policy/settings-names.ts";
 import { applySchemaMutationsToStore } from "../../../../src/core/brain/schema-mutate-store.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
@@ -33,6 +34,7 @@ import {
   assertStoreAppendNotFrozen,
   assertStoreContentWrite,
 } from "../../../../src/core/store/content-write-gates.ts";
+import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { assertLaneWrite } from "../../../../src/core/store/lane-pages.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
@@ -102,6 +104,19 @@ function pending(prefix: string, source: (typeof SOURCES)[number]) {
   forgetMachineStateCache();
   resetFreezeMarkerCache();
   return { ...s, copy, live: join(s.local, MARKER_REL) };
+}
+
+/** The settings records published in the shared partition of the store of `e`. */
+function settingsRecords(e: StoreEnv): number {
+  return partitionRecords(e.storeRoot, "shared").filter((r) => r.kind === SETTING_SET_KIND).length;
+}
+
+/** The refusal names the pending marker, the live copy is in place and no record is published. */
+function expectRefusedSettled(caught: unknown, e: StoreEnv, live: string): void {
+  expect(caught).toBeInstanceOf(VaultFrozenError);
+  expect((caught as VaultFrozenError).by).toBe("@pending");
+  expect(existsSync(live)).toBe(true);
+  expect(settingsRecords(e)).toBe(0);
 }
 
 describe("a content write through the door refuses on a pending marker and moves nothing", () => {
@@ -298,5 +313,65 @@ describe("the content writers above the door settle a backup-only marker and ref
     const p = pending("o2b-freeze-pending-lane-", backup);
     expect(() => assertLaneWrite(p.e.vault)).toThrow(VaultFrozenError);
     expect(existsSync(p.live)).toBe(true);
+  });
+});
+
+describe("a direct write settles a pending marker from every source and refuses before publication", () => {
+  const change = { target: resolveSettingName("dream.candidate_threshold"), value: 7 };
+
+  function commit(vault: string): void {
+    storeCommit(
+      {
+        configPath: defaultConfigPath(),
+        vault,
+        authority: "human",
+        agent: "@operator",
+        forgetDreamOwnerCheck: () => {},
+      },
+      [change],
+    );
+  }
+
+  /** Commit, and report what the commit threw. */
+  function refusalOf(vault: string): unknown {
+    let caught: unknown;
+    try {
+      commit(vault);
+    } catch (err) {
+      caught = err;
+    }
+    return caught;
+  }
+
+  test("a marker only in the migration backup: restored into place, so the backup keeps its copy", () => {
+    const p = pending("o2b-freeze-pending-backup-direct-", SOURCES[0]!);
+    expectRefusedSettled(refusalOf(p.e.vault), p.e, p.live);
+    expect(existsSync(p.copy)).toBe(true);
+  });
+
+  // Every other source is adopted: the copy moves into place.
+  for (const source of SOURCES.slice(1)) {
+    test(`a marker only in ${source.name}`, () => {
+      const p = pending("o2b-freeze-pending-direct-", source);
+      expectRefusedSettled(refusalOf(p.e.vault), p.e, p.live);
+      expect(existsSync(p.copy)).toBe(false);
+    });
+  }
+
+  test("a marker waiting in the fresh-vault folder of all stores for a bare vault", () => {
+    const e = makeStoreEnv("o2b-freeze-pending-bare-direct-", {
+      dualWrite: false,
+      legacyTree: false,
+    });
+    env = e;
+    const storeId = configuredStoreId();
+    if (storeId === null) throw new Error("the fixture store has no id");
+    const copy = join(deviceStateDir(null), freshVaultRel(e.vault), MARKER_REL);
+    const live = join(deviceStateDir(storeId), freshVaultRel(e.vault), MARKER_REL);
+    writeMarker(copy, "@pending");
+    forgetMachineStateCache();
+    resetFreezeMarkerCache();
+    expectRefusedSettled(refusalOf(e.vault), e, live);
+    expect(existsSync(copy)).toBe(false);
   });
 });

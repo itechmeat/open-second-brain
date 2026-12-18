@@ -188,3 +188,7 @@ Not yet run for this part: preconditions 0.3c and 0.6, the rest of `tests/contra
 ### Verdict of Part 3
 
 Part 3 is implemented except the two pairs of findings 52 and 53, which design Decision 2 records as temporary exceptions that end in `kernel-door-sweep` and `cut-remaining-cycles`. It is not ready to merge: findings 39 and 40 are open, `PENDING_ISO_TIME_PAIRS` of finding 30 is not yet empty, and the gate of section 6 has not run on the combined tree. The change is not archived.
+
+## Record on the final tree
+
+The three verdicts above were written before the gate ran on the combined tree and are read with this record. Finding 30 closed when the relocation of the ISO time parser merged: the three entry importers take it from the `core/text` door and `PENDING_ISO_TIME_PAIRS` is empty. Finding 39 closed with task 2.3: `src/mcp/index.ts` forwards no name another unit declares and every importer takes the JSON-RPC facts from the serving door. Findings 52 and 53 closed on this tree as task 3.9 records: both temporary storage exceptions ended, `src/core/store/appender.ts` importing `./requirement-gate.ts` and `src/core/store/partition-leave.ts` importing `./session-paths-clear.ts`, and no pending storage list remains in the direction test. Finding 40 stays as recorded; it is no box of `tasks.md`. Every box of Parts 1 to 3 is ticked, the whole gate passes on the final tree, and the summaries of 7.1 and 7.2 reconciled with the final graph are in the record of `tasks.md`. The change is archived.
