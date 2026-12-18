@@ -41,7 +41,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { containedRecordPath } from "../record-path.ts";
 
 import { LOG_CHAIN_FIELDS, logChainHash } from "../brain/log.ts";

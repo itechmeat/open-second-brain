@@ -33,7 +33,7 @@
  * response body is ever logged or put into an error message.
  */
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { redactForEgress } from "../egress/guard.ts";
 import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
 import { CHOICE_MAX_OPTIONS, questionLimitViolation, validateAnswer } from "./answers.ts";

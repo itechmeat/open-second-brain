@@ -48,7 +48,7 @@ import { defaultConfigPath } from "../core/config.ts";
 import { normalizeAgentArgument } from "../core/agent-identity.ts";
 import { loadIntegrityConfigSafe } from "../core/brain/policy.ts";
 import { normalizeAgentScope } from "../core/graph/agent-scope.ts";
-import { GATE_MODE } from "../core/integrity/stamp.ts";
+import { GATE_MODE } from "../core/integrity/index.ts";
 
 /** The operator key that makes the resolved identity authoritative. */
 export const OWNER_SCOPE_GATE_KEY = "integrity.owner_scope_delivery";

@@ -1,12 +1,6 @@
-{"rule":"D1","file":"src/cli/brain/verbs/batch-plan.ts","target":"src/core/fs/git-discovery.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/head.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/types.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/schema.ts","target":"src/core/integrity/stamp.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/skill-proposals.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/cli/search/verbs/check.ts","target":"src/core/integrity/stamp.ts"}
-{"rule":"D1","file":"src/cli/search/verbs/indexing.ts","target":"src/core/integrity/degradation.ts"}
-{"rule":"D1","file":"src/cli/search/verbs/restamp.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"R4","file":"src/cli/brain/helpers.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/attr.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/authored-at-backfill.ts","target":"src/core/brain/time.ts"}

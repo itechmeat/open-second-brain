@@ -44,7 +44,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { LOG_CHAIN_FIELDS } from "../brain/log.ts";
 import { LOG_EVENT_KIND, VAULT_ID_FIELD, type StorePartition } from "../store/constants.ts";

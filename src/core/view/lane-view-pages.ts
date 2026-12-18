@@ -17,7 +17,7 @@
  * a plain file name.
  */
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import {
   foldLaneEntries,
   LANE_ENTRY_KIND,

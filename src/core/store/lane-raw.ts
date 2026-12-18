@@ -13,7 +13,7 @@
  */
 
 import { parseFrontmatterText, formatFrontmatter } from "../vault.ts";
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../types.ts";
 
 /**

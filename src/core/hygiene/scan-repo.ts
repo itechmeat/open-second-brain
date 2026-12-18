@@ -19,8 +19,8 @@ import {
   buildRepositoryBaseScope,
   extendWithDirectoryIgnore,
   formatIgnoreWarning,
-} from "../fs/git-discovery.ts";
-import type { IgnoreScope, IgnoreWarning } from "../fs/ignore.ts";
+} from "../fs/index.ts";
+import type { IgnoreScope, IgnoreWarning } from "../fs/index.ts";
 import { scanFiles, type HardcodedPathFinding } from "./hardcoded-paths.ts";
 
 /**

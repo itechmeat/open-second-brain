@@ -54,7 +54,7 @@ import { normalizeAgentArgument } from "../core/agent-identity.ts";
 import { vaultRelative } from "../core/path-safety.ts";
 import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/graph/agent-scope.ts";
 import { listVaultPages } from "../core/vault.ts";
-import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/degradation.ts";
+import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/index.ts";
 import { TOOL_CEILING_KINDS } from "../core/runtime/host-facts.ts";
 import { inventoryStateSurfaces } from "../core/state/surfaces.ts";
 import { MCPError } from "./protocol.ts";

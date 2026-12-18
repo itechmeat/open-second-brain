@@ -100,7 +100,7 @@ import type {
 } from "../pulse/types.ts";
 import { resolveVault } from "../config.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";

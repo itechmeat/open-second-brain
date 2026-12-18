@@ -27,7 +27,7 @@ import {
   semanticCapabilityLabel,
   SEMANTIC_VECTOR_CODE,
 } from "./capability-tier.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { parseAuthoredAtSeconds } from "./authored-at.ts";
 import { CHUNKER_VERSION, chunkMarkdown } from "./chunker.ts";
 import { expandTextForDenseScriptFts } from "./dense-script-tokenizer.ts";
@@ -78,7 +78,7 @@ import { loadSchemaPack, type SchemaPack } from "../brain/schema-pack.ts";
 import { tieredFieldsForKind } from "../brain/frontmatter-tiers.ts";
 import { parsePinned } from "../brain/preference.ts";
 import { normalizeSchemaToken } from "../brain/schema-vocab.ts";
-import type { DegradationNotice } from "../integrity/degradation.ts";
+import type { DegradationNotice } from "../integrity/index.ts";
 import { parseFrontmatterTextWithNotices } from "../vault.ts";
 import { appendMetric } from "../brain/metrics.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
@@ -90,7 +90,7 @@ import {
 } from "../brain/progress.ts";
 import { throwIfAborted } from "../brain/safeguard.ts";
 import { extractEntities } from "./entities.ts";
-import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/stamp.ts";
+import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 import { pathCovers } from "../vault-scope/defaults.ts";
 
 import {

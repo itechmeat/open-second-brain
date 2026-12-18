@@ -18,7 +18,7 @@ import { isStoreFamilyEntry } from "../search/store-family.ts";
 import { checksum, fileStamp, stampInode, type IncrementalReads } from "./incremental-reads.ts";
 
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { parseFrontmatterTextWithNotices, parseFrontmatterWithNotices } from "../vault.ts";
 import {
   entryOfPath,

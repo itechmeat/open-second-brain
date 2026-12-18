@@ -34,7 +34,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync, unlinkWithRetry } from "../../fs-atomic.ts";
-import { sha256Hex } from "../../integrity/digest.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 import { decisionModelStateDir, type PlatformDirsEnv } from "../../paths/index.ts";
 import type { DecisionModelUse } from "../contract.ts";
 import { decisionEvalSpecFor, decisionEvalSpecHash, type DecisionEvalSpec } from "../eval-spec.ts";

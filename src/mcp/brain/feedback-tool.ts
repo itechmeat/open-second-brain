@@ -34,7 +34,7 @@ import {
   resolvePreferenceSlug,
   writePreference,
 } from "../../core/brain/preference.ts";
-import { sha256Hex } from "../../core/integrity/digest.ts";
+import { sha256Hex } from "../../core/integrity/index.ts";
 import { normalizeExpirationDate } from "../../core/brain/expiration.ts";
 import { validateBrainFeedbackInput } from "../../core/brain/sessions/validate-feedback.ts";
 import { isoDate, isoSecond } from "../../core/brain/time.ts";

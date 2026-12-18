@@ -9,7 +9,7 @@
 
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 

@@ -7,8 +7,8 @@
  * different fields.
  */
 
-import type { StampMismatch, StampTokens } from "../../integrity/stamp.ts";
-import { formatStampMismatch } from "../../integrity/stamp.ts";
+import type { StampMismatch, StampTokens } from "../../integrity/index.ts";
+import { formatStampMismatch } from "../../integrity/index.ts";
 
 import type { ResolvedSearchConfig } from "../types.ts";
 import {

@@ -49,7 +49,7 @@ import {
   SEMANTIC_VIOLATION_CODES,
   type SemanticViolation,
 } from "../brain/response-checks.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { randomBytes } from "node:crypto";
 
 /** Surface name the envelope's payload is validated under. */

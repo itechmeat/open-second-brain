@@ -30,7 +30,7 @@
  * real spend counted toward the daily cost gate (`eval/grade.ts`).
  */
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { isDecisionModelUse, type DecisionModelUse } from "./contract.ts";
 import { RECALL_INJECT_ANY_MIN, RECALL_INJECT_NOTE_MIN } from "./questions.ts";
 

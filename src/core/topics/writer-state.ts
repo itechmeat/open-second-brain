@@ -46,7 +46,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { prepareRecords, recordAuthority, type RejectedRecord } from "../store/fold.ts";
 import { isUlid } from "../store/ulid.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";

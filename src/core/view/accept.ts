@@ -18,7 +18,7 @@
  */
 
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { DAY_MS, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";

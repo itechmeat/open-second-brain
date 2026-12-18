@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { fixtureHash } from "./fixture.ts";
 import {
   BENCH_PHASES,

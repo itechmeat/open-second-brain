@@ -8,7 +8,7 @@
  * how much removed content still awaits compaction.
  */
 
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import {
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_REMOVE_KIND,

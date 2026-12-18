@@ -35,7 +35,7 @@
  * (design D14), still writes a path-only mark for a vault with no marker.
  */
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { parseJournalVault, type JournalVault } from "./migration-records.ts";
 
 export { parseJournalVault, type JournalVault };

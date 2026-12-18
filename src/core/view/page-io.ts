@@ -27,7 +27,7 @@
  */
 
 import { STORE_VAULT_DIR } from "../store/constants.ts";
-import { sameDevIno } from "../fs-identity.ts";
+import { sameDevIno } from "../fs/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,

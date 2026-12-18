@@ -25,7 +25,7 @@
  * name; this file keeps the writer's side: building a record from input.
  */
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY, STORE_BODY_MAX_DEPTH } from "./constants.ts";
 import {
   buildRecord as buildRecordEngine,

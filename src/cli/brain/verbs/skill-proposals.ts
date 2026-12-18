@@ -45,7 +45,7 @@ import {
   SKILL_REWRITE_VERDICT,
   type SkillRewriteSpec,
 } from "../../../core/brain/skill-rewrite-spec.ts";
-import { sha256Hex } from "../../../core/integrity/digest.ts";
+import { sha256Hex } from "../../../core/integrity/index.ts";
 import {
   parseSkillBenchmarkTasks,
   SKILL_BENCHMARK_TASKS_FILE,

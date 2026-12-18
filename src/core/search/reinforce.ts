@@ -28,7 +28,7 @@ import { legacyVaultOf } from "../brain/no-vault.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { ledgerRowRecord } from "../store/dual-write-records.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";

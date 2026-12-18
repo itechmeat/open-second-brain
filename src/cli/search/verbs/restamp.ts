@@ -43,7 +43,7 @@
 
 import { Database } from "bun:sqlite";
 
-import { compareStamps, formatStampMismatch } from "../../../core/integrity/stamp.ts";
+import { compareStamps, formatStampMismatch } from "../../../core/integrity/index.ts";
 import {
   acquireWriterLock,
   contradictedAbiFields,

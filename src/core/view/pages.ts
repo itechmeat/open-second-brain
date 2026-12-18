@@ -44,7 +44,7 @@ import {
   preferenceRecordAuthority,
   type PreferenceState,
 } from "../store/fold-preferences.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { isDecisionEvent } from "../topics/held-decisions.ts";

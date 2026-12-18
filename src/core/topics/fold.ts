@@ -58,7 +58,7 @@ import {
   type RejectedRecord,
 } from "../store/fold.ts";
 import type { Authority } from "../store/constants.ts";
-import { compareHlc, formatHlc, maxHlc, parseHlc, type Hlc } from "../store/hlc.ts";
+import { compareHlc, formatHlc, maxHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_CREATE_KIND,

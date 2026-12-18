@@ -1,12 +1,6 @@
 {"rule":"C2","file":"src/core/decision-model/config.ts","count":2}
 {"rule":"C2","file":"src/core/decision-model/diagnostics.ts","count":1}
 {"rule":"C2","file":"src/core/decision-model/run.ts","count":1}
-{"rule":"D1","file":"src/core/decision-model/converse.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/decision-model/eval-spec.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/decision-model/eval/mark.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/decision-model/eval/take.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/decision-model/llm-emulation.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/decision-model/systemone.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D2","file":"src/core/decision-model/questions.ts","target":"src/core/decision-model/questions-skills.ts"}
 {"rule":"D2","file":"src/core/decision-model/questions.ts","target":"src/core/decision-model/questions-topics.ts"}
 {"rule":"L1","file":"src/core/decision-model/config.ts","count":1}

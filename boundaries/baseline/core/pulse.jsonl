@@ -4,4 +4,3 @@
 {"rule":"C2","file":"src/core/pulse/watch.ts","count":1}
 {"rule":"C3","file":"src/core/pulse/trigger-run.ts","external":"node:child_process"}
 {"rule":"C3","file":"src/core/pulse/web-wake.ts","external":"node:child_process"}
-{"rule":"D1","file":"src/core/pulse/snapshot.ts","target":"src/core/integrity/digest.ts"}

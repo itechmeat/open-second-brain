@@ -7,7 +7,7 @@
  */
 
 import { DAY_MS } from "../store/constants.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { StorePartition } from "../store/constants.ts";
 import { catchUp } from "./catch-up.ts";

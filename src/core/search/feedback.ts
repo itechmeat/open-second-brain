@@ -36,7 +36,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";

@@ -17,7 +17,7 @@
 import { readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { timesSettled } from "../fs-stamp.ts";
+import { timesSettled } from "../fs/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { VIEW_PAGE_STATS_FILE, VIEW_STATE_DIR } from "./constants.ts";
 

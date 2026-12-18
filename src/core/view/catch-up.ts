@@ -15,7 +15,7 @@ import type { StorePartition } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { prepareRecords } from "../store/fold.ts";
 import { observeClock } from "../store/clock-store.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { readPartition, type UnreadableShard } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { partitionDir } from "../store/store-paths.ts";

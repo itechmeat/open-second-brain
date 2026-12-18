@@ -46,7 +46,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { sha256Hex } from "./integrity/digest.ts";
+import { sha256Hex } from "./integrity/index.ts";
 import { DERIVED_STORE_DIR, DERIVED_STORE_FILE } from "./brain/path-constants.ts";
 import { buildFtsMatch } from "./search/fts.ts";
 import { resolveSearchConfig } from "./search/index.ts";

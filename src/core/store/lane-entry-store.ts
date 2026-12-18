@@ -14,7 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../types.ts";
 import {
   laneFoldIncomplete,
