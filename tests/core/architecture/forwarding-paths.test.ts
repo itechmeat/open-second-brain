@@ -22,13 +22,14 @@ import { relocate } from "../../../scripts/relocate.ts";
 import { destructuredDynamicNames } from "../../../scripts/relocation/door-guards.ts";
 import { requestedNames } from "../../../scripts/relocation/steps.ts";
 import { parseSource, resolvedPath, specifierSites } from "../../../scripts/relocation/syntax.ts";
-import type {
-  DoorsCandidate,
-  DoorsKept,
-  DoorsKeepReason,
-  DoorsRetargeted,
-  Report,
+import {
+  compareCodeUnits,
+  type DoorsCandidate,
+  type DoorsKept,
+  type DoorsKeepReason,
+  type Report,
 } from "../../../scripts/relocation/types.ts";
+import { doorsFixtures } from "../../helpers/relocation-doors.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const REGISTER = "docs/modules/forwarding-paths.md";
@@ -75,11 +76,6 @@ interface RegisterRow {
   readonly endsWhen: string;
 }
 
-function codeUnitCompare(a: string, b: string): number {
-  if (a === b) return 0;
-  return a < b ? -1 : 1;
-}
-
 function clean(cell: string): string {
   return cell.trim().replaceAll("`", "");
 }
@@ -116,7 +112,7 @@ function parseReasons(text: string, line: number, problems: string[]): ReasonCou
   if (new Set(names).size !== names.length) {
     problems.push(`line ${line}: reasons repeat`);
   }
-  if (names.join("\u0000") !== names.toSorted(codeUnitCompare).join("\u0000")) {
+  if (names.join("\u0000") !== names.toSorted(compareCodeUnits).join("\u0000")) {
     problems.push(`line ${line}: reasons are not sorted`);
   }
   return entries;
@@ -196,7 +192,7 @@ function parseRegister(text: string): { rows: RegisterRow[]; problems: string[] 
     if (row !== null) rows.push(row);
   }
   for (let index = 1; index < rows.length; index += 1) {
-    if (codeUnitCompare(rows[index - 1]!.path, rows[index]!.path) >= 0) {
+    if (compareCodeUnits(rows[index - 1]!.path, rows[index]!.path) >= 0) {
       problems.push(`line ${rows[index]!.line}: rows are not sorted by path`);
     }
   }
@@ -205,16 +201,15 @@ function parseRegister(text: string): { rows: RegisterRow[]; problems: string[] 
 
 interface RowAnalysis {
   readonly shims: ShimTargets;
-  readonly importers: ReadonlyMap<string, number>;
+  readonly importers: ReadonlyMap<string, ReadonlySet<string>>;
   readonly kept: ReadonlyArray<DoorsKept>;
   readonly candidates: ReadonlyArray<DoorsCandidate>;
   readonly fileSet: ReadonlySet<string>;
-  readonly retargeted: ReadonlyArray<DoorsRetargeted>;
 }
 
 function validateRoot(root: string): {
   shims: ShimTargets;
-  importers: Map<string, number>;
+  importers: Map<string, Set<string>>;
   fileSet: Set<string>;
 } {
   const collector = new SourceFactsCollector();
@@ -229,7 +224,7 @@ function validateRoot(root: string): {
   }
   return {
     shims,
-    importers: new Map([...sources].map(([path, set]) => [path, set.size])),
+    importers: sources,
     fileSet: new Set(graph.files.map((file) => file.path)),
   };
 }
@@ -238,6 +233,53 @@ function doorPreview(root: string): Report {
   const result = relocate(["doors", "--dry-run", "--json"], root);
   expect(result.exitCode).toBe(0);
   return result.report;
+}
+
+/**
+ * Whether a statement of `importer` that starts on `line` (any line when
+ * `null`) and resolves to `path` requests a forwarded name. A form
+ * statement, which names nothing, can reach every forwarded name.
+ */
+function requestsForwarded(
+  root: string,
+  importer: string,
+  line: number | null,
+  path: string,
+  forwarded: ReadonlySet<string>,
+  fileSet: ReadonlySet<string>,
+): boolean {
+  const sourceFile = parseSource(
+    importer,
+    readFileSync(join(root, ...importer.split("/")), "utf8"),
+  );
+  return specifierSites(sourceFile).some((site) => {
+    const siteLine = sourceFile.getLineAndCharacterOfPosition(site.node.getStart(sourceFile)).line;
+    if (line !== null && siteLine + 1 !== line) return false;
+    if (resolvedPath(importer, site.specifier, fileSet) !== path) return false;
+    const names =
+      requestedNames(site.node)?.map((item) => item.name) ?? destructuredDynamicNames(site.node);
+    return names === null || names.some((name) => forwarded.has(name));
+  });
+}
+
+/** The forwarded names of a mixed forwarder row, or `null` for any other row. */
+function mixedForwarded(row: RegisterRow, analysis: RowAnalysis): ReadonlySet<string> | null {
+  const candidate = analysis.candidates.find((entry) => entry.path === row.path);
+  if (candidate?.kind !== "mixed forwarder") return null;
+  return new Set(candidate.forwardedNames.map((entry) => entry.name));
+}
+
+/**
+ * The importer count of a row over both graph lists. A mixed forwarder
+ * counts only the importers that request a forwarded name.
+ */
+function importerCountOf(row: RegisterRow, analysis: RowAnalysis, root: string): number {
+  const importers = [...(analysis.importers.get(row.path) ?? [])];
+  const forwarded = mixedForwarded(row, analysis);
+  if (forwarded === null) return importers.length;
+  return importers.filter((importer) =>
+    requestsForwarded(root, importer, null, row.path, forwarded, analysis.fileSet),
+  ).length;
 }
 
 /**
@@ -251,42 +293,23 @@ function reasonCountsOf(
   analysis: RowAnalysis,
   root: string,
 ): Map<string, number> {
-  const candidate = analysis.candidates.find((entry) => entry.path === row.path);
-  const isMixed = candidate?.kind === "mixed forwarder";
-  const forwarded = new Set((candidate?.forwardedNames ?? []).map((entry) => entry.name));
+  const forwarded = mixedForwarded(row, analysis);
   const byImporter = new Map<string, DoorsKeepReason[]>();
   for (const entry of analysis.kept) {
     if (entry.oldTarget !== row.path) continue;
-    if (isMixed && entry.reason !== "form") {
-      const text = readFileSync(join(root, ...entry.importer.split("/")), "utf8");
-      const sourceFile = parseSource(entry.importer, text);
-      let requestsForwarded = false;
-      for (const site of specifierSites(sourceFile)) {
-        const line =
-          sourceFile.getLineAndCharacterOfPosition(site.node.getStart(sourceFile)).line + 1;
-        if (line !== entry.line) continue;
-        if (resolvedPath(entry.importer, site.specifier, analysis.fileSet) !== row.path) continue;
-        const staticNames = requestedNames(site.node);
-        const dynamicNames = destructuredDynamicNames(site.node);
-        const names =
-          staticNames !== null
-            ? staticNames.map((item) => item.name)
-            : dynamicNames !== null
-              ? dynamicNames
-              : null;
-        if (names === null) requestsForwarded = true;
-        else if (names.some((name) => forwarded.has(name))) requestsForwarded = true;
-      }
-      if (!requestsForwarded) continue;
+    if (
+      forwarded !== null &&
+      entry.reason !== "form" &&
+      !requestsForwarded(root, entry.importer, entry.line, row.path, forwarded, analysis.fileSet)
+    ) {
+      continue;
     }
-    const list = byImporter.get(entry.importer) ?? [];
-    list.push(entry.reason);
-    byImporter.set(entry.importer, list);
+    byImporter.set(entry.importer, [...(byImporter.get(entry.importer) ?? []), entry.reason]);
   }
-  void analysis.retargeted;
   const counts = new Map<string, number>();
   for (const reasons of byImporter.values()) {
-    const first = REASON_ORDER.find((reason) => reasons.includes(reason)) ?? reasons.toSorted()[0]!;
+    // Every kept reason is one of REASON_ORDER, so the first match exists.
+    const first = REASON_ORDER.find((reason) => reasons.includes(reason))!;
     counts.set(first, (counts.get(first) ?? 0) + 1);
   }
   return counts;
@@ -316,6 +339,90 @@ function archivedScopePaths(root: string, problems: string[]): string[] {
   return paths;
 }
 
+/** Every problem of the register of `root` against the tree of `root`. */
+function registerProblems(root: string): string[] {
+  const problems: string[] = [];
+  const { rows, problems: parseProblems } = parseRegister(
+    readFileSync(join(root, ...REGISTER.split("/")), "utf8"),
+  );
+  problems.push(...parseProblems);
+  const archived = archivedScopePaths(root, problems);
+  const rowPaths = new Set(rows.map((row) => row.path));
+  for (const path of archived) {
+    if (existsSync(join(root, ...path.split("/"))) && !rowPaths.has(path)) {
+      problems.push(`missing row for scope path ${path}`);
+    }
+  }
+  if (rows.length === 0) return problems;
+  const loaded = validateRoot(root);
+  const present = rows.filter((row) => existsSync(join(root, ...row.path.split("/"))));
+  const needsPreview =
+    present.some((row) => !loaded.shims.has(row.path)) ||
+    present.some((row) => row.reasons.some((entry) => entry.reason !== "open-change"));
+  const preview = needsPreview ? doorPreview(root) : null;
+  const analysis: RowAnalysis = {
+    shims: loaded.shims,
+    importers: loaded.importers,
+    kept: preview?.kept ?? [],
+    candidates: preview?.candidates ?? [],
+    fileSet: loaded.fileSet,
+  };
+  for (const row of rows) {
+    if (!existsSync(join(root, ...row.path.split("/")))) {
+      problems.push(`line ${row.line}: row for a removed path ${row.path}`);
+      continue;
+    }
+    const shim = analysis.shims.has(row.path);
+    const candidate = analysis.candidates.find((entry) => entry.path === row.path);
+    const forwarder =
+      candidate !== undefined &&
+      (candidate.kind === "forwarder" || candidate.kind === "mixed forwarder");
+    if (shim) {
+      if (row.kind !== "shim") {
+        problems.push(`line ${row.line}: ${row.path} is a shim, not ${row.kind}`);
+      }
+    } else if (forwarder) {
+      if (row.kind !== candidate.kind) {
+        problems.push(`line ${row.line}: ${row.path} is ${candidate.kind}, not ${row.kind}`);
+      }
+    } else {
+      problems.push(`line ${row.line}: ${row.path} is neither a validated shim nor a forwarder`);
+    }
+    const importerCount = importerCountOf(row, analysis, root);
+    if (row.importers !== importerCount) {
+      problems.push(
+        `line ${row.line}: ${row.path} has ${importerCount} importers, not ${row.importers}`,
+      );
+    }
+    if (row.reasons.every((entry) => entry.reason === "open-change")) continue;
+    const expected = reasonCountsOf(row, analysis, root);
+    const named = new Map(
+      row.reasons
+        .filter((entry) => entry.reason !== "open-change")
+        .map((entry) => [entry.reason, entry.count ?? 0]),
+    );
+    for (const reason of new Set([...expected.keys(), ...named.keys()])) {
+      const count = expected.get(reason) ?? 0;
+      if (named.get(reason) !== count) {
+        problems.push(
+          `line ${row.line}: ${row.path} has ${count} importers for ${reason}, not ${named.get(reason) ?? 0}`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+const { doorsTree } = doorsFixtures();
+
+/** The mixed forwarder of the register fixture. */
+const MIXED = "src/core/loose/fwd.ts";
+
+/** A register text with the given table rows. */
+function registerText(rows: ReadonlyArray<string>): string {
+  return `# Forwarding paths\n\n${[HEADER, SEPARATOR, ...rows].join("\n")}\n`;
+}
+
 describe("the forwarding paths register", () => {
   // A row that needs the door preview runs the `doors` command over the whole tree.
   const TIMEOUT_MS = 120_000;
@@ -323,101 +430,26 @@ describe("the forwarding paths register", () => {
   test(
     "every row and every existing archived scope path is consistent with the tree",
     () => {
-      const root = ROOT;
-      const problems: string[] = [];
-      const { rows, problems: parseProblems } = parseRegister(
-        readFileSync(join(root, ...REGISTER.split("/")), "utf8"),
-      );
-      problems.push(...parseProblems);
-      const archived = archivedScopePaths(root, problems);
-      const rowPaths = new Set(rows.map((row) => row.path));
-      for (const path of archived) {
-        if (existsSync(join(root, ...path.split("/"))) && !rowPaths.has(path)) {
-          problems.push(`missing row for scope path ${path}`);
-        }
-      }
-      if (rows.length > 0) {
-        const loaded = validateRoot(root);
-        const present = rows.filter((row) => existsSync(join(root, ...row.path.split("/"))));
-        const needsPreview =
-          present.some((row) => !loaded.shims.has(row.path)) ||
-          present.some((row) => row.reasons.some((entry) => entry.reason !== "open-change"));
-        let preview: Report | null = null;
-        if (needsPreview) preview = doorPreview(root);
-        const analysis: RowAnalysis = {
-          shims: loaded.shims,
-          importers: loaded.importers,
-          kept: preview?.kept ?? [],
-          candidates: preview?.candidates ?? [],
-          fileSet: loaded.fileSet,
-          retargeted: preview?.retargeted ?? [],
-        };
-        for (const row of rows) {
-          if (!existsSync(join(root, ...row.path.split("/")))) {
-            problems.push(`line ${row.line}: row for a removed path ${row.path}`);
-            continue;
-          }
-          const shim = analysis.shims.has(row.path);
-          const candidate = analysis.candidates.find((entry) => entry.path === row.path);
-          const forwarder =
-            candidate !== undefined &&
-            (candidate.kind === "forwarder" || candidate.kind === "mixed forwarder");
-          if (shim) {
-            if (row.kind !== "shim") {
-              problems.push(`line ${row.line}: ${row.path} is a shim, not ${row.kind}`);
-            }
-          } else if (forwarder) {
-            if (row.kind !== candidate.kind) {
-              problems.push(`line ${row.line}: ${row.path} is ${candidate.kind}, not ${row.kind}`);
-            }
-          } else {
-            problems.push(
-              `line ${row.line}: ${row.path} is neither a validated shim nor a forwarder`,
-            );
-          }
-          const importerCount = analysis.importers.get(row.path) ?? 0;
-          if (row.importers !== importerCount) {
-            problems.push(
-              `line ${row.line}: ${row.path} has ${importerCount} importers, not ${row.importers}`,
-            );
-          }
-          if (row.reasons.some((entry) => entry.reason !== "open-change") && preview !== null) {
-            const expected = reasonCountsOf(row, analysis, root);
-            const named = new Map(
-              row.reasons
-                .filter((entry) => entry.reason !== "open-change")
-                .map((entry) => [entry.reason, entry.count ?? 0]),
-            );
-            for (const [reason, count] of expected) {
-              if (named.get(reason) !== count) {
-                problems.push(
-                  `line ${row.line}: ${row.path} has ${count} importers for ${reason}, not ${named.get(reason) ?? 0}`,
-                );
-              }
-            }
-            for (const [reason, count] of named) {
-              if (!expected.has(reason) || expected.get(reason) !== count) {
-                problems.push(
-                  `line ${row.line}: ${row.path} names ${reason} ${count}, not the analysis`,
-                );
-              }
-            }
-          } else if (row.reasons.some((entry) => entry.reason !== "open-change")) {
-            const expected = reasonCountsOf(row, analysis, root);
-            for (const entry of row.reasons) {
-              if (entry.reason === "open-change") continue;
-              const count = expected.get(entry.reason) ?? 0;
-              if (entry.count !== count) {
-                problems.push(
-                  `line ${row.line}: ${row.path} names ${entry.reason} ${entry.count}, not ${count}`,
-                );
-              }
-            }
-          }
-        }
-      }
-      expect(problems).toEqual([]);
+      expect(registerProblems(ROOT)).toEqual([]);
     },
     TIMEOUT_MS,
   );
+
+  test("a mixed forwarder row counts only the importers of its forwarded names", () => {
+    const files = (importers: number): Record<string, string> => ({
+      [REGISTER]: registerText([
+        `| \`${MIXED}\` | mixed forwarder | load 1 | ${importers} | none | 2026-12-18 | The file loses the effect. |`,
+      ]),
+      [MIXED]:
+        `import { now } from "../paths/index.ts";\n` +
+        `export { now };\nexport const own = 1;\nconsole.log("load");\n`,
+      "src/cli/forwarded.ts": `import { now } from "../core/loose/fwd.ts";\nexport const a = now;\n`,
+      "src/cli/own.ts": `import { own } from "../core/loose/fwd.ts";\nexport const b = own;\n`,
+    });
+    expect(registerProblems(doorsTree(files(1)))).toEqual([]);
+    expect(registerProblems(doorsTree(files(2)))).toEqual([
+      "line 5: reason counts add up to 1, not 2",
+      `line 5: ${MIXED} has 1 importers, not 2`,
+    ]);
+  });
 });
