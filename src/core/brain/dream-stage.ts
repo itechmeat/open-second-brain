@@ -37,7 +37,7 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { appendMetric } from "./metrics.ts";
 import { brainDirs } from "./paths.ts";
 import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";

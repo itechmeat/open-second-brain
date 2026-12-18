@@ -8,7 +8,7 @@ import { mergePreservingEvidence } from "../paths/index.ts";
 export { mergePreservingEvidence } from "../paths/index.ts";
 import { preferencesStoreOnly } from "./preference-store.ts";
 
-import { digestVerifies, sealWithDigest, sha256Hex } from "../integrity/digest.ts";
+import { digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";
 import { appendLogEvent } from "./log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "./types.ts";
 import { takeSnapshot } from "./snapshot-gate.ts";

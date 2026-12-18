@@ -21,7 +21,7 @@
 
 import { posix, relative } from "node:path";
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { decomposeAtomicFacts, type AtomicEntityLike } from "./atomic-facts.ts";
 import { hasEvidenceIdentity, type EvidenceIdentity } from "./deep-synthesis.ts";
 import { resolveEntityLexicon } from "./entities/lexicon.ts";

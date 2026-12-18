@@ -59,7 +59,7 @@ import {
   WORK_IDENTITY_SOURCE,
 } from "./lineage/identity.ts";
 import { readGitWorkspaceIdentity } from "./git/reader.ts";
-import { type DegradationNotice, formatDegradationNotice } from "../integrity/degradation.ts";
+import { type DegradationNotice, formatDegradationNotice } from "../integrity/index.ts";
 import { isCompressionEvidenceEvent, type SessionLineage } from "./lineage/types.ts";
 import { refreshAnticipatoryCache } from "./anticipatory-cache.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";

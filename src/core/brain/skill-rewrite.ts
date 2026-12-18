@@ -42,7 +42,7 @@
  * than no gate.
  */
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
 import { runJsonCommandBridge } from "../reliability/command-bridge.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";

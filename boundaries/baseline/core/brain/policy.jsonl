@@ -1,2 +1,0 @@
-{"rule":"D1","file":"src/core/brain/policy/blocks/integrity.ts","target":"src/core/integrity/stamp.ts"}
-{"rule":"D1","file":"src/core/brain/policy/settings-write.ts","target":"src/core/integrity/digest.ts"}

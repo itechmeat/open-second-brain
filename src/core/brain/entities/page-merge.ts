@@ -35,7 +35,7 @@ import { entityPagesPrivate } from "./page-privacy.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
-import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { normalizeEntityName, quoteVariantCollisionTail } from "./canonical.ts";
 import { buildEntityIndex, type EntityIndex } from "./index-builder.ts";

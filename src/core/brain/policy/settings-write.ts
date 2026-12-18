@@ -33,7 +33,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 
-import { canonicalJson } from "../../integrity/digest.ts";
+import { canonicalJson } from "../../integrity/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { foldSettings, settingSeeded, type SettingsFold } from "../../store/fold-settings.ts";
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";

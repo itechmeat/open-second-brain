@@ -1,7 +1,5 @@
 {"rule":"C2","file":"src/core/brain/doctor/dream-queue-check.ts","count":1}
 {"rule":"C2","file":"src/core/brain/doctor/rerank-health-check.ts","count":1}
 {"rule":"C3","file":"src/core/brain/doctor/git-tracked-state-check.ts","external":"node:child_process"}
-{"rule":"D1","file":"src/core/brain/doctor/log-checks.ts","target":"src/core/integrity/degradation.ts"}
-{"rule":"D1","file":"src/core/brain/doctor/uncertainty-probes.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/attestation-check.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/recovery-point-liveness.ts","target":"src/core/brain/time.ts"}

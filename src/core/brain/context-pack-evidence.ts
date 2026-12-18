@@ -62,7 +62,7 @@
  * unfsynced continuity appends every telemetry writer uses.
  */
 
-import { compareStamps, type StampMismatch, type StampTokens } from "../integrity/stamp.ts";
+import { compareStamps, type StampMismatch, type StampTokens } from "../integrity/index.ts";
 import { emitGatedTelemetry } from "./continuity/emit.ts";
 import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
 import {

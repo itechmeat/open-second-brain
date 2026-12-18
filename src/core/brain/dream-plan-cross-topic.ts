@@ -54,7 +54,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { strictestVisibilityOf } from "../graph/visibility.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { preferenceSlug, topicKey, type PlanState, type ScanResult } from "./dream-plan.ts";
 import { RETIRED_ID_PREFIX } from "./wikilink.ts";
 import type { RefreshResult } from "./dream-refresh.ts";

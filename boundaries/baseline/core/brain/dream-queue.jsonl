@@ -3,4 +3,3 @@
 {"rule":"C2","file":"src/core/brain/dream-queue/decision-executor.ts","count":1}
 {"rule":"C2","file":"src/core/brain/dream-queue/status-view.ts","count":3}
 {"rule":"C3","file":"src/core/brain/dream-queue/agent-check.ts","external":"node:child_process"}
-{"rule":"D1","file":"src/core/brain/dream-queue/records.ts","target":"src/core/integrity/digest.ts"}

@@ -1,4 +1,1 @@
 {"rule":"C2","file":"src/core/brain/lineage/identity.ts","count":1}
-{"rule":"D1","file":"src/core/brain/lineage/ledger.ts","target":"src/core/integrity/degradation.ts"}
-{"rule":"D1","file":"src/core/brain/lineage/resolve.ts","target":"src/core/integrity/degradation.ts"}
-{"rule":"D1","file":"src/core/brain/lineage/verify.ts","target":"src/core/integrity/degradation.ts"}

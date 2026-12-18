@@ -55,7 +55,7 @@ import {
   DEGRADATION_CODE,
   type DegradationNotice,
   emitDegradationNotice,
-} from "../../integrity/degradation.ts";
+} from "../../integrity/index.ts";
 import {
   isChainedLine,
   type LedgerLine,

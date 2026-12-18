@@ -43,7 +43,7 @@ import { join } from "node:path";
 
 import { EGRESS_REDACTION_OPTIONS } from "../../egress/guard.ts";
 import { redactStructured } from "../../redactor.ts";
-import { digestVerifies, sealWithDigest, sha256Hex } from "../../integrity/digest.ts";
+import { digestVerifies, sealWithDigest, sha256Hex } from "../../integrity/index.ts";
 import { loadBrainConfig } from "../policy.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../policy/defaults.ts";
 import { appendLogEvent } from "../log.ts";

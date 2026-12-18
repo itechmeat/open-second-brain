@@ -24,7 +24,7 @@
  * error string that happens to embed the key is scrubbed before it surfaces.
  */
 
-import { canonicalJson } from "../../integrity/digest.ts";
+import { canonicalJson } from "../../integrity/index.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { assertHttpEgressEndpoint } from "../../egress/http-endpoint.ts";
 

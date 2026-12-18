@@ -20,7 +20,7 @@
 // nor `origin-channel.ts` imports anything itself, so the "plain-data
 // leaf with no runtime dependency" property this module relies on is
 // unchanged.
-import type { GateMode } from "../integrity/stamp.ts";
+import type { GateMode } from "../integrity/index.ts";
 import type { OriginChannelStamp } from "../origin-channel.ts";
 
 // ----- Status & retire-reason enums -----------------------------------------

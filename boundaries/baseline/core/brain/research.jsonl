@@ -1,2 +1,1 @@
-{"rule":"D1","file":"src/core/brain/research/external-fetch.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"R4","file":"src/core/brain/research/research.ts","target":"src/core/brain/time.ts"}

@@ -107,7 +107,7 @@
  * vault, which is what makes the refusals testable at all.
  */
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import type { ClaimNode } from "./claim-graph.ts";
 import {
   type CoverageReceipt,

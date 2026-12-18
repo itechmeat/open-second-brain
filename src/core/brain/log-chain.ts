@@ -65,7 +65,7 @@ import {
   DEGRADATION_CODE,
   type DegradationNotice,
   emitDegradationNotice,
-} from "../integrity/degradation.ts";
+} from "../integrity/index.ts";
 import { LOG_CHAIN_FIELDS, logChainHash } from "./log.ts";
 import { listLogShardFiles, scanJsonlRows, type LogShardFile } from "./log-jsonl.ts";
 import { brainDirs } from "./paths.ts";

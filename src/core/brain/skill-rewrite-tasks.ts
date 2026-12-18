@@ -33,7 +33,7 @@
 
 import { posix } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 
 // The benchmark layout names are facts of the kernel paths module
 // (`core/paths/skill-benchmark-path.ts`), re-exported here by name so

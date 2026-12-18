@@ -40,7 +40,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive } from "../../fs-atomic.ts";
-import { canonicalJson, digestVerifies, sealWithDigest } from "../../integrity/digest.ts";
+import { canonicalJson, digestVerifies, sealWithDigest } from "../../integrity/index.ts";
 import { WRITE_LANE } from "../freeze-marker.ts";
 import { parseShardedName, resolveAppendShardId } from "../ledger-shards.ts";
 import { LOG_HEAD_GRAMMAR } from "../log.ts";

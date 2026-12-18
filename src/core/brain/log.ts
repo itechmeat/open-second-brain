@@ -44,7 +44,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 import { appendSeparated, scanLinesFromEnd } from "./log-append-io.ts";
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import {
   brainDirs,
   brainDirsForWrite,

@@ -52,8 +52,8 @@
 
 import { existsSync, readFileSync } from "node:fs";
 
-import { sha256Hex } from "../integrity/digest.ts";
-import { compareStamps, type StampMismatch } from "../integrity/stamp.ts";
+import { sha256Hex } from "../integrity/index.ts";
+import { compareStamps, type StampMismatch } from "../integrity/index.ts";
 import { AUDIT_STORE_LEDGER_NAME, AUDIT_WEEK_SHARD_GRAMMAR } from "../reliability/audit.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";

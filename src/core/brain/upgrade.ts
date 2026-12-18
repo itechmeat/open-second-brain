@@ -19,7 +19,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
-import { digestVerifies, sealWithDigest } from "../integrity/digest.ts";
+import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { sanitisePrinciple } from "./text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";

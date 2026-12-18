@@ -1,3 +1,1 @@
 {"rule":"C2","file":"src/core/brain/attestation/signing.ts","count":1}
-{"rule":"D1","file":"src/core/brain/attestation/digest.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/brain/attestation/record.ts","target":"src/core/integrity/digest.ts"}

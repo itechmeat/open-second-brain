@@ -46,7 +46,7 @@
 import { existsSync, mkdirSync, readFileSync, utimesSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { redactRawOutput, stripPrivateRegions } from "../redactor.ts";
 import { payloadPath, payloadsDir } from "../state/machine-state-paths.ts";
 import { acquireLockSyncWithRetry } from "./sync-lockfile.ts";

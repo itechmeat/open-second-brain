@@ -25,7 +25,7 @@ import type { Authority } from "../store/constants.ts";
 import { authorityFromOrigin } from "../store/dual-write.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { routeWrite, storeWrite, type RoutedWrite } from "../store/store-write.ts";
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { join, posix } from "node:path";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "./path-constants.ts";
 import type { FrontmatterMap } from "../types.ts";

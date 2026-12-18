@@ -1,5 +1,3 @@
-{"rule":"D1","file":"src/core/brain/dream-replay/ledgers.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/brain/dream-replay/plan.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"R4","file":"src/core/brain/dream-replay/behind.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/dream-replay/bootstrap.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/dream-replay/loop.ts","target":"src/core/brain/time.ts"}

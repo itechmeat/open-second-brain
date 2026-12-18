@@ -64,8 +64,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
-import { sha256Hex } from "../integrity/digest.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
+import { sha256Hex } from "../integrity/index.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../path-safety.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 import { isContextReceiptTrigger, type ContextReceiptTrigger } from "./context-receipt-trigger.ts";

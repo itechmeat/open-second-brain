@@ -23,7 +23,7 @@
  *    three to one snapshot (an apply, the integrity read).
  */
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { settingEntrySlot } from "../store/fold-setting-lists.ts";
 import type { RegisterState } from "../store/fold.ts";

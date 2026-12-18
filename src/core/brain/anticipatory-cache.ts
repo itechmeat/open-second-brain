@@ -23,7 +23,7 @@ import { dirname } from "node:path";
 
 import { resolveModelContextWindowEnvTokens } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import type { StampTokens } from "../integrity/stamp.ts";
+import type { StampTokens } from "../integrity/index.ts";
 import { pruneAnticipatoryCache } from "./anticipatory-prune.ts";
 import { packContext, type ContextPackItem } from "./context-pack.ts";
 import { resolveModelContextWindowTokens } from "./model-window.ts";

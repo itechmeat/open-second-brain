@@ -50,7 +50,7 @@ import {
 import { formatFrontmatter, parseFrontmatterWithNotices } from "../vault.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../graph/privacy-markers.ts";
 import { normToken } from "../graph/visibility.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { writePathAdvisoryField, type WritePathAdvisoryField } from "./write-path-advisory.ts";
 import {
   appendApplyEvidence,

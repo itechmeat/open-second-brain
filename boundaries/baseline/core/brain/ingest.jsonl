@@ -1,5 +1,2 @@
-{"rule":"D1","file":"src/core/brain/ingest/batch-plan.ts","target":"src/core/fs/git-discovery.ts"}
-{"rule":"D1","file":"src/core/brain/ingest/batch-plan.ts","target":"src/core/fs/ignore.ts"}
-{"rule":"D1","file":"src/core/brain/ingest/contract.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"R4","file":"src/core/brain/ingest/checkpoint.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/ingest/ingest.ts","target":"src/core/brain/time.ts"}
