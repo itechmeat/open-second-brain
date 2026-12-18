@@ -40,7 +40,7 @@
  */
 
 import type { StorePreference } from "../store/read/store-entities.ts";
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { loadPermissionsDocumentFor } from "./permissions/document-source.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import type { Authority } from "../store/constants.ts";
@@ -121,8 +121,8 @@ import {
   UNCONFIGURED_AGENT_NAME,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
-import { GATE_MODE } from "../integrity/stamp.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
+import { GATE_MODE } from "../integrity/index.ts";
 import { loadIntegrityConfigForWrite, loadIntegrityConfigSafe } from "./policy.ts";
 import { appendDecisionLedger } from "./permissions/ledger.ts";
 import { OWNER_SCOPE_WRITES_KEY, refuseCrossOwnerWrite } from "./trust/owner-write-gate.ts";
@@ -149,7 +149,7 @@ import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
 import { readMergedInto } from "./lifecycle/page-axes.ts";
 import type { PageLifecycle } from "./lifecycle/page-axes.ts";
 import type { PageTier } from "./lifecycle/page-axes.ts";
-import { computeContentHash } from "./content-hash.ts";
+import { computeContentHash } from "../integrity/index.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
 import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "./trust/pack-stamp-read.ts";
 import {

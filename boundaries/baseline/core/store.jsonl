@@ -9,14 +9,5 @@
 {"rule":"D1","file":"src/core/store/lane-raw.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/store/private-page.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"D1","file":"src/core/store/removal-backlog.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/store/state-digest.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"L1","file":"src/core/store/seen-shards.ts","count":1}
-{"rule":"R4","file":"src/core/store/read/events-mark.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/store/read/shards-from.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/store/read/store-entities.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/store/read/stream-read.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/store/read/stream-read.ts","target":"src/core/fs-stamp.ts"}
 {"rule":"R4","file":"src/core/store/reference-privacy.ts","target":"src/core/brain/note-path.ts"}
-{"rule":"R4","file":"src/core/store/safe-fs.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/store/seen-shards.ts","target":"src/core/fs-stamp.ts"}
-{"rule":"R4","file":"src/core/store/shard-quarantine.ts","target":"src/core/fs-stamp.ts"}

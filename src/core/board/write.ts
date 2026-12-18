@@ -75,7 +75,7 @@ import { appendStoreRecords, storeFor, type DualWriteRecord } from "../store/dua
 import { buildRecord, type RecordBody, type StoreRecord } from "../store/envelope.ts";
 import { observedClockFloor } from "../store/clock-floor.ts";
 import { readClock } from "../store/clock-store.ts";
-import { HLC_ZERO, receiveHlc, sendHlc, type Hlc } from "../store/hlc.ts";
+import { HLC_ZERO, receiveHlc, sendHlc, type Hlc } from "../store-engine/index.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
 import { NoStoreError, type StoreHandle } from "../store/store-open.ts";
 import { foldTopics } from "../topics/fold.ts";

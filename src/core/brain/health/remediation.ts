@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../applier-capability.ts";
-import { computeContentHash, verifyContentHash } from "../content-hash.ts";
+import { computeContentHash, verifyContentHash } from "../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { memoryFromStore } from "../memory-pages.ts";

@@ -19,7 +19,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { stampKey } from "../../fs-stamp.ts";
+import { stampKey } from "../../fs/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { extractFrontmatterRelations } from "../../graph/frontmatter-relations.ts";
 import { brainDirs } from "../paths.ts";

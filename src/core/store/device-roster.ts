@@ -33,7 +33,7 @@ import {
 import { appendRecord } from "./appender.ts";
 import { latestRetirements, returnedAfterRetirement, wroteAfter } from "./device-retirement.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
-import { parseHlc } from "./hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "./operation-privacy.ts";
 import { forEachPartitionRecord } from "./state-digest.ts";
 import type { StoreHandle } from "./store-open.ts";

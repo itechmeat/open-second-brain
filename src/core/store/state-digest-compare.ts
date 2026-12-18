@@ -34,7 +34,7 @@ import {
 import { latestRetirements, wroteAfter } from "./device-retirement.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { prepareRecords } from "./fold.ts";
-import { parseHlc } from "./hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import type { DigestBody } from "./state-digest.ts";
 
 const SHA256_RE = /^[0-9a-f]{64}$/;

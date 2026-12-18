@@ -4962,10 +4962,8 @@ var init_path_safety = __esm(() => {
   };
 });
 
-// src/core/fs-stamp.ts
-var init_fs_stamp2 = __esm(() => {
-  init_fs_stamp();
-});
+// src/core/integrity/content-hash.ts
+var init_content_hash = () => {};
 
 // src/core/integrity/degradation.ts
 function requireNonBlank(field, value) {
@@ -5024,6 +5022,26 @@ var init_degradation = __esm(() => {
   WHITESPACE_RUN_RE = /\s+/g;
 });
 
+// src/core/integrity/digest.ts
+import { createHash as createHash2 } from "node:crypto";
+function sha256Hex(input) {
+  return createHash2(DIGEST_ALGORITHM).update(input).digest("hex");
+}
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value).filter(([, child]) => child !== undefined).toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`);
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+var DIGEST_ALGORITHM = "sha256", FILE_DIGEST_CHUNK_BYTES;
+var init_digest = __esm(() => {
+  FILE_DIGEST_CHUNK_BYTES = 1024 * 1024;
+});
+
 // src/core/integrity/stamp.ts
 function tokenOf(tokens, field) {
   const value = tokens[field];
@@ -5071,42 +5089,6 @@ var init_stamp = __esm(() => {
   WHITESPACE_RUN_RE2 = /\s+/g;
 });
 
-// src/core/vault-unexaminable.ts
-var init_vault_unexaminable = __esm(() => {
-  init_fs();
-  init_fs();
-});
-
-// src/core/store/compare.ts
-function compareCodeUnits(a, b) {
-  if (a === b)
-    return 0;
-  return a < b ? -1 : 1;
-}
-
-// src/core/integrity/content-hash.ts
-var init_content_hash = () => {};
-
-// src/core/integrity/digest.ts
-import { createHash as createHash2 } from "node:crypto";
-function sha256Hex(input) {
-  return createHash2(DIGEST_ALGORITHM).update(input).digest("hex");
-}
-function canonicalJson(value) {
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
-  }
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value).filter(([, child]) => child !== undefined).toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`);
-    return `{${entries.join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
-var DIGEST_ALGORITHM = "sha256", FILE_DIGEST_CHUNK_BYTES;
-var init_digest = __esm(() => {
-  FILE_DIGEST_CHUNK_BYTES = 1024 * 1024;
-});
-
 // src/core/integrity/swept-read.ts
 var SWEEP_ORIGIN, ABSENT_ERRNO;
 var init_swept_read = __esm(() => {
@@ -5126,6 +5108,19 @@ var init_integrity = __esm(() => {
   init_stamp();
   init_swept_read();
 });
+
+// src/core/vault-unexaminable.ts
+var init_vault_unexaminable = __esm(() => {
+  init_fs();
+  init_fs();
+});
+
+// src/core/store/compare.ts
+function compareCodeUnits(a, b) {
+  if (a === b)
+    return 0;
+  return a < b ? -1 : 1;
+}
 
 // src/core/store-engine/atomic.ts
 import { randomBytes as randomBytes3 } from "node:crypto";
@@ -8457,11 +8452,6 @@ var init_device_retirement = __esm(() => {
   init_envelope2();
 });
 
-// src/core/fs-identity.ts
-var init_fs_identity2 = __esm(() => {
-  init_fs_identity();
-});
-
 // src/core/store/safe-fs.ts
 import {
   closeSync as closeSync12,
@@ -8574,7 +8564,7 @@ function nameIsOpenedFile2(path, opened) {
 }
 var ALIAS_HOPS_MAX2 = 40, VAULT_STORE_LINK_WHY2, NO_FOLLOW3, NON_BLOCK2;
 var init_safe_fs2 = __esm(() => {
-  init_fs_identity2();
+  init_fs();
   init_constants();
   init_store_engine();
   VAULT_STORE_LINK_WHY2 = "is a link (or a junction), and the vault's brain store folder and its partition folders, " + "which the vault's sync fills, are never opened or written through a link: records would " + "go wherever it leads";
@@ -9209,7 +9199,7 @@ var heldLocks, LOCK_WAIT_BUDGET_MS = 5000, LOCK_WAIT_BUDGET_ENV = "OPEN_SECOND_B
 var init_sync_lockfile = __esm(() => {
   init_fs_atomic();
   init_fs_lock();
-  init_fs_identity2();
+  init_fs();
   init_lock_wait_allowance();
   init_path_constants();
   heldLocks = new Map;
@@ -9670,7 +9660,7 @@ function trackSeenShards2(partitionRoot, scope, listed, replaced = new Set) {
 var loaded, TRACK_LOCK_BUDGET_MS2 = 500, TRACK_BACKOFF_MS2 = 1e4, busyUntil, pending, PENDING_MAX = 1000, readOnlyDepth = 0, SEEN_SHARD_MISSING_REASON;
 var init_seen_shards = __esm(() => {
   init_fs_atomic();
-  init_fs_stamp2();
+  init_fs();
   init_platform_dirs2();
   init_constants();
   init_device_retirement();
@@ -9699,11 +9689,6 @@ var init_gc_hint = __esm(() => {
   init_constants();
 });
 
-// src/core/store/hlc.ts
-var init_hlc2 = __esm(() => {
-  init_store_engine();
-});
-
 // src/core/store/digest-streams.ts
 var init_digest_streams = __esm(() => {
   init_constants();
@@ -9716,7 +9701,7 @@ var init_newest_records = __esm(() => {
   init_constants();
   init_envelope2();
   init_gc_hint();
-  init_hlc2();
+  init_store_engine();
   init_reader();
   init_safe_fs2();
   init_seen_shards();
@@ -10110,8 +10095,8 @@ function readStreamRecords2(root, partition, ref, options = {}) {
 }
 var PREFIX_CHUNK_BYTES;
 var init_stream_read = __esm(() => {
-  init_fs_identity2();
-  init_fs_stamp2();
+  init_fs();
+  init_fs();
   init_store_engine();
   init_constants();
   init_constants();
@@ -11355,10 +11340,10 @@ function assertVaultIdentityForWrite(vault, sink, lane = WRITE_LANE2.content) {
 var VAULT_IDENTITY_SCHEMA_VERSION = 1, VAULT_IDENTITY_FILE = "vault-id.json", SITE2 = "vault-identity", VAULT_ID_FIELD2 = "vault_id", VaultIdentityMismatchError, PINNED_IDENTITIES, MARKER_STAMPS2, MARKER_PATHS2;
 var init_vault_identity = __esm(() => {
   init_fs_atomic();
-  init_fs_stamp2();
+  init_fs();
   init_path_safety();
-  init_degradation();
-  init_stamp();
+  init_integrity();
+  init_integrity();
   init_freeze_marker();
   init_migration_gate();
   init_path_constants();
@@ -11750,7 +11735,7 @@ var init_fold_preferences = __esm(() => {
   init_constants();
   init_repair_records();
   init_envelope2();
-  init_hlc2();
+  init_store_engine();
   init_fold();
   PREFERENCE_FIELD_RE = /^[a-z][a-z0-9_]{0,63}$/;
   COUNTER_OF = {
@@ -12329,7 +12314,7 @@ function boundaryOf(view, partition, stream) {
 var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", active = null;
 var init_read_view = __esm(() => {
   init_constants();
-  init_hlc2();
+  init_store_engine();
 });
 
 // src/core/store/read/viewed-read.ts
@@ -12446,10 +12431,10 @@ function quarantineStamp(root) {
 var SHARD_QUARANTINE_DIR2 = "shard-quarantine", DAY_MS2, PENDING_BLOB_QUARANTINE_AGE_MS, PENDING_BLOB_QUARANTINE_AGE_TEXT, loaded2, HASH_CHUNK_BYTES2, QUARANTINE_HASH_CAP_BYTES2;
 var init_shard_quarantine = __esm(() => {
   init_constants();
-  init_hlc2();
+  init_store_engine();
   init_safe_fs2();
   init_store_paths();
-  init_fs_stamp2();
+  init_fs();
   DAY_MS2 = 24 * 60 * 60 * 1000;
   PENDING_BLOB_QUARANTINE_AGE_MS = 7 * DAY_MS2;
   PENDING_BLOB_QUARANTINE_AGE_TEXT = `${PENDING_BLOB_QUARANTINE_AGE_MS / DAY_MS2} days`;
@@ -12659,7 +12644,7 @@ function readStoreEntities(configPath, options = {}) {
 }
 var cache, tailsByRoot, EVENTS, RULE_SUBJECT_RECORD_KINDS, ENTITY_KINDS, viewedCache;
 var init_store_entities = __esm(() => {
-  init_fs_identity2();
+  init_fs();
   init_constants();
   init_private_page();
   init_fold_pinned();
@@ -13579,7 +13564,7 @@ var init_lane_fold_cache = __esm(() => {
   init_platform_dirs2();
   init_caller_reach();
   init_constants();
-  init_hlc2();
+  init_store_engine();
   init_lane_records();
   init_stream_read();
   init_repair_records();

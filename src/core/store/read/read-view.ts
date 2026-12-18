@@ -27,7 +27,7 @@ import {
   type StorePartition,
 } from "../constants.ts";
 import type { StoreRecord } from "../envelope.ts";
-import { parseHlc } from "../hlc.ts";
+import { parseHlc } from "../../store-engine/index.ts";
 import type { ShardPosition } from "./shards-from.ts";
 
 /** The log event type of an application of a rule (`brain/types.ts`). */

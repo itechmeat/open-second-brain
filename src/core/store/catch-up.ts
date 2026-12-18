@@ -11,7 +11,7 @@ import type { StorePartition, StoreStream } from "./constants.ts";
 import { compareRecords, isBlobRef, type StoreRecord } from "./envelope.ts";
 import { prepareRecords } from "./fold.ts";
 import { observeClock } from "./clock-store.ts";
-import { parseHlc } from "./hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { shardReadGap, readShard } from "./reader.ts";
 import { readStreamRecords, type ShardTails } from "./read/stream-read.ts";
 import { trackSeenShards } from "./seen-shards.ts";

@@ -25,7 +25,7 @@
 
 import { join } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { compareCodeUnits } from "./compare.ts";
 import { gcHintTick } from "./gc-hint.ts";
 import { appendRecord, type AppendResult } from "./appender.ts";
@@ -49,7 +49,7 @@ import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { foldPinned, pinnedFingerprint } from "./fold-pinned.ts";
 import { foldPreferences, preferencesFingerprint } from "./fold-preferences.ts";
 import { foldSettings, settingsFingerprint } from "./fold-settings.ts";
-import { parseHlc } from "./hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import {
   replacedShards,
   scanShard,

@@ -48,7 +48,7 @@ import { CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND } from "../store/repair-recor
 import { LOG_EVENT_KIND, SIGNAL_KIND, type StoreStream } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { SIGNAL_REMOVED_KIND } from "../store/fold-signals.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { LEGACY_DEVICE_FIELD, migratedMark } from "../store-migration/migration-records.ts";
 import {

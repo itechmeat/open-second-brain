@@ -38,7 +38,7 @@ import { storeWrite } from "../store/store-write.ts";
 import { regenerateActiveQuiet } from "./active.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
-import { computeContentHash } from "./content-hash.ts";
+import { computeContentHash } from "../integrity/index.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
 import { guardEntityMerge, type GuardEntityLike } from "./truth/merge-guard.ts";
 import { resolveAppendShardId } from "./ledger-shards.ts";

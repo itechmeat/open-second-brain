@@ -20,7 +20,6 @@
 {"rule":"D1","file":"src/core/search/reinforce.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/search/search.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/search/serialize.ts","target":"src/core/integrity/stamp.ts"}
-{"rule":"D1","file":"src/core/search/store.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"D1","file":"src/core/search/store/embedding-abi.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"D1","file":"src/core/search/types.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"D1","file":"src/core/search/types.ts","target":"src/core/integrity/stamp.ts"}
@@ -31,5 +30,3 @@
 {"rule":"L1","file":"src/core/search/rerank/index.ts","count":2}
 {"rule":"L1","file":"src/core/search/rerank/provider.ts","count":1}
 {"rule":"L1","file":"src/core/search/store/vectors.ts","count":1}
-{"rule":"R4","file":"src/core/search/brain-store/shard-scan.ts","target":"src/core/fs-stamp.ts"}
-{"rule":"R4","file":"src/core/search/store.ts","target":"src/core/fs-stamp.ts"}

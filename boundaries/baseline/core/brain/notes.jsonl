@@ -1,8 +1,6 @@
 {"rule":"D1","file":"src/core/brain/notes/create-note.ts","target":"src/core/integrity/stamp.ts"}
 {"rule":"D1","file":"src/core/brain/notes/revert.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"D1","file":"src/core/brain/notes/write-record.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"R4","file":"src/core/brain/notes/folder-lifecycle.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/brain/notes/lifecycle.ts","target":"src/core/fs-identity.ts"}
 {"rule":"R4","file":"src/core/brain/notes/note-title-resolver.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/core/brain/notes/revert.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/notes/write-record.ts","target":"src/core/brain/time.ts"}

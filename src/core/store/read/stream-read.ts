@@ -31,8 +31,8 @@ import { createHash, type Hash } from "node:crypto";
 import { type BigIntStats, closeSync, lstatSync, readSync } from "node:fs";
 import { join } from "node:path";
 
-import { sameDevIno } from "../../fs-identity.ts";
-import { statSettled } from "../../fs-stamp.ts";
+import { sameDevIno } from "../../fs/index.ts";
+import { statSettled } from "../../fs/index.ts";
 
 import {
   compareHlc,

@@ -21,7 +21,6 @@
 {"rule":"R4","file":"src/cli/brain/verbs/hallways.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/import-session.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/label.ts","target":"src/core/brain/note-path.ts"}
-{"rule":"R4","file":"src/cli/brain/verbs/lessons.ts","target":"src/core/brain/content-hash.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/lessons.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/reject.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/cli/brain/verbs/rollback.ts","target":"src/core/brain/time.ts"}

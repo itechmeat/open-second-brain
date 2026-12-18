@@ -44,7 +44,7 @@ import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import type { StorePartition } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { compareCodeUnits } from "../store/compare.ts";
-import { compareHlc, parseHlc } from "../store/hlc.ts";
+import { compareHlc, parseHlc } from "../store-engine/index.ts";
 import { readShard, type Compaction } from "../store/reader.ts";
 import { listShards } from "../store/shard-list.ts";
 import { partitionDir } from "../store/store-paths.ts";

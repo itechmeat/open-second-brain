@@ -39,7 +39,7 @@
 
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import type { StoreRecord } from "../store/envelope.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { otherDeviceMigrationMarks, type OtherDeviceMark } from "./auto-probe.ts";
 import { migrationCutWait } from "./later.ts";

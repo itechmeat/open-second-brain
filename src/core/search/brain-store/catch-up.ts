@@ -32,7 +32,7 @@ import { Database } from "bun:sqlite";
 import { readDeviceId } from "../../config.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
 import { observeClock } from "../../store/clock-store.ts";
-import { compareHlc, parseHlc } from "../../store/hlc.ts";
+import { compareHlc, parseHlc } from "../../store-engine/index.ts";
 import { readBlobBody, scanShard, type ShardScan } from "../../store/reader.ts";
 import { isReadableDeviceDir, isShardFileName } from "../../store/shard-list.ts";
 import { quarantineStamp } from "../../store/shard-quarantine.ts";

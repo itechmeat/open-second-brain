@@ -21,7 +21,7 @@ import { Database } from "bun:sqlite";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-import { RACY_WINDOW_MS } from "../fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../fs/index.ts";
 import { registerWriterDb, unregisterWriterDb } from "./store-exit.ts";
 
 import { loadIntegrityConfigSafe } from "../brain/policy.ts";
@@ -30,7 +30,7 @@ import {
   compareStamps,
   STAMP_VERDICT,
   type StampMismatch,
-} from "../integrity/stamp.ts";
+} from "../integrity/index.ts";
 
 import { SearchError } from "./types.ts";
 import type { ResolvedSearchConfig } from "./types.ts";

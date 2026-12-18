@@ -33,7 +33,7 @@
 import { readFileSync, statSync } from "node:fs";
 
 import { discoverConfigAt } from "../../paths/index.ts";
-import { stampKey } from "../../fs-stamp.ts";
+import { stampKey } from "../../fs/index.ts";
 import { foldSettings } from "../../store/fold-settings.ts";
 
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";
