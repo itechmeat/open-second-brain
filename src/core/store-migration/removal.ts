@@ -78,7 +78,8 @@ import { claims } from "./legacy-claims.ts";
 import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
 import { readMigrationBackup } from "./backup.ts";
-import { sameVaultPath, writeRemovalMarker } from "./removal-marker.ts";
+import { sameVaultPath } from "../brain/gates/legacy-archive.ts";
+import { writeRemovalMarker } from "./removal-marker.ts";
 import {
   isDeviceSwitched,
   legacyDevices,

@@ -11,12 +11,23 @@ import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
 import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
 import { StoreMigrationHostMissingError } from "../../../src/core/store-migration/migration-host.ts";
 import { DetachedLauncherMissingError } from "../../../src/core/store-migration/detached-launcher.ts";
+import { storeMigrationHost } from "../../../src/cli/store-migration-host.ts";
 
 describe("the store migration host record", () => {
   test("runMigration refuses before opening a store when the host record is missing", () => {
     expect(() =>
       runMigration("/nonexistent/vault", { settleMs: 0, configPath: defaultConfigPath() }),
     ).toThrow(StoreMigrationHostMissingError);
+  });
+
+  test("runMigration refuses before any write when the host record has no owner protection", () => {
+    expect(() =>
+      runMigration("/nonexistent/vault", {
+        settleMs: 0,
+        configPath: defaultConfigPath(),
+        host: { ...storeMigrationHost(), protectToOwner: undefined as never },
+      }),
+    ).toThrow(/owner protection is required/);
   });
 
   test("migrateStore refuses before opening a store when the host record is missing", () => {

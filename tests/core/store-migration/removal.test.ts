@@ -48,10 +48,7 @@ import {
   removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import {
-  readRemovalMarker,
-  sameVaultPath,
-} from "../../../src/core/store-migration/removal-marker.ts";
+import { readRemovalMarker, sameVaultPath } from "../../../src/core/brain/gates/legacy-archive.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";

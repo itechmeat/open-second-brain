@@ -127,7 +127,7 @@ import {
 import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
 import { readRemovalInProgress } from "./removal.ts";
-import { readRemovalMarker, sameVaultPath } from "./removal-marker.ts";
+import { readRemovalMarker, sameVaultPath } from "../brain/gates/legacy-archive.ts";
 import {
   GATED_IMPORT_WAIT_MS,
   importLateLegacyWrites,

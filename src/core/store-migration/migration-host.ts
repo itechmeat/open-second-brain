@@ -7,6 +7,7 @@
  * it is absent.
  */
 
+import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { SelfHealUpgradeOutcome } from "./upgrade-state.ts";
 
@@ -16,6 +17,8 @@ export type MigrationViewWriterClaim =
   | { readonly claimed: false; readonly writer: string | null };
 
 export interface StoreMigrationHost {
+  /** Restrict copied secrets and state to the current user. */
+  protectToOwner: OwnerProtection;
   /** Create the configured brain store unless it exists (`ensureBrainStore`). */
   createStore(options: { readonly configPath?: string }): void;
   /** Run the automatic managed-file upgrade worker for one vault. */

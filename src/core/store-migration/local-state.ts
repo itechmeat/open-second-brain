@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
+import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
 import { MIGRATION_LOCAL_DIR as LOCAL_DIR } from "../state/layout.ts";
@@ -54,7 +55,9 @@ export function moveDeviceLocalState(
   vault: string,
   catalogue: ReadonlyArray<CatalogueEntry>,
   migrationDir: string,
+  protectToOwner: OwnerProtection,
 ): string[] {
+  requireOwnerProtection(protectToOwner);
   const copied: string[] = [];
   const root = join(migrationDir, LOCAL_DIR);
   let rootReady = false;
@@ -72,9 +75,9 @@ export function moveDeviceLocalState(
         const target = join(root, ...rel.split("/"));
         // Secrets and signing keys among them: owner-only whatever mode
         // the source had (`owner-only-copy.ts`).
-        if (!rootReady) ensureOwnerOnlyRoot(root);
+        if (!rootReady) ensureOwnerOnlyRoot(root, protectToOwner);
         rootReady = true;
-        copyOwnerOnly(file, target, root);
+        copyOwnerOnly(file, target, root, protectToOwner);
         if (sha256(target) !== sha256(file)) {
           throw new LocalStateMoveError(`the device-local copy of ${rel} does not match it`);
         }

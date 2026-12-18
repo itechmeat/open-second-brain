@@ -34,6 +34,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 
+import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";
@@ -186,14 +187,18 @@ function backupFiles(catalogue: ReadonlyArray<CatalogueEntry>): string[] {
   return [...out].toSorted();
 }
 
-function verifyRestore(root: string, rows: ReadonlyArray<BackupManifestRow>): void {
+function verifyRestore(
+  root: string,
+  rows: ReadonlyArray<BackupManifestRow>,
+  protectToOwner: OwnerProtection,
+): void {
   const scratch = join(root, VERIFY_DIR);
   rmSync(scratch, { recursive: true, force: true });
   try {
     for (const row of rows) {
       const parts = row.path.split("/");
       const restored = join(scratch, ...parts);
-      copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root);
+      copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, protectToOwner);
       // Against the manifest only: the copy was checked against the source
       // when it was taken, and a synced source may have changed since.
       if (sha256File(restored) !== row.sha256) {
@@ -224,7 +229,9 @@ export function takeMigrationSnapshot(
   vault: string,
   configPath: string,
   migrationDir: string,
+  protectToOwner: OwnerProtection,
 ): string | null {
+  requireOwnerProtection(protectToOwner);
   if (filesBelow(join(vault, BRAIN_ROOT_REL)).length === 0) return null;
   let failure: unknown = null;
   // The Brain log and other machines' synced files stay writable under the
@@ -241,8 +248,8 @@ export function takeMigrationSnapshot(
       );
       const root = join(migrationDir, BACKUP_DIR);
       const copy = join(root, SNAPSHOT_DIR, basename(taken.path));
-      ensureOwnerOnlyRoot(root);
-      copyOwnerOnly(taken.path, copy, root);
+      ensureOwnerOnlyRoot(root, protectToOwner);
+      copyOwnerOnly(taken.path, copy, root, protectToOwner);
       if (sha256File(copy) !== sha256File(taken.path)) {
         throw new MigrationBackupError(`the copy of snapshot ${taken.runId} does not match it`);
       }
@@ -260,11 +267,17 @@ export function takeMigrationSnapshot(
  * machine's synced file changing under the copy) is retried a few times,
  * as the snapshot is. The manifest row describes the bytes actually kept.
  */
-function copyVerified(file: string, target: string, root: string, path: string): BackupManifestRow {
+function copyVerified(
+  file: string,
+  target: string,
+  root: string,
+  path: string,
+  protectToOwner: OwnerProtection,
+): BackupManifestRow {
   for (let attempt = 0; attempt < SNAPSHOT_ATTEMPTS; attempt++) {
     pauseBeforeRetry(attempt);
     const before = sha256File(file);
-    copyOwnerOnly(file, target, root);
+    copyOwnerOnly(file, target, root, protectToOwner);
     const copied = sha256File(target);
     if (copied === before) return { path, sha256: copied, bytes: lstatSync(target).size };
   }
@@ -287,17 +300,21 @@ export function takeMigrationBackups(
   catalogue: ReadonlyArray<CatalogueEntry>,
   migrationDir: string,
   snapshot: string | null,
+  protectToOwner: OwnerProtection,
   hooks: MigrationBackupHooks = {},
 ): MigrationBackup {
+  requireOwnerProtection(protectToOwner);
   const root = join(migrationDir, BACKUP_DIR);
   try {
     // Secrets and signing keys: owner-only whatever mode the source had.
-    ensureOwnerOnlyRoot(root);
+    ensureOwnerOnlyRoot(root, protectToOwner);
     mkdirSync(join(root, FILES_DIR), { recursive: true, mode: 0o700 });
     const rows: BackupManifestRow[] = [];
     for (const file of backupFiles(catalogue)) {
       const path = rel(vault, file);
-      rows.push(copyVerified(file, join(root, FILES_DIR, ...path.split("/")), root, path));
+      rows.push(
+        copyVerified(file, join(root, FILES_DIR, ...path.split("/")), root, path, protectToOwner),
+      );
     }
     const of = backupVaultOf(vault);
     writeFileSync(
@@ -305,7 +322,7 @@ export function takeMigrationBackups(
       `${JSON.stringify({ snapshot, files: rows, vault: of }, null, 2)}\n`,
     );
     hooks.afterManifest?.();
-    verifyRestore(root, rows);
+    verifyRestore(root, rows, protectToOwner);
     dropEarlierSnapshotCopies(root, snapshot);
     return { dir: root, snapshot, files: rows, vault: of };
   } catch (error) {

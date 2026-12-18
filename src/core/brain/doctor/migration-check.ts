@@ -45,7 +45,7 @@ import {
   legacyTreeRemovedRecords,
   standingDoneRecords,
 } from "../../store-migration/migration-records.ts";
-import { readRemovalMarker } from "../../store-migration/removal-marker.ts";
+import { readRemovalMarker } from "../gates/legacy-archive.ts";
 import { cohortStatusHere, migrationStoreHere } from "../../store-migration/cohort-here.ts";
 import type { CohortStatus } from "../../store-migration/cohort-status.ts";
 import { legacyDeviceEvidence } from "../../store-migration/device-evidence.ts";

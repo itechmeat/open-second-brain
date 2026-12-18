@@ -182,6 +182,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
   ["syncExposure.secretsSyncExposure", (v) => syncExposure.secretsSyncExposure(v, ABSENT)],
   ["ownerCopy.ensureOwnerOnlyRoot", (v) => ownerCopy.ensureOwnerOnlyRoot(join(v, "copy"), ABSENT)],
   [
+    "ownerCopy.copyOwnerOnly",
+    (v) =>
+      ownerCopy.copyOwnerOnly(join(v, "source"), join(v, "copy", "file"), join(v, "copy"), ABSENT),
+  ],
+  [
     "signing.generateAttestationKeypair",
     (v) => signing.generateAttestationKeypair(v, { protectToOwner: ABSENT }),
   ],

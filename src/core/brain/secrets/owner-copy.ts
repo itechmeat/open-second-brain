@@ -42,7 +42,13 @@ function foldersFrom(root: string, dir: string): string[] {
 }
 
 /** Copy `source` to `target` (inside `root`), owner-only on every platform. */
-export function copyOwnerOnly(source: string, target: string, root: string): void {
+export function copyOwnerOnly(
+  source: string,
+  target: string,
+  root: string,
+  protectToOwner: OwnerProtection,
+): void {
+  requireOwnerProtection(protectToOwner);
   mkdirSync(dirname(target), { recursive: true, mode: DIR_MODE });
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname(target))) chmodSync(folder, DIR_MODE);

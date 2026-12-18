@@ -128,8 +128,9 @@ import {
   releaseGateAfter,
   releaseStoppedRunGate,
 } from "./quiesce.ts";
-import { sameVaultPath } from "./removal-marker.ts";
+import { sameVaultPath } from "../brain/gates/legacy-archive.ts";
 import { MigrationScratch } from "./spill-map.ts";
+import { requireOwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
 
@@ -736,6 +737,7 @@ function sameRunState(a: MigrationState | null, b: MigrationState | null): boole
 /** Run (or resume) the migration of `vault` on this machine. */
 export function runMigration(vault: string, options: MigrationOptions): MigrationResult {
   const host = requireMigrationHost(options.host);
+  requireOwnerProtection(host.protectToOwner);
   let store = openMigrationStore(vault, options.configPath);
   let checked: BeforeGate;
   try {
@@ -849,13 +851,19 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     options.hooks?.atStep?.(MIGRATION_STEP.gateClosed);
     const catalogue = migrationCatalogue(vault);
     if (!state.backed_up) {
-      const snapshot = backupStep(() => takeMigrationSnapshot(vault, options.configPath, dir));
-      backup = backupStep(() => takeMigrationBackups(vault, catalogue, dir, snapshot));
+      const snapshot = backupStep(() =>
+        takeMigrationSnapshot(vault, options.configPath, dir, host.protectToOwner),
+      );
+      backup = backupStep(() =>
+        takeMigrationBackups(vault, catalogue, dir, snapshot, host.protectToOwner),
+      );
       save({ backed_up: true });
     }
     options.hooks?.atStep?.(MIGRATION_STEP.backedUp);
     progress("backed up, importing the legacy tree");
-    const local = backupStep(() => moveDeviceLocalState(vault, catalogue, dir));
+    const local = backupStep(() =>
+      moveDeviceLocalState(vault, catalogue, dir, host.protectToOwner),
+    );
     // Accepted skills are files agents read: they move to the vault's own
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));

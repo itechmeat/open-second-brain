@@ -8,11 +8,13 @@ import { ensureBrainStore } from "../core/brain/init-store.ts";
 import { claimDreamOwner } from "../core/brain/dream-owner/owner.ts";
 import { claimViewWriter, readViewWriter } from "../core/view/writer.ts";
 import { runSelfHealUpgrade } from "../core/maintenance/self-heal-upgrade.ts";
+import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import type { StoreMigrationHost } from "../core/store-migration/migration-host.ts";
 
 /** The record every host and entry route hands the migration. */
 export function storeMigrationHost(): StoreMigrationHost {
   return {
+    protectToOwner: restrictToOwner,
     createStore: (options) => {
       ensureBrainStore(options);
     },

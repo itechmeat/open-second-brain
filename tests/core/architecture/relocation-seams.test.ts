@@ -85,7 +85,7 @@ const valueEdge = (from: string, to: string): SeamEdge => ({
  * edges of `buildGraph` and the `require()` literal. An
  * edge that is added or comes back fails its case; a cut that removes an
  * edge takes it out of its list here, and the list of a finished case is
- * `[]`.
+ * `[]`. Cases 4 and 5 are empty after the migration cuts.
  */
 const KNOWN = {
   /** Case 1: five from the board. */
@@ -122,35 +122,12 @@ const KNOWN = {
     },
     valueEdge("src/core/view/pulse-page.ts", "src/core/pulse/watch-state.ts"),
   ],
-  /** Case 4: the two migration tails to a file planned for the domain row. */
-  migration: [
-    {
-      from: "src/core/store-migration/legacy-kept.ts",
-      to: "src/core/brain/gates/legacy-archive.ts",
-      kinds: ["value"],
-      forms: ["re-export"],
-      module: "core/rules",
-      layer: "domain",
-    },
-    {
-      from: "src/core/store-migration/removal-marker.ts",
-      to: "src/core/brain/gates/legacy-archive.ts",
-      kinds: ["value"],
-      forms: ["import-from", "re-export"],
-      module: "core/rules",
-      layer: "domain",
-    },
-  ],
-  /** Case 5: the owner-only copy to a file planned for the host row. */
-  ownerCopy: [
-    {
-      from: "src/core/store-migration/owner-only-copy.ts",
-      to: "src/core/runtime/owner-acl.ts",
-      kinds: ["value"],
-      forms: ["import-from"],
-      module: "core/machine",
-    },
-  ],
+  /** Case 4: no migration tail to a domain file remains. */
+  migration: [] as Array<
+    SeamEdge & { readonly module: string | null; readonly layer: string | null }
+  >,
+  /** Case 5: no owner-only copy edge to a host row file remains. */
+  ownerCopy: [] as Array<SeamEdge & { readonly module: string | null }>,
   /** Case 6: the three migration files that import the device configuration. */
   deviceConfig: [
     valueEdge("src/core/store-migration/migrate.ts", DEVICE_CONFIG),
@@ -255,7 +232,7 @@ describe("the relocation seams on the source tree", () => {
     expect(REAL.edges.filter(isViewSeam)).toEqual(KNOWN.view);
   });
 
-  test("case 4: the two migration files import only kernel or storage files, and each other (two pinned on the base)", () => {
+  test("case 4: the two migration files import only kernel or storage files, and each other", () => {
     const bad = REAL.edges
       .filter((edge) => edge.from === REMOVAL_MARKER || edge.from === LEGACY_KEPT)
       .filter((edge) => edge.to !== REMOVAL_MARKER && edge.to !== LEGACY_KEPT)
@@ -275,7 +252,7 @@ describe("the relocation seams on the source tree", () => {
     expect(bad).toEqual(KNOWN.migration);
   });
 
-  test("case 5: the owner-only copy imports no host row file (one pinned on the base)", () => {
+  test("case 5: the owner-only copy imports no host row file", () => {
     const bad = REAL.edges
       .filter((edge) => edge.from === OWNER_ONLY_COPY)
       .filter((edge) => {

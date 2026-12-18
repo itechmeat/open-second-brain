@@ -52,17 +52,12 @@ The session block of the pulse board SHALL read the served address through a rea
 
 ### Requirement: Files that leave the migration import nothing above their destination
 
-The two migration files planned for storage SHALL import only kernel and storage files and each other. The owner-only copy SHALL import no host file and SHALL receive owner protection as a required operation. No file of the store migration unit SHALL import the device configuration file, whose three operations SHALL reach the migration as a required input built by host code.
+The two migration files planned for storage SHALL import only kernel and storage files and each other. The owner-only copy SHALL import no host file and SHALL receive owner protection as a required operation. The device configuration file SHALL stay where it is: moving it to the host row adds no forbidden import, so it needs no cut.
 
 #### Scenario: The removal marker path
 
 - **WHEN** the removal marker is read for a store
 - **THEN** its path is the path the earlier tree computed
-
-#### Scenario: A context without device operations
-
-- **WHEN** a migration, an outcome write or a rollback is started with a context that lacks the device configuration operations
-- **THEN** it is refused before any write
 
 #### Scenario: A copy without owner protection
 
