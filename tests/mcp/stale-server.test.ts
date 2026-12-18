@@ -14,6 +14,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as nodeFs from "node:fs";
 import {
   existsSync,
   mkdirSync,
@@ -22,6 +23,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -162,6 +164,262 @@ function project(name: string): string {
   mkdirSync(dir, { recursive: true });
   return dir;
 }
+
+/** A checkout code root with its manifest and its shipped-path list at `name`. */
+function checkoutRoot(name: string, list?: string, version = "2.3.1"): string {
+  const dir = join(tmp, name);
+  mkdirSync(dir, { recursive: true });
+  writePackage(dir, version);
+  if (list !== undefined) writeFileSync(join(dir, "package-files.txt"), list);
+  return dir;
+}
+
+/** A complete shipped-path list: both size-ceiling lines and the given entries. */
+function manifestList(...entries: string[]): string {
+  return [
+    "# Open Second Brain packed file manifest",
+    "# Maximum packed size: 100 bytes",
+    "# Maximum unpacked size: 200 bytes",
+    ...entries,
+    "",
+  ].join("\n");
+}
+
+const PACKED_LIST = manifestList(
+  "? src/core/optional.ts",
+  "? native/optional.bin",
+  "README.md",
+  "src/core/a.ts",
+  "hooks/h.ts",
+  "src/core/b.ts",
+);
+
+/**
+ * The shipped paths of a checkout: the set under `src/` and `hooks/` is
+ * remembered at the start from `package-files.txt`, ignoring lines that
+ * start with `#` or `?`; a remembered path missing from a later list
+ * refuses the next write for good, while added paths, size lines, order
+ * and paths outside `src/` and `hooks/` change nothing. A list that cannot
+ * be read counts as unchanged.
+ */
+describe("the shipped-path list of a checkout", () => {
+  test("remembers the paths of src/ and hooks/ at the start; added paths, size lines, order and paths elsewhere change nothing", () => {
+    const root = checkoutRoot("checkout-same", PACKED_LIST);
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    expect(guard.reason()).toBeNull();
+    writeFileSync(
+      join(root, "package-files.txt"),
+      manifestList(
+        "src/core/new.ts",
+        "src/core/b.ts",
+        "src/core/a.ts",
+        "hooks/h.ts",
+        "hooks/new.ts",
+      ).replace("# Maximum packed size: 100 bytes", "# Maximum packed size: 9000 bytes"),
+    );
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reason()).toBeNull();
+  });
+
+  test("a remembered path gone refuses at the next look, at most once a minute, with the restart message", () => {
+    const root = checkoutRoot("checkout-gone", PACKED_LIST);
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    expect(guard.reason()).toBeNull();
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
+    clock += STALE_SERVER_CHECK_MS - 1;
+    expect(guard.reason()).toBeNull();
+    clock += 1;
+    const reason = guard.reason();
+    expect(reason).toContain("source files of the checkout were removed or moved");
+    expect(reason).toContain("2.3.1 is installed");
+    expect(reason).toContain("still runs 2.3.1");
+    let message = "";
+    try {
+      guard.assertMayWrite("brain_note");
+    } catch (err) {
+      expect(err).toBeInstanceOf(MCPError);
+      message = (err as Error).message;
+    }
+    expect(message).toContain(`refused (${STALE_SERVER_REFUSAL})`);
+    expect(message).toContain("restart the agent session");
+    // The refusal is latched: restoring the list does not let the server write again.
+    writeFileSync(join(root, "package-files.txt"), PACKED_LIST);
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reason()).toContain("source files of the checkout were removed or moved");
+  });
+
+  test("a list that is missing or above 1 MiB counts as unchanged", () => {
+    for (const kind of ["missing", "large"] as const) {
+      const root = checkoutRoot(`checkout-${kind}`, manifestList("src/core/a.ts"));
+      let clock = 1_000_000;
+      const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+      const file = join(root, "package-files.txt");
+      if (kind === "missing") rmSync(file);
+      else writeFileSync(file, manifestList("src/core/b.ts") + `#${"x".repeat(1024 * 1024)}\n`);
+      clock += STALE_SERVER_CHECK_MS;
+      expect(guard.reason()).toBeNull();
+    }
+  });
+
+  test("a list missing either size-ceiling line counts as unchanged and leaves later looks working", () => {
+    for (const kind of ["no-packed", "no-unpacked"] as const) {
+      const root = checkoutRoot(`checkout-${kind}`, manifestList("src/core/a.ts"));
+      let clock = 1_000_000;
+      const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+      const file = join(root, "package-files.txt");
+      const incomplete =
+        kind === "no-packed"
+          ? "# Maximum unpacked size: 200 bytes\nsrc/core/b.ts\n"
+          : "# Maximum packed size: 100 bytes\nsrc/core/b.ts\n";
+      writeFileSync(file, incomplete);
+      clock += STALE_SERVER_CHECK_MS;
+      expect(guard.reason()).toBeNull();
+      writeFileSync(file, manifestList("src/core/b.ts"));
+      clock += STALE_SERVER_CHECK_MS;
+      expect(guard.reason()).toContain("source files of the checkout were removed or moved");
+    }
+  });
+
+  test("a list missing a size-ceiling line at the start remembers no set", () => {
+    const root = checkoutRoot("checkout-start-incomplete", "src/core/a.ts\n");
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/b.ts"));
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reason()).toBeNull();
+  });
+
+  test.skipIf(process.platform === "win32")("a linked list counts as unchanged", () => {
+    const root = checkoutRoot("checkout-link", manifestList("src/core/a.ts"));
+    const other = join(tmp, "other-list.txt");
+    writeFileSync(other, manifestList("src/core/b.ts"));
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    rmSync(join(root, "package-files.txt"));
+    symlinkSync(other, join(root, "package-files.txt"));
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reason()).toBeNull();
+  });
+
+  test("no set remembered at the start is unchanged later", () => {
+    const root = checkoutRoot("checkout-no-list");
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reason()).toBeNull();
+  });
+
+  test("a plugin cache is still judged by its install record", () => {
+    const cache = makeInstalledCache(join(tmp, "machine"));
+    const own = cache.install("2.3.1");
+    const list = join(own, "package-files.txt");
+    writeFileSync(list, "src/core/a.ts\n");
+    cache.record([userEntry(own)]);
+    const g = rooted(own, "2.3.1");
+    expect(g.guard.reason()).toBeNull();
+    writeFileSync(list, "src/core/b.ts\n");
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toBeNull();
+    cache.record([userEntry(cache.install("2.3.2"))]);
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toContain("2.3.2 is installed");
+  });
+
+  test("an installed package of a registry and a runner cache read no list: their verdict is the one of the base", () => {
+    for (const kind of ["registry", "runner-cache"] as const) {
+      const root = checkoutRoot(
+        kind === "registry"
+          ? join("node_modules", "open-second-brain")
+          : join("_npx", "open-second-brain"),
+        "src/core/a.ts\n",
+      );
+      let clock = 1_000_000;
+      const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+      const looks = spyOn(nodeFs, "lstatSync");
+      try {
+        expect(guard.reason()).toBeNull();
+        writeFileSync(join(root, "package-files.txt"), "src/core/b.ts\n");
+        clock += STALE_SERVER_CHECK_MS;
+        expect(guard.reason()).toBeNull();
+        expect(looks.mock.calls.map((call) => String(call[0]))).not.toContain(
+          join(root, "package-files.txt"),
+        );
+      } finally {
+        looks.mockRestore();
+      }
+    }
+  });
+
+  test("a read tool never reads the shipped-path list", async () => {
+    const root = checkoutRoot("checkout-read", manifestList("src/core/a.ts"));
+    const list = join(root, "package-files.txt");
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    const vault = join(tmp, "read-vault");
+    mkdirSync(vault, { recursive: true });
+    const server = new MCPServer({ vault }, { staleGuard: guard });
+    writeFileSync(list, manifestList("src/core/b.ts"));
+    const looks = spyOn(nodeFs, "lstatSync");
+    try {
+      await server.callTool("brain_status", {});
+      expect(looks.mock.calls.map((call) => String(call[0]))).not.toContain(list);
+      // The control: the look before a write reads the list through the same spy.
+      expect(guard.reason()).toContain("source files of the checkout were removed or moved");
+      expect(looks.mock.calls.map((call) => String(call[0]))).toContain(list);
+    } finally {
+      looks.mockRestore();
+    }
+  });
+
+  test("a read look does not delay the source look of the next write", () => {
+    const root = checkoutRoot("checkout-read-then-write", manifestList("src/core/a.ts"));
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reasonForRead()).toBeNull();
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/b.ts"));
+    clock += 1_000;
+    expect(guard.reason()).toContain("source files of the checkout were removed or moved");
+  });
+
+  test("a write call whose remembered source path is gone starts no dream pass before its refusal", async () => {
+    // A machine whose dream pass is due today: the day check of the first
+    // call starts a detached worker that writes the brain.
+    const f = makeTriggerFixture();
+    const spawns: Array<ReadonlyArray<string>> = [];
+    const spy = spyOn(o2bCommand, "spawnSelfDetached").mockImplementation(((
+      argv: ReadonlyArray<string>,
+    ) => {
+      spawns.push([...argv]);
+      return { pid: 0 };
+    }) as typeof o2bCommand.spawnSelfDetached);
+    try {
+      const root = checkoutRoot("checkout-dream", manifestList("src/core/a.ts"));
+      const guard = new StaleServerGuard({ root, running: "2.3.1" });
+      const vault = join(tmp, "dream-vault");
+      mkdirSync(vault, { recursive: true });
+      const server = new MCPServer({ vault, configPath: f.configPath }, { staleGuard: guard });
+      writeFileSync(join(root, "package-files.txt"), manifestList("src/core/b.ts"));
+      let refused: unknown = null;
+      try {
+        await server.callTool("brain_note", { text: "A note" });
+      } catch (err) {
+        refused = err;
+      }
+      expect(refused).toBeInstanceOf(MCPError);
+      expect((refused as MCPError).message).toContain(
+        "source files of the checkout were removed or moved",
+      );
+      expect(spawns).toEqual([]);
+    } finally {
+      spy.mockRestore();
+      f.cleanup();
+    }
+  });
+});
 
 describe("the verdict for the server's code root and working folder", () => {
   let cache: PluginCache;
@@ -609,6 +867,33 @@ describe("the way out of a refusal, and the mark", () => {
       expect(existsSync(markFile())).toBe(false);
       refusalOf(guard);
       expect(existsSync(markFile())).toBe(true);
+    });
+
+    test("a checkout whose remembered source path is gone refuses and keeps its mark", () => {
+      const root = join(tmp, "checkout-mark");
+      mkdirSync(root, { recursive: true });
+      writePackage(root, "2.3.1");
+      const list = join(root, "package-files.txt");
+      writeFileSync(list, manifestList("src/core/a.ts"));
+      let clock = Date.parse("2026-12-01T10:00:00.000Z");
+      const guard = new StaleServerGuard({
+        root,
+        running: "2.3.1",
+        workspaceDir: project("alpha"),
+        keepsMark: true,
+        now: () => clock,
+      });
+      expect(guard.reason()).toBeNull();
+      writeFileSync(list, manifestList("src/core/b.ts"));
+      clock += STALE_SERVER_CHECK_MS;
+      const message = refusalOf(guard);
+      expect(message).toContain("source files of the checkout were removed or moved");
+      expect(existsSync(markFile())).toBe(true);
+      expect(JSON.parse(readFileSync(markFile(), "utf8"))).toMatchObject({
+        pid: process.pid,
+        running: "2.3.1",
+        installed: "2.3.1",
+      });
     });
 
     // Review of group 5, finding 16: the mark and the way to the board belong

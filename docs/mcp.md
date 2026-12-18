@@ -1328,6 +1328,20 @@ brain_note: refused (server_outdated). Open Second Brain 2.3.2 is installed, but
   runs from a checkout or a registry package is judged by its
   `package.json`. The OpenClaw bundle runs inside its own process and is
   not judged.
+- **A checkout whose shipped source files moved.** At its start the server
+  also remembers the paths under `src/` and `hooks/` listed in
+  `package-files.txt` at its code root, ignoring lines that start with `#`
+  or `?`. At the look before a write it reads that list again and refuses
+  the next write when a remembered path is gone from it, with the same
+  refusal, the mark and the reason that source files of the checkout were
+  removed or moved.
+  Added paths, the size lines, the order of lines and paths outside `src/`
+  and `hooks/` do not count. A list that cannot be read, because it is
+  missing, a link, above 1 MiB, missing either size-ceiling line (a
+  truncated list) or was not remembered at the start, counts as
+  unchanged. A read tool is never refused for this reason: a read that
+  loads a moved file lazily can fail with a load error until the session
+  restarts.
 - **What cannot be read is never a refusal.** No usable record or no entry
   that applies while the server's own folder is in place, an own folder
   gone with no version folder, a root of another shape under a plugin

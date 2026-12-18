@@ -25,6 +25,16 @@
  *   legacy tree, whether the sticky switch marker names this machine's
  *   device now (`store-only.ts`).
  *
+ * For a checkout, and only for a checkout (its origin kind,
+ * `src/core/install/origin.ts`: an installed package of a registry, a
+ * plugin cache and a runner cache are judged as before), it also remembers
+ * at its start the paths under `src/` and `hooks/` listed in
+ * `package-files.txt` at its code root, and a later look refuses the next
+ * write when one of those paths is gone from the list: a relocation or a
+ * pull moved the shipped files under the running code. Added paths, size
+ * lines, order and paths outside `src/` and `hooks/` do not count; a list
+ * that cannot be read counts as unchanged, and a read never reads the list.
+ *
  * When either says so, it refuses the write and every later one, with a
  * plain message to restart the agent session. A refusal for a version ends
  * with the way the session can still reach the owner (change
@@ -51,11 +61,15 @@
  * comes a minute later.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 
-import { installedVerdict, type InstalledVerdict } from "../core/install/installed-version.ts";
-import { installOrigin } from "../core/install/origin.ts";
+import {
+  installedVerdict,
+  readSeenFile,
+  type InstalledVerdict,
+} from "../core/install/installed-version.ts";
+import { classifyOrigin, installOrigin } from "../core/install/origin.ts";
 import { openPulseStore } from "../core/pulse/handler.ts";
 import {
   ownStartInstant,
@@ -88,6 +102,54 @@ const UNKNOWN_VERDICT: ServerVerdict = Object.freeze({
   installed: null,
   folder: null,
 });
+
+/** The list of shipped paths at a code root, and the 1 MiB limit for reading it. */
+const PACKAGE_FILES_NAME = "package-files.txt";
+const PACKAGE_FILES_MAX_BYTES = 1024 * 1024;
+
+/**
+ * The two size-ceiling lines every complete `package-files.txt` declares
+ * (`scripts/pack-manifest.ts`). A list missing either was truncated before
+ * its header was complete and counts as unreadable.
+ */
+const PACKAGE_FILES_CEILING_LINES: readonly RegExp[] = Object.freeze([
+  /^# Maximum packed size: \d+ bytes$/,
+  /^# Maximum unpacked size: \d+ bytes$/,
+]);
+
+/**
+ * The shipped paths under `src/` and `hooks/` in `package-files.txt` at
+ * `root`, or `null` when the list cannot be read: missing, a link, not a
+ * regular file, above 1 MiB or lacking either size-ceiling line. Lines
+ * that start with `#` or `?` are no paths and are ignored.
+ */
+function readPackagePaths(root: string | null): ReadonlySet<string> | null {
+  if (root === null) return null;
+  const path = join(root, PACKAGE_FILES_NAME);
+  let seen;
+  try {
+    seen = lstatSync(path);
+  } catch {
+    return null;
+  }
+  if (seen.isSymbolicLink() || !seen.isFile()) return null;
+  const text = readSeenFile(path, seen, PACKAGE_FILES_MAX_BYTES);
+  if (text === null) return null;
+  const paths = new Set<string>();
+  const ceilings = new Set<RegExp>();
+  for (const raw of text.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const ceiling = PACKAGE_FILES_CEILING_LINES.find((pattern) => pattern.test(line));
+    if (ceiling !== undefined) {
+      ceilings.add(ceiling);
+      continue;
+    }
+    if (line === "" || line.startsWith("#") || line.startsWith("?")) continue;
+    if (line.startsWith("src/") || line.startsWith("hooks/")) paths.add(line);
+  }
+  if (ceilings.size !== PACKAGE_FILES_CEILING_LINES.length) return null;
+  return paths;
+}
 
 /** What a server compares: the installed version and the machine's layout. */
 export interface ServerFingerprint {
@@ -252,9 +314,15 @@ export class StaleServerGuard {
   readonly #vault: string | null;
   readonly #workspaceDir: string | null;
   readonly #home: string | undefined;
+  readonly #root: string | null;
+  /** The shipped paths of the code root remembered at the start, or `null` when unreadable. */
+  readonly #packagePathsAtStart: ReadonlySet<string> | null;
+  /** The last fingerprint seen at a look, for a refusal that names the install. */
+  #lastSeen: ServerFingerprint;
   /** The name the server's client gave in its handshake, for the mark; `null` before one. */
   #client: string | null = null;
   #lastLook = Number.NEGATIVE_INFINITY;
+  #lastSourceLook = Number.NEGATIVE_INFINITY;
   #reason: string | null = null;
   /** The installed version and folder of a refusal for a version; `null` otherwise. */
   #refusal: VersionRefusal | null = null;
@@ -268,15 +336,20 @@ export class StaleServerGuard {
     this.#workspaceDir = options.workspaceDir ?? null;
     this.#home = options.home;
     this.#running = options.running ?? OPEN_SECOND_BRAIN_VERSION;
+    const root = options.root ?? ownRoot();
+    this.#root = root;
     const install: ServerInstall = {
-      root: options.root ?? ownRoot(),
+      root,
       running: this.#running,
       workspaceDir: options.workspaceDir ?? null,
     };
     this.#read = options.read ?? (() => readServerFingerprint(configPath, vault, install));
     this.#now = options.now ?? Date.now;
     const start = this.#read();
+    this.#lastSeen = start;
     this.#legacyAtStart = !start.switched && start.legacy;
+    this.#packagePathsAtStart =
+      root !== null && classifyOrigin(root) === "checkout" ? readPackagePaths(root) : null;
   }
 
   /**
@@ -293,20 +366,55 @@ export class StaleServerGuard {
 
   /** Why this server must not write any more, or `null` while it may. */
   reason(): string | null {
+    return this.#look(true);
+  }
+
+  /** The look of a read call's dream check: it reads no shipped-path list. */
+  reasonForRead(): string | null {
+    return this.#look(false);
+  }
+
+  /** The look: the install and layout, and on a write the shipped-path list too. */
+  #look(includeSources: boolean): string | null {
     if (this.#reason !== null) return this.#reason;
     const now = this.#now();
-    if (now - this.#lastLook < STALE_SERVER_CHECK_MS) return null;
-    this.#lastLook = now;
-    const seen = this.#read();
-    if (seen.verdict.state === "outdated" && seen.verdict.installed !== null) {
-      this.#refusal = { installed: seen.verdict.installed, folder: seen.verdict.folder };
-      this.#reason =
-        `Open Second Brain ${seen.verdict.installed} is installed, but this server still runs ` +
-        `${this.#running}, the version it started with`;
-    } else if (this.#legacyAtStart && seen.switched) {
-      this.#reason =
-        "this machine's brain moved into the brain store after this server started, " +
-        "and the server still holds the old layout";
+    const lookAtInstall = now - this.#lastLook >= STALE_SERVER_CHECK_MS;
+    const lookAtSources = includeSources && now - this.#lastSourceLook >= STALE_SERVER_CHECK_MS;
+    if (!lookAtInstall && !lookAtSources) return null;
+    if (lookAtInstall) {
+      this.#lastLook = now;
+      const seen = this.#read();
+      this.#lastSeen = seen;
+      if (seen.verdict.state === "outdated" && seen.verdict.installed !== null) {
+        this.#refusal = { installed: seen.verdict.installed, folder: seen.verdict.folder };
+        this.#reason =
+          `Open Second Brain ${seen.verdict.installed} is installed, but this server still runs ` +
+          `${this.#running}, the version it started with`;
+        return this.#reason;
+      }
+      if (this.#legacyAtStart && seen.switched) {
+        this.#reason =
+          "this machine's brain moved into the brain store after this server started, " +
+          "and the server still holds the old layout";
+        return this.#reason;
+      }
+    }
+    if (lookAtSources) {
+      this.#lastSourceLook = now;
+      const remembered = this.#packagePathsAtStart;
+      const current = remembered === null ? null : readPackagePaths(this.#root);
+      if (
+        remembered !== null &&
+        current !== null &&
+        [...remembered].some((path) => !current.has(path))
+      ) {
+        const installed = this.#lastSeen.verdict.installed ?? this.#running;
+        const folder = this.#lastSeen.verdict.folder ?? this.#root;
+        this.#refusal = { installed, folder };
+        this.#reason =
+          `Open Second Brain ${installed} is installed, but source files of the checkout were ` +
+          `removed or moved under this server, which still runs ${this.#running}`;
+      }
     }
     return this.#reason;
   }
