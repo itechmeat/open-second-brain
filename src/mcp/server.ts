@@ -771,7 +771,7 @@ export class MCPServer {
     // older than the install writes it with the code it started with. The
     // guard is asked first, so the refusal is seen before any worker is
     // started - for a read call as much as for a write.
-    if (this.staleGuard.reason() !== null) return null;
+    if (this.staleGuard.reasonForRead() !== null) return null;
     // The vault this server serves, which may not be the configured one.
     const note = dreamDayCheck(this.machineConfig, {
       launcher: hostDetachedLauncher(),

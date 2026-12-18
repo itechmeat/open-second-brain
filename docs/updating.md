@@ -382,6 +382,17 @@ runs the installed version in its hooks while its server may still be
 older: no hook there prints the line, and its agent learns of an outdated
 server only from the server's `server_outdated` refusal.
 
+**A checkout whose source files moved says so on its next write.** A tool
+server started from a checkout remembers the paths under `src/` and
+`hooks/` listed in `package-files.txt` at its code root. When a later list
+no longer holds one of those paths, the server refuses its next write with
+the `server_outdated` restart message and the reason that source files of
+the checkout were removed or moved, and refuses every later write until the
+session restarts. Reads are not checked this way: a read that loads a moved
+file lazily can fail until the session restarts. Added paths, size lines,
+a reordered list and paths outside `src/` and `hooks/` change nothing, and
+a list that cannot be read counts as unchanged.
+
 **Sessions of 2.2.0 and 2.3.0 keep their code.** A session of an earlier
 release that outlives the update runs and writes with its own version,
 may start dream passes, runs its vault maintenance at each of its session
