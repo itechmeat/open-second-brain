@@ -3,15 +3,15 @@
  * relocation needs gone (OpenSpec change `preparatory-cuts`, Decision 6):
  * the five board page files, the thirteen pulse page service files and the
  * four migration files. Every kind of import edge counts, and a literal
- * `require()` call is an edge of its own, since the graph records loading
- * forms without resolving them. Cases 1 to 5 pin the edges measured on the
- * base, edge for edge, so the suite is green on the base and a case goes
- * red as soon as an edge is added or comes back; each cut shrinks the list
- * of its case until the list is empty. Case 6 is a characterisation that
- * passes on the base:
- * `core/store-migration` already reaches `core/machine`, so moving
- * `device-config.ts` to the host row adds no direction proposal and no
- * file outside the migration unit imports it.
+ * loader call (`require()` and the loaders the boundary check knows) is an
+ * edge of its own, since the graph records loading forms without resolving
+ * them. Every case pins the edges measured on the base, edge for edge, so
+ * the suite is green on the base and a case goes red as soon as an edge is
+ * added or comes back; each cut shrinks the list of its case until the list
+ * is empty. Case 6 also characterises the move of `device-config.ts`: no
+ * file outside the migration unit imports it, and since
+ * `core/store-migration` already reaches `core/machine`, moving it to the
+ * host row adds no direction proposal.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ import ts from "typescript";
 
 import { readCatalogue, type Catalogue } from "../../../scripts/boundaries/catalogue.ts";
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
-import { memberAccess, skipParentheses } from "../../../scripts/boundaries/imports.ts";
+import { createRequireNames, loadsFirstArgument } from "../../../scripts/boundaries/imports.ts";
 import { plannedModules, proposals } from "../../../scripts/boundaries/planned.ts";
 import { resolveSpecifier } from "../../../scripts/boundaries/resolve.ts";
 import type { ModuleGraph } from "../../../scripts/boundaries/types.ts";
@@ -81,8 +81,8 @@ const valueEdge = (from: string, to: string): SeamEdge => ({
 });
 
 /**
- * The edges of the base, pinned per case: eighteen in cases 1 to 5, the
- * seventeen graph edges of `buildGraph` and the `require()` literal. An
+ * The edges of the base, pinned per case: twenty-one, the twenty graph
+ * edges of `buildGraph` and the `require()` literal. An
  * edge that is added or comes back fails its case; a cut that removes an
  * edge takes it out of its list here, and the list of a finished case is
  * `[]`.
@@ -151,37 +151,38 @@ const KNOWN = {
       module: "core/machine",
     },
   ],
+  /** Case 6: the three migration files that import the device configuration. */
+  deviceConfig: [
+    valueEdge("src/core/store-migration/migrate.ts", DEVICE_CONFIG),
+    valueEdge("src/core/store-migration/outcome.ts", DEVICE_CONFIG),
+    valueEdge("src/core/store-migration/rollback.ts", DEVICE_CONFIG),
+  ],
 };
 
-/** The relative specifier of a literal `require()` call, or `null`. */
-function requireSpecifierOf(node: ts.CallExpression): string | null {
-  const callee = skipParentheses(node.expression);
-  let isRequire = false;
-  if (ts.isIdentifier(callee) && callee.text === "require") isRequire = true;
-  else {
-    const member = memberAccess(callee);
-    if (member !== null && member.name === "require") {
-      if (ts.isIdentifier(member.object) && member.object.text === "module") isRequire = true;
-      else if (
-        ts.isMetaProperty(member.object) &&
-        member.object.keywordToken === ts.SyntaxKind.ImportKeyword &&
-        member.object.name.text === "meta"
-      )
-        isRequire = true;
-    }
-  }
-  if (!isRequire) return null;
-  const first = node.arguments[0];
-  return first !== undefined && ts.isStringLiteralLike(first) ? first.text : null;
-}
+/** Case 1: a board file that is no page file imports a board or pulse page file. */
+const isBoardSeam = (edge: SeamEdge): boolean =>
+  edge.from.startsWith("src/core/board/") && !BOARD_PAGES.has(edge.from) && PAGE_FILES.has(edge.to);
 
-/** Every literal `require()` specifier of `source`. */
+/** Case 2: a pulse file that is no page file imports a board or pulse page file. */
+const isPulseSeam = (edge: SeamEdge): boolean =>
+  edge.from.startsWith("src/core/pulse/") && !PULSE_PAGES.has(edge.from) && PAGE_FILES.has(edge.to);
+
+/** Case 3: a view file imports a board or pulse page file. */
+const isViewSeam = (edge: SeamEdge): boolean =>
+  edge.from.startsWith("src/core/view/") && PAGE_FILES.has(edge.to);
+
+/** Case 6: a file of the migration unit imports the device configuration. */
+const isDeviceConfigSeam = (edge: SeamEdge): boolean =>
+  edge.to === DEVICE_CONFIG && edge.from.startsWith("src/core/store-migration/");
+
+/** Every literal specifier of a loader call in `source`, as the boundary check reads them. */
 function requireSpecifiers(source: ts.SourceFile): string[] {
   const found: string[] = [];
+  const creators = createRequireNames(source);
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) {
-      const specifier = requireSpecifierOf(node);
-      if (specifier !== null) found.push(specifier);
+    if (ts.isCallExpression(node) && loadsFirstArgument(node, creators)) {
+      const first = node.arguments[0];
+      if (first !== undefined && ts.isStringLiteralLike(first)) found.push(first.text);
     }
     ts.forEachChild(node, visit);
   };
@@ -242,31 +243,16 @@ describe("the relocation seams on the source tree", () => {
     expect(missing).toEqual([]);
   });
 
-  test("case 1: no board file outside the five page files imports one of them (five pinned on the base)", () => {
-    const bad = REAL.edges.filter(
-      (edge) =>
-        edge.from.startsWith("src/core/board/") &&
-        !BOARD_PAGES.has(edge.from) &&
-        BOARD_PAGES.has(edge.to),
-    );
-    expect(bad).toEqual(KNOWN.board);
+  test("case 1: no board file outside the five page files imports a board or pulse page file (five pinned on the base)", () => {
+    expect(REAL.edges.filter(isBoardSeam)).toEqual(KNOWN.board);
   });
 
-  test("case 2: no pulse file outside the thirteen page files imports one of them (six pinned on the base)", () => {
-    const bad = REAL.edges.filter(
-      (edge) =>
-        edge.from.startsWith("src/core/pulse/") &&
-        !PULSE_PAGES.has(edge.from) &&
-        PULSE_PAGES.has(edge.to),
-    );
-    expect(bad).toEqual(KNOWN.pulse);
+  test("case 2: no pulse file outside the thirteen page files imports a board or pulse page file (six pinned on the base)", () => {
+    expect(REAL.edges.filter(isPulseSeam)).toEqual(KNOWN.pulse);
   });
 
   test("case 3: no view file imports a board or pulse page file (four pinned on the base)", () => {
-    const bad = REAL.edges.filter(
-      (edge) => edge.from.startsWith("src/core/view/") && PAGE_FILES.has(edge.to),
-    );
-    expect(bad).toEqual(KNOWN.view);
+    expect(REAL.edges.filter(isViewSeam)).toEqual(KNOWN.view);
   });
 
   test("case 4: the two migration files import only kernel or storage files, and each other (two pinned on the base)", () => {
@@ -303,7 +289,8 @@ describe("the relocation seams on the source tree", () => {
     expect(bad).toEqual(KNOWN.ownerCopy);
   });
 
-  test("case 6 (characterisation): device-config.ts has no importer outside the migration unit, and moving it to the host row adds no direction proposal", () => {
+  test("case 6: no migration file imports device-config.ts (three pinned on the base), no file outside the unit imports it, and moving it to the host row adds no direction proposal", () => {
+    expect(REAL.edges.filter(isDeviceConfigSeam)).toEqual(KNOWN.deviceConfig);
     const outside = REAL.edges.filter(
       (edge) => edge.to === DEVICE_CONFIG && !edge.from.startsWith("src/core/store-migration/"),
     );
@@ -352,13 +339,7 @@ describe("the seam cases reject every kind of edge on a synthetic tree", () => {
       "src/core/board/actions.ts": `export function open(): unknown { return require("./opener.ts"); }\n`,
       "src/core/board/opener.ts": "export const opener = 1;\n",
     });
-    const bad = edges.filter(
-      (edge) =>
-        edge.from.startsWith("src/core/board/") &&
-        !BOARD_PAGES.has(edge.from) &&
-        BOARD_PAGES.has(edge.to),
-    );
-    expect(bad).toEqual([
+    expect(edges.filter(isBoardSeam)).toEqual([
       {
         from: "src/core/board/actions.ts",
         to: "src/core/board/opener.ts",
@@ -368,15 +349,44 @@ describe("the seam cases reject every kind of edge on a synthetic tree", () => {
     ]);
   });
 
+  test("a createRequire() loader of a board page file fails case 1", () => {
+    const edges = tree({
+      "src/core/board/actions.ts":
+        `import { createRequire } from "node:module";\n` +
+        `export function open(): unknown { return createRequire(import.meta.url)("./opener.ts"); }\n`,
+      "src/core/board/opener.ts": "export const opener = 1;\n",
+    });
+    expect(edges.filter(isBoardSeam).map((edge) => [edge.from, edge.to])).toEqual([
+      ["src/core/board/actions.ts", "src/core/board/opener.ts"],
+    ]);
+  });
+
+  test("a pulse file that imports a board page file fails case 2", () => {
+    const edges = tree({
+      "src/core/board/opener.ts": "export const opener = 1;\n",
+      "src/core/pulse/adopt.ts": `export { opener } from "../board/opener.ts";\n`,
+    });
+    expect(edges.filter(isPulseSeam).map((edge) => [edge.from, edge.to])).toEqual([
+      ["src/core/pulse/adopt.ts", "src/core/board/opener.ts"],
+    ]);
+  });
+
+  test("an added import of the device configuration in the migration unit fails case 6", () => {
+    const edges = tree({
+      "src/core/store-migration/device-config.ts": "export const device = 1;\n",
+      "src/core/store-migration/backup.ts": `export { device } from "./device-config.ts";\n`,
+    });
+    expect(edges.filter(isDeviceConfigSeam).map((edge) => [edge.from, edge.to])).toEqual([
+      ["src/core/store-migration/backup.ts", DEVICE_CONFIG],
+    ]);
+  });
+
   test("a dynamic import of a board page file from the view fails case 3", () => {
     const edges = tree({
       "src/core/board/html-state.ts": "export const state = 1;\n",
       "src/core/view/auto-render.ts": `export function load(): Promise<unknown> { return import("../board/html-state.ts"); }\n`,
     });
-    const bad = edges.filter(
-      (edge) => edge.from.startsWith("src/core/view/") && PAGE_FILES.has(edge.to),
-    );
-    expect(bad).toEqual([
+    expect(edges.filter(isViewSeam)).toEqual([
       {
         from: "src/core/view/auto-render.ts",
         to: "src/core/board/html-state.ts",
@@ -391,13 +401,7 @@ describe("the seam cases reject every kind of edge on a synthetic tree", () => {
       "src/core/pulse/watch-state.ts": "export interface WatchState { readonly i: number }\n",
       "src/core/pulse/adopt.ts": `import type { WatchState } from "./watch-state.ts";\nexport type Adopted = WatchState;\n`,
     });
-    const bad = edges.filter(
-      (edge) =>
-        edge.from.startsWith("src/core/pulse/") &&
-        !PULSE_PAGES.has(edge.from) &&
-        PULSE_PAGES.has(edge.to),
-    );
-    expect(bad).toEqual([
+    expect(edges.filter(isPulseSeam)).toEqual([
       {
         from: "src/core/pulse/adopt.ts",
         to: "src/core/pulse/watch-state.ts",
