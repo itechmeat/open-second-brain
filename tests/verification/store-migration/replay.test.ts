@@ -57,7 +57,7 @@ describe("the kept store migration traces replay", () => {
     }
   });
 
-  test("the kept removal trace replays the interrupted move and its resumed finish", () => {
+  test("a removal trace with a wrong archive after the interrupted move fails at state 2", () => {
     const original = kept.get("nothingLeavesUnkept");
     if (original === undefined) throw new Error("no kept nothingLeavesUnkept trace");
     const states = original.states.map((state, index) => {
@@ -84,7 +84,7 @@ describe("the kept store migration traces replay", () => {
     }
   });
 
-  test("the kept rollback trace replays the crashed replay and its resumed restore", () => {
+  test("a rollback trace with a wrong journal after the crashed replay fails at state 1", () => {
     const original = kept.get("rollbackRestoresWhole");
     if (original === undefined) throw new Error("no kept rollbackRestoresWhole trace");
     const states = original.states.map((state, index) => {

@@ -89,6 +89,7 @@ export async function withPatchedTree<T>(
     assertImportsInside(tree);
     return await use(tree);
   } finally {
+    // The link goes first and alone, so the removal never walks into the checkout's packages.
     rmSync(link, { force: true });
     rmSync(root, REMOVE_TREE);
   }

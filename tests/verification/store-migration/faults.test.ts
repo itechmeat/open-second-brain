@@ -22,7 +22,7 @@ describe("the store migration fault patches", () => {
     }
   });
 
-  test("a missing patch is refused before a copy is staged", () => {
+  test("an empty patch is refused before a copy is staged", () => {
     expect(() => parseUnifiedDiff("")).toThrow(PatchError);
   });
 

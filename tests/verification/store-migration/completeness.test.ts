@@ -101,7 +101,7 @@ describe("the store migration protocol folder", () => {
       expect(invariants).toContain(`\`${row}\``);
       expect(invariants).toContain(`faults/${row}.patch`);
       expect(existsSync(join(STORE_MIGRATION_DIR, "faults", `${row}.patch`))).toBe(true);
-      expect(decisions).toMatch(new RegExp(`\\| \`${row}\` \\| [0-9]+ steps \\|`));
+      expect(decisions).toContain(`| \`${row}\` | ${BOUNDS[row]} steps |`);
       expect(mapping).toContain(row);
     }
   });

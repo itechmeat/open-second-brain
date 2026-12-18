@@ -66,7 +66,6 @@ export const BOUNDS: Readonly<Record<StoreMigrationRow, number>> = {
 const step = (act: string, choice: string): ScheduledStep => ({ act, choice });
 const attempt = (choice: string): ScheduledStep => step("attempt", choice);
 const deliver = (choice: string): ScheduledStep => step("deliver", choice);
-const crash = (choice: string): ScheduledStep => step("crash", choice);
 const resume = (choice: string): ScheduledStep => step("resume", choice);
 
 const schedule = (
@@ -117,11 +116,3 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     resume("resume"),
   ]),
 ];
-
-export function scheduleOf(row: StoreMigrationRow): Schedule {
-  const found = SCHEDULES.find((s) => s.row === row);
-  if (found === undefined) throw new Error(`no schedule for ${row}`);
-  return found;
-}
-
-export { crash, deliver };
