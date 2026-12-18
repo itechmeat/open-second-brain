@@ -357,7 +357,14 @@ function toReportRetargeted(list: ReadonlyArray<RetargetInternal>): DoorsRetarge
   }));
 }
 
-function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Report } {
+/** The outcome of a run, with the workspace whose edits are still to be written. */
+interface DoorsOutcome {
+  readonly exitCode: number;
+  readonly report: Report;
+  readonly pending: Workspace | null;
+}
+
+function runDoorsInner(options: DoorsOptions): DoorsOutcome {
   const root = options.root;
   const workspace = new Workspace(root);
   const collector = new SourceFactsCollector();
@@ -498,6 +505,7 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
     }));
     return {
       exitCode: EXIT_REFUSED,
+      pending: null,
       report: baseReport(options.dryRun, refusals, {
         candidates: reportCandidateRows,
         retargeted: [],
@@ -620,6 +628,7 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
   if (refusals.length > 0) {
     return {
       exitCode: EXIT_REFUSED,
+      pending: null,
       report: baseReport(options.dryRun, refusals, {
         candidates: reportCandidateRows,
         retargeted: toReportRetargeted(retargets),
@@ -639,7 +648,6 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
     .changedPaths()
     .map((path) => ({ path, replacements: counts.get(path) ?? 1 }))
     .toSorted((a, b) => compareCodeUnits(a.path, b.path));
-  if (!options.dryRun) workspace.apply();
   const followUps: string[] = [FOLLOW_UP.format];
   const reachable = openclawReachable(graph);
   if (editedRows.some((entry) => reachable.has(entry.path))) {
@@ -647,6 +655,7 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
   }
   return {
     exitCode: EXIT_OK,
+    pending: options.dryRun ? null : workspace,
     report: baseReport(options.dryRun, [], {
       candidates: reportCandidateRows,
       retargeted: toReportRetargeted(retargets),
@@ -679,10 +688,14 @@ function openclawReachable(graph: ModuleGraph): ReadonlySet<string> {
   return seen;
 }
 
-/** Run the `doors` command. Never throws for anything a tree holds. */
+/**
+ * Run the `doors` command. Never throws for anything a tree holds; a
+ * failed write throws, as it does for the other commands.
+ */
 export function runDoorsCommand(options: DoorsOptions): { exitCode: number; report: Report } {
+  let outcome: DoorsOutcome;
   try {
-    return runDoorsInner(options);
+    outcome = runDoorsInner(options);
   } catch (error) {
     const detail = `cannot read the tree: ${(error as Error).message}`;
     return {
@@ -690,4 +703,6 @@ export function runDoorsCommand(options: DoorsOptions): { exitCode: number; repo
       report: emptyDoorsReport(options.dryRun, [{ from: "", code: "usage", detail }]),
     };
   }
+  outcome.pending?.apply();
+  return { exitCode: outcome.exitCode, report: outcome.report };
 }

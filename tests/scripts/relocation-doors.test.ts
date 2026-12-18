@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 
 import { buildGraph } from "../../scripts/boundaries/graph.ts";
 import { declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
@@ -155,6 +157,16 @@ describe("the doors command retargets servable statements", () => {
     ]);
     expect(report.followUps).toContain("bun run fmt");
   });
+
+  // A read-only file refuses its write only where permissions bind the user.
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a write that fails surfaces its error instead of an unreadable tree",
+    () => {
+      const root = doorsTree({ "src/cli/user.ts": USER });
+      chmodSync(join(root, "src", "cli", "user.ts"), 0o444);
+      expect(() => runDoors(root)).toThrow(/EACCES/);
+    },
+  );
 
   test("a repeated run with the same filters edits nothing and keeps the third file", () => {
     const root = doorsTree({
