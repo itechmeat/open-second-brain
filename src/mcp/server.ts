@@ -501,7 +501,7 @@ export class MCPServer {
     // call after a verb on this machine took the dream owner role looks
     // again. A date comparison and one `stat` of the day record on every
     // other call; a tool call shows no note.
-    this.checkDreamDay(false);
+    this.checkDreamDay(false, tool.kind !== "read");
     // Before the unknown-argument gate: a caller naming the visibility
     // boundary is told about the boundary, not offered a typo suggestion
     // for it - and the rule holds for an open schema, which that gate
@@ -720,7 +720,7 @@ export class MCPServer {
     // `dream-session-trigger`): hosts with no session start hook reach the
     // product here. Its note names device and agent names, so it is shown
     // at local reach only.
-    const dayNote = this.checkDreamDay(this.reach === TRANSPORT_REACH.local);
+    const dayNote = this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
     const instructions = buildInstructions({
       agent: identity,
       vault: this.vault,
@@ -746,9 +746,10 @@ export class MCPServer {
   /**
    * Run the dream day check once per UTC day of this server: at
    * `initialize` and at the first tool call of a new day. Returns the
-   * note to show when `notes` and one is due. Never throws.
+   * note to show when `notes` and one is due; `forWrite` when the call
+   * is a tool whose kind is not `read`. Never throws.
    */
-  private checkDreamDay(notes: boolean): string | null {
+  private checkDreamDay(notes: boolean, forWrite: boolean): string | null {
     const today = new Date().toISOString().slice(0, 10);
     if (this.dayChecked?.day === today) {
       // Checked today. Only a record written since (one `stat`) whose
@@ -770,8 +771,11 @@ export class MCPServer {
     // check starts a detached worker that writes the brain, and a server
     // older than the install writes it with the code it started with. The
     // guard is asked first, so the refusal is seen before any worker is
-    // started - for a read call as much as for a write.
-    if (this.staleGuard.reasonForRead() !== null) return null;
+    // started - for a read call as much as for a write. A write call asks
+    // with the look before a write, which also reads the shipped-path list
+    // of a checkout; a read call never reads it.
+    const refusal = forWrite ? this.staleGuard.reason() : this.staleGuard.reasonForRead();
+    if (refusal !== null) return null;
     // The vault this server serves, which may not be the configured one.
     const note = dreamDayCheck(this.machineConfig, {
       launcher: hostDetachedLauncher(),

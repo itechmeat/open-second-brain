@@ -328,8 +328,57 @@ describe("the shipped-path list of a checkout", () => {
     try {
       await server.callTool("brain_status", {});
       expect(looks.mock.calls.map((call) => String(call[0]))).not.toContain(list);
+      // The control: the look before a write reads the list through the same spy.
+      expect(guard.reason()).toContain("source files of the checkout were removed or moved");
+      expect(looks.mock.calls.map((call) => String(call[0]))).toContain(list);
     } finally {
       looks.mockRestore();
+    }
+  });
+
+  test("a read look does not delay the source look of the next write", () => {
+    const root = checkoutRoot("checkout-read-then-write", "src/core/a.ts\n");
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reasonForRead()).toBeNull();
+    writeFileSync(join(root, "package-files.txt"), "src/core/b.ts\n");
+    clock += 1_000;
+    expect(guard.reason()).toContain("source files of the checkout were removed or moved");
+  });
+
+  test("a write call whose remembered source path is gone starts no dream pass before its refusal", async () => {
+    // A machine whose dream pass is due today: the day check of the first
+    // call starts a detached worker that writes the brain.
+    const f = makeTriggerFixture();
+    const spawns: Array<ReadonlyArray<string>> = [];
+    const spy = spyOn(o2bCommand, "spawnSelfDetached").mockImplementation(((
+      argv: ReadonlyArray<string>,
+    ) => {
+      spawns.push([...argv]);
+      return { pid: 0 };
+    }) as typeof o2bCommand.spawnSelfDetached);
+    try {
+      const root = checkoutRoot("checkout-dream", "src/core/a.ts\n");
+      const guard = new StaleServerGuard({ root, running: "2.3.1" });
+      const vault = join(tmp, "dream-vault");
+      mkdirSync(vault, { recursive: true });
+      const server = new MCPServer({ vault, configPath: f.configPath }, { staleGuard: guard });
+      writeFileSync(join(root, "package-files.txt"), "src/core/b.ts\n");
+      let refused: unknown = null;
+      try {
+        await server.callTool("brain_note", { text: "A note" });
+      } catch (err) {
+        refused = err;
+      }
+      expect(refused).toBeInstanceOf(MCPError);
+      expect((refused as MCPError).message).toContain(
+        "source files of the checkout were removed or moved",
+      );
+      expect(spawns).toEqual([]);
+    } finally {
+      spy.mockRestore();
+      f.cleanup();
     }
   });
 });
