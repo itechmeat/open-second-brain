@@ -4,7 +4,7 @@
  * field-by-field the way independently hand-written copies do.
  */
 
-import type { StampMismatch } from "../integrity/stamp.ts";
+import type { StampMismatch } from "../integrity/index.ts";
 import type {
   ChunkWindowCensus,
   EmbedderRecordCensus,

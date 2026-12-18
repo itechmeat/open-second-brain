@@ -1,8 +1,1 @@
-{"rule":"D1","file":"src/core/view/lane-view-pages.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/view/pulse-page.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/view/topic-edits.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/view/view-records.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"L1","file":"src/core/view/auto-render.ts","count":1}
-{"rule":"R4","file":"src/core/view/page-io.ts","target":"src/core/fs-identity.ts"}
-{"rule":"R4","file":"src/core/view/page-stats.ts","target":"src/core/fs-stamp.ts"}
-{"rule":"R4","file":"src/core/view/retire.ts","target":"src/core/fs-identity.ts"}

@@ -38,7 +38,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import {
   appendRecord,
   appendRecords,
@@ -51,7 +51,7 @@ import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/en
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { readBlobBody } from "../store/reader.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { partitionDir } from "../store/store-paths.ts";

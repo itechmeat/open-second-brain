@@ -8,7 +8,7 @@
  */
 
 import { canonicalSourceSetKey } from "../../scope-key.ts";
-import { sha256Hex, canonicalJson } from "../../integrity/digest.ts";
+import { sha256Hex, canonicalJson } from "../../integrity/index.ts";
 import { activationStateFingerprint } from "../activation/store.ts";
 import { effectiveInputWindowTokens, queryPrefixSentByProvider } from "../embeddings/presets.ts";
 import { learnedWeightsFingerprint } from "../feedback.ts";

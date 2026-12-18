@@ -70,7 +70,7 @@ import { LAST_INDEXED_AT_STATE_KEY } from "./store/state.ts";
 import { isPathReadableAtReach, type FrontmatterCache } from "./result-filters.ts";
 import { Store } from "./store.ts";
 import { SearchError } from "./types.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import type { BrainSearchResult } from "./search-result.ts";
 import type {
   IterativeStopReason,

@@ -28,7 +28,7 @@
  */
 
 import { type BigIntStats, statSync } from "node:fs";
-import { identityOfStats, sameIdentity } from "../fs-identity.ts";
+import { identityOfStats, sameIdentity } from "../fs/index.ts";
 import { basename, dirname } from "node:path";
 
 import { compareCodeUnits } from "../store/compare.ts";

@@ -1,8 +1,6 @@
 {"rule":"C2","file":"src/core/identity-reminder.ts","count":1}
 {"rule":"C2","file":"src/core/secret-ref.ts","count":3}
 {"rule":"C2","file":"src/core/secret-resolver.ts","count":4}
-{"rule":"D1","file":"src/core/doctor-selftest.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/vault.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"L1","file":"src/core/secret-resolver.ts","count":1}
 {"rule":"L4","file":"src/core/agent-identity.ts","count":1}
 {"rule":"L4","file":"src/core/config.ts","count":1}

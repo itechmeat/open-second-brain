@@ -48,7 +48,7 @@ import {
 } from "../brain/schema-integrity.ts";
 import { schemaRecordAttestation, STORE_SCHEMA_PACK_SOURCE } from "../brain/schema-pack-store.ts";
 import { parseBrainYaml } from "../brain/yaml-parse.ts";
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { appendRecord } from "../store/appender.ts";
 import {
   AUTHORITY_FIELD,

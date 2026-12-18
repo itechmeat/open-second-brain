@@ -27,7 +27,7 @@ import {
   estimateTokens,
   LOCAL_EMBEDDING_MODEL,
 } from "./embeddings/signature.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import type { Store } from "./store.ts";
 import type { ChunkHoldExclusion, PendingVectorScope } from "./store/chunks.ts";
 import type { ResolvedSearchConfig } from "./types.ts";

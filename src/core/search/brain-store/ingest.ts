@@ -12,7 +12,7 @@
 import { posix } from "node:path";
 
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
-import { sha256Hex } from "../../integrity/digest.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 import { STORE_FORMAT_VERSION } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { chunkMarkdown } from "../chunker.ts";

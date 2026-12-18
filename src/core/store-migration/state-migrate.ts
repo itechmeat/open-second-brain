@@ -83,12 +83,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
-import {
-  DIGEST_ALGORITHM,
-  digestVerifies,
-  sealWithDigest,
-  sha256Hex,
-} from "../integrity/digest.ts";
+import { DIGEST_ALGORITHM, digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   inventoryStateSurfaces,

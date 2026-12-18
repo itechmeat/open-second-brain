@@ -75,7 +75,7 @@ import {
   SEARCH_INDEX_MISSING_CODE,
 } from "../../../core/brain/policy/signals/codes.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { formatStampMismatch } from "../../../core/integrity/stamp.ts";
+import { formatStampMismatch } from "../../../core/integrity/index.ts";
 import {
   indexCheck,
   resolveCredentialContext,

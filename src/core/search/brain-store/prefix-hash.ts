@@ -17,7 +17,7 @@
 
 import { closeSync, openSync, readSync } from "node:fs";
 
-import { sha256Hex } from "../../integrity/digest.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 
 /** Bytes sampled from each end of the verified prefix. */
 export const PREFIX_SAMPLE_BYTES = 4096;

@@ -20,7 +20,7 @@
  */
 
 import { assertVaultIdentityForWrite, vaultMarkerAbsentNotice } from "../brain/vault-identity.ts";
-import type { DegradationNotice } from "../integrity/degradation.ts";
+import type { DegradationNotice } from "../integrity/index.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { assertVaultPresent } from "../vault-unexaminable.ts";
 import { VAULT_ADAPTER_REQUIRED_CODE } from "./codes.ts";

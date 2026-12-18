@@ -19,7 +19,7 @@ import {
   previewSchemaMutations,
   SCHEMA_ADOPT_ONLY_UNSWITCHED,
 } from "../../../core/brain/schema-mutate.ts";
-import { formatStampMismatch } from "../../../core/integrity/stamp.ts";
+import { formatStampMismatch } from "../../../core/integrity/index.ts";
 import {
   buildSchemaReport,
   type BrainSchemaReport,

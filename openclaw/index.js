@@ -8438,7 +8438,7 @@ function isRecordLabel2(value) {
 }
 var MAX_LABEL_LENGTH3 = 200, BODY_TOO_DEEP_REASON2;
 var init_envelope2 = __esm(() => {
-  init_digest();
+  init_integrity();
   init_constants();
   init_store_engine();
   init_ulid();
@@ -8901,7 +8901,7 @@ var init_store_paths = __esm(() => {
 var NO_LINK_CODES2;
 var init_blobs = __esm(() => {
   init_store_engine();
-  init_digest();
+  init_integrity();
   init_constants();
   init_safe_fs2();
   init_store_paths();
@@ -11966,7 +11966,7 @@ var init_vault = __esm(() => {
   init_wikilink();
   init_fs_atomic();
   init_fs_utils();
-  init_degradation();
+  init_integrity();
   init_path_safety();
   init_paths();
   init_paths();
@@ -12030,7 +12030,7 @@ function isPrivatePageFile(path) {
 var init_private_page = __esm(() => {
   init_privacy_markers2();
   init_visibility2();
-  init_degradation();
+  init_integrity();
   init_vault();
 });
 

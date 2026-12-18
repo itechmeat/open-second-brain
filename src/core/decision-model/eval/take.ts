@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { DecisionModelUse } from "../contract.ts";
 import { DECISION_EVAL_DEV_FRACTION, type DecisionEvalSpec } from "../eval-spec.ts";
 

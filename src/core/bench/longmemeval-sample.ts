@@ -36,7 +36,7 @@
  * never a silent wholesale run.
  */
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 
 /**
  * The explicit question type whose entries measure abstention. Shared

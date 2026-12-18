@@ -30,7 +30,7 @@
  * it to the generic correction of the view (`corrections.ts`).
  */
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { TOPIC_STATUSES, type TopicItemKind, type TopicStatus } from "../topics/constants.ts";
 import { topicBodyRejection } from "../topics/records.ts";
 import type { EditRecord } from "./edit-record.ts";

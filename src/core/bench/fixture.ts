@@ -11,7 +11,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { appendContinuityRecord } from "../brain/continuity/store.ts";
 import {
   BENCH_CATEGORIES,

@@ -1,4 +1,0 @@
-{"rule":"D1","file":"src/core/bench/embedding-cache.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/bench/fixture.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/bench/longmemeval-sample.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/bench/run-store.ts","target":"src/core/integrity/digest.ts"}

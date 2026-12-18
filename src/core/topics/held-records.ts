@@ -54,7 +54,7 @@
 import { privateWithheld } from "../store/caller-reach.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND, type StorePartition } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import {
   readEntitiesOf,

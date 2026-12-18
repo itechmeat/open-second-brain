@@ -48,7 +48,7 @@
 
 import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
 import { redactForEgress } from "../egress/guard.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
 import { CHOICE_MAX_OPTIONS, questionLimitViolation, validateAnswer } from "./answers.ts";
 import {

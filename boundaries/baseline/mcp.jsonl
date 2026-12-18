@@ -1,8 +1,4 @@
-{"rule":"D1","file":"src/mcp/argument-guard.ts","target":"src/core/text/nearest-name.ts"}
 {"rule":"D1","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/brain/sessions/validate-feedback.ts"}
-{"rule":"D1","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/mcp/owner-scope-refusal.ts","target":"src/core/integrity/stamp.ts"}
-{"rule":"D1","file":"src/mcp/tools.ts","target":"src/core/integrity/degradation.ts"}
 {"rule":"R4","file":"src/mcp/brain/admin-policy-tools.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/mcp/brain/brief-view-tools.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/brain/time.ts"}

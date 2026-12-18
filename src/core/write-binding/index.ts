@@ -85,7 +85,7 @@ import {
 import { requireNextStep } from "../brain/next-step.ts";
 import { loadBrainConfig } from "../brain/policy.ts";
 import { brainSettingsFromStore } from "../brain/policy/load.ts";
-import { stampKey } from "../fs-stamp.ts";
+import { stampKey } from "../fs/index.ts";
 import { realVaultRelative, toPosix } from "../path-safety.ts";
 import { normaliseWriteBindingPrefix, writeBindingPrefixCovers } from "./prefix.ts";
 

@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { setPriority } from "node:os";
 import { dirname } from "node:path";
 
-import { formatDegradationNotice } from "../../../core/integrity/degradation.ts";
+import { formatDegradationNotice } from "../../../core/integrity/index.ts";
 import {
   recordFreshenOutcome,
   releaseFreshen,

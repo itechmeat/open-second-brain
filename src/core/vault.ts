@@ -62,7 +62,7 @@ import {
   DEGRADATION_CODE,
   type DegradationNotice,
   emitDegradationNotice,
-} from "./integrity/degradation.ts";
+} from "./integrity/index.ts";
 import { vaultRelative } from "./path-safety.ts";
 import { type TransportReach } from "./paths/index.ts";
 import { remoteDenyVisibilityTokens } from "./paths/index.ts";

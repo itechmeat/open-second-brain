@@ -23,7 +23,7 @@ import { join, resolve } from "node:path";
 
 import { DERIVED_STORE_FILE } from "../../brain/path-constants.ts";
 import { defaultConfigPath } from "../../config.ts";
-import { sha256Hex } from "../../integrity/digest.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { processDirsEnv, type PlatformDirsEnv } from "../../platform-dirs.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";

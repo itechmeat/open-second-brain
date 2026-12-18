@@ -3,11 +3,5 @@
 {"rule":"C2","file":"src/core/store/store-paths.ts","count":2}
 {"rule":"C2","file":"src/core/store/store-relocation.ts","count":1}
 {"rule":"C2","file":"src/core/store/test-isolation.ts","count":3}
-{"rule":"D1","file":"src/core/store/blobs.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/store/envelope.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/store/lane-entry-store.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/store/lane-raw.ts","target":"src/core/integrity/digest.ts"}
-{"rule":"D1","file":"src/core/store/private-page.ts","target":"src/core/integrity/degradation.ts"}
-{"rule":"D1","file":"src/core/store/removal-backlog.ts","target":"src/core/integrity/digest.ts"}
 {"rule":"L1","file":"src/core/store/seen-shards.ts","count":1}
 {"rule":"R4","file":"src/core/store/reference-privacy.ts","target":"src/core/brain/note-path.ts"}
