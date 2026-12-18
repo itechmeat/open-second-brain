@@ -12,7 +12,7 @@ import {
   receiveHlc,
   sendHlc,
   type Hlc,
-} from "../../../src/core/store/hlc.ts";
+} from "../../../src/core/store-engine/index.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
 
 /**

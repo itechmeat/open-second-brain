@@ -106,7 +106,7 @@ function shortLength(fd: number, length: number): number {
   return short.calls === short.call ? length - short.by : length;
 }
 
-const { RACY_WINDOW_MS } = await import("../../../src/core/fs-stamp.ts");
+const { RACY_WINDOW_MS } = await import("../../../src/core/fs/index.ts");
 const { appendRecords } = await import("../../../src/core/store/appender.ts");
 const { VERIFIED_PREFIXES_BLOCK_BYTES } =
   await import("../../../src/core/store/verified-prefixes.ts");

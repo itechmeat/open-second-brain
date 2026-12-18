@@ -52,7 +52,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
-import { parseHlc } from "../../../src/core/store/hlc.ts";
+import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";

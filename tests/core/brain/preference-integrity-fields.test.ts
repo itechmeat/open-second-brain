@@ -18,7 +18,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeContentHash } from "../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import {
   parsePreference,
   writePreference,

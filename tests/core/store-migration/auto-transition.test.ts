@@ -10,7 +10,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";

@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../src/core/origin-channel.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import { HLC_MAX_DRIFT_MS } from "../../src/core/store/hlc.ts";
+import { HLC_MAX_DRIFT_MS } from "../../src/core/store-engine/index.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
 import {
   laneEntryInPrivate,

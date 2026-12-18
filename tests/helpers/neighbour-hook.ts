@@ -23,7 +23,7 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { observeClock } from "../../src/core/store/clock-store.ts";
 import { buildRecord, type RecordBody } from "../../src/core/store/envelope.ts";
-import type { Hlc } from "../../src/core/store/hlc.ts";
+import type { Hlc } from "../../src/core/store-engine/index.ts";
 import { shardMonth, shardPath } from "../../src/core/store/store-paths.ts";
 import {
   LOCAL_DEVICE,

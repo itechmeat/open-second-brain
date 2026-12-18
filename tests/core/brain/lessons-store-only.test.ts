@@ -12,7 +12,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { computeContentHash } from "../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import {
   lessonsApprovalsPath,
   readLessonApprovals,

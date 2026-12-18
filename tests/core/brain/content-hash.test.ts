@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { computeContentHash, verifyContentHash } from "../../../src/core/brain/content-hash.ts";
+import { computeContentHash, verifyContentHash } from "../../../src/core/integrity/index.ts";
 
 describe("computeContentHash", () => {
   test("returns a 64-char lowercase hex sha256 digest", () => {

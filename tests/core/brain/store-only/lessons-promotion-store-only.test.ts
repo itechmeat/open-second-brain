@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { compiledDigestPath } from "../../../../src/core/brain/compiled-digest-path.ts";
-import { computeContentHash } from "../../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { activeBudgetPressureCheck } from "../../../../src/core/brain/doctor/active-budget-check.ts";
 import {
   gatherLessonsPromotionInputs,

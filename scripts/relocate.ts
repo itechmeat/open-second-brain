@@ -4,6 +4,8 @@
  *
  *   bun scripts/relocate.ts <move|rewrite|remove|check> --plan <file>
  *     [--other <file>]... [--root <dir>] [--dry-run] [--json]
+ *   bun scripts/relocate.ts doors [--from <path>]... [--within <path>]...
+ *     [--root <dir>] [--dry-run] [--json]
  *
  * `move` writes the file at its new path, leaves the exact shim at the
  * old one, retargets earlier shims and updates references that are not
@@ -25,6 +27,10 @@
  * (the whole move with no shim, `--dry-run` previews it) and `verify`
  * (the equivalence proof against a base revision). A plan of one kind
  * given to a command of the other is `plan-invalid` with exit 2.
+ *
+ * `doors` retargets every statement whose door can serve it to that
+ * door and keeps every other statement with a reason, after verifying
+ * the combined result in memory. It needs no plan.
  */
 
 import { resolve } from "node:path";
@@ -51,6 +57,8 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
   let root = cwd;
   let dryRun = false;
   const others: string[] = [];
+  const fromPaths: string[] = [];
+  const withinPaths: string[] = [];
   let error: string | null = command === null ? `unknown command ${first ?? "(none)"}` : null;
   for (let index = 0; error === null && index < rest.length; index += 1) {
     const argument = rest[index]!;
@@ -87,6 +95,12 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
     } else if (argument === "--report") {
       if (reportFile !== null) error = "--report is given twice";
       else reportFile = value();
+    } else if (argument === "--from" && command === "doors") {
+      const path = value();
+      if (path !== null) fromPaths.push(path);
+    } else if (argument === "--within" && command === "doors") {
+      const path = value();
+      if (path !== null) withinPaths.push(path);
     } else if (argument === "--dry-run") dryRun = true;
     else if (argument === "--json") continue;
     else error = `unknown argument ${argument}`;
@@ -122,6 +136,18 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
     ) {
       error = "verify takes no --rules, --out, --check, --other or --dry-run";
     }
+  } else if (error === null && command === "doors") {
+    if (
+      planFile !== null ||
+      others.length > 0 ||
+      rulesFile !== null ||
+      outFile !== null ||
+      checkFile !== null ||
+      baseRef !== null ||
+      reportFile !== null
+    ) {
+      error = "doors takes no --plan, --other, --rules, --out, --check, --base or --report";
+    }
   } else if (error === null) {
     if (planFile === null) error = "--plan is required";
     else if (
@@ -152,6 +178,17 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
         importers: [],
         notes: [],
         followUp: [],
+        ...(name === "doors"
+          ? {
+              candidates: [],
+              retargeted: [],
+              kept: [],
+              mocks: [],
+              createdForwarders: [],
+              drained: [],
+              followUps: [],
+            }
+          : {}),
       },
     };
   }
@@ -182,9 +219,11 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
   return runCommand({
     command: command!,
     root,
-    planFile: resolve(cwd, planFile!),
+    planFile: planFile === null ? "" : resolve(cwd, planFile),
     otherFiles: others.map((file) => resolve(cwd, file)),
     dryRun,
+    fromPaths,
+    withinPaths,
   });
 }
 
@@ -200,6 +239,24 @@ export function formatReport(report: Report): string {
   for (const path of report.created) lines.push(`created ${path}`);
   for (const path of report.removed) lines.push(`removed ${path}`);
   for (const entry of report.edited) lines.push(`edited ${entry.path} (${entry.replacements})`);
+  for (const entry of report.candidates ?? []) {
+    lines.push(
+      `candidate ${entry.path} ${entry.kind} ${entry.door} importers ${entry.importerCount}${entry.drained ? " drained" : ""}`,
+    );
+  }
+  for (const entry of report.retargeted ?? []) {
+    lines.push(`retarget ${entry.importer}:${entry.line} ${entry.oldTarget} -> ${entry.door}`);
+  }
+  for (const entry of report.kept ?? []) {
+    lines.push(
+      `kept ${entry.importer}:${entry.line} ${entry.oldTarget} ${entry.reason}${entry.names.length > 0 ? ` ${entry.names.join(", ")}` : ""}`,
+    );
+  }
+  for (const entry of report.mocks ?? []) {
+    lines.push(`mock ${entry.importer}:${entry.line} ${entry.oldTarget}`);
+  }
+  for (const path of report.createdForwarders ?? []) lines.push(`created forwarder ${path}`);
+  for (const path of report.drained ?? []) lines.push(`drained ${path}`);
   for (const pair of report.importers) lines.push(`importer ${pair.importer} of ${pair.from}`);
   for (const note of report.notes) lines.push(`note ${note}`);
   for (const resource of report.resources ?? []) lines.push(`resource ${resource}`);

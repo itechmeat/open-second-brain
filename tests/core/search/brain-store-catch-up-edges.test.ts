@@ -16,7 +16,7 @@ import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readClock } from "../../../src/core/store/clock-store.ts";
-import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
 import {
   LOCAL_DEVICE,

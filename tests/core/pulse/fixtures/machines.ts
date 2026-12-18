@@ -26,7 +26,7 @@ import { refreshPulse } from "../../../../src/core/pulse/snapshot.ts";
 import type { PulseSnapshot } from "../../../../src/core/pulse/types.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
-import { parseHlc } from "../../../../src/core/store/hlc.ts";
+import { parseHlc } from "../../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../../helpers/test-store.ts";

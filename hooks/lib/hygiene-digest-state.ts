@@ -29,7 +29,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteText } from "../../src/core/fs-atomic.ts";
-import { sha256Hex, canonicalJson } from "../../src/core/integrity/digest.ts";
+import { sha256Hex, canonicalJson } from "../../src/core/integrity/index.ts";
 import {
   derivedDirIsSymlinked,
   readRegularFileNoFollow,

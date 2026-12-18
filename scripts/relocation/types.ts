@@ -6,8 +6,16 @@
  * written with forward slashes.
  */
 
-/** The commands of the tool: the shim procedure, its preview and the direct relocation. */
-export type Command = "move" | "rewrite" | "remove" | "check" | "derive" | "direct" | "verify";
+/** The commands of the tool: the shim procedure, its preview, the direct relocation and the door rewrite. */
+export type Command =
+  | "move"
+  | "rewrite"
+  | "remove"
+  | "check"
+  | "derive"
+  | "direct"
+  | "verify"
+  | "doors";
 
 export const COMMANDS: ReadonlyArray<Command> = [
   "move",
@@ -17,6 +25,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   "derive",
   "direct",
   "verify",
+  "doors",
 ];
 
 /** The state of one move on disk. */
@@ -55,7 +64,9 @@ export type RefusalCode =
   | "declared"
   | "catalogue"
   | "unexplained"
-  | "direction";
+  | "direction"
+  | "not-candidate"
+  | "verification";
 
 /** One move of a plan. */
 export interface Move {
@@ -118,6 +129,62 @@ export interface ImporterPair {
   readonly importer: string;
 }
 
+/** The kind of one candidate of the `doors` command. */
+export type DoorsCandidateKind = "shim" | "inner" | "forwarder" | "mixed forwarder";
+
+/** One forwarded name of a forwarder candidate, with its own importer count. */
+export interface DoorsForwardedName {
+  readonly name: string;
+  readonly importerCount: number;
+  readonly drained: boolean;
+}
+
+/** One candidate of the `doors` command, fixed before any edit. */
+export interface DoorsCandidate {
+  readonly path: string;
+  readonly kind: DoorsCandidateKind;
+  readonly door: string;
+  readonly importerCount: number;
+  readonly forwardedNames: ReadonlyArray<DoorsForwardedName>;
+  readonly references: ReadonlyArray<string>;
+  readonly drained: boolean;
+}
+
+/** One statement the `doors` command would retarget. `door` holds the new target path. */
+export interface DoorsRetargeted {
+  readonly importer: string;
+  readonly line: number;
+  readonly oldTarget: string;
+  readonly door: string;
+}
+
+/** The fixed reasons a statement of the `doors` command stays, in their order. */
+export type DoorsKeepReason =
+  | "test-inner"
+  | "form"
+  | "declaration"
+  | "boundary"
+  | "withheld"
+  | "load"
+  | "cycle";
+
+/** One statement the `doors` command keeps, with its first reason. */
+export interface DoorsKept {
+  readonly importer: string;
+  readonly line: number;
+  readonly oldTarget: string;
+  readonly reason: DoorsKeepReason;
+  readonly names: ReadonlyArray<string>;
+}
+
+/** One `mock.module` argument that resolves to a candidate. */
+export interface DoorsMock {
+  readonly importer: string;
+  readonly line: number;
+  readonly oldTarget: string;
+  readonly specifier: string;
+}
+
 /** The report of one command, the same object printed with `--json`. */
 export interface Report {
   readonly command: Command;
@@ -138,6 +205,13 @@ export interface Report {
   readonly classes?: ReadonlyArray<{ readonly name: string; readonly count: number }>;
   /** The whole diff of every file the plan lists as edited by hand. */
   readonly manualDiffs?: ReadonlyArray<string>;
+  readonly candidates?: ReadonlyArray<DoorsCandidate>;
+  readonly retargeted?: ReadonlyArray<DoorsRetargeted>;
+  readonly kept?: ReadonlyArray<DoorsKept>;
+  readonly mocks?: ReadonlyArray<DoorsMock>;
+  readonly createdForwarders?: ReadonlyArray<string>;
+  readonly drained?: ReadonlyArray<string>;
+  readonly followUps?: ReadonlyArray<string>;
 }
 
 /** Exit status of a command: success, refusal, bad input. */
@@ -150,6 +224,15 @@ export const SHIM_MARKER = "// relocation-shim:";
 
 /** The fixed text before the condition in the first line of a shim. */
 export const SHIM_PREFIX = `${SHIM_MARKER} remove when `;
+
+/** The regeneration command each report lists as a follow-up. */
+export const FOLLOW_UP = {
+  manifest: "bun run scripts/pack-manifest.ts --write",
+  format: "bun run fmt",
+  catalog: "bun run catalog:build",
+  mirrors: "bun run sync-plugin-mirrors",
+  openclaw: "bunx bun@1.4.4 run build:openclaw",
+} as const;
 
 /** Code unit order of two strings. */
 export function compareCodeUnits(a: string, b: string): number {

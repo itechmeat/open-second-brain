@@ -77,7 +77,7 @@ import {
   machineStatePathIn,
   machineStateRoot,
 } from "../../src/core/state/machine-state.ts";
-import { compareHlc, parseHlc } from "../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../src/core/store-engine/index.ts";
 
 /** Stem of the per-identity state file, under {@link DERIVED_STORE_DIR}. */
 export const LOG_CATCHUP_CURSOR_STEM = "log-catchup";

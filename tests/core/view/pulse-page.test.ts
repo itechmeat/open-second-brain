@@ -48,7 +48,7 @@ import {
 import { pulseProjectOf, type PulseProject } from "../../../src/core/pulse/identity.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";

@@ -28,7 +28,7 @@ import {
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { compareRecords } from "../../../src/core/store/envelope.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
-import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { noteRootClock } from "../../../src/core/store/clock-floor.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";

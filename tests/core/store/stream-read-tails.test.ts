@@ -12,7 +12,7 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import * as fs from "node:fs";
 import { readFileSync, renameSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import * as reader from "../../../src/core/store/reader.ts";
 import { readStreamRecords, type ShardTails } from "../../../src/core/store/read/stream-read.ts";

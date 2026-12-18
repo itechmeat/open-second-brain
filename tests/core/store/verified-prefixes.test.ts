@@ -29,7 +29,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
 import { buildOperatorSnapshot } from "../../../src/core/brain/operator-snapshot.ts";

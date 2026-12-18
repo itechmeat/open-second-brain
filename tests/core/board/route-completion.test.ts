@@ -26,7 +26,7 @@ import {
 } from "../../../src/core/origin-channel.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
-import { HLC_MAX_DRIFT_MS } from "../../../src/core/store/hlc.ts";
+import { HLC_MAX_DRIFT_MS } from "../../../src/core/store-engine/index.ts";
 import * as foldCache from "../../../src/core/store/lane-fold-cache.ts";
 import { wholeLaneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
 import { lanePlaceOf } from "../../../src/core/store/lane-paths.ts";

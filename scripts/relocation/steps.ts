@@ -238,14 +238,18 @@ export function importersOf(graph: ModuleGraph, target: string): string[] {
 }
 
 /** The door of the declared module that holds `path`, with the names it forwards from `path`. */
-interface DoorFacts {
+export interface DoorFacts {
   readonly unit: string;
   readonly door: string;
   readonly declared: boolean;
   readonly forwards: ReadonlyMap<string, boolean>;
 }
 
-function doorFacts(workspace: Workspace, path: string): DoorFacts {
+export function doorFacts(
+  workspace: Workspace,
+  path: string,
+  knownFiles?: ReadonlySet<string>,
+): DoorFacts {
   const unit = unitOf(path)!;
   const door = `src/${unit}/index.ts`;
   const declared =
@@ -259,7 +263,7 @@ function doorFacts(workspace: Workspace, path: string): DoorFacts {
       if (!ts.isExportDeclaration(statement)) continue;
       const literal = statement.moduleSpecifier;
       if (literal === undefined || !ts.isStringLiteral(literal)) continue;
-      if (resolvedPath(door, literal.text) !== path) continue;
+      if (resolvedPath(door, literal.text, knownFiles ?? new Set([path])) !== path) continue;
       const clause = statement.exportClause;
       if (clause === undefined || !ts.isNamedExports(clause)) continue;
       for (const element of clause.elements) {
@@ -273,7 +277,7 @@ function doorFacts(workspace: Workspace, path: string): DoorFacts {
 }
 
 /** The names a static statement requests, with whether each is a type, or `null` when it is not eligible for the door. */
-function requestedNames(node: ts.Node): Array<{ name: string; type: boolean }> | null {
+export function requestedNames(node: ts.Node): Array<{ name: string; type: boolean }> | null {
   if (ts.isImportDeclaration(node)) {
     const clause = node.importClause;
     const bindings = clause?.namedBindings;

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { PULSE_STREAM, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
 import { pulseWrite } from "../../src/core/pulse/handler.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
-import { parseHlc } from "../../src/core/store/hlc.ts";
+import { parseHlc } from "../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { partitionDir } from "../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

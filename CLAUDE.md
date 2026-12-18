@@ -204,6 +204,22 @@ three commands of the shim procedure, `move`, `rewrite` and `remove`
 for a stated exception under R3; `move` and `rewrite` may share a pull
 request and `remove` never shares one with `move`.
 
+A `doors` run of the same tool needs no plan:
+`bun scripts/relocate.ts doors [--from <path>]... [--within <path>]...`
+retargets each statement whose door can serve it to that door and
+keeps every other statement with the first reason that applies (a
+test edge to an inner file, a form the door cannot serve, a
+declaration that would have to change, a direction fault, a withheld
+name, a change of what loads, or a cycle), and it verifies the
+combined result before writing anything. Every run of the sweep
+names its scope with `--from`, one path per scope entry, so a
+candidate outside the scope stays untouched. The command removes
+nothing: drained shims go through `remove` with a plan, and a
+drained forwarder is deleted separately. A change that removes a
+registered path also deletes its row of
+`docs/modules/forwarding-paths.md`; the test of that register fails
+for a retained path of the archived scope list that has no row.
+
 ## Verification
 
 [docs/verification.md](docs/verification.md) holds the rules of protocol

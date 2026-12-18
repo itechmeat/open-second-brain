@@ -21,6 +21,9 @@ const CONVENTIONS = "docs/module-conventions.md";
 const CATALOGUE = "docs/module-catalogue.json";
 const PAGE_SUFFIX = ".md";
 
+/** Live registers under the directory that are no module contract page. */
+const NON_CONTRACT_PAGES: ReadonlySet<string> = new Set(["docs/modules/forwarding-paths.md"]);
+
 const MAX_LINES = 80;
 const MIN_PROMISES = 3;
 const MAX_PROMISES = 7;
@@ -127,6 +130,7 @@ describe("the contract pages under docs/modules", () => {
   test("every page has the shape its tier requires", () => {
     const defects = pagePaths(repoPath(PAGES_DIR)).flatMap((path) => {
       const page = relative(REPO, path).split(sep).join("/");
+      if (NON_CONTRACT_PAGES.has(page)) return [];
       const name = page.slice(PAGES_DIR.length + 1, -PAGE_SUFFIX.length);
       return pageDefects(page, name, readFileSync(path, "utf8"), TIERS.get(name), KINDS);
     });
