@@ -143,7 +143,8 @@ export function createGuardContext(args: {
   };
 }
 
-function runTimeReach(
+/** The run-time reach of `starts` over edges already limited to run-time ones. */
+function computeRunTimeReach(
   edgesFrom: ReadonlyMap<string, ReadonlyArray<ImportEdge>>,
   starts: ReadonlyArray<string>,
 ): Reach {
@@ -153,7 +154,6 @@ function runTimeReach(
   while (queue.length > 0) {
     const path = queue.shift()!;
     for (const edge of edgesFrom.get(path) ?? []) {
-      if (!isRunTime(edge)) continue;
       if (edge.external) externals.add(edge.to);
       else if (!files.has(edge.to)) {
         files.add(edge.to);
@@ -168,7 +168,7 @@ function runtimeReach(ctx: GuardContext, starts: ReadonlyArray<string>): Reach {
   const key = starts.toSorted(compareCodeUnits).join("\u0000");
   const cached = ctx.reachCache.get(key);
   if (cached !== undefined) return cached;
-  const reach = runTimeReach(ctx.runtimeByFrom, starts);
+  const reach = computeRunTimeReach(ctx.runtimeByFrom, starts);
   ctx.reachCache.set(key, reach);
   return reach;
 }

@@ -21,6 +21,7 @@ import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
 import { doorOf, SourceFactsCollector } from "../boundaries/source-facts.ts";
 import { compareCodeUnits, type ModuleGraph } from "../boundaries/types.ts";
 import { SOURCE_PREFIX } from "../boundaries/units.ts";
+import { TreeFacts } from "./classify.ts";
 import {
   createGuardContext,
   destructuredDynamicNames,
@@ -649,7 +650,7 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     .map((path) => ({ path, replacements: counts.get(path) ?? 1 }))
     .toSorted((a, b) => compareCodeUnits(a.path, b.path));
   const followUps: string[] = [FOLLOW_UP.format];
-  const reachable = openclawReachable(graph);
+  const reachable = new TreeFacts(root, graph).openclawReachable();
   if (editedRows.some((entry) => reachable.has(entry.path))) {
     followUps.push(FOLLOW_UP.openclaw);
   }
@@ -667,25 +668,6 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
       edited: editedRows,
     }),
   };
-}
-
-/** The source files reachable from the OpenClaw entry through source import edges. */
-function openclawReachable(graph: ModuleGraph): ReadonlySet<string> {
-  const next = new Map<string, string[]>();
-  for (const edge of graph.edges) {
-    if (edge.external) continue;
-    next.set(edge.from, [...(next.get(edge.from) ?? []), edge.to]);
-  }
-  const entry = "src/openclaw/index.ts";
-  const seen = new Set<string>();
-  const queue = graph.files.some((file) => file.path === entry) ? [entry] : [];
-  while (queue.length > 0) {
-    const path = queue.pop()!;
-    if (seen.has(path)) continue;
-    seen.add(path);
-    queue.push(...(next.get(path) ?? []));
-  }
-  return seen;
 }
 
 /**
