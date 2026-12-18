@@ -27,10 +27,15 @@ export const ENTRY_POINTS: ReadonlyArray<string> = [
   "src/openclaw/index.ts",
 ];
 
-const HOOKS_PREFIX = "hooks/";
+export const HOOKS_PREFIX = "hooks/";
 /** The prefix of an external target that names a file of the repository outside `src/`. */
 const REPOSITORY_PATH_PREFIX = "./";
 const FOLLOWED_PREFIXES: ReadonlyArray<string> = [SOURCE_PREFIX, HOOKS_PREFIX];
+
+/** Whether a repository path lies in the load tree of rule D6 (`src/` or `hooks/`). */
+export function isLoadTreePath(path: string): boolean {
+  return FOLLOWED_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
 
 /** One edge of the load graph, between two files under `src/` or `hooks/`. */
 export interface LoadEdge {

@@ -857,8 +857,10 @@ describe("review regression guards", () => {
 });
 
 describe("resolvedPath", () => {
-  test("a bare dot or dot-dot specifier names its directory and prefers a known index file", () => {
+  test("a specifier ending in a dot segment names its directory and prefers a known index file", () => {
     const files = new Set([
+      "src.ts",
+      "src/index.ts",
       "src/core.ts",
       "src/core/index.ts",
       "src/core/foo.ts",
@@ -868,5 +870,8 @@ describe("resolvedPath", () => {
     ]);
     expect(resolvedPath("src/core/foo/user.ts", ".", files)).toBe("src/core/foo/index.ts");
     expect(resolvedPath("src/core/foo/parent.ts", "..", files)).toBe("src/core/index.ts");
+    expect(resolvedPath("src/core/foo/parent.ts", "../..", files)).toBe("src/index.ts");
+    expect(resolvedPath("src/core/foo/user.ts", "./..", files)).toBe("src/core/index.ts");
+    expect(resolvedPath("src/core/foo/parent.ts", "../.", files)).toBe("src/core/index.ts");
   });
 });

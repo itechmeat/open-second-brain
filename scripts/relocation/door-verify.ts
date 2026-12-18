@@ -19,12 +19,18 @@ import { moduleCycles } from "../boundaries/planned.ts";
 import { collectProcessUses } from "../boundaries/process-uses.ts";
 import { resolveSpecifier } from "../boundaries/resolve.ts";
 import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
-import { loadListing, type LoadEdge } from "../boundaries/load-points.ts";
+import {
+  HOOKS_PREFIX,
+  isLoadTreePath,
+  loadListing,
+  type LoadEdge,
+} from "../boundaries/load-points.ts";
 import { doorOf, SourceFactsCollector, type SourceFacts } from "../boundaries/source-facts.ts";
 import {
   compareCodeUnits,
   type ImportEdge,
   type ModuleGraph,
+  type RawImport,
   type SourceFileFacts,
 } from "../boundaries/types.ts";
 import { SOURCE_PREFIX, unitOf } from "../boundaries/units.ts";
@@ -279,12 +285,6 @@ export interface VerifyResult {
   readonly edited: ReadonlyMap<string, string>;
 }
 
-const HOOKS_PREFIX = "hooks/";
-
-function inLoadTree(path: string): boolean {
-  return path.startsWith(SOURCE_PREFIX) || path.startsWith(HOOKS_PREFIX);
-}
-
 /**
  * The load sets of the tree: relative specifiers resolve with the same
  * extension-aware lookup as candidate discovery, so extensionless and
@@ -300,13 +300,16 @@ function loadSetsOf(
     .filter((path) => path.startsWith(HOOKS_PREFIX))
     .toSorted(compareCodeUnits);
   const edges: LoadEdge[] = [];
-  for (const [from, text] of texts) {
-    if (!inLoadTree(from)) continue;
-    for (const raw of collectImports(parseSource(from, text)).imports) {
+  const pushEdges = (from: string, imports: ReadonlyArray<RawImport>): void => {
+    for (const raw of imports) {
       const to = resolvedPath(from, raw.specifier, knownFiles);
-      if (to === null || !knownFiles.has(to) || !inLoadTree(to)) continue;
+      if (to === null || !knownFiles.has(to) || !isLoadTreePath(to)) continue;
       edges.push({ from, to, kinds: [raw.kind] });
     }
+  };
+  for (const file of graph.files) pushEdges(file.path, file.imports);
+  for (const path of hookFiles) {
+    pushEdges(path, collectImports(parseSource(path, texts.get(path)!)).imports);
   }
   return loadListing(graph, hookFiles, edges);
 }

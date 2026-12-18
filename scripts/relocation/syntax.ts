@@ -138,8 +138,9 @@ export function resolvedPath(
   const path = join(dirname(from), specifier);
   if (path === PARENT_DIRECTORY || path.startsWith(`${PARENT_DIRECTORY}/`)) return null;
   if (knownFiles === undefined) return path;
+  const lastSegment = specifier.slice(specifier.lastIndexOf("/") + 1);
   const namesDirectory =
-    path.endsWith("/") || specifier === CURRENT_DIRECTORY || specifier === PARENT_DIRECTORY;
+    path.endsWith("/") || lastSegment === CURRENT_DIRECTORY || lastSegment === PARENT_DIRECTORY;
   if (namesDirectory) {
     const directoryIndex = join(path, DIRECTORY_INDEX);
     return knownFiles.has(directoryIndex) ? directoryIndex : path;
