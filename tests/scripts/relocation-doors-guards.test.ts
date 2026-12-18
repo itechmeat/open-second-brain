@@ -160,12 +160,7 @@ describe("forms the door cannot serve stay", () => {
 
   test("a computed key in a destructured dynamic import stays as form", () => {
     const text = `const key = "now";\nconst { [key]: now } = await import("../core/brain/time.ts");\nexport const u = now;\n`;
-    const root = doorsTree({ "src/cli/user.ts": text });
-    const result = runDoors(root);
-    const report = doorsReport(result);
-    expect(result.exitCode).toBe(0);
-    expect(readTree(root, "src/cli/user.ts")).toBe(text);
-    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["form"]);
+    expectStays(doorsTree({ "src/cli/user.ts": text }), "src/cli/user.ts", "form");
   });
 
   test("default, namespace, side-effect, star, dynamic and type-query forms stay", () => {
@@ -417,20 +412,15 @@ describe("load reasons stay", () => {
   });
 
   test("a forwarder outside src that alone loads a source file with an effect stays", () => {
-    const user = `import { now } from "./lib/fwd.ts";\nexport const u = now;\n`;
     const root = doorsTree({
       "hooks/lib/fwd.ts":
         `import { now } from "../../src/core/paths/index.ts";\n` +
         `import { boot } from "../../src/core/loose/boot.ts";\n` +
         `export { now };\nexport const b = boot;\n`,
       "src/core/loose/boot.ts": `export const boot = 1;\nconsole.log("boot");\n`,
-      "hooks/user.ts": user,
+      "hooks/user.ts": `import { now } from "./lib/fwd.ts";\nexport const u = now;\n`,
     });
-    const result = runDoors(root);
-    const report = doorsReport(result);
-    expect(result.exitCode).toBe(0);
-    expect(readTree(root, "hooks/user.ts")).toBe(user);
-    expect(keptOf(report, "hooks/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
+    expectStays(root, "hooks/user.ts", "load");
   });
 
   test("a forwarder outside src whose door reaches another module retargets", () => {
@@ -441,10 +431,18 @@ describe("load reasons stay", () => {
       "hooks/user.ts": `import { now } from "./lib/fwd.ts";\nexport const u = now;\n`,
     });
     const result = runDoors(root);
+    const report = doorsReport(result);
     expect(result.exitCode).toBe(0);
     expect(readTree(root, "hooks/user.ts")).toBe(
       `import { now } from "../src/core/paths/index.ts";\nexport const u = now;\n`,
     );
+    expect(keptOf(report, "hooks/user.ts")).toEqual([]);
+    expect(report.retargeted).toContainEqual({
+      importer: "hooks/user.ts",
+      line: 1,
+      oldTarget: "hooks/lib/fwd.ts",
+      door: PATHS_DOOR,
+    });
   });
 
   test.each([
@@ -457,13 +455,11 @@ describe("load reasons stay", () => {
       `const key = (): string => "k";\n` +
       classText +
       `export { now };\n`;
-    const user = `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`;
-    const root = doorsTree({ "src/core/loose/fwd.ts": fwd, "src/cli/user.ts": user });
-    const result = runDoors(root);
-    const report = doorsReport(result);
-    expect(result.exitCode).toBe(0);
-    expect(readTree(root, "src/cli/user.ts")).toBe(user);
-    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
+    const root = doorsTree({
+      "src/core/loose/fwd.ts": fwd,
+      "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
+    });
+    expectStays(root, "src/cli/user.ts", "load");
   });
 });
 
