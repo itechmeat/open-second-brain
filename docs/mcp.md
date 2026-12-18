@@ -1337,8 +1337,9 @@ brain_note: refused (server_outdated). Open Second Brain 2.3.2 is installed, but
   removed or moved.
   Added paths, the size lines, the order of lines and paths outside `src/`
   and `hooks/` do not count. A list that cannot be read, because it is
-  missing, a link, above 1 MiB or was not remembered at the start, counts
-  as unchanged. A read tool is never refused for this reason: a read that
+  missing, a link, above 1 MiB, missing either size-ceiling line (a read
+  during a rewrite) or was not remembered at the start, counts as
+  unchanged. A read tool is never refused for this reason: a read that
   loads a moved file lazily can fail with a load error until the session
   restarts.
 - **What cannot be read is never a refusal.** No usable record or no entry

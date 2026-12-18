@@ -391,7 +391,8 @@ the checkout were removed or moved, and refuses every later write until the
 session restarts. Reads are not checked this way: a read that loads a moved
 file lazily can fail until the session restarts. Added paths, size lines,
 a reordered list and paths outside `src/` and `hooks/` change nothing, and
-a list that cannot be read counts as unchanged.
+a list that cannot be read, including one missing a size-ceiling line,
+counts as unchanged.
 
 **Sessions of 2.2.0 and 2.3.0 keep their code.** A session of an earlier
 release that outlives the update runs and writes with its own version,

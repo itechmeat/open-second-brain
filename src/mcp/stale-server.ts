@@ -108,10 +108,20 @@ const PACKAGE_FILES_NAME = "package-files.txt";
 const PACKAGE_FILES_MAX_BYTES = 1024 * 1024;
 
 /**
+ * The two size-ceiling lines every complete `package-files.txt` declares
+ * (`scripts/pack-manifest.ts`). A list missing either was read while it was
+ * being rewritten and counts as unreadable.
+ */
+const PACKAGE_FILES_CEILING_LINES: readonly RegExp[] = Object.freeze([
+  /^# Maximum packed size: \d+ bytes$/,
+  /^# Maximum unpacked size: \d+ bytes$/,
+]);
+
+/**
  * The shipped paths under `src/` and `hooks/` in `package-files.txt` at
  * `root`, or `null` when the list cannot be read: missing, a link, not a
- * regular file or above 1 MiB. Lines that start with `#` or `?` are no
- * paths and are ignored.
+ * regular file, above 1 MiB or lacking either size-ceiling line. Lines
+ * that start with `#` or `?` are no paths and are ignored.
  */
 function readPackagePaths(root: string | null): ReadonlySet<string> | null {
   if (root === null) return null;
@@ -126,11 +136,18 @@ function readPackagePaths(root: string | null): ReadonlySet<string> | null {
   const text = readSeenFile(path, seen, PACKAGE_FILES_MAX_BYTES);
   if (text === null) return null;
   const paths = new Set<string>();
+  const ceilings = new Set<RegExp>();
   for (const raw of text.split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const ceiling = PACKAGE_FILES_CEILING_LINES.find((pattern) => pattern.test(line));
+    if (ceiling !== undefined) {
+      ceilings.add(ceiling);
+      continue;
+    }
     if (line === "" || line.startsWith("#") || line.startsWith("?")) continue;
     if (line.startsWith("src/") || line.startsWith("hooks/")) paths.add(line);
   }
+  if (ceilings.size !== PACKAGE_FILES_CEILING_LINES.length) return null;
   return paths;
 }
 

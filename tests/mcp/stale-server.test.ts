@@ -174,16 +174,25 @@ function checkoutRoot(name: string, list?: string, version = "2.3.1"): string {
   return dir;
 }
 
-const PACKED_LIST =
-  "# Open Second Brain packed file manifest\n" +
-  "# Maximum packed size: 100 bytes\n" +
-  "# Maximum unpacked size: 200 bytes\n" +
-  "? src/core/optional.ts\n" +
-  "? native/optional.bin\n" +
-  "README.md\n" +
-  "src/core/a.ts\n" +
-  "hooks/h.ts\n" +
-  "src/core/b.ts\n";
+/** A complete shipped-path list: both size-ceiling lines and the given entries. */
+function manifestList(...entries: string[]): string {
+  return [
+    "# Open Second Brain packed file manifest",
+    "# Maximum packed size: 100 bytes",
+    "# Maximum unpacked size: 200 bytes",
+    ...entries,
+    "",
+  ].join("\n");
+}
+
+const PACKED_LIST = manifestList(
+  "? src/core/optional.ts",
+  "? native/optional.bin",
+  "README.md",
+  "src/core/a.ts",
+  "hooks/h.ts",
+  "src/core/b.ts",
+);
 
 /**
  * The shipped paths of a checkout: the set under `src/` and `hooks/` is
@@ -201,12 +210,13 @@ describe("the shipped-path list of a checkout", () => {
     expect(guard.reason()).toBeNull();
     writeFileSync(
       join(root, "package-files.txt"),
-      "# changed size line: 9000 bytes\n" +
-        "src/core/new.ts\n" +
-        "src/core/b.ts\n" +
-        "src/core/a.ts\n" +
-        "hooks/h.ts\n" +
-        "hooks/new.ts\n",
+      manifestList(
+        "src/core/new.ts",
+        "src/core/b.ts",
+        "src/core/a.ts",
+        "hooks/h.ts",
+        "hooks/new.ts",
+      ).replace("# Maximum packed size: 100 bytes", "# Maximum packed size: 9000 bytes"),
     );
     clock += STALE_SERVER_CHECK_MS;
     expect(guard.reason()).toBeNull();
@@ -217,7 +227,7 @@ describe("the shipped-path list of a checkout", () => {
     let clock = 1_000_000;
     const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
     expect(guard.reason()).toBeNull();
-    writeFileSync(join(root, "package-files.txt"), "src/core/a.ts\n");
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
     clock += STALE_SERVER_CHECK_MS - 1;
     expect(guard.reason()).toBeNull();
     clock += 1;
@@ -242,12 +252,28 @@ describe("the shipped-path list of a checkout", () => {
 
   test("a list that is missing or above 1 MiB counts as unchanged", () => {
     for (const kind of ["missing", "large"] as const) {
-      const root = checkoutRoot(`checkout-${kind}`, "src/core/a.ts\n");
+      const root = checkoutRoot(`checkout-${kind}`, manifestList("src/core/a.ts"));
       let clock = 1_000_000;
       const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
       const file = join(root, "package-files.txt");
       if (kind === "missing") rmSync(file);
       else writeFileSync(file, `src/core/b.ts\n#${"x".repeat(1024 * 1024)}\n`);
+      clock += STALE_SERVER_CHECK_MS;
+      expect(guard.reason()).toBeNull();
+    }
+  });
+
+  test("a list missing either size-ceiling line counts as unchanged", () => {
+    for (const kind of ["no-packed", "no-unpacked"] as const) {
+      const root = checkoutRoot(`checkout-${kind}`, manifestList("src/core/a.ts"));
+      let clock = 1_000_000;
+      const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+      const file = join(root, "package-files.txt");
+      const incomplete =
+        kind === "no-packed"
+          ? "# Maximum unpacked size: 200 bytes\nsrc/core/b.ts\n"
+          : "# Maximum packed size: 100 bytes\nsrc/core/b.ts\n";
+      writeFileSync(file, incomplete);
       clock += STALE_SERVER_CHECK_MS;
       expect(guard.reason()).toBeNull();
     }
@@ -269,7 +295,7 @@ describe("the shipped-path list of a checkout", () => {
     const root = checkoutRoot("checkout-no-list");
     let clock = 1_000_000;
     const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
-    writeFileSync(join(root, "package-files.txt"), "src/core/a.ts\n");
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/a.ts"));
     clock += STALE_SERVER_CHECK_MS;
     expect(guard.reason()).toBeNull();
   });
@@ -316,14 +342,14 @@ describe("the shipped-path list of a checkout", () => {
   });
 
   test("a read tool never reads the shipped-path list", async () => {
-    const root = checkoutRoot("checkout-read", "src/core/a.ts\n");
+    const root = checkoutRoot("checkout-read", manifestList("src/core/a.ts"));
     const list = join(root, "package-files.txt");
     let clock = 1_000_000;
     const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
     const vault = join(tmp, "read-vault");
     mkdirSync(vault, { recursive: true });
     const server = new MCPServer({ vault }, { staleGuard: guard });
-    writeFileSync(list, "src/core/b.ts\n");
+    writeFileSync(list, manifestList("src/core/b.ts"));
     const looks = spyOn(nodeFs, "lstatSync");
     try {
       await server.callTool("brain_status", {});
@@ -337,12 +363,12 @@ describe("the shipped-path list of a checkout", () => {
   });
 
   test("a read look does not delay the source look of the next write", () => {
-    const root = checkoutRoot("checkout-read-then-write", "src/core/a.ts\n");
+    const root = checkoutRoot("checkout-read-then-write", manifestList("src/core/a.ts"));
     let clock = 1_000_000;
     const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
     clock += STALE_SERVER_CHECK_MS;
     expect(guard.reasonForRead()).toBeNull();
-    writeFileSync(join(root, "package-files.txt"), "src/core/b.ts\n");
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/b.ts"));
     clock += 1_000;
     expect(guard.reason()).toContain("source files of the checkout were removed or moved");
   });
@@ -359,12 +385,12 @@ describe("the shipped-path list of a checkout", () => {
       return { pid: 0 };
     }) as typeof o2bCommand.spawnSelfDetached);
     try {
-      const root = checkoutRoot("checkout-dream", "src/core/a.ts\n");
+      const root = checkoutRoot("checkout-dream", manifestList("src/core/a.ts"));
       const guard = new StaleServerGuard({ root, running: "2.3.1" });
       const vault = join(tmp, "dream-vault");
       mkdirSync(vault, { recursive: true });
       const server = new MCPServer({ vault, configPath: f.configPath }, { staleGuard: guard });
-      writeFileSync(join(root, "package-files.txt"), "src/core/b.ts\n");
+      writeFileSync(join(root, "package-files.txt"), manifestList("src/core/b.ts"));
       let refused: unknown = null;
       try {
         await server.callTool("brain_note", { text: "A note" });
@@ -836,7 +862,7 @@ describe("the way out of a refusal, and the mark", () => {
       mkdirSync(root, { recursive: true });
       writePackage(root, "2.3.1");
       const list = join(root, "package-files.txt");
-      writeFileSync(list, "src/core/a.ts\n");
+      writeFileSync(list, manifestList("src/core/a.ts"));
       let clock = Date.parse("2026-12-01T10:00:00.000Z");
       const guard = new StaleServerGuard({
         root,
@@ -846,7 +872,7 @@ describe("the way out of a refusal, and the mark", () => {
         now: () => clock,
       });
       expect(guard.reason()).toBeNull();
-      writeFileSync(list, "src/core/b.ts\n");
+      writeFileSync(list, manifestList("src/core/b.ts"));
       clock += STALE_SERVER_CHECK_MS;
       const message = refusalOf(guard);
       expect(message).toContain("source files of the checkout were removed or moved");
