@@ -747,3 +747,65 @@ describe("verification before writing", () => {
     ]);
   });
 });
+
+describe("review regression guards", () => {
+  test("a destructured local binding in a forwarder counts as an effect", () => {
+    const fwd = `import { now } from "../paths/index.ts";\nexport { now };\nconst copy = now;\nconst { value } = copy;\nexport const use = value;\n`;
+    const root = doorsTree({
+      "src/core/loose/fwd.ts": fwd,
+      "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
+    });
+    expectStays(root, "src/cli/user.ts", "load");
+  });
+
+  test("a source forwarder with an unrecorded extensionless load stays", () => {
+    const fwd = `export { now } from "../paths/index.ts";\nexport { helper } from "./helper";\n`;
+    const root = doorsTree({
+      "src/core/loose/fwd.ts": fwd,
+      "src/core/loose/helper.ts": `export const helper = 1;\n`,
+      "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
+    });
+    expectStays(root, "src/cli/user.ts", "load");
+  });
+
+  test("a dynamic import of the old path is not an eager load of the door", () => {
+    const root = doorsTree({
+      "src/core/paths/index.ts": `export { now } from "./time.ts";\nexport { init } from "../loose/init.ts";\n`,
+      "src/core/paths/time.ts": `export const now = async (): Promise<unknown> => import("../loose/init.ts");\n`,
+      "src/core/loose/init.ts": `export const init = 1;\nconsole.log("init");\n`,
+      "src/cli/user.ts": USER,
+    });
+    expectStays(root, "src/cli/user.ts", "load");
+  });
+
+  test("a module file importing its own door through a shim stays", () => {
+    const root = doorsTree({
+      "src/core/paths/old.ts": shim("./index.ts"),
+      "src/core/paths/local.ts": `import { now } from "./old.ts";\nexport const mine = now;\n`,
+    });
+    expectStays(root, "src/core/paths/local.ts", "boundary");
+  });
+
+  test("verification refuses a domain door that adds an inner file to a load point", () => {
+    const root = doorsTree({
+      "docs/module-catalogue.json": catalogue(
+        { name: "core/sessions", layer: "domain" },
+        { name: "cli", layer: "composition", units: ["cli"] },
+      ),
+      "src/core/sessions/module.json": declaration("domain"),
+      "src/core/sessions/index.ts": `export { now } from "./time.ts";\nexport { extra } from "./extra.ts";\n`,
+      "src/core/sessions/time.ts": `export const now = (): string => "now";\n`,
+      "src/core/sessions/extra.ts": `export const extra = 1;\n`,
+      "src/core/brain/sess.ts": shim("../sessions/time.ts"),
+      "src/cli/main.ts": `import { now } from "../core/brain/sess.ts";\nexport const u = now;\n`,
+    });
+    const before = snapshotTree(root);
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(1);
+    expect(snapshotTree(root)).toEqual(before);
+    expect(report.refusals.map((entry) => entry.detail).join("\n")).toContain(
+      "new load src/cli/main.ts adds",
+    );
+  });
+});

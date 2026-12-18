@@ -249,17 +249,37 @@ describe("a forwarder created by the run", () => {
     );
   });
 
-  test("a door of another module that takes the door is no created forwarder", () => {
+  test("a file of another declared module that takes the door is no created forwarder", () => {
     const root = doorsTree({
       "src/core/sessions/module.json": declaration("domain", ["core/paths"]),
-      "src/core/sessions/index.ts": `export { now } from "../brain/time.ts";\n`,
+      "src/core/sessions/use.ts": `import { now } from "../brain/time.ts";\nexport const u = now;\n`,
     });
     const result = runDoors(root);
     const report = doorsReport(result);
     expect(result.exitCode).toBe(0);
-    expect(readTree(root, "src/core/sessions/index.ts")).toBe(
-      `export { now } from "../paths/index.ts";\n`,
+    expect(readTree(root, "src/core/sessions/use.ts")).toBe(
+      `import { now } from "../paths/index.ts";\nexport const u = now;\n`,
     );
+    expect(report.createdForwarders).toEqual([]);
+  });
+
+  test("a door of another module never forwards from another module's door", () => {
+    const text = `export { now } from "../brain/time.ts";\n`;
+    const root = doorsTree({
+      "src/core/sessions/module.json": declaration("domain", ["core/paths"]),
+      "src/core/sessions/index.ts": text,
+    });
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/core/sessions/index.ts")).toBe(text);
+    expect(report.kept).toContainEqual({
+      importer: "src/core/sessions/index.ts",
+      line: 1,
+      oldTarget: TIME_SHIM,
+      reason: "boundary",
+      names: ["now"],
+    });
     expect(report.createdForwarders).toEqual([]);
   });
 
@@ -434,5 +454,33 @@ describe("the candidate preview", () => {
     expect(candidateOf(report, "src/core/loose/fwd.ts")?.forwardedNames).toEqual([
       { name: "now", importerCount: 1, drained: false },
     ]);
+  });
+});
+
+describe("review regression filters and specifiers", () => {
+  test("within the repository root selects every importer", () => {
+    const root = doorsTree({ "src/cli/user.ts": USER });
+    const result = runDoors(root, ["--within", "."]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(USER_DOOR);
+  });
+
+  test("an extensionless outside importer makes an inner file a candidate", () => {
+    const root = doorsTree({
+      "src/cli/user.ts": `import { now } from "../core/paths/time";\nexport const u = now;\n`,
+    });
+    const result = runDoors(root, ["--from", PATHS_TIME]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(USER_DOOR);
+  });
+
+  test("a directory specifier with a trailing slash takes the door", () => {
+    const root = doorsTree({
+      "src/core/loose/sub/index.ts": `export { now } from "../../paths/index.ts";\n`,
+      "src/cli/user.ts": `import { now } from "../core/loose/sub/";\nexport const u = now;\n`,
+    });
+    const result = runDoors(root);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(USER_DOOR);
   });
 });

@@ -19,6 +19,7 @@ import { moduleCycles } from "../boundaries/planned.ts";
 import { collectProcessUses } from "../boundaries/process-uses.ts";
 import { resolveSpecifier } from "../boundaries/resolve.ts";
 import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
+import { HookImports, loadListing } from "../boundaries/load-points.ts";
 import { doorOf, SourceFactsCollector, type SourceFacts } from "../boundaries/source-facts.ts";
 import {
   compareCodeUnits,
@@ -215,6 +216,10 @@ function findingStatements(
       (entry) => moduleOfPath(entry.target, declaredSet) === finding.target,
     );
     if (toTarget.length > 0) return statesOf(toTarget);
+    const fromTarget = retargets.filter(
+      (entry) => moduleOfPath(entry.oldTarget, declaredSet) === finding.target,
+    );
+    if (fromTarget.length > 0) return statesOf(fromTarget);
     if (inModule.length > 0) return statesOf(inModule);
   }
   return statesOf(retargets);
@@ -273,6 +278,53 @@ export interface VerifyResult {
   readonly edited: ReadonlyMap<string, string>;
 }
 
+function loadSetsOf(
+  graph: ModuleGraph,
+  texts: ReadonlyMap<string, string>,
+  root: string,
+): ReturnType<typeof loadListing> {
+  const hooks = new HookImports();
+  for (const [path, text] of texts) {
+    if (path.startsWith("hooks/")) hooks.visit(path, parseSource(path, text));
+  }
+  return loadListing(graph, hooks.files(), hooks.edges(root, graph));
+}
+
+function valueReachOf(graph: ModuleGraph, start: string): Set<string> {
+  const next = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (edge.external || !edge.kinds.includes("value")) continue;
+    next.set(edge.from, [...(next.get(edge.from) ?? []), edge.to]);
+  }
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    for (const target of next.get(queue.shift()!) ?? []) {
+      if (seen.has(target)) continue;
+      seen.add(target);
+      queue.push(target);
+    }
+  }
+  return seen;
+}
+
+function loadStatements(
+  point: string,
+  added: ReadonlyArray<string>,
+  graph: ModuleGraph,
+  retargets: ReadonlyArray<RetargetInternal>,
+): string[] {
+  const reaching = new Map<string, Set<string>>();
+  for (const entry of retargets) {
+    if (!reaching.has(entry.target)) reaching.set(entry.target, valueReachOf(graph, entry.target));
+  }
+  const causing = retargets.filter(
+    (entry) =>
+      entry.importer === point || added.some((file) => reaching.get(entry.target)?.has(file)),
+  );
+  return statesOf(causing.length > 0 ? causing : retargets);
+}
+
 /**
  * Verify the computed retargets of one run on the combined graph. An
  * orphaned `exceptions` entry keeps its first importer statement
@@ -282,6 +334,13 @@ export interface VerifyResult {
  */
 export function verifyRetargets(args: VerifyArgs): VerifyResult {
   const { graph, modules, declaredSet, shims, plannedOf } = args;
+  const beforeLoads = loadSetsOf(graph, args.texts, args.root);
+  const admittedLoad = (path: string): boolean => {
+    const moduleName = moduleOfPath(path, declaredSet);
+    if (moduleName === null) return false;
+    if (path === doorOf(moduleName)) return true;
+    return modules.find((module) => module.name === moduleName)?.fields?.layer === "kernel";
+  };
   const beforeFindings: Finding[] = [];
   allowFindings(graph, modules, shims, beforeFindings);
   const beforeAllowKeys = new Set(beforeFindings.map(findingKey));
@@ -298,6 +357,9 @@ export function verifyRetargets(args: VerifyArgs): VerifyResult {
   for (;;) {
     const edited = editedTextsFor(current, args.texts);
     const virtual = virtualGraph(graph, edited, args.root);
+    const mergedTexts = new Map(args.texts);
+    for (const [path, text] of edited) mergedTexts.set(path, text);
+    const afterLoads = loadSetsOf(virtual, mergedTexts, args.root);
     const virtualShims = validateShims(args.root, virtual, factsWith(args.facts, edited), null, []);
     const afterFindings: Finding[] = [];
     allowFindings(virtual, modules, virtualShims, afterFindings);
@@ -351,6 +413,18 @@ export function verifyRetargets(args: VerifyArgs): VerifyResult {
         from: "",
         code: "verification",
         detail: `new finding ${renderFinding(finding)}; statements: ${statementList(findingStatements(finding, current, modules, declaredSet))}`,
+      });
+    }
+    for (const [point, set] of afterLoads) {
+      const before = beforeLoads.get(point);
+      if (before === undefined) continue;
+      const known = new Set(before.files);
+      const added = set.files.filter((file) => !known.has(file) && !admittedLoad(file));
+      if (added.length === 0) continue;
+      refusals.push({
+        from: "",
+        code: "verification",
+        detail: `new load ${point} adds ${added.join(", ")}; statements: ${statementList(loadStatements(point, added, virtual, current))}`,
       });
     }
     for (const edge of newFaults) {

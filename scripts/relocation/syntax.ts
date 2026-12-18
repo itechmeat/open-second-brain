@@ -131,10 +131,15 @@ export function resolvedPath(
   if (!isRelativeSpecifier(specifier)) return null;
   const path = join(dirname(from), specifier);
   if (path === ".." || path.startsWith("../")) return null;
-  if (knownFiles === undefined || knownFiles.has(path)) return path;
+  if (knownFiles === undefined) return path;
+  if (path.endsWith("/")) {
+    const directoryIndex = join(path, "index.ts");
+    return knownFiles.has(directoryIndex) ? directoryIndex : path;
+  }
+  if (knownFiles.has(path)) return path;
   const withExtension = `${path}.ts`;
   if (knownFiles.has(withExtension)) return withExtension;
-  const directoryIndex = `${path}/index.ts`;
+  const directoryIndex = join(path, "index.ts");
   return knownFiles.has(directoryIndex) ? directoryIndex : path;
 }
 

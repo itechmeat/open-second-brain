@@ -19,7 +19,11 @@ import { specifierImportedName } from "../boundaries/imports.ts";
 import { plannedModules } from "../boundaries/planned.ts";
 import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
 import { doorOf, SourceFactsCollector } from "../boundaries/source-facts.ts";
-import { compareCodeUnits, type ModuleGraph } from "../boundaries/types.ts";
+import {
+  compareCodeUnits,
+  isMissingDirectoryError,
+  type ModuleGraph,
+} from "../boundaries/types.ts";
 import { SOURCE_PREFIX } from "../boundaries/units.ts";
 import { TreeFacts } from "./classify.ts";
 import {
@@ -82,12 +86,14 @@ function normalizeFilterPath(path: string): string {
   let out = path;
   while (out.startsWith("./")) out = out.slice(2);
   while (out.length > 1 && out.endsWith("/")) out = out.slice(0, -1);
-  return out;
+  return out === "." ? "" : out;
 }
 
 function withinMatches(importer: string, within: ReadonlyArray<string>): boolean {
   if (within.length === 0) return true;
-  return within.some((prefix) => importer === prefix || importer.startsWith(`${prefix}/`));
+  return within.some(
+    (prefix) => prefix === "" || importer === prefix || importer.startsWith(`${prefix}/`),
+  );
 }
 
 function readText(workspace: Workspace, path: string): string | null {
@@ -101,8 +107,9 @@ function nativeFiles(root: string): string[] {
     let entries;
     try {
       entries = readdirSync(join(root, ...dir.split("/")), { withFileTypes: true });
-    } catch {
-      return;
+    } catch (error) {
+      if (isMissingDirectoryError(error)) return;
+      throw error;
     }
     for (const entry of entries) {
       const path = `${dir}/${entry.name}`;
@@ -158,8 +165,8 @@ function detectForwarder(
   path: string,
   text: string,
   doorByPath: ReadonlyMap<string, string>,
+  knownFiles: ReadonlySet<string>,
 ): ForwarderFacts | null {
-  const doorPaths = new Set(doorByPath.keys());
   const sourceFile = parseSource(path, text);
   const bindingCounts = new Map<string, number>();
   const countBinding = (name: string): void => {
@@ -202,7 +209,7 @@ function detectForwarder(
       ) {
         return;
       }
-      const resolved = resolvedPath(path, specifier.text, doorPaths);
+      const resolved = resolvedPath(path, specifier.text, knownFiles);
       if (resolved === null || !doorByPath.has(resolved)) return;
       forwardingStatements.add(index);
       for (const element of bindings.elements) {
@@ -219,7 +226,7 @@ function detectForwarder(
     if (!ts.isExportDeclaration(statement)) return;
     if (statement.moduleSpecifier !== undefined) {
       if (!ts.isStringLiteral(statement.moduleSpecifier)) return;
-      const resolved = resolvedPath(path, statement.moduleSpecifier.text, doorPaths);
+      const resolved = resolvedPath(path, statement.moduleSpecifier.text, knownFiles);
       const clause = statement.exportClause;
       if (resolved === null || !doorByPath.has(resolved)) return;
       if (clause === undefined || !ts.isNamedExports(clause) || clause.elements.length === 0)
@@ -260,8 +267,18 @@ function buildCandidates(args: {
   readonly shims: ShimTargets;
   readonly importersOf: ReadonlyMap<string, ReadonlySet<string>>;
   readonly scanFiles: ReadonlyArray<string>;
+  readonly knownFiles: ReadonlySet<string>;
 }): InternalCandidate[] {
-  const { graph, workspace, declaredSet, candidateUnits, doorByPath, shims, scanFiles } = args;
+  const {
+    graph,
+    workspace,
+    declaredSet,
+    candidateUnits,
+    doorByPath,
+    shims,
+    scanFiles,
+    knownFiles,
+  } = args;
   const importersOf = args.importersOf;
   const byPath = new Map<string, InternalCandidate>();
   const add = (candidate: InternalCandidate): void => {
@@ -301,7 +318,7 @@ function buildCandidates(args: {
     if (byPath.has(path) || moduleOfPath(path, declaredSet) !== null) continue;
     const text = readText(workspace, path);
     if (text === null) continue;
-    const facts = detectForwarder(path, text, doorByPath);
+    const facts = detectForwarder(path, text, doorByPath, knownFiles);
     if (facts === null) continue;
     add({
       path,
@@ -389,6 +406,47 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     importersOf.set(edge.to, (importersOf.get(edge.to) ?? new Set()).add(edge.from));
   }
   const scanFiles = sortedUnique([...graph.files.map((file) => file.path), ...graph.importers]);
+  const texts = new Map<string, string>();
+  const knownFiles = new Set(scanFiles);
+  const rawSites: Array<{
+    readonly file: string;
+    readonly line: number;
+    readonly site: SpecifierSite;
+    readonly oldTarget: string | null;
+    readonly requested: RequestedNames | null;
+    readonly dynamicNames: ReadonlyArray<string> | null;
+  }> = [];
+  for (const file of scanFiles) {
+    const text = readText(workspace, file);
+    if (text === null) continue;
+    texts.set(file, text);
+    const sourceFile = parseSource(file, text);
+    for (const site of specifierSites(sourceFile)) {
+      rawSites.push({
+        file,
+        line: sourceFile.getLineAndCharacterOfPosition(site.node.getStart(sourceFile)).line + 1,
+        site,
+        oldTarget: resolvedPath(file, site.specifier, knownFiles),
+        requested: requestedNames(site.node),
+        dynamicNames: destructuredDynamicNames(site.node),
+      });
+    }
+  }
+  const resolvedImporters = new Map<string, Set<string>>();
+  for (const raw of rawSites) {
+    if (raw.oldTarget === null) continue;
+    resolvedImporters.set(
+      raw.oldTarget,
+      (resolvedImporters.get(raw.oldTarget) ?? new Set()).add(raw.file),
+    );
+  }
+  const allImporters = new Map<string, Set<string>>();
+  for (const [path, set] of importersOf) allImporters.set(path, new Set(set));
+  for (const [path, set] of resolvedImporters) {
+    const merged = allImporters.get(path) ?? new Set<string>();
+    for (const file of set) merged.add(file);
+    allImporters.set(path, merged);
+  }
   const candidates = buildCandidates({
     graph,
     workspace,
@@ -396,8 +454,9 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     candidateUnits,
     doorByPath,
     shims,
-    importersOf,
+    importersOf: allImporters,
     scanFiles,
+    knownFiles,
   });
   const candidateByPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
   const references = referencesOf(
@@ -405,56 +464,49 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     workspace,
     candidates.map((candidate) => candidate.path),
   );
-  const texts = new Map<string, string>();
-  const knownFiles = new Set(scanFiles);
   const sites: SiteInfo[] = [];
   const byTarget = new Map<string, number>();
   const byModule = new Map<string, number>();
   const nameImporters = new Map<string, Map<string, Set<string>>>();
   const siteImporters = new Map<string, Set<string>>();
-  for (const file of scanFiles) {
-    const text = readText(workspace, file);
-    if (text === null) continue;
-    texts.set(file, text);
-    const sourceFile = parseSource(file, text);
-    for (const site of specifierSites(sourceFile)) {
-      const oldTarget = resolvedPath(file, site.specifier, knownFiles);
-      const info: SiteInfo = {
-        importer: file,
-        line: sourceFile.getLineAndCharacterOfPosition(site.node.getStart(sourceFile)).line + 1,
-        site,
-        oldTarget,
-        requested: requestedNames(site.node),
-        dynamicNames: destructuredDynamicNames(site.node),
-      };
-      sites.push(info);
-      if (oldTarget === null) continue;
-      siteImporters.set(oldTarget, (siteImporters.get(oldTarget) ?? new Set()).add(file));
-      const importerModule = moduleOfPath(file, declaredSet);
-      if (importerModule !== null) {
-        bump(byTarget, `${importerModule}\u0000${oldTarget}`);
-        const oldModule = moduleOfPath(oldTarget, declaredSet);
-        if (oldModule !== null) bump(byModule, `${importerModule}\u0000${oldModule}`);
+  for (const raw of rawSites) {
+    const info: SiteInfo = {
+      importer: raw.file,
+      line: raw.line,
+      site: raw.site,
+      oldTarget: raw.oldTarget,
+      requested: raw.requested,
+      dynamicNames: raw.dynamicNames,
+    };
+    sites.push(info);
+    const file = raw.file;
+    const oldTarget = raw.oldTarget;
+    if (oldTarget === null) continue;
+    siteImporters.set(oldTarget, (siteImporters.get(oldTarget) ?? new Set()).add(file));
+    const importerModule = moduleOfPath(file, declaredSet);
+    if (importerModule !== null) {
+      bump(byTarget, `${importerModule}\u0000${oldTarget}`);
+      const oldModule = moduleOfPath(oldTarget, declaredSet);
+      if (oldModule !== null) bump(byModule, `${importerModule}\u0000${oldModule}`);
+    }
+    const candidate = candidateByPath.get(oldTarget);
+    if (candidate === undefined) continue;
+    if (candidate.kind !== "forwarder" && candidate.kind !== "mixed forwarder") continue;
+    const perName = nameImporters.get(oldTarget) ?? new Map<string, Set<string>>();
+    nameImporters.set(oldTarget, perName);
+    const addName = (name: string): void => {
+      perName.set(name, (perName.get(name) ?? new Set()).add(file));
+    };
+    if (info.requested !== null) {
+      for (const entry of info.requested) {
+        if (candidate.forwarded.has(entry.name)) addName(entry.name);
       }
-      const candidate = candidateByPath.get(oldTarget);
-      if (candidate === undefined) continue;
-      if (candidate.kind !== "forwarder" && candidate.kind !== "mixed forwarder") continue;
-      const perName = nameImporters.get(oldTarget) ?? new Map<string, Set<string>>();
-      nameImporters.set(oldTarget, perName);
-      const addName = (name: string): void => {
-        perName.set(name, (perName.get(name) ?? new Set()).add(file));
-      };
-      if (info.requested !== null) {
-        for (const entry of info.requested) {
-          if (candidate.forwarded.has(entry.name)) addName(entry.name);
-        }
-      } else if (info.dynamicNames !== null) {
-        for (const name of info.dynamicNames) {
-          if (candidate.forwarded.has(name)) addName(name);
-        }
-      } else {
-        for (const name of candidate.forwarded.keys()) addName(name);
+    } else if (info.dynamicNames !== null) {
+      for (const name of info.dynamicNames) {
+        if (candidate.forwarded.has(name)) addName(name);
       }
+    } else {
+      for (const name of candidate.forwarded.keys()) addName(name);
     }
   }
   // The graph resolves specifiers exactly as written and the statements
@@ -561,10 +613,6 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
     examined.add(info.oldTarget);
     if (!withinMatches(info.importer, withinPaths)) continue;
     const candidate = candidateByPath.get(info.oldTarget)!;
-    const importerUnit = srcUnit(info.importer);
-    if (importerUnit !== null && importerUnit === candidate.doorUnit && candidate.kind !== "shim") {
-      continue;
-    }
     const outcome = evaluateStatement(ctx, {
       importer: info.importer,
       candidate,
@@ -606,7 +654,7 @@ function runDoorsInner(options: DoorsOptions): DoorsOutcome {
       // A forwarder lies outside every declared module by definition.
       if (candidateByPath.has(path) || moduleOfPath(path, declaredSet) !== null) continue;
       const text = edited.get(path)!;
-      if (detectForwarder(path, text, doorByPath) !== null) created.push(path);
+      if (detectForwarder(path, text, doorByPath, knownFiles) !== null) created.push(path);
     }
     return created;
   };

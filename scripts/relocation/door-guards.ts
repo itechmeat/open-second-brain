@@ -65,11 +65,13 @@ export interface GuardContext {
   readonly byTarget: ReadonlyMap<string, number>;
   readonly byModule: ReadonlyMap<string, number>;
   readonly runtimeByFrom: ReadonlyMap<string, ReadonlyArray<ImportEdge>>;
+  readonly valueByFrom: ReadonlyMap<string, ReadonlyArray<ImportEdge>>;
   readonly allAdjacency: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly plannedAdjacency: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly unresolved: ReadonlySet<string>;
   readonly fileSet: ReadonlySet<string>;
   readonly reachCache: Map<string, Reach>;
+  readonly valueReachCache: Map<string, Reach>;
   readonly moduleReachCache: Map<string, Reach>;
   readonly doorForwardsCache: Map<string, ReadonlyMap<string, boolean>>;
 }
@@ -101,9 +103,12 @@ export function createGuardContext(args: {
   readonly byModule: ReadonlyMap<string, number>;
 }): GuardContext {
   const runtimeByFrom = new Map<string, ImportEdge[]>();
+  const valueByFrom = new Map<string, ImportEdge[]>();
   for (const edge of [...args.graph.edges, ...args.graph.importerEdges]) {
     if (!isRunTime(edge)) continue;
     runtimeByFrom.set(edge.from, [...(runtimeByFrom.get(edge.from) ?? []), edge]);
+    if (!edge.kinds.includes("value")) continue;
+    valueByFrom.set(edge.from, [...(valueByFrom.get(edge.from) ?? []), edge]);
   }
   const allAdjacency = new Map<string, string[]>();
   for (const edge of [...args.graph.edges, ...args.graph.importerEdges]) {
@@ -129,6 +134,7 @@ export function createGuardContext(args: {
     byTarget: args.byTarget,
     byModule: args.byModule,
     runtimeByFrom,
+    valueByFrom,
     allAdjacency,
     plannedAdjacency: new Map(
       [...plannedSets].map(([from, targets]) => [from, [...targets].toSorted(compareCodeUnits)]),
@@ -138,6 +144,7 @@ export function createGuardContext(args: {
     ),
     fileSet: new Set(args.graph.files.map((file) => file.path)),
     reachCache: new Map(),
+    valueReachCache: new Map(),
     moduleReachCache: new Map(),
     doorForwardsCache: new Map(),
   };
@@ -170,6 +177,15 @@ function runtimeReach(ctx: GuardContext, starts: ReadonlyArray<string>): Reach {
   if (cached !== undefined) return cached;
   const reach = computeRunTimeReach(ctx.runtimeByFrom, starts);
   ctx.reachCache.set(key, reach);
+  return reach;
+}
+
+function valueReach(ctx: GuardContext, starts: ReadonlyArray<string>): Reach {
+  const key = starts.toSorted(compareCodeUnits).join("\u0000");
+  const cached = ctx.valueReachCache.get(key);
+  if (cached !== undefined) return cached;
+  const reach = computeRunTimeReach(ctx.valueByFrom, starts);
+  ctx.valueReachCache.set(key, reach);
   return reach;
 }
 
@@ -417,7 +433,7 @@ function withheldNames(
   const isForwarder = candidate.kind === "forwarder" || candidate.kind === "mixed forwarder";
   const forwards = isForwarder
     ? doorForwardsTotal(ctx, candidate.doorUnit)
-    : doorFacts(ctx.workspace, candidate.targetFile).forwards;
+    : doorFacts(ctx.workspace, candidate.targetFile, ctx.fileSet).forwards;
   const missing: string[] = [];
   for (const { name, type } of requested) {
     if (isForwarder) {
@@ -502,7 +518,8 @@ function statementHasEffect(statement: ts.Statement): boolean {
   if (ts.isVariableStatement(statement)) {
     return statement.declarationList.declarations.some(
       (declaration) =>
-        declaration.initializer !== undefined && !isEffectFreeInitializer(declaration.initializer),
+        declaration.initializer !== undefined &&
+        (!ts.isIdentifier(declaration.name) || !isEffectFreeInitializer(declaration.initializer)),
     );
   }
   return true;
@@ -524,21 +541,28 @@ export function hasTopLevelEffect(workspace: Workspace, path: string): boolean {
  * the reach; a `node:` built-in may be dropped and counts as recorded.
  */
 function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
-  if (ctx.fileSet.has(path)) return false;
   const bytes = ctx.workspace.read(path);
   const text = bytes === null ? null : textOf(bytes);
   if (text === null) return true;
+  const recorded = [...ctx.graph.edges, ...ctx.graph.importerEdges].filter(
+    (edge) => edge.from === path,
+  );
+  const isSource = ctx.fileSet.has(path);
   return collectImports(parseSource(path, text)).imports.some((raw) => {
     if (raw.kind === "type" || raw.specifier.startsWith("node:")) return false;
-    const target = resolvedPath(path, raw.specifier);
-    return target === null || !ctx.fileSet.has(target);
+    const target = resolvedPath(path, raw.specifier, ctx.fileSet);
+    if (target !== null && ctx.fileSet.has(target)) {
+      return !recorded.some((edge) => !edge.external && edge.to === target);
+    }
+    if (!isSource) return true;
+    return !recorded.some((edge) => edge.external && edge.to === raw.specifier);
   });
 }
 
 /** Whether retargeting to the door changes what loads only inside the door module. */
 function loadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
-  const doorReach = runtimeReach(ctx, [candidate.door]);
-  const oldReach = runtimeReach(ctx, [candidate.path]);
+  const doorReach = valueReach(ctx, [candidate.door]);
+  const oldReach = valueReach(ctx, [candidate.path]);
   for (const file of doorReach.files) {
     if (!oldReach.files.has(file) && srcUnit(file) !== candidate.doorUnit) return false;
   }
@@ -614,16 +638,35 @@ export function evaluateStatement(
     return kept("form", []);
   }
   const importerUnit = srcUnit(input.importer);
+  if (candidate.kind !== "shim" && importerUnit !== null && importerUnit === candidate.doorUnit) {
+    return kept("boundary", nameList);
+  }
   if (candidate.kind === "shim" && importerUnit !== null && importerUnit === candidate.doorUnit) {
     if (
       declarationNeeded(ctx, input.importer, candidate, candidate.targetFile, candidate.doorUnit)
     ) {
       return kept("declaration", nameList);
     }
+    const targetModule = moduleOfPath(candidate.targetFile, ctx.declaredSet);
+    if (
+      candidate.targetFile === candidate.door &&
+      input.importer !== candidate.door &&
+      targetModule === candidate.doorUnit
+    ) {
+      return kept("boundary", nameList);
+    }
     return { retarget: true, target: candidate.targetFile };
   }
   if (declarationNeeded(ctx, input.importer, candidate, candidate.door, candidate.doorUnit)) {
     return kept("declaration", nameList);
+  }
+  const importerModuleName = moduleOfPath(input.importer, ctx.declaredSet);
+  if (
+    importerModuleName !== null &&
+    input.importer === doorOf(importerModuleName) &&
+    moduleOfPath(candidate.door, ctx.declaredSet) !== importerModuleName
+  ) {
+    return kept("boundary", nameList);
   }
   if (boundaryFault(ctx, input.importer, candidate.door)) {
     return kept("boundary", nameList);

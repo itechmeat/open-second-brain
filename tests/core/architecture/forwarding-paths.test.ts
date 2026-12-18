@@ -247,6 +247,7 @@ function requestsForwarded(
   path: string,
   forwarded: ReadonlySet<string>,
   fileSet: ReadonlySet<string>,
+  statementNames?: ReadonlyArray<string>,
 ): boolean {
   const sourceFile = parseSource(
     importer,
@@ -258,6 +259,15 @@ function requestsForwarded(
     if (resolvedPath(importer, site.specifier, fileSet) !== path) return false;
     const names =
       requestedNames(site.node)?.map((item) => item.name) ?? destructuredDynamicNames(site.node);
+    if (statementNames !== undefined) {
+      if (names === null) return false;
+      if (
+        names.toSorted(compareCodeUnits).join("\u0000") !==
+        [...statementNames].toSorted(compareCodeUnits).join("\u0000")
+      ) {
+        return false;
+      }
+    }
     return names === null || names.some((name) => forwarded.has(name));
   });
 }
@@ -300,7 +310,15 @@ function reasonCountsOf(
     if (
       forwarded !== null &&
       entry.reason !== "form" &&
-      !requestsForwarded(root, entry.importer, entry.line, row.path, forwarded, analysis.fileSet)
+      !requestsForwarded(
+        root,
+        entry.importer,
+        entry.line,
+        row.path,
+        forwarded,
+        analysis.fileSet,
+        entry.names,
+      )
     ) {
       continue;
     }
@@ -434,6 +452,21 @@ describe("the forwarding paths register", () => {
     },
     TIMEOUT_MS,
   );
+
+  test("a mixed forwarder row separates two statements on one line", () => {
+    const files: Record<string, string> = {
+      [REGISTER]: registerText([
+        `| \`${MIXED}\` | mixed forwarder | load 1 | 1 | none | 2026-12-18 | The file loses the effect. |`,
+      ]),
+      [MIXED]:
+        `import { now } from "../paths/index.ts";\n` +
+        `export { now };\nexport const own = 1;\nconsole.log("load");\n`,
+      "src/cli/user.ts":
+        `import { own } from "../core/loose/fwd.ts"; import { now } from "../core/loose/fwd.ts";\n` +
+        `export const a = own;\nexport const b = now;\n`,
+    };
+    expect(registerProblems(doorsTree(files))).toEqual([]);
+  });
 
   test("a mixed forwarder row counts only the importers of its forwarded names", () => {
     const files = (importers: number): Record<string, string> => ({

@@ -245,7 +245,11 @@ export interface DoorFacts {
   readonly forwards: ReadonlyMap<string, boolean>;
 }
 
-export function doorFacts(workspace: Workspace, path: string): DoorFacts {
+export function doorFacts(
+  workspace: Workspace,
+  path: string,
+  knownFiles?: ReadonlySet<string>,
+): DoorFacts {
   const unit = unitOf(path)!;
   const door = `src/${unit}/index.ts`;
   const declared =
@@ -259,7 +263,7 @@ export function doorFacts(workspace: Workspace, path: string): DoorFacts {
       if (!ts.isExportDeclaration(statement)) continue;
       const literal = statement.moduleSpecifier;
       if (literal === undefined || !ts.isStringLiteral(literal)) continue;
-      if (resolvedPath(door, literal.text, new Set([path])) !== path) continue;
+      if (resolvedPath(door, literal.text, knownFiles ?? new Set([path])) !== path) continue;
       const clause = statement.exportClause;
       if (clause === undefined || !ts.isNamedExports(clause)) continue;
       for (const element of clause.elements) {
