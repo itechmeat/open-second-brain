@@ -382,6 +382,25 @@ describe("load reasons stay", () => {
     const report = doorsReport(runDoors(root));
     expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
   });
+
+  test.each([
+    ["a heritage call", `export class Boot extends base() {}\n`],
+    ["a computed member name", `export class Boot {\n  [key()] = 1;\n}\n`],
+  ])("a mixed forwarder whose class evaluates %s stays", (_, classText) => {
+    const fwd =
+      `import { now } from "../paths/index.ts";\n` +
+      `const base = (): typeof Object => Object;\n` +
+      `const key = (): string => "k";\n` +
+      classText +
+      `export { now };\n`;
+    const user = `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`;
+    const root = doorsTree({ "src/core/loose/fwd.ts": fwd, "src/cli/user.ts": user });
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(user);
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
+  });
 });
 
 describe("cycle reasons stay", () => {

@@ -455,10 +455,31 @@ function isEffectFreeInitializer(node: ts.Expression): boolean {
   );
 }
 
+function hasDecorators(node: ts.Node): boolean {
+  return ts.canHaveDecorators(node) && (ts.getDecorators(node) ?? []).length > 0;
+}
+
+/**
+ * Whether defining the class runs code: a decorator, a base class that
+ * is no plain name, a computed member name, a static block or a static
+ * initializer.
+ */
 function classHasEffect(node: ts.ClassDeclaration): boolean {
-  if ((ts.getDecorators(node) ?? []).length > 0) return true;
+  if (hasDecorators(node)) return true;
+  for (const clause of node.heritageClauses ?? []) {
+    if (clause.token !== ts.SyntaxKind.ExtendsKeyword) continue;
+    if (clause.types.some((type) => !ts.isIdentifier(type.expression))) return true;
+  }
   for (const member of node.members) {
     if (ts.isClassStaticBlockDeclaration(member)) return true;
+    if (member.name !== undefined && ts.isComputedPropertyName(member.name)) return true;
+    if (hasDecorators(member)) return true;
+    if (
+      ts.isFunctionLike(member) &&
+      member.parameters.some((parameter) => hasDecorators(parameter))
+    ) {
+      return true;
+    }
     if (
       ts.isPropertyDeclaration(member) &&
       member.initializer !== undefined &&
