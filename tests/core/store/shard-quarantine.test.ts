@@ -38,7 +38,7 @@ import {
   buildEntityIndex,
   __clearEntityIndexCache,
 } from "../../../src/core/brain/entities/index-builder.ts";
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { buildCaptureBoundary } from "../../../src/core/brain/capture-boundary.ts";
 import { BrainSettingsUnreadableError } from "../../../src/core/brain/policy/errors.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";

@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { HLC_MAX_DRIFT_MS, receiveRaises } from "../../../src/core/store/hlc.ts";
+import { HLC_MAX_DRIFT_MS, receiveRaises } from "../../../src/core/store-engine/index.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { REPO_ROOT } from "./traces.ts";
 import {

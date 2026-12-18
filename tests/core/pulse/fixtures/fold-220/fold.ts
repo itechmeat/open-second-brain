@@ -45,7 +45,7 @@ import {
   RegisterSet,
   type RejectedRecord,
 } from "../../../../../src/core/store/fold.ts";
-import { parseHlc } from "../../../../../src/core/store/hlc.ts";
+import { parseHlc } from "../../../../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../../../../src/core/store/read/stream-read.ts";
 import type { StoreHandle } from "../../../../../src/core/store/store-open.ts";
 import {

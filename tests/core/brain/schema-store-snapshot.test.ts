@@ -33,7 +33,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_ENTRY_KIND, SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { foldSettings } from "../../../src/core/store/fold-settings.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
-import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { shardMonth, shardPath } from "../../../src/core/store/store-paths.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";

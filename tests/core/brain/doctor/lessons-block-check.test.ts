@@ -27,7 +27,7 @@ import { dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeContentHash } from "../../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import {
   LESSONS_APPROVALS_FILE,
   lessonsApprovalsPath,

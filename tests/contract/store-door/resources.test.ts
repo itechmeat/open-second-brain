@@ -23,7 +23,7 @@ import {
   legacyStoreResources,
   observedClockFloor as legacyFloor,
 } from "../../../src/core/store/clock-floor.ts";
-import { compareHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc } from "../../../src/core/store-engine/index.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import {

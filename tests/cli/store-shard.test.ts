@@ -27,7 +27,7 @@ import {
   STORE_IDENTITY_FILE,
   STORE_ROOT_ENV,
 } from "../../src/core/store/constants.ts";
-import { parseHlc } from "../../src/core/store/hlc.ts";
+import { parseHlc } from "../../src/core/store-engine/index.ts";
 import {
   QUARANTINE_HASH_CAP_BYTES,
   SHARD_QUARANTINE_DIR,

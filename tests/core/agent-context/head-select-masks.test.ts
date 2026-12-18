@@ -24,7 +24,7 @@ import { listDecisionModelCalls } from "../../../src/core/decision-model/record.
 import { TOPIC_DECISION_LIMITS } from "../../../src/core/decision-model/questions-topics.ts";
 import { foldTopics, type TopicState } from "../../../src/core/topics/fold.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { formatHlc } from "../../../src/core/store/hlc.ts";
+import { formatHlc } from "../../../src/core/store-engine/index.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

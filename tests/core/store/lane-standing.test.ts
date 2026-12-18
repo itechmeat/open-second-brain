@@ -21,7 +21,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import type { RecordBody, StoreRecord } from "../../../src/core/store/envelope.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
-import { HLC_MAX_DRIFT_MS, parseHlc } from "../../../src/core/store/hlc.ts";
+import { HLC_MAX_DRIFT_MS, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { storeEntryRead } from "../../../src/core/store/lane-entry-store.ts";
 import { wholeLaneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
 import {

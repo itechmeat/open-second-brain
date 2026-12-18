@@ -26,7 +26,7 @@ import {
   parseFrontmatterText,
   writeFrontmatterAtomic,
 } from "../../../../src/core/vault.ts";
-import { computeContentHash } from "../../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,

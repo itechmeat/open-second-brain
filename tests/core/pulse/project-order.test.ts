@@ -28,7 +28,7 @@ import {
 } from "../../../src/core/pulse/snapshot.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
-import { parseHlc } from "../../../src/core/store/hlc.ts";
+import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";

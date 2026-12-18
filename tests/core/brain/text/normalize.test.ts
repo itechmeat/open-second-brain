@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { normalizeForDedup } from "../../../../src/core/brain/text/normalize.ts";
+import { normalizeForDedup } from "../../../../src/core/text/index.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 // Built from Unicode properties: a word of caseless letters outside the

@@ -15,7 +15,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeContentHash } from "../../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { parsePreference, writePreference } from "../../../../src/core/brain/preference.ts";
 import {

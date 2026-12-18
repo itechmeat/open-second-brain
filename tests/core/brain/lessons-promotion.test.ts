@@ -46,7 +46,7 @@ import {
   type LessonPromotionCandidate,
 } from "../../../src/core/brain/lessons-promotion.ts";
 import { LESSON_TIER, type LessonEntry } from "../../../src/core/brain/lessons.ts";
-import { computeContentHash } from "../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { listLogDates, readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { resolveLessonsPromotionScopes } from "../../../src/core/brain/policy/blocks/lessons.ts";

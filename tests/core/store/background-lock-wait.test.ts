@@ -27,7 +27,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
-import { formatHlc, HLC_ZERO, parseHlc, sendHlc, type Hlc } from "../../../src/core/store/hlc.ts";
+import {
+  formatHlc,
+  HLC_ZERO,
+  parseHlc,
+  sendHlc,
+  type Hlc,
+} from "../../../src/core/store-engine/index.ts";
 
 /**
  * One send tick, driven through the kept persisted receive

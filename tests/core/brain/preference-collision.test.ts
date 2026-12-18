@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeContentHash } from "../../../src/core/brain/content-hash.ts";
+import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import {

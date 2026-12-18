@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { observedClockFloor } from "../../../src/core/store/clock-floor.ts";
-import { formatHlc } from "../../../src/core/store/hlc.ts";
+import { formatHlc } from "../../../src/core/store-engine/index.ts";
 import { readShard, scanShard, type ReadRecord } from "../../../src/core/store/reader.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";

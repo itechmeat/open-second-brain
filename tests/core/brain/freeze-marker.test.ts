@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
   FREEZE_MARKER_UNREADABLE_REASON,

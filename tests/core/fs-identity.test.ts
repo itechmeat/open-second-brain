@@ -15,7 +15,7 @@ import {
   pathIdentity,
   sameDevIno,
   sameIdentity,
-} from "../../src/core/fs-identity.ts";
+} from "../../src/core/fs/index.ts";
 
 /** Two NTFS-like ids one apart: sequence number 43 above a 48-bit record number. */
 const BASE = (0x2bn << 48n) | 0x1_2345_6788n;

@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";

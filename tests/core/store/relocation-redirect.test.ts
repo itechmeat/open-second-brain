@@ -23,7 +23,7 @@ import {
   STORE_RELOCATED_FILE,
   STORE_ROOT_ENV,
 } from "../../../src/core/store/constants.ts";
-import { compareHlc, parseHlc } from "../../../src/core/store/hlc.ts";
+import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { describeConfiguredStoreLocation } from "../../../src/core/delivery/store-location.ts";

@@ -18,7 +18,7 @@ import { resolveDecisionModelConfig } from "../../../src/core/decision-model/con
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
 import { foldTopics, type TopicState } from "../../../src/core/topics/fold.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { formatHlc } from "../../../src/core/store/hlc.ts";
+import { formatHlc } from "../../../src/core/store-engine/index.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider, startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { RACY_WINDOW_MS, stampKey } from "../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS, stampKey } from "../../src/core/fs/index.ts";
 
 let dir: string;
 let path: string;

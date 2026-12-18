@@ -64,3 +64,139 @@ Two rounds of two independent reviews read the proposal, design, tasks and both 
 ## Verdict
 
 Changes of both rounds incorporated. Confirmation pending.
+
+## Scope
+
+| Class | Path |
+| --- | --- |
+| kernel-shim | `src/core/brain/content-hash.ts` |
+| kernel-shim | `src/core/brain/note-path.ts` |
+| kernel-shim | `src/core/brain/text/normalize.ts` |
+| kernel-shim | `src/core/brain/time.ts` |
+| kernel-shim | `src/core/fs-identity.ts` |
+| kernel-shim | `src/core/fs-stamp.ts` |
+| dormant-shim | `src/core/brain/health/edit-history.ts` |
+| dormant-shim | `src/mcp/drain.ts` |
+| dormant-shim | `src/mcp/http.ts` |
+| dormant-shim | `src/mcp/shared/control.ts` |
+| dormant-shim | `src/mcp/shared/fd-channel.ts` |
+| dormant-shim | `src/mcp/shared/handed-over.ts` |
+| dormant-shim | `src/mcp/shared/launch.ts` |
+| dormant-shim | `src/mcp/shared/libc.ts` |
+| dormant-shim | `src/mcp/shared/lock.ts` |
+| dormant-shim | `src/mcp/shared/protocol.ts` |
+| dormant-shim | `src/mcp/shared/server.ts` |
+| dormant-shim | `src/mcp/shared/watch-module.ts` |
+| dormant-shim | `src/mcp/stdio.ts` |
+| dormant-shim | `src/mcp/token-source.ts` |
+| store-forwarder | `src/core/store/envelope.ts` |
+| store-forwarder | `src/core/store/hlc.ts` |
+| store-forwarder | `src/core/store/local-lock.ts` |
+| store-forwarder | `src/core/store/safe-fs.ts` |
+| store-forwarder | `src/core/store/torn-line.ts` |
+| inner | `src/core/fs/fs-identity.ts` |
+| inner | `src/core/fs/fs-stamp.ts` |
+| inner | `src/core/fs/git-discovery.ts` |
+| inner | `src/core/fs/ignore.ts` |
+| inner | `src/core/integrity/content-hash.ts` |
+| inner | `src/core/integrity/degradation.ts` |
+| inner | `src/core/integrity/digest.ts` |
+| inner | `src/core/integrity/stamp.ts` |
+| inner | `src/core/paths/note-path.ts` |
+| inner | `src/core/paths/time.ts` |
+| inner | `src/core/text/nearest-name.ts` |
+| inner | `src/core/text/normalize.ts` |
+
+## Out of scope
+
+| Class | Path | Reason |
+| --- | --- | --- |
+| out-of-scope | `src/core/agent-context/session-identity.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/agent-identity.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/board/regular-file.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/board/state-destination.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/brain/claude-memory-plan.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/brain/claude-memory-render.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/brain/git/repo-root.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/brain/host-memory-promotions.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/host-memory-write.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/import-claude-memory.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/ledger-shards.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/path-constants.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/portability/pointer.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/safeguard.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/scoped-rule-axis.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/brain/scoped-rules.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/session-scope.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/brain/sessions/checkpoint.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/claude.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/codex.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/discover.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/dream-transcript.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/grok.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/head.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/hermes.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/import.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/mining-census.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/opencode.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/read-lines.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/registry.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/session-files.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/types.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/sessions/validate-feedback.ts` | inner file of the declared host module core/brain/sessions, outside the four kernel directories of the inner class |
+| out-of-scope | `src/core/brain/signal.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/skill-rewrite-tasks.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/skill-rewrite.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/source-links.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/tag-syntax.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/brain/temporal/citations.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/config.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/graph/agent-scope.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/graph/privacy-markers.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/graph/transport-reach.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/graph/visibility.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/install/host-kinds.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/install/semver.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/platform-dirs.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/runtime/host-facts.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/search/chunker.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/store/appender.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/constants.ts` | an exception of src/core/store-engine/module.json, outside the scope list |
+| out-of-scope | `src/core/store/device-retirement.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/fold.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/own-appends.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/reader.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/setting-grammar.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/shard-list.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/store-init.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/store-open.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/store-paths.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/ulid.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/store/verified-prefixes.ts` | store compatibility file that keeps its own code beside names forwarded from the store engine door, outside the store-forwarder list of Decision 1 |
+| out-of-scope | `src/core/tags.ts` | forwarding file that keeps a kernel door fact at the old path, outside the scope list |
+| out-of-scope | `src/core/types.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/vault-unexaminable.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/vault.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/view/constants.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/view/pages.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+| out-of-scope | `src/core/view/target.ts` | shared fact placed behind a kernel door while this file keeps its own exports, outside the scope list |
+
+## Dated references
+
+| Class | Document | Path |
+| --- | --- | --- |
+| dated | `docs/module-catalogue.md` | `src/core/brain/health/edit-history.ts` |
+| dated | `docs/module-catalogue.md` | `src/mcp/http.ts` |
+| dated | `docs/module-catalogue.md` | `src/mcp/shared/handed-over.ts` |
+| dated | `docs/module-catalogue.md` | `src/mcp/shared/launch.ts` |
+| dated | `docs/module-catalogue.md` | `src/mcp/shared/server.ts` |
+| dated | `docs/module-catalogue.md` | `src/mcp/stdio.ts` |
+
+## Covered
+
+| Class | Path | Part |
+| --- | --- | --- |
+| covered | `tests/` | A |
+| covered | `hooks/` | A |
+| covered | `scripts/` | A |
+| covered | `plugins/` | A |

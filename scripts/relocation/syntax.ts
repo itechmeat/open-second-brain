@@ -116,11 +116,26 @@ export function relativeSpecifier(from: string, target: string): string {
   return path.startsWith("../") ? path : `./${path}`;
 }
 
-/** The repository-relative path a relative specifier written in `from` names, or `null` for a bare specifier or a path outside. */
-export function resolvedPath(from: string, specifier: string): string | null {
+/**
+ * The repository-relative path a relative specifier written in `from`
+ * names, or `null` for a bare specifier or a path outside. When
+ * `knownFiles` is given, an extensionless or directory specifier
+ * resolves to the known file it names: `<path>.ts` first, then
+ * `<path>/index.ts`. Without it the joined path stands as written.
+ */
+export function resolvedPath(
+  from: string,
+  specifier: string,
+  knownFiles?: ReadonlySet<string>,
+): string | null {
   if (!isRelativeSpecifier(specifier)) return null;
   const path = join(dirname(from), specifier);
-  return path === ".." || path.startsWith("../") ? null : path;
+  if (path === ".." || path.startsWith("../")) return null;
+  if (knownFiles === undefined || knownFiles.has(path)) return path;
+  const withExtension = `${path}.ts`;
+  if (knownFiles.has(withExtension)) return withExtension;
+  const directoryIndex = `${path}/index.ts`;
+  return knownFiles.has(directoryIndex) ? directoryIndex : path;
 }
 
 /** The extensions a relative module specifier may leave off, in the order a loader tries them. */

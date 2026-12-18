@@ -15,7 +15,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import type { RecordBody } from "../../../src/core/store/envelope.ts";
 import { prepareRecords } from "../../../src/core/store/fold.ts";
-import { HLC_MAX_DRIFT_MS, parseHlc } from "../../../src/core/store/hlc.ts";
+import { HLC_MAX_DRIFT_MS, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { readPartitionView } from "../../../src/core/store/partition-view.ts";
 import { removalBacklog } from "../../../src/core/store/removal-backlog.ts";
 import { compareDigests, computeRoster } from "../../../src/core/store/state-digest-compare.ts";

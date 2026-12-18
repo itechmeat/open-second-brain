@@ -12,7 +12,7 @@ import * as fs from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { autoViewAudit, runAutoViewPass } from "../../../src/core/view/auto-render.ts";

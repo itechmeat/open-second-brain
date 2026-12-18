@@ -5,6 +5,7 @@
 
 import { buildGraph } from "../boundaries/graph.ts";
 import { classify, dispatchRefusal, freshMoveRefusal, TreeFacts } from "./classify.ts";
+import { runDoorsCommand } from "./doors.ts";
 import { readPlan } from "./plan.ts";
 import {
   importersOf,
@@ -22,6 +23,7 @@ import {
   EXIT_INPUT,
   EXIT_OK,
   EXIT_REFUSED,
+  FOLLOW_UP,
   sortedUnique,
   type Command,
   type EditCount,
@@ -41,6 +43,8 @@ export interface RunOptions {
   readonly planFile: string;
   readonly otherFiles: ReadonlyArray<string>;
   readonly dryRun: boolean;
+  readonly fromPaths?: ReadonlyArray<string>;
+  readonly withinPaths?: ReadonlyArray<string>;
 }
 
 export interface RunResult {
@@ -48,13 +52,7 @@ export interface RunResult {
   readonly report: Report;
 }
 
-export const FOLLOW_UP = {
-  manifest: "bun run scripts/pack-manifest.ts --write",
-  format: "bun run fmt",
-  catalog: "bun run catalog:build",
-  mirrors: "bun run sync-plugin-mirrors",
-  openclaw: "bunx bun@1.4.4 run build:openclaw",
-} as const;
+export { FOLLOW_UP } from "./types.ts";
 
 /** The root files a Codex mirror copies; a change to one needs the mirrors synced. */
 const MIRROR_SOURCES: ReadonlySet<string> = new Set([
@@ -236,6 +234,14 @@ function assemble(
 
 /** Run one command. Never throws for anything a plan or a tree holds. */
 export function runCommand(options: RunOptions): RunResult {
+  if (options.command === "doors") {
+    return runDoorsCommand({
+      root: options.root,
+      dryRun: options.dryRun,
+      fromPaths: options.fromPaths ?? [],
+      withinPaths: options.withinPaths ?? [],
+    });
+  }
   const primary = readPlan(options.planFile);
   if ("error" in primary)
     return inputError(options, "plan-invalid", `${options.planFile}: ${primary.error}`);

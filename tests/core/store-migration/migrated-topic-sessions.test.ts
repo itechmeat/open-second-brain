@@ -25,7 +25,7 @@ import {
 } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
-import { parseHlc } from "../../../src/core/store/hlc.ts";
+import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { migratedMark } from "../../../src/core/store-migration/migration-records.ts";

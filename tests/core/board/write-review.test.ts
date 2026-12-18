@@ -59,7 +59,7 @@ import {
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import { STORE_IDENTITY_FILE } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { parseHlc } from "../../../src/core/store/hlc.ts";
+import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import {
   assertStoreIdentityForWrite,
   StoreIdentityMismatchError,
