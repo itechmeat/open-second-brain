@@ -37,7 +37,6 @@ import {
 } from "../../../src/core/store-migration/migration-records.ts";
 import {
   migrationDir,
-  MIGRATION_STATE_FILE,
   readMigrationState,
   ROLLBACK_JOURNAL_FILE,
   ROLLBACK_STATE_FILE,
@@ -47,7 +46,10 @@ import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
-import { takeMigrationBackups } from "../../../src/core/store-migration/backup.ts";
+import {
+  MigrationBackupError,
+  takeMigrationBackups,
+} from "../../../src/core/store-migration/backup.ts";
 import {
   forceReleaseGate,
   holdGateFor,
@@ -256,6 +258,28 @@ export function makeSandbox(
   };
 }
 
+/** The error a hook throws to stop a migration between its record and journal row. */
+export const CRASH_AFTER_RECORD = "crash between record and journal row";
+/** The error a hook throws to stop a rollback after it replayed the late record. */
+export const CRASH_AFTER_REPLAY = "crash after the replay";
+
+/**
+ * Run `call`, which a hook stops by throwing `crash`. Any other error is
+ * rethrown, and a call the hook never stopped is refused, so a failing
+ * migration cannot pass for the modelled crash.
+ */
+export function expectHookCrash(call: () => unknown, crash: string): void {
+  try {
+    call();
+  } catch (error) {
+    for (let cause: unknown = error; cause instanceof Error; cause = cause.cause) {
+      if (cause.message === crash) return;
+    }
+    throw error;
+  }
+  throw new Error(`the call was expected to stop at the hook that throws "${crash}"`);
+}
+
 export const TINY_LOG = "Brain/log/2026-11-05.dev-a.jsonl";
 
 export function logRow(n: number, text = `row ${n}`): string {
@@ -282,18 +306,6 @@ export function countMigrated(root: string, keyPrefix?: string): number {
     if (keyPrefix === undefined || mark.key.startsWith(keyPrefix)) n += 1;
   }
   return n;
-}
-
-export function journalRows(root: string, device = "dev-a"): number {
-  const store = openStore({ root, device });
-  const path = join(migrationDir(store), "journal.jsonl");
-  try {
-    return readFileSync(path, "utf8")
-      .split("\n")
-      .filter((l) => l.trim() !== "").length;
-  } catch {
-    return 0;
-  }
 }
 
 export function readAllText(root: string): string {
@@ -323,11 +335,6 @@ function retire(machine: Machine, device: string): void {
     agent: "t",
     body: { authority: "human", device },
   });
-}
-
-function settleStateRecorded(root: string, device: string): boolean {
-  const store = openStore({ root, device });
-  return existsSync(join(migrationDir(store), "rollback.json"));
 }
 
 /** One replay scenario: the observed durable state of the row after each real call. */
@@ -610,7 +617,6 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           } else if (initial === "none") {
             for (const device of initialPending) retire(a, device);
           }
-          const pending = pendingDevices().length;
           context = { seen, result: undefined, peers: 0 };
         }
         break;
@@ -661,7 +667,6 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           b.write(TINY_LOG, logRow(1));
           runMigrationEntry(b.vault, b.configPath);
           if (initial === "busy") holdGateFor(b.vault, "migrate-busy");
-          const p = processTokens(readMigrationGate());
           context = {
             row1Baseline: countRowsInLog(b.vault, "row 1"),
             refused: false,
@@ -698,7 +703,20 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
   };
 
   // The initial state is observed after the setup, like every later state.
-  setup();
+  // A setup that throws removes what it made, so no later test meets its
+  // sandbox environment or a gate it left held.
+  const removeMade = (): void => {
+    sandbox?.cleanup();
+    sandbox = null;
+    fleet?.cleanup();
+    fleet = null;
+  };
+  try {
+    setup();
+  } catch (error) {
+    removeMade();
+    throw error;
+  }
   const replay = {
     step(action: string, choice: string): void {
       switch (row) {
@@ -778,7 +796,8 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               takeMigrationBackups(b.vault, migrationCatalogue(b.vault), dir, null);
               context["verified"] = true;
               context["refused"] = false;
-            } catch {
+            } catch (error) {
+              if (!(error instanceof MigrationBackupError)) throw error;
               context["verified"] = false;
               context["refused"] = true;
             }
@@ -799,32 +818,32 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             return;
           }
           if (action === "attempt" && choice === "runCrashA") {
-            try {
-              runMigrationEntry(b.vault, b.configPath, {
-                importBatchItems: 1,
-                hooks: {
-                  afterItemAppended: (n) => {
-                    if (n >= 1) throw new Error("crash between record and journal row");
+            expectHookCrash(
+              () =>
+                runMigrationEntry(b.vault, b.configPath, {
+                  importBatchItems: 1,
+                  hooks: {
+                    afterItemAppended: (n) => {
+                      if (n >= 1) throw new Error(CRASH_AFTER_RECORD);
+                    },
                   },
-                },
-              });
-            } catch {
-              // the crash the hook makes
-            }
+                }),
+              CRASH_AFTER_RECORD,
+            );
             return;
           }
           if (action === "attempt" && choice === "runCrashB") {
-            try {
-              runMigrationEntry(b.vault, b.configPath, {
-                hooks: {
-                  afterItemAppended: (n) => {
-                    if (n >= 2) throw new Error("crash between record and journal row");
+            expectHookCrash(
+              () =>
+                runMigrationEntry(b.vault, b.configPath, {
+                  hooks: {
+                    afterItemAppended: (n) => {
+                      if (n >= 2) throw new Error(CRASH_AFTER_RECORD);
+                    },
                   },
-                },
-              });
-            } catch {
-              // the crash the hook makes
-            }
+                }),
+              CRASH_AFTER_RECORD,
+            );
             return;
           }
           if (action === "attempt" && choice === "runClean") {
@@ -1097,7 +1116,9 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             return;
           }
           if (action === "deliver" && choice === "lateAgain") {
-            return;
+            // A second delivery of the same record has no durable step of its
+            // own: the model reaches it, the kept trace does not drive it.
+            throw new Error("a second delivery of the late record has no separate durable step");
           }
           if (action === "attempt" && choice === "rollback") {
             try {
@@ -1115,26 +1136,20 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           const b = sandbox!;
           b.use();
           if (action === "attempt" && choice === "rollbackCrashAfterReplay") {
-            try {
-              rollbackEntry(b.vault, b.configPath, {
-                hooks: {
-                  afterReplayed: () => {
-                    // After the late record is journaled, whatever ran before it.
-                    if (rollbackJournalHas(b.storeRoot, "dev-a", String(context["lateId"]))) {
-                      throw new Error("crash after the replay");
-                    }
+            expectHookCrash(
+              () =>
+                rollbackEntry(b.vault, b.configPath, {
+                  hooks: {
+                    afterReplayed: () => {
+                      // After the late record is journaled, whatever ran before it.
+                      if (rollbackJournalHas(b.storeRoot, "dev-a", String(context["lateId"]))) {
+                        throw new Error(CRASH_AFTER_REPLAY);
+                      }
+                    },
                   },
-                },
-              });
-              throw new Error("the rollback was expected to crash after replay");
-            } catch (error) {
-              if (
-                error instanceof Error &&
-                error.message === "the rollback was expected to crash after replay"
-              ) {
-                throw error;
-              }
-            }
+                }),
+              CRASH_AFTER_REPLAY,
+            );
             return;
           }
           if (action === "attempt" && choice === "rollbackClean") {
@@ -1392,9 +1407,8 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           const refused = result !== undefined && !result.removed && result.reason === "held-back";
           const archiveRoot = join(a.store().deviceStateDir, "legacy-archive");
           const archivePaths = existsSync(archiveRoot) ? filesUnder(archiveRoot) : [];
-          const archivePages = archivePaths.filter((path) =>
-            path.endsWith("Brain/inbox/2026-11-08-secret.md"),
-          ).length;
+          const secretPage = join("Brain", "inbox", "2026-11-08-secret.md");
+          const archivePages = archivePaths.filter((path) => path.endsWith(secretPage)).length;
           const archived =
             existsSync(archiveRoot) &&
             readdirSync(archiveRoot).some((entry) => existsSync(join(archiveRoot, entry, "Brain")));
@@ -1532,12 +1546,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           throw new Error(`no scenario for ${row}`);
       }
     },
-    cleanup(): void {
-      sandbox?.cleanup();
-      sandbox = null;
-      fleet?.cleanup();
-      fleet = null;
-    },
+    cleanup: removeMade,
   };
   return { ...replay, initial: replay.observe() as Readonly<Record<string, Json>> };
 }

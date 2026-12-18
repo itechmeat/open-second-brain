@@ -33,7 +33,10 @@ import {
   MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
 } from "../../../src/core/store-migration/migration-records.ts";
-import { takeMigrationBackups } from "../../../src/core/store-migration/backup.ts";
+import {
+  MigrationBackupError,
+  takeMigrationBackups,
+} from "../../../src/core/store-migration/backup.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir, ROLLBACK_JOURNAL_FILE } from "../../../src/core/store-migration/journal.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -42,11 +45,12 @@ import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import {
   autoTransitionEntry,
   countMigrated,
-  FAST,
+  CRASH_AFTER_RECORD,
+  CRASH_AFTER_REPLAY,
+  expectHookCrash,
   logRow,
   makeSandbox,
   migrateStoreEntry,
-  migrationOptions,
   readAllText,
   removeLegacyEntry,
   rollbackEntry,
@@ -91,8 +95,46 @@ export class PropertyViolation extends Error {
 const violation = (row: StoreMigrationRow, detail: string): PropertyViolation =>
   new PropertyViolation(row, WRONG_RESULTS[row], detail);
 
+/** The situations each row counts, as `decisions.md` lists them; a missing one counts zero. */
+export const SITUATIONS: Readonly<Record<StoreMigrationRow, ReadonlyArray<string>>> = {
+  gateHeld: ["live", "dead"],
+  oneRunnerPerVault: ["live", "dead"],
+  backupBeforeImport: ["valid", "tampered"],
+  importOnce: ["crash", "clean"],
+  laterMachineWaitsForCut: ["cutPresent", "cutShort", "cutMissing"],
+  removalAfterVerifiedCopy: ["gapBlocked", "cleanRemoved"],
+  removalWaitsForCohort: ["clean", "pending", "forced", "inFlight"],
+  nothingLeavesUnkept: ["one", "two", "clean", "collision"],
+  lateLinesBeforeRemoval: ["free", "heldBack", "resumed"],
+  lateLinesOnce: ["append", "editAppend", "edit"],
+  rollbackOnce: ["snapshot", "late"],
+  rollbackRestoresWhole: ["whole", "crashAfterReplay", "crashDuringRestore"],
+};
+
+/** The histories each row's property draws. */
+export const PROPERTY_RUNS: Readonly<Record<StoreMigrationRow, number>> = {
+  gateHeld: 24,
+  oneRunnerPerVault: 24,
+  backupBeforeImport: 24,
+  importOnce: 24,
+  laterMachineWaitsForCut: 60,
+  removalAfterVerifiedCopy: 24,
+  removalWaitsForCohort: 96,
+  nothingLeavesUnkept: 48,
+  lateLinesBeforeRemoval: 60,
+  lateLinesOnce: 60,
+  rollbackOnce: 24,
+  rollbackRestoresWhole: 60,
+};
+
 export function requireSituations(row: StoreMigrationRow, counts: Record<string, number>): void {
-  for (const [situation, count] of Object.entries(counts)) {
+  const expected = SITUATIONS[row];
+  const unknown = Object.keys(counts).filter((situation) => !expected.includes(situation));
+  if (unknown.length > 0) {
+    throw new Error(`${row}: the generator counted unlisted situations ${unknown.join(", ")}`);
+  }
+  for (const situation of expected) {
+    const count = counts[situation] ?? 0;
     if (count < SITUATION_THRESHOLD) {
       throw new Error(
         `${row}: the generator reached ${situation} in ${count} histories, below ${SITUATION_THRESHOLD}`,
@@ -251,6 +293,9 @@ const TAMPER_CHILD = join(import.meta.dir, "tamper-child.ts");
 
 const BIG_BYTES = 4 * 1024 * 1024;
 
+/** What the backup's test restore says when a copy changed after the manifest. */
+const RESTORE_REFUSAL = "did not restore intact";
+
 async function backupBeforeImport(history: {
   readonly tampered: boolean;
   readonly target: "last" | "note";
@@ -300,10 +345,18 @@ async function backupBeforeImport(history: {
       caught = error;
     }
     if (child !== null) {
+      // A backup that failed before its manifest leaves the child waiting.
+      if (child.exitCode === null) child.kill();
       await child.exited;
     }
     if (history.tampered && accepted) {
       throw violation("backupBeforeImport", "a backup that failed its test restore was accepted");
+    }
+    if (
+      history.tampered &&
+      !(caught instanceof MigrationBackupError && caught.message.includes(RESTORE_REFUSAL))
+    ) {
+      throw caught;
     }
     if (!history.tampered && !accepted) {
       throw violation("backupBeforeImport", `a valid backup was refused: ${String(caught)}`);
@@ -323,17 +376,18 @@ async function importOnce(history: {
     sandbox.write(TINY_LOG, logRow(1, history.text) + logRow(1, history.text));
     let interrupted = false;
     if (history.crash) {
-      try {
-        runMigrationEntry(sandbox.vault, sandbox.configPath, {
-          hooks: {
-            afterItemAppended: () => {
-              throw new Error("crash between record and journal row");
+      expectHookCrash(
+        () =>
+          runMigrationEntry(sandbox.vault, sandbox.configPath, {
+            hooks: {
+              afterItemAppended: () => {
+                throw new Error(CRASH_AFTER_RECORD);
+              },
             },
-          },
-        });
-      } catch {
-        interrupted = true;
-      }
+          }),
+        CRASH_AFTER_RECORD,
+      );
+      interrupted = true;
       const outcome = migrateStoreEntry(sandbox.vault, sandbox.configPath, { resume: true });
       if (outcome.mode !== "migration" || !outcome.ok) {
         throw violation("importOnce", "the resumed migration did not finish");
@@ -840,20 +894,20 @@ async function rollbackRestoresWhole(history: {
     );
     const journal = join(migrationDir(sandbox.store()), ROLLBACK_JOURNAL_FILE);
     if (history.scenario === "crashAfterReplay") {
-      try {
-        rollbackEntry(sandbox.vault, sandbox.configPath, {
-          hooks: {
-            // After the late record is journaled, whatever ran before it.
-            afterReplayed: () => {
-              if (readFileSync(journal, "utf8").split("\n").includes(late.record.id)) {
-                throw new Error("crash after replay");
-              }
+      expectHookCrash(
+        () =>
+          rollbackEntry(sandbox.vault, sandbox.configPath, {
+            hooks: {
+              // After the late record is journaled, whatever ran before it.
+              afterReplayed: () => {
+                if (readFileSync(journal, "utf8").split("\n").includes(late.record.id)) {
+                  throw new Error(CRASH_AFTER_REPLAY);
+                }
+              },
             },
-          },
-        });
-      } catch {
-        // the crash the hook makes
-      }
+          }),
+        CRASH_AFTER_REPLAY,
+      );
       rollbackEntry(sandbox.vault, sandbox.configPath);
     } else if (history.scenario === "crashDuringRestore") {
       // The restore deleted the legacy tree and died before copying the
@@ -870,12 +924,18 @@ async function rollbackRestoresWhole(history: {
     const original = (text.match(/row 1/g) ?? []).length;
     const snapshot = (text.match(/"kind":"snapshot"/g) ?? []).length;
     // Presence after a resume is this row's claim (`recordPresent` of its
-    // model); that a record the tree holds is not written twice is the
-    // claim of `rollbackOnce`, so a second copy is left to that row.
+    // model); a second copy is the wrong result of `rollbackOnce`, whose own
+    // histories never crash, so the resumed restore is held to it here.
     if (lateRows < 1 || original < 1 || snapshot < 1) {
       throw violation(
         "rollbackRestoresWhole",
         `the restored tree holds ${lateRows} late, ${snapshot} snapshot and ${original} original rows`,
+      );
+    }
+    if (lateRows > 1) {
+      throw violation(
+        "rollbackOnce",
+        `the ${history.scenario} rollback wrote the late record ${lateRows} times`,
       );
     }
     return [history.scenario];
@@ -897,7 +957,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           holderLive: fc.boolean(),
           runId: fc.integer({ min: 0, max: 999 }).map((n) => `migrate-${latinLetters(n)}`),
         }),
-        24,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -913,7 +973,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           firstId: fc.integer({ min: 0, max: 999 }).map((n) => `migrate-${latinLetters(n)}`),
           secondId: fc.integer({ min: 0, max: 999 }).map((n) => `rollback-${latinLetters(n)}`),
         }),
-        24,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -930,7 +990,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           label: fc.integer({ min: 0, max: 999 }).map((n) => latinLetters(n)),
           fill: fc.integer({ min: 0, max: 250 }),
         }),
-        24,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -945,7 +1005,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           crash: fc.boolean(),
           text: fc.integer({ min: 0, max: 999 }).map((n) => `once-${latinLetters(n)}`),
         }),
-        24,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -968,7 +1028,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
             ),
           text: fc.integer({ min: 0, max: 999 }).map((n) => `later-${latinLetters(n)}`),
         }),
-        60,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -983,7 +1043,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           gap: fc.boolean(),
           text: fc.integer({ min: 0, max: 999 }).map((n) => latinLetters(n)),
         }),
-        24,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1009,7 +1069,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           device: fc.integer({ min: 0, max: 999 }).map((n) => latinLetters(n)),
           text: fc.integer({ min: 0, max: 999 }).map((n) => latinLetters(n)),
         }),
-        96,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1025,7 +1085,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           collision: fc.boolean(),
           text: fc.integer({ min: 0, max: 999 }).map((n) => latinLetters(n)),
         }),
-        48,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1048,7 +1108,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
             ),
           text: fc.integer({ min: 0, max: 999 }).map((n) => latinLetters(n)),
         }),
-        60,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1071,7 +1131,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
             ),
           text: fc.integer({ min: 0, max: 999 }).map((n) => `late ${latinLetters(n)}`),
         }),
-        60,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1086,7 +1146,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
           lateArrived: fc.boolean(),
           text: fc.integer({ min: 0, max: 999 }).map((n) => `late-rb-${latinLetters(n)}`),
         }),
-        24,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1109,7 +1169,7 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
             ),
           text: fc.integer({ min: 0, max: 999 }).map((n) => `late-whole-${latinLetters(n)}`),
         }),
-        60,
+        PROPERTY_RUNS[row],
       );
       for (const h of cases) {
         // oxlint-disable-next-line no-await-in-loop -- histories run one at a time.
@@ -1122,6 +1182,3 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
       throw new Error(`no property for ${row}`);
   }
 }
-
-export const PROPERTY_RUNS = 24;
-export { FAST, migrationOptions, signalPage };
