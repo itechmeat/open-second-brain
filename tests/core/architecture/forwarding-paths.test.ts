@@ -260,13 +260,12 @@ function requestsForwarded(
     const names =
       requestedNames(site.node)?.map((item) => item.name) ?? destructuredDynamicNames(site.node);
     if (statementNames !== undefined) {
-      if (names === null) return false;
-      if (
-        names.toSorted(compareCodeUnits).join("\u0000") !==
-        [...statementNames].toSorted(compareCodeUnits).join("\u0000")
-      ) {
-        return false;
+      if (names === null) {
+        if (statementNames.length > 0) return false;
+        return true;
       }
+      const present = new Set(names);
+      if (!statementNames.every((name) => present.has(name))) return false;
     }
     return names === null || names.some((name) => forwarded.has(name));
   });

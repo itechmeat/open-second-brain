@@ -786,6 +786,21 @@ describe("review regression guards", () => {
     expectStays(root, "src/core/paths/local.ts", "boundary");
   });
 
+  test("a module file importing a forwarder of its own door stays boundary", () => {
+    const local = `import { now } from "../loose/fwd.ts";\nexport const mine = now;\n`;
+    const root = doorsTree({
+      "src/core/loose/fwd.ts": `export { now } from "../paths/index.ts";\n`,
+      "src/core/paths/local.ts": local,
+    });
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/core/paths/local.ts")).toBe(local);
+    expect(keptOf(report, "src/core/paths/local.ts").map((entry) => entry.reason)).toEqual([
+      "boundary",
+    ]);
+  });
+
   test("verification refuses a domain door that adds an inner file to a load point", () => {
     const root = doorsTree({
       "docs/module-catalogue.json": catalogue(

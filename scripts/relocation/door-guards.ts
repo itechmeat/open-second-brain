@@ -66,6 +66,7 @@ export interface GuardContext {
   readonly byModule: ReadonlyMap<string, number>;
   readonly runtimeByFrom: ReadonlyMap<string, ReadonlyArray<ImportEdge>>;
   readonly valueByFrom: ReadonlyMap<string, ReadonlyArray<ImportEdge>>;
+  readonly edgesByFrom: ReadonlyMap<string, ReadonlyArray<ImportEdge>>;
   readonly allAdjacency: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly plannedAdjacency: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly unresolved: ReadonlySet<string>;
@@ -110,8 +111,10 @@ export function createGuardContext(args: {
     if (!edge.kinds.includes("value")) continue;
     valueByFrom.set(edge.from, [...(valueByFrom.get(edge.from) ?? []), edge]);
   }
+  const edgesByFrom = new Map<string, ImportEdge[]>();
   const allAdjacency = new Map<string, string[]>();
   for (const edge of [...args.graph.edges, ...args.graph.importerEdges]) {
+    edgesByFrom.set(edge.from, [...(edgesByFrom.get(edge.from) ?? []), edge]);
     if (edge.external) continue;
     allAdjacency.set(edge.from, [...(allAdjacency.get(edge.from) ?? []), edge.to]);
   }
@@ -135,6 +138,7 @@ export function createGuardContext(args: {
     byModule: args.byModule,
     runtimeByFrom,
     valueByFrom,
+    edgesByFrom,
     allAdjacency,
     plannedAdjacency: new Map(
       [...plannedSets].map(([from, targets]) => [from, [...targets].toSorted(compareCodeUnits)]),
@@ -544,9 +548,7 @@ function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
   const bytes = ctx.workspace.read(path);
   const text = bytes === null ? null : textOf(bytes);
   if (text === null) return true;
-  const recorded = [...ctx.graph.edges, ...ctx.graph.importerEdges].filter(
-    (edge) => edge.from === path,
-  );
+  const recorded = ctx.edgesByFrom.get(path) ?? [];
   const isSource = ctx.fileSet.has(path);
   return collectImports(parseSource(path, text)).imports.some((raw) => {
     if (raw.kind === "type" || raw.specifier.startsWith("node:")) return false;
@@ -555,7 +557,9 @@ function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
       return !recorded.some((edge) => !edge.external && edge.to === target);
     }
     if (!isSource) return true;
-    return !recorded.some((edge) => edge.external && edge.to === raw.specifier);
+    const joined = resolvedPath(path, raw.specifier);
+    const identity = joined === null ? raw.specifier : `./${joined}`;
+    return !recorded.some((edge) => edge.external && edge.to === identity);
   });
 }
 

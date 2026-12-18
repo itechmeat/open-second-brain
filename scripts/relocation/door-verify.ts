@@ -290,12 +290,21 @@ function loadSetsOf(
   return loadListing(graph, hooks.files(), hooks.edges(root, graph));
 }
 
-function valueReachOf(graph: ModuleGraph, start: string): Set<string> {
+function valueAdjacency(graph: ModuleGraph): Map<string, string[]> {
   const next = new Map<string, string[]>();
   for (const edge of graph.edges) {
     if (edge.external || !edge.kinds.includes("value")) continue;
-    next.set(edge.from, [...(next.get(edge.from) ?? []), edge.to]);
+    const list = next.get(edge.from) ?? [];
+    list.push(edge.to);
+    next.set(edge.from, list);
   }
+  return next;
+}
+
+function valueReachOf(
+  next: ReadonlyMap<string, ReadonlyArray<string>>,
+  start: string,
+): Set<string> {
   const seen = new Set([start]);
   const queue = [start];
   while (queue.length > 0) {
@@ -314,9 +323,10 @@ function loadStatements(
   graph: ModuleGraph,
   retargets: ReadonlyArray<RetargetInternal>,
 ): string[] {
+  const next = valueAdjacency(graph);
   const reaching = new Map<string, Set<string>>();
   for (const entry of retargets) {
-    if (!reaching.has(entry.target)) reaching.set(entry.target, valueReachOf(graph, entry.target));
+    if (!reaching.has(entry.target)) reaching.set(entry.target, valueReachOf(next, entry.target));
   }
   const causing = retargets.filter(
     (entry) =>
@@ -417,8 +427,13 @@ export function verifyRetargets(args: VerifyArgs): VerifyResult {
     }
     for (const [point, set] of afterLoads) {
       const before = beforeLoads.get(point);
-      if (before === undefined) continue;
-      const known = new Set(before.files);
+      const known = new Set(before?.files ?? []);
+      if (before === undefined) {
+        for (const entry of current) {
+          if (entry.target !== point) continue;
+          for (const file of beforeLoads.get(entry.oldTarget)?.files ?? []) known.add(file);
+        }
+      }
       const added = set.files.filter((file) => !known.has(file) && !admittedLoad(file));
       if (added.length === 0) continue;
       refusals.push({
