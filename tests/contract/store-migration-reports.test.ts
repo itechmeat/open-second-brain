@@ -2,9 +2,10 @@
  * The recorded reports of the store migration commands and their shard and
  * tree digests: on the four released-store fixtures and on a legacy vault,
  * for dry run, migrate, the automatic transition, rollback and removal.
- * The clock is fixed for each run and temporary paths, generated ids and
- * snapshot sizes are normalized, so the comparison names the first field
- * that differs. Nothing here writes a tracked file.
+ * The clock is fixed for each run, so run ids and snapshot names repeat;
+ * temporary paths, path separators, record ids and snapshot sizes are
+ * normalized, so the comparison names the first field that differs.
+ * Nothing here writes a tracked file.
  */
 import { afterAll, describe, expect, setSystemTime, test } from "bun:test";
 import {
@@ -240,12 +241,14 @@ function treeDigest(vault: string): string {
 
 function normValue(v: unknown, root: string): unknown {
   if (typeof v === "string") {
-    let s = v.split(root).join("<root>");
-    s = s
-      .replace(/migrate-\d{14}/g, "<run>")
-      .replace(/store-migration-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}/g, "<snapshot>");
-    s = s.replace(ISO, "<time>").replace(ULID, "<id>");
-    return s;
+    // Run ids and snapshot names come from the fixed clock and stay as written;
+    // a Windows path reads with the separators of the recorded one.
+    return v
+      .split(root)
+      .join("<root>")
+      .replaceAll("\\", "/")
+      .replace(ISO, "<time>")
+      .replace(ULID, "<id>");
   }
   if (Array.isArray(v)) return v.map((x) => normValue(x, root));
   if (v && typeof v === "object") {
@@ -370,10 +373,10 @@ function runLegacy(): unknown {
   setSystemTime(FIXED_NOW);
   const fx = makeLegacyVault("o2b-contract-legacy-");
   rootForNormalize = fx.parent;
-  for (const rel of UNMAPPED_LEGACY_ENTRIES) {
-    rmSync(join(fx.vault, ...rel.split("/")), { force: true });
-  }
   try {
+    for (const rel of UNMAPPED_LEGACY_ENTRIES) {
+      rmSync(join(fx.vault, ...rel.split("/")), { force: true });
+    }
     const tokenPath = join(fx.vault, ".open-second-brain", "secrets", "mcp-tokens.json");
     writeFileSync(tokenPath, '{"version":1,"tokens":{"mcp_token_one":{"agent":"agent-a"}}}\n');
     return withEnv(fx.parent, fx.vault, ({ storeRoot: sk, config }) => {
@@ -436,7 +439,7 @@ function runLegacy(): unknown {
 }
 
 /** The normalized reports and digests of every fixture and the legacy vault. */
-export function captureReports(): Record<string, unknown> {
+function captureReports(): Record<string, unknown> {
   const all: Record<string, unknown> = {};
   try {
     for (const version of RELEASED_VERSIONS) all[version] = runFixture(version);
@@ -447,7 +450,7 @@ export function captureReports(): Record<string, unknown> {
   return all;
 }
 
-export const EXPECTED_REPORTS: Record<string, unknown> = {
+const EXPECTED_REPORTS: Record<string, unknown> = {
   "2.0.1": {
     dryRunReport: {
       dry_run: true,
@@ -1701,19 +1704,37 @@ afterAll(() => {
   setSystemTime();
 });
 
-describe("the store migration reports and digests", () => {
-  test("the four released-store fixtures and the legacy vault keep their recorded reports and digests", () => {
-    expect(captureReports()).toEqual(EXPECTED_REPORTS);
-  }, 120_000);
+/** The capture runs once and both tests read it, whichever runs first. */
+let captured: Record<string, unknown> | null = null;
+function capturedReports(): Record<string, unknown> {
+  captured ??= captureReports();
+  return captured;
+}
 
-  test("a rollback on the legacy vault hands the changed device token map back into the vault tree", () => {
-    const legacy = EXPECTED_REPORTS["legacy"] as Record<string, Record<string, unknown>>;
-    expect(legacy["rollbackReport"]?.["device_tokens_aside"]).toBeNull();
-    expect(legacy["afterRollback"]?.["treeDigest"]).not.toBe(
-      legacy["afterTransition"]?.["treeDigest"],
-    );
-    expect(legacy["afterRollback"]?.["treeDigest"]).not.toBe(
-      legacy["afterMigrate"]?.["treeDigest"],
-    );
-  });
+/** How long the one capture of every fixture may take. */
+const CAPTURE_TIMEOUT_MS = 120_000;
+
+describe("the store migration reports and digests", () => {
+  test(
+    "the four released-store fixtures and the legacy vault keep their recorded reports and digests",
+    () => {
+      expect(capturedReports()).toEqual(EXPECTED_REPORTS);
+    },
+    CAPTURE_TIMEOUT_MS,
+  );
+
+  test(
+    "a rollback on the legacy vault hands the changed device token map back into the vault tree",
+    () => {
+      const legacy = capturedReports()["legacy"] as Record<string, Record<string, unknown>>;
+      expect(legacy["rollbackReport"]?.["device_tokens_aside"]).toBeNull();
+      expect(legacy["afterRollback"]?.["treeDigest"]).not.toBe(
+        legacy["afterTransition"]?.["treeDigest"],
+      );
+      expect(legacy["afterRollback"]?.["treeDigest"]).not.toBe(
+        legacy["afterMigrate"]?.["treeDigest"],
+      );
+    },
+    CAPTURE_TIMEOUT_MS,
+  );
 });
