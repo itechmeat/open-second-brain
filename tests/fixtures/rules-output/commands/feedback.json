@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"signal_path\": \"store:sig-2026-11-15-concise-reports-2fe90d\",\n  \"signal_id\": \"sig-2026-11-15-concise-reports-2fe90d\",\n  \"about\": \"unclassified\",\n  \"preference_path\": \"store:pref-concise-reports\",\n  \"preference_id\": \"pref-concise-reports\"\n}\n",
+  "stderr": "warning: brain setting permissions.document: captured_unknown_key: unknown field ignored (forward-compat)\n",
+  "returncode": 0
+}

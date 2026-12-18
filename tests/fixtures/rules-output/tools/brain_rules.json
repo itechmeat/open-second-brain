@@ -1,0 +1,15 @@
+{
+  "isError": false,
+  "text": "{\n  \"action\": \"unclassified\",\n  \"rules\": [\n    {\n      \"preference\": \"pref-small-functions\",\n      \"principle\": \"Prefer small functions.\",\n      \"scope\": \"coding\"\n    }\n  ],\n  \"total\": 1\n}",
+  "structured": {
+    "action": "unclassified",
+    "total": 1,
+    "rules": [
+      {
+        "preference": "pref-small-functions",
+        "principle": "Prefer small functions.",
+        "scope": "coding"
+      }
+    ]
+  }
+}

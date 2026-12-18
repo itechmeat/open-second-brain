@@ -1,0 +1,12 @@
+{
+  "isError": false,
+  "text": "{\n  \"changed\": true,\n  \"expiration\": \"2027-02-01\",\n  \"id\": \"pref-local-formatter\",\n  \"kind\": \"preference\",\n  \"path\": \"Brain/preferences/pref-local-formatter.md\",\n  \"previous\": null\n}",
+  "structured": {
+    "id": "pref-local-formatter",
+    "kind": "preference",
+    "path": "Brain/preferences/pref-local-formatter.md",
+    "expiration": "2027-02-01",
+    "previous": null,
+    "changed": true
+  }
+}

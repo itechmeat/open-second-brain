@@ -1,0 +1,135 @@
+{
+  "items": [
+    {
+      "operation": "topic-route",
+      "request": {
+        "path": "/v1/systemone",
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "694",
+          "authorization": "Bearer <credential>"
+        },
+        "body": "{\"model\":\"fake-model-1\",\"state\":{\"records\":{\"R0\":\"Shard compaction monthly files were tuned today\"},\"topics\":{\"T0\":{\"title\":\"Shard compaction keeps monthly shard files small\",\"description\":\"\",\"goal\":\"\"},\"T1\":{\"title\":\"Shard compaction quarterly shard files kept small\",\"description\":\"\",\"goal\":\"\"}}},\"questions\":{\"route_0\":{\"type\":\"choice\",\"instructions\":\"Which topic in `topics` does the record `records.R0` belong to? Judge the record on its own; the topics are described by their `title`, `description` and `goal`.\",\"criteria\":{\"T0\":\"Record this under topic `topics.T0`.\",\"T1\":\"Record this under topic `topics.T1`.\",\"none\":\"None of the listed topics fits; the record belongs to no topic.\"}}}}"
+      },
+      "record": {
+        "schema": "o2b.continuity.v1",
+        "id": "<record-id>",
+        "originChannel": "unset",
+        "kind": "decision_model_call",
+        "createdAt": "<created-at>",
+        "sourceRefs": [],
+        "payload": {
+          "item": "<item:topic-route>",
+          "operation": "topic-route",
+          "chosen": ["T0"],
+          "probabilities": [0.85],
+          "use": "topic_route",
+          "mode": "enforce",
+          "provider": "compatible",
+          "model": "fake-model-1.0",
+          "calibrated": true,
+          "question_count": 1,
+          "candidate_count": 1,
+          "input_tokens": 40,
+          "output_tokens": 3,
+          "cost_source": "unknown",
+          "latency_ms": "<latency-ms>",
+          "outcome": "ok",
+          "state_hash": "b2386ec18c49134700026e8ccc35482dd8749417dffd8050ffd353f0abc74c31"
+        },
+        "private": false,
+        "redacted": false
+      },
+      "answer": {
+        "choice": "<topic:0>",
+        "confidence": 0.85,
+        "provider": "compatible",
+        "model": "fake-model-1.0",
+        "threshold": 0.73
+      }
+    },
+    {
+      "operation": "topic-same",
+      "request": {
+        "path": "/v1/systemone",
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "507",
+          "authorization": "Bearer <credential>"
+        },
+        "body": "{\"model\":\"fake-model-1\",\"state\":{\"pairs\":{\"A0\":\"Shard compaction keeps monthly shard files small\",\"B0\":\"Shard compaction quarterly shard files kept small\"}},\"questions\":{\"pair_0\":{\"type\":\"choice\",\"instructions\":\"Do the two topics `pairs.A0` and `pairs.B0` describe the same subject, so that one merged topic would track it better than two?\",\"criteria\":{\"same\":\"Both topics track one subject; one merged topic would serve.\",\"different\":\"They are distinct subjects that share vocabulary but not the work.\"}}}}"
+      },
+      "record": {
+        "schema": "o2b.continuity.v1",
+        "id": "<record-id>",
+        "originChannel": "unset",
+        "kind": "decision_model_call",
+        "createdAt": "<created-at>",
+        "sourceRefs": [],
+        "payload": {
+          "item": "<item:topic-same>",
+          "operation": "topic-same",
+          "chosen": ["same"],
+          "probabilities": [0.85],
+          "use": "topic_same",
+          "mode": "shadow",
+          "provider": "compatible",
+          "model": "fake-model-1.0",
+          "calibrated": true,
+          "question_count": 1,
+          "candidate_count": 1,
+          "input_tokens": 40,
+          "output_tokens": 3,
+          "cost_source": "unknown",
+          "latency_ms": "<latency-ms>",
+          "outcome": "ok",
+          "state_hash": "04899a2a54477e25653bff2179902a88b78ea9a0cab9ffeaf3f78b27e125c526"
+        },
+        "private": false,
+        "redacted": false
+      },
+      "answer": null
+    },
+    {
+      "operation": "human-readable",
+      "request": {
+        "path": "/v1/systemone",
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "503",
+          "authorization": "Bearer <credential>"
+        },
+        "body": "{\"model\":\"fake-model-1\",\"state\":{\"records\":{\"R0\":\"Refactor of the shard writer landed cleanly\"}},\"questions\":{\"history_0\":{\"type\":\"noul\",\"instructions\":\"Would the person want the note `records.R0` in their weekly history page - the short recap of the week's work they actually read?\",\"criteria\":{\"true\":\"The note is part of what happened this week and reads as history.\",\"false\":\"The note is interim bookkeeping - a progress log line, a routine heartbeat - whose absence would not change the recap.\"}}}}"
+      },
+      "record": {
+        "schema": "o2b.continuity.v1",
+        "id": "<record-id>",
+        "originChannel": "unset",
+        "kind": "decision_model_call",
+        "createdAt": "<created-at>",
+        "sourceRefs": [],
+        "payload": {
+          "item": "<item:human-readable>",
+          "operation": "human-readable",
+          "p_yes": 0.8,
+          "use": "human_readable",
+          "mode": "shadow",
+          "provider": "compatible",
+          "model": "fake-model-1.0",
+          "calibrated": true,
+          "question_count": 1,
+          "candidate_count": 1,
+          "input_tokens": 40,
+          "output_tokens": 3,
+          "cost_source": "unknown",
+          "latency_ms": "<latency-ms>",
+          "outcome": "ok",
+          "state_hash": "987f0b475a14548ac2f1f408c184dd3e1d19c609ba6e00d86e288fed7dc7a475"
+        },
+        "private": false,
+        "redacted": false
+      },
+      "answer": null
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"schema_version\": 1,\n  \"generated_at\": \"2026-11-15T12:00:00.000Z\",\n  \"summary\": {\n    \"keep\": 0,\n    \"improve\": 1,\n    \"park\": 0,\n    \"prune\": 0\n  },\n  \"recommendations\": [\n    {\n      \"id\": \"ret-no-tabs\",\n      \"artifact_type\": \"retired_preference\",\n      \"action\": \"improve\",\n      \"reason\": \"recent retired rule has no evidence trail; review whether it needs clarification\",\n      \"path\": \"Brain/retired/ret-no-tabs.md\"\n    }\n  ]\n}\n",
+  "stderr": "",
+  "returncode": 0
+}

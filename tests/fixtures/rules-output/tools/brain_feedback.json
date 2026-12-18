@@ -1,0 +1,7 @@
+{
+  "isError": true,
+  "text": "brain_feedback refused (person_rule_gated): 3 of your rules about the person were refused or held back in the last 30 days, so a rule about the person from you is accepted only with the owner's own sentence in raw. Record it as a project or environment rule, or quote the owner.",
+  "structured": {
+    "code": "person_rule_gated"
+  }
+}
