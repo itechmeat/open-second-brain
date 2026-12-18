@@ -69,9 +69,9 @@ The two migration files planned for storage SHALL import only kernel and storage
 - **WHEN** the owner-only copy is called without the protection operation
 - **THEN** it fails before any byte is copied and never falls back to an unprotected copy
 
-#### Scenario: The marker imports the journal again
+#### Scenario: The marker imports the rules file again
 
-- **WHEN** a change restores the import of the migration journal in the removal marker file
+- **WHEN** a change restores the import of the legacy archive file of the rules in the removal marker file
 - **THEN** the seam check fails and names both files
 
 ### Requirement: Preparatory cuts keep behaviour

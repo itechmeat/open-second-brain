@@ -46,7 +46,7 @@ Every seeded fault SHALL be a patch of the guard its property names, applied to 
 
 ### Requirement: Kept migration traces are re-derived and replayed
 
-Kept traces SHALL be re-derived from the current model by a check that writes nothing, and replayed against the migration code through its exported entry points on temporary vaults, with the legacy tree, the archive, the gate, the journals, the markers and the store records compared after every step.
+Kept traces SHALL be re-derived from the current model by a check that writes nothing, and replayed against the migration code through its exported entry points on temporary vaults, with the legacy tree, the archive, the gate, the journals, the run phase, the markers and the store records compared after every step.
 
 #### Scenario: A stale trace
 
