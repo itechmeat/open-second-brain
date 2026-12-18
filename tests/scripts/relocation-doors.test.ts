@@ -168,27 +168,6 @@ describe("the doors command retargets servable statements", () => {
     },
   );
 
-  test("a repeated run with the same filters edits nothing and keeps the third file", () => {
-    const root = doorsTree({
-      "src/core/loose/reexport.ts": `export { now } from "../brain/time.ts";\n`,
-      "src/cli/user.ts": `import { now } from "../core/loose/reexport.ts";\nexport const u = now;\n`,
-    });
-    const first = runDoors(root, ["--from", TIME_SHIM]);
-    expect(first.exitCode).toBe(0);
-    expect(readTree(root, "src/core/loose/reexport.ts")).toBe(
-      `export { now } from "../paths/index.ts";\n`,
-    );
-    const second = doorsReport(runDoors(root, ["--from", TIME_SHIM]));
-    expect(second.edited).toEqual([]);
-    expect(second.retargeted).toEqual([]);
-    expect(readTree(root, "src/cli/user.ts")).toBe(
-      `import { now } from "../core/loose/reexport.ts";\nexport const u = now;\n`,
-    );
-    expect(readTree(root, "src/core/loose/reexport.ts")).toBe(
-      `export { now } from "../paths/index.ts";\n`,
-    );
-  });
-
   test("the reported line is the line where the statement starts", () => {
     const root = doorsTree({
       "src/cli/user.ts": `import {\n  now,\n} from "../core/brain/time.ts";\nexport const u = now;\n`,
@@ -250,7 +229,7 @@ describe("a forwarder created by the run", () => {
     "src/cli/user.ts": `import { now } from "../core/loose/reexport.ts";\nexport const u = now;\n`,
   };
 
-  test("a filtered run retargets the re-export, reports the created forwarder and stops", () => {
+  test("a filtered run retargets the re-export, reports the created forwarder and a repeat edits nothing", () => {
     const root = doorsTree(files);
     const result = runDoors(root, ["--from", TIME_SHIM]);
     const report = doorsReport(result);
@@ -262,6 +241,11 @@ describe("a forwarder created by the run", () => {
     expect(report.createdForwarders).toEqual(["src/core/loose/reexport.ts"]);
     const second = doorsReport(runDoors(root, ["--from", TIME_SHIM]));
     expect(second.edited).toEqual([]);
+    expect(second.retargeted).toEqual([]);
+    expect(readTree(root, "src/cli/user.ts")).toBe(files["src/cli/user.ts"]);
+    expect(readTree(root, "src/core/loose/reexport.ts")).toBe(
+      `export { now } from "../paths/index.ts";\n`,
+    );
   });
 
   test("a door of another module that takes the door is no created forwarder", () => {

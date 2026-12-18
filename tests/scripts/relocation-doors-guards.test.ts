@@ -8,6 +8,7 @@ import { validateShims } from "../../scripts/boundaries/shims.ts";
 import { SourceFactsCollector } from "../../scripts/boundaries/source-facts.ts";
 import { verifyRetargets } from "../../scripts/relocation/door-verify.ts";
 import { parseSource, specifierSites } from "../../scripts/relocation/syntax.ts";
+import type { DoorsKeepReason } from "../../scripts/relocation/types.ts";
 import { catalogue, declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
 import {
   doorsFixtures,
@@ -23,6 +24,21 @@ import {
 const { doorsTree, runDoors } = doorsFixtures();
 
 const USER = `import { now } from "../core/brain/time.ts";\nexport const u = now;\n`;
+
+/**
+ * Run the command on `root` and require that it succeeds, leaves
+ * `importer` as written, retargets none of its statements and keeps
+ * exactly one of them under `reason`.
+ */
+function expectStays(root: string, importer: string, reason: DoorsKeepReason): void {
+  const before = readTree(root, importer);
+  const result = runDoors(root);
+  const report = doorsReport(result);
+  expect(result.exitCode).toBe(0);
+  expect(readTree(root, importer)).toBe(before);
+  expect(report.retargeted.filter((entry) => entry.importer === importer)).toEqual([]);
+  expect(keptOf(report, importer).map((entry) => entry.reason)).toEqual([reason]);
+}
 
 describe("withheld names stay", () => {
   test("a name the door withholds keeps the whole statement", () => {
@@ -71,8 +87,13 @@ describe("withheld names stay", () => {
       "src/core/paths/index.ts": `export { now } from "./time.ts";\nexport type { Shape } from "./time.ts";\n`,
       "src/cli/user.ts": `import { Shape } from "../core/brain/time.ts";\nexport const s = Shape;\n`,
     });
-    const report = doorsReport(runDoors(root));
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("withheld");
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(
+      `import { Shape } from "../core/brain/time.ts";\nexport const s = Shape;\n`,
+    );
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["withheld"]);
     expect(keptOf(report, "src/cli/user.ts")[0]?.names).toEqual(["Shape"]);
   });
 
@@ -88,7 +109,7 @@ describe("withheld names stay", () => {
     expect(readTree(root, "src/cli/user.ts")).toBe(
       `import { isoSecond } from "../core/loose/fwd.ts";\nexport const u = isoSecond;\n`,
     );
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("withheld");
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["withheld"]);
     expect(keptOf(report, "src/cli/user.ts")[0]?.names).toEqual(["isoSecond"]);
   });
 
@@ -140,8 +161,11 @@ describe("forms the door cannot serve stay", () => {
   test("a computed key in a destructured dynamic import stays as form", () => {
     const text = `const key = "now";\nconst { [key]: now } = await import("../core/brain/time.ts");\nexport const u = now;\n`;
     const root = doorsTree({ "src/cli/user.ts": text });
-    const report = doorsReport(runDoors(root));
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("form");
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/user.ts")).toBe(text);
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["form"]);
   });
 
   test("default, namespace, side-effect, star, dynamic and type-query forms stay", () => {
@@ -210,8 +234,12 @@ describe("declaration reasons stay", () => {
     expect(result.exitCode).toBe(0);
     expect(readTree(root, "src/core/sessions/a.ts")).toBe(a);
     expect(readTree(root, "src/core/sessions/b.ts")).toBe(b);
-    expect(keptOf(report, "src/core/sessions/a.ts")[0]?.reason).toBe("declaration");
-    expect(keptOf(report, "src/core/sessions/b.ts")[0]?.reason).toBe("declaration");
+    expect(keptOf(report, "src/core/sessions/a.ts").map((entry) => entry.reason)).toEqual([
+      "declaration",
+    ]);
+    expect(keptOf(report, "src/core/sessions/b.ts").map((entry) => entry.reason)).toEqual([
+      "declaration",
+    ]);
     expect(report.retargeted).toEqual([]);
   });
 
@@ -235,7 +263,9 @@ describe("declaration reasons stay", () => {
     expect(readTree(root, "src/core/loose/u.ts")).toBe(
       `import { now } from "../brain/time.ts";\nexport const u = now;\n`,
     );
-    expect(keptOf(report, "src/core/loose/u.ts")[0]?.reason).toBe("declaration");
+    expect(keptOf(report, "src/core/loose/u.ts").map((entry) => entry.reason)).toEqual([
+      "declaration",
+    ]);
   });
 
   test("an importer inside the module whose shim needs its exception stays", () => {
@@ -254,7 +284,9 @@ describe("declaration reasons stay", () => {
     expect(readTree(root, "src/core/paths/local.ts")).toBe(
       `import { now } from "../brain/time.ts";\nexport const mine = now;\n`,
     );
-    expect(keptOf(report, "src/core/paths/local.ts")[0]?.reason).toBe("declaration");
+    expect(keptOf(report, "src/core/paths/local.ts").map((entry) => entry.reason)).toEqual([
+      "declaration",
+    ]);
   });
 
   test("two importers of one exception keep the first and retarget the other", () => {
@@ -279,7 +311,9 @@ describe("declaration reasons stay", () => {
     expect(readTree(root, "src/core/sessions/b.ts")).toBe(
       `import { now } from "../paths/index.ts";\nexport const b = now;\n`,
     );
-    expect(keptOf(report, "src/core/sessions/a.ts")[0]?.reason).toBe("declaration");
+    expect(keptOf(report, "src/core/sessions/a.ts").map((entry) => entry.reason)).toEqual([
+      "declaration",
+    ]);
     expect(report.retargeted).toContainEqual({
       importer: "src/core/sessions/b.ts",
       line: 1,
@@ -304,7 +338,9 @@ describe("boundary reasons stay", () => {
     expect(readTree(root, "src/core/loose/u.ts")).toBe(
       `import { run } from "../brain/cli-shim.ts";\nexport const u = run;\n`,
     );
-    expect(keptOf(report, "src/core/loose/u.ts")[0]?.reason).toBe("boundary");
+    expect(keptOf(report, "src/core/loose/u.ts").map((entry) => entry.reason)).toEqual([
+      "boundary",
+    ]);
   });
 });
 
@@ -317,7 +353,7 @@ describe("load reasons stay", () => {
     });
     const report = doorsReport(runDoors(root));
     expect(readTree(root, "src/cli/user.ts")).toBe(USER);
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
   });
 
   test("a door that adds a file outside its own module stays", () => {
@@ -330,7 +366,7 @@ describe("load reasons stay", () => {
     const report = doorsReport(result);
     expect(result.exitCode).toBe(0);
     expect(readTree(root, "src/cli/user.ts")).toBe(USER);
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
   });
 
   test("a forwarder that stops loading a bare external stays", () => {
@@ -347,7 +383,7 @@ describe("load reasons stay", () => {
     const report = doorsReport(result);
     expect(result.exitCode).toBe(0);
     expect(readTree(root, "src/core/loose/fwd.ts")).toBe(fwd);
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
   });
 
   test("a mixed forwarder with a top-level call stays", () => {
@@ -356,8 +392,7 @@ describe("load reasons stay", () => {
       "src/core/loose/fwd.ts": fwd,
       "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
     });
-    const report = doorsReport(runDoors(root));
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
+    expectStays(root, "src/cli/user.ts", "load");
   });
 
   test("a mixed forwarder with a side-effect import stays", () => {
@@ -366,8 +401,7 @@ describe("load reasons stay", () => {
       "src/core/loose/setup.ts": `export const s = 1;\n`,
       "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
     });
-    const report = doorsReport(runDoors(root));
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
+    expectStays(root, "src/cli/user.ts", "load");
   });
 
   test("a file that only the forwarder loads with an effect stays", () => {
@@ -379,8 +413,7 @@ describe("load reasons stay", () => {
       "src/core/loose/helper.ts": `export const helper = (): string => "h";\nconsole.log("load");\n`,
       "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
     });
-    const report = doorsReport(runDoors(root));
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
+    expectStays(root, "src/cli/user.ts", "load");
   });
 
   test("a forwarder outside src that alone loads a source file with an effect stays", () => {
@@ -451,7 +484,7 @@ describe("cycle reasons stay", () => {
     const report = doorsReport(result);
     expect(result.exitCode).toBe(0);
     expect(readTree(root, "src/cli/user.ts")).toBe(user);
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("cycle");
+    expect(keptOf(report, "src/cli/user.ts").map((entry) => entry.reason)).toEqual(["cycle"]);
   });
 
   test("a door planned module that reaches a different importer planned module stays", () => {
@@ -467,8 +500,7 @@ describe("cycle reasons stay", () => {
       "src/cli/other.ts": `export interface Other {\n  readonly v: number;\n}\n`,
       "src/cli/user.ts": USER,
     });
-    const report = doorsReport(runDoors(root));
-    expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("cycle");
+    expectStays(root, "src/cli/user.ts", "cycle");
   });
 
   test("an importer in the door planned module with no file reach retargets", () => {
