@@ -117,7 +117,7 @@ A forwarding shim kept one more thing alive: a server that started before a relo
 
 1. At its start the server reads `package-files.txt` at its code root and remembers the set of listed paths under `src/` and `hooks/`. Lines that start with `#` or `?` are no paths and are ignored.
 2. At the look the guard already makes before a write, at most once a minute, it reads the list again. The server is outdated only when a remembered path is missing from the current list. Added paths, the size lines, the order of lines and every path outside `src/` and `hooks/` do not count.
-3. What cannot be read counts as unchanged: a missing list, a link, a list above 1 MiB, a list missing either size-ceiling line (read during a rewrite), the limit `stale-session-after-update` sets for the files the guard reads, or no set remembered at the start.
+3. What cannot be read counts as unchanged: a missing list, a link, a list above 1 MiB, a list missing either size-ceiling line (a truncated list), the limit `stale-session-after-update` sets for the files the guard reads, or no set remembered at the start.
 4. The refusal and the mark are those the guard gives for another version, with the reason that source files of the checkout were removed or moved.
 5. The read stays inside `src/mcp/stale-server.ts`. `src/core/install/installed-version.ts` and its capability are not changed, so the verdict for a checkout stays the one `stale-session-after-update` specifies. A plugin cache is judged as before.
 

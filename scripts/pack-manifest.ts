@@ -1,14 +1,7 @@
-import {
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { atomicWriteFileSync } from "../src/core/fs-atomic.ts";
 import { spawnNpmSync } from "./npm.ts";
 
 export interface PackSizes {
@@ -298,7 +291,8 @@ function main(): void {
   const packed = runPack();
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as unknown;
   if (process.argv.includes("--write")) {
-    writeFileSync("package-files.txt", manifestText(packed.paths, packed.sizes), "utf8");
+    // Atomic so a server reading the list never sees a partial rewrite.
+    atomicWriteFileSync("package-files.txt", manifestText(packed.paths, packed.sizes));
     process.stdout.write(`wrote ${packed.paths.length} packed paths\n`);
     return;
   }

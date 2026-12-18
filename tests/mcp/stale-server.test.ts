@@ -257,13 +257,13 @@ describe("the shipped-path list of a checkout", () => {
       const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
       const file = join(root, "package-files.txt");
       if (kind === "missing") rmSync(file);
-      else writeFileSync(file, `src/core/b.ts\n#${"x".repeat(1024 * 1024)}\n`);
+      else writeFileSync(file, manifestList("src/core/b.ts") + `#${"x".repeat(1024 * 1024)}\n`);
       clock += STALE_SERVER_CHECK_MS;
       expect(guard.reason()).toBeNull();
     }
   });
 
-  test("a list missing either size-ceiling line counts as unchanged", () => {
+  test("a list missing either size-ceiling line counts as unchanged and leaves later looks working", () => {
     for (const kind of ["no-packed", "no-unpacked"] as const) {
       const root = checkoutRoot(`checkout-${kind}`, manifestList("src/core/a.ts"));
       let clock = 1_000_000;
@@ -276,13 +276,25 @@ describe("the shipped-path list of a checkout", () => {
       writeFileSync(file, incomplete);
       clock += STALE_SERVER_CHECK_MS;
       expect(guard.reason()).toBeNull();
+      writeFileSync(file, manifestList("src/core/b.ts"));
+      clock += STALE_SERVER_CHECK_MS;
+      expect(guard.reason()).toContain("source files of the checkout were removed or moved");
     }
   });
 
+  test("a list missing a size-ceiling line at the start remembers no set", () => {
+    const root = checkoutRoot("checkout-start-incomplete", "src/core/a.ts\n");
+    let clock = 1_000_000;
+    const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
+    writeFileSync(join(root, "package-files.txt"), manifestList("src/core/b.ts"));
+    clock += STALE_SERVER_CHECK_MS;
+    expect(guard.reason()).toBeNull();
+  });
+
   test.skipIf(process.platform === "win32")("a linked list counts as unchanged", () => {
-    const root = checkoutRoot("checkout-link", "src/core/a.ts\n");
+    const root = checkoutRoot("checkout-link", manifestList("src/core/a.ts"));
     const other = join(tmp, "other-list.txt");
-    writeFileSync(other, "src/core/b.ts\n");
+    writeFileSync(other, manifestList("src/core/b.ts"));
     let clock = 1_000_000;
     const guard = new StaleServerGuard({ root, running: "2.3.1", now: () => clock });
     rmSync(join(root, "package-files.txt"));

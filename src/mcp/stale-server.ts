@@ -109,8 +109,8 @@ const PACKAGE_FILES_MAX_BYTES = 1024 * 1024;
 
 /**
  * The two size-ceiling lines every complete `package-files.txt` declares
- * (`scripts/pack-manifest.ts`). A list missing either was read while it was
- * being rewritten and counts as unreadable.
+ * (`scripts/pack-manifest.ts`). A list missing either was truncated before
+ * its header was complete and counts as unreadable.
  */
 const PACKAGE_FILES_CEILING_LINES: readonly RegExp[] = Object.freeze([
   /^# Maximum packed size: \d+ bytes$/,
