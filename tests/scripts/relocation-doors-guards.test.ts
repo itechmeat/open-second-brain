@@ -383,6 +383,37 @@ describe("load reasons stay", () => {
     expect(keptOf(report, "src/cli/user.ts")[0]?.reason).toBe("load");
   });
 
+  test("a forwarder outside src that alone loads a source file with an effect stays", () => {
+    const user = `import { now } from "./lib/fwd.ts";\nexport const u = now;\n`;
+    const root = doorsTree({
+      "hooks/lib/fwd.ts":
+        `import { now } from "../../src/core/paths/index.ts";\n` +
+        `import { boot } from "../../src/core/loose/boot.ts";\n` +
+        `export { now };\nexport const b = boot;\n`,
+      "src/core/loose/boot.ts": `export const boot = 1;\nconsole.log("boot");\n`,
+      "hooks/user.ts": user,
+    });
+    const result = runDoors(root);
+    const report = doorsReport(result);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "hooks/user.ts")).toBe(user);
+    expect(keptOf(report, "hooks/user.ts").map((entry) => entry.reason)).toEqual(["load"]);
+  });
+
+  test("a forwarder outside src whose door reaches another module retargets", () => {
+    const root = doorsTree({
+      "src/core/paths/index.ts": `export { now } from "./time.ts";\nexport { heavy } from "../loose/heavy.ts";\n`,
+      "src/core/loose/heavy.ts": `export const heavy = 1;\n`,
+      "hooks/lib/fwd.ts": `export { now } from "../../src/core/paths/index.ts";\n`,
+      "hooks/user.ts": `import { now } from "./lib/fwd.ts";\nexport const u = now;\n`,
+    });
+    const result = runDoors(root);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "hooks/user.ts")).toBe(
+      `import { now } from "../src/core/paths/index.ts";\nexport const u = now;\n`,
+    );
+  });
+
   test.each([
     ["a heritage call", `export class Boot extends base() {}\n`],
     ["a computed member name", `export class Boot {\n  [key()] = 1;\n}\n`],

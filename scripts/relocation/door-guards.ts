@@ -101,7 +101,7 @@ export function createGuardContext(args: {
   readonly byModule: ReadonlyMap<string, number>;
 }): GuardContext {
   const runtimeByFrom = new Map<string, ImportEdge[]>();
-  for (const edge of args.graph.edges) {
+  for (const edge of [...args.graph.edges, ...args.graph.importerEdges]) {
     if (!isRunTime(edge)) continue;
     runtimeByFrom.set(edge.from, [...(runtimeByFrom.get(edge.from) ?? []), edge]);
   }
