@@ -46,7 +46,7 @@ A shim or pure forwarder of the scope list, and a forwarded name of a mixed forw
 #### Scenario: A drained name of a mixed forwarder
 
 - **WHEN** no statement requests a name that a mixed forwarder exports from the door
-- **THEN** the export of that name is deleted, the name leaves its row of `docs/modules/core/store-remainder.md`, and the file keeps its other exports
+- **THEN** the export of that name is deleted, the name leaves its row of `docs/module-store-remainder.md`, and the file keeps its other exports
 
 #### Scenario: An open pull request still imports the path
 
