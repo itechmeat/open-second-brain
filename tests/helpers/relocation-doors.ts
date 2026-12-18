@@ -8,6 +8,7 @@
 
 import { relocate } from "../../scripts/relocate.ts";
 import type { RunResult } from "../../scripts/relocation/run.ts";
+import type { DoorsCandidate, DoorsKept, Report } from "../../scripts/relocation/types.ts";
 import { catalogue, declaration, shim } from "./boundaries-modules-fixture.ts";
 import { relocationFixtures } from "./relocation-tree.ts";
 
@@ -20,83 +21,35 @@ export const PATHS_TIME = "src/core/paths/time.ts";
 /** The shim in the flat root that forwards to the inner file. */
 export const TIME_SHIM = "src/core/brain/time.ts";
 
-/** One forwarded name of a candidate, as the report lists it. */
-export interface ForwardedNameView {
-  readonly name: string;
-  readonly importerCount: number;
-  readonly drained: boolean;
-}
+/** The fields every report of a `doors` run holds. */
+const DOORS_FIELDS = [
+  "candidates",
+  "retargeted",
+  "kept",
+  "mocks",
+  "createdForwarders",
+  "drained",
+  "followUps",
+] as const;
 
-/** One candidate of the report. */
-export interface CandidateView {
-  readonly path: string;
-  readonly kind: string;
-  readonly door: string;
-  readonly importerCount: number;
-  readonly forwardedNames: ReadonlyArray<ForwardedNameView>;
-  readonly references: ReadonlyArray<string>;
-  readonly drained: boolean;
-}
-
-/** One retargeted statement of the report. */
-export interface RetargetView {
-  readonly importer: string;
-  readonly line: number;
-  readonly oldTarget: string;
-  readonly door: string;
-}
-
-/** One kept statement of the report. */
-export interface KeptView {
-  readonly importer: string;
-  readonly line: number;
-  readonly oldTarget: string;
-  readonly reason: string;
-  readonly names: ReadonlyArray<string>;
-}
-
-/** One mock argument of the report. */
-export interface MockView {
-  readonly importer: string;
-  readonly line: number;
-  readonly oldTarget: string;
-  readonly specifier: string;
-}
-
-/** The doors fields of one report, as the tests read them. */
-export interface DoorsReportView {
-  readonly command: string;
-  readonly dryRun: boolean;
-  readonly edited: ReadonlyArray<{ readonly path: string; readonly replacements: number }>;
-  readonly refusals: ReadonlyArray<{
-    readonly from: string;
-    readonly code: string;
-    readonly detail: string;
-  }>;
-  readonly candidates: ReadonlyArray<CandidateView>;
-  readonly retargeted: ReadonlyArray<RetargetView>;
-  readonly kept: ReadonlyArray<KeptView>;
-  readonly mocks: ReadonlyArray<MockView>;
-  readonly createdForwarders: ReadonlyArray<string>;
-  readonly drained: ReadonlyArray<string>;
-  readonly followUps: ReadonlyArray<string>;
-}
+/** The report of a `doors` run, with every doors field present. */
+export type DoorsReportView = Report & Required<Pick<Report, (typeof DOORS_FIELDS)[number]>>;
 
 /** The catalogue text of the default fixture tree. */
-export const DOORS_CATALOGUE = catalogue(
+const DOORS_CATALOGUE = catalogue(
   { name: "core/paths", layer: "kernel" },
   { name: "core/sessions", layer: "domain", allow: ["core/paths"] },
   { name: "cli", layer: "composition", units: ["cli"] },
 );
 
 /** The inner file of the fixture module. */
-export const PATHS_TIME_TEXT =
+const PATHS_TIME_TEXT =
   `export const now = (): string => "now";\n` +
   `export const isoSecond = (): string => "clock";\n` +
   `export interface Shape {\n  readonly a: number;\n}\n`;
 
 /** The files of the default fixture tree, with `changes` applied (`null` drops a file). */
-export function doorsFiles(changes: Record<string, string | null> = {}): Record<string, string> {
+function doorsFiles(changes: Record<string, string | null> = {}): Record<string, string> {
   const files: Record<string, string> = {
     "docs/module-catalogue.json": DOORS_CATALOGUE,
     "src/core/paths/module.json": declaration("kernel"),
@@ -125,20 +78,23 @@ export function doorsFixtures() {
     return relocate(["doors", "--root", root, ...args], root);
   }
 
-  return { tree, doorsTree, runDoors };
+  return { doorsTree, runDoors };
 }
 
 /** The report of a `doors` run, read through the doors fields. */
 export function doorsReport(result: RunResult): DoorsReportView {
-  return result.report as unknown as DoorsReportView;
+  const report = result.report;
+  const missing = DOORS_FIELDS.filter((field) => report[field] === undefined);
+  if (missing.length > 0) throw new Error(`not a doors report, missing ${missing.join(", ")}`);
+  return report as DoorsReportView;
 }
 
 /** The kept statements of one importer. */
-export function keptOf(report: DoorsReportView, importer: string): KeptView[] {
+export function keptOf(report: DoorsReportView, importer: string): DoorsKept[] {
   return report.kept.filter((entry) => entry.importer === importer);
 }
 
 /** The candidate of one path, or `undefined`. */
-export function candidateOf(report: DoorsReportView, path: string): CandidateView | undefined {
+export function candidateOf(report: DoorsReportView, path: string): DoorsCandidate | undefined {
   return report.candidates.find((entry) => entry.path === path);
 }
