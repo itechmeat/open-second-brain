@@ -554,12 +554,16 @@ function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
     if (raw.kind === "type" || raw.specifier.startsWith("node:")) return false;
     const target = resolvedPath(path, raw.specifier, ctx.fileSet);
     if (target !== null && ctx.fileSet.has(target)) {
-      return !recorded.some((edge) => !edge.external && edge.to === target);
+      return !recorded.some(
+        (edge) => !edge.external && edge.to === target && edge.kinds.includes(raw.kind),
+      );
     }
     if (!isSource) return true;
     const joined = resolvedPath(path, raw.specifier);
     const identity = joined === null ? raw.specifier : `./${joined}`;
-    return !recorded.some((edge) => edge.external && edge.to === identity);
+    return !recorded.some(
+      (edge) => edge.external && edge.to === identity && edge.kinds.includes(raw.kind),
+    );
   });
 }
 

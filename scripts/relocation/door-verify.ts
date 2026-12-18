@@ -19,7 +19,7 @@ import { moduleCycles } from "../boundaries/planned.ts";
 import { collectProcessUses } from "../boundaries/process-uses.ts";
 import { resolveSpecifier } from "../boundaries/resolve.ts";
 import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
-import { HookImports, loadListing } from "../boundaries/load-points.ts";
+import { loadListing, type LoadEdge } from "../boundaries/load-points.ts";
 import { doorOf, SourceFactsCollector, type SourceFacts } from "../boundaries/source-facts.ts";
 import {
   compareCodeUnits,
@@ -33,6 +33,7 @@ import {
   literalContent,
   parseSource,
   relativeSpecifier,
+  resolvedPath,
   type SpecifierSite,
 } from "./syntax.ts";
 import type {
@@ -278,16 +279,36 @@ export interface VerifyResult {
   readonly edited: ReadonlyMap<string, string>;
 }
 
+const HOOKS_PREFIX = "hooks/";
+
+function inLoadTree(path: string): boolean {
+  return path.startsWith(SOURCE_PREFIX) || path.startsWith(HOOKS_PREFIX);
+}
+
+/**
+ * The load sets of the tree: relative specifiers resolve with the same
+ * extension-aware lookup as candidate discovery, so extensionless and
+ * explicit-extension imports load the same file before and after a
+ * retarget.
+ */
 function loadSetsOf(
   graph: ModuleGraph,
   texts: ReadonlyMap<string, string>,
-  root: string,
 ): ReturnType<typeof loadListing> {
-  const hooks = new HookImports();
-  for (const [path, text] of texts) {
-    if (path.startsWith("hooks/")) hooks.visit(path, parseSource(path, text));
+  const knownFiles = new Set<string>([...graph.files.map((file) => file.path), ...graph.importers]);
+  const hookFiles = [...texts.keys()]
+    .filter((path) => path.startsWith(HOOKS_PREFIX))
+    .toSorted(compareCodeUnits);
+  const edges: LoadEdge[] = [];
+  for (const [from, text] of texts) {
+    if (!inLoadTree(from)) continue;
+    for (const raw of collectImports(parseSource(from, text)).imports) {
+      const to = resolvedPath(from, raw.specifier, knownFiles);
+      if (to === null || !knownFiles.has(to) || !inLoadTree(to)) continue;
+      edges.push({ from, to, kinds: [raw.kind] });
+    }
   }
-  return loadListing(graph, hooks.files(), hooks.edges(root, graph));
+  return loadListing(graph, hookFiles, edges);
 }
 
 function valueAdjacency(graph: ModuleGraph): Map<string, string[]> {
@@ -344,7 +365,7 @@ function loadStatements(
  */
 export function verifyRetargets(args: VerifyArgs): VerifyResult {
   const { graph, modules, declaredSet, shims, plannedOf } = args;
-  const beforeLoads = loadSetsOf(graph, args.texts, args.root);
+  const beforeLoads = loadSetsOf(graph, args.texts);
   const admittedLoad = (path: string): boolean => {
     const moduleName = moduleOfPath(path, declaredSet);
     if (moduleName === null) return false;
@@ -369,7 +390,7 @@ export function verifyRetargets(args: VerifyArgs): VerifyResult {
     const virtual = virtualGraph(graph, edited, args.root);
     const mergedTexts = new Map(args.texts);
     for (const [path, text] of edited) mergedTexts.set(path, text);
-    const afterLoads = loadSetsOf(virtual, mergedTexts, args.root);
+    const afterLoads = loadSetsOf(virtual, mergedTexts);
     const virtualShims = validateShims(args.root, virtual, factsWith(args.facts, edited), null, []);
     const afterFindings: Finding[] = [];
     allowFindings(virtual, modules, virtualShims, afterFindings);

@@ -7,7 +7,7 @@ import { plannedModules } from "../../scripts/boundaries/planned.ts";
 import { validateShims } from "../../scripts/boundaries/shims.ts";
 import { SourceFactsCollector } from "../../scripts/boundaries/source-facts.ts";
 import { verifyRetargets } from "../../scripts/relocation/door-verify.ts";
-import { parseSource, specifierSites } from "../../scripts/relocation/syntax.ts";
+import { parseSource, resolvedPath, specifierSites } from "../../scripts/relocation/syntax.ts";
 import type { DoorsKeepReason } from "../../scripts/relocation/types.ts";
 import { catalogue, declaration, shim } from "../helpers/boundaries-modules-fixture.ts";
 import {
@@ -768,6 +768,19 @@ describe("review regression guards", () => {
     expectStays(root, "src/cli/user.ts", "load");
   });
 
+  test("a source forwarder with an extensionless load recorded only as dynamic stays", () => {
+    const fwd =
+      `export { now } from "../paths/index.ts";\n` +
+      `export { helper } from "./helper";\n` +
+      `const lazy = () => import("./helper.ts");\n`;
+    const root = doorsTree({
+      "src/core/loose/fwd.ts": fwd,
+      "src/core/loose/helper.ts": `export const helper = 1;\n`,
+      "src/cli/user.ts": `import { now } from "../core/loose/fwd.ts";\nexport const u = now;\n`,
+    });
+    expectStays(root, "src/cli/user.ts", "load");
+  });
+
   test("a dynamic import of the old path is not an eager load of the door", () => {
     const root = doorsTree({
       "src/core/paths/index.ts": `export { now } from "./time.ts";\nexport { init } from "../loose/init.ts";\n`,
@@ -822,5 +835,38 @@ describe("review regression guards", () => {
     expect(report.refusals.map((entry) => entry.detail).join("\n")).toContain(
       "new load src/cli/main.ts adds",
     );
+  });
+
+  test("an extensionless dynamic import of a domain inner file retargets to its door", () => {
+    const root = doorsTree({
+      "docs/module-catalogue.json": catalogue(
+        { name: "core/sessions", layer: "domain" },
+        { name: "cli", layer: "composition", units: ["cli"] },
+      ),
+      "src/core/sessions/module.json": declaration("domain"),
+      "src/core/sessions/index.ts": `export { now } from "./time.ts";\n`,
+      "src/core/sessions/time.ts": `export const now = (): string => "now";\n`,
+      "src/cli/main.ts": `const { now } = await import("../core/sessions/time");\nexport const u = now;\n`,
+    });
+    const result = runDoors(root);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, "src/cli/main.ts")).toContain(
+      `await import("../core/sessions/index.ts")`,
+    );
+  });
+});
+
+describe("resolvedPath", () => {
+  test("a bare dot or dot-dot specifier names its directory and prefers a known index file", () => {
+    const files = new Set([
+      "src/core.ts",
+      "src/core/index.ts",
+      "src/core/foo.ts",
+      "src/core/foo/index.ts",
+      "src/core/foo/parent.ts",
+      "src/core/foo/user.ts",
+    ]);
+    expect(resolvedPath("src/core/foo/user.ts", ".", files)).toBe("src/core/foo/index.ts");
+    expect(resolvedPath("src/core/foo/parent.ts", "..", files)).toBe("src/core/index.ts");
   });
 });

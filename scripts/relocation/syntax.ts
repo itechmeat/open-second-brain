@@ -116,12 +116,18 @@ export function relativeSpecifier(from: string, target: string): string {
   return path.startsWith("../") ? path : `./${path}`;
 }
 
+const CURRENT_DIRECTORY = ".";
+const PARENT_DIRECTORY = "..";
+const DIRECTORY_INDEX = "index.ts";
+
 /**
  * The repository-relative path a relative specifier written in `from`
  * names, or `null` for a bare specifier or a path outside. When
  * `knownFiles` is given, an extensionless or directory specifier
- * resolves to the known file it names: `<path>.ts` first, then
- * `<path>/index.ts`. Without it the joined path stands as written.
+ * resolves to the known file it names: a directory specifier (`.`,
+ * `..` or one ending in `/`) prefers `<path>/index.ts`, and another
+ * specifier resolves to `<path>.ts` first, then `<path>/index.ts`.
+ * Without it the joined path stands as written.
  */
 export function resolvedPath(
   from: string,
@@ -130,16 +136,18 @@ export function resolvedPath(
 ): string | null {
   if (!isRelativeSpecifier(specifier)) return null;
   const path = join(dirname(from), specifier);
-  if (path === ".." || path.startsWith("../")) return null;
+  if (path === PARENT_DIRECTORY || path.startsWith(`${PARENT_DIRECTORY}/`)) return null;
   if (knownFiles === undefined) return path;
-  if (path.endsWith("/")) {
-    const directoryIndex = join(path, "index.ts");
+  const namesDirectory =
+    path.endsWith("/") || specifier === CURRENT_DIRECTORY || specifier === PARENT_DIRECTORY;
+  if (namesDirectory) {
+    const directoryIndex = join(path, DIRECTORY_INDEX);
     return knownFiles.has(directoryIndex) ? directoryIndex : path;
   }
   if (knownFiles.has(path)) return path;
   const withExtension = `${path}.ts`;
   if (knownFiles.has(withExtension)) return withExtension;
-  const directoryIndex = join(path, "index.ts");
+  const directoryIndex = join(path, DIRECTORY_INDEX);
   return knownFiles.has(directoryIndex) ? directoryIndex : path;
 }
 
