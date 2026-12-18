@@ -64,15 +64,11 @@ function childEnv(configPath: string): Record<string, string> {
   return out;
 }
 
-/** One fixed card in the store of the current store fixture, with its title. */
-function frozenCard(
-  vault: string,
-  title: string,
-): { readonly title: string; readonly identity: string } {
+/** One fixed card in the store of the current store fixture, by its title. */
+function frozenCard(vault: string, title: string): void {
   const write = cardCreate(title);
   (write.body as unknown as Record<string, unknown>)["card"] = FIXED_CARD;
   writeBoard(vault, [write]);
-  return { title, identity: `c-${FIXED_CARD.slice(-8).toLowerCase()}` };
 }
 
 /** A store fixture and a tool harness over one vault, config, store and state. */
@@ -164,7 +160,8 @@ describe("the board page refresh after a dream pass and never at a session start
     setSystemTime(FIXED_TIME);
     env = makeStoreEnv("o2b-page-steps-refresh-");
     writeSource(env.vault);
-    const first = frozenCard(env.vault, "Card on the page");
+    const firstTitle = "Card on the page";
+    frozenCard(env.vault, firstTitle);
     const store = handle(env.storeRoot);
     const published = publishBoardHtml(
       store,
@@ -173,7 +170,7 @@ describe("the board page refresh after a dream pass and never at a session start
     );
     if (!("answer" in published)) throw new Error(JSON.stringify(published));
     const paths = pagePaths(store);
-    expect(readFileSync(paths.page, "utf8")).toContain(first.title);
+    expect(readFileSync(paths.page, "utf8")).toContain(firstTitle);
     writeBoard(env.vault, [cardCreate("Added after the page")]);
     const before = `${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`;
     const session = runAutoViewPass({
@@ -181,6 +178,8 @@ describe("the board page refresh after a dream pass and never at a session start
       trigger: "session-start",
       configPath: env.configPath,
     });
+    // A pass that found no store would return null and decide nothing.
+    expect(session).not.toBeNull();
     expect(session?.status).not.toBe("error");
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
     const dream = runAutoViewPass({
@@ -203,6 +202,8 @@ describe("the board page refresh after a dream pass and never at a session start
         trigger,
         configPath: env.configPath,
       });
+      // A pass that found no store would return null and never reach the page decision.
+      expect(result).not.toBeNull();
       expect(result?.status).not.toBe("error");
     }
     const paths = pagePaths(handle(env.storeRoot));
