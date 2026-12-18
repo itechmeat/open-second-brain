@@ -21,14 +21,5 @@ shim src/core/fs-identity.ts
 shim src/core/fs-stamp.ts
 shim src/mcp/drain.ts
 shim src/mcp/http.ts
-shim src/mcp/shared/control.ts
-shim src/mcp/shared/fd-channel.ts
-shim src/mcp/shared/handed-over.ts
-shim src/mcp/shared/launch.ts
-shim src/mcp/shared/libc.ts
-shim src/mcp/shared/lock.ts
-shim src/mcp/shared/protocol.ts
-shim src/mcp/shared/server.ts
-shim src/mcp/shared/watch-module.ts
 shim src/mcp/stdio.ts
 shim src/mcp/token-source.ts

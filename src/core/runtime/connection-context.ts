@@ -4,7 +4,7 @@
  * A process of its own per MCP session (the default) reads its caller from
  * the process: `process.env` is the environment the host started it with,
  * `process.cwd()` the folder it started in. The shared MCP process
- * (`src/mcp/shared/`) serves many sessions at once, so the same reads must
+ * (`src/core/serving/shared/`) serves many sessions at once, so the same reads must
  * answer for the session whose call is running. Each connection's
  * environment and working folder are frozen at its hello into a
  * {@link ConnectionContext}, and every request of that connection runs

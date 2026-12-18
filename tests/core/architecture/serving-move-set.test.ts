@@ -1,7 +1,7 @@
 /**
  * The files the next change moves below the entry units (OpenSpec change
  * `decouple-store-and-diagnostics`, Decision 1, "In-place preparation"):
- * the nine files of `src/mcp/shared/` with the HTTP and stdio transports,
+ * the nine files of `src/core/serving/shared/` with the HTTP and stdio transports,
  * the drain register and the token source. Their transports receive the
  * server operations from their caller, so the set carries no dependency on
  * an entry file outside itself, type imports and re-exports included;
@@ -19,10 +19,12 @@ import { buildGraph } from "../../../scripts/boundaries/graph.ts";
 import { loadReach } from "../../helpers/load-reach.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
-const SHARED_DIR = "src/mcp/shared";
+const SHARED_DIR = "src/core/serving/shared";
 const SOURCE_SUFFIX = ".ts";
 const SHARED_FILES = 9;
-/** The files the next change moves besides `src/mcp/shared/`. */
+/** Added to the directory after the move, beside the nine files of the move set. */
+const LATER_SHARED_FILE = "load-shared.ts";
+/** The files the next change moves besides `src/core/serving/shared/`. */
 const MOVED_BESIDE_SHARED: ReadonlyArray<string> = [
   "src/core/serving/http.ts",
   "src/core/serving/stdio.ts",
@@ -38,7 +40,7 @@ const RUNTIME_KINDS: ReadonlySet<string> = new Set(["value", "dynamic"]);
 
 function moveSet(): ReadonlySet<string> {
   const shared = readdirSync(join(ROOT, SHARED_DIR))
-    .filter((name) => name.endsWith(SOURCE_SUFFIX))
+    .filter((name) => name.endsWith(SOURCE_SUFFIX) && name !== LATER_SHARED_FILE)
     .map((name) => `${SHARED_DIR}/${name}`);
   return new Set([...shared, ...MOVED_BESIDE_SHARED]);
 }
