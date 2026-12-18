@@ -119,7 +119,7 @@ import { writeTarArchive } from "./tar-writer.ts";
 import { extractTarArchive } from "./tar-extract.ts";
 import { readTarMemberNames, type TarMemberName, type TarRead } from "./tar-names.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "./gates/recoverability.ts";
-import { sha256HexOfFile } from "../integrity/digest.ts";
+import { sha256HexOfFile } from "../integrity/index.ts";
 import { resolveConfiguredIndexPath } from "../search/paths.ts";
 import { compareKey, foldsCase, isStoreFamilyEntry } from "../search/store-family.ts";
 

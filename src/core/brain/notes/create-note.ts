@@ -55,7 +55,7 @@ import {
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { normalizeAgentScope } from "../../graph/agent-scope.ts";
-import { GATE_MODE } from "../../integrity/stamp.ts";
+import { GATE_MODE } from "../../integrity/index.ts";
 import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
 import { assertVaultPresent } from "../../vault-unexaminable.ts";
 import {

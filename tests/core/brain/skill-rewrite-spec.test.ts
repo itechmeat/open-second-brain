@@ -248,7 +248,7 @@ describe("the kernel stays a true leaf", () => {
       "utf8",
     );
     const imports = [...text.matchAll(/^import\s[^;]*?from\s*"([^"]+)"/gm)].map((m) => m[1]!);
-    const allowed = new Set(["../integrity/digest.ts", "./skill-rewrite-tasks.ts"]);
+    const allowed = new Set(["../integrity/index.ts", "./skill-rewrite-tasks.ts"]);
     const unexpected = imports.filter((specifier) => !allowed.has(specifier));
     expect(unexpected).toEqual([]);
   });

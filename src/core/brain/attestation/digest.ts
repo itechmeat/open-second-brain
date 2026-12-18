@@ -29,7 +29,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR } from "../../reliability/audit.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { parseShardedName, type LedgerShardGrammar } from "../ledger-shards.ts";

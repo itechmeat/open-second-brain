@@ -7,7 +7,7 @@
  * a defect in what an event points at.
  */
 
-import type { DegradationNotice } from "../../integrity/degradation.ts";
+import type { DegradationNotice } from "../../integrity/index.ts";
 import { listVaultBasenames } from "../../vault.ts";
 import { withoutPrivateEntries } from "../log-events-at-reach.ts";
 import { listLogMarkdownFiles } from "../log-jsonl.ts";

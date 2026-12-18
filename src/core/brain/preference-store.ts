@@ -21,7 +21,7 @@
 import { join } from "node:path";
 
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import { canonicalJson } from "../integrity/digest.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { readStoreEntities, type StorePreference } from "../store/read/store-entities.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { storesStateDir } from "../store/store-paths.ts";

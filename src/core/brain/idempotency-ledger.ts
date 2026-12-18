@@ -39,7 +39,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import {
   JSONL_LEDGER_EXT,
   listShardedFiles,

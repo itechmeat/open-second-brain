@@ -46,7 +46,7 @@
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { normalizeAgentScope } from "../../graph/agent-scope.ts";
-import { GATE_MODE, type GateMode } from "../../integrity/stamp.ts";
+import { GATE_MODE, type GateMode } from "../../integrity/index.ts";
 import type { PermissionsDocument } from "../permissions/document.ts";
 import { resolvePermission, type PermissionSubject } from "../permissions/resolve.ts";
 

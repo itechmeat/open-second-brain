@@ -29,7 +29,7 @@ import { basename as pathBasename, dirname, join, posix, resolve, sep } from "no
 
 import { isFileAlreadyExists } from "../fs-atomic.ts";
 import { ensureInsideVault, vaultRelative } from "../path-safety.ts";
-import type { DegradationNotice } from "../integrity/degradation.ts";
+import type { DegradationNotice } from "../integrity/index.ts";
 import { shardedFileName } from "../paths/index.ts";
 import {
   BRAIN_ACTIVE_FILE,

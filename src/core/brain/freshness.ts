@@ -23,7 +23,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { EXCLUDED_FILES, listVaultPages } from "../vault.ts";
 import { insideBrain } from "../store/lane-entry-store.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../store/lane-pages.ts";

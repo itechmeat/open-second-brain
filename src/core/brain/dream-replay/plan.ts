@@ -13,7 +13,7 @@
 
 import { createHash } from "node:crypto";
 
-import { canonicalJson } from "../../integrity/digest.ts";
+import { canonicalJson } from "../../integrity/index.ts";
 import type { PlanState } from "../dream-plan.ts";
 import type { CrossTopicLedger } from "../dream-plan-cross-topic.ts";
 import type { RefreshResult } from "../dream-refresh.ts";

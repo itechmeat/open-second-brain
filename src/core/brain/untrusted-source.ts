@@ -28,7 +28,7 @@
  */
 
 import type { FrontmatterMap } from "../types.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { canonicalNotePath } from "../path-safety.ts";
 import {
   neutralizeSingleLine,

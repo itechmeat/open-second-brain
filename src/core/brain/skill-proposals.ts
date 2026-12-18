@@ -8,7 +8,7 @@ import { slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
 import { SKILL_FILE_NAME } from "../surface/skills.ts";
 import { ensureInsideVault } from "../path-safety.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { verifySkillProposalCandidate } from "./skill-proposal-verifier.ts";
 import { rebuildProceduralHints } from "./procedural-hints.ts";
 import { rebuildProceduralGraph } from "./procedural-graph.ts";

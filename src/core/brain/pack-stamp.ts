@@ -7,7 +7,7 @@
  * a later module that imports this one downward.
  */
 
-import { compareStamps, formatStampMismatch, type StampTokens } from "../integrity/stamp.ts";
+import { compareStamps, formatStampMismatch, type StampTokens } from "../integrity/index.ts";
 
 /**
  * The stamp's field names. Caller-owned by `stamp.ts`'s contract, so

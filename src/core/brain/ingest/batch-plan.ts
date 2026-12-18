@@ -51,13 +51,13 @@ import {
   extendWithDirectoryIgnore,
   IGNORE_WARNING_NO_LINE,
   isNestedRepositoryBoundary,
-} from "../../fs/git-discovery.ts";
+} from "../../fs/index.ts";
 import {
   parseIgnorePatterns,
   type IgnoreLayer,
   type IgnoreScope,
   type IgnoreWarning,
-} from "../../fs/ignore.ts";
+} from "../../fs/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import { computeExtractionContractFingerprint } from "./contract.ts";
 import { computePlanId, readCheckpoint } from "./checkpoint.ts";

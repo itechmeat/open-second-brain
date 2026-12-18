@@ -24,7 +24,7 @@
  * cannot grow a cycle rooted here.
  */
 
-import { canonicalJson, sha256Hex } from "../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { SKILL_BENCH_SKILL_NAME_RE, type SkillBenchmarkTaskSet } from "./skill-rewrite-tasks.ts";
 
 /** Bumped on any deliberate re-registration; part of the spec hash. */

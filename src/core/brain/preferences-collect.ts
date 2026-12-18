@@ -59,8 +59,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 
 import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../graph/agent-scope.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
-import { GATE_MODE, type GateMode } from "../integrity/stamp.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
+import { GATE_MODE, type GateMode } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 import { isPreferenceVisible } from "./owner-scoped-facts.ts";

@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto";
 
-import { canonicalJson } from "../../integrity/digest.ts";
+import { canonicalJson } from "../../integrity/index.ts";
 import { isAuthority } from "../../store/fold.ts";
 import {
   DREAM_WORK_ANSWER_KIND,

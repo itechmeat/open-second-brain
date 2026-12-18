@@ -460,7 +460,7 @@ describe("the kernel stays a true leaf", () => {
     // `../paths/index.ts` is the kernel door that names the benchmark
     // directory and the skill-name pattern; it re-exports path facts
     // and imports nothing beyond leaves.
-    const allowed = new Set(["../integrity/digest.ts", "../paths/index.ts", "node:path"]);
+    const allowed = new Set(["../integrity/index.ts", "../paths/index.ts", "node:path"]);
     const unexpected = imports.filter((specifier) => !allowed.has(specifier));
     expect(unexpected).toEqual([]);
   });

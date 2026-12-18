@@ -18,7 +18,7 @@ import { requireVaultAdapter } from "../vault-adapter/index.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { search } from "../search/search.ts";
 import { walkVault } from "../search/walker.ts";
 import type {

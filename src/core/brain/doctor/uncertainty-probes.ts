@@ -18,7 +18,7 @@ import {
 } from "../../maintenance/self-heal-upgrade-state.ts";
 import { existsSync } from "node:fs";
 
-import type { DegradationNotice } from "../../integrity/degradation.ts";
+import type { DegradationNotice } from "../../integrity/index.ts";
 import { listVaultPages } from "../../vault.ts";
 import { verifyLineageLedger } from "../lineage/verify.ts";
 import { syncConflictOriginalName } from "../ledger-shards.ts";

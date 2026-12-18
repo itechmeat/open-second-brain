@@ -16,7 +16,7 @@ import type {
 import { BrainConfigError } from "../errors.ts";
 import { describe, requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import { GATE_MODE, GATE_MODES, isGateMode } from "../../../integrity/stamp.ts";
+import { GATE_MODE, GATE_MODES, isGateMode } from "../../../integrity/index.ts";
 
 const BLOCK = "integrity";
 

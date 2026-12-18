@@ -25,7 +25,7 @@
  * is inspected.
  */
 
-import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import { loadSchemaPack } from "../schema-pack.ts";
 
 /**

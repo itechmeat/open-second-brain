@@ -25,7 +25,7 @@ import {
   DEGRADATION_CODE,
   type DegradationNotice,
   emitDegradationNotice,
-} from "../../integrity/degradation.ts";
+} from "../../integrity/index.ts";
 
 export interface ResolveLineageOptions {
   /** Ledger state for the crutch path; omit to disable the crutch. */

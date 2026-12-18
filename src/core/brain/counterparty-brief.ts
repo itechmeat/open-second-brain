@@ -82,7 +82,7 @@ import {
   DEGRADATION_CODE,
   emitDegradationNotice,
   type DegradationNotice,
-} from "../integrity/degradation.ts";
+} from "../integrity/index.ts";
 import {
   formatFrontmatter,
   parseFrontmatterTextWithNotices,

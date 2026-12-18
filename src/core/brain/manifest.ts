@@ -14,7 +14,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { sha256Hex } from "../integrity/digest.ts";
+import { sha256Hex } from "../integrity/index.ts";
 import { pathCovers } from "../vault-scope/defaults.ts";
 import {
   BRAIN_RESTORE_STAGING_PREFIX,

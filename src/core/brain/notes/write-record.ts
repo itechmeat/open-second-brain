@@ -43,7 +43,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { resolveAgentNameWith } from "../../paths/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
-import { canonicalJson, sha256Hex } from "../../integrity/digest.ts";
+import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { appendLogEvent } from "../log.ts";
 import { SHA256_HEX_RE, ensureInsideVault, vaultRelative } from "../paths.ts";

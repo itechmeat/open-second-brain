@@ -57,7 +57,7 @@ import {
   parseFrontmatterWithNotices,
   writeFrontmatterAtomic,
 } from "../vault.ts";
-import { DEGRADATION_CODE } from "../integrity/degradation.ts";
+import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../graph/visibility.ts";

@@ -36,7 +36,7 @@
 import { join } from "node:path";
 
 import { appendAuditRecord } from "../../reliability/audit.ts";
-import { canonicalJson } from "../../integrity/digest.ts";
+import { canonicalJson } from "../../integrity/index.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { isoSecond } from "../time.ts";
