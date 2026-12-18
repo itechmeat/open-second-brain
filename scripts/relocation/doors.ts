@@ -397,16 +397,13 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
     workspace,
     candidates.map((candidate) => candidate.path),
   );
-  const importerCounts = new Map<string, number>();
-  for (const candidate of candidates) {
-    importerCounts.set(candidate.path, importersOf.get(candidate.path)?.size ?? 0);
-  }
   const texts = new Map<string, string>();
   const knownFiles = new Set(scanFiles);
   const sites: SiteInfo[] = [];
   const byTarget = new Map<string, number>();
   const byModule = new Map<string, number>();
   const nameImporters = new Map<string, Map<string, Set<string>>>();
+  const siteImporters = new Map<string, Set<string>>();
   for (const file of scanFiles) {
     const text = readText(workspace, file);
     if (text === null) continue;
@@ -424,6 +421,7 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
       };
       sites.push(info);
       if (oldTarget === null) continue;
+      siteImporters.set(oldTarget, (siteImporters.get(oldTarget) ?? new Set()).add(file));
       const importerModule = moduleOfPath(file, declaredSet);
       if (importerModule !== null) {
         bump(byTarget, `${importerModule}\u0000${oldTarget}`);
@@ -450,6 +448,17 @@ function runDoorsInner(options: DoorsOptions): { exitCode: number; report: Repor
         for (const name of candidate.forwarded.keys()) addName(name);
       }
     }
+  }
+  // The graph resolves specifiers exactly as written and the statements
+  // also by extension and index file, so a candidate counts the importers
+  // of both.
+  const importerCounts = new Map<string, number>();
+  for (const candidate of candidates) {
+    const importers = new Set([
+      ...(importersOf.get(candidate.path) ?? []),
+      ...(siteImporters.get(candidate.path) ?? []),
+    ]);
+    importerCounts.set(candidate.path, importers.size);
   }
   const reportCandidateRows = reportCandidates(
     candidates,

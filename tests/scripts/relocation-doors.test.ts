@@ -388,6 +388,20 @@ describe("the candidate preview", () => {
     expect(candidateOf(report, TIME_SHIM)?.references).toContain("native/notes.txt");
   });
 
+  test("an extensionless import the command keeps counts as an importer of the candidate", () => {
+    const user = `import * as time from "../src/core/brain/time";\nexport const u = time;\n`;
+    const root = doorsTree({ "tests/user.test.ts": user });
+    const report = doorsReport(runDoors(root, ["--dry-run"]));
+    expect(report.kept).toContainEqual({
+      importer: "tests/user.test.ts",
+      line: 1,
+      oldTarget: TIME_SHIM,
+      reason: "form",
+      names: [],
+    });
+    expect(candidateOf(report, TIME_SHIM)).toMatchObject({ importerCount: 1, drained: false });
+  });
+
   test("a mixed forwarder is drained only by name", () => {
     const root = doorsTree({
       "src/core/loose/fwd.ts": `import { now } from "../paths/index.ts";\nexport { now };\nexport const extra = 1;\n`,
