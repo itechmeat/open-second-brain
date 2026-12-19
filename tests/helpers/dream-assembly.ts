@@ -48,16 +48,19 @@ export function dreamDayCheck(
 }
 
 export function buildLaneTasks(
-  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "dreamHost"> & {
+  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "boardHost" | "dreamHost"> & {
     o2bCommand?: lane.LaneTaskBuildOptions["o2bCommand"];
+    boardHost?: lane.LaneTaskBuildOptions["boardHost"];
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
   },
 ): lane.LaneTaskSet {
   return lane.buildLaneTasks({
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
+    boardHost: options.boardHost ?? BOARD_HOST,
     dreamHost:
-      options.dreamHost ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep()),
+      options.dreamHost ??
+      (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
   });
 }
 

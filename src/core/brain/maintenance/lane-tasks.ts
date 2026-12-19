@@ -49,7 +49,7 @@ import {
 import { createLaneReindex, type LaneReindex } from "./reindex-task.ts";
 import { runRelinkAnchors, type RelinkAnchorsReport } from "./relink-anchors-task.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { BoardHost, PlatformDirsEnv } from "../../paths/index.ts";
 import type { DreamHost } from "../dream-types.ts";
 
 export interface LaneTaskBuildOptions {
@@ -57,8 +57,15 @@ export interface LaneTaskBuildOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
   readonly o2bCommand: () => ReadonlyArray<string>;
-  /** The host steps and heal operation the live dream task hands the pass. */
-  readonly dreamHost: DreamHost;
+  /** The board host the dream task's front door reads with, before the pass. */
+  readonly boardHost: BoardHost;
+  /**
+   * Builds the host steps and heal operation the live dream task hands the
+   * pass. Called when the pass is about to start, after the model work and
+   * the session-log reads, so the board page step it carries looks for the
+   * page then and not when the lane is built.
+   */
+  readonly dreamHost: () => Promise<DreamHost>;
   readonly vault: string;
   readonly configPath: string;
   /** Environment record the dream claim grace resolves against. Required. */
@@ -163,7 +170,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
               : await prepareClosedQuestions(vault, {
                   protectToOwner: opts.protectToOwner,
                   platformDirsEnv: opts.platformDirsEnv,
-                  boardHost: opts.dreamHost.boardHost,
+                  boardHost: opts.boardHost,
                   o2bCommand: opts.o2bCommand,
                   configPath: opts.configPath,
                   runAt: now,
@@ -171,8 +178,9 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
                 });
           // The board's reads of this machine's session logs (bounded, never throws; change task-board).
           const boardReads =
-            (await readBoardDreamLogs(vault, { boardHost: opts.dreamHost.boardHost })) ?? undefined;
+            (await readBoardDreamLogs(vault, { boardHost: opts.boardHost })) ?? undefined;
           try {
+            const dreamHost = await opts.dreamHost();
             dream(
               vault,
               {
@@ -184,7 +192,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
                 safeguard,
                 ...laneProgress,
               },
-              opts.dreamHost,
+              dreamHost,
             );
           } catch (exc) {
             recordDreamOutcome(vault, {

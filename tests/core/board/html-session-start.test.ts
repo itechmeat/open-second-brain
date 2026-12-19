@@ -17,6 +17,13 @@ import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
+import { dreamPassHostAtStart } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
+import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
@@ -114,6 +121,38 @@ describe("the board page step loader", () => {
     } finally {
       delete process.env["O2B_DEVICE_ID"];
     }
+  });
+});
+
+describe("the maintenance lane's board page step", () => {
+  test("looks for the page when the dream pass starts: a page opened after the lane was built is refreshed by the pass", async () => {
+    const { e, paths } = store("o2b-html-lane-step-", false);
+    const lane = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      vault: e.vault,
+      configPath: e.configPath,
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: e.vault,
+        configPath: e.configPath,
+      }),
+      now: new Date(),
+      forceCost: false,
+      safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
+      dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, e.configPath),
+    });
+    publishBoardHtml(
+      handle(e.storeRoot),
+      e.vault,
+      writeAlways(stampAt("2026-06-19T10:00:00.000Z")),
+    );
+    card(e.vault, "Added while the lane ran");
+    expect(readFileSync(paths.page, "utf8")).not.toContain("Added while the lane ran");
+    await lane.tasks.find((t) => t.name === LANE_TASK.dream)!.run();
+    expect(readFileSync(paths.page, "utf8")).toContain("Added while the lane ran");
   });
 });
 
