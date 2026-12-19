@@ -93,6 +93,7 @@ function envFor(parent: string, storeRoot: string, config: string): Record<strin
     OPEN_SECOND_BRAIN_VIEW_TARGET: join(parent, "view"),
     O2B_DEVICE_ID: "dev-a",
     VAULT_AGENT_NAME: "owner-agent",
+    OPEN_SECOND_BRAIN_SESSION_ROLE: "",
   };
 }
 
@@ -309,6 +310,7 @@ describe("brain_pulse operations equal to the board's functions", () => {
       a.harness.call("brain_pulse", { op: "write", changes: input.changes }),
     );
     expect(outcome.isError).toBe(false);
+    expect(outcome.structured).toMatchObject({ status: "ok" });
     const direct = withEnv(b.env, () => pulseWrite(toolCall(b), input));
     expect(outcome.structured).toEqual(JSON.parse(JSON.stringify(direct)));
   });
