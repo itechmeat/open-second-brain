@@ -680,7 +680,9 @@ export interface NamedPath {
  * candidate that stands under `exists`, a directory included, when it is
  * a plan source. The specifier may hold more than the path: its longest
  * start that is a whole path is read first, then each shorter one, until
- * one names a file that stands.
+ * one names a file that stands. Only the whole specifier is read with the
+ * loader's suffixes; a shorter start names a path exactly, as a reference
+ * file names it.
  */
 export function namedTarget(
   from: string,
@@ -689,7 +691,10 @@ export function namedTarget(
   exists: (candidate: string) => boolean,
 ): string | undefined {
   for (const head of wholePathHeads(specifier)) {
-    const loaded = moduleCandidates(from, head).find(exists);
+    // The first candidate is the path as written, with no suffix.
+    const candidates = moduleCandidates(from, head);
+    const read = head === specifier ? candidates : candidates.slice(0, 1);
+    const loaded = read.find(exists);
     if (loaded !== undefined) return targets.has(loaded) ? loaded : undefined;
   }
   return undefined;

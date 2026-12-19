@@ -693,6 +693,7 @@ describe("a literal that holds a moved path with more than the path", () => {
     ],
   };
   const RELATIVE = "../src/core/old/a.ts";
+  const TS_EXTENSION = ".ts";
   const RELATIVE_NEW = "../src/core/new/a.ts";
   const SOURCE_ROOT =
     'import { join, resolve } from "node:path";\nconst SRC = resolve(import.meta.dir, "..", "..", "src");\n';
@@ -823,6 +824,10 @@ describe("a literal that holds a moved path with more than the path", () => {
     ["another extension after the path relative to the file", literalFile(`${RELATIVE}.bak`)],
     ["a directory below the path relative to the file", literalFile(`${RELATIVE}/other`)],
     ["a longer name that starts with the path relative to the file", literalFile(`${RELATIVE}x`)],
+    [
+      "the path relative to the file without its extension and more text",
+      literalFile(`${RELATIVE.slice(0, -TS_EXTENSION.length)} holds the value`),
+    ],
     ["a letter before the path from the root", literalFile(`x${A}`)],
     ["a hyphen and a name after the path from the root", literalFile(`${A}-x`)],
   ];
