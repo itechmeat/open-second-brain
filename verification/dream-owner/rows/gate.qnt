@@ -258,11 +258,12 @@ module gateRow {
         val lockBlocked = lockOf(st, who)
         val passed = not(unread) and mode != 0 and not(lockBlocked)
           and (if (before.owner == -1) mode == 2
-               else before.owner == who and settled)
+               else before.owner == who and mode == 1 and settled)
         val badPass = passed and
           (unread or mode == 0 or
             (if (before.owner == -1) mode != 2
-             else before.owner != who or (isClaimFold(before) and not(seenNow))))
+             else before.owner != who or mode != 1
+               or (isClaimFold(before) and not(seenNow))))
         val stNext = { ...setTicket(st, who, 0),
                        bad: st.bad or badPass }
         { enabled: mode != 0, record: if (passed) "pass" else "refuse",
