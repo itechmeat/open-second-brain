@@ -110,7 +110,10 @@ delivered; a retried merge; a dangling successor; a state record after a
 removal; and the strike limit reached. The create witness of `retiredStays`
 shows the create over a rule the pass retired starting a new life, and the four
 limit witnesses show their accepted situations. Kept traces cover two owner
-records at distinct stamps in `ownerWins`, two supersede records in
+records at distinct stamps in `ownerWins`, a create over the owner's
+rejection that keeps the owner's status (`ownerWins-create`) and a create
+after a pass retirement that starts a new incarnation
+(`ownerWins-create-new`), two supersede records in
 `chainTip`, a partial merge in `mergeOnce`, a state record without its source
 in `stateOnly`, write times one half-day apart in `strikeGate`, and the
 strike gate boundary, identity, owner sentence and equal class cases.
@@ -122,8 +125,12 @@ witness schedule and a committed trace each:
 
 1. Two devices that merge the same pair before either folds the other's merge
    each copy the evidence under new record identities, so the kept rule counts
-   each record twice (`mergeOnce-limitA`). A fix needs the fold of storage to
-   count copies once per `merged_from` source.
+   each record twice (`mergeOnce-limitA`). The row computes the other device's
+   copies from what the receiving reader holds, skipping a source whose copy
+   by the first device it holds, while the first device's copies never read
+   the other's; the witness therefore delivers the other device's merge first,
+   the one order in which neither merge reflects the other. A fix needs the
+   fold of storage to count copies once per `merged_from` source.
 2. Evidence appended to the dropped rule before its device folds the merge
    stays on the retired dropped rule and is not counted on the kept rule
    (`mergeOnce-limitB`). A fix needs late evidence forwarded to the kept rule.
@@ -157,7 +164,7 @@ write instant.
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts`
 pins. The twenty-six checks of `checks.json` ran serially in 307 seconds on
 a development machine with a warm Apalache; the longest, the invariant
-`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-five
+`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-six
 kept traces took 22 seconds on the TypeScript simulator. The sum of the
 protocol is 329 seconds, within the 900 seconds rule 13 allows a leg of 30
 minutes.

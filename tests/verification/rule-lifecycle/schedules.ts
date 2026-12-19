@@ -106,6 +106,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     deliverTo("create"),
     deliverTo("pass-retire-agent"),
   ]),
+  schedule("ownerWins", "create-new", ["pass-retire-agent", "create"]),
   schedule("mergeOnce", "left", ["mergeA-shared", "mergeA-private", "mergeA-complete"]),
   schedule("mergeOnce", "right", ["mergeA-shared", "retryA"]),
   schedule("mergeOnce", "witness", ["mergeA-private", "retryA"]),
