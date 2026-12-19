@@ -7,6 +7,7 @@
 
 import type { ViewTargetHost } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
+import type { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import type { BoardOpenCommand } from "./machine-settings.ts";
 import type { BoardReadContext, BoardShowRequest, BoardShown } from "./show-answer.ts";
 
@@ -76,7 +77,10 @@ export type BoardHtmlPublication =
     }
   | { readonly busy: true }
   | {
-      readonly refused: "local-only" | "needs-private" | typeof REFUSAL_HTML_REFUSED;
+      readonly refused:
+        | typeof REFUSAL_LOCAL_ONLY
+        | typeof REFUSAL_NEEDS_PRIVATE
+        | typeof REFUSAL_HTML_REFUSED;
     };
 
 /** Why a session is not a desktop: a remote shell, or no display. */
