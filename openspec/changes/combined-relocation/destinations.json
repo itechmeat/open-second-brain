@@ -1,0 +1,601 @@
+{
+  "rows": [
+    {
+      "row": "core/audit",
+      "root": "src/core/audit"
+    },
+    {
+      "row": "core/brain/doctor",
+      "root": "src/core/brain/doctor"
+    },
+    {
+      "row": "core/brain/link-graph",
+      "root": "src/core/brain/link-graph"
+    },
+    {
+      "row": "core/brain/notes",
+      "root": "src/core/brain/notes"
+    },
+    {
+      "row": "core/brain/policy",
+      "root": "src/core/brain/policy"
+    },
+    {
+      "row": "core/brain/portability",
+      "root": "src/core/brain/portability"
+    },
+    {
+      "row": "core/brain/secrets",
+      "root": "src/core/brain/secrets"
+    },
+    {
+      "row": "core/claims",
+      "root": "src/core/claims"
+    },
+    {
+      "row": "core/commitments",
+      "root": "src/core/commitments"
+    },
+    {
+      "row": "core/delivery",
+      "root": "src/core/delivery"
+    },
+    {
+      "row": "core/dream",
+      "root": "src/core/dream"
+    },
+    {
+      "row": "core/install",
+      "root": "src/core/install"
+    },
+    {
+      "row": "core/machine",
+      "root": "src/core/runtime"
+    },
+    {
+      "row": "core/maintenance",
+      "root": "src/core/maintenance"
+    },
+    {
+      "row": "core/project-history",
+      "root": "src/core/project-history"
+    },
+    {
+      "row": "core/rules",
+      "root": "src/core/rules"
+    },
+    {
+      "row": "core/search",
+      "root": "src/core/search"
+    },
+    {
+      "row": "core/snapshots",
+      "root": "src/core/snapshots"
+    },
+    {
+      "row": "core/sources",
+      "root": "src/core/sources"
+    },
+    {
+      "row": "core/surface",
+      "root": "src/core/surface"
+    },
+    {
+      "row": "core/upkeep",
+      "root": "src/core/upkeep"
+    }
+  ],
+  "explicit": [
+    {
+      "from": "src/cli/registrations/core/machine.ts",
+      "to": "src/cli/registrations/core/runtime.ts",
+      "reason": "the registration file is named after its catalogue row, which is renamed to core/runtime"
+    },
+    {
+      "from": "src/core/brain/diagnostics.ts",
+      "to": "src/core/brain/doctor/repair.ts",
+      "reason": "the default basename would not say what the file does inside the doctor root"
+    },
+    {
+      "from": "src/core/brain/doctor-exits.ts",
+      "to": "src/core/brain/doctor/exits.ts",
+      "reason": "the prefix repeats the root"
+    },
+    {
+      "from": "src/core/brain/doctor.ts",
+      "to": "src/core/brain/doctor/run.ts",
+      "reason": "the default basename would repeat the root and read like a door"
+    },
+    {
+      "from": "src/core/brain/monthly-review.ts",
+      "to": "src/core/brain/temporal/monthly-review.ts",
+      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
+    },
+    {
+      "from": "src/core/brain/morning-brief.ts",
+      "to": "src/core/brain/temporal/morning-brief.ts",
+      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
+    },
+    {
+      "from": "src/core/brain/operator-snapshot.ts",
+      "to": "src/core/brain/temporal/operator-snapshot.ts",
+      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
+    },
+    {
+      "from": "src/core/brain/policy.ts",
+      "to": "src/core/brain/policy/config-exports.ts",
+      "reason": "the default basename would be mistaken for the door of the policy root"
+    },
+    {
+      "from": "src/core/brain/reconcile-domains.ts",
+      "to": "src/core/dream/reconcile-domains.ts",
+      "reason": "no row plans the file and only the pass uses it"
+    },
+    {
+      "from": "src/core/brain/reconcile-outcomes.ts",
+      "to": "src/core/dream/reconcile-outcomes.ts",
+      "reason": "no row plans the file and only the pass uses it"
+    },
+    {
+      "from": "src/core/brain/render",
+      "to": "src/core/brain/temporal/render",
+      "reason": "the feeder unit of the briefs becomes a subdirectory of their root under its last path segment"
+    },
+    {
+      "from": "src/core/brain/rollup-ladder.ts",
+      "to": "src/core/dream/rollup-ladder.ts",
+      "reason": "no row plans the file and only the pass uses it"
+    },
+    {
+      "from": "src/core/brain/salience-gate.ts",
+      "to": "src/core/dream/salience-gate.ts",
+      "reason": "no row plans the file and only the pass uses it"
+    },
+    {
+      "from": "src/core/brain/tar-extract.ts",
+      "to": "src/core/snapshots/tar-extract.ts",
+      "reason": "the archive format belongs to the snapshots, which the catalogue plans it for from this change on"
+    },
+    {
+      "from": "src/core/brain/tar-names.ts",
+      "to": "src/core/snapshots/tar-names.ts",
+      "reason": "the archive format belongs to the snapshots, which the catalogue plans it for from this change on"
+    },
+    {
+      "from": "src/core/brain/tar-writer.ts",
+      "to": "src/core/snapshots/tar-writer.ts",
+      "reason": "the archive format belongs to the snapshots, which the catalogue plans it for from this change on"
+    },
+    {
+      "from": "src/core/brain/today-dashboard.ts",
+      "to": "src/core/brain/temporal/today-dashboard.ts",
+      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
+    },
+    {
+      "from": "src/core/process/run-program.ts",
+      "to": "src/core/runtime/run-program.ts",
+      "reason": "the one file of the feeder unit; a subdirectory for it would hold nothing else"
+    },
+    {
+      "from": "src/core/project-manifests.ts",
+      "to": "src/core/project-history/project-manifests.ts",
+      "reason": "read only by the project history; the catalogue row changes with the move"
+    },
+    {
+      "from": "src/core/search/index.ts",
+      "to": "src/core/search/search-config.ts",
+      "reason": "the file holds configuration resolution, not a door; the path of the door is freed for the module change"
+    },
+    {
+      "from": "src/mcp/registrations/core/machine.ts",
+      "to": "src/mcp/registrations/core/runtime.ts",
+      "reason": "the registration file is named after its catalogue row, which is renamed to core/runtime"
+    }
+  ],
+  "holds": [
+    {
+      "path": "src/core/board/desktop.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/board/html-paths.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/board/html-state.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/board/opener.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/board/render-html.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/brain/doctor/discipline-check.ts",
+      "until": "a door or lower home for the doctor contract"
+    },
+    {
+      "path": "src/core/brain/doctor/lessons-block-check.ts",
+      "until": "a door or lower home for the doctor contract"
+    },
+    {
+      "path": "src/core/brain/doctor/session-identity-check.ts",
+      "until": "a door or lower home for the doctor contract"
+    },
+    {
+      "path": "src/core/brain/health/iso-time.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/brain/pack-stamp.ts",
+      "until": "a lower home for the stamp vocabulary"
+    },
+    {
+      "path": "src/core/brain/temporal",
+      "until": "it does not move: the directory is the root of the row core/brain/temporal, which this change adds to the catalogue for the briefs"
+    },
+    {
+      "path": "src/core/config.ts",
+      "until": "the kernel and host parts of the configuration are split and the reach of the OpenClaw bundle is settled"
+    },
+    {
+      "path": "src/core/doctor.ts",
+      "until": "the installation doctor imports host doors without loading process machinery"
+    },
+    {
+      "path": "src/core/pulse/watch-state.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/watch-unit.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/watch.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-app.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-board.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-notify.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-page.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-port.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-seen-body.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-server.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-settings.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-wake.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/pulse/web-write-gate.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/store-migration/device-config.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/store-migration/legacy-kept.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/store-migration/owner-only-copy.ts",
+      "until": "the preparatory cuts are merged"
+    },
+    {
+      "path": "src/core/store-migration/removal-marker.ts",
+      "until": "the preparatory cuts are merged"
+    }
+  ],
+  "resources": [
+    {
+      "from": "src/core/brain/templates",
+      "to": "src/core/brain/notes/templates"
+    }
+  ],
+  "located": [
+    {
+      "file": "src/core/brain/init.ts",
+      "reads": ["templates/brain-starter"],
+      "adjusts": false
+    },
+    {
+      "file": "src/core/brain/templates.ts",
+      "reads": ["src/core/brain/templates"],
+      "adjusts": false
+    }
+  ],
+  "manual": [
+    {
+      "file": "docs/module-catalogue.json",
+      "reason": "it gains the row of the briefs, which is more than the units and groups a move changes"
+    },
+    {
+      "file": "docs/module-catalogue.md",
+      "reason": "its hypothesis on core/delivery is marked settled by hand; the tables are regenerated"
+    },
+    {
+      "file": "docs/module-store-remainder.md",
+      "reason": "the inventory of the storage unit gains a row for each of the two files that enter it"
+    },
+    {
+      "file": "scripts/catalogue/measure.py",
+      "reason": "the catalogue decision of Decision 11, item 6, sets the limit of modules below composition: by hand the constant `BELOW_MAX` of this file changes only from 38, its old value, to 39, the value that decision states, the one limit case of Decision 3, step 6 item 1; no census equality is recorded for the file"
+    },
+    {
+      "file": "scripts/pulse-web-icons.ts",
+      "reason": "it assembles the paths of the shell page and the icon directory from segments"
+    },
+    {
+      "file": "src/cli/registrations/core/machine.ts",
+      "reason": "its header comment names the renamed row core/machine and the tool does not rewrite it"
+    },
+    {
+      "file": "src/core/install/ownership.ts",
+      "reason": "four shipped strings of `SOURCES_INVISIBLE_TO_THE_SWEEP` name `core/platform-dirs.ts`; rewrite each to `core/runtime/platform-dirs.ts`"
+    },
+    {
+      "file": "src/core/search/visibility-surface-registry.ts",
+      "reason": "15 registry rows carry a `reason` string that names a moved path as `core/brain/...` text the tool does not rewrite (for example `core/brain/file-recall.ts`, `core/brain/context-pack.ts` and `core/brain/page-lint.ts` in four rows); rewrite each to the final path from `moves.json`; nothing emits the field, so no surface snapshot changes"
+    },
+    {
+      "file": "src/core/vault-adapter/bases.ts",
+      "reason": "it assembles the path of the base templates from segments"
+    },
+    {
+      "file": "src/mcp/registrations/core/machine.ts",
+      "reason": "its header comment names the renamed row core/machine and the tool does not rewrite it"
+    },
+    {
+      "file": "tests/cli/brain-orphan-repair.test.ts",
+      "reason": "its census lists `doctor.ts` and every `.ts` file directly in `src/core/brain/doctor/` (64 files on the base); the entry `doctor.ts` becomes `doctor/run.ts`, and two files enter the directory by moving under it, `src/core/brain/doctor/exits.ts` (from `src/core/brain/doctor-exits.ts`) and `src/core/brain/doctor/repair.ts` (from `src/core/brain/diagnostics.ts`), 2 in all, so the head population holds 66 files; the directory `doctor/health` is no `.ts` file and adds nothing"
+    },
+    {
+      "file": "tests/cli/interrupt-observability.test.ts",
+      "reason": "four child script templates assemble `join(SRC, \"core\", \"brain\", \"safeguard.ts\")`; add the segment `policy` to each so each names `core/brain/policy/safeguard.ts`"
+    },
+    {
+      "file": "tests/cli/progress-emitter-census.test.ts",
+      "reason": "six `EMITTERS` keys name old paths (`core/brain/architect/scan.ts`, `core/brain/architect/generate.ts`, `core/brain/dream.ts`, `core/brain/dream-scan.ts`, `core/brain/heal-run.ts`, `core/brain/maintenance/relink-anchors-task.ts`); rewrite each key to its final path under `core/project-history`, `core/dream` or `core/upkeep`"
+    },
+    {
+      "file": "tests/core/architecture/agent-text-paths-census.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/architecture/claim-attribution-census.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/architecture/content-class-census.test.ts",
+      "reason": "`BRAIN_EXPORT_IMPORT_RE` expects `/brain/export.ts` and `PORTABILITY_OR_TRANSCRIPTS_IMPORT_RE` matches `/portability/`; update the first to `/brain/portability/export.ts` and tighten the second so `/brain/portability/export.ts` is judged by the binding rule alone"
+    },
+    {
+      "file": "tests/core/architecture/dependency-direction.test.ts",
+      "reason": "its real-tree lists (the permitted pairs, the corrected files and `HOST_RESIDUE`) name moved paths, which the path map rewrites, and the row `core/machine`, which the catalogue decision of Decision 11 renames to `core/runtime`: `tree.ownerOf(underSource(pair).to) !== \"core/machine\"` becomes `!== \"core/runtime\"`; the test title keeps the old words, because the third rule never changes a title; its synthetic trees stay at the base text and, by admission condition 9 of the design, name no path this change moves"
+    },
+    {
+      "file": "tests/core/architecture/destructive-site-census.test.ts",
+      "reason": "its walker walks `src/core` as a whole, which admission condition 8 of the design requires on the base; the move therefore changes only the paths of its declaration map, which the tool rewrites to the mapped paths, and its population is the same set of files mapped: on the base and on the head it walks 885 modules, so its count assertions are unchanged; its population is recorded in 1.3 and compared in 4.5"
+    },
+    {
+      "file": "tests/core/architecture/log-reader-census.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/architecture/module-cycles.test.ts",
+      "reason": "it names the row core/machine in its real-tree order and expectations and in the synthetic trees of its cycle assertion, which share the constant MACHINE; the catalogue decision of Decision 11 renames the row to core/runtime, so all 30 occurrences become core/runtime, one of them the row name inside an expected string of an order finding"
+    },
+    {
+      "file": "tests/core/architecture/relocation-seams.test.ts",
+      "reason": "it reads the real planned row of the moved owner-only copy as core/machine"
+    },
+    {
+      "file": "tests/core/architecture/source-archive-stamp-census.test.ts",
+      "reason": "`STAMP_KEY_FILES`, `STAMP_WRITER`, `STAMP_CONSTANT_HOME` and the relativization test build `posix.join(\"core\", \"brain\", ...)` paths; rewrite the changed entries to `core/upkeep/hygiene/detectors/capture-scope.ts`, `core/sources/ingest/ingest.ts` and `core/sources/provenance/source-archive.ts`, keeping `core/brain/document-retire.ts`"
+    },
+    {
+      "file": "tests/core/architecture/visibility-surface-census.test.ts",
+      "reason": "`NOTE_CONTENT_PRODUCERS` holds 44 `specifierIncludes` entries under `/brain/...`; 31 name a moved path (30 files and the directory `/brain/truth/`) and are rewritten to the final path from `moves.json` (for example `/search/file-recall.ts`, `/delivery/context-pack.ts`), the other 13 (`/brain/link-graph/...`, `/brain/temporal/...`, `/brain/notes/...`, `/brain/portability/...` and the flat-root files that stay) stay as they are; the size assertion is unchanged"
+    },
+    {
+      "file": "tests/core/architecture/write-site-census.test.ts",
+      "reason": "`VAULT_WRITE_ROOTS` still names the five roots and each still exists, so no root is rewritten and the tool already rewrote the exclusion keys to final paths; 16 rewritten keys now lie outside the roots (`project-history/git/*`, `dream/dream-workrun.ts`, `dream/dream-apply.ts`, `dream/queue/*`, `dream/trigger/*`, `dream/owner/owner.ts`, `delivery/anticipatory-queue.ts`, `delivery/anticipatory-prune.ts`, `snapshots/snapshot.ts`, `snapshots/tar-*.ts`), so the population equality of Decision 4 item 11 needs the roots `src/core/dream/`, `src/core/project-history/`, `src/core/delivery/` and `src/core/snapshots/` added to the list; the head population then holds ten files the base population lacks, six that stay under an added root (`src/core/delivery/store-location.ts`, `src/core/delivery/store-status.ts`, `src/core/dream/decay.ts`, `src/core/dream/freshness-trend.ts`, `src/core/dream/pin.ts`, `src/core/dream/topic-plan-types.ts`) and four that move under a root, so the two counts grow by four; add the four exclusions (`src/core/brain/policy/trust.ts`, `src/core/search/bench/embedding-cache.ts`, `src/core/search/bench/phases.ts`, `src/core/search/bench/run-store.ts`) with their categories and reasons; the two counts of the record (95 and 96) follow the size of the mapped set and the stamped list is re-sorted by path (`src/core/rules/signal.ts` before `src/core/sources/ingest/ingest.ts`); five files enter `VAULT_WRITER_FILES` (`src/core/audit/attestation/signing.ts`, `src/core/audit/receipts/compact.ts`, `src/core/rules/lifecycle/temporal-replace.ts`, `src/core/rules/lifecycle/tombstone.ts`, `src/core/rules/rule-subject-summary.ts`), so `UNSTAMPED_SHARED_ROWS` becomes 123 to 125 and `SHARED_HELPER_ROWS` 127 to 129; change no other assertion"
+    },
+    {
+      "file": "tests/core/bench/failure-modes-baseline.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/bench/failure-modes.test.ts",
+      "reason": "its census walks src/core/bench whose files leave the directory under the relocation"
+    },
+    {
+      "file": "tests/core/board/project.test.ts",
+      "reason": "the expected specifier `../brain/scoped-rule-key.ts` names the old path; change it to `../rules/scoped-rule-key.ts`"
+    },
+    {
+      "file": "tests/core/board/render-html-census.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/brain/active-budget-pressure.test.ts",
+      "reason": "it joins `../../../src/core/brain/active-budget-pressure.ts` in a child script; change the path to `../../../src/core/rules/active-budget-pressure.ts`"
+    },
+    {
+      "file": "tests/core/brain/apply-evidence-key-race.test.ts",
+      "reason": "it joins `../../../src/core/brain/apply-evidence.ts` and `../../../src/core/platform-dirs.ts` in a child script; change them to `../../../src/core/rules/apply-evidence.ts` and `../../../src/core/runtime/platform-dirs.ts`"
+    },
+    {
+      "file": "tests/core/brain/architect-concurrent-runs.test.ts",
+      "reason": "it joins `../../../src/core/brain/architect/generate.ts`; change the path to `../../../src/core/project-history/architect/generate.ts`"
+    },
+    {
+      "file": "tests/core/brain/architect.test.ts",
+      "reason": "it joins `../../../src/core/brain/architect/generate.ts` in `O2B_TEST_GENERATE`; change the path to `../../../src/core/project-history/architect/generate.ts`"
+    },
+    {
+      "file": "tests/core/brain/doctor-exit-census.test.ts",
+      "reason": "its census lists `doctor.ts` and every `.ts` file under `src/core/brain/doctor/` at any depth (64 files on the base); it keeps the three installation checks, the entry `doctor.ts` becomes `doctor/run.ts`, and nine files enter by moving under the directory: `src/core/brain/doctor/exits.ts` (from `src/core/brain/doctor-exits.ts`), `src/core/brain/doctor/repair.ts` (from `src/core/brain/diagnostics.ts`) and the seven files of `src/core/brain/health/` that move to `src/core/brain/doctor/health/` (`batch-inflation.ts`, `concept-gap.ts`, `contradiction.ts`, `reconcile.ts`, `remediation.ts`, `stale-claim.ts`, `thesis.ts`), while `edit-history.ts` stays in `src/core/brain/health/`, and `iso-time.ts` stays there under the fallback rules of Decision 8; the head population holds 73 files; rewrite its old paths, changing no assertion"
+    },
+    {
+      "file": "tests/core/brain/dream-queue/executor-contract.test.ts",
+      "reason": "its census assembles the directory `src/core/brain/dream-queue` from segments in two places and lists its `.ts` files (18 on the base); every file of the directory moves to `src/core/dream/queue/`, so the segments become `dream`, `queue` and no file enters or leaves the population"
+    },
+    {
+      "file": "tests/core/brain/dream-queue/queue.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/git/reader.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/gitignore-guard.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/hygiene-frontmatter-tags.test.ts",
+      "reason": "it joins `../../../src/core/brain/hygiene/detectors/frontmatter-tags.ts`; change the path to `../../../src/core/upkeep/hygiene/detectors/frontmatter-tags.ts`"
+    },
+    {
+      "file": "tests/core/brain/ingest/concurrent-shared-writes.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/ingest/extract-html.test.ts",
+      "reason": "`EXTRACT_HTML_MODULE` is a URL over `../../../../src/core/brain/ingest/extract-html.ts`; change the path to `../../../../src/core/sources/ingest/extract-html.ts`"
+    },
+    {
+      "file": "tests/core/brain/ingest/source-formats.test.ts",
+      "reason": "`MODULE_PATH` joins `../../../../src/core/brain/ingest/source-formats.ts`; change the path to `../../../../src/core/sources/ingest/source-formats.ts`"
+    },
+    {
+      "file": "tests/core/brain/lessons-promotion.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/brain/lineage-ledger-integrity.test.ts",
+      "reason": "the writer child joins `../../../src/core/brain/lineage/ledger.ts`; change the path to `../../../src/core/audit/lineage/ledger.ts`"
+    },
+    {
+      "file": "tests/core/brain/obligations.test.ts",
+      "reason": "the completion child joins `../../../src/core/brain/obligations.ts`; change the path to `../../../src/core/commitments/obligations.ts`"
+    },
+    {
+      "file": "tests/core/brain/page-lint-widening.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/brain/pinned-concurrency.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/pledges.test.ts",
+      "reason": "the removal child joins `../../../src/core/brain/pledges.ts`; change the path to `../../../src/core/commitments/pledges.ts`"
+    },
+    {
+      "file": "tests/core/brain/pre-compact-extract.test.ts",
+      "reason": "the pre-compact probe builds a URL over `../../../src/core/brain/pre-compact-extract.ts`; change the path to `../../../src/core/delivery/pre-compact-extract.ts`"
+    },
+    {
+      "file": "tests/core/brain/preference-provenance.test.ts",
+      "reason": "the provenance probe builds a URL over `../../../src/core/brain/preference-provenance.ts`; change the path to `../../../src/core/rules/preference-provenance.ts`"
+    },
+    {
+      "file": "tests/core/brain/recall-signals.test.ts",
+      "reason": "the coverage check joins `core`, `brain`, `recall-telemetry.ts` under the source root; change the segments to `core`, `search`, `recall-telemetry.ts`"
+    },
+    {
+      "file": "tests/core/brain/session-identity-check.test.ts",
+      "reason": "it assembles `core/brain/continuity/types.ts` from segments in the child script and the tool does not rewrite it; change the segments to `core`, `audit`, `continuity`, `types.ts`"
+    },
+    {
+      "file": "tests/core/brain/skill-rewrite-spec.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/brain/skill-rewrite-tasks.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/brain/snapshot-atomic-publish.test.ts",
+      "reason": "the runner child joins `../../../src/core/brain/snapshot.ts`; change the path to `../../../src/core/snapshots/snapshot.ts`"
+    },
+    {
+      "file": "tests/core/brain/sync-lockfile.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/token-impact.test.ts",
+      "reason": "the token-impact probe builds a URL over `../../../src/core/brain/token-impact.ts`; change the path to `../../../src/core/audit/token-impact.ts`"
+    },
+    {
+      "file": "tests/core/brain/vault-guard-census.test.ts",
+      "reason": "its walker walks `src/core` as a whole, which admission condition 8 of the design requires on the base; the move therefore changes only the paths of its exclusion maps, which the tool rewrites to the mapped paths, and its population is the same set of files mapped: on the base and on the head it walks 885 modules, 409 of them under `src/core/brain/`, so its count assertions are unchanged; its population is recorded in 1.3 and compared in 4.5"
+    },
+    {
+      "file": "tests/core/brain/write-advisory-routing-hint.test.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/core/maintenance/self-heal-upgrade-synced-vault.test.ts",
+      "reason": "it assembles the path of a moved resource from segments"
+    },
+    {
+      "file": "tests/core/project-manifests.test.ts",
+      "reason": "the Node-safety probe joins `../../src/core/project-manifests.ts`; change the path to `../../src/core/project-history/project-manifests.ts`"
+    },
+    {
+      "file": "tests/core/pulse/board-write-store.test.ts",
+      "reason": "two mock arguments the tool cannot read"
+    },
+    {
+      "file": "tests/core/pulse/spoken-text.test.ts",
+      "reason": "it names a moved path relative to src/ in a text the tool does not rewrite"
+    },
+    {
+      "file": "tests/core/runtime/host-facts.test.ts",
+      "reason": "the expected relative specifiers list holds `../platform-dirs.ts`, the old sibling path; change it to `./platform-dirs.ts`"
+    },
+    {
+      "file": "tests/helpers/doctor-passes.ts",
+      "reason": "it assembles a moved path from segments and the tool cannot rewrite it"
+    },
+    {
+      "file": "tests/scripts/relocation-tool-verify.test.ts",
+      "reason": "its synthetic catalogue holds the group `core/brain/morning-brief.ts`, the path of a moved file relative to `src/`; the name is no reference to the real file, but `verify` reports it `stale` as for every manual file, so the one group is rewritten to `core/brain/temporal/morning-brief.ts`"
+    },
+    {
+      "file": "tests/verification/store-append/fault-check.ts",
+      "reason": "its census copies every file under `src/core/store/` (104 on the base); two files enter the root by moving under it, `src/core/store-migration/removal-marker.ts` and `src/core/store-migration/legacy-kept.ts` (2), so the head population holds 106 files; under the fallback rules of Decision 8 both are held and the population is unchanged"
+    }
+  ]
+}
