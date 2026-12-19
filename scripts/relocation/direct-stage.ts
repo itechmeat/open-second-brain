@@ -214,18 +214,34 @@ export function untilFor(
   return permitted ? ownerForm(owner) : REMOVED_FORM;
 }
 
+/** The members of `import.meta` and the global that hold the directory of the file. */
+const FILE_DIRECTORY_MEMBERS: ReadonlySet<string> = new Set(["dir", "dirname"]);
+const FILE_DIRECTORY_GLOBAL = "__dirname";
+
+/** Whether an argument, parentheses looked through, is the directory of the file. */
+function isFileDirectory(node: ts.Expression): boolean {
+  const expression = skipParentheses(node);
+  if (ts.isIdentifier(expression)) return expression.text === FILE_DIRECTORY_GLOBAL;
+  return (
+    ts.isPropertyAccessExpression(expression) &&
+    FILE_DIRECTORY_MEMBERS.has(expression.name.text) &&
+    ts.isMetaProperty(expression.expression) &&
+    expression.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    expression.expression.name.text === "meta"
+  );
+}
+
 /**
- * The paths that `join` calls of a file assemble from literal segments:
- * leading non-literal arguments (a repository root, a file directory)
- * are skipped with any leading `.` or `..` segments, and the
- * consecutive literal run from the first literal argument is joined.
- * Constants bound to one string literal count as
- * literals. With `keepLeading` the leading `.` and `..` segments stay,
- * so a run read relative to the file keeps its parent segments. Shared by
- * the `prefix` report of `direct` and the stale assembled-path findings
- * of `verify`.
+ * One literal run of a `join` call: its segments, and whether the
+ * argument before it is the directory of the file, so that the run is
+ * read relative to the file.
  */
-export function joinedPaths(sourceFile: ts.SourceFile, keepLeading = false): string[] {
+interface JoinRun {
+  readonly segments: ReadonlyArray<string>;
+  readonly fromFile: boolean;
+}
+
+function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   const constants = new Map<string, string>();
   const collect = (node: ts.Node): void => {
     if (
@@ -245,7 +261,7 @@ export function joinedPaths(sourceFile: ts.SourceFile, keepLeading = false): str
     if (ts.isIdentifier(node)) return constants.get(node.text) ?? null;
     return null;
   };
-  const out: string[] = [];
+  const out: JoinRun[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const callee = skipParentheses(node.expression);
@@ -256,12 +272,12 @@ export function joinedPaths(sourceFile: ts.SourceFile, keepLeading = false): str
         const parts = node.arguments.map(literalOf);
         const first = parts.findIndex((part) => part !== null);
         if (first >= 0) {
-          const run: string[] = [];
+          const segments: string[] = [];
           for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
-            run.push(parts[index]!);
+            segments.push(parts[index]!);
           }
-          if (!keepLeading) while (run[0] === "." || run[0] === "..") run.shift();
-          if (run.length > 0) out.push(posixJoin(...run));
+          const fromFile = first > 0 && isFileDirectory(node.arguments[first - 1]!);
+          out.push({ segments, fromFile });
         }
       }
     }
@@ -271,6 +287,22 @@ export function joinedPaths(sourceFile: ts.SourceFile, keepLeading = false): str
   return out;
 }
 
+/**
+ * The paths that `join` calls of a file assemble from literal segments:
+ * leading non-literal arguments (a repository root, a file directory)
+ * are skipped with any leading `.` or `..` segments, and the
+ * consecutive literal run from the first literal argument is joined.
+ * Constants bound to one string literal count as literals. Shared by the
+ * `prefix` report of `direct`.
+ */
+export function joinedPaths(sourceFile: ts.SourceFile): string[] {
+  return joinRuns(sourceFile).flatMap(({ segments }) => {
+    const run = [...segments];
+    while (run[0] === "." || run[0] === "..") run.shift();
+    return run.length > 0 ? [posixJoin(...run)] : [];
+  });
+}
+
 /** A literal or an assembled path that names a plan source under `targets`. */
 export interface NamedPath {
   readonly value: string;
@@ -278,10 +310,25 @@ export interface NamedPath {
 }
 
 /**
+ * The plan source a relative specifier of `from` names: the first
+ * candidate that stands under `exists`, a directory included, when it is
+ * a plan source.
+ */
+function namedTarget(
+  from: string,
+  specifier: string,
+  targets: ReadonlyMap<string, string>,
+  exists: (candidate: string) => boolean,
+): string | undefined {
+  const loaded = moduleCandidates(from, specifier).find(exists);
+  return loaded !== undefined && targets.has(loaded) ? loaded : undefined;
+}
+
+/**
  * The plan sources named by relative string literals of a file, such as
  * `"../../../src/core/old/a.ts"` or the string of a `new URL(...)` call.
- * A plain `.` or `..` literal names a directory, never a moved file. With
- * `exists`, a literal names the first candidate that stands in the tree it
+ * A plain `.` or `..` literal names a directory, never a moved file. A
+ * literal names the first candidate that stands in the tree `exists`
  * reads, a directory included; an extensionless directory beside a moved
  * file of the same name names the directory.
  */
@@ -289,21 +336,14 @@ export function relativePathNames(
   from: string,
   sourceFile: ts.SourceFile,
   targets: ReadonlyMap<string, string>,
-  exists?: (candidate: string) => boolean,
+  exists: (candidate: string) => boolean,
 ): NamedPath[] {
   const found: NamedPath[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node)) {
       const value = node.text;
       if (value !== "." && value !== ".." && isRelativeSpecifier(value)) {
-        const candidates = moduleCandidates(from, value);
-        const target =
-          exists === undefined
-            ? candidates.find((candidate) => targets.has(candidate))
-            : (() => {
-                const loaded = candidates.find(exists);
-                return loaded !== undefined && targets.has(loaded) ? loaded : undefined;
-              })();
+        const target = namedTarget(from, value, targets, exists);
         if (target !== undefined) found.push({ value, target });
       }
     }
@@ -314,34 +354,33 @@ export function relativePathNames(
 }
 
 /**
- * The plan sources named by `join` calls whose literal run is a repository
- * path, a path relative to the file (a leading `./` or `../`), or a path
- * relative to `src/` (as `posix.join("core", ...)` and `join(SRC, "core",
- * ...)` write it), also when the run starts at a `..` segment after a
- * non-literal base (as `join(dir, "..", "a.ts")` writes it). A relative
- * run names the first candidate that stands under `exists`, as
- * `relativePathNames` reads a literal.
+ * The plan sources named by `join` calls. A run read relative to the file
+ * (one after the directory of the file, or one that starts at a `.` or
+ * `..` segment, as `join(dir, "..", "a.ts")` writes it) names the first
+ * candidate that stands under `exists`, as `relativePathNames` reads a
+ * literal. Any other run is a repository path or a path relative to
+ * `src/` (as `posix.join("core", ...)` and `join(SRC, "core", ...)`
+ * write it).
  */
 export function assembledPathNames(
   from: string,
   sourceFile: ts.SourceFile,
   targets: ReadonlyMap<string, string>,
-  exists?: (candidate: string) => boolean,
+  exists: (candidate: string) => boolean,
 ): NamedPath[] {
   const found = new Map<string, string>();
-  for (const joined of [...joinedPaths(sourceFile), ...joinedPaths(sourceFile, true)]) {
+  for (const { segments, fromFile } of joinRuns(sourceFile)) {
+    const joined = posixJoin(...segments);
     // An empty literal run, the separator of an array join, joins to `.`:
     // the mark of a directory, never of a moved file.
-    if (joined === "" || joined === "." || joined === "..") continue;
+    if (joined === "." || joined === "..") continue;
+    const leading = segments[0]!;
     let target: string | undefined;
-    if (targets.has(joined)) target = joined;
-    else if (isRelativeSpecifier(joined)) {
-      const candidates = moduleCandidates(from, joined);
-      if (exists === undefined) target = candidates.find((candidate) => targets.has(candidate));
-      else {
-        const loaded = candidates.find(exists);
-        target = loaded !== undefined && targets.has(loaded) ? loaded : undefined;
-      }
+    if (fromFile || leading === "." || leading === ".." || isRelativeSpecifier(leading)) {
+      const specifier = isRelativeSpecifier(joined) ? joined : `./${joined}`;
+      target = namedTarget(from, specifier, targets, exists);
+    } else if (targets.has(joined)) {
+      target = joined;
     } else if (targets.has(`${SOURCE_PREFIX}${joined}`)) {
       target = `${SOURCE_PREFIX}${joined}`;
     }

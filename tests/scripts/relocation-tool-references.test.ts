@@ -165,6 +165,33 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     ]);
   });
 
+  test("a join from the directory of a file outside src names no path under src", () => {
+    const root = tree({
+      [A]: BODY,
+      [PROBE]: `import { join } from "node:path";\nexport const p = join(import.meta.dir, "core", "old", "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a join whose run starts at a ./ segment names the file beside it", () => {
+    const NEAR = "src/core/p.ts";
+    const root = tree({
+      [A]: BODY,
+      [NEAR]: `import { dirname, join } from "node:path";\nconst here = dirname(import.meta.path);\nexport const p = join(here, "./old", "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: NEAR,
+        code: "unresolved-reference",
+        detail: `${NEAR} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
   test("a directory reached through a parent segment is no assembled file", () => {
     const SUB = "src/core/old/sub/p.ts";
     const beside: DirectPlan = {
@@ -254,6 +281,20 @@ describe("verify reports a stale relative form until it is rewritten", () => {
       detail: `${SUB} still names ${A}`,
     });
     expect(stale.exitCode).toBe(1);
+  });
+
+  test("a join from the directory of a file outside src is no stale name", () => {
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [PROBE]: `import { join } from "node:path";\nexport const p = join(import.meta.dir, "core", "old", "a.ts");\n`,
+    });
+    const file = planFile(plan(false));
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const clean = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(clean.report.refusals).toEqual([]);
+    expect(clean.exitCode).toBe(0);
   });
 
   test("a directory reached through a parent segment is no stale name", () => {
