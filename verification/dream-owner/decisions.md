@@ -94,7 +94,12 @@ and a pass start before an earlier look noted the claim. `GRANT_IMMEDIATE`
 grants every request while another device still owns and counts each grant in
 the current ownership period from the folded outcomes. `SKIP_WAIT_FOR_SYNC`
 runs a replay window through a release before coverage, admission and the
-shard offset arrive.
+shard offset arrive. It weakens only the release half of `handoverContinuity`:
+the forced half holds by construction, because the row's `runWindow` never
+runs a window at or behind the newest coverage after a forced take, so no
+control makes that half fail. In `quiescentAgreement` the folds of complete
+devices are equal by construction, so `GRANT_IMMEDIATE` fails through the
+period rule and no control makes the agreement half fail.
 
 Each witness is false exactly when its restricted situation is reached in the
 ordinary row: two distinct devices with equal non-empty owner record sets; a

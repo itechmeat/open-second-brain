@@ -89,8 +89,8 @@
         "record": "deliver",
         "st": {
           "d0": true,
-          "d1": true,
-          "d2": true,
+          "d1": false,
+          "d2": false,
           "lockLive": false,
           "p01": 1,
           "p10": 1,
@@ -121,8 +121,8 @@
         "record": "deliver",
         "st": {
           "d0": true,
-          "d1": true,
-          "d2": true,
+          "d1": false,
+          "d2": false,
           "lockLive": false,
           "p01": 2,
           "p10": 1,
@@ -154,7 +154,7 @@
         "st": {
           "d0": true,
           "d1": true,
-          "d2": true,
+          "d2": false,
           "lockLive": false,
           "p01": 2,
           "p10": 2,

@@ -89,8 +89,8 @@
         "record": "deliver",
         "st": {
           "d0": true,
-          "d1": true,
-          "d2": true,
+          "d1": false,
+          "d2": false,
           "lockLive": false,
           "p01": 2,
           "p10": 1,
@@ -121,8 +121,8 @@
         "record": "L2",
         "st": {
           "d0": false,
-          "d1": true,
-          "d2": true,
+          "d1": false,
+          "d2": false,
           "lockLive": false,
           "p01": 2,
           "p10": 1,
@@ -152,9 +152,9 @@
         "reader": 1,
         "record": "deliver",
         "st": {
-          "d0": true,
+          "d0": false,
           "d1": true,
-          "d2": true,
+          "d2": false,
           "lockLive": false,
           "p01": 2,
           "p10": 2,
@@ -184,7 +184,7 @@
         "reader": 2,
         "record": "deliver",
         "st": {
-          "d0": true,
+          "d0": false,
           "d1": true,
           "d2": true,
           "lockLive": false,
@@ -216,7 +216,7 @@
         "reader": 2,
         "record": "deliver",
         "st": {
-          "d0": true,
+          "d0": false,
           "d1": true,
           "d2": true,
           "lockLive": false,
@@ -248,7 +248,7 @@
         "reader": 2,
         "record": "deliver",
         "st": {
-          "d0": true,
+          "d0": false,
           "d1": true,
           "d2": true,
           "lockLive": false,
@@ -280,7 +280,7 @@
         "reader": 1,
         "record": "look",
         "st": {
-          "d0": true,
+          "d0": false,
           "d1": false,
           "d2": true,
           "lockLive": false,

@@ -28,6 +28,7 @@ calls are door operations and their function names.
 | `write` (claim) | `takeDreamOwner` with `force` false, or `claimDreamOwnerOnCreate` | A claim record authored by its device |
 | `write` (request) | `takeDreamOwner` and `requestDreamOwner` | A request record with a distinct id |
 | `relinquish` | `releaseDreamOwner` under `withDreamPassLock` | A release with null request and null successor |
+| `release` | `releaseIfRequested` under `withDreamPassLock`: the second read of the owner and the pending request, then the append | A release naming the pending request, its successor and the last covered window with its admission |
 | `look` | `assertDreamOwner` or `dreamOwnerStatus` with `look: true`, and `maintainDreamOwner` for the background look | A release for the pending request, a noted claim, or a cleared changed flag |
 | `gate` | `assertDreamOwner`, `lookAtDreamOwner`, `releaseIfRequested` and `claimSettled` | A gate pass or refusal with reason, ticket mode and whether the look handed a request over |
 | `startPass` | `assertDreamOwnerOn` with the recheck `recheckDreamOwner` or `recheckUnboundDreamOwner` under `withDreamPassLock` | A started pass only for the device the recheck still names |

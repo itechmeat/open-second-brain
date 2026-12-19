@@ -118,8 +118,7 @@ module quiescenceRow {
         val total = if (a == 0) st.w0 else st.w1
         if (have < total)
           { enabled: true, record: "deliver",
-            st: { ...setPref(st, a, who, have + 1), d0: dirtyOf(st, who) or who == 0,
-                  d1: dirtyOf(st, who) or who == 1, d2: dirtyOf(st, who) or who == 2 } }
+            st: setDirty(setPref(st, a, who, have + 1), who, true) }
         else { enabled: false, st: st, record: "-" }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "look") {
