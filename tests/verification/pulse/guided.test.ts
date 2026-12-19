@@ -69,11 +69,25 @@ describe("the guided forms", () => {
       "      ok' = guided and not(guided),",
       "      val guarded = guided",
       "  val bound = { guided = true }",
+      '  import rowMachine(rule = NO_RULE, guided = false or true, INITIAL = "", SCHEDULE = []).*',
     ];
     for (const line of refused) {
       const problems = guidedProblems("fragment.qnt", machineWith(line));
       expect([line, problems.length]).toEqual([line, 1]);
       expect(problems[0]!.text).toBe(line.trim());
     }
+  });
+
+  test("a branch-shaped use outside an action is refused", () => {
+    const text = [
+      "  action step = any { deliver }",
+      "",
+      "  pure def outside = List(1).exists(x =>",
+      '    not(guided) or SCHEDULE[idx].act == "deliver",',
+      "  )",
+    ].join("\n");
+    const problems = guidedProblems("fragment.qnt", text);
+    expect(problems.length).toBe(1);
+    expect(problems[0]!.reason).toContain("no action");
   });
 });

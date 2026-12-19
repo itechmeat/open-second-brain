@@ -16,7 +16,7 @@ const SCHEDULED_CHOICE = String.raw`(?:INITIAL|SCHEDULE\[idx\]\.(?:reader|record
 /** Every allowed form, each matched against one line; `branch` marks the conjunct that names its action. */
 const FORMS: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> = [
   { name: "declaration", pattern: /^\s*const guided: bool$/ },
-  { name: "binding", pattern: /\bguided = (?:true|false)\b/ },
+  { name: "binding", pattern: /\bguided = (?:true|false)(?=\s*[,)])/ },
   {
     name: "domain",
     pattern: new RegExp(
@@ -30,6 +30,18 @@ const FORMS: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> 
 const OCCURRENCE = /\bguided\b/g;
 const ACTION = /^\s*action (\w+) =/;
 const IMPORT_INSTANCE = /^\s*import \w+\(.*\)\.\*/;
+const COMMENT = /\/\/.*$/;
+const STRING = /"(?:\\.|[^"\\])*"/g;
+
+/** The net opening braces of one line, ignoring comments and string literals. */
+function braceDelta(line: string): number {
+  let delta = 0;
+  for (const char of line.replace(COMMENT, "").replace(STRING, "")) {
+    if (char === "{") delta += 1;
+    else if (char === "}") delta -= 1;
+  }
+  return delta;
+}
 
 /** One line of a model file that uses `guided` in a way the rule forbids. */
 export interface GuidedProblem {
@@ -42,11 +54,14 @@ export interface GuidedProblem {
 /** Every use of `guided` in `text` (the file `file`) that is not one of the allowed forms. */
 export function guidedProblems(file: string, text: string): GuidedProblem[] {
   const problems: GuidedProblem[] = [];
-  let action: string | null = null;
+  let action: { readonly name: string; readonly depth: number } | null = null;
+  let depth = 0;
   const lines = text.split(/\r?\n/);
   lines.forEach((line, index) => {
     const named = ACTION.exec(line);
-    if (named !== null) action = named[1]!;
+    if (named !== null) action = { name: named[1]!, depth };
+    depth += braceDelta(line);
+    if (action !== null && named === null && depth <= action.depth) action = null;
     const count = line.match(OCCURRENCE)?.length ?? 0;
     if (count === 0) return;
     const at = { file, line: index + 1, text: line.trim() };
@@ -60,10 +75,10 @@ export function guidedProblems(file: string, text: string): GuidedProblem[] {
     }
     if (form.name === "branch") {
       const branch = form.pattern.exec(line)![1];
-      if (branch !== action) {
+      if (branch !== action?.name) {
         problems.push({
           ...at,
-          reason: `names the action ${branch} inside ${action ?? "no action"}`,
+          reason: `names the action ${branch} inside ${action?.name ?? "no action"}`,
         });
       }
     }
