@@ -111,7 +111,7 @@ and the append of a release.
 ## Bounds and assumptions
 
 The table is held to `checks.json` by the protocol's checks. One row per
-accepted invariant has its readers, record vocabulary, variants, time choices,
+invariant, the candidate `convergence` included, has its readers, record vocabulary, variants, time choices,
 maxSteps and assumptions. Every check uses the bound of ten steps named by the
 design; the longest committed schedule has eight steps. The three device-local
 actions and the replay routes use two active devices in the gate and hand-over
