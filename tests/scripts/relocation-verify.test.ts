@@ -724,7 +724,7 @@ describe("verify compares directions under each catalogue", () => {
 });
 
 describe("verify classes for hand and generated files", () => {
-  test("a manual file is classed and its diff printed whole", () => {
+  test("a manual file is classed and its diff printed", () => {
     const plan: DirectPlan = {
       ...MOVES,
       manual: [{ file: "tests/manual.test.ts", reason: "assembles its path from segments" }],

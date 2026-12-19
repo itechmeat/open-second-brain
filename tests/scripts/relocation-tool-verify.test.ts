@@ -515,7 +515,7 @@ describe("catalogue equivalence", () => {
     expect(codes(result)).toContain("catalogue");
   });
 
-  test("a catalogue listed as manual prints its whole diff beside its class", () => {
+  test("a catalogue listed as manual prints its diff beside its class", () => {
     const delivery = row("core/delivery", {
       units: ["core/delivery", "core/brain/temporal"],
       hypothesis: true,

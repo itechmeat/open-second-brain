@@ -197,7 +197,7 @@ After its writes, `direct` SHALL remove every directory the old paths leave empt
 
 ### Requirement: The relocation is proven against its base
 
-The command `verify` SHALL compare the tree with a base revision under a direct plan, give every changed, added or removed path exactly one class with a fixed accepted difference, compare both import graphs and every load set with the mapping applied, and exit 1 when a path has no class or a comparison differs. Its report SHALL hold the count of each class, the whole diff of every file edited by hand and every finding.
+The command `verify` SHALL compare the tree with a base revision under a direct plan, give every changed, added or removed path exactly one class with a fixed accepted difference, compare both import graphs and every load set with the mapping applied, and exit 1 when a path has no class or a comparison differs. Its report SHALL hold the count of each class, the diff of every file edited by hand, each changed line once with three lines of context, and every finding.
 
 #### Scenario: A moved file that names another moved file by its whole path
 
