@@ -52,8 +52,9 @@ flag, gate tickets, pass lock state, replay coverage, admission and offset,
 the release phase, the crash marker and compact observation summaries. A
 delivery action copies the next written record of a sender's shard to the
 receiver, so every prefix of a shard is reachable without a growing list of
-records. The gate and hand-over rows keep the three-device vocabulary and
-choose environment actions from the two devices their routes name.
+records. The hand-over row keeps the three-device vocabulary and chooses
+environment actions from the two devices its routes name; the gate row uses
+all three devices.
 
 The gate records each passed gate and start in an observation summary that
 keeps only facts violating the invariant if they occur (unreadable, handed
