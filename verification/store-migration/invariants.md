@@ -75,8 +75,10 @@ difference.
    and its process lives. Right: the migration process **crashed and its
    gate is stale**. A rollback or removal starts only when the holder
    cannot run (S1, S2). Left: the start is refused with
-   `MigrationGateBusyError` and the migration's gate stays. Right: the
-   second run takes the gate.
+   `MigrationGateBusyError` and the migration's gate stays. Right: a
+   rollback takes the stale gate, while a removal is refused with
+   `MigrationGateBusyError` and the migration's gate stays until that run
+   resumes or rolls back.
 3. `backupBeforeImport`. Left: every backup surface copied and its test
    restore equals the manifest hash. Right: **one backup differs from
    its manifest hash**. A backup is verified by a test restore before

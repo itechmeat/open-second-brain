@@ -342,7 +342,7 @@ function putBack(vault: string, archive: string, journal: string): void {
 }
 
 /** Prefix of the migration gate run id a removal holds. */
-const REMOVAL_RUN_PREFIX = "remove-legacy-";
+export const REMOVAL_RUN_PREFIX = "remove-legacy-";
 
 /** A removal that moved part of the tree and has not recorded itself yet. */
 export interface RemovalInProgress {

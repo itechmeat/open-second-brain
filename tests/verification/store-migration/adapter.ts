@@ -57,7 +57,10 @@ import {
 } from "../../../src/core/store-migration/quiesce.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { readRemovalMarker } from "../../../src/core/store-migration/removal-marker.ts";
-import { readRemovalInProgress } from "../../../src/core/store-migration/removal.ts";
+import {
+  readRemovalInProgress,
+  REMOVAL_RUN_PREFIX,
+} from "../../../src/core/store-migration/removal.ts";
 import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
 import {
   cohortStatus,
@@ -780,10 +783,13 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             p.present && p.alive && (p.gateStart === "" || p.procStart === p.gateStart);
           context["firstWasRunning"] = kind === "migrate" && mayRun;
           try {
-            holdGateFor(
-              b.vault,
-              choice === "rollback" ? "rollback-second" : "remove-legacy-second",
-            );
+            if (choice === "rollback") {
+              holdGateFor(b.vault, "rollback-second");
+            } else {
+              holdGateFor(b.vault, "remove-legacy-second", {
+                takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX),
+              });
+            }
             context["refused"] = false;
           } catch (error) {
             if (!(error instanceof MigrationGateBusyError)) throw error;

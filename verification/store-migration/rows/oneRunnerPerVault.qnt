@@ -49,7 +49,12 @@ module oneRunnerPerVaultRow {
     if (kind == "attempt") {
       val mayRun = holderMayRun(s)
       val firstRunning = s.gateKind == "migrate" and mayRun
-      val block = s.gatePresent and mayRun and rule != WEAK_GATE_CHECK
+      val liveBlock = s.gatePresent and mayRun and rule != WEAK_GATE_CHECK
+      // A removal takes over only an earlier removal's gate; a stale
+      // migration or rollback gate stays until that run resumes or rolls back.
+      val takeoverBlock =
+        s.gatePresent and choice == "removeLegacy" and s.gateKind != "removeLegacy"
+      val block = liveBlock or takeoverBlock
       if (block)
         { ...s, firstWasRunning: firstRunning, secondStarted: false, refused: true }
       else
