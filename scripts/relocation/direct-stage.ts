@@ -267,9 +267,7 @@ function isFilePath(node: ts.Expression): boolean {
  */
 function isFileDirectory(node: ts.Expression, bound: ReadonlySet<string>): boolean {
   const expression = skipParentheses(node);
-  if (ts.isIdentifier(expression)) {
-    return expression.text === FILE_DIRECTORY_GLOBAL || bound.has(expression.text);
-  }
+  if (ts.isIdentifier(expression)) return bound.has(expression.text);
   if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return true;
   return isCallOf(expression, DIRNAME) && isFilePath(expression.arguments[0]!);
 }
@@ -320,7 +318,10 @@ function isConstDeclaration(node: ts.VariableDeclaration): boolean {
 }
 
 function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
-  const constants = new Map<string, string>();
+  // A name may hold more than one string through declarations in different
+  // scopes; each value is read, so a later declaration never hides an
+  // earlier one.
+  const constants = new Map<string, string[]>();
   // A name holds the directory of the file only when the file declares it
   // once, as a `const`. A name that is given the directory of the file in
   // one place but is shadowed or reassigned may hold it, and its runs are
@@ -328,14 +329,17 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   const counts = declarationCounts(sourceFile);
   const fileDirectories = new Set<string>();
   const possibleFileDirectories = new Set<string>();
+  const assigned = new Set<string>();
+  const declarations: ts.VariableDeclaration[] = [];
+  const assignments: Array<{ readonly name: string; readonly value: ts.Expression }> = [];
   const collect = (node: ts.Node): void => {
     if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isIdentifier(node.left) &&
-      isFileDirectory(node.right, possibleFileDirectories)
+      ts.isIdentifier(node.left)
     ) {
-      possibleFileDirectories.add(node.left.text);
+      assigned.add(node.left.text);
+      assignments.push({ name: node.left.text, value: node.right });
     }
     if (
       ts.isVariableDeclaration(node) &&
@@ -343,26 +347,64 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
       node.name !== undefined &&
       ts.isIdentifier(node.name)
     ) {
+      declarations.push(node);
       if (ts.isStringLiteralLike(node.initializer)) {
-        constants.set(node.name.text, node.initializer.text);
-      } else {
-        if (isFileDirectory(node.initializer, possibleFileDirectories)) {
-          possibleFileDirectories.add(node.name.text);
-        }
-        if (
-          counts.get(node.name.text) === 1 &&
-          isConstDeclaration(node) &&
-          isFileDirectory(node.initializer, fileDirectories)
-        ) {
-          fileDirectories.add(node.name.text);
-        }
+        const values = constants.get(node.name.text) ?? [];
+        if (!values.includes(node.initializer.text)) values.push(node.initializer.text);
+        constants.set(node.name.text, values);
       }
     }
     ts.forEachChild(node, collect);
   };
   collect(sourceFile);
-  const literalOf = (node: ts.Node): string | null => {
-    if (ts.isStringLiteralLike(node)) return node.text;
+  const addPossible = (name: string): boolean => {
+    if (possibleFileDirectories.has(name)) return false;
+    possibleFileDirectories.add(name);
+    return true;
+  };
+  const addFile = (name: string): boolean => {
+    const changed = addPossible(name);
+    if (fileDirectories.has(name)) return changed;
+    fileDirectories.add(name);
+    return true;
+  };
+  // The global `__dirname` is the directory of the file; a local binding
+  // of the same name may hold another directory, so its runs are read both
+  // ways unless a `const` proves it holds the file directory.
+  if (counts.has(FILE_DIRECTORY_GLOBAL) || assigned.has(FILE_DIRECTORY_GLOBAL)) {
+    addPossible(FILE_DIRECTORY_GLOBAL);
+  } else {
+    addFile(FILE_DIRECTORY_GLOBAL);
+  }
+  // Assignments may stand before the declaration they read, and aliases
+  // may chain, so resolve the relationships until they settle.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of declarations) {
+      if (node.name === undefined || !ts.isIdentifier(node.name)) continue;
+      if (node.initializer === undefined || ts.isStringLiteralLike(node.initializer)) continue;
+      const name = node.name.text;
+      if (isFileDirectory(node.initializer, possibleFileDirectories) && addPossible(name)) {
+        changed = true;
+      }
+      if (
+        counts.get(name) === 1 &&
+        isConstDeclaration(node) &&
+        isFileDirectory(node.initializer, fileDirectories) &&
+        addFile(name)
+      ) {
+        changed = true;
+      }
+    }
+    for (const assignment of assignments) {
+      if (isFileDirectory(assignment.value, possibleFileDirectories)) {
+        if (addPossible(assignment.name)) changed = true;
+      }
+    }
+  }
+  const literalValues = (node: ts.Node): string[] | null => {
+    if (ts.isStringLiteralLike(node)) return [node.text];
     if (ts.isIdentifier(node)) return constants.get(node.text) ?? null;
     return null;
   };
@@ -374,12 +416,17 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
         (ts.isIdentifier(callee) && callee.text === "join") ||
         (ts.isPropertyAccessExpression(callee) && callee.name.text === "join");
       if (isJoin && node.arguments.length > 0) {
-        const parts = node.arguments.map(literalOf);
+        const parts = node.arguments.map(literalValues);
         const first = parts.findIndex((part) => part !== null);
         if (first >= 0) {
-          const segments: string[] = [];
+          let runs: string[][] = [[]];
           for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
-            segments.push(parts[index]!);
+            const values = parts[index]!;
+            const next: string[][] = [];
+            for (const segments of runs) {
+              for (const value of values) next.push([...segments, value]);
+            }
+            runs = next;
           }
           const before = first > 0 ? node.arguments[first - 1]! : null;
           const base: JoinBase =
@@ -390,7 +437,7 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
                 : isFileDirectory(before, possibleFileDirectories)
                   ? "maybe-file"
                   : "other";
-          out.push({ segments, base });
+          for (const segments of runs) out.push({ segments, base });
         }
       }
     }
@@ -487,6 +534,10 @@ export function assembledPathNames(
   const add = (target: string | undefined, value: string): void => {
     if (target !== undefined && !found.has(target)) found.set(target, value);
   };
+  const addRoot = (value: string, path: string): void => {
+    if (targets.has(path)) add(path, value);
+    if (targets.has(`${SOURCE_PREFIX}${path}`)) add(`${SOURCE_PREFIX}${path}`, value);
+  };
   for (const { segments, base } of joinRuns(sourceFile)) {
     const joined = posixJoin(...segments);
     // An empty literal run, the separator of an array join, joins to `.`:
@@ -499,10 +550,18 @@ export function assembledPathNames(
     }
     // A run after a base that is not surely the directory of the file may
     // also start at the repository root or at `src/`, a leading `./`
-    // included.
+    // included. A run that climbs with leading dot segments may start from
+    // a directory below the root, so its root reading strips them.
     if (base !== "file") {
-      if (targets.has(joined)) add(joined, joined);
-      else if (targets.has(`${SOURCE_PREFIX}${joined}`)) add(`${SOURCE_PREFIX}${joined}`, joined);
+      addRoot(joined, joined);
+      const rootSegments = [...segments];
+      while (rootSegments[0] === "." || rootSegments[0] === "..") rootSegments.shift();
+      if (rootSegments.length > 0) {
+        const rootJoined = posixJoin(...rootSegments);
+        if (rootJoined !== joined && rootJoined !== "." && rootJoined !== "..") {
+          addRoot(joined, rootJoined);
+        }
+      }
     }
   }
   return [...found].map(([target, value]) => ({ value, target }));

@@ -25,7 +25,7 @@ import { walkAll, workingFiles } from "./derive.ts";
 import { assembledPathNames, CODE_ROOTS, walkTopTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
 import { isReferenceLocation, mappedText, sourceRelativeNames } from "./references.ts";
-import { loadedCandidate, parseSource } from "./syntax.ts";
+import { loadedCandidate, moduleCandidates, parseSource } from "./syntax.ts";
 import {
   compareCodeUnits,
   EXIT_INPUT,
@@ -386,36 +386,62 @@ function staleFindings(
   const stale = (file: string, detail: string): void => {
     findings.push({ from: file, code: "stale", detail });
   };
+  const specifierTarget = (from: string, value: string): string | null => {
+    if (froms.has(value)) return value;
+    if (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) {
+      return value.slice(CURRENT_DIRECTORY.length);
+    }
+    const loaded = loadedCandidate(from, value, (candidate) => baseInventory.has(candidate));
+    return loaded !== undefined && froms.has(loaded) ? loaded : null;
+  };
+  // A free relative literal names the first candidate that stands in either
+  // tree, a directory included, as direct reads it; a module specifier of
+  // `.` or `..` loads the directory index beside the file, while a free
+  // literal of the same text names a directory, never a moved file.
+  const literalTarget = (from: string, value: string): string | null => {
+    if (value === "." || value === "..") return null;
+    if (froms.has(value)) return value;
+    if (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) {
+      return value.slice(CURRENT_DIRECTORY.length);
+    }
+    if (!isRelativeSpecifier(value)) return null;
+    const loaded = moduleCandidates(from, value).find(stands);
+    return loaded !== undefined && froms.has(loaded) ? loaded : null;
+  };
   for (const path of walkTopTs(headRoot, CODE_ROOTS).filter((candidate) =>
     working.has(candidate),
   )) {
     const bytes = readBytes(headRoot, path);
     const text = bytes === null ? null : textOf(bytes);
     if (text === null) continue;
-    const namesOld = (value: string): boolean =>
-      froms.has(value) ||
-      (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) ||
-      froms.has(loadedCandidate(path, value, (candidate) => baseInventory.has(candidate)) ?? "");
-    // A module specifier of `.` or `..` loads the directory index beside
-    // the file; a free literal of the same text names a directory, never
-    // a moved file.
-    const namesOldLiteral = (value: string): boolean =>
-      value !== "." && value !== ".." && namesOld(value);
-    const named = new Set<string>();
-    for (const span of specifierSpans(path, text)) {
-      if (isRelativeSpecifier(span.value) && namesOld(span.value)) named.add(span.value);
+    const named = new Map<string, string>();
+    const add = (target: string, spelling: string): void => {
+      if (!named.has(target)) named.set(target, spelling);
+    };
+    const spans = specifierSpans(path, text);
+    const spanKeys = new Set(spans.map((span) => `${span.start}:${span.end}`));
+    for (const span of spans) {
+      if (!isRelativeSpecifier(span.value)) continue;
+      const target = specifierTarget(path, span.value);
+      if (target !== null) add(target, span.value);
     }
     const sourceFile = parseSource(path, text);
     const visit = (node: ts.Node): void => {
-      if (ts.isStringLiteralLike(node) && namesOldLiteral(node.text)) named.add(node.text);
+      if (ts.isStringLiteralLike(node)) {
+        const content = `${node.getStart(sourceFile) + 1}:${node.getEnd() - 1}`;
+        if (!spanKeys.has(content)) {
+          const target = literalTarget(path, node.text);
+          if (target !== null) add(target, node.text);
+        }
+      }
       ts.forEachChild(node, visit);
     };
     visit(sourceFile);
     for (const { target } of assembledPathNames(path, sourceFile, targetsAll, stands)) {
-      named.add(target);
+      add(target, target);
     }
-    for (const source of sourceRelativeNames(sourceFile, targetsAll)) named.add(source);
-    for (const value of named) stale(path, `${path} still names ${value}`);
+    for (const source of sourceRelativeNames(sourceFile, targetsAll)) add(source, source);
+    for (const spelling of named.values()) stale(path, `${path} still names ${spelling}`);
   }
   return findings;
 }
@@ -655,8 +681,13 @@ function compareTrees(
       if (isReferenceLocation(path)) {
         const mapped = mappedText(baseText, targetsAll);
         if (mapped === headText) count("reference");
-        else if (path.endsWith(".json") && jsonEqual(mapped, headText)) count("reference");
-        else if (registryEqual(path, mapped, headText)) count("registry");
+        else if (path.endsWith(".json")) {
+          if (jsonEqual(mapped, headText)) count("reference");
+          else {
+            count("reference");
+            finding("reference", path, `${path} differs beyond the mapped paths`);
+          }
+        } else if (registryEqual(path, mapped, headText)) count("registry");
         else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
           count("registry");
           const reordered = isSubMultiset(mapped, headText) && isSubMultiset(headText, mapped);

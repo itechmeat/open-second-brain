@@ -306,6 +306,102 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
+
+  test("a join reads a string constant declared beside it despite a later same name", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [SCRIPT]: `import { join } from "node:path";\nexport function first(): string {\n  const DIR = "src";\n  return join(DIR, "core", "old", "a.ts");\n}\nexport function second(): string {\n  const DIR = "other";\n  return join(DIR, "core", "old", "a.ts");\n}\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join after a file directory assigned in a function declared before its constant", () => {
+    const SCRIPT = "src/core/old/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [SCRIPT]: `import { join } from "node:path";\nlet base: string;\nfunction setBase(): void {\n  base = HERE;\n}\nconst HERE = import.meta.dir;\nsetBase();\nexport const p = join(base, "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join after a local binding named __dirname keeps the repository reading", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [SCRIPT]: `import { join, resolve } from "node:path";\nexport function probe(__dirname = resolve(import.meta.dir, "..")): string {\n  return join(__dirname, "src", "core", "old", "a.ts");\n}\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join that climbs from an unknown base with a parent segment names the moved file", () => {
+    const SCRIPT = "scripts/tools/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [SCRIPT]: `import { join, resolve } from "node:path";\nconst BASE = resolve(import.meta.dir, "..");\nexport const p = join(BASE, "..", "src", "core", "old", "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join with an unknown base names both matching root and src targets", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const both: DirectPlan = {
+      moves: [{ from: A, to: A_NEW }],
+      resources: [
+        { from: "assets/data.txt", to: "assets/new-data.txt" },
+        { from: "src/assets/data.txt", to: "src/assets/new-data.txt" },
+      ],
+      located: [],
+      manual: [],
+    };
+    const root = tree({
+      [A]: BODY,
+      "assets/data.txt": "data\n",
+      "src/assets/data.txt": "data\n",
+      [SCRIPT]: `import { join, resolve } from "node:path";\nconst ROOT = resolve(import.meta.dir, "..");\nexport const p = join(ROOT, "assets", "data.txt");\n`,
+    });
+    const result = runDirect(root, both);
+    expect(result.exitCode).toBe(1);
+    const details = result.report.refusals.map((refusal) => refusal.detail);
+    expect(details).toContain(
+      `${SCRIPT} assembles assets/data.txt from segments and is not listed as manual`,
+    );
+    expect(details).toContain(
+      `${SCRIPT} assembles src/assets/data.txt from segments and is not listed as manual`,
+    );
+  });
 });
 
 describe("verify reports a stale relative form until it is rewritten", () => {
@@ -437,5 +533,71 @@ describe("verify reports a stale relative form until it is rewritten", () => {
     const clean = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
     expect(clean.report.refusals).toEqual([]);
     expect(clean.exitCode).toBe(0);
+  });
+
+  test("a join that climbs from an unknown base with a parent segment is stale", () => {
+    const SCRIPT = "scripts/tools/probe.ts";
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [SCRIPT]: `import { join, resolve } from "node:path";\nconst BASE = resolve(import.meta.dir, "..");\nexport const p = join(BASE, "..", "src", "core", "old", "a.ts");\n`,
+    });
+    const value: DirectPlan = {
+      ...plan(false),
+      manual: [{ file: SCRIPT, reason: "names the moved path through a parent segment" }],
+    };
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(stale.report.refusals).toContainEqual({
+      from: SCRIPT,
+      code: "stale",
+      detail: `${SCRIPT} still names ${A}`,
+    });
+    expect(stale.exitCode).toBe(1);
+  });
+
+  test("a free relative literal naming a directory is no stale name beside its moved file", () => {
+    const SUB = "src/core/old/sub/p.ts";
+    const beside: DirectPlan = {
+      moves: [
+        { from: "src/core/old/doctor.ts", to: "src/core/new/doctor.ts" },
+        { from: "src/core/old/doctor/x.ts", to: "src/core/new/doctor/x.ts" },
+      ],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      "src/core/old/doctor.ts": BODY,
+      "src/core/old/doctor/x.ts": BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [SUB]: `export const d = "../doctor";\n`,
+    });
+    const file = planFile(beside);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const clean = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(clean.report.refusals).toEqual([]);
+    expect(clean.exitCode).toBe(0);
+  });
+
+  test("a join literal and its assembled target report one stale finding", () => {
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [PROBE]: `import { join } from "node:path";\nexport const p = join(import.meta.dir, "../../../src/core/old/a.ts");\n`,
+    });
+    const file = planFile(plan(true));
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    const findings = stale.report.refusals.filter(
+      (refusal) => refusal.from === PROBE && refusal.code === "stale",
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.detail).toContain("../../../src/core/old/a.ts");
+    expect(stale.exitCode).toBe(1);
   });
 });
