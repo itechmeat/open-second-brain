@@ -46,8 +46,7 @@ import {
   compareCatalogue,
   compareDeclared,
   isSubMultiset,
-  jsonEqual,
-  jsonMapsText,
+  jsonMappedEqual,
   lineDiff,
   registryEqual,
   specifierSpans,
@@ -630,14 +629,16 @@ function compareTrees(
         continue;
       }
       if (manualSet.has(path)) continue;
-      if (
-        !path.endsWith(".ts") &&
-        isReferenceLocation(path) &&
-        (mappedText(unchangedText, targetsAll) !== unchangedText ||
-          (path.endsWith(".json") && jsonMapsText(unchangedText, targetsAll)))
-      ) {
-        count("reference");
-        finding("reference", path, `${path} still names a moved path`);
+      if (!path.endsWith(".ts") && isReferenceLocation(path)) {
+        const json = path.endsWith(".json")
+          ? jsonMappedEqual(unchangedText, unchangedText, targetsAll)
+          : null;
+        const stale =
+          json === null ? mappedText(unchangedText, targetsAll) !== unchangedText : !json;
+        if (stale) {
+          count("reference");
+          finding("reference", path, `${path} still names a moved path`);
+        }
       }
       continue;
     }
@@ -710,13 +711,16 @@ function compareTrees(
         continue;
       }
       if (isReferenceLocation(path)) {
-        const mapped = mappedText(baseText, targetsAll);
         if (path.endsWith(".json")) {
           count("reference");
-          if (!jsonEqual(baseText, headText, targetsAll)) {
-            finding("reference", path, `${path} differs beyond the mapped paths`);
-          }
-        } else if (mapped === headText) count("reference");
+          const equal = jsonMappedEqual(baseText, headText, targetsAll);
+          const accepted =
+            equal === true || (equal === null && mappedText(baseText, targetsAll) === headText);
+          if (!accepted) finding("reference", path, `${path} differs beyond the mapped paths`);
+          continue;
+        }
+        const mapped = mappedText(baseText, targetsAll);
+        if (mapped === headText) count("reference");
         else if (registryEqual(path, mapped, headText)) count("registry");
         else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
           count("registry");

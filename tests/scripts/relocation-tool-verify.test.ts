@@ -1151,6 +1151,18 @@ describe("JSON reference re-wrap", () => {
     expect(classCount(mapped, "reference")).toBe(1);
   });
 
+  test("a non-strict JSON reference with an exact mapped text is accepted", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `// a comment\n{"code":"${A}"}\n`,
+    });
+    direct(root);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "reference")).toBe(1);
+  });
+
   test("a JSON file with a mapped plain path and a kept escaped old path is a finding", () => {
     const escaped = A.replaceAll("/", "\\/");
     const root = repo({

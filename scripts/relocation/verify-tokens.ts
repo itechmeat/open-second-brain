@@ -661,16 +661,14 @@ function jsonTokens(text: string, moves: ReadonlyMap<string, string> | null): st
   return tokens;
 }
 
-/** Whether mapping the string tokens of a JSON text changes any of them. */
-export function jsonMapsText(text: string, moves: ReadonlyMap<string, string>): boolean {
+/** Whether a text is a strict JSON document. */
+function isJson(text: string): boolean {
   try {
     JSON.parse(text);
+    return true;
   } catch {
     return false;
   }
-  const base = jsonTokens(text, null);
-  const mapped = jsonTokens(text, moves);
-  return base.some((token, index) => token !== mapped[index]);
 }
 
 /**
@@ -678,19 +676,14 @@ export function jsonMapsText(text: string, moves: ReadonlyMap<string, string>): 
  * their whitespace, with the string tokens of the base mapped first: a
  * formatter re-wraps lines and never reorders a document, drops a repeated
  * key or rewrites the digits of a number, all of which a comparison of
- * parsed values would hide.
+ * parsed values would hide. `null` when either text is not strict JSON.
  */
-export function jsonEqual(
+export function jsonMappedEqual(
   baseText: string,
   headText: string,
   moves: ReadonlyMap<string, string>,
-): boolean {
-  try {
-    JSON.parse(baseText);
-    JSON.parse(headText);
-  } catch {
-    return false;
-  }
+): boolean | null {
+  if (!isJson(baseText) || !isJson(headText)) return null;
   const base = jsonTokens(baseText, moves);
   const head = jsonTokens(headText, null);
   return base.length === head.length && base.every((token, index) => token === head[index]);
