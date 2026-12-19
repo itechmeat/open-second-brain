@@ -112,4 +112,37 @@ describe("the kept store migration traces replay", () => {
       scenario.cleanup();
     }
   });
+
+  test("a trace that omits a scheduled state is refused before replay", () => {
+    const original = kept.get("importOnce");
+    if (original === undefined) throw new Error("no kept importOnce trace");
+    const changed: Trace = { ...original, states: original.states.slice(0, -1) };
+    const scenario = scenarioFor(original);
+    try {
+      const problems = replayTrace(changed, scenario);
+      expect(problems[0]).toContain(
+        "trace importOnce: has 2 states, expected 3 (one initial state and one state per step)",
+      );
+    } finally {
+      scenario.cleanup();
+    }
+  });
+
+  test("a trace state that names another action or choice than its step is refused", () => {
+    const original = kept.get("importOnce");
+    if (original === undefined) throw new Error("no kept importOnce trace");
+    const states = original.states.map((state, index) =>
+      index === 2 ? { ...state, action: "attempt", choice: "runClean" } : state,
+    );
+    const changed: Trace = { ...original, states };
+    const scenario = scenarioFor(original);
+    try {
+      const problems = replayTrace(changed, scenario);
+      expect(problems[0]).toContain(
+        "trace importOnce, state 2: recorded attempt runClean, but step 1 is resume resume",
+      );
+    } finally {
+      scenario.cleanup();
+    }
+  });
 });

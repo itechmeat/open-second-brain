@@ -18,6 +18,8 @@ export function valueAt(value: unknown, path: string): unknown {
   return current;
 }
 
+const INIT_ACTION = "init";
+
 const shown = (value: unknown): string => (value === undefined ? "absent" : JSON.stringify(value));
 
 function expectedOf(trace: Trace, index: number): Record<string, Json> {
@@ -30,6 +32,27 @@ function expectedOf(trace: Trace, index: number): Record<string, Json> {
 /** Every difference between the trace and the observed code, naming the first differing state. */
 export function replayTrace(trace: Trace, scenario: TraceScenario): string[] {
   const problems: string[] = [];
+  const expectedStates = trace.steps.length + 1;
+  if (trace.states.length !== expectedStates) {
+    return [
+      `trace ${trace.schedule}: has ${trace.states.length} states, expected ${expectedStates} (one initial state and one state per step)`,
+    ];
+  }
+  const initial = trace.states[0]!;
+  if (initial.action !== INIT_ACTION || initial.choice !== trace.initial) {
+    return [
+      `trace ${trace.schedule}, state 0: recorded ${initial.action} ${initial.choice}, but the trace starts at ${INIT_ACTION} ${trace.initial}`,
+    ];
+  }
+  for (let i = 0; i < trace.steps.length; i += 1) {
+    const step = trace.steps[i]!;
+    const state = trace.states[i + 1]!;
+    if (state.action !== step.act || state.choice !== step.choice) {
+      return [
+        `trace ${trace.schedule}, state ${i + 1}: recorded ${state.action} ${state.choice}, but step ${i} is ${step.act} ${step.choice}`,
+      ];
+    }
+  }
   const check = (index: number, actual: Readonly<Record<string, Json>>): boolean => {
     const expected = expectedOf(trace, index);
     const diff = firstDifference(expected, actual);
@@ -41,10 +64,10 @@ export function replayTrace(trace: Trace, scenario: TraceScenario): string[] {
     return false;
   };
   if (!check(0, { state: scenario.initial as Record<string, Json> })) return problems;
-  for (let i = 1; i < trace.states.length; i += 1) {
-    const state = trace.states[i]!;
-    scenario.step(state.action, state.choice);
-    if (!check(i, { state: scenario.observe() as Record<string, Json> })) break;
+  for (let i = 0; i < trace.steps.length; i += 1) {
+    const step = trace.steps[i]!;
+    scenario.step(step.act, step.choice);
+    if (!check(i + 1, { state: scenario.observe() as Record<string, Json> })) break;
   }
   return problems;
 }
