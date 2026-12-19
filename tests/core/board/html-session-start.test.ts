@@ -17,6 +17,8 @@ import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { StoreRootInsideVaultError } from "../../../src/core/store/store-paths.ts";
 import { dreamPassHostAtStart } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
@@ -121,6 +123,16 @@ describe("the board page step loader", () => {
     } finally {
       delete process.env["O2B_DEVICE_ID"];
     }
+  });
+  test("never rejects: a store that cannot be looked up gives a step whose refresh throws that error inside the pass's guard", async () => {
+    const { e } = store("o2b-html-step-loader-fails-", false);
+    // A store root inside the vault is refused by the store's look.
+    process.env[STORE_ROOT_ENV] = join(e.vault, "store-inside");
+    const step = await PULSE_VIEW_OPERATIONS.boardPage.load(e.configPath);
+    expect(step).not.toBeNull();
+    expect(() =>
+      step!.refresh({ store: handle(e.storeRoot), vault: e.vault, now: Date.now }),
+    ).toThrow(StoreRootInsideVaultError);
   });
 });
 
