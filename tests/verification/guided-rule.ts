@@ -72,7 +72,7 @@ function scanLine(
  * allowed forms. `scheduledChoice` is the pattern of the choices a guided
  * domain may be narrowed to. An action's scope opens on the brace of its
  * header line and closes when the brace depth returns to the depth before
- * that line; a one-line action ends before the next line is read.
+ * that line; a one-line action ends on its own line.
  */
 export function makeGuidedProblems(
   scheduledChoice: string,
@@ -102,11 +102,13 @@ export function makeGuidedProblems(
       const named = ACTION.exec(code);
       if (named !== null) action = { name: named[1]!, depth };
       depth += scanned.delta;
-      if (action !== null && named === null && depth <= action.depth) action = null;
+      const scope = action !== null && (named !== null || depth > action.depth) ? action : null;
+      action = scope !== null && depth > scope.depth ? scope : null;
       const count = code.match(OCCURRENCE)?.length ?? 0;
       if (count === 0) return;
       const at = { file, line: index + 1, text: line.trim() };
-      const form = forms.find((f) => f.pattern.test(code.trimEnd()));
+      const trimmed = code.trimEnd();
+      const form = forms.find((f) => f.pattern.test(trimmed));
       if (form === undefined || count !== 1) {
         problems.push({ ...at, reason: "not one of the allowed forms of guided" });
         return;
@@ -115,11 +117,11 @@ export function makeGuidedProblems(
         problems.push({ ...at, reason: "binds guided outside a module instance" });
       }
       if (form.name === "branch") {
-        const branch = form.pattern.exec(code)![1];
-        if (branch !== action?.name) {
+        const branch = form.pattern.exec(trimmed)![1];
+        if (branch !== scope?.name) {
           problems.push({
             ...at,
-            reason: `names the action ${branch} inside ${action?.name ?? "no action"}`,
+            reason: `names the action ${branch} inside ${scope?.name ?? "no action"}`,
           });
         }
       }
