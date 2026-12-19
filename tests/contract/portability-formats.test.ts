@@ -45,7 +45,7 @@ const UNMASKED_PACK_ENTRIES = new Set(["okf.json", "index.md", "preferences.json
 type Json = Record<string, unknown>;
 
 function brainOf(vault: string) {
-  return createBrain(vault, join(dirname(vault), "config.yaml"), SNAPSHOT_GATE);
+  return createBrain(vault, join(dirname(vault), "config.yaml"), () => SNAPSHOT_GATE);
 }
 
 const FUNCTIONS: PortabilityFixtureFunctions = {

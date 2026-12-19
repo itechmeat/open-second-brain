@@ -114,11 +114,15 @@ export interface BrainSdk {
 /**
  * Build an in-process Brain facade bound to one vault. Each method
  * delegates to the corresponding core function.
+ *
+ * The facade outlives any one call, so it takes a factory of snapshot
+ * gates, not a gate: each gated method builds its own, so one decision
+ * never runs behind the recovery point an earlier call took.
  */
 export function createBrain(
   vault: string,
   configPath: string,
-  snapshotGate: DestructiveSnapshotGate,
+  snapshotGateForCall: () => DestructiveSnapshotGate,
 ): BrainSdk {
   return {
     vault,
@@ -138,10 +142,10 @@ export function createBrain(
     readOkfBundle: (dir) => readOkfBundle(dir),
     importOkf: (bundle, opts) => importOkfBundle(vault, bundle, opts ?? {}),
 
-    ingestSource: (input, opts) => ingestSource(vault, input, snapshotGate, opts),
+    ingestSource: (input, opts) => ingestSource(vault, input, snapshotGateForCall(), opts),
     listSources: () => listIngestedSources(vault),
     getSource: (id) => getIngestedSource(vault, id),
-    deleteSource: (id) => deleteIngestedSource(vault, id, snapshotGate),
+    deleteSource: (id) => deleteIngestedSource(vault, id, snapshotGateForCall()),
 
     createNote: (input) => createNote(vault, input),
   };
