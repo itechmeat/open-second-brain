@@ -225,17 +225,38 @@ const FILE_URL_MEMBERS: ReadonlySet<string> = new Set(["url"]);
 const DIRNAME = "dirname";
 const FILE_URL_TO_PATH = "fileURLToPath";
 
-/** The modules whose function of a name reads the location of the file. */
+/**
+ * The modules whose function of a name reads the location of the file,
+ * and their POSIX forms, which read a POSIX path of the file alike.
+ */
 const LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
-  [DIRNAME]: new Set(["node:path", "path"]),
+  [DIRNAME]: new Set(["node:path", "path", "node:path/posix", "path/posix"]),
   [FILE_URL_TO_PATH]: new Set(["node:url", "url"]),
 };
+
+/** One import binding: the module it names and the member it takes, `null` for the module itself. */
+interface ImportBinding {
+  readonly module: string;
+  readonly member: string | null;
+}
 
 /** The bindings of a file that decide whether a name names its location. */
 interface FileBindings {
   readonly counts: ReadonlyMap<string, number>;
   readonly assigned: ReadonlySet<string>;
-  readonly imports: ReadonlyMap<string, string>;
+  readonly imports: ReadonlyMap<string, ImportBinding>;
+}
+
+/**
+ * What an expression, parentheses looked through, may hold of the
+ * location of the file: surely, possibly (read both ways), or not.
+ */
+type FileReading = "file" | "maybe-file" | "other";
+
+/** The weaker of two readings that must both hold. */
+function bothReadings(first: FileReading, second: FileReading): FileReading {
+  if (first === "other" || second === "other") return "other";
+  return first === "file" && second === "file" ? "file" : "maybe-file";
 }
 
 /** Whether a name is left to the global scope of the file. */
@@ -243,37 +264,48 @@ function isGlobalName(name: string, bindings: FileBindings): boolean {
   return !bindings.counts.has(name) && !bindings.assigned.has(name);
 }
 
-/** Whether a name resolves to an import of one of `modules`, or to a global. */
-function resolvesToModule(
+/**
+ * How a callee name resolves to the location function `name` of one of
+ * `modules`, called directly or, with `asModule`, as the object of a
+ * member call. A single import of the function, or of the whole module
+ * for a member call, and a global name resolve to it surely; a single
+ * import from another module never does. Any other binding (a local
+ * declaration, an assignment, a renamed or other member, a name declared
+ * more than once) may hold it, and the call is read both ways.
+ */
+function calleeReading(
+  local: string,
   name: string,
+  asModule: boolean,
   modules: ReadonlySet<string>,
   bindings: FileBindings,
-): boolean {
-  const imported = bindings.imports.get(name);
-  if (imported !== undefined) {
-    return bindings.counts.get(name) === 1 && modules.has(imported);
+): FileReading {
+  const imported = bindings.imports.get(local);
+  if (imported !== undefined && bindings.counts.get(local) === 1) {
+    if (!modules.has(imported.module)) return "other";
+    return imported.member === (asModule ? null : name) ? "file" : "maybe-file";
   }
-  return isGlobalName(name, bindings);
+  return isGlobalName(local, bindings) ? "file" : "maybe-file";
 }
 
-/** Whether an expression is a call of `name` that resolves to its location function. */
-function isCallOf(
-  node: ts.Expression,
-  name: string,
-  bindings: FileBindings,
-): node is ts.CallExpression {
-  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return false;
+/** How a one-argument call of `name` resolves to its location function. */
+function callReading(node: ts.Expression, name: string, bindings: FileBindings): FileReading {
+  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return "other";
   const modules = LOCATION_MODULES[name];
-  if (modules === undefined) return false;
+  if (modules === undefined) return "other";
   const callee = skipParentheses(node.expression);
   if (ts.isIdentifier(callee)) {
-    return callee.text === name && resolvesToModule(name, modules, bindings);
+    return callee.text === name ? calleeReading(name, name, false, modules, bindings) : "other";
   }
   if (ts.isPropertyAccessExpression(callee) && callee.name.text === name) {
     const object = skipParentheses(callee.expression);
-    return ts.isIdentifier(object) && resolvesToModule(object.text, modules, bindings);
+    // A member of a member, such as `path.posix.dirname`, is not resolved
+    // and may be the location function.
+    return ts.isIdentifier(object)
+      ? calleeReading(object.text, name, true, modules, bindings)
+      : "maybe-file";
   }
-  return false;
+  return "other";
 }
 
 function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): boolean {
@@ -287,76 +319,76 @@ function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): 
 }
 
 /**
- * Whether an expression, parentheses looked through, is the path of the
- * file: `import.meta.path`, `import.meta.filename`, a global `__filename`
- * or `fileURLToPath(import.meta.url)` from a URL module.
+ * How an expression, parentheses looked through, holds the path of the
+ * file: `import.meta.path`, `import.meta.filename`, `__filename` or
+ * `fileURLToPath(import.meta.url)`. A `__filename` the file declares or
+ * assigns, or a call that may not be the URL function, may hold another
+ * path.
  */
-function isFilePath(node: ts.Expression, bindings: FileBindings): boolean {
+function filePathReading(node: ts.Expression, bindings: FileBindings): FileReading {
   const expression = skipParentheses(node);
   if (ts.isIdentifier(expression)) {
-    return expression.text === FILE_PATH_GLOBAL && isGlobalName(FILE_PATH_GLOBAL, bindings);
+    if (expression.text !== FILE_PATH_GLOBAL) return "other";
+    return isGlobalName(FILE_PATH_GLOBAL, bindings) ? "file" : "maybe-file";
   }
-  if (isImportMetaMember(expression, FILE_PATH_MEMBERS)) return true;
-  return (
-    isCallOf(expression, FILE_URL_TO_PATH, bindings) &&
-    isImportMetaMember(skipParentheses(expression.arguments[0]!), FILE_URL_MEMBERS)
-  );
+  if (isImportMetaMember(expression, FILE_PATH_MEMBERS)) return "file";
+  const reading = callReading(expression, FILE_URL_TO_PATH, bindings);
+  if (reading === "other" || !ts.isCallExpression(expression)) return "other";
+  return isImportMetaMember(skipParentheses(expression.arguments[0]!), FILE_URL_MEMBERS)
+    ? reading
+    : "other";
 }
-
-/** What an expression, parentheses looked through, may hold as a join base. */
-type FileDirectoryKind = "file" | "maybe-file" | "other";
 
 /**
  * What an expression may hold as the directory of the file: `import.meta.dir`,
  * `import.meta.dirname`, `__dirname`, `dirname` of the path of the file, or
- * a name bound to one of them. The `dirname` of a `__filename` the file itself
- * declares or assigns may hold another directory, so it is read both ways.
+ * a name bound to one of them. A `dirname` or a path of the file that is
+ * only possibly the location one is read both ways.
  */
 function fileDirectoryKind(
   node: ts.Expression,
   bound: ReadonlySet<string>,
   bindings: FileBindings,
-): FileDirectoryKind {
+): FileReading {
   const expression = skipParentheses(node);
   if (ts.isIdentifier(expression)) return bound.has(expression.text) ? "file" : "other";
   if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return "file";
-  if (!isCallOf(expression, DIRNAME, bindings)) return "other";
-  const argument = skipParentheses(expression.arguments[0]!);
-  if (isFilePath(argument, bindings)) return "file";
-  if (
-    ts.isIdentifier(argument) &&
-    argument.text === FILE_PATH_GLOBAL &&
-    !isGlobalName(FILE_PATH_GLOBAL, bindings)
-  ) {
-    return "maybe-file";
-  }
-  return "other";
+  const reading = callReading(expression, DIRNAME, bindings);
+  if (reading === "other" || !ts.isCallExpression(expression)) return "other";
+  return bothReadings(reading, filePathReading(expression.arguments[0]!, bindings));
 }
 
-/** The module specifier each import binding of a file names, by its local name. */
-function importedModules(sourceFile: ts.SourceFile): Map<string, string> {
-  const imports = new Map<string, string>();
-  const bind = (name: ts.Identifier, specifier: ts.Expression | undefined): void => {
+/** The import binding of each local name of a file. */
+function importedModules(sourceFile: ts.SourceFile): Map<string, ImportBinding> {
+  const imports = new Map<string, ImportBinding>();
+  const bind = (
+    name: ts.Identifier,
+    specifier: ts.Expression | undefined,
+    member: string | null,
+  ): void => {
     if (specifier !== undefined && ts.isStringLiteralLike(specifier)) {
-      imports.set(name.text, specifier.text);
+      imports.set(name.text, { module: specifier.text, member });
     }
   };
   for (const statement of sourceFile.statements) {
     if (ts.isImportDeclaration(statement)) {
       const clause = statement.importClause;
       if (clause === undefined) continue;
-      if (clause.name !== undefined) bind(clause.name, statement.moduleSpecifier);
+      if (clause.name !== undefined) bind(clause.name, statement.moduleSpecifier, null);
       const bindings = clause.namedBindings;
       if (bindings === undefined) continue;
-      if (ts.isNamespaceImport(bindings)) bind(bindings.name, statement.moduleSpecifier);
+      if (ts.isNamespaceImport(bindings)) bind(bindings.name, statement.moduleSpecifier, null);
       else {
-        for (const element of bindings.elements) bind(element.name, statement.moduleSpecifier);
+        for (const element of bindings.elements) {
+          const member = (element.propertyName ?? element.name).text;
+          bind(element.name, statement.moduleSpecifier, member);
+        }
       }
     } else if (
       ts.isImportEqualsDeclaration(statement) &&
       ts.isExternalModuleReference(statement.moduleReference)
     ) {
-      bind(statement.name, statement.moduleReference.expression);
+      bind(statement.name, statement.moduleReference.expression, null);
     }
   }
   return imports;

@@ -94,6 +94,29 @@ function runDirect(
   return relocate(["direct", "--plan", planFile(value), "--root", root, ...extra], root);
 }
 
+/**
+ * A join of `a.ts` after a `dirname` of the file path that the file may
+ * bind to the path function, though not surely: each is read both ways.
+ */
+const UNCERTAIN_DIRNAME_FORMS: ReadonlyArray<readonly [string, string]> = [
+  [
+    "a dirname import beside an unrelated parameter of the same name",
+    `import { dirname, join } from "node:path";\nexport function label(dirname: string): string {\n  return dirname;\n}\nconst base = dirname(__filename);\nexport const p = join(base, "a.ts");\n`,
+  ],
+  [
+    "a dirname import from the POSIX path module",
+    `import { dirname, join } from "node:path/posix";\nconst base = dirname(__filename);\nexport const p = join(base, "a.ts");\n`,
+  ],
+  [
+    "a path module bound by require",
+    `const path = require("node:path");\nconst base = path.dirname(__filename);\nexport const p = path.join(base, "a.ts");\n`,
+  ],
+  [
+    "a dirname member of a path member",
+    `import path from "node:path";\nconst base = path.posix.dirname(__filename);\nexport const p = path.join(base, "a.ts");\n`,
+  ],
+];
+
 describe("direct refuses relative old paths it cannot rewrite", () => {
   test.each(FORMS)("%s without a manual entry", (_, old) => {
     const root = tree({ [A]: BODY, [PROBE]: old });
@@ -451,6 +474,37 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     },
   );
 
+  test.each(UNCERTAIN_DIRNAME_FORMS)("a join after %s names the moved sibling", (_, text) => {
+    const NEAR = "src/core/old/probe.ts";
+    const root = tree({ [A]: BODY, [NEAR]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: NEAR,
+        code: "unresolved-reference",
+        detail: `${NEAR} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join after a dirname renamed from another path member keeps the repository reading", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [SCRIPT]: `import { join as dirname, join } from "node:path";\nconst base = dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
   test("a join that climbs from an unknown base with a parent segment names the moved file", () => {
     const SCRIPT = "scripts/tools/probe.ts";
     const root = tree({
@@ -676,6 +730,29 @@ describe("verify reports a stale relative form until it is rewritten", () => {
       [A]: BODY,
       "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
       [NEAR]: `import { join } from "node:path";\nlet HERE = import.meta.dir;\nexport const p = join(HERE, "a.ts");\nexport const reset = (): void => {\n  HERE = "";\n};\n`,
+    });
+    const value: DirectPlan = {
+      ...plan(false),
+      manual: [{ file: NEAR, reason: "names the moved file through a directory name" }],
+    };
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(stale.report.refusals).toContainEqual({
+      from: NEAR,
+      code: "stale",
+      detail: `${NEAR} still names ${A}`,
+    });
+    expect(stale.exitCode).toBe(1);
+  });
+
+  test.each(UNCERTAIN_DIRNAME_FORMS)("a join after %s is a stale name", (_, text) => {
+    const NEAR = "src/core/old/probe.ts";
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [NEAR]: text,
     });
     const value: DirectPlan = {
       ...plan(false),
