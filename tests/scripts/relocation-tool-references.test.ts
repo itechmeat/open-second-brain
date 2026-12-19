@@ -239,6 +239,10 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
       `import { join } from "node:path";\nexport function p(): string {\n  const HERE = import.meta.dir;\n  return join(HERE, "a.ts");\n}\nexport function q(): string {\n  const HERE = import.meta.dir;\n  return HERE;\n}\n`,
     ],
     [
+      "a name assigned it after its declaration",
+      `import { join } from "node:path";\nlet HERE: string;\nHERE = import.meta.dir;\nexport const p = join(HERE, "a.ts");\n`,
+    ],
+    [
       "a name a parameter also declares",
       `import { join } from "node:path";\nconst HERE = import.meta.dir;\nexport const p = join(HERE, "a.ts");\nexport interface Probe {\n  run(HERE: string): void;\n}\n`,
     ],
@@ -254,6 +258,32 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
         detail: `${NEAR} assembles ${A} from segments and is not listed as manual`,
       },
     ]);
+  });
+
+  test("a join after a name that may hold the file directory names what each reading names", () => {
+    const NEAR = "src/core/old/probe.ts";
+    const BESIDE = "src/core/old/core/old/a.ts";
+    const both: DirectPlan = {
+      moves: [
+        { from: A, to: A_NEW },
+        { from: BESIDE, to: "src/core/new/core/old/a.ts" },
+      ],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({
+      [A]: BODY,
+      [BESIDE]: BODY,
+      [NEAR]: `import { join } from "node:path";\nlet HERE = import.meta.dir;\nexport const p = join(HERE, "core", "old", "a.ts");\nexport const reset = (): void => {\n  HERE = "";\n};\n`,
+    });
+    const result = runDirect(root, both);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals.map((refusal) => refusal.detail).toSorted()).toEqual(
+      [BESIDE, A]
+        .map((target) => `${NEAR} assembles ${target} from segments and is not listed as manual`)
+        .toSorted(),
+    );
   });
 
   test("a directory reached through a parent segment is no assembled file", () => {
