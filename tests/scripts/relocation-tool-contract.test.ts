@@ -114,7 +114,7 @@ describe("the clean-copy recipe", () => {
     "skips paths deleted from the working tree without an error",
     () => {
       const graduation = readFileSync(join(REPO, "docs/module-graduation.md"), "utf8");
-      const script = [...graduation.matchAll(/```sh\n([\s\S]*?)```/g)]
+      const script = [...graduation.matchAll(/```(?:sh|bash)\n([\s\S]*?)```/g)]
         .map((match) => match[1]!)
         .find((block) => block.includes("git ls-files -co --exclude-standard"));
       expect(script).toBeDefined();
@@ -129,7 +129,13 @@ describe("the clean-copy recipe", () => {
       fixtureGit(root, ["commit", "-qm", "base"]);
       remove(root, "gone.txt");
       const T = mkTemp("o2b-copy-recipe-");
-      const env: Record<string, string | undefined> = { ...process.env, T, HOME: root };
+      const env: Record<string, string | undefined> = {
+        ...process.env,
+        T,
+        HOME: root,
+        GIT_CONFIG_GLOBAL: join(root, ".git", "fixture.gitconfig"),
+        GIT_CONFIG_NOSYSTEM: "1",
+      };
       for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete env[name];
       const result = Bun.spawnSync(["bash", "-euo", "pipefail", "-c", script!], {
         cwd: root,

@@ -310,6 +310,12 @@ function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
   return counts;
 }
 
+/** A leading run of `.` or `..` path segments in a joined path. */
+const LEADING_DOT_SEGMENTS = /^(?:\.\.?\/)+/;
+
+/** The most join runs one call expands to through its multi-valued names. */
+const MAX_JOIN_RUNS = 64;
+
 /** Whether a variable declaration is a `const`, which no assignment can change. */
 function isConstDeclaration(node: ts.VariableDeclaration): boolean {
   return (
@@ -422,6 +428,7 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
           let runs: string[][] = [[]];
           for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
             const values = parts[index]!;
+            if (runs.length * values.length > MAX_JOIN_RUNS) break;
             const next: string[][] = [];
             for (const segments of runs) {
               for (const value of values) next.push([...segments, value]);
@@ -437,7 +444,9 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
                 : isFileDirectory(before, possibleFileDirectories)
                   ? "maybe-file"
                   : "other";
-          for (const segments of runs) out.push({ segments, base });
+          for (const segments of runs) {
+            if (segments.length > 0) out.push({ segments, base });
+          }
         }
       }
     }
@@ -554,13 +563,9 @@ export function assembledPathNames(
     // a directory below the root, so its root reading strips them.
     if (base !== "file") {
       addRoot(joined, joined);
-      const rootSegments = [...segments];
-      while (rootSegments[0] === "." || rootSegments[0] === "..") rootSegments.shift();
-      if (rootSegments.length > 0) {
-        const rootJoined = posixJoin(...rootSegments);
-        if (rootJoined !== joined && rootJoined !== "." && rootJoined !== "..") {
-          addRoot(joined, rootJoined);
-        }
+      const rootJoined = joined.replace(LEADING_DOT_SEGMENTS, "");
+      if (rootJoined !== "" && rootJoined !== joined && rootJoined !== "." && rootJoined !== "..") {
+        addRoot(joined, rootJoined);
       }
     }
   }

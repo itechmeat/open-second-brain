@@ -600,6 +600,14 @@ describe("declarations", () => {
     expect(control.report.refusals).toContainEqual(
       expect.objectContaining({ from: "src/core/brain/sessions/module.json", code: "declared" }),
     );
+    writeTreeFile(
+      root,
+      "src/core/brain/sessions/module.json",
+      declaration.replace("core/machine claims", "core/runtime claims"),
+    );
+    const followed = verify(root);
+    expect(followed.report.refusals).toEqual([]);
+    expect(followed.exitCode).toBe(0);
   });
 
   test("an until of an unmoved file that no catalogue edit caused is a finding", () => {

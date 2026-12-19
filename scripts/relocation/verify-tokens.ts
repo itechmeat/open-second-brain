@@ -276,7 +276,7 @@ const NAMES_PATH = new RegExp(PATH_TEXT);
 const LONE_PATH = new RegExp(`^\\s*(?:-\\s+)?(["'\`]?)${PATH_TEXT}\\1,?\\s*$`);
 
 /** Files whose lines are data: any line that names a path is an entry of a registry. */
-const DATA_EXTENSIONS: ReadonlyArray<string> = [".md", ".txt", ".tsv", ".csv", ".json", ".jsonl"];
+const DATA_EXTENSIONS: ReadonlyArray<string> = [".md", ".txt", ".tsv", ".csv", ".jsonl"];
 
 /** Code files: a run of lone paths is a registry only inside an array literal. */
 const CODE_EXTENSIONS: ReadonlyArray<string> = [".ts", ".js", ".mjs", ".cjs"];
@@ -706,10 +706,10 @@ export function compareDeclared(
         headForm !== baseForm &&
         record["until"] === baseForm;
       if (canonical(headEntry["until"]) !== canonical(record["until"])) {
-        if (!transition || headEntry["until"] !== headForm || record["until"] !== baseForm) {
+        if (!transition || headEntry["until"] !== headForm) {
           return `the exception of ${expectedImports} changed though its file did not move`;
         }
-      } else if (transition && headEntry["until"] !== headForm) {
+      } else if (transition) {
         return `the until of ${expectedImports} must read "${headForm}"`;
       }
       continue;

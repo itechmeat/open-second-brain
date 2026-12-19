@@ -386,11 +386,16 @@ function staleFindings(
   const stale = (file: string, detail: string): void => {
     findings.push({ from: file, code: "stale", detail });
   };
-  const specifierTarget = (from: string, value: string): string | null => {
+  const directOldPath = (value: string): string | null => {
     if (froms.has(value)) return value;
     if (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) {
       return value.slice(CURRENT_DIRECTORY.length);
     }
+    return null;
+  };
+  const specifierTarget = (from: string, value: string): string | null => {
+    const direct = directOldPath(value);
+    if (direct !== null) return direct;
     const loaded = loadedCandidate(from, value, (candidate) => baseInventory.has(candidate));
     return loaded !== undefined && froms.has(loaded) ? loaded : null;
   };
@@ -400,10 +405,8 @@ function staleFindings(
   // literal of the same text names a directory, never a moved file.
   const literalTarget = (from: string, value: string): string | null => {
     if (value === "." || value === "..") return null;
-    if (froms.has(value)) return value;
-    if (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) {
-      return value.slice(CURRENT_DIRECTORY.length);
-    }
+    const direct = directOldPath(value);
+    if (direct !== null) return direct;
     if (!isRelativeSpecifier(value)) return null;
     const loaded = moduleCandidates(from, value).find(stands);
     return loaded !== undefined && froms.has(loaded) ? loaded : null;
@@ -421,7 +424,6 @@ function staleFindings(
     const spans = specifierSpans(path, text);
     const spanKeys = new Set(spans.map((span) => `${span.start}:${span.end}`));
     for (const span of spans) {
-      if (!isRelativeSpecifier(span.value)) continue;
       const target = specifierTarget(path, span.value);
       if (target !== null) add(target, span.value);
     }
@@ -682,9 +684,8 @@ function compareTrees(
         const mapped = mappedText(baseText, targetsAll);
         if (mapped === headText) count("reference");
         else if (path.endsWith(".json")) {
-          if (jsonEqual(mapped, headText)) count("reference");
-          else {
-            count("reference");
+          count("reference");
+          if (!jsonEqual(mapped, headText)) {
             finding("reference", path, `${path} differs beyond the mapped paths`);
           }
         } else if (registryEqual(path, mapped, headText)) count("registry");

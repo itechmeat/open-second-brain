@@ -126,7 +126,7 @@ An importer that does not move to the door has exactly one disposition, stated i
 
 Each row of the acceptance table of a part has a command, a success condition and a known violation that must fail. A violation is made outside the checkout, in the place its command needs:
 
-```sh
+```bash
 mkdir "$T/copy"
 git ls-files -co --exclude-standard -z |
   while IFS= read -r -d '' f; do
