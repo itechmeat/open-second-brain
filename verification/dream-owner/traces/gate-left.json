@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "schedule": "gate-left",
+  "row": "gate",
+  "initial": "fresh",
+  "maxSteps": 10,
+  "steps": ["gate"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "fresh",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "fresh",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "bad": false,
+          "claimPassSeen": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
+          "r2BeforeRel": false,
+          "relL1": false,
+          "seen0": 0,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": false,
+          "wr2": false
+        }
+      }
+    },
+    {
+      "action": "gate",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "gate",
+        "choice": "fresh",
+        "idx": 1,
+        "reader": 0,
+        "record": "refuse",
+        "st": {
+          "bad": false,
+          "claimPassSeen": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
+          "r2BeforeRel": false,
+          "relL1": false,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": false,
+          "wr2": false
+        }
+      }
+    }
+  ]
+}

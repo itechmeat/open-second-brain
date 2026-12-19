@@ -1,0 +1,346 @@
+{
+  "version": 1,
+  "schedule": "mergeOnce-other-between",
+  "row": "mergeOnce",
+  "initial": "fresh",
+  "maxSteps": 4,
+  "steps": ["deliver", "deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "fresh",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "fresh",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "cA1": 0,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 0,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": false,
+              "dropped": {
+                "auth": "none",
+                "kind": "rule",
+                "rec": "D",
+                "stamp": 1,
+                "value": "confirmed"
+              },
+              "firstCopiedA": false,
+              "lateOnDropped": 0,
+              "mergeReported": false,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            },
+            "2": {
+              "cA1": 0,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 0,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": false,
+              "dropped": {
+                "auth": "none",
+                "kind": "rule",
+                "rec": "D",
+                "stamp": 1,
+                "value": "confirmed"
+              },
+              "firstCopiedA": false,
+              "lateOnDropped": 0,
+              "mergeReported": false,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            }
+          },
+          "seen": {
+            "1": ["D", "E1", "E2", "K"],
+            "2": ["D", "E1", "E2", "K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "mergeA-shared"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 1,
+        "reader": 1,
+        "record": "mergeA-shared",
+        "st": {
+          "facts": {
+            "1": {
+              "cA1": 1,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 0,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": false,
+              "dropped": {
+                "auth": "none",
+                "kind": "rule",
+                "rec": "D",
+                "stamp": 1,
+                "value": "confirmed"
+              },
+              "firstCopiedA": true,
+              "lateOnDropped": 0,
+              "mergeReported": false,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            },
+            "2": {
+              "cA1": 0,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 0,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": false,
+              "dropped": {
+                "auth": "none",
+                "kind": "rule",
+                "rec": "D",
+                "stamp": 1,
+                "value": "confirmed"
+              },
+              "firstCopiedA": false,
+              "lateOnDropped": 0,
+              "mergeReported": false,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            }
+          },
+          "seen": {
+            "1": ["CA1", "D", "E1", "E2", "K"],
+            "2": ["D", "E1", "E2", "K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "mergeB"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 2,
+        "reader": 1,
+        "record": "mergeB",
+        "st": {
+          "facts": {
+            "1": {
+              "cA1": 1,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 1,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": true,
+              "dropped": {
+                "auth": "agent",
+                "kind": "merge",
+                "rec": "RB",
+                "stamp": 5,
+                "value": "retired"
+              },
+              "firstCopiedA": true,
+              "lateOnDropped": 0,
+              "mergeReported": true,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            },
+            "2": {
+              "cA1": 0,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 0,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": false,
+              "dropped": {
+                "auth": "none",
+                "kind": "rule",
+                "rec": "D",
+                "stamp": 1,
+                "value": "confirmed"
+              },
+              "firstCopiedA": false,
+              "lateOnDropped": 0,
+              "mergeReported": false,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            }
+          },
+          "seen": {
+            "1": ["CA1", "CB2", "D", "E1", "E2", "K", "RB"],
+            "2": ["D", "E1", "E2", "K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "retryA"
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 3,
+        "reader": 1,
+        "record": "retryA",
+        "st": {
+          "facts": {
+            "1": {
+              "cA1": 1,
+              "cA2": 1,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 1,
+              "cBE": 0,
+              "compA1": true,
+              "compA2": true,
+              "compAE": false,
+              "completedA": true,
+              "completedB": true,
+              "dropped": {
+                "auth": "agent",
+                "kind": "merge",
+                "rec": "RA",
+                "stamp": 7,
+                "value": "retired"
+              },
+              "firstCopiedA": true,
+              "lateOnDropped": 0,
+              "mergeReported": true,
+              "retriedInterrupted": true,
+              "sawOH": false,
+              "sawRetry": true,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            },
+            "2": {
+              "cA1": 0,
+              "cA2": 0,
+              "cAE": 0,
+              "cB1": 0,
+              "cB2": 0,
+              "cBE": 0,
+              "compA1": false,
+              "compA2": false,
+              "compAE": false,
+              "completedA": false,
+              "completedB": false,
+              "dropped": {
+                "auth": "none",
+                "kind": "rule",
+                "rec": "D",
+                "stamp": 1,
+                "value": "confirmed"
+              },
+              "firstCopiedA": false,
+              "lateOnDropped": 0,
+              "mergeReported": false,
+              "retriedInterrupted": false,
+              "sawOH": false,
+              "sawRetry": false,
+              "seenE1": true,
+              "seenE2": true,
+              "seenEL": false
+            }
+          },
+          "seen": {
+            "1": ["CA1", "CA2R", "CB2", "D", "E1", "E2", "K", "RA", "RB", "RETRY-A"],
+            "2": ["D", "E1", "E2", "K"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "schedule": "quiescence-lock",
+  "row": "quiescence",
+  "initial": "dirty",
+  "maxSteps": 10,
+  "steps": ["deliver", "deliver", "setLock", "look", "crash", "look"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "dirty",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "dirty",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "dirty",
+        "idx": 1,
+        "reader": 0,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 1,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "dirty",
+        "idx": 2,
+        "reader": 0,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "setLock",
+      "picks": {
+        "a": 1,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "setLock",
+        "choice": "dirty",
+        "idx": 3,
+        "reader": 0,
+        "record": "lock",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": true,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "look",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "look",
+        "choice": "dirty",
+        "idx": 4,
+        "reader": 0,
+        "record": "look",
+        "st": {
+          "d0": false,
+          "d1": true,
+          "d2": true,
+          "lockLive": true,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "crash",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "crash",
+        "choice": "dirty",
+        "idx": 5,
+        "reader": 0,
+        "record": "crash",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "look",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "look",
+        "choice": "dirty",
+        "idx": 6,
+        "reader": 0,
+        "record": "L2",
+        "st": {
+          "d0": false,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    }
+  ]
+}

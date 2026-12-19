@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "schedule": "convergence-right",
+  "row": "convergence",
+  "initial": "b-first",
+  "maxSteps": 10,
+  "steps": ["write", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "b-first",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "b-first",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "w0": 1,
+          "w1": 0
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "write",
+        "choice": "b-first",
+        "idx": 1,
+        "reader": 1,
+        "record": "C1",
+        "st": {
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "w0": 1,
+          "w1": 1
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "b-first",
+        "idx": 2,
+        "reader": 2,
+        "record": "C1",
+        "st": {
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 1,
+          "w0": 1,
+          "w1": 1
+        }
+      }
+    }
+  ]
+}
