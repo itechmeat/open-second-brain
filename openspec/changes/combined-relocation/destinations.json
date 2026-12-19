@@ -343,7 +343,7 @@
     },
     {
       "file": "docs/module-store-remainder.md",
-      "reason": "the inventory of the storage unit gains a row for each of the two files that enter it, `src/core/store-migration/removal-marker.ts` and `src/core/store-migration/legacy-kept.ts`; under the fallback rules of Decision 8 both are held, no file enters and the inventory is unchanged"
+      "reason": "its test checks every owner against the live catalogue and every predicate `unit-declared:<row>` against the owner, so the ten rows that name the owner `core/machine` (five of them with the predicate `unit-declared:core/machine`) are renamed to `core/runtime` in owner and predicate, by the catalogue decision of Decision 11; the inventory of the storage unit also gains a row for each of the two files that enter it, `src/core/store-migration/removal-marker.ts` and `src/core/store-migration/legacy-kept.ts`; under the fallback rules of Decision 8 both are held, no row is added and only the rename applies"
     },
     {
       "file": "scripts/catalogue/measure.py",
