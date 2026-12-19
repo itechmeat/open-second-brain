@@ -6,7 +6,6 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * configuration names, not the default one.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
-import { loadedBoardPageStep } from "../helpers/board-page-step.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

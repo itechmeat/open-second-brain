@@ -41,10 +41,7 @@ import {
 } from "../../../src/core/pulse/outdated-marks.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
-import {
-  processServerFacts,
-  type OutdatedServerFacts,
-} from "../../../src/core/pulse/outdated-facts.ts";
+import { processServerFacts } from "../../../src/core/pulse/outdated-facts.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

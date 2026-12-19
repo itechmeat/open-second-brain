@@ -121,7 +121,6 @@ import {
   parseBoardLevel,
   showBoardAnswer,
   type BoardReadContext,
-  type BoardShown,
   type BoardShowRequest,
 } from "./show-answer.ts";
 import { BOARD_SLICES, type BoardSlice } from "./slices.ts";
