@@ -11,6 +11,7 @@ import ts from "typescript";
 import { requireSites, untilFor } from "./direct-stage.ts";
 import {
   flatRootClaimant,
+  groupPattern,
   isFlatRootFile,
   parseCatalogue,
   type Catalogue,
@@ -487,23 +488,14 @@ function claimedEntries(row: Record<string, unknown>): string[] {
   return [...new Set([...name, ...unitsAndGroups(row)])];
 }
 
-/** Whether a catalogue group pattern matches a path relative to `src/`. */
-function groupMatches(pattern: string, relative: string): boolean {
-  const source = pattern
-    .split("*")
-    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("[^/]*");
-  return new RegExp(`^${source}$`).test(relative);
-}
-
 /**
  * Whether the head catalogue follows from the base one under a
  * relocation: every base row keeps its fixed fields, or is renamed after
  * one of its units; an added row takes at least one unit or group a base
  * row held and nothing else, a module split off another one, and keeps
  * the fixed fields of every row it takes from; a group moved to an added
- * row claims the matching flat-root files that the retained row no
- * longer claims; and the mark of a hypothesis settles only on a row that
+ * row claims the matching flat-root files that the retained row owned
+ * through it in the base and no longer claims; and the mark of a hypothesis settles only on a row that
  * lost a unit or a group to an added row. The units, groups, `allow` and
  * `intended` of a row move freely.
  */
@@ -536,8 +528,10 @@ export function compareCatalogue(
     headRows.push(row as Record<string, unknown>);
   }
   if (new Set(headRows.map((row) => row["name"])).size !== headRows.length) return false;
+  const parsedBase = parseCatalogue(baseText);
   const parsedHead = parseCatalogue(headText);
-  if (!("catalogue" in parsedHead)) return false;
+  if (!("catalogue" in parsedBase) || !("catalogue" in parsedHead)) return false;
+  const baseClaimant = flatRootClaimant(parsedBase.catalogue);
   const headClaimant = flatRootClaimant(parsedHead.catalogue);
   const names = catalogueRowNames(baseModules, headModules);
   const records = (rows: ReadonlyArray<unknown>): Array<Record<string, unknown>> =>
@@ -592,9 +586,10 @@ export function compareCatalogue(
     if (claimedName) transfers.add(name);
   }
   // A group moved from a retained row to an added row is transferred only
-  // when the retained row no longer claims the flat-root files that match
-  // it and the added row does: a broader group of the retained row may
-  // still claim them ahead of the added row.
+  // when the added row claims the flat-root files the retained row owned
+  // through it in the base: a broader group of the retained row may still
+  // claim them ahead of the added row. A matching file an earlier row
+  // owned in the base never belonged to the retained row and stays apart.
   for (const [baseName, headName] of names) {
     const baseRow = records(baseModules).find((row) => row["name"] === baseName);
     const headRow = headByName.get(headName);
@@ -608,9 +603,11 @@ export function compareCatalogue(
       const destination = added.find(([, row]) => claimedEntries(row).includes(group));
       if (destination === undefined) continue;
       const destinationName = destination[0];
+      const pattern = groupPattern(group);
       for (const file of flatRootFiles) {
         if (!file.startsWith(SOURCE_PREFIX) || !isFlatRootFile(file)) continue;
-        if (!groupMatches(group, file.slice(SOURCE_PREFIX.length))) continue;
+        if (!pattern.test(file.slice(SOURCE_PREFIX.length))) continue;
+        if (baseClaimant(file)?.name !== baseName) continue;
         if (headClaimant(file)?.name !== destinationName) return false;
       }
     }

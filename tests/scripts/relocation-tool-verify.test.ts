@@ -333,6 +333,32 @@ describe("catalogue equivalence", () => {
     expect(transferred.exitCode).toBe(0);
   });
 
+  test("a transferred group leaves the flat-root files an earlier row owned in the base", () => {
+    const base = catalogue([
+      row("core/briefs", { groups: ["core/brief*.ts"] }),
+      row("core/aa", { groups: ["core/*.ts"], hypothesis: true }),
+    ]);
+    const root = repo({
+      ...baseTree(),
+      "src/core/brief.ts": BODY,
+      "src/core/other.ts": BODY,
+      "docs/module-catalogue.json": base,
+    });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/briefs", { groups: ["core/brief*.ts"] }),
+        row("core/aa"),
+        row("core/rest", { units: [], groups: ["core/*.ts"] }),
+      ]),
+    );
+    const split = verify(root);
+    expect(split.report.refusals).toEqual([]);
+    expect(split.exitCode).toBe(0);
+  });
+
   test("an added row that changes the layer or the tier of its origin is a finding", () => {
     const base = catalogue([row("core/aa", { units: ["core/aa", "core/brief"] })]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
