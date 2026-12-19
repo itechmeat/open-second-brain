@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "generated_at": "2026-06-15T12:00:00Z",
+  "vault_basename": "portability-fixture",
+  "preferences": [
+    {
+      "id": "pref-deterministic",
+      "topic": "alpha",
+      "scope": "writing",
+      "status": "confirmed",
+      "principle": "Keep portability fixtures deterministic.",
+      "applied_count": 2,
+      "violated_count": 0,
+      "confidence": "high",
+      "confidence_value": 0.9,
+      "pinned": false,
+      "last_evidence_at": null,
+      "created_at": "2026-05-01T09:00:00Z",
+      "confirmed_at": "2026-05-02T09:00:00Z",
+      "unconfirmed_until": "2026-05-08T09:00:00Z",
+      "revision": 0,
+      "aliases": null,
+      "tags": ["brain/preference"],
+      "evidenced_by": [],
+      "body": "## Principle\n\nKeep portability fixtures deterministic."
+    },
+    {
+      "id": "pref-trial",
+      "topic": "beta",
+      "scope": "writing",
+      "status": "unconfirmed",
+      "principle": "Prefer literal fixture text.",
+      "applied_count": 0,
+      "violated_count": 0,
+      "confidence": "low",
+      "confidence_value": null,
+      "pinned": false,
+      "last_evidence_at": null,
+      "created_at": "2026-05-03T09:00:00Z",
+      "confirmed_at": null,
+      "unconfirmed_until": "2026-05-10T09:00:00Z",
+      "revision": 0,
+      "aliases": null,
+      "tags": ["brain/preference"],
+      "evidenced_by": [],
+      "body": "## Principle\n\nPrefer literal fixture text."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"total\": 1,\n  \"rules\": [\n    {\n      \"preference\": \"pref-small-functions\",\n      \"principle\": \"Prefer small functions.\",\n      \"scope\": \"coding\"\n    }\n  ]\n}\n",
+  "stderr": "",
+  "returncode": 0
+}

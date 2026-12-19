@@ -1,0 +1,51 @@
+{
+  "adapter": "systemone",
+  "requests": [
+    {
+      "path": "/v1/systemone",
+      "headers": {
+        "content-type": "application/json",
+        "content-length": "331",
+        "authorization": "Bearer <credential>"
+      },
+      "body": "{\"model\":\"fake-model-1\",\"state\":{\"query\":\"q\",\"passages\":{\"P0\":\"alpha\",\"P1\":\"beta\"}},\"questions\":{\"yes\":{\"type\":\"noul\",\"instructions\":\"Does `passages.P0` help?\"},\"pick\":{\"type\":\"choice\",\"instructions\":\"Pick one\",\"criteria\":{\"a\":\"first\",\"b\":null}},\"level\":{\"type\":\"score\",\"instructions\":\"How much?\",\"criteria\":[\"low\",\"mid\",\"high\"]}}}"
+    }
+  ],
+  "reply": {
+    "model": "fake-model-1.0",
+    "answers": {
+      "yes": {
+        "type": "noul",
+        "value": 0.9,
+        "valid": true
+      },
+      "pick": {
+        "type": "choice",
+        "value": "a",
+        "probabilities": {
+          "a": 0.8,
+          "b": 0.2
+        },
+        "confidence": 0.6,
+        "valid": true
+      },
+      "level": {
+        "type": "score",
+        "value": 1.1,
+        "probabilities": {
+          "0": 0.1,
+          "1": 0.7,
+          "2": 0.2
+        },
+        "confidence": 0.55,
+        "valid": true
+      }
+    },
+    "usage": {
+      "inputTokens": 40,
+      "outputTokens": 3
+    },
+    "calibrated": true,
+    "stateHash": "87232e27cdeec409d5162bfb67ddc7e8f8d4412486101e64e554912199f1643b"
+  }
+}

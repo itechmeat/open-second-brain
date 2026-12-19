@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": false,\n  \"message\": \"session missing-session has no imported turns; import it first with 'o2b brain import-session --recall'\"\n}\n",
+  "stderr": "",
+  "returncode": 1
+}

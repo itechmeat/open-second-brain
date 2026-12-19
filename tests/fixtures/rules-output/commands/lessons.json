@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"command\": \"brain lessons candidates\",\n  \"promotable\": [],\n  \"blocked\": [\n    {\n      \"prefId\": \"pref-alpha-scripts\",\n      \"reason\": \"scope_not_enabled\"\n    },\n    {\n      \"prefId\": \"pref-concise-notes\",\n      \"reason\": \"scope_not_enabled\"\n    },\n    {\n      \"prefId\": \"pref-local-formatter\",\n      \"reason\": \"scope_not_enabled\"\n    },\n    {\n      \"prefId\": \"pref-private-checklist\",\n      \"reason\": \"scope_not_enabled\"\n    },\n    {\n      \"prefId\": \"pref-small-functions\",\n      \"reason\": \"scope_not_enabled\"\n    },\n    {\n      \"prefId\": \"pref-test-first\",\n      \"reason\": \"scope_not_enabled\"\n    }\n  ],\n  \"scopes\": {\n    \"count\": 0,\n    \"origin\": \"absent\"\n  }\n}\n",
+  "stderr": "",
+  "returncode": 0
+}

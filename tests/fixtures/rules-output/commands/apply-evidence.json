@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"logged_at\": \"2026-11-15T12:00:00Z\",\n  \"log_path\": \"<root>/store/shared/log/test-device/2026-11.jsonl\"\n}\n",
+  "stderr": "",
+  "returncode": 0
+}

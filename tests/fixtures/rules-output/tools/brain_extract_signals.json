@@ -1,0 +1,7 @@
+{
+  "isError": true,
+  "text": "brain_extract_signals: session missing-session has no imported turns; import it first with 'o2b brain import-session --recall'",
+  "structured": {
+    "code": "invalid_params"
+  }
+}

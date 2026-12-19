@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"id\": \"ret-small-functions\",\n  \"reason\": \"user-rejected\"\n}\n",
+  "stderr": "",
+  "returncode": 0
+}

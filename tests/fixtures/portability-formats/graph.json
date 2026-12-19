@@ -1,0 +1,26 @@
+{
+  "version": "1",
+  "nodes": [
+    {
+      "id": "Alpha",
+      "path": "Notes/Alpha.md",
+      "title": "Alpha",
+      "links": ["Beta", "Gamma"],
+      "relations": {}
+    },
+    {
+      "id": "Beta",
+      "path": "Notes/Beta.md",
+      "title": "Beta",
+      "links": ["Alpha"],
+      "relations": {}
+    },
+    {
+      "id": "Gamma",
+      "path": "Deep/Gamma.md",
+      "title": "Gamma",
+      "links": [],
+      "relations": {}
+    }
+  ]
+}

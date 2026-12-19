@@ -182,7 +182,7 @@ describe("rulings 10 and 11: what one show reads", () => {
     const id = (shown.answer as { items: Array<{ identity: string }> }).items[0]!.identity;
     expect({
       show: count(() => ok(e.vault, { action: "show" }, humanContext())),
-      open: count(() => ok(e.vault, { action: "open" }, humanContext())),
+      open: count(() => ok(e.vault, { action: "open", surface: "text" }, humanContext())),
       portfolio: count(() =>
         ok(e.vault, { action: "show", board: "no-project", view: "portfolio" }, humanContext()),
       ),

@@ -1,0 +1,5 @@
+{
+  "input": "Open Second Brain keeps a portable log.\nSecond line of the fixture.\n\n\n\n\nThird line with symbols: [] {} () and     spaces.\n",
+  "compressed": "Open Second Brain keeps a portable log.\nSecond line of the fixture.n5Third line with symbols: [] {} () ands5spaces.\n",
+  "expanded": "Open Second Brain keeps a portable log.\nSecond line of the fixture.\n\n\n\n\nThird line with symbols: [] {} () and     spaces.\n"
+}

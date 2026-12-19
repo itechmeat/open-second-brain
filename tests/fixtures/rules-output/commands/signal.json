@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"id\": \"sig-2026-11-01-captured\",\n  \"path\": \"<root>/vault/Brain/retired/sig-2026-11-01-captured.md\",\n  \"status\": \"retired\",\n  \"reason\": \"Superseded by captured signal\"\n}\n",
+  "stderr": "",
+  "returncode": 0
+}
