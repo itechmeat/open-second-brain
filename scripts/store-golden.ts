@@ -23,8 +23,7 @@
  */
 
 import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
-import { withDestructiveSnapshot } from "../src/core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../src/core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../src/core/brain/snapshot-gate.ts";
 import { forgetDreamOwnerCheck } from "../src/core/brain/dream-trigger/forget.ts";
 import { setSystemTime } from "bun:test";
 import { createHash } from "node:crypto";
@@ -326,11 +325,7 @@ async function scenario(
       agent: GOLDEN_AGENT,
       now,
     },
-    (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
+    defaultConfigSnapshotGate(),
   );
 
   // Step 2: one record for every stream step 1 left without a shard.

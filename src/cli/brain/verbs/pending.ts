@@ -13,8 +13,7 @@
  * surfaced as exit 2 (not a silent no-op).
  */
 
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import {
   applyPendingLane,
   listPendingLane,
@@ -129,16 +128,7 @@ function pendingApply(argv: string[]): number {
   const { vault } = brainVerbContext(flags);
   const dryRun = flags["dry-run"] === true;
   try {
-    const res = applyPendingLane(
-      vault,
-      positional[0]!,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      { dryRun },
-    );
+    const res = applyPendingLane(vault, positional[0]!, defaultConfigSnapshotGate(), { dryRun });
     // `status` is the one field that distinguishes the preview from the
     // move, so a caller reading JSON cannot mistake one for the other.
     if (flags["json"]) {
@@ -174,17 +164,10 @@ function pendingReject(argv: string[]): number {
   const { vault } = brainVerbContext(flags);
   const dryRun = flags["dry-run"] === true;
   try {
-    const res = rejectPendingLane(
-      vault,
-      positional[0]!,
-      reason,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      { dryRun, now: new Date() },
-    );
+    const res = rejectPendingLane(vault, positional[0]!, reason, defaultConfigSnapshotGate(), {
+      dryRun,
+      now: new Date(),
+    });
     if (flags["json"]) {
       okJson({
         id: res.id,

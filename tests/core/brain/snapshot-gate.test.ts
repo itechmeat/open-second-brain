@@ -513,16 +513,35 @@ describe("oneRecoveryPointGate", () => {
     expect(outer.snapshot.runId).toMatch(/^entity-prune-/);
   });
 
-  test("the hold ends with the operation: the next call takes its own point", () => {
+  test("calls made one after another run behind the first call's point", () => {
+    // A sweep calls the gated removal once per page from a plain loop: at
+    // the default retention of 10 an archive per page would evict every
+    // point taken before the sweep.
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const earlier = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.dream, { configPath });
+    const runs = Array.from({ length: 12 }, () =>
+      gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, (point) => point.runId),
+    );
+    expect(new Set(runs.map((run) => run.result)).size).toBe(1);
+    expect(runs[0]?.snapshot.runId).toMatch(/^note-delete-/);
+    expect(
+      listSnapshots(vault)
+        .snapshots.map((s) => s.run_id)
+        .toSorted(),
+    ).toEqual([earlier.runId, runs[0]!.snapshot.runId].toSorted());
+  });
+
+  test("a point that is no longer on disk is not reused: the next call takes its own", () => {
     const gate = oneRecoveryPointGate(() => ({ configPath }));
     const first = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, () => undefined);
+    rmSync(first.snapshot.path);
     const second = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
     expect(second.snapshot.runId).not.toBe(first.snapshot.runId);
     expect(second.snapshot.runId).toMatch(/^note-delete-/);
-    expect(listSnapshots(vault).snapshots).toHaveLength(2);
+    expect(existsSync(second.snapshot.path)).toBe(true);
   });
 
-  test("an operation that throws releases the hold and keeps its point", () => {
+  test("an operation that throws keeps its point, and later calls run behind it", () => {
     const gate = oneRecoveryPointGate(() => ({ configPath }));
     const taken: string[] = [];
     expect(() =>
@@ -534,12 +553,8 @@ describe("oneRecoveryPointGate", () => {
     expect(taken).toHaveLength(1);
     expect(existsSync(snapshotPath(vault, taken[0]!))).toBe(true);
     const after = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
-    expect(after.snapshot.runId).not.toBe(taken[0]);
-    expect(
-      listSnapshots(vault)
-        .snapshots.map((s) => s.run_id)
-        .toSorted(),
-    ).toEqual([taken[0]!, after.snapshot.runId].toSorted());
+    expect(after.snapshot.runId).toBe(taken[0]!);
+    expect(listSnapshots(vault).snapshots.map((s) => s.run_id)).toEqual([taken[0]!]);
   });
 
   test("a call for another vault inside the operation takes its own point", () => {
@@ -549,10 +564,15 @@ describe("oneRecoveryPointGate", () => {
     try {
       atomicWriteFileSync(otherConfig, `vault: ${other}\n`);
       bootstrapBrain(other, { configPath: otherConfig });
-      const outerRun = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, () =>
-        gate(other, BRAIN_SNAPSHOT_REASON.noteDelete, (point) => point.runId),
-      );
-      const innerRunId: string = outerRun.result.result;
+      const outerRun = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, (point) => {
+        const otherRunId = gate(other, BRAIN_SNAPSHOT_REASON.noteDelete, (p) => p.runId).result;
+        // A call for the first vault after the other vault's call still
+        // runs behind the first vault's point.
+        const again = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, (p) => p.runId).result;
+        expect(again).toBe(point.runId);
+        return otherRunId;
+      });
+      const innerRunId: string = outerRun.result;
       expect(innerRunId).toMatch(/^note-delete-/);
       expect(existsSync(snapshotPath(other, innerRunId))).toBe(true);
       expect(listSnapshots(other).snapshots).toHaveLength(1);

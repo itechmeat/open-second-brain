@@ -44,6 +44,7 @@
 
 import { existsSync } from "node:fs";
 
+import { defaultConfigPath } from "../config.ts";
 import { loadSnapshotRetentionSafe, type BrainDerivedStorePolicy } from "./policy.ts";
 import { isFileAlreadyExistsAt } from "../fs-atomic.ts";
 import {
@@ -436,58 +437,71 @@ export function withDestructiveSnapshot<T>(
 }
 
 /**
- * A gate that takes one recovery point per operation, however many gated
- * calls the operation makes from inside its own callback.
+ * A gate that takes one recovery point per vault for as long as it lives,
+ * however many gated calls are made through it.
  *
- * An operation that removes pages one by one reaches for a removal helper
- * that is gated itself (`removeLanePage`). Handed this gate, the helper's
- * call arrives while the operation's own point is held, so it runs behind
- * that point: one archive and one retention pass for the whole decision.
- * Handed the plain gate instead, each inner call takes another archive of
- * the same tree, so a prune of N pages costs N + 1 archives and N + 1
- * retention passes, each pass free to evict an older recovery point, and
- * a write that fails on page k leaves pages 1 to k - 1 removed and the
- * survivors not yet rewritten.
+ * Entry code builds one gate per invocation of a command, tool or hook and
+ * hands it to core, so a gate's life is one decision. An operation that
+ * removes pages one by one reaches for a removal helper that is gated
+ * itself (`removeLanePage`), from inside its own gated callback or from a
+ * plain loop. Handed this gate, every call after the first runs behind the
+ * point the first one took: one archive and one retention pass for the
+ * whole decision. Handed the plain gate instead, each call takes another
+ * archive of the same tree, so a sweep of N pages costs N archives and N
+ * retention passes, each pass free to evict an older recovery point (at
+ * the default retention of 10, an eleventh removal evicts every point the
+ * operator took before), and a write that fails on page k leaves pages 1
+ * to k - 1 removed and the survivors not yet rewritten.
  *
- * The inner call's reason is the one the archive was taken under: the
- * recovery point names the decision, not each step of it. The hold lasts
- * exactly as long as the outer callback runs, and for its vault only, so
- * a call for another vault inside the callback still takes its own point.
- * `options` supplies the configuration path and any other option of every
- * point this gate takes.
+ * The point holds the tree as it was before the decision's first gated
+ * step, so it restores every page that existed then; a page the same
+ * decision created after it is the decision's own output. The inner call's
+ * reason is the one the archive was taken under: the recovery point names
+ * the decision, not each step of it. Each call's recoverability verdict is
+ * classified from its own options. A point that is no longer on disk (a
+ * retention pass of another process, an operator) is not reused: the next
+ * call takes a new one. A call for another vault takes that vault's own
+ * point. `options` supplies the configuration path and any other option of
+ * every point this gate takes.
  */
 export function oneRecoveryPointGate(
   options: (vault: string) => WithDestructiveSnapshotOptions,
 ): DestructiveSnapshotGate {
-  let held: {
-    readonly vault: string;
-    readonly point: DestructiveSnapshotPoint;
-    readonly recoverability: RecoverabilityVerdict;
-  } | null = null;
+  const taken = new Map<string, DestructiveSnapshotPoint>();
   return (vault, reason, op, opts) => {
-    if (held !== null && held.vault === vault) {
-      return { snapshot: held.point, result: op(held.point), recoverability: held.recoverability };
-    }
-    const resolved = { ...options(vault), ...(opts ?? {}) };
+    const resolved = { ...options(vault), ...opts };
     if (typeof resolved.configPath !== "string") {
       throw new TypeError("oneRecoveryPointGate requires opts.configPath from host or entry code");
     }
-    const verdict = recoverabilityOf(vault, resolved);
+    const point = taken.get(vault);
+    if (point !== undefined && existsSync(point.path)) {
+      return {
+        snapshot: point,
+        result: op(point),
+        recoverability: recoverabilityOf(vault, resolved),
+      };
+    }
     return withDestructiveSnapshot(
       vault,
       reason,
       (snapshot) => {
-        const point = { runId: snapshot.runId, path: snapshot.path };
-        held = { vault, point, recoverability: verdict };
-        try {
-          return op(point);
-        } finally {
-          held = null;
-        }
+        const next = { runId: snapshot.runId, path: snapshot.path };
+        taken.set(vault, next);
+        return op(next);
       },
       resolved,
     );
   };
+}
+
+/**
+ * The gate entry code hands core when it runs under the default machine
+ * configuration: {@link oneRecoveryPointGate} with `defaultConfigPath()`.
+ * Build one per invocation; a gate kept across invocations would let a
+ * later decision run behind an earlier decision's point.
+ */
+export function defaultConfigSnapshotGate(): DestructiveSnapshotGate {
+  return oneRecoveryPointGate(() => ({ configPath: defaultConfigPath() }));
 }
 
 /**

@@ -6,8 +6,7 @@
  * vault-native bookkeeping and pure analysis respectively.
  */
 
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import {
   addObligation,
@@ -122,12 +121,7 @@ function toolBrainObligation(
       };
     }
     if (operation === "remove") {
-      const removed = removeObligation(vault, target, (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      );
+      const removed = removeObligation(vault, target, defaultConfigSnapshotGate());
       // The archive name steps past every name already taken in archive/,
       // readable or not, so below local reach it is left out of the answer.
       if (readable !== undefined) return { operation, slug: removed.slug };

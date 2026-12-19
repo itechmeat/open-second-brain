@@ -1,5 +1,4 @@
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain session <op>` (Agent Write Contract Suite, t_bc36a8a2):
@@ -187,11 +186,10 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
         return 0;
       }
       case "sweep": {
-        const res = sweepWriteSessions(vault, new Date().toISOString(), (vault, reason, op, opts) =>
-          withDestructiveSnapshot(vault, reason, op, {
-            ...opts,
-            configPath: configuredStoreRootSource(undefined, vault).configPath,
-          }),
+        const res = sweepWriteSessions(
+          vault,
+          new Date().toISOString(),
+          defaultConfigSnapshotGate(),
         );
         if (asJson) {
           okJson({ removed: res.removed, kept: res.kept });

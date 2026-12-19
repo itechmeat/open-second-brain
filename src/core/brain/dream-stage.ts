@@ -72,8 +72,7 @@ import {
 import { storePagesIn } from "./memory-pages.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { withDestructiveSnapshot } from "./snapshot-gate.ts";
-import { configuredStoreRootSource } from "../store/store-location.ts";
+import { defaultConfigSnapshotGate } from "./snapshot-gate.ts";
 
 export const DREAM_STAGE_SCHEMA_VERSION = "o2b.dream-stage.v1";
 
@@ -658,12 +657,7 @@ export function applyDreamBundle(
         JSON.stringify({ ...manifest, applied_at: isoSecond(opts.now) }, null, 2) + "\n",
       );
     }
-    moveLaneTree(vault, dir, appliedDir, (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
-    );
+    moveLaneTree(vault, dir, appliedDir, defaultConfigSnapshotGate());
 
     try {
       appendMetric(vault, {
@@ -914,12 +908,7 @@ export function discardDreamBundle(vault: string, configPath: string, runId: str
     if (!isValidRunId(runId)) return false;
     const dir = join(stagedRoot(vault), runId);
     if (!lanePageExists(vault, dir)) return false;
-    removeLaneTree(vault, dir, (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
-    );
+    removeLaneTree(vault, dir, defaultConfigSnapshotGate());
     return true;
   });
 }

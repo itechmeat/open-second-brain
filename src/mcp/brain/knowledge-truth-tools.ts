@@ -1,5 +1,4 @@
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The truth tools of the knowledge family (task 3.19):
@@ -396,11 +395,7 @@ export function toolBrainDeadEnds(
       now: new Date(),
       ...(readable !== undefined ? { readable } : {}),
     },
-    (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
+    defaultConfigSnapshotGate(),
   );
   // The overflow trim walks every active dead end, so below local reach the
   // ids it archived are left out: they would name or count withheld pages.

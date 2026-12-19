@@ -14,8 +14,7 @@
  * O2B never matches a natural-language entity-type word list.
  */
 
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { intakeExtraction, IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";
@@ -47,11 +46,7 @@ async function toolBrainIntakeEntities(
     const result = intakeExtraction(
       vaultForNoteAction(ctx, TOOL),
       parsed.intake,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
+      defaultConfigSnapshotGate(),
       {
         platformDirsEnv: processDirsEnv(),
         agent,

@@ -1,5 +1,4 @@
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Procedural memory: skill proposals, procedural reconcile, recurrence diagnostics, and the procedural graph.
@@ -85,20 +84,11 @@ async function toolBrainSkillProposals(
     // materializes a SKILL.md into whichever skills root it names, and the
     // core cannot know which chain the server was started with.
     const skillsRoot = resolveSkillsDir(ctx.configPath ?? undefined);
-    const reviewed = acceptSkillProposal(
-      laneVault(ctx),
-      slug,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      {
-        ...(note ? { note } : {}),
-        ...(contract ? { contract } : {}),
-        ...(skillsRoot !== null ? { skillsRoot } : {}),
-      },
-    );
+    const reviewed = acceptSkillProposal(laneVault(ctx), slug, defaultConfigSnapshotGate(), {
+      ...(note ? { note } : {}),
+      ...(contract ? { contract } : {}),
+      ...(skillsRoot !== null ? { skillsRoot } : {}),
+    });
     return { ...reviewed };
   }
   if (operation === "page_candidates") {
@@ -158,16 +148,9 @@ async function toolBrainSkillProposals(
   if (operation === "reject") {
     const slug = requiredStringArg("brain_skill_proposals", args, "slug");
     const note = requiredStringArg("brain_skill_proposals", args, "note");
-    const reviewed = rejectSkillProposal(
-      laneVault(ctx),
-      slug,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      { note },
-    );
+    const reviewed = rejectSkillProposal(laneVault(ctx), slug, defaultConfigSnapshotGate(), {
+      note,
+    });
     return { ...reviewed };
   }
   if (operation === "recover") {
@@ -181,12 +164,7 @@ async function toolBrainSkillProposals(
       args["discard_unreadable"] === true
         ? discardUnreadableSkillAcceptJournals(laneVault(ctx))
         : [];
-    const recovered = recoverSkillProposalAccepts(laneVault(ctx), (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
-    );
+    const recovered = recoverSkillProposalAccepts(laneVault(ctx), defaultConfigSnapshotGate());
     return { discarded, recovered, total: recovered.length };
   }
   if (operation === "usage") {

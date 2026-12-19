@@ -8,8 +8,7 @@
  * errors.
  */
 
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { DEAD_END_MAX_ACTIVE, listDeadEnds, recordDeadEnd } from "../../../core/brain/dead-ends.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
@@ -59,11 +58,7 @@ export async function cmdBrainDeadEnd(argv: string[]): Promise<number> {
           now: new Date(),
           maxActive,
         },
-        (vault, reason, op, opts) =>
-          withDestructiveSnapshot(vault, reason, op, {
-            ...opts,
-            configPath: configuredStoreRootSource(undefined, vault).configPath,
-          }),
+        defaultConfigSnapshotGate(),
       );
       if (asJson) {
         okJson({

@@ -1,5 +1,4 @@
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain panel <op>` (Agent Write Contract Suite, t_0cc6fdff):
@@ -187,12 +186,7 @@ function personaVerb(
     return 2;
   }
   if (op === "persona-remove") {
-    const removed = removePersona(vault, slug, (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
-    );
+    const removed = removePersona(vault, slug, defaultConfigSnapshotGate());
     if (asJson) okJson({ slug, removed });
     else ok(removed ? `removed persona ${slug}` : `no persona ${slug}`);
     return 0;

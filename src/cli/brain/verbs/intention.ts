@@ -4,8 +4,7 @@
  * lifecycle.
  */
 
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import {
   listIntentions,
@@ -102,12 +101,7 @@ export async function cmdBrainIntention(argv: string[]): Promise<number> {
       return 0;
     }
     // move
-    const moved = moveIntentionToHistory(vault, { scope }, (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, {
-        ...opts,
-        configPath: configuredStoreRootSource(undefined, vault).configPath,
-      }),
-    );
+    const moved = moveIntentionToHistory(vault, { scope }, defaultConfigSnapshotGate());
     if (json) okJson({ ok: true, scope: moved.scope, archive_path: moved.archivePath });
     else ok(`intention ${moved.scope} moved to history: ${moved.archivePath}`);
     return 0;

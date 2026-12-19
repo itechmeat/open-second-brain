@@ -17,7 +17,10 @@ import { processDirsEnv } from "../../../core/platform-dirs.ts";
 import { deleteBySource } from "../../../core/brain/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse } from "../helpers.ts";
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import {
+  defaultConfigSnapshotGate,
+  withDestructiveSnapshot,
+} from "../../../core/brain/snapshot-gate.ts";
 import { storeUnreachable } from "../../../core/brain/governance/store-unreachable.ts";
 
 export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
@@ -85,14 +88,8 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
       ? deleteBySource(
           vault,
           sourceFile,
-          {
-            snapshotGate: (vault, reason, op, opts) =>
-              withDestructiveSnapshot(vault, reason, op, {
-                ...opts,
-                configPath: defaultConfigPath(),
-              }),
-            storeUnreachable,
-          },
+          // One recovery point for the cleanup and every removal inside it.
+          { snapshotGate: defaultConfigSnapshotGate(), storeUnreachable },
           { confirm: true, includeOriginals, now, platformDirsEnv: processDirsEnv() },
         )
       : preview;

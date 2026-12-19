@@ -1,5 +1,4 @@
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
@@ -355,21 +354,12 @@ async function toolBrainHygiene(
             }),
           ),
         });
-    const result = await executeRecompile(
-      ctx.vault,
-      runnable,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      {
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        dryRun,
-        agent: resolveAgentName(ctx.configPath ?? undefined),
-        now,
-      },
-    );
+    const result = await executeRecompile(ctx.vault, runnable, defaultConfigSnapshotGate(), {
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      dryRun,
+      agent: resolveAgentName(ctx.configPath ?? undefined),
+      now,
+    });
     return {
       mode,
       dry_run: result.dry_run,

@@ -43,8 +43,7 @@ import { appendClaimEvent, type ResolveClaimDeviceId } from "../truth/store.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import type { WriteSubject } from "../write-disposition.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
-import { withDestructiveSnapshot } from "../snapshot-gate.ts";
-import { configuredStoreRootSource } from "../../store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../snapshot-gate.ts";
 import type { HygienePlan } from "./plan.ts";
 import type { HygieneFinding } from "./types.ts";
 
@@ -152,20 +151,11 @@ async function executeFinding(
       const scoped = Object.freeze({
         entries: Object.freeze(plan.entries.filter((entry) => entry.page === page)),
       });
-      const result = await executeRecompile(
-        vault,
-        scoped,
-        (vault, reason, op, opts) =>
-          withDestructiveSnapshot(vault, reason, op, {
-            ...opts,
-            configPath: configuredStoreRootSource(undefined, vault).configPath,
-          }),
-        {
-          configPath: opts.configPath,
-          agent: opts.agent,
-          now: opts.now,
-        },
-      );
+      const result = await executeRecompile(vault, scoped, defaultConfigSnapshotGate(), {
+        configPath: opts.configPath,
+        agent: opts.agent,
+        now: opts.now,
+      });
       if (result.errors.length > 0) throw new Error(result.errors[0]!.message);
       return Object.freeze({
         finding_id: finding.id,
@@ -177,12 +167,7 @@ async function executeFinding(
     case "forget": {
       const page = finding.targets[0];
       if (page === undefined) throw new Error("archive finding carries no target page");
-      const target = archivePage(vault, page, opts.now, (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      );
+      const target = archivePage(vault, page, opts.now, defaultConfigSnapshotGate());
       return Object.freeze({
         finding_id: finding.id,
         action: finding.proposed_action,

@@ -33,8 +33,7 @@ import {
   gapScopedRecallRetriever,
 } from "../src/core/brain/gaps/gap-recall.ts";
 import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/brain/gaps/gap-loop.ts";
-import { withDestructiveSnapshot } from "../src/core/brain/snapshot-gate.ts";
-import { configuredStoreRootSource } from "../src/core/store/store-location.ts";
+import { defaultConfigSnapshotGate } from "../src/core/brain/snapshot-gate.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
@@ -127,18 +126,10 @@ async function main(): Promise<void> {
     const now = new Date();
     const threshold = resolveGapLoopThreshold(configPath);
 
-    const promotion = promoteGapsToTasks(
-      vault,
-      (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, {
-          ...opts,
-          configPath: configuredStoreRootSource(undefined, vault).configPath,
-        }),
-      {
-        now,
-        ...(threshold !== undefined ? { threshold } : {}),
-      },
-    );
+    const promotion = promoteGapsToTasks(vault, defaultConfigSnapshotGate(), {
+      now,
+      ...(threshold !== undefined ? { threshold } : {}),
+    });
     const closure = await autoCloseRecalledGaps(
       vault,
       // NOT `defaultRecallRetriever`: that one takes only the query, and a
