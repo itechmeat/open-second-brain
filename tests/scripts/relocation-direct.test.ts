@@ -6,11 +6,12 @@
  * second run.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { formatReport, relocate } from "../../scripts/relocate.ts";
 import type { DirectPlan, RefusalCode } from "../../scripts/relocation/types.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import {
   readTree,
   relocationFixtures,
@@ -783,6 +784,27 @@ describe("direct previews and repeats", () => {
     expect(readTree(root, A)).toBe(BODY);
     expect(existsSync(join(root, "src/core/old"))).toBe(true);
   });
+
+  // A read-only parent refuses the removal only where permissions bind the user.
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a directory the run cannot remove surfaces its error instead of a shorter report",
+    () => {
+      const root = tree({ [A]: BODY });
+      const plan = dplan([[A, "src/fresh/a.ts"]]);
+      expect(runDirect(root, plan, ["--dry-run"]).report.removedDirectories).toEqual([
+        "src/core",
+        "src/core/old",
+      ]);
+      const parent = join(root, "src", "core");
+      chmodSync(parent, 0o555);
+      try {
+        expect(() => runDirect(root, plan)).toThrow(/EACCES/);
+      } finally {
+        chmodSync(parent, 0o755);
+      }
+      expect(existsSync(join(root, "src", "core", "old"))).toBe(true);
+    },
+  );
 
   test("prefix lines name the files that walk a vacated directory", () => {
     const root = tree({

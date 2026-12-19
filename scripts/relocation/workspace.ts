@@ -27,6 +27,9 @@ export type EntryKind = "absent" | "file" | "obstructed";
 
 const MISSING_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR"]);
 
+/** What a removal reports for a directory that still holds an entry. */
+const NOT_EMPTY_CODES: ReadonlySet<string> = new Set(["ENOTEMPTY", "EEXIST"]);
+
 /** One recorded change, replayed in order by a real run. */
 export type Operation =
   | { readonly kind: "write"; readonly path: string; readonly bytes: Uint8Array }
@@ -233,7 +236,8 @@ export class Workspace {
   /**
    * Remove the given directories from disk, in the order given, and
    * return the ones removed: a directory that is not empty or no longer
-   * stands stays, and so do the ones above it.
+   * stands stays, and so do the ones above it. Any other failure is
+   * raised.
    */
   removeDirectories(directories: ReadonlyArray<string>): string[] {
     const removed: string[] = [];
@@ -241,8 +245,11 @@ export class Workspace {
       try {
         rmdirSync(nativePath(this.root, dir));
         removed.push(dir);
-      } catch {
-        // A directory that holds anything, or no longer stands, stays.
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === undefined || !(NOT_EMPTY_CODES.has(code) || MISSING_CODES.has(code))) {
+          throw error;
+        }
       }
     }
     return removed;
