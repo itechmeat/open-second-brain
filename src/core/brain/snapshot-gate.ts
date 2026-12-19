@@ -69,6 +69,7 @@ import {
 } from "./snapshot.ts";
 import type { WriteLane } from "./freeze-marker.ts";
 import { compactRunStamp } from "./time.ts";
+import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import {
   BRAIN_SNAPSHOT_REASON,
@@ -458,11 +459,13 @@ export function withDestructiveSnapshot<T>(
  * decision created after it is the decision's own output. The inner call's
  * reason is the one the archive was taken under: the recovery point names
  * the decision, not each step of it. Each call's recoverability verdict is
- * classified from its own options. A point that is no longer on disk (a
- * retention pass of another process, an operator) is not reused: the next
- * call takes a new one. A call for another vault takes that vault's own
- * point. `options` supplies the configuration path and any other option of
- * every point this gate takes.
+ * classified from its own blast radius; the terms that decide what the
+ * archive holds come from `options` alone, the same for every call. Every
+ * call runs the write guard, reused point or not. A point that is no
+ * longer on disk (a retention pass of another process, an operator) is
+ * not reused: the next call takes a new one. A call for another vault
+ * takes that vault's own point. `options` supplies the configuration path
+ * and any other option of every point this gate takes.
  */
 export function oneRecoveryPointGate(
   options: (vault: string) => WithDestructiveSnapshotOptions,
@@ -473,11 +476,15 @@ export function oneRecoveryPointGate(
     if (typeof resolved.configPath !== "string") {
       throw new TypeError("oneRecoveryPointGate requires opts.configPath from host or entry code");
     }
-    const point = taken.get(vault);
-    if (point !== undefined && existsSync(point.path)) {
+    const held = taken.get(vault);
+    if (held !== undefined && existsSync(held.path)) {
+      // Taking a point runs the write guard; running behind one runs it
+      // too, so a freeze or a migration that began after the point still
+      // refuses the next step.
+      assertVaultIdentityForWrite(vault, undefined, resolved.lane);
       return {
-        snapshot: point,
-        result: op(point),
+        snapshot: held,
+        result: op(held),
         recoverability: recoverabilityOf(vault, resolved),
       };
     }
@@ -485,9 +492,9 @@ export function oneRecoveryPointGate(
       vault,
       reason,
       (snapshot) => {
-        const next = { runId: snapshot.runId, path: snapshot.path };
-        taken.set(vault, next);
-        return op(next);
+        const point = { runId: snapshot.runId, path: snapshot.path };
+        taken.set(vault, point);
+        return op(point);
       },
       resolved,
     );

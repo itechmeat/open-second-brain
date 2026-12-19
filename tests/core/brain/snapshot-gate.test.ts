@@ -53,6 +53,8 @@ import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
 import { brainDirs, validateRunId } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { FileAlreadyExistsError, atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { extractSnapshotArchive } from "../../helpers/snapshot-archive.ts";
@@ -555,6 +557,17 @@ describe("oneRecoveryPointGate", () => {
     const after = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
     expect(after.snapshot.runId).toBe(taken[0]!);
     expect(listSnapshots(vault).snapshots.map((s) => s.run_id)).toEqual([taken[0]!]);
+  });
+
+  test("a freeze that begins after the point refuses the next call that would run behind it", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const ran: string[] = [];
+    gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => ran.push("first"));
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => ran.push("second"))).toThrow(
+      VaultFrozenError,
+    );
+    expect(ran).toEqual(["first"]);
   });
 
   test("a call for another vault inside the operation takes its own point", () => {
