@@ -22,6 +22,8 @@ import {
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
+import { maskTempRoot, TEMP_ROOT_MASK } from "../helpers/temp-root-mask.ts";
+
 /** The pinned instant of the clock and of every file time of the fixture vault. */
 export const PORTABILITY_FIXED_NOW = "2026-06-15T12:00:00.000Z";
 export const PORTABILITY_FIXED_MS = Date.parse(PORTABILITY_FIXED_NOW);
@@ -468,7 +470,7 @@ export const PORTABILITY_MASK = Object.freeze({
   version: "<version>",
   pageHash: "<sha256>",
   packDigest: "<digest>",
-  tempRoot: "<root>",
+  tempRoot: TEMP_ROOT_MASK,
 });
 
 const UNMASKED_PACK_ENTRIES = new Set(["okf.json", "index.md", "preferences.json"]);
@@ -551,44 +553,6 @@ export function maskPortabilityOutputs(
     masked[name] = text;
   }
   return masked;
-}
-
-/** A regular expression source that matches `text` literally. */
-function literalPattern(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-}
-
-/**
- * Replace the temporary root in one command's standard output by `<root>`
- * and print the rest of each such path with `/` separators, so the bytes
- * agree on every platform. Inside a JSON string each backslash of the path
- * is doubled and a lone backslash starts an escape, so that form is matched
- * first and its path ends at the first lone backslash; printed raw, a
- * backslash is a separator. The form with `/` separators is matched last.
- */
-function maskTempRoot(stdout: string, tempRoot: string): string {
-  const forms: ReadonlyArray<{
-    readonly root: string;
-    readonly tail: string;
-    readonly separator: RegExp;
-  }> = [
-    {
-      root: JSON.stringify(tempRoot).slice(1, -1),
-      tail: '(?:\\\\\\\\|[^\\\\\\s"])*',
-      separator: /\\\\/gu,
-    },
-    { root: tempRoot, tail: '[^\\s"]*', separator: /\\/gu },
-    { root: tempRoot.split(sep).join("/"), tail: "", separator: /\//gu },
-  ];
-  let text = stdout;
-  for (const form of forms) {
-    const path = new RegExp(`${literalPattern(form.root)}(${form.tail})`, "gu");
-    text = text.replace(
-      path,
-      (_match, rest: string) => `${PORTABILITY_MASK.tempRoot}${rest.replace(form.separator, "/")}`,
-    );
-  }
-  return text;
 }
 
 /** Read one fixture file relative to a fixture root. */

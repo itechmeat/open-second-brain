@@ -17,6 +17,7 @@ import { openStore } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import type { PulseViewOperations } from "../../src/core/pulse/view-operations.ts";
+import { maskTempRoot } from "../helpers/temp-root-mask.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { mcpHarness } from "../helpers/in-process-mcp.ts";
 import { runCli } from "../helpers/run-cli.ts";
@@ -463,9 +464,7 @@ function copyFixture(): Fixture {
 }
 
 function normalise(value: unknown, root: string): unknown {
-  if (typeof value === "string") {
-    return value.replaceAll(root, "<root>").replaceAll(root.replaceAll("\\", "\\\\"), "<root>");
-  }
+  if (typeof value === "string") return maskTempRoot(value, root);
   if (Array.isArray(value)) return value.map((item) => normalise(item, root));
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
