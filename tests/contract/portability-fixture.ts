@@ -530,7 +530,6 @@ export function maskPortabilityOutputs(
     }
   }
   const versionNeedle = `open-second-brain/${options.version}`;
-  const posixTemp = options.tempRoot.split(sep).join("/");
   const masked: Record<string, string> = {};
   for (const [name, raw] of Object.entries(outputs)) {
     let text = raw;
@@ -544,9 +543,7 @@ export function maskPortabilityOutputs(
       };
       for (const command of Object.values(parsed.commands ?? {})) {
         if (typeof command.stdout === "string") {
-          command.stdout = command.stdout
-            .replaceAll(options.tempRoot, PORTABILITY_MASK.tempRoot)
-            .replaceAll(posixTemp, PORTABILITY_MASK.tempRoot);
+          command.stdout = maskTempRoot(command.stdout, options.tempRoot);
         }
       }
       text = pretty(parsed);
@@ -554,6 +551,30 @@ export function maskPortabilityOutputs(
     masked[name] = text;
   }
   return masked;
+}
+
+/** A printed path separator: a slash, a backslash, or a backslash escaped in JSON. */
+const PRINTED_SEPARATOR = /\\\\|\\|\//gu;
+
+/**
+ * Replace the temporary root in one command's standard output by `<root>`
+ * and print the rest of each such path with `/` separators. The root is
+ * matched as printed raw, as a JSON string escapes it, and with `/`
+ * separators, so the bytes agree on every platform.
+ */
+function maskTempRoot(stdout: string, tempRoot: string): string {
+  const forms = new Set([
+    JSON.stringify(tempRoot).slice(1, -1),
+    tempRoot,
+    tempRoot.split(sep).join("/"),
+  ]);
+  let text = stdout;
+  for (const form of forms) text = text.replaceAll(form, PORTABILITY_MASK.tempRoot);
+  const tail = new RegExp(`${PORTABILITY_MASK.tempRoot}([\\\\/][^\\s"]*)`, "gu");
+  return text.replace(
+    tail,
+    (_match, rest: string) => `${PORTABILITY_MASK.tempRoot}${rest.replace(PRINTED_SEPARATOR, "/")}`,
+  );
 }
 
 /** Read one fixture file relative to a fixture root. */
