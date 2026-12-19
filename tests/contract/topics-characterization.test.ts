@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readPartition } from "../../src/core/store/state-digest.ts";
+import { shellWord } from "../../src/core/shell-quote.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
 import { runTopicPlanning, type TopicPlanningReport } from "../../src/core/topics/planning.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
@@ -223,12 +224,13 @@ describe("the undo commands of the planning report", () => {
   });
 
   test("with a configuration path the undo names that --config", () => {
-    const report = planWithConfig(join(mkTemp("o2b-topics-char-cfg-"), "config.yaml"));
+    const configPath = join(mkTemp("o2b-topics-char-cfg-"), "config.yaml");
+    const report = planWithConfig(configPath);
     expect(report.status).toBe("planned");
     if (report.status !== "planned") return;
     expect(report.created).toHaveLength(1);
     const created = report.created[0]!;
-    expect(created.undo).toMatch(/^o2b topic undo \S+ --config \S+config\.yaml$/);
+    expect(created.undo).toBe(`o2b topic undo ${created.record} --config ${shellWord(configPath)}`);
   });
 });
 
