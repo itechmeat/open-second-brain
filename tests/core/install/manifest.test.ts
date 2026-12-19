@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import {
+  assertManifestWritable,
   readManifest,
   recordEntry,
   removeEntry,
@@ -189,5 +190,19 @@ describe("install manifest sidecar", () => {
     unfreezeVault(vault, { agent: "@test" });
     removeEntry(vault, "cursor");
     expect(readManifest(vault).installs.cursor).toBeUndefined();
+  });
+});
+
+describe("an install that names no vault", () => {
+  test("judges no directory: the frozen vault it runs in does not refuse it", () => {
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    const cwd = process.cwd();
+    process.chdir(vault);
+    try {
+      expect(() => assertManifestWritable("", { dryRun: false })).not.toThrow();
+      expect(() => assertManifestWritable(vault, { dryRun: false })).toThrow(VaultFrozenError);
+    } finally {
+      process.chdir(cwd);
+    }
   });
 });

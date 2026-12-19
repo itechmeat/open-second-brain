@@ -87,14 +87,19 @@ export function recordEntry(env: InstallEnv, entry: ManifestEntry): void {
   writeManifest(env.vault, next);
 }
 
+/** The vault of an install that names none: a store-only install. */
+const NO_VAULT = "";
+
 /**
  * The guard {@link writeManifest} runs, for an adapter to run before its
  * first write to the host's config: a refused vault (frozen, migrating, a
  * swapped identity) then leaves the host config as it was, never changed
- * and unrecorded. A dry run writes nothing and previews.
+ * and unrecorded. A dry run writes nothing and previews. An install that
+ * names no vault has no vault to guard; resolving the empty path would
+ * judge whatever directory the command runs in.
  */
 export function assertManifestWritable(vault: string, opts: { readonly dryRun: boolean }): void {
-  if (!opts.dryRun) assertVaultIdentityForWrite(vault);
+  if (!opts.dryRun && vault !== NO_VAULT) assertVaultIdentityForWrite(vault);
 }
 
 export function removeEntry(vault: string, target: string): void {
@@ -106,7 +111,7 @@ export function removeEntry(vault: string, target: string): void {
 }
 
 function writeManifest(vault: string, m: Manifest): void {
-  assertVaultIdentityForWrite(vault);
+  assertManifestWritable(vault, { dryRun: false });
   const path = manifestPath(vault);
   // ensureDir is handled by atomicWriteFileSync via mkdirSync — but the
   // helper does not create the parent. Call mkdir explicitly.
