@@ -46,6 +46,7 @@ import { assertHygieneActionAtReach } from "./members-at-reach.ts";
 import { defaultConfigSnapshotGate } from "../snapshot-gate.ts";
 import type { HygienePlan } from "./plan.ts";
 import type { HygieneFinding } from "./types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 
 export interface HygieneApplyOptions {
   /** Platform directories of the host, for preference writes and retirements. */
@@ -98,6 +99,7 @@ async function executeFinding(
   vault: string,
   finding: HygieneFinding,
   opts: HygieneApplyOptions,
+  snapshotGate: DestructiveSnapshotGate,
 ): Promise<HygieneAppliedAction> {
   switch (finding.proposed_action) {
     case "merge": {
@@ -151,7 +153,7 @@ async function executeFinding(
       const scoped = Object.freeze({
         entries: Object.freeze(plan.entries.filter((entry) => entry.page === page)),
       });
-      const result = await executeRecompile(vault, scoped, defaultConfigSnapshotGate(), {
+      const result = await executeRecompile(vault, scoped, snapshotGate, {
         configPath: opts.configPath,
         agent: opts.agent,
         now: opts.now,
@@ -167,7 +169,7 @@ async function executeFinding(
     case "forget": {
       const page = finding.targets[0];
       if (page === undefined) throw new Error("archive finding carries no target page");
-      const target = archivePage(vault, page, opts.now, defaultConfigSnapshotGate());
+      const target = archivePage(vault, page, opts.now, snapshotGate);
       return Object.freeze({
         finding_id: finding.id,
         action: finding.proposed_action,
@@ -268,13 +270,16 @@ export async function applyHygienePlan(
 
   const applied: HygieneAppliedAction[] = [];
   const errors: { finding_id: string; message: string }[] = [];
+  // One recovery point for the whole apply: every finding's removals run
+  // behind the point the first one takes.
+  const snapshotGate = defaultConfigSnapshotGate();
   // Whether every error is a reach refusal: only the message is kept per
   // error, so the class is judged here, where the error is caught.
   let onlyReachRefusals = true;
   for (const finding of plan.selected) {
     try {
       assertHygieneActionAtReach(vault, finding, opts.now, opts.configPath);
-      applied.push(await executeFinding(vault, finding, opts));
+      applied.push(await executeFinding(vault, finding, opts, snapshotGate));
     } catch (error) {
       if (!(error instanceof LaneEntryWithheldError)) onlyReachRefusals = false;
       errors.push({
