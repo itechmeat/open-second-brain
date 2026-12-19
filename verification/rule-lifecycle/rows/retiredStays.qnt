@@ -110,7 +110,7 @@ module retiredStaysRow {
     val lateKind = rr.kind == "merge-local" or rr.kind == "merge-stale"
       or rr.kind == "create" or rr.kind == "owner-write"
     val base = { ...acc, sawLateWrite: acc.sawLateWrite or (acc.everRetired and lateKind) }
-    if (rr.kind == "set") {
+    val folded = if (rr.kind == "set") {
       val st = setReg(base.st, "confirmed", rr.auth, rr.stamp, rr.id, rr.kind)
       val reason = setReg(base.reason, "-", rr.auth, rr.stamp, rr.id, rr.kind)
       val words = setReg(base.words, rr.value, rr.auth, rr.stamp, rr.id, rr.kind)
@@ -144,25 +144,28 @@ module retiredStaysRow {
       { ...base, st: st, reason: reason, mergeResult: "confirmed",
         badRevival: badRev }
     } else if (rr.kind == "create") {
-      if (wasRetired and base.retAuth.value == "human") {
-        val words = setReg(base.words, rr.value, rr.auth, rr.stamp, rr.id, rr.kind)
-        val principle = setReg(base.principle, rr.extra, rr.auth, rr.stamp, rr.id, rr.kind)
-        { ...base, words: words, principle: principle, createApplied: true,
-          createNewLife: false }
-      } else if (wasRetired) {
-        val st = setReg(base.st, "confirmed", rr.auth, rr.stamp, rr.id, rr.kind)
-        val reason = setReg(base.reason, "-", rr.auth, rr.stamp, rr.id, rr.kind)
-        val words = setReg(base.words, rr.value, rr.auth, rr.stamp, rr.id, rr.kind)
-        val principle = setReg(base.principle, rr.extra, rr.auth, rr.stamp, rr.id, rr.kind)
-        val clean = st.value == "confirmed" and st.kind == "create"
-          and reason.value == "-" and words.value == "W2"
-          and principle.value == "P2" and base.retAuth.value != "human"
+      val st = setReg(base.st, "confirmed", rr.auth, rr.stamp, rr.id, rr.kind)
+      val reason = setReg(base.reason, "-", rr.auth, rr.stamp, rr.id, rr.kind)
+      val words = setReg(base.words, rr.value, rr.auth, rr.stamp, rr.id, rr.kind)
+      val principle = setReg(base.principle, rr.extra, rr.auth, rr.stamp, rr.id, rr.kind)
+      val clean = st.value == "confirmed" and st.kind == "create"
+        and reason.value == "-" and words.value == "W2"
+        and principle.value == "P2" and base.retAuth.value != "human"
+      if (wasRetired and base.retAuth.value != "human")
         { ...base, st: st, reason: reason, words: words, principle: principle,
-          createApplied: true, createNewLife: true,
+          createApplied: true,
           badRevival: base.badRevival or not(clean),
           badNewLife: base.badNewLife or not(clean) }
-      } else base
+      else
+        { ...base, st: st, reason: reason, words: words, principle: principle,
+          createApplied: true }
     } else base
+    val newLife = folded.createApplied and folded.everRetired
+      and folded.retAuth.value != "human"
+      and folded.st.value == "confirmed" and folded.st.kind == "create"
+      and folded.reason.value == "-" and folded.words.value == "W2"
+      and folded.principle.value == "P2"
+    { ...folded, createNewLife: newLife }
   }
 
   pure def view(sc: Scene): Obs =
