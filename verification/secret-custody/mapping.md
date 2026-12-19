@@ -26,7 +26,7 @@ steps; the calls are the door operations and their function names.
 | --- | --- | --- |
 | `saveSecret` | `setSecret` and `listSecrets`; a valid key and the writer lock | Entry present; the creation of a missing keyfile is not explored |
 | `wrap` | The wrap of the first `unlockSecretKeyfile`: `wrapKeyfile` under `withSecretsLock`, with the required owner-protection input, replacing the raw keyfile in one atomic write | Key form wrapped, pending write marker set |
-| `commitWrap` | No call of its own: the second half of the same atomic write, which the model splits | Key form wrapped, pending marker clear; no key of the vault is held, since an unlock needs the wrapped form |
+| `commitWrap` | No call of its own: the second half of the same atomic write, which the model splits | Key form wrapped, pending marker clear; the model clears every held key of the vault here, an unlock between the halves included, which the single atomic write of the code does not do |
 | `unlock` | `unlockSecretKeyfile` holding the key after its wrap, `unlockKeyfile` with the passphrase, or `heldKeyOrRefusal` | The caller holds the vault key |
 | `rotate` | `rotateAgentToken` at the current time, which publishes the new current generation, the previous generation and its deadline in one atomic `writeTokenStore`; the model splits it | Generation advances, previous generation and deadline unchanged, pending marker set |
 | `commitRotate` | No call of its own: the second half of the same atomic write | Previous generation and grace deadline recorded, pending marker clear |
