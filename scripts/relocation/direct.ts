@@ -471,14 +471,9 @@ export function runDirect(options: DirectOptions): RunResult {
     };
   }
   let outcome: DirectOutcome;
-  try {
-    outcome = computeDirect(options.root, facts, workspace, plan);
-  } catch (error) {
-    if (error instanceof JoinRunLimitError) return joinLimitRefusal(error, options.dryRun);
-    throw error;
-  }
   let pending: Array<{ readonly label: string; readonly pending: PendingRun }>;
   try {
+    outcome = computeDirect(options.root, facts, workspace, plan);
     pending = others.map(({ label, plan: other }) => ({
       label,
       pending:

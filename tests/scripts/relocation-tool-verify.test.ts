@@ -197,6 +197,20 @@ describe("catalogue equivalence", () => {
     expect(codes(result)).toContain("catalogue");
   });
 
+  test("a hypothesis settles when the row loses the unit it claimed by its name", () => {
+    const base = catalogue([row("core/brief", { units: ["core/aa"], hypothesis: true })]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/aa"), row("core/briefs", { units: ["core/brief"] })]),
+    );
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
   test("a hypothesis settles only on the row a module was split off", () => {
     const delivery = row("core/delivery", {
       units: ["core/delivery", "core/brain/temporal"],

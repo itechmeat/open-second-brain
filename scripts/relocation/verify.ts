@@ -616,7 +616,7 @@ function compareTrees(
           unchangedText,
           targetsAll,
           headContext,
-          shimsForDeclarations(),
+          shimsForDeclarations,
           baseCatalogue,
         );
         if (problem !== null) {
@@ -667,7 +667,7 @@ function compareTrees(
         headText,
         targetsAll,
         headContext,
-        shimsForDeclarations(),
+        shimsForDeclarations,
         baseCatalogue,
       );
       if (problem !== null) finding("declared", path, problem);

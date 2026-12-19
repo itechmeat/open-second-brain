@@ -526,7 +526,7 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   const headByName = new Map(headRows.map((row) => [row["name"] as string, row] as const));
   const renamed = new Set(names.values());
   const added = [...headByName].filter(([name]) => !renamed.has(name));
-  const addedEntries = new Set(added.flatMap(([, row]) => unitsAndGroups(row)));
+  const addedEntries = new Set(added.flatMap(([, row]) => claimedEntries(row)));
   const baseEntries = new Set(records(baseModules).flatMap(claimedEntries));
   // A unit or a group lies in one row: a module split off another one
   // takes it, and the row it leaves no longer claims it. A row claims
@@ -574,8 +574,9 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
     const headHypothesis = headRow["hypothesis"];
     if (canonical(baseHypothesis) !== canonical(headHypothesis)) {
       // A mark settles on the row a module was split off, never elsewhere.
-      const split = unitsAndGroups(baseRow).some(
-        (entry) => addedEntries.has(entry) && !unitsAndGroups(headRow).includes(entry),
+      const headClaims = claimedEntries(headRow);
+      const split = claimedEntries(baseRow).some(
+        (entry) => addedEntries.has(entry) && !headClaims.includes(entry),
       );
       if (!(baseHypothesis === true && headHypothesis === false && split)) return false;
     }
@@ -642,7 +643,7 @@ export function compareDeclared(
   headText: string,
   targetsAll: ReadonlyMap<string, string>,
   headContext: HeadContext | null,
-  shims: DeclaredShims,
+  shims: () => DeclaredShims,
   baseCatalogue: Catalogue | null = null,
 ): string | null {
   let base: unknown;
@@ -709,12 +710,13 @@ export function compareDeclared(
       // form under the base catalogue, the head condition is the form
       // under the head catalogue. An unchanged condition must still
       // follow a transition the catalogue edit derives.
+      const resolved = shims();
       const form = (catalogue: Catalogue | null, targets: ShimTargets): string | null =>
         catalogue === null || unit === null
           ? null
           : untilFor(unit, targets.get(mapped) ?? mapped, catalogue, flatRootClaimant(catalogue));
-      const baseForm = form(baseCatalogue, shims.base);
-      const headForm = form(headContext?.catalogue ?? null, shims.head);
+      const baseForm = form(baseCatalogue, resolved.base);
+      const headForm = form(headContext?.catalogue ?? null, resolved.head);
       const transition =
         baseForm !== null &&
         headForm !== null &&

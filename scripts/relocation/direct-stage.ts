@@ -464,6 +464,7 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
               starts.push(index + 1);
             }
           }
+          let totalRuns = 0;
           for (const start of starts) {
             const choices = new Map<string, ReadonlyArray<string>>();
             let count = 1;
@@ -473,7 +474,8 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
               choices.set(part.name, part.values);
               count *= part.values.length;
             }
-            if (count > MAX_JOIN_RUNS) {
+            totalRuns += count;
+            if (totalRuns > MAX_JOIN_RUNS) {
               const { line, character } = sourceFile.getLineAndCharacterOfPosition(
                 node.getStart(sourceFile),
               );
