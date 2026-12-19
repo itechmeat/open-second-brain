@@ -169,11 +169,16 @@ describe("the automatic pass of each trigger", () => {
       try {
         settleClaim(store);
         const beforeIds = new Set(records(env.root).map((r) => r.id));
-        const result = runAutoViewPass({
-          pulse: PULSE_VIEW_OPERATIONS,
-          trigger,
-          now: () => AUTO_NOW + 1000,
-        });
+        const result = runAutoViewPass(
+          trigger === "session-start"
+            ? { pulse: PULSE_VIEW_OPERATIONS, trigger, now: () => AUTO_NOW + 1000 }
+            : {
+                pulse: PULSE_VIEW_OPERATIONS,
+                trigger,
+                now: () => AUTO_NOW + 1000,
+                boardPage: null,
+              },
+        );
         expect(result).toEqual({
           status: "rendered",
           pages: [
@@ -303,7 +308,7 @@ describe("the automatic pass of each trigger", () => {
 });
 
 describe("the board page and the automatic pass", () => {
-  test("a dream pass refreshes the existing board page and a session start never does", () => {
+  test("a dream pass refreshes the existing board page and a session start never does", async () => {
     machine = showMachine("o2b-view-char-board-", {
       desktop: false,
       remote: true,
@@ -327,12 +332,14 @@ describe("the board page and the automatic pass", () => {
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: machine.e.configPath,
+      // The step an entry loads before the pass, with the page present.
+      boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(machine.e.configPath),
     });
     expect(dream).toEqual({ status: "no-writer" });
     expect(readFileSync(machine.paths.page, "utf8")).toContain("Card after the page");
   });
 
-  test("a dream pass during which its onStart creates the page and adds a card shows that card when it ends", () => {
+  test("a page first created during a dream pass is refreshed by the next publication", async () => {
     machine = showMachine("o2b-view-char-created-", {
       desktop: false,
       remote: true,
@@ -341,10 +348,12 @@ describe("the board page and the automatic pass", () => {
     writeSource(machine.e.vault);
     expect(existsSync(machine.paths.page)).toBe(false);
     const m = machine;
+    // An entry finds no page before the pass, so it hands in no step.
     const result = runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: m.e.configPath,
+      boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(m.e.configPath),
       onStart: () => {
         expect(openBoard(m, { surface: "html" }).refusal).toBeNull();
         card(m.e.vault, "Card created during the pass");
@@ -352,6 +361,15 @@ describe("the board page and the automatic pass", () => {
     });
     expect(result).toEqual({ status: "no-writer" });
     expect(existsSync(m.paths.page)).toBe(true);
+    expect(readFileSync(m.paths.page, "utf8")).not.toContain("Card created during the pass");
+    // The next pass loads the step now that the page exists and shows the card.
+    const next = runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      configPath: m.e.configPath,
+      boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(m.e.configPath),
+    });
+    expect(next).toEqual({ status: "no-writer" });
     expect(readFileSync(m.paths.page, "utf8")).toContain("Card created during the pass");
   });
 });
@@ -382,6 +400,7 @@ describe("the pulse page's header", () => {
       runAutoViewPass({
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
+        boardPage: null,
         now: () => AUTO_NOW + 1000,
       })?.status,
     ).toBe("rendered");
@@ -438,6 +457,7 @@ describe("a configured folder inside the store", () => {
     const result = runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
+      boardPage: null,
       configPath: config,
       now: () => AUTO_NOW + 1000,
     });
@@ -458,11 +478,19 @@ describe("a configured folder inside the store", () => {
     rememberSet(VIEW_TARGET_ENV, join(env.root, "shared", "view"));
     const auditDir = join(store.deviceStateDir, DEVICE_HOOK_AUDIT_DIR);
     expect(
-      refreshPulsePage(store, { viewWriter: false, current: () => null, configPath: config }),
+      refreshPulsePage(
+        store,
+        { viewWriter: false, current: () => null, configPath: config },
+        PULSE_VIEW_OPERATIONS,
+      ),
     ).toBe("nothing");
     expect(existsSync(auditDir)).toBe(false);
     expect(
-      refreshPulsePage(store, { viewWriter: true, current: () => null, configPath: config }),
+      refreshPulsePage(
+        store,
+        { viewWriter: true, current: () => null, configPath: config },
+        PULSE_VIEW_OPERATIONS,
+      ),
     ).toBe("failed");
     const lines = files(auditDir).flatMap((rel) =>
       readFileSync(join(auditDir, rel), "utf8").trim().split("\n"),

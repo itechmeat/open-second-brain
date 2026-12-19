@@ -16,6 +16,7 @@ import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { NO_OUTDATED_SERVERS } from "../../src/core/pulse/outdated-marks.ts";
 import type { PulseViewOperations } from "../../src/core/pulse/view-operations.ts";
 import { maskTempRoot } from "../helpers/temp-root-mask.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -39,6 +40,9 @@ const PULSE_VIEW: PulseViewOperations = {
   pageFile: () => null,
   pageLocation: () => null,
   launch: { o2bCommand: () => [], spawnSelfDetached: () => ({ pid: 0 }) },
+  servedAddress: () => null,
+  outdatedServers: () => NO_OUTDATED_SERVERS,
+  boardPage: { load: async () => null },
 };
 
 interface Fixture {
