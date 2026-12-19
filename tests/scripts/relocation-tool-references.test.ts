@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { relocate } from "../../scripts/relocate.ts";
-import { wholePathSpans } from "../../scripts/relocation/references.ts";
+import { namedWholePathSpans, wholePathSpans } from "../../scripts/relocation/references.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import {
   relocationFixtures,
@@ -1130,6 +1130,26 @@ describe("direct refuses a moved path that a literal holds with more than the pa
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
+
+  test("a complete destination in a reference file stays as written", () => {
+    const COPY = `${A} copy.ts`;
+    const GUIDE = "docs/guide.md";
+    const value: DirectPlan = {
+      moves: [{ from: A, to: COPY }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({
+      [A]: BODY,
+      [GUIDE]: `Read ${COPY} and ${A}.\n`,
+    });
+    const file = planFile(value);
+    const result = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, GUIDE)).toBe(`Read ${COPY} and ${COPY}.\n`);
+  });
 });
 
 describe("whole-path spans", () => {
@@ -1138,4 +1158,12 @@ describe("whole-path spans", () => {
     const spans = wholePathSpans(text, 1);
     expect(spans).toHaveLength(50_000);
   }, 1000);
+
+  test("a destination enclosing an old path is found without rescanning earlier spans", () => {
+    const old = A.slice("src/".length);
+    const complete = `${old} copy.ts`;
+    const text = `${complete} `.repeat(40_000);
+    const spans = namedWholePathSpans(text, complete.length, new Set([old]), new Set([complete]));
+    expect(spans).toEqual([]);
+  }, 1500);
 });

@@ -232,6 +232,46 @@ export function wholePathSpans(text: string, longest: number = text.length): Who
 }
 
 /**
+ * A test for whether a span lies strictly inside one of `outers`: an
+ * outer that starts before it and ends at or after it, or one that shares
+ * its start and ends after it. Starts are indexed once, so each query
+ * takes logarithmic time instead of scanning every outer.
+ */
+function strictContainment(outers: ReadonlyArray<WholePathSpan>): (span: WholePathSpan) => boolean {
+  if (outers.length === 0) return () => false;
+  const maxEndAtStart = new Map<number, number>();
+  for (const outer of outers) {
+    const known = maxEndAtStart.get(outer.start);
+    maxEndAtStart.set(outer.start, known === undefined ? outer.end : Math.max(known, outer.end));
+  }
+  const starts = [...maxEndAtStart.keys()].toSorted((a, b) => a - b);
+  const prefixMaxEnds: number[] = [];
+  let running = -1;
+  for (const start of starts) {
+    running = Math.max(running, maxEndAtStart.get(start)!);
+    prefixMaxEnds.push(running);
+  }
+  return ({ start, end }) => {
+    let low = 0;
+    let high = starts.length - 1;
+    let found = -1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (starts[middle]! <= start) {
+        found = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    if (found < 0) return false;
+    if (starts[found]! < start) return prefixMaxEnds[found]! >= end;
+    const earlier = found > 0 ? prefixMaxEnds[found - 1]! : -1;
+    return earlier >= end || maxEndAtStart.get(start)! > end;
+  };
+}
+
+/**
  * The spans of `text` that name one of `names` as a whole path. A span
  * strictly inside a longer whole path whose text is in `complete` is left
  * out: a destination that holds an old path as its prefix, such as a new
@@ -246,15 +286,8 @@ export function namedWholePathSpans(
 ): WholePathSpan[] {
   const spans = wholePathSpans(text, longest);
   const completions = spans.filter((span) => complete.has(text.slice(span.start, span.end)));
-  return spans.filter((span) => {
-    if (!names.has(text.slice(span.start, span.end))) return false;
-    return !completions.some(
-      (outer) =>
-        outer.start <= span.start &&
-        span.end <= outer.end &&
-        (outer.start < span.start || span.end < outer.end),
-    );
-  });
+  const inside = strictContainment(completions);
+  return spans.filter((span) => names.has(text.slice(span.start, span.end)) && !inside(span));
 }
 
 /**
@@ -328,7 +361,15 @@ export function wholePathEdits(text: string, moves: ReadonlyMap<string, string>)
       edits.push({ start: match.index, end: match.index + from.length, text: to, source: from });
     }
   }
-  return edits;
+  if (edits.length === 0) return edits;
+  const completions: WholePathSpan[] = [];
+  for (const destination of new Set(moves.values())) {
+    for (const match of text.matchAll(wholePathPattern(destination))) {
+      completions.push({ start: match.index, end: match.index + destination.length });
+    }
+  }
+  const inside = strictContainment(completions);
+  return edits.filter((edit) => !inside(edit));
 }
 
 function lineAndColumn(sourceFile: ts.SourceFile, position: number): string {
