@@ -229,6 +229,33 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     ]);
   });
 
+  test.each([
+    [
+      "a let",
+      `import { join } from "node:path";\nlet HERE = import.meta.dir;\nexport const p = join(HERE, "a.ts");\nexport const reset = (): void => {\n  HERE = "";\n};\n`,
+    ],
+    [
+      "two scoped consts",
+      `import { join } from "node:path";\nexport function p(): string {\n  const HERE = import.meta.dir;\n  return join(HERE, "a.ts");\n}\nexport function q(): string {\n  const HERE = import.meta.dir;\n  return HERE;\n}\n`,
+    ],
+    [
+      "a name a parameter also declares",
+      `import { join } from "node:path";\nconst HERE = import.meta.dir;\nexport const p = join(HERE, "a.ts");\nexport interface Probe {\n  run(HERE: string): void;\n}\n`,
+    ],
+  ])("a join after the file directory held in %s names the file beside it", (_, text) => {
+    const NEAR = "src/core/old/probe.ts";
+    const root = tree({ [A]: BODY, [NEAR]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: NEAR,
+        code: "unresolved-reference",
+        detail: `${NEAR} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
   test("a directory reached through a parent segment is no assembled file", () => {
     const SUB = "src/core/old/sub/p.ts";
     const beside: DirectPlan = {
@@ -332,6 +359,29 @@ describe("verify reports a stale relative form until it is rewritten", () => {
     const clean = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
     expect(clean.report.refusals).toEqual([]);
     expect(clean.exitCode).toBe(0);
+  });
+
+  test("a join after the file directory held in a let is a stale name", () => {
+    const NEAR = "src/core/old/probe.ts";
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [NEAR]: `import { join } from "node:path";\nlet HERE = import.meta.dir;\nexport const p = join(HERE, "a.ts");\nexport const reset = (): void => {\n  HERE = "";\n};\n`,
+    });
+    const value: DirectPlan = {
+      ...plan(false),
+      manual: [{ file: NEAR, reason: "names the moved file through a directory name" }],
+    };
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(stale.report.refusals).toContainEqual({
+      from: NEAR,
+      code: "stale",
+      detail: `${NEAR} still names ${A}`,
+    });
+    expect(stale.exitCode).toBe(1);
   });
 
   test("a directory reached through a parent segment is no stale name", () => {

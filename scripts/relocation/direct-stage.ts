@@ -275,13 +275,16 @@ function isFileDirectory(node: ts.Expression, bound: ReadonlySet<string>): boole
 }
 
 /**
- * One literal run of a `join` call: its segments, and whether the
- * argument before it is the directory of the file, so that the run is
- * read relative to the file.
+ * What the argument before a literal run of a `join` call is: the
+ * directory of the file, a name that may hold it in one place and another
+ * directory in another, or anything else.
  */
+type JoinBase = "file" | "maybe-file" | "other";
+
+/** One literal run of a `join` call: its segments and the base before it. */
 interface JoinRun {
   readonly segments: ReadonlyArray<string>;
-  readonly fromFile: boolean;
+  readonly base: JoinBase;
 }
 
 /** How often each name is declared in a file, by any declaration that binds one name. */
@@ -319,11 +322,21 @@ function isConstDeclaration(node: ts.VariableDeclaration): boolean {
 function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   const constants = new Map<string, string>();
   // A name holds the directory of the file only when the file declares it
-  // once, as a `const`: a shadowed or reassigned name stays unknown, and
-  // its runs keep the repository and `src/` readings.
+  // once, as a `const`. A name that is given the directory of the file in
+  // one place but is shadowed or reassigned may hold it, and its runs are
+  // read both ways.
   const counts = declarationCounts(sourceFile);
   const fileDirectories = new Set<string>();
+  const possibleFileDirectories = new Set<string>();
   const collect = (node: ts.Node): void => {
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left) &&
+      isFileDirectory(node.right, possibleFileDirectories)
+    ) {
+      possibleFileDirectories.add(node.left.text);
+    }
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer !== undefined &&
@@ -332,12 +345,17 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
     ) {
       if (ts.isStringLiteralLike(node.initializer)) {
         constants.set(node.name.text, node.initializer.text);
-      } else if (
-        counts.get(node.name.text) === 1 &&
-        isConstDeclaration(node) &&
-        isFileDirectory(node.initializer, fileDirectories)
-      ) {
-        fileDirectories.add(node.name.text);
+      } else {
+        if (isFileDirectory(node.initializer, possibleFileDirectories)) {
+          possibleFileDirectories.add(node.name.text);
+        }
+        if (
+          counts.get(node.name.text) === 1 &&
+          isConstDeclaration(node) &&
+          isFileDirectory(node.initializer, fileDirectories)
+        ) {
+          fileDirectories.add(node.name.text);
+        }
       }
     }
     ts.forEachChild(node, collect);
@@ -363,9 +381,16 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
           for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
             segments.push(parts[index]!);
           }
-          const fromFile =
-            first > 0 && isFileDirectory(node.arguments[first - 1]!, fileDirectories);
-          out.push({ segments, fromFile });
+          const before = first > 0 ? node.arguments[first - 1]! : null;
+          const base: JoinBase =
+            before === null
+              ? "other"
+              : isFileDirectory(before, fileDirectories)
+                ? "file"
+                : isFileDirectory(before, possibleFileDirectories)
+                  ? "maybe-file"
+                  : "other";
+          out.push({ segments, base });
         }
       }
     }
@@ -448,7 +473,9 @@ export function relativePathNames(
  * candidate that stands under `exists`, as `relativePathNames` reads a
  * literal. A run after any other base, or after none, may also be a
  * repository path or a path relative to `src/` (as `posix.join("core",
- * ...)` and `join(SRC, "core", ...)` write it).
+ * ...)` and `join(SRC, "core", ...)` write it). A run after a name that
+ * may hold the directory of the file is read both ways, and every target
+ * a reading names counts.
  */
 export function assembledPathNames(
   from: string,
@@ -457,24 +484,26 @@ export function assembledPathNames(
   exists: (candidate: string) => boolean,
 ): NamedPath[] {
   const found = new Map<string, string>();
-  for (const { segments, fromFile } of joinRuns(sourceFile)) {
+  const add = (target: string | undefined, value: string): void => {
+    if (target !== undefined && !found.has(target)) found.set(target, value);
+  };
+  for (const { segments, base } of joinRuns(sourceFile)) {
     const joined = posixJoin(...segments);
     // An empty literal run, the separator of an array join, joins to `.`:
     // the mark of a directory, never of a moved file.
     if (joined === "." || joined === "..") continue;
     const leading = segments[0]!;
-    let target: string | undefined;
-    if (fromFile || leading === "." || leading === ".." || isRelativeSpecifier(leading)) {
+    if (base !== "other" || leading === "." || leading === ".." || isRelativeSpecifier(leading)) {
       const specifier = isRelativeSpecifier(joined) ? joined : `./${joined}`;
-      target = namedTarget(from, specifier, targets, exists);
+      add(namedTarget(from, specifier, targets, exists), joined);
     }
-    // A run after a base that is not the directory of the file may also
-    // start at the repository root or at `src/`, a leading `./` included.
-    if (target === undefined && !fromFile) {
-      if (targets.has(joined)) target = joined;
-      else if (targets.has(`${SOURCE_PREFIX}${joined}`)) target = `${SOURCE_PREFIX}${joined}`;
+    // A run after a base that is not surely the directory of the file may
+    // also start at the repository root or at `src/`, a leading `./`
+    // included.
+    if (base !== "file") {
+      if (targets.has(joined)) add(joined, joined);
+      else if (targets.has(`${SOURCE_PREFIX}${joined}`)) add(`${SOURCE_PREFIX}${joined}`, joined);
     }
-    if (target !== undefined && !found.has(target)) found.set(target, joined);
   }
   return [...found].map(([target, value]) => ({ value, target }));
 }
