@@ -1287,6 +1287,17 @@ describe("JSON reference re-wrap", () => {
     );
   });
 
+  test("an escaped old path continued by an escaped separator in a comment names no moved path", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `// see ${A.replaceAll("/", "\\/")}\\/extra\n{"code":1}\n`,
+    });
+    direct(root);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
   test("a JSON file with a mapped plain path and a kept escaped old path is a finding", () => {
     const escaped = A.replaceAll("/", "\\/");
     const root = repo({
