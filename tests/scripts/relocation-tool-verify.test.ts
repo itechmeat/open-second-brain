@@ -1190,6 +1190,78 @@ describe("JSON reference re-wrap", () => {
     expect(classCount(result, "reference")).toBe(1);
   });
 
+  test("a non-strict JSON reference with an escaped path is a finding until it is updated", () => {
+    const escaped = (path: string): string => path.replaceAll("/", "\\/");
+    const text = (path: string): string => `// a comment\n{"code":["${escaped(path)}",],}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": text(A),
+    });
+    direct(root);
+    const stale = verify(root);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+    writeTreeFile(root, "docs/catalog/demo.json", text(A_NEW));
+    const mapped = verify(root);
+    expect(mapped.report.refusals).toEqual([]);
+    expect(mapped.exitCode).toBe(0);
+    expect(classCount(mapped, "reference")).toBe(1);
+  });
+
+  test("stray backtick, quote or comment opener before an escaped path does not hide it", () => {
+    const escaped = (path: string): string => path.replaceAll("/", "\\/");
+    const text = (path: string): string =>
+      `\` stray\n'http://x' 'src/*' {"code":["${escaped(path)}"]}\nit"s "${escaped(path)}"\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": text(A),
+    });
+    direct(root);
+    const stale = verify(root);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+    writeTreeFile(root, "docs/catalog/demo.json", text(A_NEW));
+    const mapped = verify(root);
+    expect(mapped.report.refusals).toEqual([]);
+    expect(mapped.exitCode).toBe(0);
+    expect(classCount(mapped, "reference")).toBe(1);
+  });
+
+  test("an unterminated JSON string keeps the exact text mapping", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `// a comment\n{"code":"${A}`,
+    });
+    direct(root);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "reference")).toBe(1);
+  });
+
+  test("a non-strict JSON reference maps a path outside any string", () => {
+    const text = `// see ${A}\n${A}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": text,
+    });
+    direct(root);
+    const accepted = verify(root);
+    expect(accepted.report.refusals).toEqual([]);
+    expect(accepted.exitCode).toBe(0);
+    expect(classCount(accepted, "reference")).toBe(1);
+    writeTreeFile(root, "docs/catalog/demo.json", text);
+    const stale = verify(root);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
   test("a JSON file with a mapped plain path and a kept escaped old path is a finding", () => {
     const escaped = A.replaceAll("/", "\\/");
     const root = repo({

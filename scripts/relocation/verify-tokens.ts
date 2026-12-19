@@ -669,10 +669,92 @@ export function compareCatalogue(
   return true;
 }
 
+/** The escape a JSON string uses for a separator. */
+const JSON_ESCAPED_SEPARATOR = "\\/";
+
+/** A text with the moves applied, or itself when no move map is given. */
+function mapRaw(text: string, moves: ReadonlyMap<string, string> | null): string {
+  return moves === null ? text : mappedText(text, moves);
+}
+
+/** The moves plus their form with every separator escaped as a JSON string writes it. */
+function jsonTextMoves(moves: ReadonlyMap<string, string>): Map<string, string> {
+  const all = new Map(moves);
+  for (const [from, to] of moves) {
+    all.set(
+      from.replaceAll("/", JSON_ESCAPED_SEPARATOR),
+      to.replaceAll("/", JSON_ESCAPED_SEPARATOR),
+    );
+  }
+  return all;
+}
+
+/** A JSON string token decoded by `JSON.parse`, or null when malformed or unterminated. */
+function decodedJsonString(raw: string): string | null {
+  try {
+    return JSON.parse(raw) as string;
+  } catch {
+    return null;
+  }
+}
+
+/** The end of a double-quoted JSON string starting at `start`, or -1 when none closes on the line. */
+function jsonStringEnd(text: string, start: number): number {
+  for (let index = start + 1; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === "\\") {
+      index += 1;
+      continue;
+    }
+    if (char === "\n" || char === "\r") return -1;
+    if (char === '"') return index + 1;
+  }
+  return -1;
+}
+
 /**
- * The tokens of a JSON text: a string by its value, any other token as
- * written. With a move map, every string value is mapped after decoding,
- * so a path written with an escaped separator is mapped as well.
+ * A non-strict JSON text with the moves applied: each well-formed
+ * double-quoted JSON string becomes its decoded and mapped value as a JSON
+ * string, so an escaped separator is mapped too, while the rest of the
+ * text, comments and malformed or unterminated strings included, is mapped
+ * as one text so a path written outside a string is mapped as well. The
+ * head side, with no moves, decodes the same strings the same way, so the
+ * escaping style of a double-quoted JSON string never makes the two sides
+ * differ.
+ */
+function mappedJsonText(text: string, moves: ReadonlyMap<string, string> | null): string {
+  const rawMoves = moves === null ? null : jsonTextMoves(moves);
+  const chunks: string[] = [];
+  let cursor = 0;
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] !== '"') {
+      index += 1;
+      continue;
+    }
+    const end = jsonStringEnd(text, index);
+    if (end < 0) {
+      index += 1;
+      continue;
+    }
+    const decoded = decodedJsonString(text.slice(index, end));
+    if (decoded === null) {
+      index = end;
+      continue;
+    }
+    if (index > cursor) chunks.push(mapRaw(text.slice(cursor, index), rawMoves));
+    chunks.push(JSON.stringify(mapRaw(decoded, moves)));
+    cursor = end;
+    index = end;
+  }
+  if (cursor < text.length) chunks.push(mapRaw(text.slice(cursor), rawMoves));
+  return chunks.join("");
+}
+
+/**
+ * The tokens of a strict JSON text: a string by its decoded value mapped
+ * and encoded as a JSON string, any other token as written. Trivia is
+ * skipped, so a formatter re-wrap passes.
  */
 function jsonTokens(text: string, moves: ReadonlyMap<string, string> | null): string[] {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
@@ -683,7 +765,7 @@ function jsonTokens(text: string, moves: ReadonlyMap<string, string> | null): st
       continue;
     }
     const value = scanner.getTokenValue();
-    tokens.push(JSON.stringify(moves === null ? value : mappedText(value, moves)));
+    tokens.push(JSON.stringify(mapRaw(value, moves)));
   }
   return tokens;
 }
@@ -703,15 +785,17 @@ function isJson(text: string): boolean {
  * their whitespace, with the string tokens of the base mapped first: a
  * formatter re-wraps lines and never reorders a document, drops a repeated
  * key or rewrites the digits of a number, all of which a comparison of
- * parsed values would hide. A text that is not strict JSON falls back to
- * the exact text mapping of the base.
+ * parsed values would hide. A text that is not strict JSON is compared as
+ * written, with its decoded string tokens and the text around them mapped.
  */
 export function jsonReferenceMatches(
   baseText: string,
   headText: string,
   moves: ReadonlyMap<string, string>,
 ): boolean {
-  if (!isJson(baseText) || !isJson(headText)) return mappedText(baseText, moves) === headText;
+  if (!isJson(baseText) || !isJson(headText)) {
+    return mappedJsonText(baseText, moves) === mappedJsonText(headText, null);
+  }
   const base = jsonTokens(baseText, moves);
   const head = jsonTokens(headText, null);
   return base.length === head.length && base.every((token, index) => token === head[index]);
