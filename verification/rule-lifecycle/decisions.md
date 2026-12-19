@@ -15,7 +15,7 @@ field and target. The environment chooses the record data, its authority, the
 delivery order (the stamp of a delivered record is the number of records the
 reader already holds, so time advances with delivery order), delivery to
 another device late, twice and out of order, a crash between two records of one
-write as a partial delivery prefix, the partitions a device holds, a forget,
+write as a partial delivery prefix, a forget,
 and the write instant of the strike gate through the `write-now` and
 `write-later` variants. The model holds the five states of the lifecycle
 diagram. No invariant rests on a limit of the pass: the owner's later write, a
@@ -26,8 +26,11 @@ and a create of its slug are all reachable.
 
 The legacy write-then-remove move, page rendering, the hold check's project
 detection, the preference-signal prefilter, lesson promotion, and the pass's
-choice of transitions beyond the fact that no invariant rests on it. The
-model uses synthetic data only; it holds no credential, key or endpoint value.
+choice of transitions beyond the fact that no invariant rests on it, the
+shared and private partitions a device holds (every row folds one store), and
+the merge's refusal to retire a pinned rule into an unpinned one, which
+`mergePreferences` checks before it writes any record, so no delivery order
+reaches it. The model uses synthetic data only; it holds no credential, key or endpoint value.
 
 ## Model layout
 
@@ -102,11 +105,16 @@ the `merged_from` skip; `UNKNOWN_TIP` reads a dangling successor as a resolved
 tip; `STATE_AFTER_SOURCE` stamps the state record after its source, lets it
 propose existence and gives it the source words; and `NO_STRIKE_WINDOW` counts
 every strike of the writing identity without the 30-day to one-day window.
+Each control weakens one rule of the product, which can disable more than one
+conjunct at once: `STATE_AFTER_SOURCE` fails `stateOnly` through the state
+record's words, so its `stateLoses` and `removalKept` conjuncts have no control
+of their own, and `PASS_AT_HUMAN` fails `ownerWins` through the status field
+only, so its words and subject conjuncts have none either.
 
 Each witness is false exactly when its restricted situation is reached in the
 ordinary row: a retired rule still holding its words; a retired rule with a
 later automatic write delivered; an owner field with a later automatic write
-delivered; a retried merge; a dangling successor; a state record after a
+delivered; a merge retried after an interrupted first attempt; a dangling successor; a state record after a
 removal; and the strike limit reached. The create witness of `retiredStays`
 shows the create over a rule the pass retired starting a new life, and the four
 limit witnesses show their accepted situations. Kept traces cover two owner
@@ -157,14 +165,14 @@ write instant.
 | mergeOnce | 2 | merge A shared, private and complete, retry A, merge B, late evidence, owner status | fresh owner | delivery order | 4 | E1 and E2 are evidence records of the dropped rule; copy records carry a source and writing device and are counted without a cap; the shared and private copies can be interrupted before the retirement; the owner status variant starts with the owner's status record |
 | chainTip | 2 | supersede A by B at two stamps, supersede B by A, rule B | d1 d2 | delivery order | 3 | The walk starts at A with depth one or two; a chain link is resolved by authority then stamp; a dangling successor is a node with no rule and no link |
 | stateOnly | 2 | remove, state, source | base already-removed | delivery order | 3 | A state record carries no words and proposes no existence in the ordinary fold and loses status to any content or removal record; the source record carries words and status; the already-removed variant starts with a removal |
-| strikeGate | 2 | strikes of agent a and b at offsets, feedback, classification, owner write, owner class | write-now write-later | write 0 or 1 | 3 | Limit two; strikes carry authenticated identity and half-day stamp; feedback carries writer identity, supplied name and sentence state; classification compares its class with the folded subject; the write instant variants set the write time one half-day apart |
+| strikeGate | 2 | strikes of agent a and b at offsets, feedback, classification about the person or a project, owner write, owner class | write-now write-later | write 0 or 1 | 3 | Limit two; strikes carry authenticated identity and half-day stamp; feedback carries writer identity, supplied name and sentence state; classification compares its class with the folded subject, is gated only for a person class, and answers owner-holds over a subject the owner classified; the write instant variants set the write time one half-day apart |
 
 ## Versions and time
 
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts`
 pins. The twenty-six checks of `checks.json` ran serially in 307 seconds on
 a development machine with a warm Apalache; the longest, the invariant
-`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-six
+`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-nine
 kept traces took 22 seconds on the TypeScript simulator. The sum of the
 protocol is 329 seconds, within the 900 seconds rule 13 allows a leg of 30
 minutes.

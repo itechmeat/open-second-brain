@@ -181,6 +181,7 @@
             "1": {
               "results": [
                 {
+                  "foldedAuth": "agent",
                   "foldedClass": "person:tone",
                   "kind": "feedback",
                   "outcome": "accepted",

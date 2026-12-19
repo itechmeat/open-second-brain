@@ -185,6 +185,7 @@
             "1": {
               "results": [
                 {
+                  "foldedAuth": "agent",
                   "foldedClass": "person:tone",
                   "kind": "owner-write",
                   "outcome": "accepted",

@@ -29,6 +29,8 @@ module mergeOnceRow {
     completedA: bool,
     completedB: bool,
     sawRetry: bool,
+    firstCopiedA: bool,
+    retriedInterrupted: bool,
     lateOnDropped: int,
     sawOH: bool,
     mergeReported: bool,
@@ -60,6 +62,8 @@ module mergeOnceRow {
     completedA: false,
     completedB: false,
     sawRetry: false,
+    firstCopiedA: false,
+    retriedInterrupted: false,
     lateOnDropped: 0,
     sawOH: false,
     mergeReported: false,
@@ -96,17 +100,19 @@ module mergeOnceRow {
       { ...acc, seenE1: e1, seenE2: e2, seenEL: el,
         lateOnDropped: if (acc.completedA) acc.lateOnDropped + 1 else acc.lateOnDropped }
     } else if (rr.kind == "copy" and rr.target == "K") {
+      val first = rr.id == "CA1" or rr.id == "CA2"
+      val c = { ...acc, firstCopiedA: acc.firstCopiedA or first }
       if (rr.extra == "A") {
-        if (rr.value == "E1") { ...acc, cA1: acc.cA1 + 1 }
-        else if (rr.value == "E2") { ...acc, cA2: acc.cA2 + 1 }
-        else if (rr.value == "ELATE") { ...acc, cAE: acc.cAE + 1 }
-        else acc
+        if (rr.value == "E1") { ...c, cA1: c.cA1 + 1 }
+        else if (rr.value == "E2") { ...c, cA2: c.cA2 + 1 }
+        else if (rr.value == "ELATE") { ...c, cAE: c.cAE + 1 }
+        else c
       } else if (rr.extra == "B") {
-        if (rr.value == "E1") { ...acc, cB1: acc.cB1 + 1 }
-        else if (rr.value == "E2") { ...acc, cB2: acc.cB2 + 1 }
-        else if (rr.value == "ELATE") { ...acc, cBE: acc.cBE + 1 }
-        else acc
-      } else acc
+        if (rr.value == "E1") { ...c, cB1: c.cB1 + 1 }
+        else if (rr.value == "E2") { ...c, cB2: c.cB2 + 1 }
+        else if (rr.value == "ELATE") { ...c, cBE: c.cBE + 1 }
+        else c
+      } else c
     } else if (rr.kind == "merge") {
       if (rr.extra == "A")
         { ...acc, completedA: true,
@@ -121,7 +127,11 @@ module mergeOnceRow {
       { ...acc, sawOH: true,
         dropped: setReg(acc.dropped, rr.value, rr.auth, rr.stamp, rr.id, rr.kind) }
     } else if (rr.kind == "retry") {
-      { ...acc, sawRetry: true }
+      // A retry follows an interrupted merge when the first attempt copied
+      // evidence and did not write its retirement.
+      { ...acc, sawRetry: true,
+        retriedInterrupted: acc.retriedInterrupted
+          or (acc.firstCopiedA and not(acc.completedA)) }
     } else acc
 
   pure def allSourcesCopiedA(sc: Scene): bool =
@@ -244,7 +254,7 @@ module mergeOnceRow {
   pure def reached(s: State): bool =
     READERS.exists(r => {
       val o = s.facts.get(r)
-      o.sawRetry and o.completedA
+      o.retriedInterrupted and o.completedA
     })
 
   pure def createReached(s: State): bool = false

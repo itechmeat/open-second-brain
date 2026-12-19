@@ -98,8 +98,10 @@ retired has the witness `retiredStays-create`.
 4. `strikeGate`: the strike stamped exactly one day after the write counts, the
    strike stamped one and a half days after does not; half a day after counts;
    29 days before counts; a valid owner sentence accepts at the limit; a
-   fabricated quote gives the remedy followed by the owner's quote; a
-   classification is refused with the remedy alone; a classification equal to
+   fabricated quote gives the remedy followed by the owner's quote; an agent's
+   classification about the person is refused with the remedy alone, one about
+   a project is never gated, and one of a rule whose subject the owner
+   classified answers `owner-holds`; a classification equal to
    the one the device folds is `unchanged`; the owner's write and existing
    classification are never refused or counted; a feedback write whose
    supplied agent name differs from its strike identity is counted against the

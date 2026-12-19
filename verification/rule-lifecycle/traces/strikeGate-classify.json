@@ -185,12 +185,13 @@
             "1": {
               "results": [
                 {
+                  "foldedAuth": "agent",
                   "foldedClass": "person:tone",
                   "kind": "classification",
                   "outcome": "refused",
                   "reason": "person_rule_gated",
                   "remedy": "gate-remedy",
-                  "requestedClass": "project:alpha",
+                  "requestedClass": "person:style",
                   "sentence": "-",
                   "suppliedName": "agent-a",
                   "visibleStrikes": [

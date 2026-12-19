@@ -43,8 +43,10 @@
                 "stamp": 1,
                 "value": "confirmed"
               },
+              "firstCopiedA": false,
               "lateOnDropped": 0,
               "mergeReported": false,
+              "retriedInterrupted": false,
               "sawOH": false,
               "sawRetry": false,
               "seenE1": true,
@@ -70,8 +72,10 @@
                 "stamp": 1,
                 "value": "confirmed"
               },
+              "firstCopiedA": false,
               "lateOnDropped": 0,
               "mergeReported": false,
+              "retriedInterrupted": false,
               "sawOH": false,
               "sawRetry": false,
               "seenE1": true,
@@ -123,8 +127,10 @@
                 "stamp": 1,
                 "value": "confirmed"
               },
+              "firstCopiedA": true,
               "lateOnDropped": 0,
               "mergeReported": false,
+              "retriedInterrupted": false,
               "sawOH": false,
               "sawRetry": false,
               "seenE1": true,
@@ -150,8 +156,10 @@
                 "stamp": 1,
                 "value": "confirmed"
               },
+              "firstCopiedA": false,
               "lateOnDropped": 0,
               "mergeReported": false,
+              "retriedInterrupted": false,
               "sawOH": false,
               "sawRetry": false,
               "seenE1": true,

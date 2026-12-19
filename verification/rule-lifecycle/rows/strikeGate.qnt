@@ -12,7 +12,7 @@ module strikeGateRow {
     "strike-a-29", "strike-a-half", "strike-a-plus1", "strike-a-plus15",
     "strike-b-30", "strike-b-30t",
     "feedback-plain", "feedback-fabricated", "feedback-valid", "feedback-supplied",
-    "classification-new", "classification-same",
+    "classification-new", "classification-same", "classification-project",
     "owner-write", "owner-class",
   )
 
@@ -26,6 +26,7 @@ module strikeGateRow {
     visibleStrikes: List[Strike],
     requestedClass: str,
     foldedClass: str,
+    foldedAuth: str,
     sentence: str,
     outcome: str,
     reason: str,
@@ -96,6 +97,9 @@ module strikeGateRow {
         value: "agent-a", extra: "none", target: "agent-b" }
     else if (x == "classification-new")
       { id: "CL", kind: "classification", auth: "agent", stamp: now,
+        value: "person:style", extra: "-", target: "agent-a" }
+    else if (x == "classification-project")
+      { id: "CLP", kind: "classification", auth: "agent", stamp: now,
         value: "project:alpha", extra: "-", target: "agent-a" }
     else if (x == "classification-same")
       { id: "CLU", kind: "classification", auth: "agent", stamp: now,
@@ -114,6 +118,11 @@ module strikeGateRow {
     [subj]
   }
 
+  // A classification is about the person only for a person class; an agent's
+  // classification of a rule whose subject the owner holds answers owner-holds
+  // before any gate.
+  pure def classAboutPerson(c: str): bool = c == "person:tone" or c == "person:style"
+
   pure def countWindow(stamps: List[int], writeAt: int): int =
     stamps.foldl(0, (n, s) =>
       if (s >= writeAt - 60 and s <= writeAt + 2) n + 1 else n)
@@ -129,7 +138,8 @@ module strikeGateRow {
       val isClass = rr.kind == "classification"
       val ownerWrite = rr.kind == "owner-write"
       val ownerClass = rr.kind == "owner-class"
-      val aboutPerson = isFeedback or isClass
+      val aboutPerson = isFeedback or (isClass and classAboutPerson(rr.value))
+      val ownerHolds = isClass and acc.subject.auth == "human"
       val writerIdentity =
         if (isFeedback) rr.value else if (isClass) rr.target else "-"
       val suppliedName = if (isFeedback) rr.target else writerIdentity
@@ -146,9 +156,10 @@ module strikeGateRow {
         if (rule == NO_STRIKE_WINDOW) stamps.length()
         else countWindow(stamps, rr.stamp)
       val shouldRefuse = aboutPerson and not(validOwner) and not(equalClass)
-        and not(ownerWrite) and not(ownerClass) and selected >= 2
+        and not(ownerWrite) and not(ownerClass) and not(ownerHolds) and selected >= 2
       val outcome =
-        if (equalClass) "unchanged"
+        if (ownerHolds) "owner-holds"
+        else if (equalClass) "unchanged"
         else if (ownerWrite) "accepted"
         else if (ownerClass) "owner-holds"
         else if (shouldRefuse) "refused" else "accepted"
@@ -169,6 +180,7 @@ module strikeGateRow {
         visibleStrikes: acc.strikes,
         requestedClass: requestedClass,
         foldedClass: foldedClass,
+        foldedAuth: acc.subject.auth,
         sentence: sentence,
         outcome: outcome,
         reason: reason,
@@ -216,13 +228,15 @@ module strikeGateRow {
     val isClass = r.kind == "classification"
     val ownerWrite = r.kind == "owner-write"
     val ownerClass = r.kind == "owner-class"
-    val aboutPerson = isFeedback or isClass
+    val aboutPerson = isFeedback or (isClass and classAboutPerson(r.requestedClass))
+    val ownerHolds = isClass and r.foldedAuth == "human"
     val validOwner = isFeedback and r.sentence == "valid"
     val equalClass = isClass and r.requestedClass == r.foldedClass
     val shouldRefuse = aboutPerson and not(validOwner) and not(equalClass)
-      and not(ownerWrite) and not(ownerClass) and resultSpecCount(r) >= 2
+      and not(ownerWrite) and not(ownerClass) and not(ownerHolds) and resultSpecCount(r) >= 2
     val expectedOutcome =
-      if (equalClass) "unchanged"
+      if (ownerHolds) "owner-holds"
+      else if (equalClass) "unchanged"
       else if (ownerWrite) "accepted"
       else if (ownerClass) "owner-holds"
       else if (shouldRefuse) "refused" else "accepted"
@@ -241,10 +255,12 @@ module strikeGateRow {
   pure def resultReached(r: Result): bool = {
     val isFeedback = r.kind == "feedback"
     val isClass = r.kind == "classification"
-    val aboutPerson = isFeedback or isClass
+    val aboutPerson = isFeedback or (isClass and classAboutPerson(r.requestedClass))
+    val ownerHolds = isClass and r.foldedAuth == "human"
     val validOwner = isFeedback and r.sentence == "valid"
     val equalClass = isClass and r.requestedClass == r.foldedClass
     aboutPerson and resultSpecCount(r) >= 2 and not(validOwner) and not(equalClass)
+      and not(ownerHolds)
   }
 
   pure def holds(s: State): bool =
