@@ -14,8 +14,10 @@ settings state, the live gate ticket and recheck, the replay coverage,
 admission and source shard offset a release names, and the crash between the
 read and append of a release. The design gives each device two shards; the
 model collapses them to one stream per device because no accepted invariant
-rests on cross-shard arrival order: I1 compares record sets, the fold orders by
-the store order, I3 waits for completeness and I4 compares coverage. The
+rests on cross-shard arrival order: the fold orders by the store order, I3
+waits for completeness and I4 compares coverage. I1, the candidate
+`convergence`, is the property that arrival order would test, and its row
+keeps no arrival order (`invariants.md`). The
 environment chooses record creation, prefix delivery, forced takes, requests,
 looks, reads of an unreadable shard, lock occupancy, device crashes and the
 in-flight release read a crash drops. The initial state varies per row: the
