@@ -130,6 +130,11 @@ const UNCERTAIN_DIRNAME_FORMS: ReadonlyArray<readonly [string, (tail: string) =>
     (tail) =>
       `import { dirname, join } from "./helper.ts";\nconst base = dirname(__filename);\nexport const p = join(base, ${tail});\n`,
   ],
+  [
+    "a renamed dirname import from the POSIX path module",
+    (tail) =>
+      `import { dirname as fileDirectory, join } from "node:path/posix";\nconst base = fileDirectory(__filename);\nexport const p = join(base, ${tail});\n`,
+  ],
 ];
 
 /** The segments of a join that names the moved file beside it, and from the root. */
@@ -485,6 +490,10 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     [
       "a path named default import",
       `import { default as path, join } from "node:path";\nconst base = path.dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a renamed named dirname import",
+      `import { dirname as fileDirectory, join } from "node:path";\nconst base = fileDirectory(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
     ],
   ])(
     "a join after dirname of the global __filename through %s keeps the file reading",

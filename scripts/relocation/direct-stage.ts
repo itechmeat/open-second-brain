@@ -267,12 +267,12 @@ function isGlobalName(name: string, bindings: FileBindings): boolean {
 /**
  * How a callee name resolves to the location function `name`, called
  * directly or, with `asModule`, as the object of a member call. A single
- * import of the function, or of the whole module for a member call, from
- * a module that surely holds it, and a global name, resolve to it surely.
- * Any other binding (a module that may re-export it or holds it only for
- * POSIX paths, a local declaration, an assignment, a renamed or other
- * member, a name declared more than once) may hold it, and the call is
- * read both ways.
+ * import of the function, under any local name, or of the whole module
+ * for a member call, from a module that surely holds it, and a global
+ * name, resolve to it surely. Any other binding (a module that may
+ * re-export it or holds it only for POSIX paths, a local declaration, an
+ * assignment, an import of another member, a name declared more than
+ * once) may hold it, and the call is read both ways.
  */
 function calleeReading(
   local: string,
@@ -295,7 +295,9 @@ function callReading(node: ts.Expression, name: string, bindings: FileBindings):
   if (LOCATION_MODULES[name] === undefined) return "other";
   const callee = skipParentheses(node.expression);
   if (ts.isIdentifier(callee)) {
-    return callee.text === name ? calleeReading(name, name, false, bindings) : "other";
+    if (callee.text === name) return calleeReading(name, name, false, bindings);
+    const imported = bindings.imports.get(callee.text);
+    return imported?.member === name ? calleeReading(callee.text, name, false, bindings) : "other";
   }
   if (ts.isPropertyAccessExpression(callee) && callee.name.text === name) {
     const object = skipParentheses(callee.expression);
