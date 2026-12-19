@@ -8,12 +8,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { Writable } from "node:stream";
 
-import { freezeVault } from "../../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../../src/core/brain/freeze.ts";
 import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import { registerAllAdapters } from "../../../../src/core/install/adapters/all.ts";
 import { manifestPath } from "../../../../src/core/install/manifest.ts";
@@ -54,6 +54,23 @@ function applyOpts(): ApplyOpts {
   return { dryRun: false, force: false, stdout: sink, stderr: sink };
 }
 
+/**
+ * Adapters whose apply may start the host's own command line tool when it
+ * is on the path; a test seeds no host entry through them.
+ */
+const CLI_BACKED: ReadonlySet<string> = new Set(["codex", "copilot-cli"]);
+
+/** Every file under `root` with its bytes, by path relative to `root`. */
+function treeOf(root: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    out[relative(root, path)] = readFileSync(path, "utf8");
+  }
+  return out;
+}
+
 describe("every install adapter refuses a frozen vault before its first host write", () => {
   const adapters = registerAllAdapters().list();
 
@@ -71,9 +88,25 @@ describe("every install adapter refuses a frozen vault before its first host wri
       expect(existsSync(manifestPath(vault))).toBe(false);
     });
 
-    test(`${adapter.target}: uninstall writes nothing under the host home`, () => {
+    test(`${adapter.target}: uninstall leaves the host home and the manifest as they were`, () => {
+      // A host entry to remove: an uninstall that edited the host before
+      // its guard would change this tree. An adapter whose apply may start
+      // the host's own CLI is not seeded, so its row checks an empty home.
+      if (!CLI_BACKED.has(adapter.target)) {
+        unfreezeVault(vault, { agent: "@test" });
+        const payload = buildPayload({ vault, agent_name: "claude-vps", timezone: "UTC" });
+        adapter.apply(adapter.plan(payload, installEnv()), payload, installEnv(), applyOpts());
+        freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+      }
+      const home0 = treeOf(home);
+      const manifest0 = existsSync(manifestPath(vault))
+        ? readFileSync(manifestPath(vault), "utf8")
+        : null;
       expect(() => adapter.uninstall(installEnv(), applyOpts())).toThrow(VaultFrozenError);
-      expect(readdirSync(home)).toEqual([]);
+      expect(treeOf(home)).toEqual(home0);
+      expect(
+        existsSync(manifestPath(vault)) ? readFileSync(manifestPath(vault), "utf8") : null,
+      ).toBe(manifest0);
     });
   }
 });
