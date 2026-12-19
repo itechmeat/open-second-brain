@@ -36,13 +36,13 @@ module gateRow {
   pure val WRITE_R1 = 5
   pure val WRITE_R2 = 7
 
-  type GFold = { owner: int, via: int, since: int, pend: int }
-  pure val GINIT: GFold = { owner: -1, via: 0, since: 0, pend: 0 }
-  pure val VIA_NONE = 0
-  pure val VIA_CLAIM = 1
-  pure val VIA_FORCE = 2
-  pure val VIA_REQUEST = 3
-  pure val VIA_RELEASE = 4
+  type GFold = { owner: int, since: int, pend: int }
+  pure val GINIT: GFold = { owner: -1, since: 0, pend: 0 }
+  pure val CLAIM_FOLD: GFold = { owner: 0, since: 1, pend: 0 }
+  pure val CLAIM_SINCE_C0 = 1
+  pure val CLAIM_SINCE_C1 = 2
+  pure def isClaimFold(f: GFold): bool =
+    f.owner != -1 and (f.since == CLAIM_SINCE_C0 or f.since == CLAIM_SINCE_C1)
 
   type State = {
     wc1: bool,
@@ -132,57 +132,52 @@ module gateRow {
 
   pure def device2Written(st: State): int = if (st.wr2) 1 else 0
 
-  pure def symAtOrder(st: State, order: int): str =
+  pure def codeAtOrder(st: State, order: int): int =
+    if (st.wc1 and st.oc1 == order) 1
+    else if (st.wf1 and st.of1 == order) 2
+    else if (st.wr1 and st.or1 == order) 3
+    else 0
+
+  pure def recordAt(st: State, order: int): str =
     if (st.wc1 and st.oc1 == order) C1
     else if (st.wf1 and st.of1 == order) F1
     else if (st.wr1 and st.or1 == order) R1
     else "-"
 
-  pure def codeOf(sym: str): int =
-    if (sym == C1) 1
-    else if (sym == F1) 2
-    else if (sym == R1) 3
-    else if (sym == R2) 5
-    else 0
-
   pure def gStepFold(f: GFold, code: int): GFold =
-    if (code == 0) (if (f.owner == -1) { ...f, owner: 0, via: VIA_CLAIM, since: 1 } else f)
-    else if (code == 1) (if (f.owner == -1) { ...f, owner: 1, via: VIA_CLAIM, since: 2 } else f)
-    else if (code == 2) (if (f.owner != 1) { ...f, owner: 1, via: VIA_FORCE, since: 3, pend: 0 } else f)
+    if (code == 1) (if (f.owner == -1) { owner: 1, since: 2, pend: 0 } else f)
+    else if (code == 2) (if (f.owner != 1) { owner: 1, since: 3, pend: 0 } else f)
     else if (code == 3) {
-      if (f.owner == -1) { ...f, owner: 1, via: VIA_REQUEST, since: 4, pend: 0 }
+      if (f.owner == -1) { owner: 1, since: 4, pend: 0 }
       else if (f.owner != 1) { ...f, pend: 1 }
       else f
     } else if (code == 4) {
-      if (f.owner != -1 and f.pend == 1)
-        { ...f, owner: 1, via: VIA_RELEASE, since: 5, pend: 0 }
+      if (f.owner != -1 and f.pend == 1) { owner: 1, since: 5, pend: 0 }
       else f
     } else if (code == 5) {
-      if (f.owner == -1) { ...f, owner: 2, via: VIA_REQUEST, since: 6, pend: 0 }
+      if (f.owner == -1) { owner: 2, since: 6, pend: 0 }
       else if (f.owner != 2) { ...f, pend: 2 }
       else f
     } else f
 
   pure def foldWritten(st: State, start: GFold, limit: int): GFold = {
-    val s1 = if (limit >= 1) gStepFold(start, codeOf(symAtOrder(st, 1))) else start
-    val s2 = if (limit >= 2) gStepFold(s1, codeOf(symAtOrder(st, 2))) else s1
-    val s3 = if (limit >= 3) gStepFold(s2, codeOf(symAtOrder(st, 3))) else s2
-    if (limit >= 4) gStepFold(s3, codeOf(symAtOrder(st, 4))) else s3
+    val s1 = if (limit >= 1) gStepFold(start, codeAtOrder(st, 1)) else start
+    val s2 = if (limit >= 2) gStepFold(s1, codeAtOrder(st, 2)) else s1
+    val s3 = if (limit >= 3) gStepFold(s2, codeAtOrder(st, 3)) else s2
+    if (limit >= 4) gStepFold(s3, codeAtOrder(st, 4)) else s3
   }
 
   pure def foldDevice(st: State, device: int): GFold = {
-    val s0 = GINIT
     if (device == 0) {
-      val s1 = gStepFold(s0, 0)
-      val s2 = foldWritten(st, s1, st.p01)
+      val s2 = foldWritten(st, CLAIM_FOLD, st.p01)
       val s3 = if (st.p02 >= 1 and st.r2BeforeRel) gStepFold(s2, 5) else s2
       val s4 = if (st.relL1) gStepFold(s3, 4) else s3
       if (st.p02 >= 1 and not(st.r2BeforeRel)) gStepFold(s4, 5) else s4
     } else if (device == 1) {
-      val s1 = if (st.p10 >= 1) gStepFold(s0, 0) else s0
+      val s1 = if (st.p10 >= 1) CLAIM_FOLD else GINIT
       val s2 = foldWritten(st, s1, writtenCount(st))
       if (st.p10 >= 2) gStepFold(s2, 4) else s2
-    } else (if (st.wr2) gStepFold(s0, 5) else s0)
+    } else (if (st.wr2) gStepFold(GINIT, 5) else GINIT)
   }
 
   pure def apply(
@@ -201,7 +196,7 @@ module gateRow {
       else { enabled: false, st: st, record: "-" }
     } else if (act == "deliver") {
       if (who == 0 and a == 1 and st.p01 < writtenCount(st)) {
-        val sym = symAtOrder(st, st.p01 + 1)
+        val sym = recordAt(st, st.p01 + 1)
         { enabled: true, record: sym, st: { ...st, p01: st.p01 + 1 } }
       } else if (who == 0 and a == 2 and st.p02 < device2Written(st)) {
         { enabled: true, record: R2, st: { ...st, p02: st.p02 + 1 } }
@@ -218,10 +213,9 @@ module gateRow {
           val canRel = who == 0 and before.owner == 0 and before.pend == 1
             and not(st.lock0) and not(st.relL1)
           val stRel = if (canRel) { ...st, relL1: true, r2BeforeRel: st.wr2 } else st
-          val after = foldDevice(stRel, who)
+          val after = if (canRel) gStepFold(before, 4) else before
           val unread = who == 0 and st.unread0
-          val isClaim = after.owner == who and after.via == VIA_CLAIM
-            and after.since != 0
+          val isClaim = after.owner == who and isClaimFold(after) and after.since != 0
           val seenBefore = isClaim and seenOf(st, who) == after.since
           val seen2 =
             if (isClaim and not(seenBefore) and rule != NO_CLAIM_SETTLE)
@@ -231,15 +225,15 @@ module gateRow {
             if (canRel) 0
             else if (after.owner == -1) 2
             else if (after.owner != who) 0
-            else if (after.via == VIA_CLAIM and not(seenBefore)
+            else if (isClaimFold(after) and not(seenBefore)
               and rule != NO_CLAIM_SETTLE) 0
             else 1
           val passed = not(unread) and mode != 0
           val badPass = passed and
             (unread or canRel or
               (if (after.owner == -1) false
-               else after.owner != who or (after.via == VIA_CLAIM and not(seenBefore))))
-          val claimPass = passed and after.owner == who and after.via == VIA_CLAIM
+               else after.owner != who or (isClaimFold(after) and not(seenBefore))))
+          val claimPass = passed and after.owner == who and isClaimFold(after)
             and seenBefore
           { enabled: true, record: if (passed) "pass" else "refuse",
             st: { ...seen2,
@@ -257,7 +251,7 @@ module gateRow {
         val mode = ticketOf(st, who)
         val before = foldDevice(st, who)
         val unread = who == 0 and st.unread0
-        val isClaim = before.owner == who and before.via == VIA_CLAIM
+        val isClaim = before.owner == who and isClaimFold(before)
           and before.since != 0
         val seenNow = isClaim and seenOf(st, who) == before.since
         val settled = not(isClaim) or seenNow or rule == NO_CLAIM_SETTLE
@@ -268,7 +262,7 @@ module gateRow {
         val badPass = passed and
           (unread or mode == 0 or
             (if (before.owner == -1) mode != 2
-             else before.owner != who or (before.via == VIA_CLAIM and not(seenNow))))
+             else before.owner != who or (isClaimFold(before) and not(seenNow))))
         val stNext = { ...setTicket(st, who, 0),
                        bad: st.bad or badPass }
         { enabled: mode != 0, record: if (passed) "pass" else "refuse",
