@@ -35,7 +35,7 @@ describe("the guided scanner", () => {
   test("braces inside strings and comments leave the action scope as it is", () => {
     const text = [
       "  action deliver = {",
-      '    val opened = "{"',
+      '    val closed = "}"',
       "    // }",
       "    /* } */",
       "    all {",
