@@ -711,13 +711,13 @@ function compareTrees(
       }
       if (isReferenceLocation(path)) {
         const mapped = mappedText(baseText, targetsAll);
-        if (mapped === headText) count("reference");
-        else if (path.endsWith(".json")) {
+        if (path.endsWith(".json")) {
           count("reference");
           if (!jsonEqual(baseText, headText, targetsAll)) {
             finding("reference", path, `${path} differs beyond the mapped paths`);
           }
-        } else if (registryEqual(path, mapped, headText)) count("registry");
+        } else if (mapped === headText) count("reference");
+        else if (registryEqual(path, mapped, headText)) count("registry");
         else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
           count("registry");
           const reordered = isSubMultiset(mapped, headText) && isSubMultiset(headText, mapped);

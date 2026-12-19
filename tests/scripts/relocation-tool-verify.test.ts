@@ -1151,6 +1151,25 @@ describe("JSON reference re-wrap", () => {
     expect(classCount(mapped, "reference")).toBe(1);
   });
 
+  test("a JSON file with a mapped plain path and a kept escaped old path is a finding", () => {
+    const escaped = A.replaceAll("/", "\\/");
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `{"area":"demo","code":["${A}","${escaped}"]}\n`,
+    });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/catalog/demo.json",
+      `{"area":"demo","code":["${A_NEW}","${escaped}"]}\n`,
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
   test("an unchanged JSON file with an escaped old path is a finding", () => {
     const root = repo({
       ...baseTree(),
