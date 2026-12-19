@@ -30,7 +30,7 @@ and `traces/gate-exclusive-request-race.json`. The follow-up change
 
 | Definition | Sentence | Sources | Status | Control rule | Witness |
 | --- | --- | --- | --- | --- | --- |
-| `convergence` | Two devices whose folded owner-record sets are equal name the same owner, pending request and request outcomes. | S1, S7 | accepted | `DEVICE_ORDER` | `convergenceUnreached` |
+| `convergence` | Two devices whose folded owner-record sets are equal name the same owner, pending request and request outcomes. | S1, S7 | candidate | `DEVICE_ORDER` | `convergenceUnreached` |
 | `localGateSound` | A device passes the live gate only if its own fold names it owner, the look handed no pending request over, a non-forced claim waited one look, forced and unbound roles pass at once, and unreadable owner records refuse. | S2, S7 | accepted | `NO_CLAIM_SETTLE` | `localGateUnreached` |
 | `quiescentAgreement` | Once every owner record has arrived, every device the fold names owner has looked since and no request is pending, every device names the same owner and outcome, and one ownership period grants at most one request. | S1, S3, S7 | accepted | `GRANT_IMMEDIATE` | `quiescentUnreached` |
 | `handoverContinuity` | A device that became owner through a release runs no replay window until it holds the coverage the release names and the admission's shard offset; after a forced take it continues from the newest coverage it holds. | S4, S7 | accepted | `SKIP_WAIT_FOR_SYNC` | `handoverUnreached` |
@@ -38,6 +38,16 @@ and `traces/gate-exclusive-request-race.json`. The follow-up change
 | Deferred property | Sentence | Sources | Status | Witnesses | Follow-up |
 | --- | --- | --- | --- | --- | --- |
 | exclusiveLivePass | No two devices pass the live gate at the same moment. | S5 | deferred | `gate-exclusive-forced`, `gate-exclusive-claim-race`, `gate-exclusive-request-race` | `dream-owner-exclusive-pass` |
+
+`convergence` stays a candidate. The row folds the held prefixes of every
+device in one fixed order, so the order in which records arrived never enters
+the fold and the property holds by construction; `DEVICE_ORDER` replaces the
+fold function of two devices instead of weakening the store's ordering rule,
+and the witness holds at `init`. Rule 4 needs a row that keeps each device's
+arrival order and sorts it by the store's rule, which the declaring change
+`dream-door` brings. In the accepted rows, the forced half of
+`handoverContinuity` and the agreement half of `quiescentAgreement` hold by
+construction and have no control of their own (`decisions.md`, "Controls and witnesses").
 
 ## Pairs worked by hand
 

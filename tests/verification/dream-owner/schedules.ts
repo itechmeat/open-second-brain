@@ -60,7 +60,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     step("deliver", 0, 1, 0),
     step("gate", 0),
   ]),
-  schedule("gate", "crash", "fresh", 10, [
+  schedule("gate", "crash", "noted", 10, [
     step("setLock", 0, 1),
     step("gate", 0),
     step("crash", 0),

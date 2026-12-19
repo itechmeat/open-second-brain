@@ -2,7 +2,7 @@
   "version": 1,
   "schedule": "gate-crash",
   "row": "gate",
-  "initial": "fresh",
+  "initial": "noted",
   "maxSteps": 10,
   "steps": ["setLock", "gate", "crash"],
   "states": [
@@ -11,7 +11,7 @@
       "picks": {
         "a": null,
         "b": null,
-        "picked": "fresh",
+        "picked": "noted",
         "who": null
       },
       "vars": {
@@ -19,7 +19,7 @@
           "index": 0
         },
         "act": "init",
-        "choice": "fresh",
+        "choice": "noted",
         "idx": 0,
         "reader": 0,
         "record": "-",
@@ -32,7 +32,7 @@
           "lockHolder": -1,
           "lockLive": false,
           "relL1": false,
-          "seen0": 0,
+          "seen0": 1,
           "seen1": 0,
           "ticket0": 0,
           "ticket1": 0,
@@ -56,7 +56,7 @@
           "index": 1
         },
         "act": "setLock",
-        "choice": "fresh",
+        "choice": "noted",
         "idx": 1,
         "reader": 0,
         "record": "lock",
@@ -69,7 +69,7 @@
           "lockHolder": 0,
           "lockLive": true,
           "relL1": false,
-          "seen0": 0,
+          "seen0": 1,
           "seen1": 0,
           "ticket0": 0,
           "ticket1": 0,
@@ -93,13 +93,13 @@
           "index": 2
         },
         "act": "gate",
-        "choice": "fresh",
+        "choice": "noted",
         "idx": 2,
         "reader": 0,
-        "record": "refuse",
+        "record": "pass",
         "st": {
           "bad": false,
-          "claimPassSeen": false,
+          "claimPassSeen": true,
           "h0c1": false,
           "h0f1": false,
           "h0r1": false,
@@ -108,7 +108,7 @@
           "relL1": false,
           "seen0": 1,
           "seen1": 0,
-          "ticket0": 0,
+          "ticket0": 1,
           "ticket1": 0,
           "unread0": false,
           "wc1": false,
@@ -130,13 +130,13 @@
           "index": 3
         },
         "act": "crash",
-        "choice": "fresh",
+        "choice": "noted",
         "idx": 3,
         "reader": 0,
         "record": "crash",
         "st": {
           "bad": false,
-          "claimPassSeen": false,
+          "claimPassSeen": true,
           "h0c1": false,
           "h0f1": false,
           "h0r1": false,
