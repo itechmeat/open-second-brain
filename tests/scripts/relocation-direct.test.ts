@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { formatReport, relocate } from "../../scripts/relocate.ts";
 import type { DirectPlan, RefusalCode } from "../../scripts/relocation/types.ts";
+import { Workspace } from "../../scripts/relocation/workspace.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import {
   readTree,
@@ -783,6 +784,19 @@ describe("direct previews and repeats", () => {
     expect(result.report.removedDirectories).toEqual([]);
     expect(readTree(root, A)).toBe(BODY);
     expect(existsSync(join(root, "src/core/old"))).toBe(true);
+  });
+
+  test("a directory that still holds an entry or no longer stands is kept without an error", () => {
+    const root = tree({ "src/core/full/a.ts": BODY });
+    mkdirSync(join(root, "src/core/empty"), { recursive: true });
+    const removed = new Workspace(root).removeDirectories([
+      "src/core/full",
+      "src/core/gone",
+      "src/core/empty",
+    ]);
+    expect(removed).toEqual(["src/core/empty"]);
+    expect(readTree(root, "src/core/full/a.ts")).toBe(BODY);
+    expect(existsSync(join(root, "src/core/empty"))).toBe(false);
   });
 
   // A read-only parent refuses the removal only where permissions bind the user.
