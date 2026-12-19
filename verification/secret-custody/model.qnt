@@ -132,9 +132,12 @@ module machine {
 
   val protectionUnreached = not(protectionReached)
 
+  // A request that presents a revoked credential, or a previous generation at
+  // or after its grace deadline.
   val credentialReached =
     observations.foldl(false, (found, o) =>
-      found or (o.op == "auth" and not(credentialFactsOk(o))))
+      found or (o.op == "auth" and (o.tokenStatus == "revoked"
+        or (o.tokenKind == "previous" and o.tokenHasPrev and o.at >= o.tokenDeadline))))
 
   val credentialUnreached = not(credentialReached)
 

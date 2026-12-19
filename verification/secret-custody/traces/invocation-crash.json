@@ -3,7 +3,7 @@
   "schedule": "invocation-crash",
   "initial": "fresh",
   "maxSteps": 8,
-  "steps": ["wrap", "commitWrap", "crash", "requestInvoke"],
+  "steps": ["wrap", "commitWrap", "unlock", "crash", "requestInvoke"],
   "states": [
     {
       "action": "init",
@@ -219,6 +219,77 @@
       }
     },
     {
+      "action": "unlock",
+      "picks": {
+        "a": null,
+        "c": "c1",
+        "k": null,
+        "picked": null,
+        "r": null,
+        "v": "v1"
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "unlock",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": false,
+          "v2": false
+        },
+        "held": {
+          "c1": ["v1"],
+          "c2": []
+        },
+        "idx": 3,
+        "keyForm": {
+          "v1": "wrapped",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": -999,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -999,
+          "v2": -999
+        },
+        "seq": 0,
+        "tokenCurrent": {
+          "v1": 1,
+          "v2": 1
+        },
+        "tokenPrev": {
+          "v1": 0,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
       "action": "crash",
       "picks": {
         "a": null,
@@ -230,7 +301,7 @@
       },
       "vars": {
         "#meta": {
-          "index": 3
+          "index": 4
         },
         "act": "crash",
         "allowArgv": {
@@ -250,7 +321,7 @@
           "c1": [],
           "c2": []
         },
-        "idx": 3,
+        "idx": 4,
         "keyForm": {
           "v1": "wrapped",
           "v2": "raw"
@@ -301,7 +372,7 @@
       },
       "vars": {
         "#meta": {
-          "index": 4
+          "index": 5
         },
         "act": "requestInvoke",
         "allowArgv": {
@@ -321,7 +392,7 @@
           "c1": [],
           "c2": []
         },
-        "idx": 4,
+        "idx": 5,
         "keyForm": {
           "v1": "wrapped",
           "v2": "raw"

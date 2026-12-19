@@ -92,6 +92,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("invocation-crash", [
     step("wrap", "c1", "v1"),
     step("commitWrap", "c1", "v1"),
+    step("unlock", "c1", "v1"),
     step("crash"),
     step("requestInvoke", "c1", "v1", "echo", 0),
   ]),
