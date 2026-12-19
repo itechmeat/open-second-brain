@@ -5,7 +5,8 @@
  * five forms plus literal `require()` calls and `mock.module` paths,
  * whole-path references, re-keyed declarations. It then proves the
  * staged tree (no stale importer, the mapped graph equal) and only
- * then writes: new files first, edited files next, old paths last.
+ * then writes: new files first, edited files next, old paths last, and
+ * removes the directories the old paths leave empty.
  * No shim is created.
  */
 
@@ -103,6 +104,7 @@ function emptyReport(dryRun: boolean): Report {
     followUp: [],
     resources: [],
     prefixes: [],
+    removedDirectories: [],
   };
 }
 
@@ -490,6 +492,9 @@ export function runDirect(options: DirectOptions): RunResult {
   }
   const { rows, log, importers, prefixes } = outcome;
   const refusals = [...outcome.refusals, ...overlapRefusals(pendingDirect(plan, outcome), pending)];
+  // The directories the old paths leave empty are named by a dry run and
+  // removed by a real one after its writes.
+  const directories = refusals.length === 0 ? workspace.emptiedDirectories() : [];
   const report = assembleReport(
     options,
     rows,
@@ -502,8 +507,20 @@ export function runDirect(options: DirectOptions): RunResult {
     facts,
   );
   if (refusals.length > 0) return { exitCode: EXIT_REFUSED, report };
-  if (!options.dryRun) workspace.apply();
-  return { exitCode: EXIT_OK, report };
+  if (options.dryRun) {
+    return {
+      exitCode: EXIT_OK,
+      report: { ...report, removedDirectories: sortedUnique(directories) },
+    };
+  }
+  workspace.apply();
+  return {
+    exitCode: EXIT_OK,
+    report: {
+      ...report,
+      removedDirectories: sortedUnique(workspace.removeDirectories(directories)),
+    },
+  };
 }
 
 /** What one direct plan would do to the tree, computed in memory. */

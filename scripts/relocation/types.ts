@@ -203,8 +203,13 @@ export interface Report {
   readonly prefixes?: ReadonlyArray<string>;
   /** The counts per class of an equivalence report (command `verify`). */
   readonly classes?: ReadonlyArray<{ readonly name: string; readonly count: number }>;
-  /** The whole diff of every file the plan lists as edited by hand. */
+  /**
+   * The diff of every file the plan lists as edited by hand and of every
+   * edited declaration, each changed line once with three lines of context.
+   */
   readonly manualDiffs?: ReadonlyArray<string>;
+  /** Directories a direct relocation removed, or would remove in a dry run. */
+  readonly removedDirectories?: ReadonlyArray<string>;
   readonly candidates?: ReadonlyArray<DoorsCandidate>;
   readonly retargeted?: ReadonlyArray<DoorsRetargeted>;
   readonly kept?: ReadonlyArray<DoorsKept>;

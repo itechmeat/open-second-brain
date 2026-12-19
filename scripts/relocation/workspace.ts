@@ -9,10 +9,18 @@
  * run compute the same result.
  */
 
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, type Dirent } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+  type Dirent,
+} from "node:fs";
 import { join } from "node:path";
 
-import { SHIM_MARKER } from "./types.ts";
+import { compareCodeUnits, SHIM_MARKER } from "./types.ts";
 
 /** What lies at a path: nothing, a regular file, or anything else. */
 export type EntryKind = "absent" | "file" | "obstructed";
@@ -55,6 +63,15 @@ export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 
 function nativePath(root: string, path: string): string {
   return path === "" ? root : join(root, ...path.split("/"));
+}
+
+/** Every directory a path stands in, from the top one down to the one that holds it. */
+function directoriesOf(path: string): string[] {
+  const directories: string[] = [];
+  for (let slash = path.indexOf("/"); slash >= 0; slash = path.indexOf("/", slash + 1)) {
+    directories.push(path.slice(0, slash));
+  }
+  return directories;
 }
 
 /** A view of a tree with in-memory changes on top. */
@@ -179,6 +196,56 @@ export class Workspace {
   /** Whether `path` is deleted in memory. */
   isDeleted(path: string): boolean {
     return this.overlay.has(path) && this.overlay.get(path) === null;
+  }
+
+  /**
+   * The directories the recorded deletions leave empty, deepest first:
+   * each directory a deleted file stands in whose every entry is a file
+   * the run deletes or a directory of the same kind, up to the top
+   * directory of the deleted path, which is never taken. A directory that
+   * holds any other entry, or that was empty before the run, stays, and
+   * so do the directories above it.
+   */
+  emptiedDirectories(): string[] {
+    const deleted = new Set(this.removedPaths());
+    // A directory a created file stands in holds a file after the run; a
+    // directory a deleted file stands in is one the run may empty.
+    const occupied = new Set(this.createdPaths().flatMap(directoriesOf));
+    const vacated = new Set([...deleted].flatMap(directoriesOf));
+    const emptied = new Set<string>();
+    const prune = (dir: string): boolean => {
+      if (emptied.has(dir)) return true;
+      // The top directory of a deleted path stays, whatever it holds.
+      if (!dir.includes("/") || occupied.has(dir) || !vacated.has(dir)) return false;
+      for (const entry of this.listing(dir) ?? []) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory() ? !prune(path) : !deleted.has(path)) return false;
+      }
+      emptied.add(dir);
+      return true;
+    };
+    for (const dir of vacated) prune(dir);
+    return [...emptied].toSorted(
+      (a, b) => b.split("/").length - a.split("/").length || compareCodeUnits(a, b),
+    );
+  }
+
+  /**
+   * Remove the given directories from disk, in the order given, and
+   * return the ones removed: a directory that is not empty or no longer
+   * stands stays, and so do the ones above it.
+   */
+  removeDirectories(directories: ReadonlyArray<string>): string[] {
+    const removed: string[] = [];
+    for (const dir of directories) {
+      try {
+        rmdirSync(nativePath(this.root, dir));
+        removed.push(dir);
+      } catch {
+        // A directory that holds anything, or no longer stands, stays.
+      }
+    }
+    return removed;
   }
 
   /** Replay the recorded operations on disk, in the order they were recorded. */

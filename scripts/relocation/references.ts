@@ -146,6 +146,16 @@ function escapeRegExp(text: string): string {
 const PATH_BEFORE = "[A-Za-z0-9_./-]";
 
 /**
+ * What continues a path when it stands after it: a name, a directory, an
+ * extension or the separator a JSON string writes.
+ */
+const PATH_AFTER = "[A-Za-z0-9_/-]|\\.[A-Za-z0-9]|\\\\/";
+
+/** The same two tests, each at one position of a text. */
+const CHARACTER_BEFORE = new RegExp(PATH_BEFORE, "y");
+const CHARACTER_AFTER = new RegExp(PATH_AFTER, "y");
+
+/**
  * A pattern that finds a repository-relative path as a whole path: not
  * preceded by a letter, digit or one of `_./-`, or preceded by `./`
  * that itself starts a path, and not followed by a letter, digit, one
@@ -155,25 +165,106 @@ const PATH_BEFORE = "[A-Za-z0-9_./-]";
  */
 export function wholePathPattern(path: string): RegExp {
   return new RegExp(
-    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9]|\\\\/)`,
+    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?!${PATH_AFTER})`,
     "g",
   );
+}
+
+/** Whether the character at `index` of `text` continues a path that stands before it. */
+function continuesBefore(text: string, index: number): boolean {
+  CHARACTER_BEFORE.lastIndex = index;
+  return CHARACTER_BEFORE.test(text);
+}
+
+/** Whether a whole path starts at `index` of `text`, by the rule of the whole-path pattern. */
+function startsPath(text: string, index: number): boolean {
+  if (index === 0 || !continuesBefore(text, index - 1)) return true;
+  // A `./` stands before a path when no path character stands before the dot.
+  return (
+    text[index - 2] === "." &&
+    text[index - 1] === "/" &&
+    (index === 2 || !continuesBefore(text, index - 3))
+  );
+}
+
+/** Whether a whole path ends at `index` of `text`, by the rule of the whole-path pattern. */
+function endsPath(text: string, index: number): boolean {
+  if (index === text.length) return true;
+  CHARACTER_AFTER.lastIndex = index;
+  return !CHARACTER_AFTER.test(text);
+}
+
+/** A part of a text between two positions that is a whole path. */
+export interface WholePathSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Every span of `text` that is a whole path, by the rule the whole-path
+ * pattern holds a reference file to: a path starts at the text or after
+ * a character that does not continue a path, a `./` that starts one
+ * included, and ends at the text or before a character that does not
+ * continue one. A fragment, a query, a line number, more text after a
+ * path or other text before it does not hide it; a longer path, another
+ * extension or a name that starts with it does not pass for it. At a
+ * start the longest span comes first, and a span longer than `longest`
+ * is left out.
+ */
+export function wholePathSpans(text: string, longest: number = text.length): WholePathSpan[] {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (let index = 0; index <= text.length; index += 1) {
+    if (startsPath(text, index)) starts.push(index);
+    if (index > 0 && endsPath(text, index)) ends.push(index);
+  }
+  const spans: WholePathSpan[] = [];
+  for (const start of starts) {
+    for (let position = ends.length - 1; position >= 0; position -= 1) {
+      const end = ends[position]!;
+      if (end <= start) break;
+      if (end - start <= longest) spans.push({ start, end });
+    }
+  }
+  return spans;
+}
+
+/**
+ * Every start of `text` that is a whole path, the longest first: what a
+ * literal that begins with a path may name.
+ */
+export function wholePathHeads(text: string): string[] {
+  const heads: string[] = [];
+  for (let end = text.length; end > 0; end -= 1) {
+    if (endsPath(text, end)) heads.push(text.slice(0, end));
+  }
+  return heads;
 }
 
 /**
  * The plan sources under `src/` that a parsed file names by a string
  * literal holding the path relative to `src/`: a spelling no rewrite
- * reads, because the root it is joined to is not literal.
+ * reads, because the root it is joined to is not literal. The path is
+ * read as a whole path, as a reference file reads it, so a fragment, a
+ * line number, a query, more text after it or other text before it does
+ * not hide it.
  */
 export function sourceRelativeNames(
   sourceFile: ts.SourceFile,
   sources: ReadonlyMap<string, string>,
 ): string[] {
   const named = new Set<string>();
+  let longest = 0;
+  for (const path of sources.keys()) {
+    longest = Math.max(longest, path.length - SOURCE_PREFIX.length);
+  }
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node)) {
-      const source = `${SOURCE_PREFIX}${node.text}`;
-      if (sources.has(source)) named.add(source);
+      const text = node.text;
+      for (const { start, end } of wholePathSpans(text, longest)) {
+        const source = `${SOURCE_PREFIX}${text.slice(start, end)}`;
+        if (sources.has(source)) named.add(source);
+      }
     }
     ts.forEachChild(node, visit);
   };
