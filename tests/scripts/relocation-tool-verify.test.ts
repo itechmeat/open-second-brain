@@ -672,6 +672,35 @@ describe("JSON reference re-wrap", () => {
     );
   });
 
+  test("a reordered integer key or a number with other digits is a finding", () => {
+    const head = (order: string, size: string): string =>
+      `{"code": ["${A_NEW}"], ${order}, "size": ${size}}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `{"code": ["${A}"], "2": "b", "1": "a", "size": 9007199254740992}\n`,
+    });
+    direct(root);
+    write(
+      root,
+      "docs/catalog/demo.json",
+      `{\n  "code": ["${A_NEW}"],\n  "2": "b",\n  "1": "a",\n  "size": 9007199254740992\n}\n`,
+    );
+    const rewrapped = verify(root);
+    expect(rewrapped.report.refusals).toEqual([]);
+    expect(classCount(rewrapped, "reference")).toBe(1);
+    for (const changed of [
+      head(`"1": "a", "2": "b"`, "9007199254740992"),
+      head(`"2": "b", "1": "a"`, "9007199254740993"),
+    ]) {
+      write(root, "docs/catalog/demo.json", changed);
+      const control = verify(root);
+      expect(control.exitCode).toBe(1);
+      expect(control.report.refusals).toContainEqual(
+        expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+      );
+    }
+  });
+
   test("a dropped duplicate key is a finding", () => {
     const root = repo({
       ...baseTree(),

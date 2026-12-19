@@ -566,49 +566,36 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   return true;
 }
 
-/** The keys of one JSON object as written, a numeric key by its value. */
-function jsonKeys(object: ts.ObjectLiteralExpression): string[] {
-  return object.properties.map((property) => {
-    const name = property.name;
-    if (name === undefined) return "";
-    if (ts.isNumericLiteral(name)) return String(Number(name.text));
-    return ts.isComputedPropertyName(name) ? "" : name.text;
-  });
-}
-
-/** Whether a JSON text repeats a key in one object: a parse keeps the last one only. */
-function repeatedJsonKey(text: string): boolean {
-  const file = ts.parseJsonText("reference.json", text);
-  let repeated = false;
-  const walk = (node: ts.Node): void => {
-    if (repeated) return;
-    if (ts.isObjectLiteralExpression(node)) {
-      const names = jsonKeys(node);
-      if (new Set(names).size !== names.length) repeated = true;
-    }
-    ts.forEachChild(node, walk);
-  };
-  ts.forEachChild(file, walk);
-  return repeated;
+/** The tokens of a JSON text: a string by its value, any other token as written. */
+function jsonTokens(text: string): string[] {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
+  const tokens: string[] = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    tokens.push(
+      kind === ts.SyntaxKind.StringLiteral
+        ? JSON.stringify(scanner.getTokenValue())
+        : scanner.getTokenText(),
+    );
+  }
+  return tokens;
 }
 
 /**
- * Whether two JSON texts hold the same value in the same order of keys and
- * elements, whatever their whitespace: a formatter re-wraps lines and
- * never reorders a document. A repeated key is no value comparison, since
- * a parse would drop every earlier one.
+ * Whether two JSON texts hold the same tokens in the same order, whatever
+ * their whitespace: a formatter re-wraps lines and never reorders a
+ * document, drops a repeated key or rewrites the digits of a number, all
+ * of which a comparison of parsed values would hide.
  */
 export function jsonEqual(baseText: string, headText: string): boolean {
   try {
-    return (
-      !repeatedJsonKey(baseText) &&
-      !repeatedJsonKey(headText) &&
-      JSON.stringify(JSON.parse(baseText) as unknown) ===
-        JSON.stringify(JSON.parse(headText) as unknown)
-    );
+    JSON.parse(baseText);
+    JSON.parse(headText);
   } catch {
     return false;
   }
+  const base = jsonTokens(baseText);
+  const head = jsonTokens(headText);
+  return base.length === head.length && base.every((token, index) => token === head[index]);
 }
 
 /** The fields of an exception a direct relocation rewrites when its file moves. */
