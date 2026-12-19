@@ -39,7 +39,7 @@ Every characterisation test is written first and passes on the base before the c
 - [x] 3.1 `removal-marker.ts` and `legacy-kept.ts`: the two paths computed in storage, and the four re-exported names taken from the rules file by their importers. A test holds that each path equals the path of the base.
 - [x] 3.2 `owner-only-copy.ts`: owner protection as a required parameter; adapt `backup.ts`, `local-state.ts` and `src/core/brain/secrets/store.ts`. Test first: a call without protection is refused before any byte is copied; the Windows protection path and the warning behaviour stay as on the base.
 - [x] 3.3 Replaced by the measurement of Decision 6: no cut of `device-config.ts`. Its three edges lie inside the migration unit, and moving it to `src/core/runtime/` adds no direction proposal because `core/store-migration` already reaches `core/machine`. Case 6 of the seam test holds the measurement; `migrate.ts`, `outcome.ts`, `rollback.ts`, `device-config.ts` and `ensure-current.ts` keep the device configuration behaviour.
-- [x] 3.4 Run the tests of 2.2, 2.3 and 2.5 and `bun test tests/core/store-migration`; cases 4 to 6 of the seam test list no edge. Change the rows of `docs/module-store-remainder.md` only where an export of a storage file changed, and run `bun test tests/contract/store-door/inventory.test.ts`.
+- [x] 3.4 Run the tests of 2.2, 2.3 and 2.5 and `bun test tests/core/store-migration`; cases 4 and 5 of the seam test list no edge and case 6 pins the three imports of 3.3. Change the rows of `docs/module-store-remainder.md` only where an export of a storage file changed, and run `bun test tests/contract/store-door/inventory.test.ts`.
 
 ## 4. D2, the board page (Decision 4)
 
