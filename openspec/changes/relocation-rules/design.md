@@ -146,7 +146,7 @@ One run that stages everything before it writes anything, built on the existing 
 7. rewrite the whole-path references of the reference set, now with `verification/` and `.github/` added to it, move the resources, and list as `prefix <file> <directory>` every file outside the plan, a test, a script, a hook or a source file, that names, in a string literal or in literal segments of a path join, a directory the plan moves a source file or a resource out of: such a file may locate files by that directory, and the tool cannot know whether its population changed;
 8. re-key `exceptions[].imports` of every declaration to the mapped path, re-sort the list, and rewrite each `until` to the form M1 gives under the catalogue of the tree; the report lists every `module.json` it edited;
 9. check the staged result: no importer of an old path, no unresolved specifier, the mapped graph equal to the earlier one;
-10. write the result, with no shim: new files first, edited files next, the old paths last;
+10. write the result, with no shim: new files first, edited files next, the old paths last; then remove every directory the old paths leave empty, below the top directory of an old path, and list each as `removed directory <path>` in the report, which a dry run lists as well; a directory that holds any other entry, receives a new file or was empty before the run stays;
 11. list the regeneration commands of Decision 7.
 
 Refusals, each with a fixed code, no write and exit 1 (exit 2 for an invalid plan):

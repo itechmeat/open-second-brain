@@ -105,6 +105,20 @@ The command `direct` SHALL write every moved file at its final path, remove the 
 - **WHEN** an import edge still resolves to an old path after staging
 - **THEN** the run refuses with `stale-importer`, names the importer and has written nothing
 
+### Requirement: A direct relocation removes the directories it empties
+
+After its writes, `direct` SHALL remove every directory the old paths leave empty, below the top directory of an old path, and list each in its report; a dry run SHALL list the same directories and write nothing. A directory that holds any other entry, receives a new file or was empty before the run SHALL stay. A removal that fails for any reason other than an entry in the directory or a directory that no longer stands SHALL fail the run with that error.
+
+#### Scenario: A move that empties a directory
+
+- **WHEN** a plan moves every file out of a directory below the top directory of its path
+- **THEN** the run removes that directory and each parent it empties and lists them in its report
+
+#### Scenario: A directory that still holds a file
+
+- **WHEN** a directory the old paths stand in also holds a file outside the plan
+- **THEN** the run keeps that directory and every directory above it
+
 ### Requirement: Alternate loaders, mocks and references follow the move
 
 `direct` SHALL retarget the literal specifier of an existing `require()` call and the first argument of `mock.module` that resolve to a moved file, without moving or changing the call, and SHALL rewrite whole-path references in the reference set, which SHALL include the verification folder and the workflow files. A reference it cannot read SHALL refuse the run unless the plan lists its file as edited by hand.
