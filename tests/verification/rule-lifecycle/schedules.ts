@@ -109,7 +109,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("mergeOnce", "left", ["mergeA-shared", "mergeA-private", "mergeA-complete"]),
   schedule("mergeOnce", "right", ["mergeA-shared", "retryA"]),
   schedule("mergeOnce", "witness", ["mergeA-private", "retryA"]),
-  schedule("mergeOnce", "limitA", ["mergeA-shared", "mergeA-private", "mergeA-complete", "mergeB"]),
+  schedule("mergeOnce", "limitA", ["mergeB", "mergeA-shared", "mergeA-private", "mergeA-complete"]),
   schedule("mergeOnce", "limitB", [
     "mergeA-shared",
     "mergeA-private",
@@ -129,7 +129,6 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("chainTip", "witness", ["supersede-A-B", "supersede-A-B-2"], "d2"),
   schedule("chainTip", "cycle", ["supersede-A-B", "supersede-B-A"], "d2"),
   schedule("chainTip", "depth-one", ["supersede-A-B"], "d1"),
-  schedule("chainTip", "clock", ["supersede-A-B", "supersede-A-B-2"], "d2"),
   schedule("stateOnly", "left", ["remove", "state"]),
   schedule("stateOnly", "right", ["remove", "state", "source"]),
   schedule("stateOnly", "source-before", ["state", "source"]),

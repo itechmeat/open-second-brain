@@ -83,7 +83,8 @@ owner's words by `writePreference` at human (the principle is not a derived
 field), and the owner's subject by a classification at human. The `ownerWins`
 row carries owner status, words and subject records at human authority, equal
 authority records at different stamps, agent and model writes, and the create
-that starts a new incarnation.
+that starts a new incarnation, except over the owner's rejection, whose status
+record it leaves in place.
 
 ## Bound choices
 
@@ -145,7 +146,7 @@ write instant.
 | --- | --- | --- | --- | --- | --- | --- |
 | retireKeeps | 2 | retire, merge, supersede, expire, tombstone, forget, create, evidence | single double | delivery order | 3 | A content record starts words W with one or two evidence records; records carry authority and stamp, and the fold applies each record by authority then stamp; only forget and create remove fields |
 | retiredStays | 2 | retire, owner reject, owner write, merge local, merge stale, create | fresh retired | delivery order | 3 | The create starts a new life only after a pass retirement, clears the old fields, and loses status to the owner's rejection; the local merge applies only before a folded retirement unless its control weakens it |
-| ownerWins | 2 | owner status, owner words at two stamps, owner subject, agent and model words and subject, pass retirement at agent and model, create | base owner-rejected | delivery order | 3 | Records carry authority and stamp; the register resolves by authority then stamp; the owner latest record is compared with the folded winner, and create starts a new incarnation with no prior owner record |
+| ownerWins | 2 | owner status, owner words at two stamps, owner subject, agent and model words and subject, pass retirement at agent and model, create | base owner-rejected | delivery order | 3 | Records carry authority and stamp; the register resolves by authority then stamp; the owner latest record is compared with the folded winner, and create starts a new incarnation with no prior owner record unless the owner's rejection is folded, which keeps its status |
 | mergeOnce | 2 | merge A shared, private and complete, retry A, merge B, late evidence, owner status | fresh owner | delivery order | 4 | E1 and E2 are evidence records of the dropped rule; copy records carry a source and writing device and are counted without a cap; the shared and private copies can be interrupted before the retirement; the owner status variant starts with the owner's status record |
 | chainTip | 2 | supersede A by B at two stamps, supersede B by A, rule B | d1 d2 | delivery order | 3 | The walk starts at A with depth one or two; a chain link is resolved by authority then stamp; a dangling successor is a node with no rule and no link |
 | stateOnly | 2 | remove, state, source | base already-removed | delivery order | 3 | A state record carries no words and proposes no existence in the ordinary fold and loses status to any content or removal record; the source record carries words and status; the already-removed variant starts with a removal |
@@ -156,7 +157,7 @@ write instant.
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts`
 pins. The twenty-six checks of `checks.json` ran serially in 307 seconds on
 a development machine with a warm Apalache; the longest, the invariant
-`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-six
+`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-five
 kept traces took 22 seconds on the TypeScript simulator. The sum of the
 protocol is 329 seconds, within the 900 seconds rule 13 allows a leg of 30
 minutes.

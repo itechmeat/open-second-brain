@@ -278,11 +278,11 @@
           "facts": {
             "1": {
               "ownerStatus": {
-                "auth": "none",
-                "kind": "-",
-                "rec": "-",
-                "stamp": -999,
-                "value": "-"
+                "auth": "human",
+                "kind": "owner",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
               },
               "ownerSubject": {
                 "auth": "none",
@@ -301,15 +301,15 @@
               "sawAutoStatus": false,
               "sawAutoSubject": false,
               "sawAutoWords": false,
-              "sawOwnerStatus": false,
+              "sawOwnerStatus": true,
               "sawOwnerSubject": false,
               "sawOwnerWords": false,
               "status": {
-                "auth": "none",
-                "kind": "create",
-                "rec": "N",
-                "stamp": 2,
-                "value": "confirmed"
+                "auth": "human",
+                "kind": "owner",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
               },
               "subject": {
                 "auth": "none",
@@ -404,11 +404,11 @@
           "facts": {
             "1": {
               "ownerStatus": {
-                "auth": "none",
-                "kind": "-",
-                "rec": "-",
-                "stamp": -999,
-                "value": "-"
+                "auth": "human",
+                "kind": "owner",
+                "rec": "H",
+                "stamp": 1,
+                "value": "retired"
               },
               "ownerSubject": {
                 "auth": "none",
@@ -427,14 +427,14 @@
               "sawAutoStatus": true,
               "sawAutoSubject": false,
               "sawAutoWords": false,
-              "sawOwnerStatus": false,
+              "sawOwnerStatus": true,
               "sawOwnerSubject": false,
               "sawOwnerWords": false,
               "status": {
-                "auth": "agent",
-                "kind": "pass",
-                "rec": "R",
-                "stamp": 3,
+                "auth": "human",
+                "kind": "owner",
+                "rec": "H",
+                "stamp": 1,
                 "value": "retired"
               },
               "subject": {

@@ -142,10 +142,15 @@ module ownerWinsRow {
         words: { ...BASE_WORD, stamp: rr.stamp, rec: rr.id },
         subject: { ...BASE_SUBJECT, stamp: rr.stamp, rec: rr.id } }
     } else if (rr.kind == "create") {
-      { ...START,
-        status: { value: "confirmed", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" },
-        words: { value: "P1", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" },
-        subject: { value: "unclassified", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" } }
+      if (acc.ownerStatus.value == "retired")
+        { ...acc,
+          words: setReg(acc.words, "P1", "none", rr.stamp, rr.id, rr.kind),
+          subject: setReg(acc.subject, "unclassified", "none", rr.stamp, rr.id, rr.kind) }
+      else
+        { ...START,
+          status: { value: "confirmed", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" },
+          words: { value: "P1", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" },
+          subject: { value: "unclassified", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" } }
     } else if (rr.kind == "owner") {
       val effAuth = rr.auth
       if (rr.target == "status")
