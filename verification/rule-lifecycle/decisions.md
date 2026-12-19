@@ -87,7 +87,9 @@ field), and the owner's subject by a classification at human. The `ownerWins`
 row carries owner status, words and subject records at human authority, equal
 authority records at different stamps, agent and model writes, and the create
 that writes its fields through the same registers, so the owner's records still
-win and no register is reset.
+win and no register is reset. It keeps the owner's fields within one incarnation;
+the new-life clearing of a create after a pass retirement is modeled by the
+`retiredStays` row.
 
 ## Bound choices
 

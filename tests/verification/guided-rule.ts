@@ -14,15 +14,17 @@ export interface GuidedProblem {
 }
 
 /**
- * The net opening braces of one line, skipping strings, line comments and
- * block comments. `inBlock` carries a block comment across lines.
+ * The net opening braces of one line and its code with comments removed,
+ * skipping string literals for the count. `inBlock` carries a block comment
+ * across lines.
  */
-function braceDelta(
+function scanLine(
   line: string,
   inBlock: boolean,
-): { readonly delta: number; readonly inBlock: boolean } {
+): { readonly delta: number; readonly inBlock: boolean; readonly code: string } {
   let delta = 0;
   let block = inBlock;
+  let code = "";
   let index = 0;
   while (index < line.length) {
     const char = line[index]!;
@@ -35,10 +37,15 @@ function braceDelta(
       continue;
     }
     if (char === '"') {
+      code += char;
       index += 1;
       while (index < line.length) {
-        if (line[index] === "\\") index += 2;
-        else if (line[index] === '"') {
+        code += line[index]!;
+        if (line[index] === "\\") {
+          index += 1;
+          if (index < line.length) code += line[index]!;
+          index += 1;
+        } else if (line[index] === '"') {
           index += 1;
           break;
         } else index += 1;
@@ -51,11 +58,12 @@ function braceDelta(
       index += 2;
       continue;
     }
+    code += char;
     if (char === "{") delta += 1;
     else if (char === "}") delta -= 1;
     index += 1;
   }
-  return { delta, inBlock: block };
+  return { delta, inBlock: block, code };
 }
 
 /**
@@ -87,25 +95,26 @@ export function makeGuidedProblems(
     let inBlock = false;
     const lines = text.split(/\r?\n/);
     lines.forEach((line, index) => {
-      const named = ACTION.exec(line);
+      const scanned = scanLine(line, inBlock);
+      inBlock = scanned.inBlock;
+      const { code } = scanned;
+      const named = ACTION.exec(code);
       if (named !== null) action = { name: named[1]!, depth };
-      const braces = braceDelta(line, inBlock);
-      inBlock = braces.inBlock;
-      depth += braces.delta;
+      depth += scanned.delta;
       if (action !== null && named === null && depth <= action.depth) action = null;
-      const count = line.match(OCCURRENCE)?.length ?? 0;
+      const count = code.match(OCCURRENCE)?.length ?? 0;
       if (count === 0) return;
       const at = { file, line: index + 1, text: line.trim() };
-      const form = forms.find((f) => f.pattern.test(line));
+      const form = forms.find((f) => f.pattern.test(code));
       if (form === undefined || count !== 1) {
         problems.push({ ...at, reason: "not one of the allowed forms of guided" });
         return;
       }
-      if (form.name === "binding" && !IMPORT_INSTANCE.test(line)) {
+      if (form.name === "binding" && !IMPORT_INSTANCE.test(code)) {
         problems.push({ ...at, reason: "binds guided outside a module instance" });
       }
       if (form.name === "branch") {
-        const branch = form.pattern.exec(line)![1];
+        const branch = form.pattern.exec(code)![1];
         if (branch !== action?.name) {
           problems.push({
             ...at,
