@@ -430,6 +430,7 @@ function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
         ts.isFunctionDeclaration(node) ||
         ts.isFunctionExpression(node) ||
         ts.isClassDeclaration(node) ||
+        ts.isClassExpression(node) ||
         ts.isImportClause(node) ||
         ts.isImportSpecifier(node) ||
         ts.isNamespaceImport(node) ||

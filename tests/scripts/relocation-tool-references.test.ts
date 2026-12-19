@@ -145,6 +145,11 @@ const UNCERTAIN_DIRNAME_FORMS: ReadonlyArray<readonly [string, (tail: string) =>
     (tail) =>
       `import { dirname as fileDirectory, join } from "node:path";\nexport const probe = function fileDirectory(value: string): string {\n  if (value === "") return value;\n  const base = fileDirectory(__filename);\n  return join(base, ${tail});\n};\n`,
   ],
+  [
+    "a path module import shadowed by a named class expression",
+    (tail) =>
+      `import path, { join } from "node:path";\nexport const Probe = class path {\n  static dirname(value: string): string {\n    return value;\n  }\n  static probe(): string {\n    const base = path.dirname(__filename);\n    return join(base, ${tail});\n  }\n};\n`,
+  ],
 ];
 
 /** The segments of a join that names the moved file beside it, and from the root. */
