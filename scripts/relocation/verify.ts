@@ -344,8 +344,8 @@ function directionFindings(
       });
     }
   }
-  // A module keeps its row by name (or by the same shape when the row is
-  // renamed), whatever the head inserts: a file moved into another row
+  // A module keeps its row by name (or, when renamed, by the one unit it is
+  // renamed after), whatever the head inserts: a file moved into another row
   // never carries its old module's membership of a cycle with it.
   const headNameOf = catalogueRowNames(baseRead.catalogue.modules, headRead.catalogue.modules);
   for (const set of EDGE_SET_NAMES) {

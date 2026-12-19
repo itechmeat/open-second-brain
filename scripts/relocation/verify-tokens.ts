@@ -419,7 +419,8 @@ function catalogueIdentity(row: unknown): CatalogueIdentity | null {
  * unmatched head row named after a unit of the base row, a row renamed
  * after the directory that becomes its root (such as `core/machine`
  * to `core/runtime`). Any other new row of the head matches no base
- * row, and a base row no head row names is left unmapped.
+ * row, and a base row that no head row names, or that two head rows
+ * could be renamed from, is left unmapped.
  */
 export function catalogueRowNames(
   baseRows: ReadonlyArray<unknown>,
@@ -439,7 +440,7 @@ export function catalogueRowNames(
   const remainingHead = head.filter((row) => !used.has(row.name));
   for (const row of base) {
     if (names.has(row.name)) continue;
-    const namedByUnit = remainingHead.find(
+    const namedByUnit = remainingHead.filter(
       (candidate) =>
         !used.has(candidate.name) &&
         Array.isArray(row.units) &&
@@ -447,8 +448,10 @@ export function catalogueRowNames(
         canonical(candidate.layer) === canonical(row.layer) &&
         canonical(candidate.tier) === canonical(row.tier),
     );
-    const match = namedByUnit;
-    if (match !== undefined) {
+    // Two head rows named after units of one base row leave the rename
+    // open: the row stays unmapped rather than follow the order of the head.
+    const [match] = namedByUnit;
+    if (match !== undefined && namedByUnit.length === 1) {
       names.set(row.name, match.name);
       used.add(match.name);
     }
@@ -467,7 +470,8 @@ function unitsAndGroups(row: Record<string, unknown>): string[] {
  * Whether the head catalogue follows from the base one under a
  * relocation: every base row keeps its fixed fields, or is renamed after
  * one of its units; an added row takes at least one unit or group a base
- * row held and nothing else, a module split off another one; and the mark
+ * row held and nothing else, a module split off another one, and keeps
+ * the fixed fields of every row it takes from; and the mark
  * of a hypothesis settles only on a row that lost a unit or a group to an
  * added row. The units, groups, `allow` and `intended` of a row move freely.
  */
@@ -514,17 +518,6 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   for (const row of headRows) {
     for (const entry of unitsAndGroups(row)) holders.set(entry, (holders.get(entry) ?? 0) + 1);
   }
-  if (
-    added.some(([, row]) => {
-      const entries = unitsAndGroups(row);
-      return (
-        entries.length === 0 ||
-        entries.some((entry) => !baseEntries.has(entry) || holders.get(entry) !== 1)
-      );
-    })
-  ) {
-    return false;
-  }
   const movable = new Set(["name", "units", "groups", "allow", "intended"]);
   const fixed = (row: Record<string, unknown>): unknown => {
     const copy: Record<string, unknown> = {};
@@ -533,6 +526,24 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
     }
     return copy;
   };
+  // A module split off another one keeps the layer, the tier and every
+  // other fixed field of each row it takes a unit or a group from.
+  const origins = (entries: ReadonlyArray<string>): Array<Record<string, unknown>> =>
+    records(baseModules).filter((row) =>
+      unitsAndGroups(row).some((entry) => entries.includes(entry)),
+    );
+  if (
+    added.some(([, row]) => {
+      const entries = unitsAndGroups(row);
+      return (
+        entries.length === 0 ||
+        entries.some((entry) => !baseEntries.has(entry) || holders.get(entry) !== 1) ||
+        origins(entries).some((origin) => canonical(fixed(origin)) !== canonical(fixed(row)))
+      );
+    })
+  ) {
+    return false;
+  }
   for (const row of baseModules) {
     if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
     const baseRow = row as Record<string, unknown>;

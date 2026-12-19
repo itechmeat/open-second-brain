@@ -239,6 +239,44 @@ describe("catalogue equivalence", () => {
     expect(settled.exitCode).toBe(0);
   });
 
+  test("an added row that changes the layer or the tier of its origin is a finding", () => {
+    const base = catalogue([row("core/aa", { units: ["core/aa", "core/brief"] })]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    const split = (more: Record<string, unknown>): string =>
+      catalogue([row("core/aa"), row("core/brief", more)]);
+    write(root, "docs/module-catalogue.json", split({ layer: "host" }));
+    const layer = verify(root);
+    expect(layer.exitCode).toBe(1);
+    expect(codes(layer)).toContain("catalogue");
+    write(root, "docs/module-catalogue.json", split({ tier: 2 }));
+    const tier = verify(root);
+    expect(tier.exitCode).toBe(1);
+    expect(codes(tier)).toContain("catalogue");
+    write(root, "docs/module-catalogue.json", split({}));
+    const kept = verify(root);
+    expect(kept.report.refusals).toEqual([]);
+    expect(kept.exitCode).toBe(0);
+  });
+
+  test("a row that two head rows could be renamed from is a finding in either order", () => {
+    const machine = row("core/machine", { layer: "host", units: ["core/runtime", "core/process"] });
+    const base = catalogue([machine, row("core/aa")]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    const runtime = row("core/runtime", { layer: "host" });
+    const processRow = row("core/process", { layer: "host" });
+    for (const rows of [
+      [runtime, processRow],
+      [processRow, runtime],
+    ]) {
+      write(root, "docs/module-catalogue.json", catalogue([...rows, row("core/aa")]));
+      const result = verify(root);
+      expect(result.exitCode).toBe(1);
+      expect(codes(result)).toContain("catalogue");
+    }
+  });
+
   test("an added row with no unit and no group is a finding", () => {
     const base = catalogue([row("core/aa")]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
