@@ -45,6 +45,16 @@ function runChild(root: string, row: StoreMigrationRow, timeoutMs: number): Chil
     encoding: "utf8",
     timeout: timeoutMs,
   });
+  if (run.error !== undefined) {
+    throw new Error(
+      `fault child for ${row} did not finish (exit ${String(run.status)}, signal ${String(run.signal)}): ${run.error.message}: ${run.stderr ?? ""}`,
+    );
+  }
+  if (run.signal !== null || run.status !== 0) {
+    throw new Error(
+      `fault child for ${row} exited abnormally (exit ${String(run.status)}, signal ${String(run.signal)}): ${run.stderr ?? ""}`,
+    );
+  }
   const line = (run.stdout ?? "").trim().split("\n").at(-1) ?? "";
   if (line === "") {
     throw new Error(
