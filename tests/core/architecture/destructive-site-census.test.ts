@@ -541,10 +541,10 @@ describe("destructive-site census", () => {
     // and a tree walk that lost its subdirectories would shrink the
     // population without failing anything above. Floors set just under
     // the measurement, not an order of magnitude under it.
-    expect(CORE_TREE.length).toBeGreaterThan(250);
-    expect(ROWS.length).toBeGreaterThan(28);
-    expect(ROWS.filter((row) => row.gatedCalls.length > 0).length).toBeGreaterThan(1);
-    expect(Object.keys(DESTRUCTIVE_SITES).length).toBeGreaterThan(25);
+    expect(CORE_TREE.length).toBeGreaterThan(1700);
+    expect(ROWS.length).toBeGreaterThan(100);
+    expect(ROWS.filter((row) => row.gatedCalls.length > 0).length).toBeGreaterThan(3);
+    expect(Object.keys(DESTRUCTIVE_SITES).length).toBeGreaterThan(95);
   });
 });
 
@@ -747,12 +747,13 @@ describe("the census can fail", () => {
 
   test("the overwrite class is large, which is why the rule stops at removals", () => {
     // The measurement behind the narrowing in this file's header. These
-    // modules replace bytes they themselves authored; adding them would
-    // roughly quadruple the registry and force a reason per entry that
-    // no one could write honestly.
+    // modules replace bytes they themselves authored; over src/core they
+    // number about as many as the removal rows (95 against 106 when the
+    // walk was widened), so adding them would roughly double the registry
+    // and force a reason per entry that no one could write honestly.
     const overwriteOnly = CORE_TREE.filter(overwritesThroughASharedWriter);
-    expect(overwriteOnly.length).toBeGreaterThan(50);
     expect(overwriteOnly.length).toBeGreaterThan(90);
+    expect(overwriteOnly.length * 2).toBeGreaterThan(ROWS.length);
   });
 
   test("the overwrite class is unheld by either census", () => {

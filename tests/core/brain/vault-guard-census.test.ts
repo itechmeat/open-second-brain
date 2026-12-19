@@ -749,7 +749,7 @@ describe("vault write-guard census", () => {
     const rows = census();
     // A regex that stopped matching would report a clean sweep over an
     // empty set. Pin the shape of the measurement, not just its verdict.
-    expect(rows.length).toBeGreaterThan(90);
-    expect(rows.filter((row) => row.guarded).length).toBeGreaterThan(90);
+    expect(rows.length).toBeGreaterThan(280);
+    expect(rows.filter((row) => row.guarded).length).toBeGreaterThan(125);
   });
 });
