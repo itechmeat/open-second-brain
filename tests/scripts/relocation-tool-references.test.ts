@@ -68,6 +68,10 @@ const FILE_DIRECTORY_FORMS: ReadonlyArray<readonly [string, string]> = [
     `import { join } from "node:path";\nconst HERE = import.meta.dir;\nexport const p = join(HERE, "core", "old", "a.ts");\n`,
   ],
   [
+    "a name bound to the dirname of the file URL",
+    `import { dirname, join } from "node:path";\nimport { fileURLToPath } from "node:url";\nconst HERE = dirname(fileURLToPath(import.meta.url));\nexport const p = join(HERE, "core", "old", "a.ts");\n`,
+  ],
+  [
     "a name bound to the dirname of the file path",
     `import { dirname, join } from "node:path";\nconst here = dirname(import.meta.path);\nexport const p = join(here, "core", "old", "a.ts");\n`,
   ],

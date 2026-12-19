@@ -220,7 +220,20 @@ const FILE_DIRECTORY_GLOBAL = "__dirname";
 /** The members of `import.meta` and the global that hold the path of the file. */
 const FILE_PATH_MEMBERS: ReadonlySet<string> = new Set(["path", "filename"]);
 const FILE_PATH_GLOBAL = "__filename";
+/** The member of `import.meta` that holds the URL of the file. */
+const FILE_URL_MEMBERS: ReadonlySet<string> = new Set(["url"]);
 const DIRNAME = "dirname";
+const FILE_URL_TO_PATH = "fileURLToPath";
+
+/** Whether an expression is a call of the function `name`, plain or as a member. */
+function isCallOf(node: ts.Expression, name: string): node is ts.CallExpression {
+  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return false;
+  const callee = skipParentheses(node.expression);
+  return (
+    (ts.isIdentifier(callee) && callee.text === name) ||
+    (ts.isPropertyAccessExpression(callee) && callee.name.text === name)
+  );
+}
 
 function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): boolean {
   return (
@@ -229,6 +242,21 @@ function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): 
     ts.isMetaProperty(node.expression) &&
     node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
     node.expression.name.text === "meta"
+  );
+}
+
+/**
+ * Whether an expression, parentheses looked through, is the path of the
+ * file: `import.meta.path`, `import.meta.filename`, `__filename` or
+ * `fileURLToPath(import.meta.url)`.
+ */
+function isFilePath(node: ts.Expression): boolean {
+  const expression = skipParentheses(node);
+  if (ts.isIdentifier(expression)) return expression.text === FILE_PATH_GLOBAL;
+  if (isImportMetaMember(expression, FILE_PATH_MEMBERS)) return true;
+  return (
+    isCallOf(expression, FILE_URL_TO_PATH) &&
+    isImportMetaMember(skipParentheses(expression.arguments[0]!), FILE_URL_MEMBERS)
   );
 }
 
@@ -243,17 +271,7 @@ function isFileDirectory(node: ts.Expression, bound: ReadonlySet<string>): boole
     return expression.text === FILE_DIRECTORY_GLOBAL || bound.has(expression.text);
   }
   if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return true;
-  if (!ts.isCallExpression(expression) || expression.arguments.length !== 1) return false;
-  const callee = skipParentheses(expression.expression);
-  const isDirname =
-    (ts.isIdentifier(callee) && callee.text === DIRNAME) ||
-    (ts.isPropertyAccessExpression(callee) && callee.name.text === DIRNAME);
-  const argument = skipParentheses(expression.arguments[0]!);
-  return (
-    isDirname &&
-    (isImportMetaMember(argument, FILE_PATH_MEMBERS) ||
-      (ts.isIdentifier(argument) && argument.text === FILE_PATH_GLOBAL))
-  );
+  return isCallOf(expression, DIRNAME) && isFilePath(expression.arguments[0]!);
 }
 
 /**
