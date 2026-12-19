@@ -101,7 +101,18 @@ import {
   BOARD_HTML_STAMP_REL,
 } from "../store/store-paths.ts";
 import { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
+import {
+  NEVER_OPENED,
+  REFUSAL_HTML_REFUSED,
+  type BoardHtmlPublication,
+  type BoardHtmlPublish,
+  type BoardHtmlPublishOptions,
+  type BoardPages,
+  type HtmlStamp,
+} from "./board-pages.ts";
+import { noDesktopReason } from "./desktop.ts";
 import { boardHtmlPath } from "./html-paths.ts";
+import { openerProgram, openTarget } from "./opener.ts";
 import { boardHeld } from "./read.ts";
 import { renderBoardHtml } from "./render-html.ts";
 import { destinationRefused as stateDestinationRefused } from "./state-destination.ts";
@@ -110,92 +121,19 @@ import {
   parseBoardLevel,
   showBoardAnswer,
   type BoardReadContext,
-  type BoardShown,
   type BoardShowRequest,
 } from "./show-answer.ts";
 import { BOARD_SLICES, type BoardSlice } from "./slices.ts";
 
-/** The refusal of a page folder in the vault, the store or the view folder (design D20.1). */
-export const REFUSAL_HTML_REFUSED = "html-refused";
-
-/** The stamp of a page that no `open` has stamped yet: older than every reuse window. */
-export const NEVER_OPENED = "1970-01-01T00:00:00.000Z";
-
-/**
- * The open stamp `html-opened.json`: when the page was last opened, with
- * which board and slice, and when an agent's request last started the
- * opener of the page (`html_launched_at`) or of the vault board
- * (`vault_launched_at`), which a failed launch does not take back (review
- * of WP18, findings 1 and 5).
- */
-export interface HtmlStamp {
-  readonly opened_at: string;
-  readonly board: string;
-  readonly slice: string;
-  readonly html_launched_at?: string;
-  readonly vault_launched_at?: string;
-}
-
-/** A launch time the stamp may hold: a parseable date. */
-const LAUNCH_FIELDS = ["html_launched_at", "vault_launched_at"] as const;
-
-/** One publication: the board to compute inside the lock, and the write decision. */
-export interface BoardHtmlPublish extends BoardShowRequest {
-  readonly context: BoardReadContext;
-  /** The view target resolution the caller supplies. */
-  readonly view: ViewTargetHost;
-  /** The machine config the view folder is resolved from; the default one when absent. */
-  readonly configPath?: string;
-  /**
-   * Design D26's `publish(answer, stamp)`: from the answer computed inside
-   * the lock and the stamp in place, the stamp to write after the page, or
-   * `null` to write nothing (an `open` decides open or refresh here, D11.5).
-   */
-  decide(
-    answer: Readonly<Record<string, unknown>>,
-    stamp: HtmlStamp | null,
-    shown: BoardShown,
-  ): HtmlStamp | null;
-  /**
-   * The board and slice to compute from the stamp read inside the lock,
-   * instead of the publication's own (a refresh follows the stamp it finds,
-   * so the page and the stamp always name one board: review of WP17,
-   * ruling 4).
-   */
-  readonly follow?: (stamp: HtmlStamp | null) => BoardShowRequest;
-}
-
-/** How long a publication may take. */
-export interface BoardHtmlPublishOptions {
-  /** The wait for the lock, by default the shared lock budget. */
-  readonly waitMs?: number;
-  /**
-   * The caller's deadline on its own clock (`now`): past it after the
-   * projection, or before the staged write, nothing is published (`busy`).
-   */
-  readonly deadlineMs?: number;
-  /** The caller's clock for `deadlineMs`; `Date.now` by default. */
-  readonly now?: () => number;
-}
-
-/** What a publication did. */
-export type BoardHtmlPublication =
-  | {
-      readonly answer: Readonly<Record<string, unknown>>;
-      readonly wrote: boolean;
-      readonly stamp: HtmlStamp | null;
-    }
-  | { readonly busy: true }
-  | {
-      readonly refused:
-        | typeof REFUSAL_LOCAL_ONLY
-        | typeof REFUSAL_NEEDS_PRIVATE
-        | typeof REFUSAL_HTML_REFUSED;
-    };
+export { NEVER_OPENED, REFUSAL_HTML_REFUSED };
+export type { BoardHtmlPublication, BoardHtmlPublish, BoardHtmlPublishOptions, HtmlStamp };
 
 function stampPath(store: StoreHandle): string {
   return join(store.deviceStateDir, BOARD_HTML_STAMP_REL);
 }
+
+/** A launch time the stamp may hold: a parseable date. */
+const LAUNCH_FIELDS = ["html_launched_at", "vault_launched_at"] as const;
 
 function parseStamp(text: string): HtmlStamp | null {
   try {
@@ -677,4 +615,19 @@ export function showWithPage(
     });
   }
   return own;
+}
+
+/** The board page operation set: the one builder entry code hands to the board actions. */
+export function boardPages(): BoardPages {
+  return {
+    refreshBoardHtml,
+    showWithPage,
+    publishBoardHtml,
+    updateHtmlStamp,
+    boardStateRefused,
+    boardHtmlPath,
+    noDesktopReason,
+    openerProgram,
+    openTarget,
+  };
 }

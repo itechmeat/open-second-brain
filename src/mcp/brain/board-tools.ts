@@ -47,6 +47,7 @@ import {
   ORIGIN_KINDS,
   WAITING_ON,
 } from "../../core/board/constants.ts";
+import { boardPages } from "../../core/board/html-state.ts";
 import { resolveBoardProject } from "../../core/board/project-resolver.ts";
 import type { BoardCaptureProject, BoardCurrentProject } from "../../core/board/projection.ts";
 import { BOARD_SLICES } from "../../core/board/slices.ts";
@@ -323,6 +324,7 @@ function toolBrainBoard(
     directory: call.workspace,
     homeDir: boardHomeDir(),
     boardHost: BOARD_HOST,
+    pages: boardPages(),
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     ...(session !== undefined && session !== "" ? { session } : {}),
   });

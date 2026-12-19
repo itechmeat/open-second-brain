@@ -43,7 +43,7 @@ afterEach(() => {
 describe("the dream pass step list", () => {
   test("the production list is topic, board and view, in that order", () => {
     expect(
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).passSteps.map((step) => step.name),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).passSteps.map((step) => step.name),
     ).toEqual(["topics", "board", "view"]);
   });
 

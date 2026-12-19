@@ -257,11 +257,15 @@ describe("adoption on one machine (A15, A7)", () => {
     const view = mkTemp("o2b-pulse-adoption-view-");
     const store = openStore({ root: m.root, device: m.device });
     refreshPulse(store, { view: PULSE_VIEW_OPERATIONS, now: () => clock });
-    refreshPulsePage(store, {
-      viewWriter: true,
-      current: () => readPulseSnapshot(store),
-      viewTarget: view,
-    });
+    refreshPulsePage(
+      store,
+      {
+        viewWriter: true,
+        current: () => readPulseSnapshot(store),
+        viewTarget: view,
+      },
+      PULSE_VIEW_OPERATIONS,
+    );
     const viewPage = (): string => {
       refreshPulse(store, {
         view: PULSE_VIEW_OPERATIONS,

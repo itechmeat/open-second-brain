@@ -695,6 +695,7 @@ function renderBoardPage(
         board.snapshot,
         stats,
         () => readPulseSnapshot(store),
+        options.pulse,
         left,
       );
       if (detail !== null) {

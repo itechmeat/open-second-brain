@@ -130,6 +130,7 @@ import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
 import { listenPulseWake } from "./web-wake.ts";
 import {
   markPulseWatchRunningHere,
+  outdatedServerProbes,
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchChannelProof,
   pulseWatchFiles,
@@ -1135,7 +1136,7 @@ export async function startPulseWatch(
       // The marks of the servers that cannot write the board (design D7.5):
       // counted, the ones that do not count removed; a changed count is on
       // the Markdown page and in the web page's document at once.
-      const outdated = countOutdatedServers(store, at);
+      const outdated = countOutdatedServers(store, at, outdatedServerProbes());
       const outdatedChanged =
         outdatedServers !== null &&
         (outdated.count !== outdatedServers.count || outdated.atLeast !== outdatedServers.atLeast);

@@ -438,7 +438,14 @@ describe("the page follows the board, not the rebuild", () => {
     expect(older).not.toBeNull();
     raise("Second, newer");
     expect(text()).toContain("Second, newer");
-    passPulsePage(handle, view, older!, new Map(), () => readPulseSnapshot(handle));
+    passPulsePage(
+      handle,
+      view,
+      older!,
+      new Map(),
+      () => readPulseSnapshot(handle),
+      PULSE_VIEW_OPERATIONS,
+    );
     expect(text()).toContain("Second, newer");
   });
 });

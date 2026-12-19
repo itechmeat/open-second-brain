@@ -39,6 +39,7 @@ import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
 import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { servedPulseWebAddress } from "../../src/core/pulse/watch-state.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
 import {
@@ -322,6 +323,7 @@ export function buildPulseBlock(options: {
   return pulseSessionBlock({
     ...options,
     view: PULSE_VIEW_OPERATIONS,
+    webAddress: servedPulseWebAddress,
     budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
   });
 }

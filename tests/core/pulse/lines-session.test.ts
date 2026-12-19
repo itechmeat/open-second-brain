@@ -274,11 +274,15 @@ describe("when a block leaves and comes back", () => {
 function viewWriter(): (now?: number) => string {
   const view = mkTemp("o2b-pulse-lines-view-");
   const store = openStore({ root: m.root, device: m.device });
-  refreshPulsePage(store, {
-    viewWriter: true,
-    current: () => readPulseSnapshot(store),
-    viewTarget: view,
-  });
+  refreshPulsePage(
+    store,
+    {
+      viewWriter: true,
+      current: () => readPulseSnapshot(store),
+      viewTarget: view,
+    },
+    PULSE_VIEW_OPERATIONS,
+  );
   return (now = clock) => {
     refreshPulse(store, {
       view: PULSE_VIEW_OPERATIONS,

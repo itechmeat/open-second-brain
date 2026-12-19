@@ -7,6 +7,7 @@
  * view pass loads the page's publisher only when it rewrites (ruling 2.3).
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,15 @@ import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { StoreRootInsideVaultError } from "../../../src/core/store/store-paths.ts";
+import { dreamPassHostAtStart } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
+import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
@@ -67,7 +77,12 @@ describe("the session start", () => {
       for (const spy of spies) spy.mockRestore();
     }
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
-    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", configPath: e.configPath });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      configPath: e.configPath,
+      boardPage: loadedBoardPageStep(),
+    });
     expect(readFileSync(paths.page, "utf8")).toContain("Added after the page");
   });
 
@@ -80,10 +95,83 @@ describe("the session start", () => {
   });
 });
 
+describe("the board page step loader", () => {
+  test("answers null while the store has no page, then a step that sees the page of the opened store and refreshes it", async () => {
+    const { e, paths } = store("o2b-html-step-loader-", false);
+    expect(await PULSE_VIEW_OPERATIONS.boardPage.load(e.configPath)).toBeNull();
+    publishBoardHtml(
+      handle(e.storeRoot),
+      e.vault,
+      writeAlways(stampAt("2026-06-19T10:00:00.000Z")),
+    );
+    const step = await PULSE_VIEW_OPERATIONS.boardPage.load(e.configPath);
+    expect(step).not.toBeNull();
+    // The loader finds the page without opening the store: it must agree with the opened handle.
+    expect(step!.pageExists(handle(e.storeRoot))).toBe(true);
+    card(e.vault, "Added after the page");
+    step!.refresh({
+      store: handle(e.storeRoot),
+      vault: e.vault,
+      now: Date.now,
+      configPath: e.configPath,
+    });
+    expect(readFileSync(paths.page, "utf8")).toContain("Added after the page");
+    // A machine that names no device opens no store, so it has no page to refresh.
+    process.env["O2B_DEVICE_ID"] = "";
+    try {
+      expect(await PULSE_VIEW_OPERATIONS.boardPage.load(e.configPath)).toBeNull();
+    } finally {
+      delete process.env["O2B_DEVICE_ID"];
+    }
+  });
+  test("never rejects: a store that cannot be looked up gives a step whose refresh throws that error inside the pass's guard", async () => {
+    const { e } = store("o2b-html-step-loader-fails-", false);
+    // A store root inside the vault is refused by the store's look.
+    process.env[STORE_ROOT_ENV] = join(e.vault, "store-inside");
+    const step = await PULSE_VIEW_OPERATIONS.boardPage.load(e.configPath);
+    expect(step).not.toBeNull();
+    expect(() =>
+      step!.refresh({ store: handle(e.storeRoot), vault: e.vault, now: Date.now }),
+    ).toThrow(StoreRootInsideVaultError);
+  });
+});
+
+describe("the maintenance lane's board page step", () => {
+  test("looks for the page when the dream pass starts: a page opened after the lane was built is refreshed by the pass", async () => {
+    const { e, paths } = store("o2b-html-lane-step-", false);
+    const lane = buildLaneTasks({
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      vault: e.vault,
+      configPath: e.configPath,
+      searchConfig: resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: e.vault,
+        configPath: e.configPath,
+      }),
+      now: new Date(),
+      forceCost: false,
+      safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
+      dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, e.configPath),
+    });
+    publishBoardHtml(
+      handle(e.storeRoot),
+      e.vault,
+      writeAlways(stampAt("2026-06-19T10:00:00.000Z")),
+    );
+    card(e.vault, "Added while the lane ran");
+    expect(readFileSync(paths.page, "utf8")).not.toContain("Added while the lane ran");
+    await lane.tasks.find((t) => t.name === LANE_TASK.dream)!.run();
+    expect(readFileSync(paths.page, "utf8")).toContain("Added while the lane ran");
+  });
+});
+
 describe("the view pass loads the publisher only when it rewrites", () => {
-  test("auto-render.ts names html-state.ts in no static import; in a fresh process a session start with a page and a dream pass without one leave it unloaded, a dream pass with a page loads it", async () => {
+  test("auto-render.ts names html-state.ts in no form; in a fresh process the step loader, which a session start never calls, loads the publisher only when the page exists, and the pass loads nothing itself", async () => {
     const source = readFileSync(join(REPO, "src", "core", "view", "auto-render.ts"), "utf8");
-    expect(source).not.toMatch(/^import[^;]*from "\.\.\/board\/html-state\.ts";/mu);
+    expect(source).not.toContain("html-state");
     const { e } = store("o2b-html-start-lazy-", false);
     const loaded = async (trigger: "session-start" | "dream"): Promise<string> => {
       const script = [
@@ -93,7 +181,9 @@ describe("the view pass loads the publisher only when it rewrites", () => {
         `const { PULSE_VIEW_OPERATIONS } = await import(${JSON.stringify(
           join(REPO, "src", "core", "maintenance", "pulse-operations.ts"),
         )});`,
-        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)} });`,
+        // An entry loads the board page step before a dream or worker pass; a session start never does.
+        `const boardPage = ${JSON.stringify(trigger)} === "session-start" ? undefined : await PULSE_VIEW_OPERATIONS.boardPage.load(${JSON.stringify(e.configPath)});`,
+        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)}, ...(boardPage === undefined ? {} : { boardPage }) });`,
         `console.log(Object.keys(require.cache).some((k) => k.endsWith("html-state.ts")));`,
       ].join("\n");
       const proc = Bun.spawn(["bun", "-e", script], {

@@ -65,6 +65,7 @@ test("the nightly check stamps its strike with the pass's clock", async () => {
     } as DreamOptions,
     undefined,
     PULSE_VIEW_OPERATIONS,
+    null,
   );
   const strikes = readRuleSubjects(env.configPath)!.strikes;
   expect(strikes.map((s) => new Date(s.at).toISOString())).toEqual([PAST.toISOString()]);

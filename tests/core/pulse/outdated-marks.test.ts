@@ -11,6 +11,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -38,7 +39,9 @@ import {
   type OutdatedServerCount,
   type OutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
+import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
+import { processServerFacts } from "../../../src/core/pulse/outdated-facts.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -100,6 +103,22 @@ const exact = (count: number): OutdatedServerCount =>
 const atLeastOf = (count: number): OutdatedServerCount =>
   expect.objectContaining({ count, atLeast: true }) as unknown as OutdatedServerCount;
 
+/** The runtime probes the count now takes from its caller. */
+const PROBES = {
+  home: homedir(),
+  alive: processAlive,
+  identity: (pid: number, timeoutMs: number) => processStartIdentity(pid, timeoutMs),
+  processFacts: (pid: number, identity: string) =>
+    processServerFacts(pid, identity, { home: homedir() }),
+};
+
+/** The count with the runtime probes supplied and optional test overrides. */
+const count = (
+  store: { readonly deviceStateDir: string },
+  now: number,
+  options: Partial<Parameters<typeof countOutdatedServers>[2]> = {},
+) => countOutdatedServers(store, now, { ...PROBES, ...options });
+
 const marksIn = (store: { readonly deviceStateDir: string }): string[] =>
   existsSync(outdatedServersDir(store)) ? readdirSync(outdatedServersDir(store)).toSorted() : [];
 
@@ -135,9 +154,9 @@ describe("the count", () => {
     const store = storeState();
     writeOutdatedServerMark(store, mark(process.pid));
     writeOutdatedServerMark(store, mark(liveChild()));
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(2));
+    expect(count(store, NOW, {})).toEqual(exact(2));
     expect(marksIn(store)).toHaveLength(2);
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(2));
+    expect(count(store, NOW, {})).toEqual(exact(2));
   });
 
   test("an ended process counts nothing and its mark is removed", async () => {
@@ -151,14 +170,14 @@ describe("the count", () => {
     await child.exited;
     writeOutdatedServerMark(store, ended);
     writeOutdatedServerMark(store, mark(process.pid));
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(1));
+    expect(count(store, NOW, {})).toEqual(exact(1));
     expect(marksIn(store)).toEqual([`${process.pid}.json`]);
   });
 
   test("a process id used again by a process of another start identity counts nothing", () => {
     const store = storeState();
     writeOutdatedServerMark(store, mark(process.pid, { started: "another-start-identity" }));
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
@@ -170,7 +189,7 @@ describe("the count", () => {
       join(outdatedServersDir(store), "12.json"),
       `${JSON.stringify({ ...mark(process.pid), format: 2 })}\n`,
     );
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
@@ -181,7 +200,7 @@ describe("the count", () => {
       join(outdatedServersDir(store), `${liveChild()}.json`),
       `${JSON.stringify(mark(process.pid))}\n`,
     );
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
@@ -191,10 +210,10 @@ describe("the count", () => {
     // identities differ and still name one process.
     const read = { identity: () => "linux:6f1c2e8a-0000-4000-8000-000000000001:4711" };
     writeOutdatedServerMark(store, mark(process.pid, { started: "linux::4711" }));
-    expect(countOutdatedServers(store, NOW, read)).toEqual(exact(1));
+    expect(count(store, NOW, read)).toEqual(exact(1));
     expect(marksIn(store)).toEqual([`${process.pid}.json`]);
-    expect(countOutdatedServers(store, NOW + DAY_MS - 60_000 - 1, read)).toEqual(exact(1));
-    expect(countOutdatedServers(store, NOW + DAY_MS, read)).toEqual(exact(0));
+    expect(count(store, NOW + DAY_MS - 60_000 - 1, read)).toEqual(exact(1));
+    expect(count(store, NOW + DAY_MS, read)).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
@@ -202,25 +221,25 @@ describe("the count", () => {
     const store = storeState();
     writeOutdatedServerMark(store, mark(process.pid, { started: "linux::4711" }));
     const read = { identity: () => "linux:6f1c2e8a-0000-4000-8000-000000000001:4712" };
-    expect(countOutdatedServers(store, NOW, read)).toEqual(exact(0));
+    expect(count(store, NOW, read)).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
   test("a mark with no start identity counts while its process lives, for a day", () => {
     const store = storeState();
     writeOutdatedServerMark(store, mark(process.pid, { started: null }));
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(1));
-    expect(countOutdatedServers(store, NOW + DAY_MS - 60_000 - 1)).toEqual(exact(1));
-    expect(countOutdatedServers(store, NOW + DAY_MS)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(1));
+    expect(count(store, NOW + DAY_MS - 60_000 - 1, {})).toEqual(exact(1));
+    expect(count(store, NOW + DAY_MS, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
   test("no folder counts nothing, and a file of another name is left alone", () => {
     const store = storeState();
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     mkdirSync(outdatedServersDir(store), { recursive: true });
     writeFileSync(join(outdatedServersDir(store), "notes.txt"), "kept");
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual(["notes.txt"]);
   });
 });
@@ -259,7 +278,12 @@ describe("the count's bounds", () => {
         process.execPath,
         "-e",
         `const { countOutdatedServers } = await import(${JSON.stringify(MODULE)});` +
-          `process.stdout.write(JSON.stringify(countOutdatedServers(${JSON.stringify(store)}, ${now})));`,
+          `const { processAlive } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-alive.ts"))});` +
+          `const { processStartIdentity } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-identity.ts"))});` +
+          `const { processServerFacts } = await import(${JSON.stringify(join(dirname(MODULE), "outdated-facts.ts"))});` +
+          `const { homedir } = await import("node:os");` +
+          `const probes = { home: homedir(), alive: processAlive, identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs), processFacts: (pid, identity) => processServerFacts(pid, identity, { home: homedir() }) };` +
+          `process.stdout.write(JSON.stringify(countOutdatedServers(${JSON.stringify(store)}, ${now}, probes)));`,
       ],
       { stdout: "pipe", stderr: "ignore", env: { ...process.env } },
     );
@@ -315,7 +339,7 @@ describe("the count's bounds", () => {
       path,
       `${JSON.stringify(mark(process.pid))}${" ".repeat(OUTDATED_MARK_MAX_BYTES)}`,
     );
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
@@ -331,7 +355,7 @@ describe("the count's bounds", () => {
         JSON.stringify({ ...real, pid }),
       );
     }
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     expect(marksIn(store)).toEqual([]);
   });
 
@@ -343,11 +367,11 @@ describe("the count's bounds", () => {
     for (let i = 0; i < OUTDATED_MARK_ENTRIES_PER_CHECK; i += 1) {
       writeFileSync(join(dir, `filler-${String(i).padStart(5, "0")}.txt`), "");
     }
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     writeFileSync(join(dir, "filler-last.txt"), "");
     // Never an exact zero, on every check: the folder was not read whole.
     for (let check = 0; check < 3; check += 1) {
-      expect(countOutdatedServers(store, NOW)).toEqual(atLeastOf(0));
+      expect(count(store, NOW, {})).toEqual(atLeastOf(0));
     }
     expect(marksIn(store)).toHaveLength(OUTDATED_MARK_ENTRIES_PER_CHECK + 1);
   });
@@ -377,7 +401,7 @@ describe("the count's bounds", () => {
         return "injected";
       };
       const from = time;
-      const result = countOutdatedServers(store, NOW, { identity, clock });
+      const result = count(store, NOW, { identity, clock });
       // Every mark counts: the judged ones by their identity, the others by their time.
       expect(result).toEqual(atLeastOf(live));
       // The queries stopped at the deadline, on the injected clock.
@@ -392,7 +416,7 @@ describe("the count's bounds", () => {
       OUTDATED_MARK_CHECK_DEADLINE_MS,
     );
     // A day after the marks were written, an unjudged mark counts nothing and stays.
-    const later = countOutdatedServers(store, NOW + DAY_MS, {
+    const later = count(store, NOW + DAY_MS, {
       identity: (_pid, _timeoutMs) => {
         time += QUERY_MS;
         return "injected";
@@ -412,7 +436,7 @@ describe("the count's bounds", () => {
     // The first reading starts the deadline; every later one is past it.
     const clock = (): number => (calls++ === 0 ? 0 : OUTDATED_MARK_CHECK_DEADLINE_MS);
     const asked: number[] = [];
-    const result = countOutdatedServers(store, NOW, {
+    const result = count(store, NOW, {
       identity: (pid) => {
         asked.push(pid);
         return "injected";
@@ -434,15 +458,12 @@ describe("the count's bounds", () => {
   test("a folder that cannot be opened is no exact zero; only its absence within the deadline is", () => {
     const store = storeState();
     for (const code of ["EACCES", "EMFILE", "EIO", "ENOTDIR", "EPERM", "ELOOP"]) {
-      expect([code, countOutdatedServers(store, NOW, { openDir: failing(code) })]).toEqual([
-        code,
-        atLeastOf(0),
-      ]);
+      expect([code, count(store, NOW, { openDir: failing(code) })]).toEqual([code, atLeastOf(0)]);
     }
-    expect(countOutdatedServers(store, NOW, { openDir: failing("ENOENT") })).toEqual(exact(0));
+    expect(count(store, NOW, { openDir: failing("ENOENT") })).toEqual(exact(0));
     // An absence learned only past the deadline is no exact zero either.
     let time = 0;
-    const late = countOutdatedServers(store, NOW, {
+    const late = count(store, NOW, {
       clock: () => time,
       openDir: () => {
         time += OUTDATED_MARK_CHECK_DEADLINE_MS;
@@ -451,15 +472,15 @@ describe("the count's bounds", () => {
     });
     expect(late).toEqual(atLeastOf(0));
     // The real folder: missing is an exact zero, a file in its place is not.
-    expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
+    expect(count(store, NOW, {})).toEqual(exact(0));
     mkdirSync(join(store.deviceStateDir, "pulse"), { recursive: true });
     writeFileSync(outdatedServersDir(store), "not a folder");
-    expect(countOutdatedServers(store, NOW)).toEqual(atLeastOf(0));
+    expect(count(store, NOW, {})).toEqual(atLeastOf(0));
   });
 
   test("a read of the folder that fails, or ends past the deadline, is incomplete", () => {
     const store = storeState();
-    const broken = countOutdatedServers(store, NOW, {
+    const broken = count(store, NOW, {
       openDir: reader(() => {
         throw Object.assign(new Error("EIO: injected"), { code: "EIO" });
       }),
@@ -467,7 +488,7 @@ describe("the count's bounds", () => {
     expect(broken).toEqual(atLeastOf(0));
     // An empty folder whose only read takes past the deadline.
     let time = 0;
-    const slow = countOutdatedServers(store, NOW, {
+    const slow = count(store, NOW, {
       clock: () => time,
       openDir: reader(() => {
         time += OUTDATED_MARK_CHECK_DEADLINE_MS + 1;
@@ -476,7 +497,7 @@ describe("the count's bounds", () => {
     });
     expect(slow).toEqual(atLeastOf(0));
     // The same empty folder read in time is an exact zero.
-    expect(countOutdatedServers(store, NOW, { openDir: reader(() => null) })).toEqual(exact(0));
+    expect(count(store, NOW, { openDir: reader(() => null) })).toEqual(exact(0));
   });
 
   /*
@@ -490,7 +511,7 @@ describe("the count's bounds", () => {
     // On disk the file is junk: only the injected reader's text can make it count.
     writeFileSync(join(outdatedServersDir(store), `${process.pid}.json`), "junk");
     const events: string[] = [];
-    const result = countOutdatedServers(store, NOW, {
+    const result = count(store, NOW, {
       clock: () => {
         events.push("clock");
         return 0;
@@ -532,7 +553,7 @@ describe("the count's bounds", () => {
     for (let i = 0; i <= OUTDATED_MARK_ENTRIES_PER_CHECK; i += 1) {
       writeFileSync(join(outdatedServersDir(store), `filler-${i}.txt`), "");
     }
-    expect(countOutdatedServers(store, NOW).atLeast).toBe(true);
+    expect(count(store, NOW, {}).atLeast).toBe(true);
     expect(readdirSync(join(store.deviceStateDir, "pulse")).toSorted()).toEqual([
       "outdated-servers",
     ]);

@@ -343,7 +343,7 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
-        healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).healEnrichment,
+        healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
         safeguard: guard(),
         configPath: config,
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
@@ -431,7 +431,12 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "validate" || action === "apply") {
       const runId = positional[1]!;
       const stageOpts = {
-        host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        // `apply` runs the pass live; `stage` and `validate` dry-run it.
+        host: dreamPassHost(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(config) : null,
+        ),
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         ...configOpt,
@@ -584,7 +589,7 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -693,7 +698,11 @@ async function brainDream(argv: string[]): Promise<number> {
           ...(gates !== null ? { gates } : {}),
           configPath: config,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        dreamPassHost(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(config),
+        ),
       );
     } catch (exc) {
       outcome({ threw: exc });

@@ -232,7 +232,7 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
-          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS).healEnrichment,
+          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
           ...(onProgress ? { onProgress } : {}),
@@ -266,7 +266,14 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
-      host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+      // `apply` runs the pass live; `stage` and `validate` dry-run it.
+      host: dreamPassHost(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        action === "apply"
+          ? await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath)
+          : null,
+      ),
       now,
       platformDirsEnv: processDirsEnv(),
       safeguard: toolSafeguard(ctx, OPERATION.dream),
@@ -399,7 +406,7 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -483,7 +490,11 @@ export async function toolBrainDream(
           ...(onProgress ? { onProgress } : {}),
           configPath: configOpt.configPath,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        dreamPassHost(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath),
+        ),
       );
     } catch (exc) {
       outcome({ threw: exc });

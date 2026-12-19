@@ -45,7 +45,7 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { userInfo } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 
 import { findVaultPointer } from "../brain/portability/pointer.ts";
@@ -128,7 +128,7 @@ function userNames(home: string): ReadonlySet<string> {
  * letter) that does not name the user of home folder `home`, `null`
  * otherwise. Pure but for the account name.
  */
-export function serverHostName(raw: unknown, home: string = homedir()): string | null {
+export function serverHostName(raw: unknown, home: string): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
   // Only the table's own names: `constructor` or `__proto__` is no host.
@@ -144,7 +144,7 @@ export function serverHostName(raw: unknown, home: string = homedir()): string |
  * for none and for a folder named as the user of `home`. Pure but for the
  * real paths and the account name.
  */
-export function serverFolderName(dir: string | null, home: string = homedir()): string | null {
+export function serverFolderName(dir: string | null, home: string): string | null {
   if (dir === null || dir.trim() === "") return null;
   const at = realFolder(dir);
   if (home !== "" && at === realFolder(home)) return "~";
@@ -161,7 +161,7 @@ export function serverFolderName(dir: string | null, home: string = homedir()): 
 export function serverProjectName(
   dir: string | null,
   vault: string | null,
-  home: string = homedir(),
+  home: string,
 ): string | null {
   try {
     const place = pulseProjectAt(dir, vault);
@@ -295,14 +295,14 @@ function parentHost(parent: number, serverTicks: string, uid: number, home: stri
 
 /** What {@link processServerFacts} may take besides the process: for a test. */
 export interface ProcessFactsOptions {
+  /** The home folder of the user this check runs as, supplied by the caller. */
+  readonly home: string;
   /** The system (default `process.platform`); only Linux is read. */
   readonly platform?: string;
   /** Reads the start identity of process `pid` (default `processStartIdentity`). */
   readonly identity?: (pid: number) => string | null;
   /** The user the process must belong to (default the user this check runs as). */
   readonly uid?: number;
-  /** The home folder (default `homedir()`). */
-  readonly home?: string;
 }
 
 /**
@@ -316,12 +316,12 @@ export interface ProcessFactsOptions {
 export function processServerFacts(
   pid: number,
   recorded: string,
-  options: ProcessFactsOptions = {},
+  options: ProcessFactsOptions,
 ): OutdatedServerFacts {
   if ((options.platform ?? process.platform) !== "linux") return NO_SERVER_FACTS;
   const identity = options.identity ?? ((p: number) => processStartIdentity(p));
   const uid = options.uid ?? process.getuid?.();
-  const home = options.home ?? homedir();
+  const home = options.home;
   if (uid === undefined || recorded === "") return NO_SERVER_FACTS;
   // The process that holds the id now must be the server that wrote the mark,
   if (attempt(() => identity(pid)) !== recorded) return NO_SERVER_FACTS;

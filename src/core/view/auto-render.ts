@@ -27,10 +27,9 @@
  *    not a render failure.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { BOARD_HTML_REFRESH_MIN_MS, boardHtmlPath } from "../board/html-paths.ts";
 import { readDeviceId, resolveAgentName, resolveVault, VIEW_TARGET_HOST } from "../config.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
@@ -44,15 +43,15 @@ import {
   VIEW_AUTO_PASS_INTERVAL_MS,
   VIEW_STATE_DIR,
 } from "./constants.ts";
-import { requirePulseViewOperations, type PulseViewOperations } from "../pulse/view-operations.ts";
+import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
+import { requirePulseViewOperations } from "../pulse/view-operations.ts";
 import { runViewPass, type ViewPassReport } from "./render.ts";
 import { resolveViewTarget } from "./target.ts";
 
 /** What started the pass. */
 export type AutoViewTrigger = "dream" | "session-start" | "worker";
 
-export interface AutoViewOptions {
-  readonly trigger: AutoViewTrigger;
+interface AutoViewPassOptions {
   readonly configPath?: string;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
@@ -67,6 +66,18 @@ export interface AutoViewOptions {
   /** The pulse board's view and launch operations, supplied by host or entry code. */
   readonly pulse: PulseViewOperations;
 }
+
+/**
+ * The options of one pass. A dream or worker pass names its board page step:
+ * the step as the entry loaded it, or `null` when the entry found no page to
+ * refresh. The pass is synchronous and loads nothing itself; a session start
+ * has no step.
+ */
+export type AutoViewOptions = AutoViewPassOptions &
+  (
+    | { readonly trigger: "session-start"; readonly boardPage?: undefined }
+    | { readonly trigger: "dream" | "worker"; readonly boardPage: BoardPageStep | null }
+  );
 
 export type AutoViewResult =
   | ViewPassReport
@@ -109,6 +120,15 @@ function storeInUse(configPath: string | undefined): StoreHandle | null {
 /** One render pass for `options.trigger`; `null` when the store is not in use here. */
 export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null {
   const pulse = requirePulseViewOperations(options.pulse, "runAutoViewPass");
+  if (
+    options.trigger !== "session-start" &&
+    (options.boardPage as BoardPageStep | null | undefined) === undefined
+  ) {
+    throw new Error(
+      "runAutoViewPass: a dream or worker pass takes its board page step from the entry that " +
+        "starts it, loaded when the page exists, or null when there is no page",
+    );
+  }
   const now = options.now ?? Date.now;
   try {
     // The board's page goes when the private partition is lost, before the
@@ -160,24 +180,24 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
         : {}),
     });
     // The board's page, while it exists, at the end of a dream pass or a
-    // migration worker's pass, inside what is left of the budget (task-board,
-    // design D20.7), failing open; never at a session start, whose hook it
-    // could take past its time limit on a large board. Its publisher is
-    // loaded only then.
+    // migration worker's pass, inside what is left of the budget, failing
+    // open; never at a session start, whose hook it could take past its
+    // time limit on a large board. The entry that started the pass loaded
+    // the publisher when the page existed, and handed the step in.
     const left = budget === undefined ? undefined : budget - (now() - started);
+    const boardPage = options.boardPage ?? null;
     if (
       options.trigger !== "session-start" &&
-      (left === undefined || left >= BOARD_HTML_REFRESH_MIN_MS) &&
-      existsSync(boardHtmlPath(store))
+      boardPage !== null &&
+      (left === undefined || left >= boardPage.minBudgetMs) &&
+      boardPage.pageExists(store)
     ) {
-      const { refreshBoardHtml } =
-        require("../board/html-state.ts") as typeof import("../board/html-state.ts");
-      // The deadline too, so the publisher stops past it after the
-      // projection (review of WP17, ruling 3), on the pass's own clock.
-      refreshBoardHtml(store, vault, now(), {
-        ...(left !== undefined ? { waitMs: left, deadlineMs: started + budget!, now } : {}),
+      boardPage.refresh({
+        store,
+        vault,
+        now,
+        ...(left !== undefined ? { leftMs: left, deadlineMs: started + budget! } : {}),
         ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
-        view: VIEW_TARGET_HOST,
       });
     }
     return report;

@@ -14,6 +14,7 @@ import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
+import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/brain/heal-run.ts";
 import type { DreamHealEnrichment } from "../../src/core/brain/dream-types.ts";
 
@@ -47,15 +48,19 @@ export function dreamDayCheck(
 }
 
 export function buildLaneTasks(
-  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "dreamHost"> & {
+  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "boardHost" | "dreamHost"> & {
     o2bCommand?: lane.LaneTaskBuildOptions["o2bCommand"];
+    boardHost?: lane.LaneTaskBuildOptions["boardHost"];
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
   },
 ): lane.LaneTaskSet {
   return lane.buildLaneTasks({
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
-    dreamHost: options.dreamHost ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+    boardHost: options.boardHost ?? BOARD_HOST,
+    dreamHost:
+      options.dreamHost ??
+      (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
   });
 }
 

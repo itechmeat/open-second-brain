@@ -5,7 +5,7 @@
 
 import { holdBackMisfiled } from "../brain/rule-classify.ts";
 import { writeRuleSummary } from "../brain/rule-subject-summary.ts";
-import type { PulseViewOperations } from "../pulse/view-operations.ts";
+import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
 import type {
@@ -28,6 +28,7 @@ export function withViewPass(
   opts: DreamOptions,
   stage: TailStage | undefined,
   pulse: PulseViewOperations,
+  boardPage: BoardPageStep | null,
 ): DreamRunSummary {
   if (opts.dryRun === true) return summary;
   // The later check of the rules about the person, before the render, so a
@@ -48,6 +49,7 @@ export function withViewPass(
   const result = runAutoViewPass({
     trigger: "dream",
     pulse,
+    boardPage,
     onStart: () => {
       started = true;
       stage?.start();
@@ -70,10 +72,17 @@ export function withViewPass(
   };
 }
 
-/** The view step of the pass list (runs last, after the topic and board steps). */
-export function viewDreamPassStep(pulse: PulseViewOperations): DreamPassStep {
+/**
+ * The view step of the pass list (runs last, after the topic and board
+ * steps), with the board page step the entry loaded: `null` when the store
+ * has no page, or for a pass that renders no view.
+ */
+export function viewDreamPassStep(
+  pulse: PulseViewOperations,
+  boardPage: BoardPageStep | null,
+): DreamPassStep {
   return {
     name: "view",
-    run: ({ summary, opts, stages }) => withViewPass(summary, opts, stages.view, pulse),
+    run: ({ summary, opts, stages }) => withViewPass(summary, opts, stages.view, pulse, boardPage),
   };
 }

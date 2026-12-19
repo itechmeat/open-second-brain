@@ -1,5 +1,4 @@
 {"rule":"C2","file":"src/core/pulse/handler.ts","count":1}
-{"rule":"C2","file":"src/core/pulse/outdated-facts.ts","count":1}
 {"rule":"C2","file":"src/core/pulse/trigger.ts","count":1}
 {"rule":"C2","file":"src/core/pulse/watch.ts","count":1}
 {"rule":"C3","file":"src/core/pulse/trigger-run.ts","external":"node:child_process"}

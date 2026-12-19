@@ -204,6 +204,7 @@ describe("listings, board document, notifications and trigger after a move", () 
     const blockAlpha = withMachine(m, () =>
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: alphaDir,
         maxChars: 4000,
@@ -212,6 +213,7 @@ describe("listings, board document, notifications and trigger after a move", () 
     const blockBeta = withMachine(m, () =>
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: betaDir,
         maxChars: 4000,

@@ -27,7 +27,7 @@ import { protectionStore } from "../store/read/protection-store.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { foldPulse, readPulseRecords } from "./fold.ts";
 import { knownProjectOrder } from "./group-order.ts";
-import { pokePulseWake } from "./web-wake.ts";
+import { pokePulseWake } from "./wake-signal.ts";
 
 export {
   knownProjectOrder,

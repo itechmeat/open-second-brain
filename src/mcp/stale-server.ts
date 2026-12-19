@@ -62,6 +62,7 @@
  */
 
 import { existsSync, lstatSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -313,7 +314,7 @@ export class StaleServerGuard {
   readonly #keepsMark: boolean;
   readonly #vault: string | null;
   readonly #workspaceDir: string | null;
-  readonly #home: string | undefined;
+  readonly #home: string;
   readonly #root: string | null;
   /** The shipped paths of the code root remembered at the start, or `null` when unreadable. */
   readonly #packagePathsAtStart: ReadonlySet<string> | null;
@@ -334,7 +335,7 @@ export class StaleServerGuard {
     this.#keepsMark = options.keepsMark === true;
     this.#vault = vault;
     this.#workspaceDir = options.workspaceDir ?? null;
-    this.#home = options.home;
+    this.#home = options.home ?? homedir();
     this.#running = options.running ?? OPEN_SECOND_BRAIN_VERSION;
     const root = options.root ?? ownRoot();
     this.#root = root;

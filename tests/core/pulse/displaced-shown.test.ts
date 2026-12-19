@@ -70,7 +70,12 @@ function blockOn(root: string, device: string, name: string): string {
   const workspaceDir = join(dirname(root), name);
   mkdirSync(join(workspaceDir, ".git"), { recursive: true });
   const fenced = on(root, device, () =>
-    pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+    pulseSessionBlock({
+      view: PULSE_VIEW_OPERATIONS,
+      webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+      vault: null,
+      workspaceDir,
+    }),
   );
   return fenced.split("\n").slice(1, -1).join("\n");
 }

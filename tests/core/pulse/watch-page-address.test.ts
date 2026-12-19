@@ -136,6 +136,7 @@ describe("the session block names the bound address", () => {
     const before = inner(
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: dir,
         configPath: w.config,
@@ -147,6 +148,7 @@ describe("the session block names the bound address", () => {
     const block = inner(
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: dir,
         configPath: w.config,
@@ -162,6 +164,7 @@ describe("the session block names the bound address", () => {
     const before = inner(
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: dir,
         configPath: w.config,
@@ -171,6 +174,7 @@ describe("the session block names the bound address", () => {
     const block = inner(
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: dir,
         configPath: w.config,

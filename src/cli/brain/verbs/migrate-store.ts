@@ -121,7 +121,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
   if (autoRemove) {
     // The automatic removal worker: never throws, records its own outcome
     // and prints nothing; its stderr is its device-local log.
-    afterSwitch(vault, config, workerLogLine);
+    await afterSwitch(vault, config, workerLogLine);
     return 0;
   }
   if (autoToken !== undefined) {
@@ -148,7 +148,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     // this machine alone), and the human view is rendered, so one update
     // ends with readable pages and no machine files in the vault.
     if (outcome.outcome === AUTO_MIGRATION_OUTCOME.applied)
-      afterSwitch(vault, config, workerLogLine);
+      await afterSwitch(vault, config, workerLogLine);
     return 0;
   }
   if (flags["dry-run"] !== true) {
@@ -522,13 +522,21 @@ function workerLogLine(text: string): void {
  * runs before the removal and one after it. Never throws; each step's
  * outcome goes to `log`.
  */
-function afterSwitch(vault: string, configPath: string, log: (line: string) => void): void {
+async function afterSwitch(
+  vault: string,
+  configPath: string,
+  log: (line: string) => void,
+): Promise<void> {
+  // The board page step is loaded before the first pass, which renders
+  // synchronously; the pass itself loads nothing.
+  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
   const view = (): void => {
     try {
       const result = runAutoViewPass({
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "worker",
         configPath,
+        boardPage,
       });
       if (result !== null) log(`the human view: ${describeAutoView(result)}`);
     } catch (err) {
