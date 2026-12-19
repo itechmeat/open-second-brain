@@ -217,17 +217,42 @@ export function untilFor(
 /** The members of `import.meta` and the global that hold the directory of the file. */
 const FILE_DIRECTORY_MEMBERS: ReadonlySet<string> = new Set(["dir", "dirname"]);
 const FILE_DIRECTORY_GLOBAL = "__dirname";
+/** The members of `import.meta` and the global that hold the path of the file. */
+const FILE_PATH_MEMBERS: ReadonlySet<string> = new Set(["path", "filename"]);
+const FILE_PATH_GLOBAL = "__filename";
+const DIRNAME = "dirname";
 
-/** Whether an argument, parentheses looked through, is the directory of the file. */
-function isFileDirectory(node: ts.Expression): boolean {
-  const expression = skipParentheses(node);
-  if (ts.isIdentifier(expression)) return expression.text === FILE_DIRECTORY_GLOBAL;
+function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): boolean {
   return (
-    ts.isPropertyAccessExpression(expression) &&
-    FILE_DIRECTORY_MEMBERS.has(expression.name.text) &&
-    ts.isMetaProperty(expression.expression) &&
-    expression.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
-    expression.expression.name.text === "meta"
+    ts.isPropertyAccessExpression(node) &&
+    members.has(node.name.text) &&
+    ts.isMetaProperty(node.expression) &&
+    node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    node.expression.name.text === "meta"
+  );
+}
+
+/**
+ * Whether an expression, parentheses looked through, is the directory of
+ * the file: `import.meta.dir`, `import.meta.dirname`, `__dirname`,
+ * `dirname` of the path of the file, or a name bound to one of them.
+ */
+function isFileDirectory(node: ts.Expression, bound: ReadonlySet<string>): boolean {
+  const expression = skipParentheses(node);
+  if (ts.isIdentifier(expression)) {
+    return expression.text === FILE_DIRECTORY_GLOBAL || bound.has(expression.text);
+  }
+  if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return true;
+  if (!ts.isCallExpression(expression) || expression.arguments.length !== 1) return false;
+  const callee = skipParentheses(expression.expression);
+  const isDirname =
+    (ts.isIdentifier(callee) && callee.text === DIRNAME) ||
+    (ts.isPropertyAccessExpression(callee) && callee.name.text === DIRNAME);
+  const argument = skipParentheses(expression.arguments[0]!);
+  return (
+    isDirname &&
+    (isImportMetaMember(argument, FILE_PATH_MEMBERS) ||
+      (ts.isIdentifier(argument) && argument.text === FILE_PATH_GLOBAL))
   );
 }
 
@@ -243,15 +268,19 @@ interface JoinRun {
 
 function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   const constants = new Map<string, string>();
+  const fileDirectories = new Set<string>();
   const collect = (node: ts.Node): void => {
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer !== undefined &&
-      ts.isStringLiteralLike(node.initializer) &&
       node.name !== undefined &&
       ts.isIdentifier(node.name)
     ) {
-      constants.set(node.name.text, node.initializer.text);
+      if (ts.isStringLiteralLike(node.initializer)) {
+        constants.set(node.name.text, node.initializer.text);
+      } else if (isFileDirectory(node.initializer, fileDirectories)) {
+        fileDirectories.add(node.name.text);
+      }
     }
     ts.forEachChild(node, collect);
   };
@@ -276,7 +305,8 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
           for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
             segments.push(parts[index]!);
           }
-          const fromFile = first > 0 && isFileDirectory(node.arguments[first - 1]!);
+          const fromFile =
+            first > 0 && isFileDirectory(node.arguments[first - 1]!, fileDirectories);
           out.push({ segments, fromFile });
         }
       }
@@ -358,9 +388,9 @@ export function relativePathNames(
  * (one after the directory of the file, or one that starts at a `.` or
  * `..` segment, as `join(dir, "..", "a.ts")` writes it) names the first
  * candidate that stands under `exists`, as `relativePathNames` reads a
- * literal. Any other run is a repository path or a path relative to
- * `src/` (as `posix.join("core", ...)` and `join(SRC, "core", ...)`
- * write it).
+ * literal. A run after any other base, or after none, may also be a
+ * repository path or a path relative to `src/` (as `posix.join("core",
+ * ...)` and `join(SRC, "core", ...)` write it).
  */
 export function assembledPathNames(
   from: string,
@@ -379,10 +409,12 @@ export function assembledPathNames(
     if (fromFile || leading === "." || leading === ".." || isRelativeSpecifier(leading)) {
       const specifier = isRelativeSpecifier(joined) ? joined : `./${joined}`;
       target = namedTarget(from, specifier, targets, exists);
-    } else if (targets.has(joined)) {
-      target = joined;
-    } else if (targets.has(`${SOURCE_PREFIX}${joined}`)) {
-      target = `${SOURCE_PREFIX}${joined}`;
+    }
+    // A run after a base that is not the directory of the file may also
+    // start at the repository root or at `src/`, a leading `./` included.
+    if (target === undefined && !fromFile) {
+      if (targets.has(joined)) target = joined;
+      else if (targets.has(`${SOURCE_PREFIX}${joined}`)) target = `${SOURCE_PREFIX}${joined}`;
     }
     if (target !== undefined && !found.has(target)) found.set(target, joined);
   }

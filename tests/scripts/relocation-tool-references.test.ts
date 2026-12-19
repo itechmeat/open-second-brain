@@ -49,6 +49,30 @@ const FORMS: ReadonlyArray<readonly [string, string, string]> = [
   ],
 ];
 
+/** A join of `core/old/a.ts` after the directory of the file, in each written form. */
+const FILE_DIRECTORY_FORMS: ReadonlyArray<readonly [string, string]> = [
+  [
+    "import.meta.dir",
+    `import { join } from "node:path";\nexport const p = join(import.meta.dir, "core", "old", "a.ts");\n`,
+  ],
+  [
+    "import.meta.dirname",
+    `import { join } from "node:path";\nexport const p = join(import.meta.dirname, "core", "old", "a.ts");\n`,
+  ],
+  [
+    "__dirname",
+    `import { join } from "node:path";\nexport const p = join(__dirname, "core", "old", "a.ts");\n`,
+  ],
+  [
+    "a name bound to import.meta.dir",
+    `import { join } from "node:path";\nconst HERE = import.meta.dir;\nexport const p = join(HERE, "core", "old", "a.ts");\n`,
+  ],
+  [
+    "a name bound to the dirname of the file path",
+    `import { dirname, join } from "node:path";\nconst here = dirname(import.meta.path);\nexport const p = join(here, "core", "old", "a.ts");\n`,
+  ],
+];
+
 function plan(manual: boolean): DirectPlan {
   return {
     moves: [{ from: A, to: A_NEW }],
@@ -134,21 +158,21 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     ]);
   });
 
-  test("a join from the directory of a file outside src names no path under src", () => {
-    const root = tree({
-      [A]: BODY,
-      [PROBE]: `import { join } from "node:path";\nexport const p = join(import.meta.dir, "core", "old", "a.ts");\n`,
-    });
-    const result = runDirect(root, plan(false));
-    expect(result.report.refusals).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  test.each(FILE_DIRECTORY_FORMS)(
+    "a join from %s in a file outside src names no path under src",
+    (_, text) => {
+      const root = tree({ [A]: BODY, [PROBE]: text });
+      const result = runDirect(root, plan(false));
+      expect(result.report.refusals).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+  );
 
   test("a join whose run starts at a ./ segment names the file beside it", () => {
     const NEAR = "src/core/p.ts";
     const root = tree({
       [A]: BODY,
-      [NEAR]: `import { dirname, join } from "node:path";\nconst here = dirname(import.meta.path);\nexport const p = join(here, "./old", "a.ts");\n`,
+      [NEAR]: `import { join } from "node:path";\nexport const p = (here: string): string => join(here, "./old", "a.ts");\n`,
     });
     const result = runDirect(root, plan(false));
     expect(result.exitCode).toBe(1);
@@ -157,6 +181,23 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
         from: NEAR,
         code: "unresolved-reference",
         detail: `${NEAR} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join from the repository root through a . segment names the moved file", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [SCRIPT]: `import { join, resolve } from "node:path";\nconst ROOT = resolve(import.meta.dir, "..");\nexport const p = join(ROOT, ".", "src", "core", "old", "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
       },
     ]);
   });
@@ -256,7 +297,7 @@ describe("verify reports a stale relative form until it is rewritten", () => {
     const root = repo({
       [A]: BODY,
       "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
-      [PROBE]: `import { join } from "node:path";\nexport const p = join(import.meta.dir, "core", "old", "a.ts");\n`,
+      [PROBE]: FILE_DIRECTORY_FORMS[0]![1],
     });
     const file = planFile(plan(false));
     const directResult = relocate(["direct", "--plan", file, "--root", root], root);
