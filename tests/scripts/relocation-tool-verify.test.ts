@@ -333,6 +333,31 @@ describe("catalogue equivalence", () => {
     expect(transferred.exitCode).toBe(0);
   });
 
+  test("a split cannot move a flat-root file an earlier row owned to the added row", () => {
+    const base = catalogue([
+      row("core/aa", { groups: ["core/*.ts"] }),
+      row("core/briefs", { groups: ["core/brief*.ts"] }),
+    ]);
+    const root = repo({
+      ...baseTree(),
+      "src/core/brief.ts": BODY,
+      "docs/module-catalogue.json": base,
+    });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/notes", { units: [], groups: ["core/brief*.ts"] }),
+        row("core/aa", { groups: ["core/*.ts"] }),
+        row("core/briefs"),
+      ]),
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("catalogue");
+  });
+
   test("a transferred group leaves the flat-root files an earlier row owned in the base", () => {
     const base = catalogue([
       row("core/briefs", { groups: ["core/brief*.ts"] }),
@@ -1076,6 +1101,40 @@ describe("JSON reference re-wrap", () => {
     const control = verify(root);
     expect(control.exitCode).toBe(1);
     expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
+  test("a re-wrap that keeps an escaped old path is a finding, and a mapped one is accepted", () => {
+    const escaped = (path: string): string =>
+      `{\n  "area": "demo",\n  "code": [\n    "${path.replaceAll("/", "\\/")}"\n  ]\n}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `{"area":"demo","code":["${A.replaceAll("/", "\\/")}"]}\n`,
+    });
+    direct(root);
+    writeTreeFile(root, "docs/catalog/demo.json", escaped(A));
+    const stale = verify(root);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+    writeTreeFile(root, "docs/catalog/demo.json", escaped(A_NEW));
+    const mapped = verify(root);
+    expect(mapped.report.refusals).toEqual([]);
+    expect(mapped.exitCode).toBe(0);
+    expect(classCount(mapped, "reference")).toBe(1);
+  });
+
+  test("an unchanged JSON file with an escaped old path is a finding", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `{"area":"demo","code":["${A.replaceAll("/", "\\/")}"]}\n`,
+    });
+    direct(root);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
       expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
     );
   });

@@ -47,6 +47,7 @@ import {
   compareDeclared,
   isSubMultiset,
   jsonEqual,
+  jsonMapsText,
   lineDiff,
   registryEqual,
   specifierSpans,
@@ -632,7 +633,8 @@ function compareTrees(
       if (
         !path.endsWith(".ts") &&
         isReferenceLocation(path) &&
-        mappedText(unchangedText, targetsAll) !== unchangedText
+        (mappedText(unchangedText, targetsAll) !== unchangedText ||
+          (path.endsWith(".json") && jsonMapsText(unchangedText, targetsAll)))
       ) {
         count("reference");
         finding("reference", path, `${path} still names a moved path`);
@@ -712,7 +714,7 @@ function compareTrees(
         if (mapped === headText) count("reference");
         else if (path.endsWith(".json")) {
           count("reference");
-          if (!jsonEqual(mapped, headText)) {
+          if (!jsonEqual(mapped, headText, targetsAll)) {
             finding("reference", path, `${path} differs beyond the mapped paths`);
           }
         } else if (registryEqual(path, mapped, headText)) count("registry");

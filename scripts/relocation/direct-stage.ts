@@ -231,14 +231,8 @@ const LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
   [FILE_URL_TO_PATH]: new Set(["node:url", "url"]),
 };
 
-/**
- * The modules whose function of a name reads the location of the file
- * only from a POSIX path: from a native Windows path it answers another
- * directory, so a call of it is read both ways.
- */
-const POSIX_LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
-  [DIRNAME]: new Set(["node:path/posix", "path/posix"]),
-};
+/** The imported member name a default import or a `default as` binding carries. */
+const DEFAULT_IMPORT_MEMBER = "default";
 
 /** One import binding: the module it names and the member it takes, `null` for the module itself. */
 interface ImportBinding {
@@ -274,11 +268,11 @@ function isGlobalName(name: string, bindings: FileBindings): boolean {
  * How a callee name resolves to the location function `name`, called
  * directly or, with `asModule`, as the object of a member call. A single
  * import of the function, or of the whole module for a member call, from
- * a module that surely holds it, and a global name, resolve to it surely;
- * a single import from a module that holds no such function never does.
- * Any other binding (a module that holds it only for POSIX paths, a local
- * declaration, an assignment, a renamed or other member, a name declared
- * more than once) may hold it, and the call is read both ways.
+ * a module that surely holds it, and a global name, resolve to it surely.
+ * Any other binding (a module that may re-export it or holds it only for
+ * POSIX paths, a local declaration, an assignment, a renamed or other
+ * member, a name declared more than once) may hold it, and the call is
+ * read both ways.
  */
 function calleeReading(
   local: string,
@@ -289,8 +283,8 @@ function calleeReading(
   const imported = bindings.imports.get(local);
   if (imported !== undefined && bindings.counts.get(local) === 1) {
     const sure = LOCATION_MODULES[name]?.has(imported.module) === true;
-    if (!sure && POSIX_LOCATION_MODULES[name]?.has(imported.module) !== true) return "other";
-    return sure && imported.member === (asModule ? null : name) ? "file" : "maybe-file";
+    const expected = asModule ? null : name;
+    return sure && imported.member === expected ? "file" : "maybe-file";
   }
   return isGlobalName(local, bindings) ? "file" : "maybe-file";
 }
@@ -373,7 +367,8 @@ function importedModules(sourceFile: ts.SourceFile): Map<string, ImportBinding> 
     member: string | null,
   ): void => {
     if (specifier !== undefined && ts.isStringLiteralLike(specifier)) {
-      imports.set(name.text, { module: specifier.text, member });
+      const normalized = member === DEFAULT_IMPORT_MEMBER ? null : member;
+      imports.set(name.text, { module: specifier.text, member: normalized });
     }
   };
   for (const statement of sourceFile.statements) {

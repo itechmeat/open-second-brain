@@ -608,8 +608,13 @@ export function compareCatalogue(
       for (const file of flatRootFiles) {
         if (!file.startsWith(SOURCE_PREFIX) || !isFlatRootFile(file)) continue;
         if (!pattern.test(file.slice(SOURCE_PREFIX.length))) continue;
-        if (baseClaimant(file)?.name !== baseName) continue;
-        if (headClaimant(file)?.name !== destinationName) return false;
+        const baseOwner = baseClaimant(file)?.name;
+        const headOwner = headClaimant(file)?.name;
+        if (baseOwner !== baseName) {
+          if (headOwner !== baseOwner) return false;
+          continue;
+        }
+        if (headOwner !== destinationName) return false;
       }
     }
   }
@@ -636,35 +641,57 @@ export function compareCatalogue(
   return true;
 }
 
-/** The tokens of a JSON text: a string by its value, any other token as written. */
-function jsonTokens(text: string): string[] {
+/**
+ * The tokens of a JSON text: a string by its value, any other token as
+ * written. With a move map, every string value is mapped after decoding,
+ * so a path written with an escaped separator is mapped as well.
+ */
+function jsonTokens(text: string, moves: ReadonlyMap<string, string> | null): string[] {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
   const tokens: string[] = [];
   for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
-    tokens.push(
-      kind === ts.SyntaxKind.StringLiteral
-        ? JSON.stringify(scanner.getTokenValue())
-        : scanner.getTokenText(),
-    );
+    if (kind !== ts.SyntaxKind.StringLiteral) {
+      tokens.push(scanner.getTokenText());
+      continue;
+    }
+    const value = scanner.getTokenValue();
+    tokens.push(JSON.stringify(moves === null ? value : mappedText(value, moves)));
   }
   return tokens;
 }
 
+/** Whether mapping the string tokens of a JSON text changes any of them. */
+export function jsonMapsText(text: string, moves: ReadonlyMap<string, string>): boolean {
+  try {
+    JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const base = jsonTokens(text, null);
+  const mapped = jsonTokens(text, moves);
+  return base.some((token, index) => token !== mapped[index]);
+}
+
 /**
  * Whether two JSON texts hold the same tokens in the same order, whatever
- * their whitespace: a formatter re-wraps lines and never reorders a
- * document, drops a repeated key or rewrites the digits of a number, all
- * of which a comparison of parsed values would hide.
+ * their whitespace, with the string tokens of the base mapped first: a
+ * formatter re-wraps lines and never reorders a document, drops a repeated
+ * key or rewrites the digits of a number, all of which a comparison of
+ * parsed values would hide.
  */
-export function jsonEqual(baseText: string, headText: string): boolean {
+export function jsonEqual(
+  baseText: string,
+  headText: string,
+  moves: ReadonlyMap<string, string>,
+): boolean {
   try {
     JSON.parse(baseText);
     JSON.parse(headText);
   } catch {
     return false;
   }
-  const base = jsonTokens(baseText);
-  const head = jsonTokens(headText);
+  const base = jsonTokens(baseText, moves);
+  const head = jsonTokens(headText, null);
   return base.length === head.length && base.every((token, index) => token === head[index]);
 }
 
