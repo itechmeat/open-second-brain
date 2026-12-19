@@ -787,7 +787,7 @@ const ROWS: SyntheticSpec["rows"] = [
   ["core/e", "domain"],
   ["core/f", "domain"],
   ["core/m", "domain"],
-  ["core/machine-fixture", "host"],
+  [SYNTHETIC_MACHINE, "host"],
   ["core/h", "host"],
 ];
 const SYNTHETIC_ORDER: ReadonlyArray<Row> = [
@@ -797,7 +797,7 @@ const SYNTHETIC_ORDER: ReadonlyArray<Row> = [
   "core/e",
   "core/f",
   "core/m",
-  "core/machine-fixture",
+  SYNTHETIC_MACHINE,
   "core/h",
 ];
 
@@ -811,8 +811,8 @@ const SYNTHETIC_ORDER: ReadonlyArray<Row> = [
 const VALID: SyntheticSpec = {
   rows: ROWS,
   edges: [
-    ["core/s/a", "core/machine-fixture/b"],
-    ["core/machine-fixture/a", "core/s/a"],
+    ["core/s/a", `${SYNTHETIC_MACHINE}/b`],
+    [`${SYNTHETIC_MACHINE}/a`, "core/s/a"],
     ["core/s/shim", "core/m/a"],
     ["core/m/a", "core/s/a"],
     ["core/k/b", "core/e/b"],
@@ -823,7 +823,7 @@ const VALID: SyntheticSpec = {
   ],
   shims: [["core/s/shim", "core/m/a"]],
   listed: [
-    pair("module", "core/s/a", "core/machine-fixture/b"),
+    pair("module", "core/s/a", `${SYNTHETIC_MACHINE}/b`),
     pair("module", "core/k/b", "core/e/b"),
     pair("module", "core/d/c", "core/f/a"),
   ],
@@ -836,7 +836,7 @@ const VALID_RECORDS: CycleRecords = {
   exceptions: [
     {
       from: file("core/s/a"),
-      to: file("core/machine-fixture/b"),
+      to: file(`${SYNTHETIC_MACHINE}/b`),
       kind: "storage",
       recorded: RECORDED,
       ends: "remainder-owner",
@@ -857,10 +857,10 @@ const VALID_RECORDS: CycleRecords = {
 const FINAL_SPEC: SyntheticSpec = {
   rows: ROWS,
   edges: [
-    ["core/s/a", "core/machine-fixture/b"],
-    ["core/machine-fixture/a", "core/s/a"],
+    ["core/s/a", `${SYNTHETIC_MACHINE}/b`],
+    [`${SYNTHETIC_MACHINE}/a`, "core/s/a"],
   ],
-  listed: [pair("module", "core/s/a", "core/machine-fixture/b")],
+  listed: [pair("module", "core/s/a", `${SYNTHETIC_MACHINE}/b`)],
 };
 
 const FINAL_RECORDS: CycleRecords = {
@@ -870,7 +870,7 @@ const FINAL_RECORDS: CycleRecords = {
   exceptions: [
     {
       from: file("core/s/a"),
-      to: file("core/machine-fixture/b"),
+      to: file(`${SYNTHETIC_MACHINE}/b`),
       kind: "storage",
       recorded: RECORDED,
       ends: "remainder-owner",
@@ -947,7 +947,7 @@ describe("the module cycle assertion over synthetic trees", () => {
     const swapped = ROWS.map((row) => row);
     [swapped[6], swapped[7]] = [swapped[7]!, swapped[6]!];
     const findings = cycleFindings(syntheticTree({ ...VALID, rows: swapped }), VALID_RECORDS);
-    expect(findings).toContain("order: the row core/h now stands before core/machine-fixture");
+    expect(findings).toContain(`order: the row core/h now stands before ${SYNTHETIC_MACHINE}`);
   });
 
   test("a missing row fails and an added row may stand anywhere", () => {
@@ -997,7 +997,7 @@ describe("the module cycle assertion over synthetic trees", () => {
         ...VALID_RECORDS.exceptions,
         {
           from: file("core/s/gone"),
-          to: file("core/machine-fixture/b"),
+          to: file(`${SYNTHETIC_MACHINE}/b`),
           kind: "storage",
           recorded: RECORDED,
           ends: "engine-adopted",
@@ -1006,7 +1006,7 @@ describe("the module cycle assertion over synthetic trees", () => {
       ],
     });
     expect(findings).toEqual([
-      `exception: ${file("core/s/gone")} -> ${file("core/machine-fixture/b")} is no longer an import; ` +
+      `exception: ${file("core/s/gone")} -> ${file(`${SYNTHETIC_MACHINE}/b`)} is no longer an import; ` +
         "remove it",
     ]);
   });
@@ -1025,7 +1025,7 @@ describe("the module cycle assertion over synthetic trees", () => {
 
   test("a new storage import of the machine module fails", () => {
     const findings = cycleFindings(
-      syntheticTree(withExtra(VALID, [["core/s/c", "core/machine-fixture/c"]])),
+      syntheticTree(withExtra(VALID, [["core/s/c", `${SYNTHETIC_MACHINE}/c`]])),
       VALID_RECORDS,
     );
     expect(
@@ -1033,7 +1033,7 @@ describe("the module cycle assertion over synthetic trees", () => {
         findings,
         "exception:",
         `storage file ${file("core/s/c")}`,
-        file("core/machine-fixture/c"),
+        file(`${SYNTHETIC_MACHINE}/c`),
       ),
     ).toBe(true);
   });
@@ -1044,18 +1044,18 @@ describe("the module cycle assertion over synthetic trees", () => {
       VALID_RECORDS,
     );
     expect(findings).toEqual([
-      `exception: ${file("core/s/a")} -> ${file("core/machine-fixture/b")} is no entry of the cut list ` +
+      `exception: ${file("core/s/a")} -> ${file(`${SYNTHETIC_MACHINE}/b`)} is no entry of the cut list ` +
         "and carries no mark unlisted",
     ]);
   });
 
   test("a new import of the machine from the migration module fails as an unknown held proposal", () => {
     const findings = cycleFindings(
-      syntheticTree(withExtra(VALID, [["core/m/b", "core/machine-fixture/d"]])),
+      syntheticTree(withExtra(VALID, [["core/m/b", `${SYNTHETIC_MACHINE}/d`]])),
       VALID_RECORDS,
     );
     expect(findings).toEqual([
-      `held: module ${file("core/m/b")} -> ${file("core/machine-fixture/d")} is held by a shim ` +
+      `held: module ${file("core/m/b")} -> ${file(`${SYNTHETIC_MACHINE}/d`)} is held by a shim ` +
         "exception and not recorded",
     ]);
   });
@@ -1103,13 +1103,13 @@ describe("the module cycle assertion over synthetic trees", () => {
         ["core/d", "domain"],
         ["core/e", "domain"],
         ["core/f", "domain"],
-        ["core/machine-fixture", "host"],
+        [SYNTHETIC_MACHINE, "host"],
         ["core/h", "host"],
       ],
       edges: [
-        ["core/s/a", "core/machine-fixture/a"],
-        ["core/machine-fixture/a", "core/s/b"],
-        ["core/machine-fixture/b", "core/d/a"],
+        ["core/s/a", `${SYNTHETIC_MACHINE}/a`],
+        [`${SYNTHETIC_MACHINE}/a`, "core/s/b"],
+        [`${SYNTHETIC_MACHINE}/b`, "core/d/a"],
         ["core/d/x", "core/h/a"],
         ["core/h/a", "core/s/c"],
         ["core/h/c", "core/e/a"],
@@ -1118,19 +1118,19 @@ describe("the module cycle assertion over synthetic trees", () => {
         ["core/f/c", "core/d/b"],
       ],
       listed: [
-        pair("module", "core/s/a", "core/machine-fixture/a"),
+        pair("module", "core/s/a", `${SYNTHETIC_MACHINE}/a`),
         pair("module", "core/d/x", "core/h/a"),
         pair("module", "core/e/a", "core/f/a"),
       ],
     };
     const records: CycleRecords = {
-      order: [STORAGE_ROW, "core/d", "core/e", "core/f", "core/machine-fixture", "core/h"],
+      order: [STORAGE_ROW, "core/d", "core/e", "core/f", SYNTHETIC_MACHINE, "core/h"],
       finished: ["core/d"],
       machine: SYNTHETIC_MACHINE,
       exceptions: [
         {
           from: file("core/s/a"),
-          to: file("core/machine-fixture/a"),
+          to: file(`${SYNTHETIC_MACHINE}/a`),
           kind: "storage",
           recorded: RECORDED,
           ends: "remainder-owner",

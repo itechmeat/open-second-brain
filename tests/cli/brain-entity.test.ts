@@ -336,8 +336,6 @@ describe("o2b brain entity prune - advisory classes are opt-in (recall-quality M
     expect(existsSync(nasa)).toBe(false);
     expect(existsSync(meeting)).toBe(false);
     expect(existsSync(junk)).toBe(false);
-    // Each removal runs behind the point the prune took: no archive per page.
-    expect(archives()).toHaveLength(1);
   });
 
   test("prune --confirm takes one recovery point for three removals", async () => {

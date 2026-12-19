@@ -168,7 +168,7 @@ describe("tuneRecall", () => {
     expect(resetTuning(vault)).toBe(false);
   });
 
-  test("resetTuning refuses a frozen vault while a tuning file exists, then removes it when healthy", async () => {
+  test("resetTuning refuses a frozen vault while a tuning file exists, then removes it when healthy", () => {
     const path = join(vault, "Brain", "search", "tuning.json");
     mkdirSync(join(vault, "Brain", "search"), { recursive: true });
     const record = JSON.stringify({

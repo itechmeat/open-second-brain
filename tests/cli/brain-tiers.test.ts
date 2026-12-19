@@ -136,7 +136,7 @@ test("accept adopts the hand-edit; later reindexes stay quiet", async () => {
   expect(stats.tierDrift).toHaveLength(0);
 });
 
-test("restore --apply refuses a frozen vault, then writes the same bytes when healthy", async () => {
+test("restore --apply refuses a frozen vault, then restores the page when healthy", async () => {
   await seedDrift();
   const path = join(vault, "Brain", "preferences", "pref-spaces.md");
   const before = readFileSync(path, "utf8");
