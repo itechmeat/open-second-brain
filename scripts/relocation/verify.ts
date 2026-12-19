@@ -46,7 +46,7 @@ import {
   compareCatalogue,
   compareDeclared,
   isSubMultiset,
-  jsonMappedEqual,
+  jsonReferenceMatches,
   lineDiff,
   registryEqual,
   specifierSpans,
@@ -630,11 +630,11 @@ function compareTrees(
       }
       if (manualSet.has(path)) continue;
       if (!path.endsWith(".ts") && isReferenceLocation(path)) {
-        const json = path.endsWith(".json")
-          ? jsonMappedEqual(unchangedText, unchangedText, targetsAll)
-          : null;
-        const stale =
-          json === null ? mappedText(unchangedText, targetsAll) !== unchangedText : !json;
+        // A reference maps to itself only when no token names a moved path,
+        // which the same comparison reports as a mismatch.
+        const stale = path.endsWith(".json")
+          ? !jsonReferenceMatches(unchangedText, unchangedText, targetsAll)
+          : mappedText(unchangedText, targetsAll) !== unchangedText;
         if (stale) {
           count("reference");
           finding("reference", path, `${path} still names a moved path`);
@@ -713,10 +713,9 @@ function compareTrees(
       if (isReferenceLocation(path)) {
         if (path.endsWith(".json")) {
           count("reference");
-          const equal = jsonMappedEqual(baseText, headText, targetsAll);
-          const accepted =
-            equal === true || (equal === null && mappedText(baseText, targetsAll) === headText);
-          if (!accepted) finding("reference", path, `${path} differs beyond the mapped paths`);
+          if (!jsonReferenceMatches(baseText, headText, targetsAll)) {
+            finding("reference", path, `${path} differs beyond the mapped paths`);
+          }
           continue;
         }
         const mapped = mappedText(baseText, targetsAll);

@@ -544,6 +544,16 @@ export function compareCatalogue(
   const headByName = new Map(headRows.map((row) => [row["name"] as string, row] as const));
   const renamed = new Set(names.values());
   const added = [...headByName].filter(([name]) => !renamed.has(name));
+  const addedByName = new Map(added);
+  const baseByName = new Map(
+    records(baseModules)
+      .filter((row) => typeof row["name"] === "string")
+      .map((row) => [row["name"] as string, row] as const),
+  );
+  const groupsOf = (row: Record<string, unknown>): string[] =>
+    Array.isArray(row["groups"])
+      ? row["groups"].filter((entry): entry is string => typeof entry === "string")
+      : [];
   const baseEntries = new Set(records(baseModules).flatMap(claimedEntries));
   // A unit or a group lies in one row: a module split off another one
   // takes it, and the row it leaves no longer claims it. A row claims
@@ -590,16 +600,26 @@ export function compareCatalogue(
   // when the added row claims the flat-root files the retained row owned
   // through it in the base: a broader group of the retained row may still
   // claim them ahead of the added row. A matching file an earlier row
-  // owned in the base never belonged to the retained row and stays apart.
+  // owned in the base never belonged to the retained row and stays apart,
+  // unless the earlier row transferred its own matching group onward.
+  const earlierOwnerKept = (file: string, baseOwner: string, headOwner: string): boolean => {
+    const source = baseByName.get(baseOwner);
+    const headRow = headByName.get(headOwner);
+    if (source === undefined || headRow === undefined || !addedByName.has(headOwner)) {
+      return false;
+    }
+    const relative = file.slice(SOURCE_PREFIX.length);
+    const headClaims = claimedEntries(headRow);
+    return groupsOf(source).some(
+      (group) => headClaims.includes(group) && groupPattern(group).test(relative),
+    );
+  };
   for (const [baseName, headName] of names) {
-    const baseRow = records(baseModules).find((row) => row["name"] === baseName);
+    const baseRow = baseByName.get(baseName);
     const headRow = headByName.get(headName);
     if (baseRow === undefined || headRow === undefined) continue;
     const headClaims = claimedEntries(headRow);
-    const baseGroups = Array.isArray(baseRow["groups"])
-      ? baseRow["groups"].filter((entry): entry is string => typeof entry === "string")
-      : [];
-    for (const group of baseGroups) {
+    for (const group of groupsOf(baseRow)) {
       if (headClaims.includes(group)) continue;
       const destination = added.find(([, row]) => claimedEntries(row).includes(group));
       if (destination === undefined) continue;
@@ -612,8 +632,15 @@ export function compareCatalogue(
         const headOwner = headClaimant(file)?.name;
         if (baseOwner !== baseName) {
           const expectedOwner = baseOwner === undefined ? undefined : names.get(baseOwner);
-          if (headOwner !== expectedOwner) return false;
-          continue;
+          if (headOwner === expectedOwner) continue;
+          if (
+            baseOwner !== undefined &&
+            headOwner !== undefined &&
+            earlierOwnerKept(file, baseOwner, headOwner)
+          ) {
+            continue;
+          }
+          return false;
         }
         if (headOwner !== destinationName) return false;
       }
@@ -676,14 +703,15 @@ function isJson(text: string): boolean {
  * their whitespace, with the string tokens of the base mapped first: a
  * formatter re-wraps lines and never reorders a document, drops a repeated
  * key or rewrites the digits of a number, all of which a comparison of
- * parsed values would hide. `null` when either text is not strict JSON.
+ * parsed values would hide. A text that is not strict JSON falls back to
+ * the exact text mapping of the base.
  */
-export function jsonMappedEqual(
+export function jsonReferenceMatches(
   baseText: string,
   headText: string,
   moves: ReadonlyMap<string, string>,
-): boolean | null {
-  if (!isJson(baseText) || !isJson(headText)) return null;
+): boolean {
+  if (!isJson(baseText) || !isJson(headText)) return mappedText(baseText, moves) === headText;
   const base = jsonTokens(baseText, moves);
   const head = jsonTokens(headText, null);
   return base.length === head.length && base.every((token, index) => token === head[index]);
