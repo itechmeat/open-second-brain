@@ -14,6 +14,7 @@
  * both partitions before and after.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -85,7 +86,7 @@ const opts: IntakeOptions = {
 function attempt(e: LaneEnv, remote: boolean): unknown {
   return withPrivateWithheld(remote, () => {
     try {
-      return intakeExtraction(e.vault, intake, {
+      return intakeExtraction(e.vault, intake, SNAPSHOT_GATE, {
         ...opts,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),

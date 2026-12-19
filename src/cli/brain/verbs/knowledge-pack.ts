@@ -38,7 +38,7 @@ import {
 } from "../../../core/egress/guard.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 
 const USAGE =
   "usage: o2b brain knowledge-pack export --name <name> --select <sel>[,<sel>…] --out <dir> [--version <v>] [--force] [--json]\n" +
@@ -243,8 +243,8 @@ function uninstallPack(argv: string[]): number {
   const plan = uninstallKnowledgePack(
     vault,
     name,
-    (vault, reason, op, opts) =>
-      withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+    // One recovery point for the uninstall and every removal inside it.
+    defaultConfigSnapshotGate(),
     {
       confirm: flags["confirm"] === true,
       agent: resolveBrainAgent(flags, config),

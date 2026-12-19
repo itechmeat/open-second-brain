@@ -45,7 +45,7 @@ import {
   type SessionPathsResult,
 } from "../types.ts";
 import { sessionPathsFor } from "../session-paths.ts";
-import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { defaultRegistry } from "../registry.ts";
 import { envValue } from "../../short-name.ts";
 
@@ -128,6 +128,7 @@ export const piAdapter: InstallAdapter = {
   },
 
   apply(_plan: InstallPlan, _payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     const target = resolveTargetPath(env, opts);
     const source = resolveSourcePath(opts);
 
@@ -178,6 +179,7 @@ export const piAdapter: InstallAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const stored = readManifest(env.vault).installs[TARGET];
     const skipped: Array<readonly [string, string]> = [];
     const removed_paths: string[] = [];

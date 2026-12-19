@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Whole-document surfaces at remote reach (delivery-trust, lane A).
@@ -144,12 +145,16 @@ beforeEach(() => {
   // One dead-end, so the lessons corpus carries a stored-record lesson
   // title (a bare confirmed preference is not a lesson until apply
   // evidence lands).
-  recordDeadEnd(vault, {
-    approach: DEAD_END_APPROACH,
-    reason: "too slow on large vaults",
-    agent: "agent-a",
-    now: new Date("2026-05-03T00:00:00Z"),
-  });
+  recordDeadEnd(
+    vault,
+    {
+      approach: DEAD_END_APPROACH,
+      reason: "too slow on large vaults",
+      agent: "agent-a",
+      now: new Date("2026-05-03T00:00:00Z"),
+    },
+    SNAPSHOT_GATE,
+  );
   regenerateActive(vault, { configPath: defaultConfigPath() });
   regenerateLessons(vault, defaultConfigPath());
   appendLogEvent(

@@ -8,8 +8,10 @@
 
 import { join } from "node:path";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import {
   REINFORCE_BOOST_CAP,
   applyReinforceBoost,
@@ -77,6 +79,25 @@ describe("ledger", () => {
     const a1 = loadReinforceStrengths(vault).get("a.md");
     recordReinforce(vault, ["a.md"], { nowMs: 6 });
     expect(loadReinforceStrengths(vault).get("a.md")).toBeGreaterThan(a1!);
+  });
+
+  test("recordReinforce and resetReinforce refuse a frozen vault, then work with the same bytes when healthy", () => {
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => recordReinforce(vault, ["a.md"], { nowMs: 1 })).toThrow(VaultFrozenError);
+    expect(existsSync(reinforceDir(vault))).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    const file = recordReinforce(vault, ["a.md"], { nowMs: 1 });
+    expect(file).not.toBeNull();
+    const firstBytes = readFileSync(file as string, "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => resetReinforce(vault)).toThrow(VaultFrozenError);
+    expect(readdirSync(reinforceDir(vault))).toHaveLength(1);
+    expect(readFileSync(file as string, "utf8")).toBe(firstBytes);
+    unfreezeVault(vault, { agent: "@test" });
+    resetReinforce(vault);
+    expect(existsSync(reinforceDir(vault))).toBe(false);
+    const again = recordReinforce(vault, ["a.md"], { nowMs: 1 });
+    expect(readFileSync(again as string, "utf8")).toBe(firstBytes);
   });
 });
 

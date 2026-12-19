@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Unit J - guard against writes to an unexpected memory-store location.
@@ -497,12 +498,13 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "applyPending",
       seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
-      write: (v) => void applyPending(v, "sig-2026-07-26-guard-topic"),
+      write: (v) => void applyPending(v, "sig-2026-07-26-guard-topic", SNAPSHOT_GATE),
     },
     {
       name: "rejectPending",
       seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
-      write: (v) => void rejectPending(v, "sig-2026-07-26-guard-topic", "not durable"),
+      write: (v) =>
+        void rejectPending(v, "sig-2026-07-26-guard-topic", "not durable", SNAPSHOT_GATE),
     },
     {
       name: "regenerateActive",
@@ -701,7 +703,7 @@ describe("the guard fires on Brain write paths", () => {
     },
     {
       name: "promoteGapsToTasks",
-      write: (v) => void promoteGapsToTasks(v, { now: NOW }),
+      write: (v) => void promoteGapsToTasks(v, SNAPSHOT_GATE, { now: NOW }),
     },
     {
       name: "learnSkillProposals",
@@ -831,7 +833,7 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "archivePage",
       seed: (v) => void writeGuardPage(v),
-      write: (v) => void archivePage(v, guardPagePath(v), NOW),
+      write: (v) => void archivePage(v, guardPagePath(v), NOW, SNAPSHOT_GATE),
     },
     {
       name: "applyHygienePlan",
@@ -911,12 +913,16 @@ describe("the guard fires on Brain write paths", () => {
     {
       name: "recordDeadEnd",
       write: (v) =>
-        void recordDeadEnd(v, {
-          approach: "Trailing audit append as a write guard",
-          reason: "the bytes land before the refusal",
-          agent: "test-agent",
-          now: NOW,
-        }),
+        void recordDeadEnd(
+          v,
+          {
+            approach: "Trailing audit append as a write guard",
+            reason: "the bytes land before the refusal",
+            agent: "test-agent",
+            now: NOW,
+          },
+          SNAPSHOT_GATE,
+        ),
     },
     {
       name: "appendDecisionChangeReceipt",
@@ -1297,7 +1303,7 @@ describe("writeSignal review gate", () => {
     // The gate lives below the queue: the staged document is listed by the
     // ordinary pending listing and apply consumes it unchanged.
     expect(listPending(vault).map((entry) => entry.id)).toEqual([res.id]);
-    const applied = applyPending(vault, res.id);
+    const applied = applyPending(vault, res.id, SNAPSHOT_GATE);
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
   });
 

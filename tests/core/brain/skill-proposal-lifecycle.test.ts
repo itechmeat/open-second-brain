@@ -5,6 +5,7 @@
  * collision merges support instead of forking.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -114,7 +115,7 @@ describe("version increments on evolution", () => {
       (p) => p.patternKind === "repeated_action",
     );
     expect(target).toBeDefined();
-    const accepted = acceptSkillProposal(vault, target!.slug, {
+    const accepted = acceptSkillProposal(vault, target!.slug, SNAPSHOT_GATE, {
       now: new Date("2026-06-01T10:00:00Z"),
     });
     expect(Number(frontmatterOf(accepted.proposalPath)["version"])).toBe(1);

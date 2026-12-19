@@ -823,6 +823,56 @@ export function isBrainSnapshotReason(value: unknown): value is BrainSnapshotRea
   );
 }
 
+/** What a destructive operation asks of the recovery point it runs behind. */
+export interface DestructiveSnapshotRequest {
+  /** Injected clock for the run id and the audit line. */
+  readonly now?: Date;
+  /** What the operation is about to destroy. */
+  readonly blastRadius?: {
+    readonly brainTopLevel?: boolean;
+    readonly snapshotExcludedEntries?: boolean;
+    readonly outsideBrainRoot?: boolean;
+    readonly derivedStore?: boolean;
+  };
+}
+
+/** Identifies a recovery point on disk: its validated run id and its archive path. */
+export interface DestructiveSnapshotPoint {
+  readonly runId: string;
+  readonly path: string;
+}
+
+/** The recovery point taken, the operation's result and what the point is worth. */
+export interface DestructiveSnapshotRun<T> {
+  readonly snapshot: DestructiveSnapshotPoint;
+  readonly result: T;
+  readonly recoverability: {
+    readonly state: "covered" | "partial" | "unproven" | "nothing_at_risk";
+    readonly coverage: ReadonlyArray<"brain_top_level" | "derived_store">;
+    readonly blockers: ReadonlyArray<
+      | "no_recovery_point"
+      | "outside_brain_root"
+      | "snapshot_excluded_entry"
+      | "derived_store_not_archived"
+      | "brain_records_in_store"
+    >;
+  };
+}
+
+/**
+ * Take a recovery point of `vault`, then run `op`. A snapshot that cannot
+ * be written throws before `op` runs; an `op` that throws leaves the
+ * recovery point on disk. `withDestructiveSnapshot` is the one gate. `op`
+ * receives the point it runs behind, so an operation that makes gated
+ * calls of its own can hand them that point instead of a second archive.
+ */
+export type DestructiveSnapshotGate = <T>(
+  vault: string,
+  reason: BrainSnapshotReason,
+  op: (snapshot: DestructiveSnapshotPoint) => T,
+  opts?: DestructiveSnapshotRequest,
+) => DestructiveSnapshotRun<T>;
+
 /**
  * Per-preference mutation audit op kinds (Brain lifecycle suite,
  * Feature 1). Captured at the mutation chokepoints. The reader

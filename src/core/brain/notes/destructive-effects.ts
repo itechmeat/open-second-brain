@@ -12,35 +12,13 @@
  * without it: the input is required, never defaulted.
  */
 
-import type { DestructiveBlastRadius, RecoverabilityVerdict } from "../gates/recoverability.ts";
-import type { BrainSnapshotReason } from "../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 
-/** What a destructive operation asks of the recovery point it runs behind. */
-export interface DestructiveSnapshotRequest {
-  /** Injected clock for the run id and the audit line. */
-  readonly now?: Date;
-  /** What the operation is about to destroy. */
-  readonly blastRadius?: DestructiveBlastRadius;
-}
-
-/** The recovery point taken, the operation's result and what the point is worth. */
-export interface DestructiveSnapshotRun<T> {
-  readonly snapshot: { readonly runId: string; readonly path: string };
-  readonly result: T;
-  readonly recoverability: RecoverabilityVerdict;
-}
-
-/**
- * Take a recovery point of `vault`, then run `op`. A snapshot that cannot
- * be written throws before `op` runs; an `op` that throws leaves the
- * recovery point on disk. `withDestructiveSnapshot` is the one gate.
- */
-export type DestructiveSnapshotGate = <T>(
-  vault: string,
-  reason: BrainSnapshotReason,
-  op: () => T,
-  opts?: DestructiveSnapshotRequest,
-) => DestructiveSnapshotRun<T>;
+export type {
+  DestructiveSnapshotGate,
+  DestructiveSnapshotRequest,
+  DestructiveSnapshotRun,
+} from "../types.ts";
 
 /**
  * The vault-relative root the derived-set fold walks, and the whole of

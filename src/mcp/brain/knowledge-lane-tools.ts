@@ -1,3 +1,4 @@
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The lane and synthesis tools of the knowledge family (task 3.19):
@@ -427,7 +428,7 @@ export async function toolBrainClusters(
     // reach (design D4): detection is over the whole search index, and the
     // answer below stays filtered by the reach and owner views.
     const materialized = withPrivateShown(() =>
-      materializeClusterNotes(ctx.vault, communities, {
+      materializeClusterNotes(ctx.vault, communities, defaultConfigSnapshotGate(), {
         store,
         now,
         ...(batchSize !== undefined ? { batchSize: batchSize as number } : {}),

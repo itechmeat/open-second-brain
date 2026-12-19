@@ -1,3 +1,4 @@
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain inbox-drain` (Knowledge intake suite, I2, t_b0bba8cb): the
@@ -56,7 +57,7 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, defaultConfigSnapshotGate(), {
     platformDirsEnv: processDirsEnv(),
     apply: flags["apply"] === true,
     agent,

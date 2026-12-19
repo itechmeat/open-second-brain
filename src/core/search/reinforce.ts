@@ -28,6 +28,7 @@ import { legacyVaultOf } from "../brain/no-vault.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { ledgerRowRecord } from "../store/dual-write-records.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
@@ -79,6 +80,7 @@ export function recordReinforce(
   if (isStoreOnly({ vault })) {
     return storeWrite(() => reinforceRowRecord(vault, event), { vault })[0]?.path ?? "";
   }
+  if (vault !== null) assertVaultIdentityForWrite(vault);
   const dir = reinforceDir(vault);
   mkdirSync(dir, { recursive: true });
   const body = JSON.stringify(event, null, 2) + "\n";
@@ -199,6 +201,7 @@ export function resetReinforce(vault: string | null, opts: RecordReinforceOption
     storeWrite(() => ledgerRowRecord(SEARCH_REINFORCE_LEDGER, reset, "shared"), { vault });
     return;
   }
+  if (vault !== null) assertVaultIdentityForWrite(vault);
   rmSync(reinforceDir(vault), { recursive: true, force: true });
 }
 

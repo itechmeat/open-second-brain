@@ -13,6 +13,7 @@
  * absent when nothing is stored there.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -96,7 +97,7 @@ describe("two titles that key alike", () => {
   test("removing the second title archives the second page, not the first", () => {
     add(PLAIN);
     const comma = add(COMMA);
-    expect(removePledge(vault, { slug: COMMA }).slug).toBe(comma.slug);
+    expect(removePledge(vault, { slug: COMMA }, SNAPSHOT_GATE).slug).toBe(comma.slug);
     expect(open()).toEqual([PLAIN]);
   });
 
@@ -106,7 +107,9 @@ describe("two titles that key alike", () => {
     expect(() => fulfillPledge(vault, { slug: COMMA })).toThrow(
       "no pledge: ship-the-parser-to-ada",
     );
-    expect(() => removePledge(vault, { slug: COMMA })).toThrow("no pledge: ship-the-parser-to-ada");
+    expect(() => removePledge(vault, { slug: COMMA }, SNAPSHOT_GATE)).toThrow(
+      "no pledge: ship-the-parser-to-ada",
+    );
     expect(open()).toEqual([PLAIN]);
   });
 
@@ -176,7 +179,7 @@ describe("pages an older release wrote", () => {
     expect(showPledge(vault, { slug: secondTitle })?.slug).toBe(oldSuffixed);
     expect(showPledge(vault, { slug: firstTitle })?.slug).toBe("release-notes");
     expect(fulfillPledge(vault, { slug: secondTitle, now: NOW }).slug).toBe(oldSuffixed);
-    expect(removePledge(vault, { slug: secondTitle }).slug).toBe(oldSuffixed);
+    expect(removePledge(vault, { slug: secondTitle }, SNAPSHOT_GATE).slug).toBe(oldSuffixed);
     expect(open()).toEqual([firstTitle]);
   });
 

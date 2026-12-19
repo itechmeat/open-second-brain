@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The `capture-scope` hygiene detector. A retrievable page of active
@@ -182,6 +183,7 @@ describe("detectCaptureScope", () => {
     const ingest = ingestSource(
       vault,
       { sourcePath: URL_A, summary: "S.", extraction: { entities: [], relations: [] } },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",

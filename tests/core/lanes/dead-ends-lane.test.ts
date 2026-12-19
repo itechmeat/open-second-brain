@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dead-ends as a record lane (task 2.10 WP6), in every mode: an
@@ -28,13 +29,17 @@ describe.each(LANE_MODES)("dead-ends (%s)", (mode) => {
     lane = makeLaneEnv(mode);
     const before = lane.vaultHash();
     const record = (approach: string, maxActive?: number) =>
-      recordDeadEnd(lane!.vault, {
-        approach,
-        reason: "It failed",
-        agent: "@t",
-        now: NOW,
-        ...(maxActive !== undefined ? { maxActive } : {}),
-      });
+      recordDeadEnd(
+        lane!.vault,
+        {
+          approach,
+          reason: "It failed",
+          agent: "@t",
+          now: NOW,
+          ...(maxActive !== undefined ? { maxActive } : {}),
+        },
+        SNAPSHOT_GATE,
+      );
     const first = record("Global cache");
     const second = record("Global cache");
     expect(first.entry.id).toBe("de-2026-11-07-global-cache");
@@ -65,12 +70,16 @@ describe.each(LANE_MODES)("dead-ends (%s)", (mode) => {
 describe("dead-ends reach the lessons digest", () => {
   test("with no vault a recorded dead end is scored like on a vault", () => {
     lane = makeLaneEnv("no-vault");
-    recordDeadEnd(lane.vault, {
-      approach: "Global cache",
-      reason: "It failed",
-      agent: "@t",
-      now: NOW,
-    });
+    recordDeadEnd(
+      lane.vault,
+      {
+        approach: "Global cache",
+        reason: "It failed",
+        agent: "@t",
+        now: NOW,
+      },
+      SNAPSHOT_GATE,
+    );
     const rendered = renderLessonsForReader(null, {}, defaultConfigPath());
     expect(rendered.body).toContain("Global cache");
   });

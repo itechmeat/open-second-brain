@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * C6 (t_edde2198): delete and search by exact source file.
@@ -79,6 +80,7 @@ function seedContaminatedVault(): { signalId: string } {
         entities: [{ category: "concept", name: "BenchWidget" }],
       },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
@@ -95,6 +97,7 @@ function seedContaminatedVault(): { signalId: string } {
       summary: "A legitimate note.",
       extraction: { entities: [{ category: "concept", name: "RealThing" }] },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",

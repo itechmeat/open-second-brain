@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Signal lifecycle and preference page writers once switched (task 2.10,
@@ -181,8 +182,8 @@ describe("signal lifecycle once switched", () => {
     const b = stagePendingSignal(env.vault, signalInput("reject-me"), processDirsEnv());
     const before = brainOutsideLog(env.vault);
     expect(listPending(env.vault).map((e) => e.id)).toEqual([a.id, b.id]);
-    applyPending(env.vault, a.id);
-    rejectPending(env.vault, b.id, "not a rule");
+    applyPending(env.vault, a.id, SNAPSHOT_GATE);
+    rejectPending(env.vault, b.id, "not a rule", SNAPSHOT_GATE);
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(listPending(env.vault)).toEqual([]);
     const states = readSignals({ vault: env.vault }, { states: "all" }).map((s) => [s.id, s.state]);
@@ -190,7 +191,7 @@ describe("signal lifecycle once switched", () => {
       [a.id, "active"],
       [b.id, "rejected"],
     ]);
-    expect(() => applyPending(env!.vault, b.id)).toThrow();
+    expect(() => applyPending(env!.vault, b.id, SNAPSHOT_GATE)).toThrow();
   });
 });
 
@@ -488,7 +489,7 @@ describe("unswitched machines keep the legacy tree", () => {
   test("an approve moves the page and dual-writes its signal-state record", () => {
     env = makeStoreEnv("o2b-wp1-lifecycle-legacy-");
     const { id } = stagePendingSignal(env.vault, signalInput("legacy-approve"), processDirsEnv());
-    applyPending(env.vault, id);
+    applyPending(env.vault, id, SNAPSHOT_GATE);
     expect(existsSync(join(env.vault, "Brain", "inbox", `${id}.md`))).toBe(true);
     expect(records(env, SIGNAL_STATE_KIND).map((r) => r.body["state"])).toEqual(["approved"]);
   });

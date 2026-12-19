@@ -72,6 +72,7 @@
  * non-empty destination folder, so the stored destination entry is one
  * whose file the tree lost.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -400,8 +401,9 @@ function makeIncomplete(env: LaneEnv, cell: Cell): void {
 /** The cell's move, through the lane API. */
 function act(env: LaneEnv, cell: Cell): void {
   const paths = pathsOf(env.vault, cell.shape);
-  if (paths.fromDir !== undefined) moveLaneTree(env.vault, paths.fromDir, paths.toDir!);
-  else moveLanePage(env.vault, paths.from, paths.to);
+  if (paths.fromDir !== undefined)
+    moveLaneTree(env.vault, paths.fromDir, paths.toDir!, SNAPSHOT_GATE);
+  else moveLanePage(env.vault, paths.from, paths.to, SNAPSHOT_GATE);
 }
 
 /** Assert the invariants of `cell` after its move. */
@@ -600,7 +602,7 @@ describe("a lane folder move over the overlap of its folders", () => {
         const sharedBefore = lane.laneRecords("shared").length;
 
         const move = (): void =>
-          moveLaneTree(lane!.vault, at("dream/staged/s1"), at(OVERLAP_TO[overlap]));
+          moveLaneTree(lane!.vault, at("dream/staged/s1"), at(OVERLAP_TO[overlap]), SNAPSHOT_GATE);
         if (want.refused) expect(move).toThrow();
         else move();
 

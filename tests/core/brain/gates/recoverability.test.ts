@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * R1a: the recoverability verdict the destructive gate never had.
@@ -312,6 +313,7 @@ describe("the two pre-existing call sites return byte-identical payloads", () =>
         summary: "Benchmark import summary.",
         extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "tester",

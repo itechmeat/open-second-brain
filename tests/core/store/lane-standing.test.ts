@@ -12,6 +12,7 @@
  * `mcp-tool` an agent's tool call (authority `agent`). The winning record
  * of a key is read through `foldLaneEntries`, the fold the lane store uses.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -247,7 +248,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
     asAgent();
-    expect(removeLanePage(env.vault, at(env, rel))).toBe(true);
+    expect(removeLanePage(env.vault, at(env, rel), SNAPSHOT_GATE)).toBe(true);
     expect({
       present: lanePageExists(env.vault, at(env, rel)),
       standing: standingOf(env, rel),
@@ -261,7 +262,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
     asOperator();
     writeLaneText(env.vault, at(env, from), note("Operator text."));
     asAgent();
-    moveLanePage(env.vault, at(env, from), at(env, to));
+    moveLanePage(env.vault, at(env, from), at(env, to), SNAPSHOT_GATE);
     expect({
       source: lanePageExists(env.vault, at(env, from)),
       destination: readLaneText(env.vault, at(env, to)),
@@ -282,7 +283,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
     asOperator();
     writeLaneText(env.vault, at(env, `${from}/member.md`), note("Operator text."));
     asAgent();
-    moveLaneTree(env.vault, at(env, from), at(env, to));
+    moveLaneTree(env.vault, at(env, from), at(env, to), SNAPSHOT_GATE);
     expect({
       source: lanePageExists(env.vault, at(env, `${from}/member.md`)),
       destination: readLaneText(env.vault, at(env, `${to}/member.md`)),
@@ -302,7 +303,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
     asOperator();
     writeLaneText(env.vault, at(env, `${dir}/member.md`), note("Operator text."));
     asAgent();
-    removeLaneTree(env.vault, at(env, dir));
+    removeLaneTree(env.vault, at(env, dir), SNAPSHOT_GATE);
     expect({
       present: lanePageExists(env.vault, at(env, `${dir}/member.md`)),
       tombstone: standingOf(env, `${dir}/member.md`),
@@ -326,7 +327,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
     const rel = "Brain/decisions/zq-standing-n.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
-    removeLanePage(env.vault, at(env, rel));
+    removeLanePage(env.vault, at(env, rel), SNAPSHOT_GATE);
     const read = storeEntryRead(env.vault, at(env, rel));
     asAgent();
     writeLaneText(env.vault, at(env, rel), note("Agent text."), { exclusive: true });
@@ -352,7 +353,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
     asOperator();
     writeLaneText(env.vault, at(env, to), note("Operator text."));
     asAgent();
-    moveLanePage(env.vault, at(env, from), at(env, to));
+    moveLanePage(env.vault, at(env, from), at(env, to), SNAPSHOT_GATE);
     expect({
       source: lanePageExists(env.vault, at(env, from)),
       destination: readLaneText(env.vault, at(env, to)),
@@ -594,7 +595,7 @@ describe("a write the store does not apply fails visibly", () => {
     const rel = "Brain/decisions/zq-standing-l.md";
     otherDeviceVersion(env, rel, farAhead(), "Ahead text.\n");
     asAgent();
-    const outcome = notApplied(() => removeLanePage(env!.vault, at(env!, rel)));
+    const outcome = notApplied(() => removeLanePage(env!.vault, at(env!, rel), SNAPSHOT_GATE));
     expect(outcome).toMatchObject({ heldBy: "human", removed: false, storeError: false });
     expect(String(outcome["message"])).toContain("a version written at authority human");
     expect(lanePageExists(env.vault, at(env, rel))).toBe(true);

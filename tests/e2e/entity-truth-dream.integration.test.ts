@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Entity Truth & Self-Improving Dream Suite - end-to-end integration
@@ -170,12 +171,16 @@ test("the suite composes end to end on one vault", async () => {
   expect(dreamRun.outcome_regressions[0]!.id).toBe("pref-risky-rule");
 
   // -- Dead-end recall (8) ----------------------------------------------
-  recordDeadEnd(vault, {
-    approach: "Hotfixing straight to main without canary",
-    reason: "Production breakage twice in one week",
-    agent: "claude-dev-agent",
-    now: NOW,
-  });
+  recordDeadEnd(
+    vault,
+    {
+      approach: "Hotfixing straight to main without canary",
+      reason: "Production breakage twice in one week",
+      agent: "claude-dev-agent",
+      now: NOW,
+    },
+    SNAPSHOT_GATE,
+  );
   const dbPath = join(vault, ".open-second-brain", "brain.sqlite");
   const searchConfig = makeConfig({ vault, dbPath });
   await indexVault(searchConfig);

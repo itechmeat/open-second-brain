@@ -1,7 +1,10 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import {
+  assertManifestWritable,
   readManifest,
   recordEntry,
   removeEntry,
@@ -10,6 +13,9 @@ import {
 import type { ManifestEntry } from "../../../src/core/install/types.ts";
 import type { InstallOrigin } from "../../../src/core/install/origin.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { noVaultRoot } from "../../../src/core/platform-dirs.ts";
+import { markerPathIn } from "../../../src/core/store/freeze-gate.ts";
+import { machineStateRoot } from "../../../src/core/state/machine-state.ts";
 
 let vault: string;
 const mkTemp = tempDirs();
@@ -161,5 +167,75 @@ describe("install manifest sidecar", () => {
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     writeFileSync(manifestPath(vault), "{ not json");
     expect(() => readManifest(vault)).toThrow();
+  });
+
+  test("recordEntry and removeEntry refuse a frozen vault, then write the same bytes when healthy", () => {
+    const entry: ManifestEntry = {
+      target: "cursor",
+      applied_at: "2026-05-20T12:00:00.000Z",
+      operation: "json-merge",
+      config_path: "/home/u/.cursor/mcp.json",
+      owned_keys: ["mcpServers.open-second-brain"],
+    };
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => recordEntry(installEnv(), entry)).toThrow(VaultFrozenError);
+    expect(readManifest(vault).installs).toEqual({});
+    unfreezeVault(vault, { agent: "@test" });
+    recordEntry(installEnv(), entry);
+    const recorded = readFileSync(manifestPath(vault), "utf8");
+    expect(readManifest(vault).installs.cursor).toEqual({
+      ...entry,
+      origin: installEnv().origin,
+    });
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => removeEntry(vault, "cursor")).toThrow(VaultFrozenError);
+    expect(readFileSync(manifestPath(vault), "utf8")).toBe(recorded);
+    unfreezeVault(vault, { agent: "@test" });
+    removeEntry(vault, "cursor");
+    expect(readManifest(vault).installs.cursor).toBeUndefined();
+  });
+});
+
+describe("an install that names no vault", () => {
+  test("judges no directory: the frozen vault it runs in does not refuse it", () => {
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    const cwd = process.cwd();
+    process.chdir(vault);
+    try {
+      expect(() => assertManifestWritable("", { dryRun: false })).not.toThrow();
+      expect(() => assertManifestWritable(vault, { dryRun: false })).toThrow(VaultFrozenError);
+      // The manifest write itself, which every adapter reaches after its
+      // host write: refused here, it would leave the host written and
+      // unrecorded.
+      const noVault = { ...installEnv(), vault: "" };
+      expect(() =>
+        recordEntry(noVault, {
+          target: "cursor",
+          applied_at: "2026-05-20T12:00:00.000Z",
+          operation: "json-merge",
+          config_path: join(vault, "mcp.json"),
+          owned_keys: ["mcpServers.open-second-brain"],
+        }),
+      ).not.toThrow();
+      expect(readManifest("").installs.cursor).toBeDefined();
+      removeEntry("", "cursor");
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
+  test("is held by the freeze of this machine, read through the no-vault root", () => {
+    // The marker a freeze of a switched machine leaves in its device-local
+    // state; an unreadable marker still freezes.
+    const marker = markerPathIn(machineStateRoot(noVaultRoot()));
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(marker, "{}\n");
+    try {
+      expect(() => assertManifestWritable("", { dryRun: false })).toThrow(VaultFrozenError);
+      expect(() => assertManifestWritable("", { dryRun: true })).not.toThrow();
+    } finally {
+      rmSync(marker, { force: true });
+    }
+    expect(() => assertManifestWritable("", { dryRun: false })).not.toThrow();
   });
 });

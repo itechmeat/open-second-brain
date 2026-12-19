@@ -13,6 +13,7 @@
  * config error.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -355,7 +356,7 @@ describe("routeExtractedFacts - ambient TTL", () => {
     writeVaultGuardrails("ambient_ttl_days: 30");
     route(DURABLE_FACTS, new Map(), { writeApprovalEnabled: true });
     const pending = listPending(vault).toSorted((a, b) => a.id.localeCompare(b.id));
-    const applied = applyPending(vault, pending[0]!.id);
+    const applied = applyPending(vault, pending[0]!.id, SNAPSHOT_GATE);
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
     expect(parseSignal(applied.path).expiration_date).toBe(NOW_PLUS_30D);
   });

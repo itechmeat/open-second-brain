@@ -14,6 +14,7 @@
  * hide.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -85,7 +86,7 @@ function fixture(withPrivate: boolean): Vault {
       evidence: EVIDENCE,
       agent: AGENT,
     });
-    reserve(removePledge(f.vault, { slug: PUBLIC_SLUG }).archivePath);
+    reserve(removePledge(f.vault, { slug: PUBLIC_SLUG }, SNAPSHOT_GATE).archivePath);
   }
   addPledge(f.vault, {
     title: PUBLIC_TITLE,

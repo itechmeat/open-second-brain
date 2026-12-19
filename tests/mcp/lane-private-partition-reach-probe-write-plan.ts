@@ -11,6 +11,7 @@
  * alike, with the same plan.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -181,7 +182,7 @@ export async function seedProbeStore(
   if (withPrivate) raiseBridgeArtifacts(vault);
   if (sharedOnly) {
     for (const name of ["bridges.md", "bridges-dismissed.json"]) {
-      removeLanePage(vault, join(vault, "Brain", "proposals", name));
+      removeLanePage(vault, join(vault, "Brain", "proposals", name), SNAPSHOT_GATE);
     }
   }
   // The default attention flow: seeded by a local list, then held in

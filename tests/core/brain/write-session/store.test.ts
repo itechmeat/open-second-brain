@@ -5,6 +5,7 @@
  * on disk, lazy TTL on read, sweep for terminal/expired files.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,7 +105,7 @@ test("a structurally incomplete record reads as an error probe (fail closed)", (
 test("sweep removes *.json files whose names violate the id grammar", () => {
   mkdirSync(writeSessionDir(vault), { recursive: true });
   writeFileSync(join(writeSessionDir(vault), "GARBAGE.json"), "{}");
-  const swept = sweepWriteSessions(vault, NOW);
+  const swept = sweepWriteSessions(vault, NOW, SNAPSHOT_GATE);
   expect(swept.removed).toBe(1);
   expect(existsSync(join(writeSessionDir(vault), "GARBAGE.json"))).toBe(false);
 });
@@ -196,10 +197,10 @@ test("delete removes the file; sweep removes terminal and expired sessions", () 
   const live = allocateWriteSessionId(vault, NOW);
   saveWriteSession(vault, record(live, { expiresAt: "2026-06-06T10:00:00Z" }));
 
-  deleteWriteSession(vault, done);
+  deleteWriteSession(vault, done, SNAPSHOT_GATE);
   expect(existsSync(writeSessionPath(vault, done))).toBe(false);
 
-  const swept = sweepWriteSessions(vault, LATER);
+  const swept = sweepWriteSessions(vault, LATER, SNAPSHOT_GATE);
   expect(swept.removed).toBe(1);
   expect(swept.kept).toBe(1);
   expect(existsSync(writeSessionPath(vault, expired))).toBe(false);

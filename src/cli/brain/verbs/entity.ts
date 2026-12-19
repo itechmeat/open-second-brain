@@ -1,4 +1,3 @@
-import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain entity <set|get|list|relate|archive|merge>` - canonical entity
  * registry verbs (Memory Integrity Suite). Writes stay on the CLI;
@@ -45,7 +44,7 @@ import {
   usageError,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 
 function entityPayload(entity: BrainEntity): Record<string, unknown> {
   return {
@@ -247,8 +246,9 @@ function entityPrune(argv: string[]): number {
       confirm,
       includeAdvisory,
       now: new Date(),
-      withDestructiveSnapshot: (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+      // One recovery point for the whole prune: each removal the prune
+      // makes from inside it runs behind that point.
+      withDestructiveSnapshot: defaultConfigSnapshotGate(),
     });
     if (flags["json"]) {
       okJson({
@@ -610,8 +610,7 @@ async function runEntityMerge(
 
   try {
     const result = applyEntityMerge(vault, refs, {
-      withDestructiveSnapshot: (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+      withDestructiveSnapshot: defaultConfigSnapshotGate(),
       expectHash,
       bypassEntityGuard: force,
       now: new Date(),

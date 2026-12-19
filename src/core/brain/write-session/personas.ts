@@ -31,6 +31,7 @@ import {
   removeLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 
 /** Default lens set, in deliberation order. */
 export const DEFAULT_PERSONAS: ReadonlyArray<WriteSessionPersona> = Object.freeze([
@@ -231,10 +232,14 @@ export function setPersona(
 }
 
 /** Remove the custom persona `slug`; `false` when there was none. */
-export function removePersona(vaultOrNull: string | null, slug: string): boolean {
+export function removePersona(
+  vaultOrNull: string | null,
+  slug: string,
+  snapshotGate: DestructiveSnapshotGate,
+): boolean {
   const vault = laneVaultRoot(vaultOrNull);
   const path = personaPath(vault, slug);
   assertLaneWrite(vault);
   refuseOtherPage(vault, path, slug);
-  return removeLanePage(vault, path);
+  return removeLanePage(vault, path, snapshotGate);
 }

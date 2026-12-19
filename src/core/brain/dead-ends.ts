@@ -24,6 +24,7 @@ import {
   writeLanePage,
 } from "../store/lane-pages.ts";
 import type { FrontmatterMap } from "../types.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 import { allocateAndCreate } from "./paths.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
@@ -99,7 +100,11 @@ function renderBody(approach: string, reason: string, context: string | null): s
  * `de-<date>-<slug-of-approach>` with `allocateAndCreate` collision
  * suffixes, matching the signal naming discipline.
  */
-export function recordDeadEnd(vault: string, input: RecordDeadEndInput): RecordDeadEndResult {
+export function recordDeadEnd(
+  vault: string,
+  input: RecordDeadEndInput,
+  snapshotGate: DestructiveSnapshotGate,
+): RecordDeadEndResult {
   // Vault-identity write guard (context-integrity-gates, Unit J) on an
   // unswitched machine; a store-only one checks the store identity.
   assertLaneWrite(vault);
@@ -157,7 +162,12 @@ export function recordDeadEnd(vault: string, input: RecordDeadEndInput): RecordD
     },
   );
 
-  const archived = trimActive(vault, input.maxActive ?? DEAD_END_MAX_ACTIVE, input.readable);
+  const archived = trimActive(
+    vault,
+    input.maxActive ?? DEAD_END_MAX_ACTIVE,
+    input.readable,
+    snapshotGate,
+  );
 
   return Object.freeze({
     entry: Object.freeze({
@@ -186,6 +196,7 @@ function trimActive(
   vault: string,
   maxActive: number,
   readable: ((rel: string) => boolean) | undefined,
+  snapshotGate: DestructiveSnapshotGate,
 ): string[] {
   const { entries } = withPrivateShown(() => listDeadEnds(vault));
   if (entries.length <= maxActive) return [];
@@ -209,7 +220,7 @@ function trimActive(
       for (let n = 2; lanePageExists(vault, dest); n++) {
         dest = join(archiveDir, `${entry.id}-${n}.md`);
       }
-      moveLanePage(vault, entry.path, dest);
+      moveLanePage(vault, entry.path, dest, snapshotGate);
       if (shown) archived.push(entry.id);
     }
     return archived;

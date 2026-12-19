@@ -7,6 +7,7 @@
  * tool answer, the same list the CLI verb prints and exits 1 on.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -51,6 +52,7 @@ function fixture(reach?: TransportReach): Fixture {
       summary: "Benchmark import summary.",
       extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",

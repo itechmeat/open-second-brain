@@ -9,6 +9,7 @@
  * reach is the control.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
@@ -237,7 +238,7 @@ describe("private-partition lane entries are withheld below local reach: removal
     let refusal = "none";
     raisedAtBuild(e, "zqbuildraised", () => {
       try {
-        removeLanePage(e.vault, path);
+        removeLanePage(e.vault, path, SNAPSHOT_GATE);
       } catch (err) {
         refusal = `${(err as Error).name}: ${(err as Error).message}`;
       }
@@ -259,7 +260,7 @@ describe("private-partition lane entries are withheld below local reach: removal
     writeLaneText(e.vault, path, "---\ntitle: Zqrmraised\n---\n\nsteps\n");
     let removed = null as boolean | null;
     raisedDuringRemoval(e, path, "zqrmraised", () => {
-      removed = removeLanePage(e.vault, path);
+      removed = removeLanePage(e.vault, path, SNAPSHOT_GATE);
     });
     expect({
       removed,
@@ -292,7 +293,7 @@ describe("private-partition lane entries are withheld below local reach: removal
     );
     let refusal = "none";
     try {
-      withPrivateWithheld(true, () => moveLanePage(e.vault, from, to));
+      withPrivateWithheld(true, () => moveLanePage(e.vault, from, to, SNAPSHOT_GATE));
     } catch (err) {
       refusal = `${(err as Error).name}: ${(err as Error).message}`;
     } finally {
@@ -327,7 +328,7 @@ describe("private-partition lane entries are withheld below local reach: removal
     let refusal = "none";
     raisedDuringRemoval(e, raisedPath, "zqtreeraised", () => {
       try {
-        removeLaneTree(e.vault, dir);
+        removeLaneTree(e.vault, dir, SNAPSHOT_GATE);
       } catch (err) {
         refusal = `${(err as Error).name}: ${(err as Error).message}`;
       }

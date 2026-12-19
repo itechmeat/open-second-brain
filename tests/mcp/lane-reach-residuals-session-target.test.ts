@@ -11,6 +11,7 @@
  * 5 refuses the open at a private removal before the target is described.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -62,7 +63,7 @@ function frozenAtRemovedTarget(e: LaneEnv, privately: boolean): void {
     privately ? `# held\n\n${REGION}\n` : "# shared\n\nOpen text.\n",
   );
   expect(laneEntryInPrivate(e.vault, path)).toBe(privately);
-  removeLanePage(e.vault, path);
+  removeLanePage(e.vault, path, SNAPSHOT_GATE);
   expect(lanePageExists(e.vault, path)).toBe(false);
   const removals = e
     .laneRecords(privately ? "private" : "shared")
@@ -241,7 +242,7 @@ describe("a frozen file at a removed target", () => {
     const e = env();
     const path = join(e.vault, TARGET);
     writeLanePage(e.vault, path, { kind: "note" }, "# shared\n\nOpen text.\n");
-    removeLanePage(e.vault, path);
+    removeLanePage(e.vault, path, SNAPSHOT_GATE);
     const opened = await callJson(localServer(e), "brain_write_session", {
       op: "open",
       kind: "artifact",

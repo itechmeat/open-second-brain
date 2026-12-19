@@ -1,6 +1,6 @@
 /**
  * The declared recovery story of every destructive site under
- * `src/core/brain/` that does not route through the snapshot gate (R1b).
+ * `src/core/` that does not route through the snapshot gate (R1b).
  *
  * `snapshot-gate.ts` promises that no destructive brain mutation runs
  * without a recovery point on disk first, and it is reached by two
@@ -55,10 +55,10 @@ export const REMOVAL_CALLS: ReadonlyArray<string> = Object.freeze([
   "unlinkSync",
   "renameSync",
   "rmdirSync",
-  // `node:fs/promises` twins. Nothing in `src/core/brain/` imports them
-  // today; they are here so the FIRST one is reported rather than
-  // admitted. The import gate in the census is what keeps a local helper
-  // named `rm` or `rename` from being miscounted as one of these.
+  // `node:fs/promises` twins. Nothing in `src/core/` imports them today;
+  // they are here so the FIRST one is reported rather than admitted. The
+  // import gate in the census is what keeps a local helper named `rm` or
+  // `rename` from being miscounted as one of these.
   "rm",
   "unlink",
   "rename",
@@ -105,6 +105,12 @@ const UNARCHIVED_OUTSIDE: RecoverabilityFacts = Object.freeze({
   blastRadius: Object.freeze({ outsideBrainRoot: true }),
 });
 
+/** No archive behind it, and the bytes are the derived SQLite store. */
+const UNARCHIVED_DERIVED_STORE: RecoverabilityFacts = Object.freeze({
+  recoveryPoint: false,
+  blastRadius: Object.freeze({ derivedStore: true }),
+});
+
 /**
  * No archive behind it, and the bytes are in an entry no archive has
  * ever contained: `Brain/.snapshots` or `Brain/.artifacts`.
@@ -124,7 +130,7 @@ const EMPTY_SHELL_ONLY: RecoverabilityFacts = Object.freeze({
 });
 
 /**
- * Every destructive site under `src/core/brain/` that is not routed
+ * Every destructive site under `src/core/` that is not routed
  * through the destructive gate, with the argument for why the removal
  * is accounted for anyway.
  *
@@ -513,6 +519,403 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "the project-side pointer NAMING a vault lives outside that vault - " +
         "`assertNotInsideVault` enforces it - so no archive could ever have covered it, " +
         "and its whole content is one path an operator can write again.",
+    },
+    // --- Sites outside the Brain tree, added when the census moved to src/core ---
+    "src/core/bench/embedding-cache.ts": {
+      calls: ["renameSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "rewrites the benchmark vector cache in the caller-supplied bench runs directory through a temp file and rename; the cache is disposable benchmark data outside the vault.",
+    },
+    "src/core/bench/run-store.ts": {
+      calls: ["renameSync", "rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "publishes benchmark checkpoints and reports in the bench runs directory by temp file and rename, and removes only its own failed temp file; the runs directory is disposable benchmark storage outside the vault.",
+    },
+    "src/core/board/html-state.ts": {
+      calls: ["renameSync", "rmSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "publishes the board HTML page and its stamp in the store's device state by staged file and rename, and removes only its staging folder, its temp file and its own lock mark; nothing under Brain is touched.",
+    },
+    "src/core/board/quiet-notice-day.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the per-store day marker for the quiet notice in the store's device state; absence of that marker is the cleared state and no vault file is touched.",
+    },
+    "src/core/board/session-paths.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes a folder or special file that occupies the session paths index path in the store's device state before writing the index atomically; no vault or store record is touched.",
+    },
+    "src/core/decision-model/eval/mark.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears one evaluation tuning mark in the decision-model state directory outside the vault; the mark records a cached tuning check and the next run recreates it.",
+    },
+    "src/core/doctor-selftest.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the throwaway vault, config and store root that the doctor self-test created under a fresh temporary directory; no configured vault or user data is touched.",
+    },
+    "src/core/doctor.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the transient writability probe file and temporary config file that the doctor itself created at the vault root; both carry no vault content and disappear at once.",
+    },
+    "src/core/fs-atomic.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write; callers pass guarded targets and no vault path is built here.",
+    },
+    "src/core/fs-lock.ts": {
+      calls: ["rmdirSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "lock primitive: removes only its own probe names, released lock names and stale takeover claims under caller-supplied lock paths; no file content is ever the subject of the removal.",
+    },
+    "src/core/install/adapters/aider.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "uninstall removes the generated aider context sidecar and drops the host configuration block it owns; the sidecar is a rendered template at `<vault>/.open-second-brain/aider-context.md`, outside Brain, and holds no Brain page or user record.",
+    },
+    "src/core/install/adapters/grok.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "uninstall removes the host hooks file that the adapter itself created in the Grok configuration directory; the file lives outside the vault and its removal follows the recorded install.",
+    },
+    "src/core/install/adapters/opencode.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the host MCP configuration file once the adapter's block was the only content, and the plugin file it owns, on uninstall or when a stray directory or special file sits at the plugin path during install; all three live under the host configuration directory outside the vault.",
+    },
+    "src/core/install/adapters/pi.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "uninstall removes the recorded skill links that are still symbolic links, and install with `--force` removes a non-link entry at the link path after the same install refused it without `--force`; the paths are under the host skill directory outside the vault.",
+    },
+    "src/core/maintenance/self-heal-upgrade-state.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the automatic upgrade failure marker, its stale lock and its takeover claim in the derived store or machine state; the marker records a retry delay and is not vault content.",
+    },
+    "src/core/migration-gate.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "releases the migration gate file and its progress file in the machine state root when the run that holds the gate ends; no vault file is touched.",
+    },
+    "src/core/pulse/outdated-marks.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes one outdated-server mark file from the store's device state after its process is gone; the mark is machine-local state and never a vault file.",
+    },
+    "src/core/pulse/snapshot.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the page-pending marker in the store's device state once the pulse page settled; the marker is machine-local scheduler state and never a vault file.",
+    },
+    "src/core/pulse/trigger-run.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the pulse trigger run state, pending queue or log file in the store's device state as the dispatcher is cleaned up; no vault or store record is touched.",
+    },
+    "src/core/pulse/trigger.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the idle pulse trigger liveness state file in the store's device state when no dispatcher runs; the file is machine-local liveness state and not a vault file.",
+    },
+    "src/core/pulse/watch.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the pulse watch service state file in the store's device state on shutdown when it still names this instance; the file is machine-local service state.",
+    },
+    "src/core/pulse/web-port.ts": {
+      calls: ["renameSync", "rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "replaces a malformed pulse page secret with a fresh one through a temp file and rename, and always removes its own temp file; the secret lives in the store's device state.",
+    },
+    "src/core/pulse/web-wake.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "replaces and later removes the pulse wake FIFO pipe in the store's device state, checking its device and inode before removal; the pipe holds no vault content.",
+    },
+    "src/core/repairs/runner.ts": {
+      calls: ["renameSync", "rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "moves a conflicting device-local file aside into the repairs attic for retention and purges attic day folders older than the keep window; the attic keeps the moved bytes and is device-local state.",
+    },
+    "src/core/search/activation/store.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "retention sweep drops expired or over-cap access-event files under Brain/search on a legacy machine and rewrites the derived activation state; the events are local search telemetry",
+    },
+    "src/core/search/build-progress.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the rebuild progress record, a released staging-read claim or a dead build claim beside the search index; these are machine-local barrier files and never notes.",
+    },
+    "src/core/search/feedback.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "resets the learned-weights cache under Brain/search on a legacy machine while the feedback events it folds remain on disk and can replay it; no note is touched.",
+    },
+    "src/core/search/freshen.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "takes, restores and clears the freshen claim and pending marker beside the search index; these are machine-local scheduler markers and hold no vault content.",
+    },
+    "src/core/search/indexer.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_DERIVED_STORE,
+      reason:
+        "swaps the freshly built derived SQLite search index into place through the park and rename protocol and removes parked or staging journal files; a verified new index or the parked previous index remains.",
+    },
+    "src/core/search/link-ratchet.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the temporary work directory that the link ratchet created under the system temp folder for a copied subject vault; nothing in the real vault is touched.",
+    },
+    "src/core/search/reinforce.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "explicit reset clears the reinforcement event folder under Brain/search on a legacy machine so the fold replays empty; the events are derived ranking signals and no note is touched.",
+    },
+    "src/core/search/session-focus.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the persisted per-session focus file beside the search index after a directory symlink check; the focus is ephemeral query steering state and not a vault note.",
+    },
+    "src/core/search/store/lifecycle.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the park marker beside the search index once a live index is back in place; the marker is machine-local swap state and never a note or store record.",
+    },
+    "src/core/search/store/writer-lock.ts": {
+      calls: ["rmdirSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "lock primitive: releases the search index writer lock directory or removes a lock past its stale window after checking its mtime and inode; no file content is involved.",
+    },
+    "src/core/search/tuning-store.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "deletes the persisted tuning choice under Brain/search on a legacy machine so search returns to its default parameters; the file holds no note and is rebuilt by a later tuning run.",
+    },
+    "src/core/serving/shared/server.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes or renames the shared server socket path in the user runtime directory after matching its inode; a socket entry holds no vault content.",
+    },
+    "src/core/sqlite-file-set.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_DERIVED_STORE,
+      reason:
+        "moves, undoes and discards the SQLite database file set and its journal siblings for the derived search index or a snapshot store file set; no note or markdown page is touched.",
+    },
+    "src/core/state/state-moves.ts": {
+      calls: ["rmdirSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "moves machine state files between device-local roots, unlinks a source only after the target or a kept-aside copy holds the same bytes, then removes emptied folders with rmdir.",
+    },
+    "src/core/store-engine/atomic.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "store engine atomic publication: renames a temp file over a store partition file and unlinks only its own temp file on failure; store data is outside Brain and no note is touched.",
+    },
+    "src/core/store-engine/blob-write.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the temp or repair file that blob publication created beside a content-addressed store blob; the temp name is its own and the store blob is never a vault note.",
+    },
+    "src/core/store-engine/clock.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "unlinks only the temporary clock file after replacing the store clock file failed; the clock is store machine state outside Brain and no user content is touched.",
+    },
+    "src/core/store-migration/auto-claimed-writes.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the automatic migration state file in the device-local automatic migration folder when the state is removed or cleared; no vault file is touched.",
+    },
+    "src/core/store-migration/auto-removal.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "replaces its stale lock claim and clears the automatic removal state file in the device-local automatic migration folder; the automatic removal state lives outside every vault.",
+    },
+    "src/core/store-migration/auto-state.ts": {
+      calls: ["renameSync", "rmdirSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "maintains the worker lock, state and notice files in the device-local automatic migration folder through atomic renames, stale claim removal and empty folder pruning; no vault file is touched.",
+    },
+    "src/core/store-migration/backup.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; the verified current backup and manifest stay.",
+    },
+    "src/core/store-migration/device-config.ts": {
+      calls: ["renameSync", "rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes or renames aside the device token copy only when its recorded hash matches or the vault copy has the expected bytes, and clears its own temp file; custody state is outside Brain.",
+    },
+    "src/core/store-migration/exporters.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "rollback exporters write the legacy tree from the verified store fold and delete only a signal or lane page whose fold removed it; the migration backup and rollback journal stay until rollback completes.",
+    },
+    "src/core/store-migration/journal.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the rollback state and rollback replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
+    },
+    "src/core/store-migration/move-into-vault.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the store relocation state record in the device-local folder of all stores when a run ended as refused or failed; no vault file is touched.",
+    },
+    "src/core/store-migration/removal.ts": {
+      calls: ["renameSync", "rmSync", "rmdirSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "moves the legacy Brain and derived roots into a dated archive by rename or by verified copy then remove, removes the destination copy when its tree digest differs from the source, drops from the archive the entries the catalogue marks rebuildable, and clears empty folders and the journal after completion.",
+    },
+    "src/core/store-migration/rollback.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "restores Brain from the migration snapshot whose extraction into a temporary folder outside the vault completed before any removal, keeps any late legacy items, and clears the rollback state and journal only when the restore finished; the snapshot stays for the resume.",
+    },
+    "src/core/store-migration/spill-map.ts": {
+      calls: ["rmSync", "rmdirSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the scratch SQLite spill file and its journal siblings and prunes its empty folder in device-local migration storage; no vault file is touched.",
+    },
+    "src/core/store-migration/state-migrate.ts": {
+      calls: ["rmSync", "rmdirSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "state migration removes a source file only after every copy landed and verified against the manifest digest, unwinds landed copies on failure and prunes only empty folders; a rollback can restore the manifest tree.",
+    },
+    "src/core/store/clock-store.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "replaces the store clock file by temp file and rename and unlinks only its own failed temp file; the clock lives in device or store state outside Brain.",
+    },
+    "src/core/store/held-ledger.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes one held-partition marker from the device-local ledger when a partition is forgotten; the marker names a store root for this machine and holds no vault content.",
+    },
+    "src/core/store/local-lock.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "lock primitive: publishes the holder record by temp file and rename and cleans temp, holder or stale-lock names under caller-supplied lock targets; no file content is destroyed.",
+    },
+    "src/core/store/partition-leave.ts": {
+      calls: ["rmSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the board page and stamp, digest cache, session paths index and stale board lock mark in store device state when a private partition leaves; no Brain page or store record is touched.",
+    },
+    "src/core/store/process-lock.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "lock primitive: removes its own holder token file or a lock file only under the exact path it owns; the lock coordinates store writers and carries no vault content.",
+    },
+    "src/core/store/safe-fs.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes a stale non-directory entry or link at a store partition temp path before creating it exclusively; the path belongs to the store and never names a vault note.",
+    },
+    "src/core/store/session-paths-clear.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the per-store transcript session paths index in the store's device state under its lock or when the folder is refused; the index holds machine-local paths and no vault content.",
+    },
+    "src/core/store/store-relocation.ts": {
+      calls: ["renameSync", "rmSync", "rmdirSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "cleans its staging, carried-file and temp entries while moving a store into the reserved store folder in the vault; every partition is copied and verified before the old root is marked relocated, and no Brain page is touched.",
+    },
+    "src/core/vault-adapter/vault-binding.ts": {
+      calls: ["renameSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "renames an unreadable vault bindings file aside to a timestamped sibling before rewriting the bindings, preserving its bytes; the bindings file is derived machine state outside Brain.",
+    },
+    "src/core/view/default-folder.ts": {
+      calls: ["renameSync", "rmSync", "rmdirSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "moves the old default view folder to the new one and removes only pages the view wrote after the new folder holds every one of them and no foreign file is present; view pages are generated and outside Brain.",
+    },
+    "src/core/view/page-io.ts": {
+      calls: ["renameSync", "rmdirSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "replaces, captures and moves generated view pages through temp names, rechecking bytes and restoring a captured page when a newer file appeared; view pages are generated, outside Brain and recoverable by render.",
+    },
+    "src/core/view/pulse-page.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "publishes the generated pulse page by temp file and rename and unlinks only its own temp on failure; the page is generated in the view folder outside Brain and is rewritten from the board.",
+    },
+    "src/core/view/view-records.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears one render intent record or stale intent file in the store's device state; these records steer the next render pass and hold no vault page content.",
     },
   });
 

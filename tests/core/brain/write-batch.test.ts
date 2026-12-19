@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Kernel 2 (atomic multi-operation write core) unit tests, note-op
@@ -1299,7 +1300,7 @@ describe("applyWriteBatch staged creates (review gate)", () => {
       join(vault, "Brain/pending/notes", `${only.pending_id}.md`),
       "utf8",
     );
-    const applied = applyPendingLane(vault, only.pending_id);
+    const applied = applyPendingLane(vault, only.pending_id, SNAPSHOT_GATE);
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
     expect(applied.path).toBe(join(vault, "Notes/Round.md"));
   });

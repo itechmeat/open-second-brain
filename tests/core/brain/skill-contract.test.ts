@@ -12,6 +12,7 @@
  *      of its three gaps leaves neither a duplicate nor an orphan.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,7 +90,10 @@ const CONTRACT = {
 describe("the skill contract is written on acceptance", () => {
   test("acceptance writes the four contract fields and the reader returns them", () => {
     const slug = seedAndLearn("rotate_keys");
-    const accepted = acceptSkillProposal(vault, slug, { now: ACCEPTED_AT, contract: CONTRACT });
+    const accepted = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, {
+      now: ACCEPTED_AT,
+      contract: CONTRACT,
+    });
 
     const archiveFm = frontmatterOf(accepted.proposalPath);
     expect(archiveFm["prerequisites"]).toEqual([...CONTRACT.prerequisites]);
@@ -118,7 +122,7 @@ describe("the skill contract is written on acceptance", () => {
   test("an empty contract entry is refused by name instead of silently dropped", () => {
     const slug = seedAndLearn("rotate_keys");
     expect(() =>
-      acceptSkillProposal(vault, slug, {
+      acceptSkillProposal(vault, slug, SNAPSHOT_GATE, {
         now: ACCEPTED_AT,
         contract: { prerequisites: ["   "] },
       }),
@@ -134,7 +138,7 @@ describe("byte-identical when the contract is absent", () => {
   test("accepting with no contract produces exactly the pre-contract bytes", () => {
     const slug = seedAndLearn("rotate_keys");
     expect(slug).toBe("repeated_action-rotate-keys-0e4b812f");
-    acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
 
     // Golden bytes captured from the accept path BEFORE this unit landed.
     expect(readFileSync(skillProposalAcceptedPath(vault, slug), "utf8")).toBe(
@@ -151,7 +155,7 @@ describe("byte-identical when the contract is absent", () => {
 describe("claimed evidence resolved against the recorded outcome ledger", () => {
   test("no recorded outcome, recorded successes and recorded failures stay three distinct states", () => {
     const slug = seedAndLearn("rotate_keys");
-    acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     const entryId = proceduralEntryId(`Brain/procedures/proc-${slug}.md`);
 
     // State 1 - nothing recorded. NOT "no failures": the rate is null.
@@ -180,7 +184,7 @@ describe("claimed evidence resolved against the recorded outcome ledger", () => 
 
     // Success-only is distinguishable from all of the above.
     const other = seedAndLearnSecond();
-    acceptSkillProposal(vault, other, { now: ACCEPTED_AT });
+    acceptSkillProposal(vault, other, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     const otherId = proceduralEntryId(`Brain/procedures/proc-${other}.md`);
     expect(recordProceduralOutcome(vault, otherId, "success")).not.toBeNull();
     const successful = resolveSkillProposalEvidence(vault, other);
@@ -234,7 +238,7 @@ describe("the accept sequence survives a crash at each of its three gaps", () =>
   function crashAfter(slug: string, phase: "archive" | "materialize" | "commit"): void {
     const pendingPath = skillProposalPendingPath(vault, slug);
     const pendingBytes = readFileSync(pendingPath, "utf8");
-    acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     if (phase === "archive") {
       rmSync(procedurePath(vault, slug));
       writeFileSync(pendingPath, pendingBytes, "utf8");
@@ -257,7 +261,7 @@ describe("the accept sequence survives a crash at each of its three gaps", () =>
     const slug = seedAndLearn("rotate_keys");
     crashAfter(slug, "archive");
 
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((r) => r.action)).toEqual(["rolled_back"]);
     expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(false);
     expect(existsSync(procedurePath(vault, slug))).toBe(false);
@@ -272,7 +276,7 @@ describe("the accept sequence survives a crash at each of its three gaps", () =>
     expect(existsSync(skillProposalPendingPath(vault, slug))).toBe(true);
     expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(true);
 
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((r) => r.action)).toEqual(["rolled_back"]);
     expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(false);
     expect(existsSync(procedurePath(vault, slug))).toBe(false);
@@ -284,7 +288,7 @@ describe("the accept sequence survives a crash at each of its three gaps", () =>
     crashAfter(slug, "commit");
     expect(existsSync(proceduralMemoryIndexPath(vault))).toBe(false);
 
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((r) => r.action)).toEqual(["completed"]);
     // Rolled FORWARD: the pending copy is gone, so the accept had committed.
     expect(existsSync(skillProposalPendingPath(vault, slug))).toBe(false);
@@ -304,7 +308,7 @@ describe("the accept sequence survives a crash at each of its three gaps", () =>
       encoding: "utf8",
     });
 
-    expect(() => acceptSkillProposal(vault, slug, { now: ACCEPTED_AT })).toThrow(
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT })).toThrow(
       /procedure already exists/,
     );
     expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(false);
@@ -319,7 +323,7 @@ describe("the accept sequence survives a crash at each of its three gaps", () =>
     crashAfter(slug, "materialize");
     const second = seedAndLearnSecond();
 
-    acceptSkillProposal(vault, second, { now: ACCEPTED_AT });
+    acceptSkillProposal(vault, second, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     // Accepting an unrelated draft resolved the abandoned sequence.
     expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(false);
     expect(existsSync(skillProposalPendingPath(vault, slug))).toBe(true);

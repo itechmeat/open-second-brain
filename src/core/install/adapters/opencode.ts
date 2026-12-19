@@ -54,7 +54,7 @@ import {
   setJsoncEntry,
 } from "../jsonc.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { OPENCODE_PLUGIN_FILENAME, installedPluginContent } from "../opencode-plugin-asset.ts";
 import { deepJsonEquals, expectedPayloadFromEnv } from "../payload-equals.ts";
 import { payloadForHost } from "../payload-host.ts";
@@ -776,6 +776,7 @@ export const opencodeAdapter = {
   },
 
   apply(plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     const state = resolveConfigState(env);
     const result = routesThroughEditor(state)
       ? applyViaEditor(env, payload, opts, state)
@@ -840,6 +841,7 @@ export const opencodeAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const state = resolveConfigState(env);
     const result = routesThroughEditor(state)
       ? uninstallViaEditor(env, opts)

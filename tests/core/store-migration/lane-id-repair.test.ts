@@ -4,6 +4,7 @@
  * `x.json`, the id of the file beside it. The repair moves it to the id its
  * legacy path maps to and gives the old key back the file's own record.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, renameSync } from "node:fs";
@@ -128,7 +129,7 @@ describe("the repair stays repaired", () => {
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "The page.\n");
     repairLaneEntryIds(vault);
     const page = join(vault, "Brain", "entities", "x.json.md");
-    expect(removeLanePage(vault, page)).toBe(true);
+    expect(removeLanePage(vault, page, SNAPSHOT_GATE)).toBe(true);
     expect(planned(lane).records).toEqual([]);
     expect(readLanePage(vault, page)).toBeNull();
   });

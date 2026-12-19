@@ -154,9 +154,9 @@ describe("the audit lane while frozen", () => {
 
 /**
  * The audit lane is an exemption from the freeze, and an exemption
- * spreads by being convenient. This is the bound: four modules ask for
+ * spreads by being convenient. This is the bound: six modules ask for
  * it, all of them are the record-keeping the freeze cannot silence, and
- * a fifth asking is a decision somebody has to make in front of this
+ * a seventh asking is a decision somebody has to make in front of this
  * test. The attestation pair joined with the delivery-trust wave: a
  * signed attestation is the store-integrity record itself, so a freeze
  * must not silence it any more than it silences the log.
@@ -171,6 +171,11 @@ describe("the audit lane's blast radius", () => {
     // frozen the legacy writers, so it takes the audit lane the migration
     // gate lets through on purpose: the archive is of a tree at rest.
     "src/core/store-migration/backup.ts",
+    // Feedback events and learned weights are record-keeping under
+    // Brain/search: a freeze must not silence the feedback ledger. The
+    // exemption also covers the derived weights file, its rewrite and its
+    // reset, which kept the same freeze answer before the guard arrived.
+    "src/core/search/feedback.ts",
   ]);
 
   function sourceFiles(dir: string): string[] {

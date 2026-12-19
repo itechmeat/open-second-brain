@@ -8,6 +8,7 @@
  * deterministic projection.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -126,7 +127,7 @@ test("two communities led by same-named hubs in different folders keep distinct 
   const ids = communities.map((c) => c.id).toSorted();
   expect(new Set(ids).size).toBe(2);
   const result = await withStore((store) =>
-    materializeClusterNotes(vault, communities, { store, now: NOW }),
+    materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
   );
   expect(result.written).toHaveLength(2);
   expect(new Set(result.written).size).toBe(2);
@@ -138,7 +139,7 @@ describe("materializeClusterNotes", () => {
     await indexVault(config);
     const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
     const result = await withStore((store) =>
-      materializeClusterNotes(vault, communities, { store, now: NOW }),
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
     );
     expect(result.written).toHaveLength(2);
     expect(result.removed).toEqual([]);
@@ -158,11 +159,13 @@ describe("materializeClusterNotes", () => {
     writeTwoCommunities();
     await indexVault(config);
     const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
-    await withStore((store) => materializeClusterNotes(vault, communities, { store, now: NOW }));
+    await withStore((store) =>
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
+    );
 
     const onlyFirst = communities.slice(0, 1);
     const second = await withStore((store) =>
-      materializeClusterNotes(vault, onlyFirst, { store, now: NOW }),
+      materializeClusterNotes(vault, onlyFirst, SNAPSHOT_GATE, { store, now: NOW }),
     );
     expect(second.removed).toHaveLength(1);
     expect(readdirSync(join(vault, "Brain", "clusters"))).toHaveLength(1);
@@ -177,7 +180,7 @@ describe("materializeClusterNotes", () => {
       "# My own cluster analysis\n\nDo not delete.\n",
     );
     const second = await withStore((store) =>
-      materializeClusterNotes(vault, [], { store, now: NOW }),
+      materializeClusterNotes(vault, [], SNAPSHOT_GATE, { store, now: NOW }),
     );
     expect(second.removed).toEqual([]);
     expect(existsSync(join(vault, "Brain", "clusters", "hand-written.md"))).toBe(true);
@@ -190,7 +193,7 @@ describe("materializeClusterNotes", () => {
       await indexVault(config);
       const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
       const result = await withStore((store) =>
-        materializeClusterNotes(vault, communities, { store, now: NOW }),
+        materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
       );
       cycles.push({
         ids: communities.map((c) => c.id),
@@ -222,7 +225,7 @@ describe("materializeClusterNotes batching (t_a286135c)", () => {
     await indexVault(config);
     const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
     const result = await withStore((store) =>
-      materializeClusterNotes(vault, communities, { store, now: NOW }),
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
     );
     expect(result.written).toHaveLength(2);
     expect(result.batches).toBeUndefined();
@@ -235,7 +238,7 @@ describe("materializeClusterNotes batching (t_a286135c)", () => {
     expect(communities).toHaveLength(2);
 
     const result = await withStore((store) =>
-      materializeClusterNotes(vault, communities, { store, now: NOW, batchSize: 1 }),
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW, batchSize: 1 }),
     );
     expect(result.written).toHaveLength(2);
     expect(result.batches).toHaveLength(2);
@@ -249,7 +252,11 @@ describe("materializeClusterNotes batching (t_a286135c)", () => {
 
     // A batch size larger than the set yields a single batch.
     const single = await withStore((store) =>
-      materializeClusterNotes(vault, communities, { store, now: NOW, batchSize: 100 }),
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, {
+        store,
+        now: NOW,
+        batchSize: 100,
+      }),
     );
     expect(single.batches).toHaveLength(1);
     expect(single.batches![0]).toMatchObject({ index: 0, start: 0, end: 2 });
@@ -262,7 +269,7 @@ describe("materializeClusterNotes batching (t_a286135c)", () => {
     const doomedId = communities[1]!.id;
 
     const result = await withStore((store) =>
-      materializeClusterNotes(vault, communities, {
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, {
         store,
         now: NOW,
         batchSize: 1,
@@ -290,13 +297,15 @@ describe("materializeClusterNotes batching (t_a286135c)", () => {
     writeTwoCommunities();
     await indexVault(config);
     const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
-    await withStore((store) => materializeClusterNotes(vault, communities, { store, now: NOW }));
+    await withStore((store) =>
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
+    );
     const doomedId = communities[1]!.id;
     const doomedPath = join(vault, "Brain", "clusters", `cluster-${doomedId}.md`);
     expect(existsSync(doomedPath)).toBe(true);
 
     await withStore((store) =>
-      materializeClusterNotes(vault, communities, {
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, {
         store,
         now: NOW,
         batchSize: 1,
@@ -313,11 +322,13 @@ describe("materializeClusterNotes batching (t_a286135c)", () => {
     writeTwoCommunities();
     await indexVault(config);
     const communities = await withStore((store) => detectCommunities(store, { minSize: 4 }));
-    await withStore((store) => materializeClusterNotes(vault, communities, { store, now: NOW }));
+    await withStore((store) =>
+      materializeClusterNotes(vault, communities, SNAPSHOT_GATE, { store, now: NOW }),
+    );
 
     const onlyFirst = communities.slice(0, 1);
     const result = await withStore((store) =>
-      materializeClusterNotes(vault, onlyFirst, { store, now: NOW, batchSize: 1 }),
+      materializeClusterNotes(vault, onlyFirst, SNAPSHOT_GATE, { store, now: NOW, batchSize: 1 }),
     );
     expect(result.removed).toHaveLength(1);
     // The single global sweep is attributed to the final batch.

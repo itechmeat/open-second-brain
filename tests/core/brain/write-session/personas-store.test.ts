@@ -6,6 +6,7 @@
  * machine of the store, with or without a vault. An unswitched machine
  * keeps the persona notes under `Brain/personas/`.
  */
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -77,8 +78,8 @@ describe("personas on a store-only machine", () => {
     setPersona(a.vault, LEGAL);
     sync(a, b);
     use(b);
-    expect(removePersona(b.vault, "legal")).toBe(true);
-    expect(removePersona(b.vault, "legal")).toBe(false);
+    expect(removePersona(b.vault, "legal", SNAPSHOT_GATE)).toBe(true);
+    expect(removePersona(b.vault, "legal", SNAPSHOT_GATE)).toBe(false);
     sync(b, a);
     use(a);
     expect(loadPersonas(a.vault)).toEqual(DEFAULT_PERSONAS);
@@ -108,7 +109,7 @@ describe("personas on an unswitched machine", () => {
     const path = join(env.vault, "Brain", "personas", "legal.md");
     expect(readFileSync(path, "utf8")).toContain("kind: persona");
     expect(loadPersonas(env.vault)).toEqual([LEGAL]);
-    expect(removePersona(env.vault, "legal")).toBe(true);
+    expect(removePersona(env.vault, "legal", SNAPSHOT_GATE)).toBe(true);
     expect(existsSync(path)).toBe(false);
   });
 });
@@ -119,18 +120,18 @@ describe("personas on an unswitched machine with dual writes", () => {
     const path = join(env.vault, "Brain", "personas", "legal.md");
     setPersona(env.vault, LEGAL);
     expect(personaRecords(env.storeRoot)).toHaveLength(1);
-    expect(removePersona(env.vault, "legal")).toBe(true);
+    expect(removePersona(env.vault, "legal", SNAPSHOT_GATE)).toBe(true);
     expect(existsSync(path)).toBe(false);
     switchDevice(env.storeRoot);
     expect(loadPersonas(env.vault)).toEqual(DEFAULT_PERSONAS);
-    expect(removePersona(env.vault, "legal")).toBe(false);
+    expect(removePersona(env.vault, "legal", SNAPSHOT_GATE)).toBe(false);
   });
 
   test("a persona that never reached the store is removed as a file alone", () => {
     env = makeStoreEnv("o2b-personas-dual-legacy-only-", { dualWrite: false });
     setPersona(env.vault, LEGAL);
     process.env[STORE_DUAL_WRITE_ENV] = "1";
-    expect(removePersona(env.vault, "legal")).toBe(true);
+    expect(removePersona(env.vault, "legal", SNAPSHOT_GATE)).toBe(true);
     expect(personaRecords(env.storeRoot)).toEqual([]);
   });
 });
@@ -168,12 +169,12 @@ describe("the persona verbs refuse", () => {
     freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     expect(() => setPersona(vault, { ...LEGAL, prompt: "changed" })).toThrow(VaultFrozenError);
     expect(() => setPersona(vault, { ...LEGAL, slug: "new" })).toThrow(VaultFrozenError);
-    expect(() => removePersona(vault, "legal")).toThrow(VaultFrozenError);
+    expect(() => removePersona(vault, "legal", SNAPSHOT_GATE)).toThrow(VaultFrozenError);
     expect(readFileSync(path, "utf8")).toBe(before);
     unfreezeVault(vault, { agent: "agent" });
     holdMigrationGate(vault, "run-personas");
     try {
-      expect(() => removePersona(vault, "legal")).toThrow(MigrationInProgressError);
+      expect(() => removePersona(vault, "legal", SNAPSHOT_GATE)).toThrow(MigrationInProgressError);
       expect(existsSync(path)).toBe(true);
     } finally {
       releaseMigrationGate(vault, "run-personas");
@@ -189,7 +190,7 @@ describe("the persona verbs refuse", () => {
     freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
     try {
       expect(() => setPersona(vault, { ...LEGAL, prompt: "changed" })).toThrow(VaultFrozenError);
-      expect(() => removePersona(vault, "legal")).toThrow(VaultFrozenError);
+      expect(() => removePersona(vault, "legal", SNAPSHOT_GATE)).toThrow(VaultFrozenError);
     } finally {
       unfreezeVault(vault, { agent: "agent" });
     }
@@ -199,7 +200,7 @@ describe("the persona verbs refuse", () => {
     // naming the vault refuses no store write (design D14 item 13).
     holdMigrationGate(vault, "run-personas-switched");
     try {
-      expect(removePersona(vault, "legal")).toBe(true);
+      expect(removePersona(vault, "legal", SNAPSHOT_GATE)).toBe(true);
     } finally {
       releaseMigrationGate(vault, "run-personas-switched");
     }
@@ -224,7 +225,7 @@ describe("the persona verbs refuse", () => {
     expect(privateEntries()).toHaveLength(1);
     expect(personaRecords(env.storeRoot)).toHaveLength(0);
     // Removed first, it can be recreated as shared.
-    expect(removePersona(env.vault, "legal")).toBe(true);
+    expect(removePersona(env.vault, "legal", SNAPSHOT_GATE)).toBe(true);
     setPersona(env.vault, { ...LEGAL, prompt: "A shared prompt." });
     expect(personaRecords(env.storeRoot)).toHaveLength(1);
   });
@@ -268,7 +269,7 @@ describe("the persona verbs refuse", () => {
     mkdirSync(join(env.vault, "Brain", "personas"), { recursive: true });
     const note = "---\nkind: note\n---\nHow to write personas.\n";
     writeFileSync(path, note);
-    expect(() => removePersona(env!.vault, "readme")).toThrow(PersonaError);
+    expect(() => removePersona(env!.vault, "readme", SNAPSHOT_GATE)).toThrow(PersonaError);
     expect(() => setPersona(env!.vault, { ...LEGAL, slug: "readme" })).toThrow(PersonaError);
     expect(readFileSync(path, "utf8")).toBe(note);
   });

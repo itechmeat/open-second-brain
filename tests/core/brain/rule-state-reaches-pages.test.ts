@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A rule's state change reaches the pages, end to end, on a store shaped
@@ -181,7 +182,7 @@ test("a forgotten rule with private history leaves the Rules page", () => {
   seed();
   render(store, env.parent, now);
   expect(pageRules()).toContain("Use plain words, no jargon.");
-  expect(removeFile(env.vault, "Brain/preferences/pref-plain.md")).toBe(true);
+  expect(removeFile(env.vault, "Brain/preferences/pref-plain.md", SNAPSHOT_GATE)).toBe(true);
   render(store, env.parent, now);
   expect(pageRules()).not.toContain("Use plain words, no jargon.");
   // The shared tombstone carries nothing but the rule's id and its authority.

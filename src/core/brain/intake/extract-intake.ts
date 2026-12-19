@@ -112,6 +112,7 @@ import {
   type SourceOrigin,
 } from "./source-trust.ts";
 import { readLaneFile, removeLanePage } from "../../store/lane-pages.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import { assertIntakePlanAtReach, type IntakeReachPlan } from "./intake-reach.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -465,6 +466,7 @@ export function assertIntakeAtReach(
 export function intakeExtraction(
   vault: string,
   intake: ExtractionIntake,
+  snapshotGate: DestructiveSnapshotGate,
   opts: IntakeOptions,
 ): IntakeResult {
   validateIntake(intake);
@@ -646,17 +648,25 @@ export function intakeExtraction(
           );
           const existingId = openStagedTargets.get(publishTarget);
           if (existingId !== undefined) {
-            removeLanePage(vault, entityPath(vault, page.category, page.id));
+            removeLanePage(vault, entityPath(vault, page.category, page.id), snapshotGate);
             return { entityId: page.id, pendingId: existingId, publishTarget };
           }
           const bytes = readLaneFile(vault, entityPath(vault, page.category, page.id));
-          const { pendingId } = stageForReview(
-            vault,
-            REVIEW_LANE.notes,
-            publishTarget,
-            () => bytes,
-          );
-          removeLanePage(vault, entityPath(vault, page.category, page.id));
+          // The staged copy is written ahead of the removal and behind its
+          // recovery point, so a point that cannot be written leaves the
+          // page published and nothing staged for it.
+          let pendingId: string | undefined;
+          removeLanePage(vault, entityPath(vault, page.category, page.id), snapshotGate, () => {
+            pendingId = stageForReview(
+              vault,
+              REVIEW_LANE.notes,
+              publishTarget,
+              () => bytes,
+            ).pendingId;
+          });
+          if (pendingId === undefined) {
+            throw new Error(`staging ${publishTarget} recorded no pending id`);
+          }
           return { entityId: page.id, pendingId, publishTarget };
         })
       : undefined;

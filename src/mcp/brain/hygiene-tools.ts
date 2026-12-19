@@ -1,3 +1,4 @@
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
@@ -353,7 +354,7 @@ async function toolBrainHygiene(
             }),
           ),
         });
-    const result = await executeRecompile(ctx.vault, runnable, {
+    const result = await executeRecompile(ctx.vault, runnable, defaultConfigSnapshotGate(), {
       configPath: ctx.configPath ?? defaultConfigPath(),
       dryRun,
       agent: resolveAgentName(ctx.configPath ?? undefined),

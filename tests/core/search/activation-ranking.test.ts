@@ -8,6 +8,7 @@
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 
 import { loadAccessEvents, recordAccessEvent } from "../../../src/core/search/activation/store.ts";
+import { freezeVault } from "../../../src/core/brain/freeze.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
@@ -160,6 +161,21 @@ describe("access recording at the orchestrator edge", () => {
     // event lands after ranking); scores match to recency-drift precision.
     plain.results.forEach((r, i) => expect(r.score).toBeCloseTo(recorded.results[i]!.score, 6));
     expect(recorded.results.every((r) => activationReason(r.reasons) === null)).toBe(true);
+  });
+
+  test("a frozen vault still answers the query and warns that the access event was not recorded", async () => {
+    await seed();
+    const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
+    const plain = await search(config, { query: QUERY, backgroundBuild: hostReindexStartInput() });
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    const frozen = await search(config, {
+      query: QUERY,
+      recordAccess: true,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    expect(frozen.results.map((r) => r.path)).toEqual(plain.results.map((r) => r.path));
+    expect(frozen.warnings).toContain("activation: failed to record access event");
+    expect(loadAccessEvents(vault)).toHaveLength(0);
   });
 
   test("a zero-result query records nothing", async () => {

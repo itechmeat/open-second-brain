@@ -9,6 +9,7 @@
  * missing / already-processed id is a typed error, never a silent no-op.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -267,7 +268,7 @@ describe("applyPending", () => {
     );
     const before = readFileSync(staged.path, "utf8");
 
-    const applied = applyPending(vault, staged.id);
+    const applied = applyPending(vault, staged.id, SNAPSHOT_GATE);
     expect(applied.id).toBe(staged.id);
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
 
@@ -280,7 +281,9 @@ describe("applyPending", () => {
   });
 
   test("applying a missing id is a typed error, not a no-op", () => {
-    expect(() => applyPending(vault, "sig-2026-07-18-nope")).toThrow(PendingSignalNotFoundError);
+    expect(() => applyPending(vault, "sig-2026-07-18-nope", SNAPSHOT_GATE)).toThrow(
+      PendingSignalNotFoundError,
+    );
   });
 
   test("applying twice is a typed error the second time", () => {
@@ -297,8 +300,8 @@ describe("applyPending", () => {
       },
       processDirsEnv(),
     );
-    applyPending(vault, staged.id);
-    expect(() => applyPending(vault, staged.id)).toThrow(PendingSignalNotFoundError);
+    applyPending(vault, staged.id, SNAPSHOT_GATE);
+    expect(() => applyPending(vault, staged.id, SNAPSHOT_GATE)).toThrow(PendingSignalNotFoundError);
   });
 });
 
@@ -317,7 +320,7 @@ describe("rejectPending", () => {
       },
       processDirsEnv(),
     );
-    const rejected = rejectPending(vault, staged.id, "not useful", { now: NOW });
+    const rejected = rejectPending(vault, staged.id, "not useful", SNAPSHOT_GATE, { now: NOW });
     expect(existsSync(staged.path)).toBe(false);
     expect(rejected.path.startsWith(brainDirs(vault).retired)).toBe(true);
 
@@ -330,7 +333,7 @@ describe("rejectPending", () => {
   });
 
   test("rejecting a missing id is a typed error", () => {
-    expect(() => rejectPending(vault, "sig-2026-07-18-nope", "x")).toThrow(
+    expect(() => rejectPending(vault, "sig-2026-07-18-nope", "x", SNAPSHOT_GATE)).toThrow(
       PendingSignalNotFoundError,
     );
   });

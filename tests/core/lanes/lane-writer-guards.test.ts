@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The write guard and the one-operation shape of record-lane writers on a
@@ -71,6 +72,7 @@ describe("pledge writers on a store-only machine", () => {
         source: "notes/call.md",
         pledges: [{ title: "Send the slides", due: "2026-11-14", evidence: ["I will send"] }],
       },
+      SNAPSHOT_GATE,
       { agent: "@t", now: NOW },
     );
     expect(result.created).toHaveLength(1);
@@ -89,7 +91,7 @@ describe.each(LANE_MODES)("the review queue's reject (%s)", (mode) => {
       "Brain/sources/src-paper.md",
       () => "---\nkind: brain-source\n---\nPaper.\n",
     );
-    const rejected = rejectPendingLane(vault, staged.pendingId, "not useful");
+    const rejected = rejectPendingLane(vault, staged.pendingId, "not useful", SNAPSHOT_GATE);
     expect(listPendingLane(vault, "ingest").entries).toEqual([]);
     expect(lanePageExists(vault, rejected.path)).toBe(true);
     if (mode === "legacy") return;
@@ -114,7 +116,7 @@ describe("a staged page's reject on a store-only machine", () => {
     // The reason names a private page: the retire copy is private. The
     // staged entry lives in shared, so its tombstone (no content) stays
     // there: a machine that holds only shared sees the staged page go.
-    rejectPendingLane(vault, staged.pendingId, "duplicates [[notes/secret]]");
+    rejectPendingLane(vault, staged.pendingId, "duplicates [[notes/secret]]", SNAPSHOT_GATE);
     const added = lane.laneRecords("shared").slice(stagedShared);
     expect(added.map((r) => r.kind)).toEqual(["lane-entry-remove"]);
     expect(JSON.stringify(added.map((r) => r.body))).not.toContain("secret");
@@ -140,7 +142,7 @@ describe("a staged signal's reject on a store-only machine", () => {
       processDirsEnv(),
     );
     holdMigrationGate(vault, "leftover");
-    rejectPending(vault, staged.id, "not a rule");
+    rejectPending(vault, staged.id, "not a rule", SNAPSHOT_GATE);
     const states = readSignals({ vault }, { states: "all" }).map((s) => [s.id, s.state]);
     expect(states).toEqual([[staged.id, "rejected"]]);
   });
@@ -153,7 +155,7 @@ describe("the hygiene archive on a store-only machine", () => {
     const page = join(vault, "Brain", "reports", "old.md");
     writeLaneText(vault, page, "---\nkind: report\n---\nOld.\n");
     const before = lane.vaultHash();
-    const target = archivePage(vault, page, NOW);
+    const target = archivePage(vault, page, NOW, SNAPSHOT_GATE);
     expect(readFileSync(target, "utf8")).toContain("Old.");
     expect(target.startsWith(vault)).toBe(false);
     expect(lanePageExists(vault, page)).toBe(false);
@@ -169,7 +171,7 @@ describe("the hygiene archive on a store-only machine", () => {
     mkdirSync(join(vault, "Brain", "reports"), { recursive: true });
     writeFileSync(page, "---\nkind: report\n---\nLeftover.\n");
     const before = lane.vaultHash();
-    const target = archivePage(vault, page, NOW);
+    const target = archivePage(vault, page, NOW, SNAPSHOT_GATE);
     expect(readFileSync(target, "utf8")).toContain("From the store.");
     expect(lanePageExists(vault, page)).toBe(false);
     expect(lane.vaultHash()).toBe(before);

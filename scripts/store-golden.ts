@@ -23,6 +23,7 @@
  */
 
 import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import { defaultConfigSnapshotGate } from "../src/core/brain/snapshot-gate.ts";
 import { forgetDreamOwnerCheck } from "../src/core/brain/dream-trigger/forget.ts";
 import { setSystemTime } from "bun:test";
 import { createHash } from "node:crypto";
@@ -316,12 +317,16 @@ async function scenario(
     { action: "create", title: "Compatibility baseline" },
     { configPath, agent: GOLDEN_AGENT, humanRequest: true },
   );
-  recordDeadEnd(vault, {
-    approach: "Compare the store with a directory fixture.",
-    reason: "The formatter gate rewrites its compact JSON.",
-    agent: GOLDEN_AGENT,
-    now,
-  });
+  recordDeadEnd(
+    vault,
+    {
+      approach: "Compare the store with a directory fixture.",
+      reason: "The formatter gate rewrites its compact JSON.",
+      agent: GOLDEN_AGENT,
+      now,
+    },
+    defaultConfigSnapshotGate(),
+  );
 
   // Step 2: one record for every stream step 1 left without a shard.
   const store = openStore({ root: places.store, device: GOLDEN_DEVICE });

@@ -15,6 +15,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 
 import type { ResolvedSearchConfig, TunedParameters } from "./types.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
 export const TUNING_SCHEMA_VERSION = "o2b.tuning.v1";
@@ -85,6 +86,7 @@ export function loadTunedParameters(vault: string | null): TunedParameters | nul
 export function resetTuning(vault: string | null): boolean {
   const path = tuningPath(vault);
   if (!existsSync(path)) return false;
+  if (vault !== null) assertVaultIdentityForWrite(vault);
   rmSync(path);
   return true;
 }

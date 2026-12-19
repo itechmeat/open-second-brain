@@ -13,6 +13,7 @@
  * control on its own store.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -64,35 +65,47 @@ describe("the dead-end cap holds after a remote record", () => {
 
   /** The lane at its cap, its oldest entry held in `private`. */
   function atCap(e: LaneEnv): string {
-    const held = recordDeadEnd(e.vault, {
-      approach: "zqcap held approach",
-      reason: `held reason ${REGION}`,
-      agent: AGENT,
-      now: new Date("2026-11-01T10:00:00Z"),
-      maxActive: CAP,
-    });
+    const held = recordDeadEnd(
+      e.vault,
+      {
+        approach: "zqcap held approach",
+        reason: `held reason ${REGION}`,
+        agent: AGENT,
+        now: new Date("2026-11-01T10:00:00Z"),
+        maxActive: CAP,
+      },
+      SNAPSHOT_GATE,
+    );
     expect(laneEntryInPrivate(e.vault, held.entry.path)).toBe(true);
-    recordDeadEnd(e.vault, {
-      approach: "zqcap open approach",
-      reason: "open reason",
-      agent: AGENT,
-      now: new Date("2026-11-02T10:00:00Z"),
-      maxActive: CAP,
-    });
+    recordDeadEnd(
+      e.vault,
+      {
+        approach: "zqcap open approach",
+        reason: "open reason",
+        agent: AGENT,
+        now: new Date("2026-11-02T10:00:00Z"),
+        maxActive: CAP,
+      },
+      SNAPSHOT_GATE,
+    );
     return held.entry.id;
   }
 
   function recordAt(e: LaneEnv, remote: boolean): ReadonlyArray<string> {
     const readable = (rel: string) => !laneEntryInPrivate(e.vault, join(e.vault, rel));
     return withPrivateWithheld(remote, () =>
-      recordDeadEnd(e.vault, {
-        approach: "zqcap new approach",
-        reason: "new reason",
-        agent: AGENT,
-        now: new Date("2026-11-03T10:00:00Z"),
-        maxActive: CAP,
-        ...(remote ? { readable } : {}),
-      }),
+      recordDeadEnd(
+        e.vault,
+        {
+          approach: "zqcap new approach",
+          reason: "new reason",
+          agent: AGENT,
+          now: new Date("2026-11-03T10:00:00Z"),
+          maxActive: CAP,
+          ...(remote ? { readable } : {}),
+        },
+        SNAPSHOT_GATE,
+      ),
     ).archived;
   }
 

@@ -10,6 +10,7 @@
  * nothing.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -106,7 +107,7 @@ function pageBody(path: string): string {
 describe("ingestSource marker neutralization (enforce, untrusted)", () => {
   test("planted markers are inert on the published page; vault-authored sections stay live", () => {
     withGateMode("enforce", () => {
-      const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), {
+      const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -141,7 +142,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
     withGateMode("enforce", () => {
       let stagedBytes: string | undefined;
       withIngestReviewLane(() => {
-        const staged = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), {
+        const staged = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -165,12 +166,17 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
           `vault: ${publishVault}\nagent_name: claude\n`,
         );
         bootstrapBrain(publishVault, { configPath: join(cfg, "config.yaml") });
-        const published = ingestSource(publishVault, input(URL_SOURCE, MARKER_SUMMARY), {
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          agent: "claude",
-          now: NOW,
-          platformDirsEnv: processDirsEnv(),
-        });
+        const published = ingestSource(
+          publishVault,
+          input(URL_SOURCE, MARKER_SUMMARY),
+          SNAPSHOT_GATE,
+          {
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            agent: "claude",
+            now: NOW,
+            platformDirsEnv: processDirsEnv(),
+          },
+        );
         expect(stagedBytes).toBe(readFileSync(join(publishVault, published.summaryPath), "utf8"));
         rmSync(cfg, { recursive: true, force: true });
       } finally {
@@ -189,7 +195,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
         summary: MARKER_SUMMARY,
         extraction: { entities: [], relations: [] },
       };
-      const first = ingestSource(vault, bare, {
+      const first = ingestSource(vault, bare, SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -201,7 +207,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
       // direct rewrite - and the recomputed bytes are identical, so it
       // skips entirely.
       withIngestReviewLane(() => {
-        const second = ingestSource(vault, bare, {
+        const second = ingestSource(vault, bare, SNAPSHOT_GATE, {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -261,7 +267,7 @@ describe("ingestSource gate misconfiguration refuses before any write", () => {
     const before = vaultSnapshot(vault);
     expect(() =>
       withGateMode("yes", () => {
-        ingestSource(vault, input(LOCAL_SOURCE, "plain summary"), {
+        ingestSource(vault, input(LOCAL_SOURCE, "plain summary"), SNAPSHOT_GATE, {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -277,7 +283,7 @@ describe("ingestSource gate misconfiguration refuses before any write", () => {
 
 describe("ingestSource marker neutralization (byte-identity lanes)", () => {
   test("gate off and an untrusted source: the summary persists live, with no provenance key", () => {
-    const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), {
+    const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -296,7 +302,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
 
   test("gate shadow and an untrusted source: bytes are unchanged, no key", () => {
     withGateMode("shadow", () => {
-      const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), {
+      const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -313,7 +319,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
     withGateMode("enforce", () => {
       mkdirSync(join(vault, "Articles"), { recursive: true });
       writeFileSync(join(vault, LOCAL_SOURCE), "bytes\n", "utf8");
-      const result = ingestSource(vault, input(LOCAL_SOURCE, MARKER_SUMMARY), {
+      const result = ingestSource(vault, input(LOCAL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

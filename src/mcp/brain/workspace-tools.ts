@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import {
   resolveAgentName,
@@ -123,7 +124,7 @@ function toolBrainIntention(
   }
   if (operation === "move") {
     if (withheld(scope)) throw noActiveIntentionError(resolveSessionScope(scope));
-    const moved = moveIntentionToHistory(laneVault(ctx), { scope });
+    const moved = moveIntentionToHistory(laneVault(ctx), { scope }, defaultConfigSnapshotGate());
     // The archive name steps past every name already taken in history/,
     // readable or not, so below local reach it is left out of the answer.
     if (readable !== undefined) return { operation, scope: moved.scope };

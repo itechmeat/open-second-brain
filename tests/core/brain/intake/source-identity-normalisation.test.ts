@@ -21,6 +21,7 @@
  * normaliser here.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -108,19 +109,16 @@ describe("ingestSource - a bracketed source is the same source", () => {
 
   test("bracketed and bare spellings write one summary page, not two", () => {
     seed(SOURCE);
-    const bare = ingestSource(
-      vault,
-      { ...INPUT, sourcePath: SOURCE },
-      {
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        agent: "claude",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      },
-    );
+    const bare = ingestSource(vault, { ...INPUT, sourcePath: SOURCE }, SNAPSHOT_GATE, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const bracketed = ingestSource(
       vault,
       { ...INPUT, sourcePath: `[[${SOURCE}]]` },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",

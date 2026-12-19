@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Deny-consulted evidence for the destructive cleanup lane (PR #247
@@ -86,6 +87,7 @@ function ingestFixture(source: string = SOURCE): void {
         entities: [{ category: "concept", name: source === SOURCE ? "Restaking" : "Slashing" }],
       },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",

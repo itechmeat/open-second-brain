@@ -23,6 +23,7 @@
  *     one-time mass reprocess is owed.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import * as fsNamespace from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, appendFileSync, writeFileSync, statSync } from "node:fs";
@@ -112,7 +113,7 @@ const OPTS = { agent: "tester", now: NOW };
 describe("ingestSource watermark stamping", () => {
   test("a first ingest stamps the full size and reports no delta", () => {
     writeSource("one\ntwo\n");
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -136,7 +137,7 @@ describe("ingestSource watermark stamping", () => {
     const before = positionedReadBytes;
     let res: ReturnType<typeof ingestSource>;
     try {
-      res = ingestSource(vault, INPUT, {
+      res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -159,7 +160,7 @@ describe("ingestSource watermark stamping", () => {
 
   test("an appended source reports the appended delta and advances the watermark", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -174,7 +175,7 @@ describe("ingestSource watermark stamping", () => {
     positionedReadTarget = { dev: sourceStat.dev, ino: sourceStat.ino };
     let res: ReturnType<typeof ingestSource>;
     try {
-      res = ingestSource(vault, INPUT, {
+      res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -192,19 +193,19 @@ describe("ingestSource watermark stamping", () => {
 
   test("two appends yield two correct deltas with no overlap", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
-    const second = ingestSource(vault, INPUT, {
+    const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "four\n", "utf8");
-    const third = ingestSource(vault, INPUT, {
+    const third = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -218,13 +219,13 @@ describe("ingestSource watermark stamping", () => {
 
   test("a rewritten source classifies modified, reprocesses fully, resets the watermark", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "three\n", "utf8");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -234,7 +235,7 @@ describe("ingestSource watermark stamping", () => {
     // A rewrite that HAPPENS TO GROW: the leading bytes no longer match the
     // recorded digest, so this is modified, never an append.
     writeSource("an entirely different document\n");
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -248,14 +249,14 @@ describe("ingestSource watermark stamping", () => {
 
   test("an appended tail with no complete line reports an empty delta and leaves the watermark", () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
     appendFileSync(join(vault, SOURCE), "half a line", "utf8");
 
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -276,7 +277,7 @@ describe("ingestSource watermark stamping", () => {
     // newline, so the stamp must land there - at the bytes the delta
     // series actually announced - and never at the raw file size.
     writeSource("base\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -284,7 +285,7 @@ describe("ingestSource watermark stamping", () => {
     expect(readManifest(vault).entries[SOURCE]!.extracted_bytes).toBe(5);
 
     appendFileSync(join(vault, SOURCE), "line1\nline2-part", "utf8");
-    const second = ingestSource(vault, INPUT, {
+    const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -308,7 +309,7 @@ describe("ingestSource watermark stamping", () => {
     expect(replan.batches.flatMap((b) => b.files).map((f) => f.path)).toEqual([]);
 
     appendFileSync(join(vault, SOURCE), "-rest\nline3\n", "utf8");
-    const third = ingestSource(vault, INPUT, {
+    const third = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -329,7 +330,7 @@ describe("ingestSource watermark stamping", () => {
 describe("an appended tail longer than one read chunk", () => {
   test("the prefix digest covers the real appended bytes", () => {
     writeSource("base\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -341,7 +342,7 @@ describe("an appended tail longer than one read chunk", () => {
     );
     appendFileSync(join(vault, SOURCE), `${lines}frag`, "utf8");
 
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -363,7 +364,7 @@ describe("the watermark never moves the extraction contract", () => {
     expect(EXTRACT_CONTRACT_VERSION).toBe(2);
 
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -385,7 +386,7 @@ describe("the watermark never moves the extraction contract", () => {
 describe("the CLI extract preview reports the appended slice", () => {
   test("a previously-extracted source answers its appended byte range", async () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -414,7 +415,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     // the HTML whole-source cap (8 MiB): reprocess-scale for a delta,
     // ordinary for a whole read.
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -431,7 +432,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     // The preview refuses exactly what the pipeline refuses to render: it
     // must never report a slice the delta pass would not accept.
     expect(payload.appended).toBeUndefined();
-    const second = ingestSource(vault, INPUT, {
+    const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -454,7 +455,7 @@ describe("the CLI extract preview reports the appended slice", () => {
 
   test("a rewritten source that grew answers without a section, like the pipeline", async () => {
     writeSource("one\ntwo\n");
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -467,7 +468,7 @@ describe("the CLI extract preview reports the appended slice", () => {
     expect(res.returncode).toBe(0);
     const payload = JSON.parse(res.stdout) as { appended?: unknown };
     expect(payload.appended).toBeUndefined();
-    const second = ingestSource(vault, INPUT, {
+    const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       ...OPTS,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -484,7 +485,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
     "a source swapped for a directory after classification reprocesses with no crash",
     () => {
       writeSource("one\ntwo\n");
-      const first = ingestSource(vault, INPUT, {
+      const first = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -501,7 +502,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
       // could not also verify - the last good entry stands, and the source
       // reprocesses when its real bytes return.
       let swapped = false;
-      const second = ingestSource(vault, INPUT, {
+      const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         ...OPTS,
         readable: (rel) => {
@@ -530,7 +531,7 @@ describe("a source that changes kind mid-run degrades fail-safe", () => {
       // classifies unchanged, and no delta is reported.
       rmSync(join(vault, SOURCE), { recursive: true });
       writeSource("one\ntwo\n");
-      const third = ingestSource(vault, INPUT, {
+      const third = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         ...OPTS,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),

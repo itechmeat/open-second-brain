@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The activity digest and the lessons digest answer at the caller's reach.
@@ -165,12 +166,16 @@ function fixture(withPrivate: boolean, evidenceAgeMs = EVIDENCE_AGE_MS): Fixture
         "",
       ].join("\n"),
     );
-    const deadEnd = recordDeadEnd(vault, {
-      approach: `Try the ${MARKER} route`,
-      reason: "it failed",
-      agent: "claude",
-      now: new Date(),
-    });
+    const deadEnd = recordDeadEnd(
+      vault,
+      {
+        approach: `Try the ${MARKER} route`,
+        reason: "it failed",
+        agent: "claude",
+        now: new Date(),
+      },
+      SNAPSHOT_GATE,
+    );
     reserve(vault, vaultRelative(deadEnd.entry.path, vault));
   }
   regenerateLessons(vault, defaultConfigPath());

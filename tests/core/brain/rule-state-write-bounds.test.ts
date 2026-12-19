@@ -16,6 +16,7 @@
  *    another machine forgot in `shared` meanwhile.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { preferencePath } from "../../../src/core/brain/paths.ts";
@@ -114,7 +115,7 @@ test("a rule marked private adds no tombstone to shared when it is forgotten", (
   // Marked at the agent's authority, so the agent's forget below wins.
   appendRecords(store, [set("private", "pref-ask", { visibility: "private" })]);
   const before = sharedOf("pref-ask").length;
-  expect(removeFile(env.vault, "Brain/preferences/pref-ask.md")).toBe(true);
+  expect(removeFile(env.vault, "Brain/preferences/pref-ask.md", SNAPSHOT_GATE)).toBe(true);
   expect(sharedOf("pref-ask")).toHaveLength(before);
   expect(
     added("pref-ask", [privateWrite("preference-remove", "pref-ask", { authority: "agent" })]),

@@ -67,7 +67,12 @@ import { nextCommandField } from "../../core/brain/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
 import type { IngestSourceResult } from "../../core/brain/ingest/ingest.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import {
+  defaultConfigSnapshotGate,
+  oneRecoveryPointGate,
+  withDestructiveSnapshot,
+} from "../../core/brain/snapshot-gate.ts";
+import type { DestructiveSnapshotGate } from "../../core/brain/types.ts";
 import { storeUnreachable } from "../../core/brain/governance/store-unreachable.ts";
 
 export const TOOL = "brain_ingest_source";
@@ -245,6 +250,7 @@ export async function toolBrainIngestSource(
       res = ingestSource(
         ctx.vault,
         { sourcePath, summary, extraction: parsed.intake },
+        defaultConfigSnapshotGate(),
         {
           agent,
           now: new Date(),
@@ -469,9 +475,13 @@ export function orphanedArchiveEntries(
  * deletion - the doctor's archive section names it in its `uncited`
  * count, and a retry of the cleanup is harmless.
  */
-export function discardOrphanedArchiveEntry(vault: string, hash: string): boolean {
+export function discardOrphanedArchiveEntry(
+  vault: string,
+  hash: string,
+  snapshotGate: DestructiveSnapshotGate,
+): boolean {
   try {
-    return discardSourceArchive(vault, hash);
+    return discardSourceArchive(vault, hash, snapshotGate);
   } catch {
     return false;
   }
@@ -629,21 +639,19 @@ export async function toolBrainDeleteBySource(
   try {
     let archiveEntries: ReadonlyArray<ArchiveCleanupEntry> = [];
     if (confirm) {
+      // One recovery point for the whole request: the removals the cleanup
+      // makes inside its own gated pass and the orphan discards after it.
+      const snapshotGate = oneRecoveryPointGate(() => ({
+        configPath: ctx.configPath ?? defaultConfigPath(),
+      }));
       const plan = deleteBySource(
         ctx.vault,
         sourceFile,
-        {
-          snapshotGate: (vault, reason, op, opts) =>
-            withDestructiveSnapshot(vault, reason, op, {
-              ...opts,
-              configPath: ctx.configPath ?? defaultConfigPath(),
-            }),
-          storeUnreachable,
-        },
+        { snapshotGate, storeUnreachable },
         { confirm: true, ...baseOpts },
       );
       archiveEntries = orphanedArchiveEntries(ctx.vault, stamped, new Set(plan.deleted)).filter(
-        (entry) => discardOrphanedArchiveEntry(ctx.vault, entry.hash),
+        (entry) => discardOrphanedArchiveEntry(ctx.vault, entry.hash, snapshotGate),
       );
       return serializePlan(plan, archiveEntries, contextReach(ctx) === TRANSPORT_REACH.local);
     }

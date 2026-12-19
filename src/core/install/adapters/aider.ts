@@ -30,7 +30,7 @@ import {
   hasManagedBlock,
   extractManagedBlock,
 } from "../managed-block.ts";
-import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import {
   InstallError,
   type ApplyOpts,
@@ -164,6 +164,7 @@ export const aiderAdapter: InstallAdapter = {
   },
 
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     const conf = resolveConfPath(env);
     const sidecar = resolveSidecarPath(env, opts);
     const stored = readManifest(env.vault).installs[TARGET];
@@ -217,6 +218,7 @@ export const aiderAdapter: InstallAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const stored = readManifest(env.vault).installs[TARGET];
     // Prefer the config path recorded at install time. `AIDER_CONFIG`
     // or `cwd` can change between install and uninstall, and

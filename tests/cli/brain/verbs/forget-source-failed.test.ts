@@ -9,6 +9,7 @@
  * paths in text mode, and exits 1 when any failure was collected.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -47,6 +48,7 @@ beforeEach(() => {
       summary: "Benchmark import summary.",
       extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",

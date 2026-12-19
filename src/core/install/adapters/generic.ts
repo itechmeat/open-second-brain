@@ -15,7 +15,7 @@
 
 import { writeFileSync } from "node:fs";
 
-import { recordEntry, removeEntry, readManifest } from "../manifest.ts";
+import { assertManifestWritable, recordEntry, removeEntry, readManifest } from "../manifest.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import type {
   ApplyOpts,
@@ -109,6 +109,7 @@ export const genericAdapter: InstallAdapter = {
   },
 
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     const format = opts.format ?? "json";
     const text = format === "yaml" ? renderYaml(payload) : renderJson(payload);
     const explicitStdout = opts.outPath === "-";
@@ -136,6 +137,7 @@ export const genericAdapter: InstallAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const m = readManifest(env.vault).installs[TARGET];
     const skipped: Array<readonly [string, string]> = [];
     if (m?.owned_paths?.length) {

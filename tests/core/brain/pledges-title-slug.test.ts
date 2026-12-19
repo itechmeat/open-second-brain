@@ -11,6 +11,7 @@
  * second page.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,6 +88,7 @@ function intakeOne(title: string) {
   return intakePledges(
     vault,
     { source: SOURCE_REL, pledges: [{ title, due: "2026-06-25", evidence: [QUOTE] }] },
+    SNAPSHOT_GATE,
     { agent: "tester", now: NOW },
   );
 }
@@ -113,7 +115,7 @@ describe("a pledge stored under its old Latin-only slug", () => {
       expect(showPledge(vault, { slug: title })?.slug).toBe(old);
       expect(showPledge(vault, { slug: old })?.title).toBe(title);
       expect(fulfillPledge(vault, { slug: title, now: NOW }).slug).toBe(old);
-      expect(removePledge(vault, { slug: title }).slug).toBe(old);
+      expect(removePledge(vault, { slug: title }, SNAPSHOT_GATE).slug).toBe(old);
       expect(showPledge(vault, { slug: title })).toBeNull();
     });
 

@@ -5,6 +5,7 @@
  * and the run goes on with the next gaps: one busy lock no longer ends the
  * whole promotion. Any other failure still ends it.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,7 +63,7 @@ describe("a gap task refused by a busy lock", () => {
     }) as typeof lanePages.writeLanePage);
     let result: ReturnType<typeof promoteGapsToTasks>;
     try {
-      result = promoteGapsToTasks(vault, { now: NOW });
+      result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { now: NOW });
     } finally {
       write.mockRestore();
     }
@@ -78,7 +79,7 @@ describe("a gap task refused by a busy lock", () => {
       throw new Error("disk full");
     }) as typeof lanePages.writeLanePage);
     try {
-      expect(() => promoteGapsToTasks(vault, { now: NOW })).toThrow("disk full");
+      expect(() => promoteGapsToTasks(vault, SNAPSHOT_GATE, { now: NOW })).toThrow("disk full");
     } finally {
       write.mockRestore();
     }

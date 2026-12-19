@@ -4,6 +4,7 @@
  * its pages, a store-only machine and one with no vault write lane-entry
  * records and leave the vault unchanged.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,10 +66,12 @@ describe.each(LANE_MODES)("skill and procedure lanes (%s)", (mode) => {
     expect(accept).toBeDefined();
     expect(reject).toBeDefined();
     expect(
-      acceptSkillProposal(vault, accept.slug, { now: new Date("2026-06-01T12:10:00Z") }).status,
+      acceptSkillProposal(vault, accept.slug, SNAPSHOT_GATE, {
+        now: new Date("2026-06-01T12:10:00Z"),
+      }).status,
     ).toBe("accepted");
     expect(lanePageExists(vault, procedurePath(vault, accept.slug))).toBe(true);
-    rejectSkillProposal(vault, reject.slug, {
+    rejectSkillProposal(vault, reject.slug, SNAPSHOT_GATE, {
       now: new Date("2026-06-01T12:20:00Z"),
       note: "noisy",
     });
@@ -199,7 +202,9 @@ describe.each(LANE_MODES)("the skill accept journal (%s)", (mode) => {
       materializedExisted: false,
     });
     expect(readSkillAcceptJournals(vault).entries.map((e) => e.slug)).toEqual(["half-done"]);
-    expect(recoverSkillProposalAccepts(vault).map((r) => r.slug)).toEqual(["half-done"]);
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE).map((r) => r.slug)).toEqual([
+      "half-done",
+    ]);
     expect(readSkillAcceptJournals(vault).entries).toEqual([]);
     if (mode === "legacy") return;
     expect(lane.vaultHash()).toBe(before);
@@ -214,7 +219,7 @@ describe.each(LANE_MODES)("the skill accept journal (%s)", (mode) => {
     try {
       let refusal: unknown = null;
       try {
-        recoverSkillProposalAccepts(vault);
+        recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
       } catch (err) {
         refusal = err;
       }

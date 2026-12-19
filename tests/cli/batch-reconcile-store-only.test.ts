@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b brain batch-plan --reconcile` and `brain_ingest_batch_plan` with
@@ -62,6 +63,7 @@ function ingestedSwitchedVault(): MigrationBench {
         summary: `Summary of ${rel}.`,
         extraction: { entities: [{ category: "concept", name: rel }], relations: [] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",

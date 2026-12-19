@@ -27,6 +27,7 @@ import {
   writeBridgeProposals,
 } from "../link-graph/bridge-discovery.ts";
 import { detectCommunities, materializeClusterNotes } from "../link-graph/communities.ts";
+import { defaultConfigSnapshotGate } from "../snapshot-gate.ts";
 import { appendMetric } from "../metrics.ts";
 import type { ProgressSink } from "../progress.ts";
 import type { Safeguard } from "../safeguard.ts";
@@ -263,7 +264,12 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
             safeguard: safeguardFor(LANE_TASK.clusters),
             ...laneProgress,
           });
-          const materialized = materializeClusterNotes(vault, communities, { store, now });
+          const materialized = materializeClusterNotes(
+            vault,
+            communities,
+            defaultConfigSnapshotGate(),
+            { store, now },
+          );
           try {
             appendMetric(vault, {
               surface: "communities",

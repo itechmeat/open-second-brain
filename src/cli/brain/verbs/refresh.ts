@@ -1,3 +1,4 @@
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain refresh` - targeted recompile of stale derived pages
@@ -36,7 +37,7 @@ export async function cmdBrainRefresh(argv: string[]): Promise<number> {
       now,
       includeActiveDigest: true,
     });
-    result = await executeRecompile(vault, plan, {
+    result = await executeRecompile(vault, plan, defaultConfigSnapshotGate(), {
       configPath: defaultConfigPath(),
       dryRun: Boolean(flags["dry-run"]),
       agent: resolveBrainAgent(flags, config),

@@ -13,6 +13,7 @@
  * other side: the write lands on the key the private entry holds.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { decisionPath } from "../../src/core/brain/paths.ts";
@@ -84,9 +85,14 @@ async function seedLegacy(e: LaneEnv): Promise<{ decision: string; review: strin
   });
   expect(recorded["error"]).toBeUndefined();
   const decision = decisionPath(e.vault, slugify(TITLE));
-  moveLanePage(e.vault, decisionPath(e.vault, titleSlug(TITLE)), decision);
+  moveLanePage(e.vault, decisionPath(e.vault, titleSlug(TITLE)), decision, SNAPSHOT_GATE);
   const review = obligationPath(e.vault, slugify(`Review decision: ${TITLE}`));
-  moveLanePage(e.vault, obligationPath(e.vault, titleSlug(`Review decision: ${TITLE}`)), review);
+  moveLanePage(
+    e.vault,
+    obligationPath(e.vault, titleSlug(`Review decision: ${TITLE}`)),
+    review,
+    SNAPSHOT_GATE,
+  );
   expect(laneEntryInPrivate(e.vault, decision)).toBe(true);
   expect(laneEntryInPrivate(e.vault, review)).toBe(true);
   return { decision, review };

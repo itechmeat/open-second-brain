@@ -25,6 +25,7 @@ import { createHash, type Hash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { normToken, REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import { assertCheckpointId } from "../checkpoint-store.ts";
@@ -332,6 +333,7 @@ function renderLinkSection(heading: string, ids: readonly string[]): string {
 export function ingestSource(
   vault: string,
   input: IngestSourceInput,
+  snapshotGate: DestructiveSnapshotGate,
   opts: IngestSourceOptions,
 ): IngestSourceResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "ingestSource");
@@ -455,7 +457,7 @@ export function ingestSource(
   // verdict was resolved ONCE above and is only forwarded here, never
   // re-consulted. `refuse` is not expressible at this boundary: a deny threw
   // at the resolution itself, before any write.
-  const intake = intakeExtraction(vault, input.extraction, {
+  const intake = intakeExtraction(vault, input.extraction, snapshotGate, {
     agent: opts.agent,
     now: opts.now,
     provenance,

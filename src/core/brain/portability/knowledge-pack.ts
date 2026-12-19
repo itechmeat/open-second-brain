@@ -1432,7 +1432,7 @@ export function uninstallKnowledgePack(
           // removal is the store's tombstone, which `removeFile` writes
           // (and checks); an unswitched machine removes the file. A path
           // the removal refuses is reported, never counted as removed.
-          if (!removeFile(vault, entry.path)) {
+          if (!removeFile(vault, entry.path, snapshotGate)) {
             refused.push(entry.path);
             continue;
           }

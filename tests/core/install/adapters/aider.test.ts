@@ -12,9 +12,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 
+import { freezeVault, unfreezeVault } from "../../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import { aiderAdapter } from "../../../../src/core/install/adapters/aider.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
-import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { manifestPath, readManifest } from "../../../../src/core/install/manifest.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
 import {
   hasManagedBlock,
@@ -188,5 +190,67 @@ describe("aider adapter", () => {
     try {
       rmSync(custom, { recursive: true, force: true });
     } catch {}
+  });
+
+  test("apply refuses a frozen vault before writing the sidecar, then writes it when healthy", () => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const sidecarPath = join(vault, ".open-second-brain", "aider-context.md");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() =>
+      aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts()),
+    ).toThrow(VaultFrozenError);
+    expect(existsSync(sidecarPath)).toBe(false);
+    expect(existsSync(aiderConfPath())).toBe(false);
+    expect(existsSync(manifestPath(vault))).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts());
+    expect(existsSync(sidecarPath)).toBe(true);
+    expect(readFileSync(sidecarPath, "utf8")).toContain("@claude-vps");
+    expect(existsSync(aiderConfPath())).toBe(true);
+    expect(readManifest(vault).installs.aider).toBeDefined();
+  });
+
+  test("uninstall refuses a frozen vault before removing the sidecar, then removes it when healthy", () => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const sidecarPath = join(vault, ".open-second-brain", "aider-context.md");
+    aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts());
+    const sidecarBytes = readFileSync(sidecarPath, "utf8");
+    const confBytes = readFileSync(aiderConfPath(), "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => aiderAdapter.uninstall(env(), applyOpts())).toThrow(VaultFrozenError);
+    expect(readFileSync(sidecarPath, "utf8")).toBe(sidecarBytes);
+    expect(readFileSync(aiderConfPath(), "utf8")).toBe(confBytes);
+    expect(readManifest(vault).installs.aider).toBeDefined();
+    unfreezeVault(vault, { agent: "@test" });
+    aiderAdapter.uninstall(env(), applyOpts());
+    expect(existsSync(sidecarPath)).toBe(false);
+    expect(hasManagedBlock(readFileSync(aiderConfPath(), "utf8"))).toBe(false);
+    expect(readManifest(vault).installs.aider).toBeUndefined();
+  });
+
+  test("a dry run previews a frozen vault and changes nothing", () => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const sidecarPath = join(vault, ".open-second-brain", "aider-context.md");
+    aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts());
+    const before = [
+      readFileSync(sidecarPath, "utf8"),
+      readFileSync(aiderConfPath(), "utf8"),
+      readFileSync(manifestPath(vault), "utf8"),
+    ];
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() =>
+      aiderAdapter.apply(
+        aiderAdapter.plan(payload, env()),
+        payload,
+        env(),
+        applyOpts({ dryRun: true }),
+      ),
+    ).not.toThrow();
+    expect(() => aiderAdapter.uninstall(env(), applyOpts({ dryRun: true }))).not.toThrow();
+    expect([
+      readFileSync(sidecarPath, "utf8"),
+      readFileSync(aiderConfPath(), "utf8"),
+      readFileSync(manifestPath(vault), "utf8"),
+    ]).toEqual(before);
   });
 });

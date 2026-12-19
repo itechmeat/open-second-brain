@@ -37,6 +37,7 @@ import {
   removeLanePage,
   writeLaneText,
 } from "../../store/lane-pages.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { takenOnWholeFold } from "../../store/lane-reach-guard.ts";
 import { deviceMintTag } from "../record-name.ts";
 
@@ -344,10 +345,14 @@ export function listWriteSessions(
 }
 
 /** Remove one session file (idempotent). */
-export function deleteWriteSession(vault: string, id: string): void {
+export function deleteWriteSession(
+  vault: string,
+  id: string,
+  snapshotGate: DestructiveSnapshotGate,
+): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
-  removeLanePage(vault, writeSessionPath(vault, id));
+  removeLanePage(vault, writeSessionPath(vault, id), snapshotGate);
 }
 
 export interface SweepWriteSessionsResult {
@@ -359,7 +364,11 @@ export interface SweepWriteSessionsResult {
  * Delete terminal (done/failed) and expired session files. Corrupt
  * files are also removed - they can never transition anywhere.
  */
-export function sweepWriteSessions(vault: string, nowIso: string): SweepWriteSessionsResult {
+export function sweepWriteSessions(
+  vault: string,
+  nowIso: string,
+  snapshotGate: DestructiveSnapshotGate,
+): SweepWriteSessionsResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const dir = writeSessionDir(vault);
@@ -371,13 +380,13 @@ export function sweepWriteSessions(vault: string, nowIso: string): SweepWriteSes
     if (!isWriteSessionId(id)) {
       // A *.json name outside the id grammar can never become a live
       // session - it is corrupt by definition; sweep owns its removal.
-      removeLanePage(vault, join(dir, name));
+      removeLanePage(vault, join(dir, name), snapshotGate);
       removed += 1;
       continue;
     }
     const probe = readWriteSession(vault, id, nowIso);
     if (probe.session === null || isTerminalWriteSessionStatus(probe.session.status)) {
-      removeLanePage(vault, join(dir, name));
+      removeLanePage(vault, join(dir, name), snapshotGate);
       removed += 1;
     } else {
       kept += 1;

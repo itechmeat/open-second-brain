@@ -10,6 +10,7 @@
  * failure, 2 on usage errors.
  */
 
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
@@ -304,7 +305,7 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       // O(1) from the snapshot detectCommunities just built (same index
       // revision -> cache hit, no second graph rebuild).
       const stats = graphStats(store, { top: 5 });
-      const result = materializeClusterNotes(vault, communities, {
+      const result = materializeClusterNotes(vault, communities, defaultConfigSnapshotGate(), {
         store,
         now,
         ...(batchSize !== undefined ? { batchSize } : {}),

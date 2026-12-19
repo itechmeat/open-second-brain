@@ -12,6 +12,7 @@
  * first check did not.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
@@ -131,7 +132,9 @@ describe("an entry raised to private between the first check and the record buil
     const to = "Brain/decisions/zqracemovelocal-moved.md";
     sharedEntry(e, from);
     const race = raceOn(e, "decisions", "zqracemovelocal");
-    const outcome = thrown(() => moveLanePage(e.vault, join(e.vault, from), join(e.vault, to)));
+    const outcome = thrown(() =>
+      moveLanePage(e.vault, join(e.vault, from), join(e.vault, to), SNAPSHOT_GATE),
+    );
     restore?.();
     restore = null;
     expect(race.fired).toBe(true);
@@ -160,7 +163,7 @@ describe("an entry raised to private between the first check and the record buil
     const race = raceOn(e, "decisions", "zqracemoveremote");
     const outcome = thrown(() =>
       withPrivateWithheld(true, () =>
-        moveLanePage(e.vault, join(e.vault, from), join(e.vault, to)),
+        moveLanePage(e.vault, join(e.vault, from), join(e.vault, to), SNAPSHOT_GATE),
       ),
     );
     restore?.();
@@ -182,8 +185,13 @@ describe("an entry raised to private between the first check and the record buil
       const outcome = thrown(() =>
         withPrivateWithheld(true, () =>
           verb === "move"
-            ? moveLaneTree(e.vault, join(e.vault, dir), join(e.vault, `${dir}-moved`))
-            : removeLaneTree(e.vault, join(e.vault, dir)),
+            ? moveLaneTree(
+                e.vault,
+                join(e.vault, dir),
+                join(e.vault, `${dir}-moved`),
+                SNAPSHOT_GATE,
+              )
+            : removeLaneTree(e.vault, join(e.vault, dir), SNAPSHOT_GATE),
         ),
       );
       restore?.();

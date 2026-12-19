@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The multi-lane pending queue (write-side trust, Task 9).
@@ -22,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
 import { atomicWriteFileSync, FileAlreadyExistsError } from "../../../src/core/fs-atomic.ts";
@@ -223,7 +225,7 @@ describe("stageForReview", () => {
     const staged = stageForReview(vault, "notes", "Notes/Foo.MD", () => bytes);
     const listed = listPendingLane(vault, "notes").entries[0]!;
     expect(listed.publishTarget).toBe("Notes/Foo.MD");
-    const applied = applyPendingLane(vault, staged.pendingId);
+    const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     expect(applied.path).toBe(join(vault, "Notes/Foo.MD"));
     expect(readFileSync(applied.path, "utf8")).toBe(bytes);
   });
@@ -236,7 +238,7 @@ describe("stageForReview", () => {
     const staged = stageForReview(vault, "notes", "Notes/X.md.md", () => "twice");
     const listed = listPendingLane(vault, "notes").entries[0]!;
     expect(listed.publishTarget).toBe("Notes/X.md.md");
-    const applied = applyPendingLane(vault, staged.pendingId);
+    const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     expect(applied.path).toBe(join(vault, "Notes/X.md.md"));
   });
 
@@ -334,7 +336,7 @@ describe("applyPendingLane", () => {
     enableNotes();
     const bytes = formatFrontmatter({ title: "Round trip" }, "body");
     const staged = stageForReview(vault, "notes", "Notes/Round/Trip.md", () => bytes);
-    const applied = applyPendingLane(vault, staged.pendingId);
+    const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     expect(applied.path).toBe(join(vault, "Notes/Round/Trip.md"));
     expect(readFileSync(applied.path, "utf8")).toBe(bytes);
     expect(existsSync(staged.path)).toBe(false);
@@ -348,9 +350,28 @@ describe("applyPendingLane", () => {
       "Brain/sources/src-x-abcdef123456.md",
       () => "page bytes",
     );
-    const applied = applyPendingLane(vault, staged.pendingId);
+    const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     expect(applied.path).toBe(join(vault, "Brain/sources/src-x-abcdef123456.md"));
     expect(readFileSync(applied.path, "utf8")).toBe("page bytes");
+  });
+
+  test("a recovery point that cannot be written refuses the apply before the target exists", () => {
+    enableNotes();
+    const staged = stageForReview(vault, "notes", "Notes/Unprotected.md", () => "staged");
+    const snapshots = join(vault, "Brain", ".snapshots");
+    rmSync(snapshots, { recursive: true, force: true });
+    writeFileSync(snapshots, "not a directory\n");
+    expect(() => applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE)).toThrow(
+      BrainSnapshotError,
+    );
+    // Neither published nor lost: a retry after the archive is writable
+    // again applies, where a published copy would refuse it as occupied.
+    expect(existsSync(join(vault, "Notes/Unprotected.md"))).toBe(false);
+    expect(existsSync(staged.path)).toBe(true);
+    rmSync(snapshots, { force: true });
+    const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
+    expect(readFileSync(applied.path, "utf8")).toBe("staged");
+    expect(existsSync(staged.path)).toBe(false);
   });
 
   test("an occupied target refuses with PendingApplyConflictError and keeps the staged copy", () => {
@@ -358,7 +379,9 @@ describe("applyPendingLane", () => {
     const staged = stageForReview(vault, "notes", "Notes/Occupied.md", () => "staged");
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, "Notes/Occupied.md"), "published already");
-    expect(() => applyPendingLane(vault, staged.pendingId)).toThrow(PendingApplyConflictError);
+    expect(() => applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE)).toThrow(
+      PendingApplyConflictError,
+    );
     expect(existsSync(staged.path)).toBe(true);
     expect(readFileSync(join(vault, "Notes/Occupied.md"), "utf8")).toBe("published already");
   });
@@ -368,7 +391,7 @@ describe("applyPendingLane", () => {
     const bytes = "dry-run bytes";
     const staged = stageForReview(vault, "notes", "Notes/Preview.md", () => bytes);
     const before = readFileSync(staged.path, "utf8");
-    const preview = applyPendingLane(vault, staged.pendingId, { dryRun: true });
+    const preview = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { dryRun: true });
     expect(preview.dryRun).toBe(true);
     expect(preview.path).toBe(join(vault, "Notes/Preview.md"));
     expect(existsSync(join(vault, "Notes/Preview.md"))).toBe(false);
@@ -380,9 +403,9 @@ describe("applyPendingLane", () => {
     const staged = stageForReview(vault, "notes", "Notes/Clash.md", () => "b");
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, "Notes/Clash.md"), "taken");
-    expect(() => applyPendingLane(vault, staged.pendingId, { dryRun: true })).toThrow(
-      PendingApplyConflictError,
-    );
+    expect(() =>
+      applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { dryRun: true }),
+    ).toThrow(PendingApplyConflictError);
   });
 
   test("sig- ids keep applying into Brain/inbox unchanged", () => {
@@ -399,18 +422,20 @@ describe("applyPendingLane", () => {
       },
       processDirsEnv(),
     );
-    const applied = applyPendingLane(vault, staged.id);
+    const applied = applyPendingLane(vault, staged.id, SNAPSHOT_GATE);
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
   });
 
   test("a missing id is a typed error; a malformed id is a different one", () => {
-    expect(() => applyPendingLane(vault, "note-2026-10-10-notes%2Fmissing")).toThrow(
+    expect(() => applyPendingLane(vault, "note-2026-10-10-notes%2Fmissing", SNAPSHOT_GATE)).toThrow(
       PendingSignalNotFoundError,
     );
-    expect(() => applyPendingLane(vault, "../escape")).toThrow(InvalidPendingIdError);
-    expect(() => applyPendingLane(vault, "note-2026-10-10-%2Fleading-slash")).toThrow(
+    expect(() => applyPendingLane(vault, "../escape", SNAPSHOT_GATE)).toThrow(
       InvalidPendingIdError,
     );
+    expect(() =>
+      applyPendingLane(vault, "note-2026-10-10-%2Fleading-slash", SNAPSHOT_GATE),
+    ).toThrow(InvalidPendingIdError);
   });
 
   test("a decoded target that escapes the vault is refused", () => {
@@ -422,7 +447,7 @@ describe("applyPendingLane", () => {
     const notesDir = join(brainDirs(vault).pending, "notes");
     mkdirSync(notesDir, { recursive: true });
     writeFileSync(join(notesDir, `${id}.md`), "smuggled");
-    expect(() => applyPendingLane(vault, id)).toThrow(PendingTargetPathError);
+    expect(() => applyPendingLane(vault, id, SNAPSHOT_GATE)).toThrow(PendingTargetPathError);
     expect(existsSync(join(notesDir, `${id}.md`))).toBe(true);
   });
 });
@@ -434,7 +459,7 @@ describe("rejectPendingLane", () => {
     enableNotes();
     const bytes = formatFrontmatter({ title: "Doomed", tags: ["brain/signal"] }, "body");
     const staged = stageForReview(vault, "notes", "Notes/Doomed.md", () => bytes);
-    const rejected = rejectPendingLane(vault, staged.pendingId, "not useful", {
+    const rejected = rejectPendingLane(vault, staged.pendingId, "not useful", SNAPSHOT_GATE, {
       now: new Date("2026-10-10T12:00:00Z"),
     });
     expect(existsSync(staged.path)).toBe(false);
@@ -449,7 +474,9 @@ describe("rejectPendingLane", () => {
   test("a reject dry run runs the checks and writes nothing", () => {
     enableNotes();
     const staged = stageForReview(vault, "notes", "Notes/Keep.md", () => "keep");
-    const preview = rejectPendingLane(vault, staged.pendingId, "maybe", { dryRun: true });
+    const preview = rejectPendingLane(vault, staged.pendingId, "maybe", SNAPSHOT_GATE, {
+      dryRun: true,
+    });
     expect(preview.dryRun).toBe(true);
     expect(preview.path.startsWith(brainDirs(vault).retired)).toBe(true);
     expect(existsSync(staged.path)).toBe(true);
@@ -464,10 +491,10 @@ describe("rejectPendingLane", () => {
     const staged = stageForReview(vault, "notes", "Notes/Taken.md", () => "b");
     const retired = join(brainDirs(vault).retired, `${staged.pendingId}.md`);
     writeFileSync(retired, "already retired");
-    expect(() => rejectPendingLane(vault, staged.pendingId, "maybe", { dryRun: true })).toThrow(
-      FileAlreadyExistsError,
-    );
-    expect(() => rejectPendingLane(vault, staged.pendingId, "maybe")).toThrow(
+    expect(() =>
+      rejectPendingLane(vault, staged.pendingId, "maybe", SNAPSHOT_GATE, { dryRun: true }),
+    ).toThrow(FileAlreadyExistsError);
+    expect(() => rejectPendingLane(vault, staged.pendingId, "maybe", SNAPSHOT_GATE)).toThrow(
       FileAlreadyExistsError,
     );
     expect(existsSync(staged.path)).toBe(true);
@@ -475,9 +502,9 @@ describe("rejectPendingLane", () => {
   });
 
   test("rejecting a missing id is a typed error", () => {
-    expect(() => rejectPendingLane(vault, "note-2026-10-10-notes%2Fgone", "x")).toThrow(
-      PendingSignalNotFoundError,
-    );
+    expect(() =>
+      rejectPendingLane(vault, "note-2026-10-10-notes%2Fgone", "x", SNAPSHOT_GATE),
+    ).toThrow(PendingSignalNotFoundError);
   });
 
   test("a sig- id rejects into retired with the signals lane stamp", () => {
@@ -494,7 +521,7 @@ describe("rejectPendingLane", () => {
       },
       processDirsEnv(),
     );
-    const rejected = rejectPendingLane(vault, staged.id, "nope");
+    const rejected = rejectPendingLane(vault, staged.id, "nope", SNAPSHOT_GATE);
     const [meta] = parseFrontmatter(rejected.path);
     expect(meta["o2b_pending_lane"]).toBe("signals");
   });
@@ -952,7 +979,7 @@ describe("the review door's resolution rows", () => {
 
   test("a real apply appends one resolution row naming the decoded publish path", () => {
     const staged = stageNote("Notes/Rowed.md", "door bytes");
-    applyPendingLane(vault, staged.pendingId);
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     const rows = queryDecisionLedger(vault, { action: "resolution" });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -968,7 +995,7 @@ describe("the review door's resolution rows", () => {
 
   test("a real reject appends one row naming the path the bytes will never reach", () => {
     const staged = stageNote("Notes/Refused.md", "retired bytes");
-    rejectPendingLane(vault, staged.pendingId, "not wanted", {
+    rejectPendingLane(vault, staged.pendingId, "not wanted", SNAPSHOT_GATE, {
       now: new Date("2026-07-18T12:00:00Z"),
     });
     const rows = queryDecisionLedger(vault, { action: "resolution" });
@@ -986,14 +1013,14 @@ describe("the review door's resolution rows", () => {
 
   test("a preview of either door moves writes no row", () => {
     const staged = stageNote("Notes/Previewed.md", "preview bytes");
-    applyPendingLane(vault, staged.pendingId, { dryRun: true });
-    rejectPendingLane(vault, staged.pendingId, "not yet", { dryRun: true });
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { dryRun: true });
+    rejectPendingLane(vault, staged.pendingId, "not yet", SNAPSHOT_GATE, { dryRun: true });
     expect(queryDecisionLedger(vault)).toEqual([]);
   });
 
   test("a resolving credential names its agent in the row", () => {
     const staged = stageNote("Notes/Credited.md", "credited bytes");
-    applyPendingLane(vault, staged.pendingId, { actor: "@resolver", via: "token" });
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { actor: "@resolver", via: "token" });
     const rows = queryDecisionLedger(vault, { action: "resolution" });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({

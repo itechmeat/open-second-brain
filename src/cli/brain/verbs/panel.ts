@@ -1,3 +1,4 @@
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain panel <op>` (Agent Write Contract Suite, t_0cc6fdff):
@@ -185,7 +186,7 @@ function personaVerb(
     return 2;
   }
   if (op === "persona-remove") {
-    const removed = removePersona(vault, slug);
+    const removed = removePersona(vault, slug, defaultConfigSnapshotGate());
     if (asJson) okJson({ slug, removed });
     else ok(removed ? `removed persona ${slug}` : `no persona ${slug}`);
     return 0;

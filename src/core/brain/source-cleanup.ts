@@ -49,6 +49,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs
 import { join, sep } from "node:path";
 
 import type { FrontmatterMap } from "../types.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 import { canonicalNotePath, ensureInsideVault, vaultRelative } from "../path-safety.ts";
 import { formatFrontmatter, parseFrontmatter } from "../vault.ts";
 import { AUTHORITY_FIELD, PREFERENCE_REMOVE_KIND } from "../store/constants.ts";
@@ -771,7 +772,11 @@ function findOriginals(
  * ({@link deleteBySource} does; the retire applier consumes it the same way),
  * never silently.
  */
-export function removeFile(vault: string, relPath: string): boolean {
+export function removeFile(
+  vault: string,
+  relPath: string,
+  snapshotGate: DestructiveSnapshotGate,
+): boolean {
   let abs: string;
   try {
     abs = ensureInsideVault(join(vault, relPath), vault);
@@ -779,7 +784,7 @@ export function removeFile(vault: string, relPath: string): boolean {
     return false;
   }
   if (isStoreOnly({ vault }) && insideDir(abs, brainDirs(vault).brain)) {
-    return removeStorePage(vault, relPath, abs);
+    return removeStorePage(vault, relPath, abs, snapshotGate);
   }
   try {
     rmSync(abs);
@@ -796,11 +801,16 @@ export function removeFile(vault: string, relPath: string): boolean {
  * (`preference-remove`), a signal its tombstone (`signal-removed`), any other
  * page removes its lane entry. `false` when there was nothing to remove.
  */
-function removeStorePage(vault: string, relPath: string, abs: string): boolean {
+function removeStorePage(
+  vault: string,
+  relPath: string,
+  abs: string,
+  snapshotGate: DestructiveSnapshotGate,
+): boolean {
   const memory = storeMemoryPageAt(vault, relPath);
   if (memory === null) {
     if (!lanePageExists(vault, abs)) return false;
-    removeLanePage(vault, abs);
+    removeLanePage(vault, abs, snapshotGate);
     return true;
   }
   if (memory.kind === "signal") {
@@ -969,7 +979,7 @@ export function deleteBySource(
    */
   const removeCollecting = (relPath: string): void => {
     try {
-      if (removeFile(vault, relPath)) deleted.push(relPath);
+      if (removeFile(vault, relPath, effects.snapshotGate)) deleted.push(relPath);
     } catch (err) {
       const code = (err as NodeJS.ErrnoException | null)?.code;
       failed.push({

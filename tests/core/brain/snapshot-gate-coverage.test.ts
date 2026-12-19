@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * B1: the four operations with the largest unprotected blast radius.
@@ -438,6 +439,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
         summary: "Benchmark import summary.",
         extraction: { entities: [{ category: "concept", name: "BenchWidget" }] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "tester",

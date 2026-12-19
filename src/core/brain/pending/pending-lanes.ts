@@ -52,7 +52,7 @@ import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL, brainDirs } from "../paths.ts";
 import { parseSignal, parseStoreSignal } from "../signal.ts";
 import { routeSignalState, signalsStoreOnly, storeSignal } from "../signal-state.ts";
 import { readStoreEntities } from "../../store/read/store-entities.ts";
-import type { BrainSignal } from "../types.ts";
+import type { BrainSignal, DestructiveSnapshotGate } from "../types.ts";
 import { REVIEW_LANE, type ReviewLane } from "../write-gate.ts";
 
 // ----- Disposition re-exports ----------------------------------------------
@@ -717,6 +717,7 @@ function recordResolutionRow(
 export function applyPendingLane(
   vault: string,
   id: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: PendingLaneApplyOptions = {},
 ): PendingLaneApplyResult {
   const dryRun = opts.dryRun === true;
@@ -743,8 +744,12 @@ export function applyPendingLane(
   // honest, it does not replace the atomic one. A target under `Brain/`
   // is a lane record once switched; a note in the user's vault is a file,
   // behind the vault adapter's guard.
-  writeLaneText(vault, dest, contents, { exclusive: true });
-  removeLanePage(vault, src);
+  // The publish runs ahead of the staged copy's removal and behind its
+  // recovery point, so a point that cannot be written refuses the apply
+  // before `dest` exists.
+  removeLanePage(vault, src, snapshotGate, () =>
+    writeLaneText(vault, dest, contents, { exclusive: true }),
+  );
   // The door's audit trail: one resolution row per real apply, naming
   // the decoded publish path it published into.
   recordResolutionRow(vault, id, target, "resolved", opts, `pending ${JSON.stringify(id)} applied`);
@@ -838,6 +843,7 @@ export function rejectPendingLane(
   vault: string,
   id: string,
   reason: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: PendingLaneRejectOptions = {},
 ): PendingLaneRejectResult {
   const dryRun = opts.dryRun === true;
@@ -919,7 +925,7 @@ export function rejectPendingLane(
     // copy are one store operation in one partition: a crash between two
     // writes would leave the item both staged and retired, and the retry
     // refused on the occupied destination.
-    moveLanePage(vault, src, dest, { frontmatter: nextMeta, body });
+    moveLanePage(vault, src, dest, snapshotGate, { frontmatter: nextMeta, body });
   }
   // The door's audit trail, matching the apply's: one row per real
   // reject, naming the publish path the bytes will never reach and the

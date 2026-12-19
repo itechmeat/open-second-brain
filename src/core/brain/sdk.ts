@@ -16,6 +16,7 @@
  */
 
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 import type { CreateNoteInput, CreateNoteResult } from "./notes/create-note.ts";
 import { createNote } from "./notes/create-note.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./export.ts";
@@ -113,8 +114,16 @@ export interface BrainSdk {
 /**
  * Build an in-process Brain facade bound to one vault. Each method
  * delegates to the corresponding core function.
+ *
+ * The facade outlives any one call, so it takes a factory of snapshot
+ * gates, not a gate: each gated method builds its own, so one decision
+ * never runs behind the recovery point an earlier call took.
  */
-export function createBrain(vault: string, configPath: string): BrainSdk {
+export function createBrain(
+  vault: string,
+  configPath: string,
+  snapshotGateForCall: () => DestructiveSnapshotGate,
+): BrainSdk {
   return {
     vault,
 
@@ -133,10 +142,10 @@ export function createBrain(vault: string, configPath: string): BrainSdk {
     readOkfBundle: (dir) => readOkfBundle(dir),
     importOkf: (bundle, opts) => importOkfBundle(vault, bundle, opts ?? {}),
 
-    ingestSource: (input, opts) => ingestSource(vault, input, opts),
+    ingestSource: (input, opts) => ingestSource(vault, input, snapshotGateForCall(), opts),
     listSources: () => listIngestedSources(vault),
     getSource: (id) => getIngestedSource(vault, id),
-    deleteSource: (id) => deleteIngestedSource(vault, id),
+    deleteSource: (id) => deleteIngestedSource(vault, id, snapshotGateForCall()),
 
     createNote: (input) => createNote(vault, input),
   };

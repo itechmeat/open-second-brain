@@ -66,8 +66,8 @@ import { appendContinuitySourceInvalidation } from "./continuity/store.ts";
 import { removeFile } from "./source-cleanup.ts";
 import { basenameCollides, retargetWikilinks } from "./page-dedup.ts";
 import type { WikilinkRetargetReport } from "./page-dedup.ts";
-import { BRAIN_SNAPSHOT_REASON } from "./types.ts";
-import { withDestructiveSnapshot } from "./snapshot-gate.ts";
+import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "./types.ts";
+import { oneRecoveryPointGate } from "./snapshot-gate.ts";
 import { REVIEW_LANE } from "./write-gate.ts";
 import {
   classifyRecoverability,
@@ -273,10 +273,20 @@ export function retireDocumentCopies(
   const retired: RetiredDocumentCopy[] = [];
   const failed: SourceCleanupFailure[] = [];
 
+  // Only snapshot when there is something to remove; a caller that
+  // passes no work gets no archive churn. Every removal of the pass runs
+  // behind the one point the pass takes.
+  const blastRadius: DestructiveBlastRadius = { brainTopLevel: true, outsideBrainRoot: false };
+  const snapshotGate = oneRecoveryPointGate(() => ({
+    ...(opts.now !== undefined ? { now: opts.now } : {}),
+    configPath: opts.configPath,
+    blastRadius,
+  }));
+
   const runRetirement = (): void => {
     for (const copy of copies) {
       try {
-        retired.push(retireOneCopy(vault, copy, opts));
+        retired.push(retireOneCopy(vault, copy, opts, snapshotGate));
       } catch (error) {
         failed.push({
           path: copy.path,
@@ -286,19 +296,7 @@ export function retireDocumentCopies(
     }
   };
 
-  // Only snapshot when there is something to remove; a caller that
-  // passes no work gets no archive churn.
-  const blastRadius: DestructiveBlastRadius = { brainTopLevel: true, outsideBrainRoot: false };
-  const gated = withDestructiveSnapshot(
-    vault,
-    BRAIN_SNAPSHOT_REASON.deleteBySource,
-    runRetirement,
-    {
-      ...(opts.now !== undefined ? { now: opts.now } : {}),
-      configPath: opts.configPath,
-      blastRadius,
-    },
-  );
+  const gated = snapshotGate(vault, BRAIN_SNAPSHOT_REASON.deleteBySource, runRetirement);
 
   // The disk accounting (review M6, retire half): the archive sits in a
   // counted surface, so the result states what the snapshot cost beside
@@ -326,6 +324,7 @@ function retireOneCopy(
   vault: string,
   copy: RetireDocumentCopyInput,
   opts: RetireDocumentsOptions,
+  snapshotGate: DestructiveSnapshotGate,
 ): RetiredDocumentCopy {
   const abs = join(vault, copy.path);
   // Containment before existence: removeFile answers a vault-escaping path
@@ -391,7 +390,7 @@ function retireOneCopy(
   // 2. Remove the stale page. `false` here means the page vanished
   // between the existence check and the unlink - that is a failure to
   // report, not a success to claim.
-  if (!removeFile(vault, copy.path)) {
+  if (!removeFile(vault, copy.path, snapshotGate)) {
     throw new Error(`retired copy vanished before removal: ${copy.path}`);
   }
 

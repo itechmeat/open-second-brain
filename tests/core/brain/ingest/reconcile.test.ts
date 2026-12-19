@@ -8,6 +8,7 @@
  * is idempotent. A fully completed plan reports an empty gap explicitly.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -59,6 +60,7 @@ function ingest(rel: string, planId: string): void {
       summary: `Summary of ${rel}.`,
       extraction: { entities: [{ category: "concept", name: rel }], relations: [] },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",

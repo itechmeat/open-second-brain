@@ -10,6 +10,7 @@
  * anew); the persona refusal names that way.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -106,7 +107,7 @@ function removedPrivateEntry(e: LaneEnv): void {
   const path = join(e.vault, REMOVED);
   writeLanePage(e.vault, path, { kind: "note" }, `# held\n\n${REGION}\n`);
   expect(laneEntryInPrivate(e.vault, path)).toBe(true);
-  removeLanePage(e.vault, path);
+  removeLanePage(e.vault, path, SNAPSHOT_GATE);
   expect(lanePageExists(e.vault, path)).toBe(false);
   expectPrivateRemoval(REMOVED);
   writeLanePage(e.vault, join(e.vault, SOURCE), { kind: "note" }, "# source\n\nOpen text.\n");
@@ -186,7 +187,7 @@ describe("a key whose winning record is a removal held in private", () => {
     const before = rawRecords(e);
     const outcome = thrown(() =>
       withPrivateWithheld(true, () =>
-        moveLanePage(e.vault, join(e.vault, SOURCE), join(e.vault, REMOVED)),
+        moveLanePage(e.vault, join(e.vault, SOURCE), join(e.vault, REMOVED), SNAPSHOT_GATE),
       ),
     );
     expect({ outcome, unchanged: rawRecords(e) === before }).toEqual({
@@ -199,7 +200,7 @@ describe("a key whose winning record is a removal held in private", () => {
     const e = env();
     removedPrivateEntry(e);
     const outcome = thrown(() =>
-      moveLanePage(e.vault, join(e.vault, SOURCE), join(e.vault, REMOVED)),
+      moveLanePage(e.vault, join(e.vault, SOURCE), join(e.vault, REMOVED), SNAPSHOT_GATE),
     );
     expect(outcome).toBe("none");
     expect(lanePageExists(e.vault, join(e.vault, REMOVED))).toBe(true);
@@ -225,7 +226,7 @@ describe("a key whose winning record is a removal held in private", () => {
     // The persona refusal names the operator's way: remove it, then set it
     // again as a shared persona.
     expect(() => setPersona(e.vault, persona)).toThrow(/lives in private.*persona-remove/);
-    expect(removePersona(e.vault, persona.slug)).toBe(true);
+    expect(removePersona(e.vault, persona.slug, SNAPSHOT_GATE)).toBe(true);
     expectPrivateRemoval(rel);
     setPersona(e.vault, persona);
     expect({

@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -179,14 +180,14 @@ describe("verdict recurrence feeds the gap loop (signals-that-survive, unit 6)",
   test("a bucket below the threshold mints nothing", () => {
     stampUnmet(QUERY, 2, WEAK_RECALL);
     expect(detectRecurringGaps(vault, { threshold: 3 })).toHaveLength(0);
-    const result = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     expect(result.created).toHaveLength(0);
     expect(existsSync(join(vault, "Brain", "gap-tasks"))).toBe(false);
   });
 
   test("a recurring bucket promotes to exactly one gap task carrying its source", () => {
     stampUnmet(QUERY, 3, WEAK_RECALL);
-    const result = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     const key = gapTaskKey(QUERY_BUCKET, GAP_SOURCE_ADEQUACY);
     expect(result.created).toEqual([key]);
     const [fm] = parseFrontmatterText(
@@ -201,8 +202,8 @@ describe("verdict recurrence feeds the gap loop (signals-that-survive, unit 6)",
 
   test("an existing open gap task for the same key is not duplicated", () => {
     stampUnmet(QUERY, 3, WEAK_RECALL);
-    const first = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
-    const second = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    const first = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
+    const second = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     expect(first.created).toHaveLength(1);
     expect(second.created).toHaveLength(0);
     expect(second.skipped).toEqual([gapTaskKey(QUERY_BUCKET, GAP_SOURCE_ADEQUACY)]);
@@ -215,18 +216,18 @@ describe("verdict recurrence feeds the gap loop (signals-that-survive, unit 6)",
       stampUnmet(`coverage gap topic${i}`, 3 + (buckets - i), WEAK_RECALL);
     }
     expect(detectRecurringGaps(vault, { threshold: 3 })).toHaveLength(buckets);
-    const first = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    const first = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     expect(first.created).toHaveLength(GAP_LOOP_MAX_PROMOTIONS_PER_RUN);
     // The cap bounds NEW notes per run, so the remainder is minted next run
     // rather than being dropped.
-    const second = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    const second = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     expect(second.created).toHaveLength(buckets - GAP_LOOP_MAX_PROMOTIONS_PER_RUN);
     expect(listGapTasks(vault, { status: GAP_TASK_STATUS_OPEN })).toHaveLength(buckets);
   });
 
   test("an adequacy gap task auto-closes once its topic recalls with sufficient confidence", async () => {
     stampUnmet(QUERY, 3, WEAK_RECALL);
-    promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     // Coverage above the floor, score far below it.
     const result = await autoCloseRecalledGaps(vault, retrieverWithCoverage(0.92, 0.05), {
       confidenceFloor: 0.5,
@@ -258,7 +259,7 @@ describe("the two occurrence sources stay distinguishable (signals-that-survive,
   test("a textually identical topic from each source mints two separate tasks", () => {
     seedStructuralGap(QUERY_BUCKET, 3);
     stampUnmet(QUERY, 4, WEAK_RECALL);
-    const result = promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     expect(result.created).toHaveLength(2);
     // The keys are namespaced by source, so the two rows can never collapse
     // into one note.
@@ -276,7 +277,7 @@ describe("the two occurrence sources stay distinguishable (signals-that-survive,
   test("the agenda labels each row by its source", () => {
     seedStructuralGap("alpha topic", 3);
     stampUnmet(QUERY, 4, WEAK_RECALL);
-    promoteGapsToTasks(vault, { threshold: 3, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 3, now: NOW });
     const agenda = renderGapAgenda(vault, NOW);
     // The structural row keeps its existing wording verbatim.
     expect(agenda).toContain("alpha topic (recall gap x3)");

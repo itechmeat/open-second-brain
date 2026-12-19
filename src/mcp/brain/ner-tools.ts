@@ -14,6 +14,7 @@
  * O2B never matches a natural-language entity-type word list.
  */
 
+import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../core/platform-dirs.ts";
 import { intakeExtraction, IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";
@@ -42,15 +43,20 @@ async function toolBrainIntakeEntities(
   // A malformed extraction is a client-resolvable input problem, not a
   // server fault - surface it as INVALID_PARAMS, never a fabricated result.
   return wrapToolErrors(TOOL, [IntakeValidationError], async () => {
-    const result = intakeExtraction(vaultForNoteAction(ctx, TOOL), parsed.intake, {
-      platformDirsEnv: processDirsEnv(),
-      agent,
-      now: new Date(),
-      provenance: parsed.provenance,
-      // A page the caller may not read at its reach answers as an absent one.
-      readable: readableAtContextReach(ctx),
-      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    });
+    const result = intakeExtraction(
+      vaultForNoteAction(ctx, TOOL),
+      parsed.intake,
+      defaultConfigSnapshotGate(),
+      {
+        platformDirsEnv: processDirsEnv(),
+        agent,
+        now: new Date(),
+        provenance: parsed.provenance,
+        // A page the caller may not read at its reach answers as an absent one.
+        readable: readableAtContextReach(ctx),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+    );
     return {
       entities_created: [...result.entitiesCreated],
       entities_updated: [...result.entitiesUpdated],

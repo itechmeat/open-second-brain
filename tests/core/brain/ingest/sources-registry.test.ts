@@ -6,6 +6,7 @@
  * treated as not-found, never deleted.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -52,6 +53,7 @@ function seedSource(sourcePath: string): string {
       summary: `summary of ${sourcePath}`,
       extraction: { entities: [{ category: "concept", name: "Topic" }], relations: [] },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
@@ -91,17 +93,17 @@ describe("ingested-source registry", () => {
 
   test("deleteIngestedSource removes the page and reports whether it existed", () => {
     const id = seedSource("Articles/a.md");
-    expect(deleteIngestedSource(vault, id)).toBe(true);
+    expect(deleteIngestedSource(vault, id, SNAPSHOT_GATE)).toBe(true);
     expect(getIngestedSource(vault, id)).toBeNull();
-    expect(deleteIngestedSource(vault, id)).toBe(false);
+    expect(deleteIngestedSource(vault, id, SNAPSHOT_GATE)).toBe(false);
   });
 
   test("an id outside Brain/sources is treated as not-found, never deleted", () => {
     writeFileSync(join(vault, "Outside.md"), "important user note");
-    expect(deleteIngestedSource(vault, "Outside.md")).toBe(false);
+    expect(deleteIngestedSource(vault, "Outside.md", SNAPSHOT_GATE)).toBe(false);
     expect(getIngestedSource(vault, "Outside.md")).toBeNull();
     // The unrelated file must remain on disk - the guard never deletes it.
     expect(existsSync(join(vault, "Outside.md"))).toBe(true);
-    expect(deleteIngestedSource(vault, "../escape.md")).toBe(false);
+    expect(deleteIngestedSource(vault, "../escape.md", SNAPSHOT_GATE)).toBe(false);
   });
 });

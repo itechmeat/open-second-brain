@@ -88,6 +88,7 @@ import {
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { assertCreateMatchAtReach } from "../store/lane-reach-guard.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 
 /** A pledge-intake payload or anchor failed validation; nothing was written. */
 export class PledgeIntakeError extends Error {
@@ -261,6 +262,7 @@ interface PreparedIntakeItem {
 export function intakePledges(
   vault: string,
   input: PledgeIntakeInput,
+  snapshotGate: DestructiveSnapshotGate,
   opts: PledgeIntakeOptions,
 ): PledgeIntakeResult {
   // Lane write guard, the one every pledge writer passes: the vault
@@ -585,7 +587,7 @@ export function intakePledges(
     const stuck: string[] = [];
     for (const page of createdPages) {
       try {
-        removeLanePage(vault, page.path);
+        removeLanePage(vault, page.path, snapshotGate);
         removed.push(page.slug);
       } catch {
         stuck.push(page.slug);

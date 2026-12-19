@@ -1,5 +1,5 @@
 /**
- * R1b: every destructive site under `src/core/brain/`, measured rather
+ * R1b: every destructive site under `src/core/`, measured rather
  * than described.
  *
  * The defect. `snapshot-gate.ts` states in its own header that "no
@@ -17,7 +17,7 @@
  *
  * "Is this destructive?" is a judgement this census must never have to
  * make. "Does this file call `unlinkSync`?" is not a judgement. A module
- * under `src/core/brain/` is in population when it calls a REMOVAL or
+ * under `src/core/` is in population when it calls a REMOVAL or
  * DISPLACEMENT call bound from `node:fs` / `node:fs/promises`. This is
  * `write-site-census.test.ts`'s rule with a different call set, and the
  * binding detector is deliberately the same shape - renamed bindings,
@@ -27,7 +27,7 @@
  *
  * ### Six shapes that used to be invisible
  *
- * A reviewer dropped six modules into `src/core/brain/` and this census
+ * Six modules were dropped into `src/core/` and this census
  * returned a clean sweep over all of them; each one also typechecks, so
  * none was a strawman. They are fixtures in "the census can fail" now,
  * and the detector answers each of them:
@@ -115,16 +115,15 @@
  * is specific, is not a copy of another entry's claim, and names exactly
  * the calls the site makes today.
  *
- * It also does not reach outside `src/core/brain/`. The search store,
- * the CLI verbs and the MCP surface remove files too; they are a
- * separate population with a separate recovery story, and pulling them
- * in here would produce one list nobody reads instead of two that are
- * legible.
+ * It reaches every folder under `src/core/` and stops there. The CLI
+ * verbs and the MCP surface remove files too; they are a separate
+ * population with a separate recovery story, and pulling them in here
+ * would produce one list nobody reads instead of two that are legible.
  */
 
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 
 import {
   DESTRUCTIVE_SITE_MIN_REASON_LENGTH,
@@ -141,7 +140,14 @@ import {
 import { type LexedSource, lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
-const BRAIN_ROOT = join(REPO_ROOT, "src", "core", "brain");
+const CORE_ROOT = join(REPO_ROOT, "src", "core");
+const SNAPSHOT_GATE = "src/core/brain/snapshot-gate.ts";
+
+/** The relative specifier from the synthetic file `from` to the synthetic file `to`. */
+function specifierBetween(from: string, to: string): string {
+  const relativePath = posix.relative(posix.dirname(from), to);
+  return relativePath.startsWith(".") ? relativePath : `./${relativePath}`;
+}
 
 /**
  * The gate a site routes through instead of declaring its own story: the
@@ -192,8 +198,8 @@ interface CensusRow {
   readonly ungatedCalls: ReadonlyArray<string>;
 }
 
-/** Every TypeScript module under `src/core/brain/`, at any depth. */
-function readBrainTree(): CensusFile[] {
+/** Every TypeScript module under `src/core/`, at any depth. */
+function readCoreTree(): CensusFile[] {
   const files: CensusFile[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -207,7 +213,7 @@ function readBrainTree(): CensusFile[] {
       }
     }
   };
-  walk(BRAIN_ROOT);
+  walk(CORE_ROOT);
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return files;
 }
@@ -426,8 +432,8 @@ function census(files: ReadonlyArray<CensusSource>): CensusRow[] {
   return rows;
 }
 
-const BRAIN_TREE = readBrainTree().map(lexed);
-const ROWS = census(BRAIN_TREE);
+const CORE_TREE = readCoreTree().map(lexed);
+const ROWS = census(CORE_TREE);
 /** The rows that owe a declaration: at least one removal is not gated. */
 const UNGATED_ROWS = ROWS.filter((row) => row.ungatedCalls.length > 0);
 
@@ -535,10 +541,10 @@ describe("destructive-site census", () => {
     // and a tree walk that lost its subdirectories would shrink the
     // population without failing anything above. Floors set just under
     // the measurement, not an order of magnitude under it.
-    expect(BRAIN_TREE.length).toBeGreaterThan(250);
-    expect(ROWS.length).toBeGreaterThan(28);
-    expect(ROWS.filter((row) => row.gatedCalls.length > 0).length).toBeGreaterThan(1);
-    expect(Object.keys(DESTRUCTIVE_SITES).length).toBeGreaterThan(25);
+    expect(CORE_TREE.length).toBeGreaterThan(1700);
+    expect(ROWS.length).toBeGreaterThan(100);
+    expect(ROWS.filter((row) => row.gatedCalls.length > 0).length).toBeGreaterThan(3);
+    expect(Object.keys(DESTRUCTIVE_SITES).length).toBeGreaterThan(95);
   });
 });
 
@@ -554,12 +560,20 @@ describe("the census can fail", () => {
   /**
    * Run the real census over the real tree plus one synthetic module.
    * The real tree's rows are the ones the suite already computed, so a
-   * fixture measures the intruder rather than re-lexing 300 files.
+   * fixture measures the intruder rather than re-lexing 300 files. The
+   * baseline unaccounted rows of the real tree are removed so a fixture
+   * measures only the intruder; the census test above holds the real tree.
    */
   function unaccountedWith(intruder: CensusFile): string[] {
+    const baseline = new Set(
+      ROWS.filter((row) => row.ungatedCalls.length > 0 && !(row.path in DESTRUCTIVE_SITES)).map(
+        (row) => row.path,
+      ),
+    );
     return [...ROWS, ...census([lexed(intruder)])]
       .filter((row) => row.ungatedCalls.length > 0 && !(row.path in DESTRUCTIVE_SITES))
-      .map((row) => row.path);
+      .map((row) => row.path)
+      .filter((path) => !baseline.has(path));
   }
 
   /**
@@ -625,8 +639,8 @@ describe("the census can fail", () => {
     // `probe.mts` ran, removed files, and was invisible because the walk
     // filtered on `.ts`. Asserted on the WALK rather than on `classify`,
     // because the walk is where the bypass lived.
-    const names = new Set(BRAIN_TREE.map((file) => file.path));
-    expect(names.size).toBe(BRAIN_TREE.length);
+    const names = new Set(CORE_TREE.map((file) => file.path));
+    expect(names.size).toBe(CORE_TREE.length);
     for (const ext of MODULE_EXTENSIONS) {
       const path = `src/core/brain/zzsub/probe${ext}`;
       const text = 'import { rmSync } from "node:fs";\nrmSync("x");\n';
@@ -689,7 +703,7 @@ describe("the census can fail", () => {
     const path = "src/core/brain/synthetic-gated.ts";
     const text =
       'import { rmSync } from "node:fs";\n' +
-      'import { withDestructiveSnapshot } from "./snapshot-gate.ts";\n' +
+      `import { withDestructiveSnapshot } from "${specifierBetween(path, SNAPSHOT_GATE)}";\n` +
       'withDestructiveSnapshot(v, r, () => rmSync("x"));\n';
     expect(unaccountedWith({ path, text })).toEqual([]);
   });
@@ -700,7 +714,7 @@ describe("the census can fail", () => {
     const path = "src/core/brain/synthetic-half-gated.ts";
     const text =
       'import { rmSync, unlinkSync } from "node:fs";\n' +
-      'import { withDestructiveSnapshot } from "./snapshot-gate.ts";\n' +
+      `import { withDestructiveSnapshot } from "${specifierBetween(path, SNAPSHOT_GATE)}";\n` +
       'withDestructiveSnapshot(v, r, () => rmSync("x"));\n' +
       "export function elsewhere(p: string): void {\n  unlinkSync(p);\n}\n";
     const row = classify({ path, text });
@@ -725,7 +739,7 @@ describe("the census can fail", () => {
     const path = "src/core/brain/synthetic-by-reference.ts";
     const text =
       'import { rmSync } from "node:fs";\n' +
-      'import { withDestructiveSnapshot } from "./snapshot-gate.ts";\n' +
+      `import { withDestructiveSnapshot } from "${specifierBetween(path, SNAPSHOT_GATE)}";\n` +
       'const op = (): void => rmSync("x");\n' +
       "withDestructiveSnapshot(v, r, op);\n";
     expect(classify({ path, text })?.ungatedCalls).toEqual(["rmSync"]);
@@ -733,12 +747,14 @@ describe("the census can fail", () => {
 
   test("the overwrite class is large, which is why the rule stops at removals", () => {
     // The measurement behind the narrowing in this file's header. These
-    // modules replace bytes they themselves authored; adding them would
-    // roughly quadruple the registry and force a reason per entry that
-    // no one could write honestly.
-    const overwriteOnly = BRAIN_TREE.filter(overwritesThroughASharedWriter);
-    expect(overwriteOnly.length).toBeGreaterThan(50);
-    expect(overwriteOnly.length).toBeGreaterThan(ROWS.length);
+    // modules replace bytes they themselves authored; over src/core they
+    // number at least four fifths of the removal rows, so adding them would
+    // nearly double the registry and force a reason per entry that no one
+    // could write honestly. The relation fails when the registry outgrows
+    // the class, which is when this narrowing needs a new argument.
+    const overwriteOnly = CORE_TREE.filter(overwritesThroughASharedWriter);
+    expect(overwriteOnly.length).toBeGreaterThan(90);
+    expect(overwriteOnly.length * 5).toBeGreaterThan(ROWS.length * 4);
   });
 
   test("the overwrite class is unheld by either census", () => {
@@ -749,7 +765,7 @@ describe("the census can fail", () => {
     // so it is out of population here. Both censuses are silent about
     // it, and this asserts that the set is non-empty rather than naming
     // a file whose fate belongs to another unit.
-    const unheld = BRAIN_TREE.filter(overwritesThroughASharedWriter)
+    const unheld = CORE_TREE.filter(overwritesThroughASharedWriter)
       .filter((file) => !WRITE_SITE_CENSUS.includes(file.path))
       .map((file) => file.path);
     expect(unheld.length).toBeGreaterThan(0);

@@ -11,6 +11,7 @@
  * or `..` segments.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -113,6 +114,7 @@ describe("the predicate is asked about the resolved identity", () => {
         const res = intakeExtraction(
           vault,
           { entities: [{ category: "concept", name: "Codes" }] },
+          SNAPSHOT_GATE,
           {
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",

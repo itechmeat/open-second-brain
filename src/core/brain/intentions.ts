@@ -29,6 +29,7 @@ import {
 } from "../store/lane-pages.ts";
 import { takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded } from "./repeat-call.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 
 export interface IntentionChain {
   readonly scope: string;
@@ -206,6 +207,7 @@ export function listIntentions(vault: string): IntentionChain[] {
 export function moveIntentionToHistory(
   vault: string,
   input: MoveIntentionInput,
+  snapshotGate: DestructiveSnapshotGate,
 ): MoveIntentionResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
@@ -225,7 +227,7 @@ export function moveIntentionToHistory(
   }
   if (lanePagesInStore(vault)) {
     // A store-only machine: one move record pair, no file in the vault.
-    moveLanePage(vault, activePath, archivePath);
+    moveLanePage(vault, activePath, archivePath, snapshotGate);
   } else {
     mkdirSync(historyDir, { recursive: true });
     try {

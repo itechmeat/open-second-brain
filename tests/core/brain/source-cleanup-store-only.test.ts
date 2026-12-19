@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `delete_by_source` removals on a store-only machine: a retired
@@ -65,7 +66,7 @@ describe("source cleanup removals once switched", () => {
     moveToRetired(env.vault, written.path, "stale-no-evidence", { now: NOW, retired_by: "@t" });
     const rel = "Brain/retired/ret-gone.md";
     expect(storeMemoryPageAt(env.vault, rel)).not.toBeNull();
-    expect(removeFile(env.vault, rel)).toBe(true);
+    expect(removeFile(env.vault, rel, SNAPSHOT_GATE)).toBe(true);
     expect(storeMemoryPageAt(env.vault, rel)).toBeNull();
     expect(loadPreference(env.vault, "gone")).toBeNull();
   });

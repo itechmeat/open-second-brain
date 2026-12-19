@@ -6,6 +6,7 @@
  * `Brain/`.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -647,7 +648,7 @@ describe("ingestSource integration", () => {
       extraction,
     };
 
-    const first = ingestSource(vault, input, {
+    const first = ingestSource(vault, input, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -662,7 +663,7 @@ describe("ingestSource integration", () => {
     // Second ingest reaches steady state: the entity created by the first pass
     // now already exists, so it moves into the connections list — a legitimate
     // body change. Capture the steady-state bytes AFTER this pass.
-    ingestSource(vault, input, {
+    ingestSource(vault, input, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -672,7 +673,7 @@ describe("ingestSource integration", () => {
 
     // A further re-ingest of the byte-identical source is a true no-op: the
     // summary page is not rewritten (bytes only change when they would differ).
-    ingestSource(vault, input, {
+    ingestSource(vault, input, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -686,6 +687,7 @@ describe("ingestSource integration", () => {
     ingestSource(
       vault,
       { sourcePath: "https://example.com/post", summary: "s", extraction },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",

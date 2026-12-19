@@ -15,6 +15,7 @@
  * re-anchor must preserve.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { createHash } from "node:crypto";
@@ -95,15 +96,11 @@ function intake(
   pledges: ReadonlyArray<PledgeIntakeItem>,
   opts: { readable?: (rel: string) => boolean } = {},
 ) {
-  return intakePledges(
-    vault,
-    { source: SOURCE_REL, pledges },
-    {
-      agent: AGENT,
-      now: NOW,
-      ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
-    },
-  );
+  return intakePledges(vault, { source: SOURCE_REL, pledges }, SNAPSHOT_GATE, {
+    agent: AGENT,
+    now: NOW,
+    ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+  });
 }
 
 function registerAda(): string {
@@ -229,7 +226,10 @@ test("a source path that names a directory refuses by name, not with a raw fs er
   // The directory exists, so the existence probe alone would let the read
   // through and EISDIR would escape the typed intake error boundary.
   const refuse = () =>
-    intakePledges(vault, { source: "notes", pledges: [item()] }, { agent: AGENT, now: NOW });
+    intakePledges(vault, { source: "notes", pledges: [item()] }, SNAPSHOT_GATE, {
+      agent: AGENT,
+      now: NOW,
+    });
   expect(refuse).toThrow(PledgeIntakeError);
   expect(refuse).toThrow(/source page not found/);
   expect(listPledges(vault, { now: NOW })).toEqual([]);
@@ -380,11 +380,10 @@ test("a same-title post under a different source files under an identity suffix"
   // The documented identity hashes (title, due, source), and the title slug
   // is held by a different identity: the new pledge files under the
   // identity suffix instead of colliding with or overwriting the stored one.
-  const again = intakePledges(
-    vault,
-    { source: otherSourceRel, pledges: [item()] },
-    { agent: AGENT, now: NOW },
-  );
+  const again = intakePledges(vault, { source: otherSourceRel, pledges: [item()] }, SNAPSHOT_GATE, {
+    agent: AGENT,
+    now: NOW,
+  });
   expect(again.created).toHaveLength(1);
   expect(again.created[0]).toMatch(/^send-ada-the-migration-recap-[0-9a-f]{6}$/u);
   expect(again.duplicates).toEqual([]);
@@ -433,7 +432,7 @@ test("a re-post of a suffix-filed pledge stays idempotent once the title slug fr
   const first = intake([item({ title: "Ship the parser, to Ada" })]);
   expect(first.created).toHaveLength(1);
   expect(first.created[0]).toMatch(/^ship-the-parser-to-ada-[0-9a-f]{6}$/u);
-  removePledge(vault, { slug: "ship-the-parser-to-ada" });
+  removePledge(vault, { slug: "ship-the-parser-to-ada" }, SNAPSHOT_GATE);
   const again = intake([item({ title: "Ship the parser, to Ada" })]);
   expect(again.created).toEqual([]);
   expect(again.duplicates).toEqual(first.created);

@@ -4,6 +4,7 @@
  * cadence-driven next-due date.
  */
 
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import {
   addObligation,
   completeObligation,
@@ -150,7 +151,7 @@ export async function cmdBrainObligation(argv: string[]): Promise<number> {
 
     // remove
     if (slug === null) return fail("brain obligation remove requires --slug (or --title)");
-    const removed = removeObligation(vault, slug);
+    const removed = removeObligation(vault, slug, defaultConfigSnapshotGate());
     if (json) okJson({ ok: true, slug: removed.slug, archive_path: removed.archivePath });
     else ok(`obligation ${removed.slug} archived: ${removed.archivePath}`);
     return 0;

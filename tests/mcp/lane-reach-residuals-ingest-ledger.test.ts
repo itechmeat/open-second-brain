@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * A refusal below local reach comes before the call's first durable step,
@@ -272,7 +273,7 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
     let answer = "none";
     try {
       withPrivateWithheld(true, () =>
-        ingestSource(e.vault, extraction, {
+        ingestSource(e.vault, extraction, SNAPSHOT_GATE, {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: AGENT,
           now: new Date(),
@@ -291,7 +292,7 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
     const e = env("incomplete-local");
     seedPrivateDecision(e);
     dropPrivateEvents(e);
-    const res = ingestSource(e.vault, extraction, {
+    const res = ingestSource(e.vault, extraction, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: AGENT,
       now: new Date(),

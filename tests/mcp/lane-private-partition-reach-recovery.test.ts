@@ -13,6 +13,7 @@
  * call is the local caller.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { procedurePath } from "../../src/core/brain/paths.ts";
@@ -131,7 +132,9 @@ describe("private-partition lane entries are withheld below local reach: skill-a
       const { vault } = e;
       interruptedPrivateAccept(e, phase);
 
-      const remote = withPrivateWithheld(true, () => recoverSkillProposalAccepts(vault));
+      const remote = withPrivateWithheld(true, () =>
+        recoverSkillProposalAccepts(vault, SNAPSHOT_GATE),
+      );
       expect(JSON.stringify(remote)).not.toContain(HIDDEN);
       expect(remote).toEqual([]);
       // The journal and every page are untouched.
@@ -139,7 +142,9 @@ describe("private-partition lane entries are withheld below local reach: skill-a
       expect(hiddenPages(vault)).toEqual(ALL_THERE);
 
       // The local recovery finds its journal and rolls back, as before.
-      expect(recoverSkillProposalAccepts(vault)).toEqual([{ slug: HIDDEN, action: "rolled_back" }]);
+      expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toEqual([
+        { slug: HIDDEN, action: "rolled_back" },
+      ]);
       expect(journals(vault)).toEqual([]);
       expect(hiddenPages(vault)).toEqual(ROLLED_BACK);
     });
@@ -153,7 +158,7 @@ describe("private-partition lane entries are withheld below local reach: skill-a
     expect(laneEntryInPrivate(vault, skillProposalPendingPath(vault, SHARED))).toBe(false);
 
     const accepted = withPrivateWithheld(true, () =>
-      acceptSkillProposal(vault, SHARED, { now: NOW }),
+      acceptSkillProposal(vault, SHARED, SNAPSHOT_GATE, { now: NOW }),
     );
     expect(accepted.status).toBe("accepted");
     expect(JSON.stringify(accepted)).not.toContain(HIDDEN);
@@ -162,7 +167,9 @@ describe("private-partition lane entries are withheld below local reach: skill-a
     expect(journals(vault)).toEqual([HIDDEN]);
     expect(hiddenPages(vault)).toEqual(ALL_THERE);
 
-    expect(recoverSkillProposalAccepts(vault)).toEqual([{ slug: HIDDEN, action: "rolled_back" }]);
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toEqual([
+      { slug: HIDDEN, action: "rolled_back" },
+    ]);
     expect(hiddenPages(vault)).toEqual(ROLLED_BACK);
   });
 
@@ -178,7 +185,9 @@ describe("private-partition lane entries are withheld below local reach: skill-a
       acceptedExisted: false,
       materializedExisted: false,
     });
-    const remote = withPrivateWithheld(true, () => recoverSkillProposalAccepts(vault));
+    const remote = withPrivateWithheld(true, () =>
+      recoverSkillProposalAccepts(vault, SNAPSHOT_GATE),
+    );
     expect(remote).toEqual([{ slug: SHARED, action: "rolled_back" }]);
     expect(journals(vault)).toEqual([]);
     expect(lanePageExists(vault, skillProposalPendingPath(vault, SHARED))).toBe(true);
@@ -189,7 +198,9 @@ describe("private-partition lane entries are withheld below local reach: skill-a
     const { vault } = e;
     interruptedPrivateAccept(e, "commit");
     dropPrivateEvents(e);
-    const remote = withPrivateWithheld(true, () => recoverSkillProposalAccepts(vault));
+    const remote = withPrivateWithheld(true, () =>
+      recoverSkillProposalAccepts(vault, SNAPSHOT_GATE),
+    );
     expect(remote).toEqual([]);
     expect(journals(vault)).toEqual([HIDDEN]);
   });

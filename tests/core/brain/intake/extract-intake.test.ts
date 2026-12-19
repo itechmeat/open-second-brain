@@ -11,6 +11,7 @@
  * the registry's own duplicate-refusing upsert.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -92,7 +93,7 @@ const SAMPLE: ExtractionIntake = {
 
 describe("intakeExtraction - happy path", () => {
   test("creates the extracted entities and reports their ids", () => {
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -105,7 +106,7 @@ describe("intakeExtraction - happy path", () => {
   });
 
   test("applies the typed relations onto the from-entity", () => {
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -117,7 +118,7 @@ describe("intakeExtraction - happy path", () => {
   });
 
   test("stamps the provenance Sources section into a newly created entity body", () => {
-    intakeExtraction(vault, SAMPLE, {
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -130,12 +131,12 @@ describe("intakeExtraction - happy path", () => {
 
 describe("intakeExtraction - idempotency", () => {
   test("a second identical intake creates nothing new and does not duplicate", () => {
-    intakeExtraction(vault, SAMPLE, {
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
-    const second = intakeExtraction(vault, SAMPLE, {
+    const second = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -149,12 +150,12 @@ describe("intakeExtraction - idempotency", () => {
   });
 
   test("does not clobber an existing entity body on update", () => {
-    intakeExtraction(vault, SAMPLE, {
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent", "Articles/a.md"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
-    intakeExtraction(vault, SAMPLE, {
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts("ingest-agent", "Articles/b.md"),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -169,7 +170,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
   test("rejects an empty entity name", () => {
     const bad: ExtractionIntake = { entities: [{ category: "concept", name: "  " }] };
     expect(() =>
-      intakeExtraction(vault, bad, {
+      intakeExtraction(vault, bad, SNAPSHOT_GATE, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -187,7 +188,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       relations: [{ from: "A", relation: "causes", to: "B" }],
     };
     expect(() =>
-      intakeExtraction(vault, bad, {
+      intakeExtraction(vault, bad, SNAPSHOT_GATE, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -202,7 +203,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       relations: [{ from: "A", relation: "related", to: "Ghost" }],
     };
     expect(() =>
-      intakeExtraction(vault, bad, {
+      intakeExtraction(vault, bad, SNAPSHOT_GATE, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -217,7 +218,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
       relations: [{ from: "A", relation: "related", to: "A" }],
     };
     expect(() =>
-      intakeExtraction(vault, bad, {
+      intakeExtraction(vault, bad, SNAPSHOT_GATE, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -229,7 +230,7 @@ describe("intakeExtraction - validation refuses malformed payloads with no parti
   test("rejects an invalid entity category", () => {
     const bad: ExtractionIntake = { entities: [{ category: "Has Space", name: "A" }] };
     expect(() =>
-      intakeExtraction(vault, bad, {
+      intakeExtraction(vault, bad, SNAPSHOT_GATE, {
         ...opts("a"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -287,6 +288,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
           entities: [{ category: "person", name: PLANTED_NAME, aliases: ["Alice [[evil]]"] }],
           relations: [],
         },
+        SNAPSHOT_GATE,
         {
           ...untrustedOpts("claude"),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -317,6 +319,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
     const res = intakeExtraction(
       vault,
       { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
+      SNAPSHOT_GATE,
       {
         ...untrustedOpts("claude"),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -339,6 +342,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       const res = intakeExtraction(
         vault,
         { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
+        SNAPSHOT_GATE,
         {
           ...untrustedOpts("claude"),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -355,6 +359,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
       const res = intakeExtraction(
         vault,
         { entities: [{ category: "person", name: PLANTED_NAME }], relations: [] },
+        SNAPSHOT_GATE,
         {
           ...opts("claude"),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -376,6 +381,7 @@ describe("intakeExtraction - markdown neutralization on the untrusted lane", () 
         intakeExtraction(
           vault,
           { entities: [{ category: "person", name: "Alice" }], relations: [] },
+          SNAPSHOT_GATE,
           {
             ...untrustedOpts("claude"),
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

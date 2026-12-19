@@ -11,6 +11,7 @@
  * same call through a local server on a twin store is the control.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { obligationPath } from "../../src/core/brain/paths.ts";
@@ -157,7 +158,7 @@ describe("an add that meets a private obligation under another slot", () => {
     });
     const from = obligationPath(e.vault, addedSlug(added));
     const path = obligationPath(e.vault, slugify(LEGACY_TITLE));
-    moveLanePage(e.vault, from, path);
+    moveLanePage(e.vault, from, path, SNAPSHOT_GATE);
     expect(laneEntryInPrivate(e.vault, path)).toBe(true);
     expect(laneEntryInPrivate(e.vault, from)).toBe(false);
     const before = records(e);
@@ -186,6 +187,7 @@ describe("an add that meets a private obligation under another slot", () => {
       e.vault,
       obligationPath(e.vault, addedSlug(added)),
       obligationPath(e.vault, slugify(LEGACY_TITLE)),
+      SNAPSHOT_GATE,
     );
     const before = records(e);
     const local = await callJson(localServer(e), "brain_obligation", addArgs(LEGACY_TITLE));

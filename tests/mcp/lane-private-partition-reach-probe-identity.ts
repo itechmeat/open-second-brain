@@ -17,6 +17,7 @@
  *    equals that of an entry held in `private` before the calls.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { join } from "node:path";
 
@@ -143,7 +144,7 @@ async function pledgeTwin(e: LaneEnv, local: MCPServer): Promise<string[]> {
     add(PROBE_PLEDGE.due, `zqtwinpledgenote ${REGION}`),
   );
   expect(slugOf(held)).toBe(suffixed);
-  expect(removeLanePage(e.vault, pledgePath(e.vault, base!))).toBe(true);
+  expect(removeLanePage(e.vault, pledgePath(e.vault, base!), SNAPSHOT_GATE)).toBe(true);
   expect(laneEntryInPrivate(e.vault, pledgePath(e.vault, suffixed!))).toBe(true);
   return ["zqtwinpledgenote"];
 }
@@ -176,7 +177,9 @@ async function reportTwin(e: LaneEnv, local: MCPServer): Promise<string[]> {
   );
   const digestPage = reportKeys().find((key) => !before.has(key) && key !== basePage);
   expect(digestPage).toBeDefined();
-  expect(removeLanePage(e.vault, join(e.vault, "Brain", `${basePage!}.md`))).toBe(true);
+  expect(removeLanePage(e.vault, join(e.vault, "Brain", `${basePage!}.md`), SNAPSHOT_GATE)).toBe(
+    true,
+  );
   expect(laneEntryInPrivate(e.vault, join(e.vault, "Brain", `${digestPage!}.md`))).toBe(true);
   return ["zqtwinreportfinding"];
 }

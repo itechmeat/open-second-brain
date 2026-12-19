@@ -11,6 +11,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { freezeVault, unfreezeVault } from "../../src/core/brain/freeze.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../src/core/search/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
@@ -133,6 +134,41 @@ test("accept adopts the hand-edit; later reindexes stay quiet", async () => {
     }),
   );
   expect(stats.tierDrift).toHaveLength(0);
+});
+
+test("restore --apply refuses a frozen vault, then restores the page when healthy", async () => {
+  await seedDrift();
+  const path = join(vault, "Brain", "preferences", "pref-spaces.md");
+  const before = readFileSync(path, "utf8");
+  freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+  const frozen = await runCli([
+    "brain",
+    "tiers",
+    "restore",
+    "Brain/preferences/pref-spaces.md",
+    "--apply",
+    "--vault",
+    vault,
+    "--json",
+  ]);
+  expect(frozen.returncode).toBe(1);
+  expect(frozen.stdout).toContain("frozen");
+  expect(readFileSync(path, "utf8")).toBe(before);
+  unfreezeVault(vault, { agent: "@test" });
+  const healthy = await runCli([
+    "brain",
+    "tiers",
+    "restore",
+    "Brain/preferences/pref-spaces.md",
+    "--apply",
+    "--vault",
+    vault,
+    "--json",
+  ]);
+  expect(healthy.returncode).toBe(0);
+  const restored = readFileSync(path, "utf8");
+  expect(restored).toContain("id: pref-spaces");
+  expect(restored).toContain("Use spaces everywhere.");
 });
 
 test("restore without drift is an operational failure", async () => {

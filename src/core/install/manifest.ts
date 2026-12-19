@@ -24,6 +24,8 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { installOrigin } from "./origin.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
@@ -86,6 +88,25 @@ export function recordEntry(env: InstallEnv, entry: ManifestEntry): void {
   writeManifest(env.vault, next);
 }
 
+/** The vault of an install that names none: a store-only install. */
+const NO_VAULT = "";
+
+/**
+ * The guard {@link writeManifest} runs, for an adapter to run before its
+ * first write to the host's config: a refused vault (frozen, migrating, a
+ * swapped identity) then leaves the host config as it was, never changed
+ * and unrecorded. A dry run writes nothing and previews. An install that
+ * names no vault keeps its manifest in the device-local state, so it is
+ * held by the freeze of this machine, read through the no-vault root;
+ * resolving the empty path as a vault would judge whatever directory the
+ * command runs in.
+ */
+export function assertManifestWritable(vault: string, opts: { readonly dryRun: boolean }): void {
+  if (opts.dryRun) return;
+  if (vault === NO_VAULT) assertStoreContentWrite(null);
+  else assertVaultIdentityForWrite(vault);
+}
+
 export function removeEntry(vault: string, target: string): void {
   const current = readManifest(vault);
   if (!(target in current.installs)) return;
@@ -95,6 +116,7 @@ export function removeEntry(vault: string, target: string): void {
 }
 
 function writeManifest(vault: string, m: Manifest): void {
+  assertManifestWritable(vault, { dryRun: false });
   const path = manifestPath(vault);
   // ensureDir is handled by atomicWriteFileSync via mkdirSync — but the
   // helper does not create the parent. Call mkdir explicitly.

@@ -1,3 +1,4 @@
+import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -262,7 +263,7 @@ function recover(argv: string[]): number {
   let recovered: ReadonlyArray<{ slug: string; action: string }>;
   try {
     discarded = flags["discard-unreadable"] ? discardUnreadableSkillAcceptJournals(vault) : [];
-    recovered = recoverSkillProposalAccepts(vault);
+    recovered = recoverSkillProposalAccepts(vault, defaultConfigSnapshotGate());
   } catch (exc) {
     return failWith("recover skill-proposal accepts", exc);
   }
@@ -402,7 +403,7 @@ function accept(argv: string[]): number {
   // config chain this invocation is running against, and a `mature_page`
   // accept materializes into whichever skills root that chain names.
   const skillsRoot = resolveSkillsDir(config);
-  const result = acceptSkillProposal(vault, slug, {
+  const result = acceptSkillProposal(vault, slug, defaultConfigSnapshotGate(), {
     ...(note ? { note } : {}),
     ...(skillsRoot !== null ? { skillsRoot } : {}),
   });
@@ -427,7 +428,7 @@ function reject(argv: string[]): number {
   const note = trim(flags["note"]);
   if (!note) throw new CliError("brain skill-proposals reject: --note is required");
   const vault = brainVerbContext(flags).vault;
-  const result = rejectSkillProposal(vault, slug, { note });
+  const result = rejectSkillProposal(vault, slug, defaultConfigSnapshotGate(), { note });
 
   if (flags["json"]) {
     process.stdout.write(JSON.stringify(result, null, 2) + "\n");

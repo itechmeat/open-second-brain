@@ -4,6 +4,7 @@
  * which then writes nothing under the vault and reads its pages back from
  * the fold; with no vault at all the calls work the same.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -19,6 +20,13 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { BrainSnapshotError, listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
+import { clearOperatorRules } from "../../../src/core/brain/standing-rules-write.ts";
+import { removePersona } from "../../../src/core/brain/write-session/personas.ts";
+import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -201,10 +209,10 @@ describe.each(LANE_MODES)("lane pages (%s)", (mode) => {
 
     const archived = join(dir, "archive", "de-x.md");
     if (mode === "legacy") mkdirSync(join(dir, "archive"), { recursive: true });
-    moveLanePage(vault, page, archived);
+    moveLanePage(vault, page, archived, SNAPSHOT_GATE);
     expect(listLaneFiles(vault, dir)).toEqual([]);
     expect(listLaneFiles(vault, join(dir, "archive"))).toEqual(["de-x.md"]);
-    removeLanePage(vault, archived);
+    removeLanePage(vault, archived, SNAPSHOT_GATE);
     expect(lanePageExists(vault, archived)).toBe(false);
 
     const json = join(vault, "Brain", "entities", "lexicon.json");
@@ -347,7 +355,7 @@ describe.each(LANE_MODES.filter((m) => m !== "legacy"))(
         overwrite: true,
       });
       expect(readLanePage(lane.vault, edit)?.body.trim()).toBe("Edited.");
-      removeLanePage(lane.vault, gone);
+      removeLanePage(lane.vault, gone, SNAPSHOT_GATE);
       expect(lanePageExists(lane.vault, gone)).toBe(false);
     });
   },
@@ -373,7 +381,7 @@ describe.each(LANE_MODES.filter((m) => m !== "legacy"))("a mixed folder (%s)", (
     lane = makeLaneEnv(mode);
     const from = mixedFolder(lane, "stage-1");
     const to = join(lane.vault, "Brain", "dream", "applied", "stage-1");
-    moveLaneTree(lane.vault, from, to);
+    moveLaneTree(lane.vault, from, to, SNAPSHOT_GATE);
     expect(readLaneText(lane.vault, join(to, "manifest.json"))).toContain('"schema"');
     expect(readLanePage(lane.vault, join(to, "REPORT.md"))?.body.trim()).toBe("Report.");
     expect(lanePageExists(lane.vault, join(from, "manifest.json"))).toBe(false);
@@ -389,7 +397,7 @@ describe.each(LANE_MODES.filter((m) => m !== "legacy"))("a mixed folder (%s)", (
   test("removed: a shared-only reader no longer sees the manifest", () => {
     lane = makeLaneEnv(mode);
     const dir = mixedFolder(lane, "stage-2");
-    removeLaneTree(lane.vault, dir);
+    removeLaneTree(lane.vault, dir, SNAPSHOT_GATE);
     expect(sharedFold(lane).get("dream/staged/stage-2/manifest.json")?.value ?? null).toBeNull();
     expect(tombstones(lane, "shared")).toHaveLength(1);
     expect(tombstones(lane, "private")).toHaveLength(1);
@@ -490,7 +498,7 @@ describe("a removed entry's tombstone", () => {
     writeLanePage(lane.vault, page, { kind: "brain-obligation" }, "See [[Notes/otters]].\n");
     expect(lane.laneRecords("shared").map((r) => r.kind)).toEqual(["lane-entry"]);
     writeFileSync(note, "---\ntitle: Otters\nvisibility: private\n---\nNow private.\n");
-    removeLanePage(lane.vault, page);
+    removeLanePage(lane.vault, page, SNAPSHOT_GATE);
     expect(lane.laneRecords("shared").map((r) => r.kind)).toEqual([
       "lane-entry",
       "lane-entry-remove",
@@ -519,7 +527,7 @@ describe("a moved source-archive entry", () => {
     });
     const from = join(lane.vault, "Brain", ".archives", "old", "a.md");
     const to = join(lane.vault, "Brain", ".archives", "new", "a.md");
-    moveLanePage(lane.vault, from, to);
+    moveLanePage(lane.vault, from, to, SNAPSHOT_GATE);
     expect(lane.laneRecords("private")).toHaveLength(0);
     expect(
       lane
@@ -832,14 +840,14 @@ describe("raw lane text on a store-only machine", () => {
     const page = join(lane.vault, "Brain", "obligations", "obl-mv.md");
     writeLaneText(lane.vault, page, "Just text.\n");
     const dir = join(lane.vault, "Brain", "obligations");
-    moveLanePage(lane.vault, page, join(dir, "obl-moved.md"));
+    moveLanePage(lane.vault, page, join(dir, "obl-moved.md"), SNAPSHOT_GATE);
     expect(readLaneText(lane.vault, join(dir, "obl-moved.md"))).toBe("Just text.\n");
     const tree = join(lane.vault, "Brain", "obligations", "obl-tree");
     mkdirSync(tree, { recursive: true });
     const treePage = join(tree, "obl-in-tree.md");
     writeLaneText(lane.vault, treePage, "Just text.\n");
     const other = join(lane.vault, "Brain", "obligations", "obl-tree-2");
-    moveLaneTree(lane.vault, tree, other);
+    moveLaneTree(lane.vault, tree, other, SNAPSHOT_GATE);
     expect(readLaneText(lane.vault, join(other, "obl-in-tree.md"))).toBe("Just text.\n");
   });
 
@@ -935,5 +943,166 @@ describe("raw lane text on a store-only machine", () => {
     expect(readLaneText(lane.vault, page)).toBe(
       "---\n# see [[pref-nowhere-raw]]\nkind: k\n---\nBody.\n",
     );
+  });
+});
+
+describe("legacy lane removals take a recovery point", () => {
+  function blockSnapshots(vault: string): string {
+    const path = join(vault, "Brain", ".snapshots");
+    rmSync(path, { recursive: true, force: true });
+    writeFileSync(path, "not a directory\n");
+    return path;
+  }
+
+  test("removeLanePage refuses a frozen vault and an unwritable archive, then removes on a healthy vault", () => {
+    lane = makeLaneEnv("legacy", "o2b-lane-recovery-remove-");
+    const { vault } = lane;
+    const page = join(vault, "Brain", "dead-ends", "de-a.md");
+    writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => removeLanePage(vault, page, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
+    expect(existsSync(page)).toBe(true);
+    unfreezeVault(vault, { agent: "@test" });
+    const snapshots = blockSnapshots(vault);
+    expect(() => removeLanePage(vault, page, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
+    expect(existsSync(page)).toBe(true);
+    rmSync(snapshots, { force: true });
+    expect(removeLanePage(vault, page, SNAPSHOT_GATE)).toBe(true);
+    expect(existsSync(page)).toBe(false);
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
+
+  test("removeLaneTree refuses a frozen vault and an unwritable archive, then removes on a healthy vault", () => {
+    lane = makeLaneEnv("legacy", "o2b-lane-recovery-remove-tree-");
+    const { vault } = lane;
+    const dir = join(vault, "Brain", "dream", "staged", "s1");
+    const page = join(dir, "REPORT.md");
+    writeLanePage(vault, page, { kind: "k" }, "Report.\n");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => removeLaneTree(vault, dir, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
+    expect(existsSync(page)).toBe(true);
+    unfreezeVault(vault, { agent: "@test" });
+    const snapshots = blockSnapshots(vault);
+    expect(() => removeLaneTree(vault, dir, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
+    expect(existsSync(page)).toBe(true);
+    rmSync(snapshots, { force: true });
+    removeLaneTree(vault, dir, SNAPSHOT_GATE);
+    expect(existsSync(page)).toBe(false);
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
+
+  test("moveLanePage refuses a frozen vault and an unwritable archive, then moves the same bytes on a healthy vault", () => {
+    lane = makeLaneEnv("legacy", "o2b-lane-recovery-move-");
+    const { vault } = lane;
+    const page = join(vault, "Brain", "dead-ends", "de-a.md");
+    const dest = join(vault, "Brain", "dead-ends", "archive", "de-a.md");
+    writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
+    const original = readFileSync(page, "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => moveLanePage(vault, page, dest, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
+    expect(existsSync(page)).toBe(true);
+    expect(existsSync(dest)).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    const snapshots = blockSnapshots(vault);
+    expect(() => moveLanePage(vault, page, dest, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
+    expect(existsSync(page)).toBe(true);
+    expect(existsSync(dest)).toBe(false);
+    rmSync(snapshots, { force: true });
+    moveLanePage(vault, page, dest, SNAPSHOT_GATE);
+    expect(existsSync(page)).toBe(false);
+    expect(readFileSync(dest, "utf8")).toBe(original);
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
+
+  test("a legacy move with a rewrite writes the new page behind the recovery point of the removal", () => {
+    lane = makeLaneEnv("legacy", "o2b-lane-recovery-move-rewrite-");
+    const { vault } = lane;
+    const page = join(vault, "Brain", "dead-ends", "de-r.md");
+    const dest = join(vault, "Brain", "dead-ends", "archive", "de-r.md");
+    writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
+    const rewrite = { frontmatter: { kind: "brain-dead-end", status: "archived" }, body: "A.\n" };
+    // A point that cannot be written refuses the whole move: the new page
+    // is not left on disk beside the old one.
+    const snapshots = blockSnapshots(vault);
+    expect(() => moveLanePage(vault, page, dest, SNAPSHOT_GATE, rewrite)).toThrow(
+      BrainSnapshotError,
+    );
+    expect(existsSync(page)).toBe(true);
+    expect(existsSync(dest)).toBe(false);
+    rmSync(snapshots, { force: true });
+    moveLanePage(vault, page, dest, SNAPSHOT_GATE, rewrite);
+    expect(existsSync(page)).toBe(false);
+    expect(readFileSync(dest, "utf8")).toContain("status: archived");
+    // One recovery point for the write and the removal.
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
+
+  test("moveLaneTree refuses a frozen vault and an unwritable archive, then moves the same bytes on a healthy vault", () => {
+    lane = makeLaneEnv("legacy", "o2b-lane-recovery-move-tree-");
+    const { vault } = lane;
+    const from = join(vault, "Brain", "dream", "staged", "s1");
+    const to = join(vault, "Brain", "dream", "applied", "s1");
+    const page = join(from, "REPORT.md");
+    writeLanePage(vault, page, { kind: "k" }, "Report.\n");
+    const original = readFileSync(page, "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => moveLaneTree(vault, from, to, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
+    expect(existsSync(page)).toBe(true);
+    expect(existsSync(join(to, "REPORT.md"))).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    const snapshots = blockSnapshots(vault);
+    expect(() => moveLaneTree(vault, from, to, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
+    expect(existsSync(page)).toBe(true);
+    expect(existsSync(join(to, "REPORT.md"))).toBe(false);
+    rmSync(snapshots, { force: true });
+    moveLaneTree(vault, from, to, SNAPSHOT_GATE);
+    expect(existsSync(page)).toBe(false);
+    expect(readFileSync(join(to, "REPORT.md"), "utf8")).toBe(original);
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
+
+  test("a copy written ahead of a removal runs on a switched machine too", () => {
+    // The store branch takes no archive, but a caller that writes its copy
+    // through the removal must not lose that copy once switched.
+    lane = makeLaneEnv("store");
+    const { vault } = lane;
+    const page = join(vault, "Brain", "obligations", "obl-copied.md");
+    const copy = join(vault, "Brain", "obligations", "archive", "obl-copied.md");
+    writeLanePage(vault, page, { kind: "brain-obligation" }, "Copied.\n");
+    const text = readLaneText(vault, page);
+    expect(text).not.toBeNull();
+    expect(
+      removeLanePage(vault, page, SNAPSHOT_GATE, () => writeLaneText(vault, copy, text!)),
+    ).toBe(true);
+    expect(lanePageExists(vault, page)).toBe(false);
+    expect(readLaneText(vault, copy)).toBe(text);
+  });
+
+  test("a standing-rules clear and a persona removal each take a snapshot on an unswitched machine", () => {
+    lane = makeLaneEnv("legacy", "o2b-lane-recovery-callers-");
+    const { vault } = lane;
+    const rulePath = join(vault, "Brain", "standing-rules.md");
+    writeLaneText(vault, rulePath, "Always lead with the result.\n");
+    mkdirSync(join(vault, "Brain", "personas"), { recursive: true });
+    const personaPath = join(vault, "Brain", "personas", "terse.md");
+    writeLanePage(vault, personaPath, { kind: "persona", lens: "terse" }, "Be brief.\n");
+
+    expect(
+      clearOperatorRules(vault, { kind: "constitution" }, processDirsEnv(), SNAPSHOT_GATE),
+    ).toBe(true);
+    expect(existsSync(rulePath)).toBe(false);
+    const afterRules = listSnapshots(vault).snapshots;
+    expect(afterRules).toHaveLength(1);
+    expect(afterRules[0]!.run_id.startsWith(`${BRAIN_SNAPSHOT_REASON.noteDelete}-`)).toBe(true);
+
+    expect(removePersona(vault, "terse", SNAPSHOT_GATE)).toBe(true);
+    expect(existsSync(personaPath)).toBe(false);
+    const afterPersona = listSnapshots(vault).snapshots;
+    expect(afterPersona).toHaveLength(2);
+    expect(
+      afterPersona.filter((entry) =>
+        entry.run_id.startsWith(`${BRAIN_SNAPSHOT_REASON.noteDelete}-`),
+      ),
+    ).toHaveLength(2);
   });
 });

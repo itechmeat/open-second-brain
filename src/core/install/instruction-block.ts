@@ -49,6 +49,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, statSync } from "node:f
 import { basename, dirname, join } from "node:path";
 
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
   AGENT_INSTRUCTION_FILES,
   CANONICAL_WRITEBACK_BLOCK_BODY,
@@ -317,6 +318,8 @@ export function applyInstructionBlock(
   const stored = readInstructionBlockLock(env.vault).files[name];
   const parsedAt = stored === undefined ? Number.NaN : Date.parse(stored.applied_at);
   const installedAtMs = Number.isFinite(parsedAt) ? parsedAt : null;
+  // The guard stands before the first byte; a dry run writes none and previews.
+  if (!opts.dryRun) assertVaultIdentityForWrite(env.vault);
   const result = writeRulesBlock(
     approved.path,
     RULES_BLOCK_ID.usage,
@@ -388,6 +391,7 @@ export function uninstallInstructionBlock(
   opts: InstructionBlockUninstallOptions = {},
 ): InstructionBlockUninstallResult {
   const path = join(env.vault, name);
+  if (!opts.dryRun) assertVaultIdentityForWrite(env.vault);
   const result = removeRulesBlock(path, RULES_BLOCK_ID.usage, opts);
   if (!opts.dryRun) clearInstructionBlock(env.vault, name);
   return { removed: result.removed };
@@ -527,6 +531,7 @@ export function clearInstructionBlock(vault: string, name: string): void {
 }
 
 function writeInstructionBlockLock(vault: string, lock: InstructionBlockLock): void {
+  assertVaultIdentityForWrite(vault);
   const path = instructionBlockLockPath(vault);
   // The atomic writer creates the parent directory with the write; the
   // explicit mkdir mirrors the install manifest's posture so a read-only

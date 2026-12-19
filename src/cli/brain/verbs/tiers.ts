@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 
+import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { resolveSearchConfig } from "../../../core/search/index.ts";
 import { Store } from "../../../core/search/store.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../core/vault.ts";
@@ -132,6 +133,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
         for (const r of rows) {
           next[r.field] = asFrontmatterValue(r.expected, r.field);
         }
+        assertVaultIdentityForWrite(vault);
         writeFrontmatterAtomic(path, next, body, { overwrite: true });
         for (const r of rows) store.clearTierDrift(docId, r.field);
         if (asJson) okJson({ restored: rows.map((r) => r.field), path: relPath });

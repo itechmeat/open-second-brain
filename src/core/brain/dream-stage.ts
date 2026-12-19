@@ -72,6 +72,7 @@ import {
 import { storePagesIn } from "./memory-pages.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { isStoreOnly } from "../store/store-only.ts";
+import { defaultConfigSnapshotGate } from "./snapshot-gate.ts";
 
 export const DREAM_STAGE_SCHEMA_VERSION = "o2b.dream-stage.v1";
 
@@ -656,7 +657,7 @@ export function applyDreamBundle(
         JSON.stringify({ ...manifest, applied_at: isoSecond(opts.now) }, null, 2) + "\n",
       );
     }
-    moveLaneTree(vault, dir, appliedDir);
+    moveLaneTree(vault, dir, appliedDir, defaultConfigSnapshotGate());
 
     try {
       appendMetric(vault, {
@@ -907,7 +908,7 @@ export function discardDreamBundle(vault: string, configPath: string, runId: str
     if (!isValidRunId(runId)) return false;
     const dir = join(stagedRoot(vault), runId);
     if (!lanePageExists(vault, dir)) return false;
-    removeLaneTree(vault, dir);
+    removeLaneTree(vault, dir, defaultConfigSnapshotGate());
     return true;
   });
 }

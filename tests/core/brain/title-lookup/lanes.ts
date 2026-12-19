@@ -10,6 +10,7 @@
  * changed (it throws when the value reaches nothing).
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
@@ -100,7 +101,7 @@ const pledgeLane: TitledLane = {
   act: (vault, value, readable) =>
     fulfillPledge(vault, { slug: value, now: NOW, ...(readable ? { readable } : {}) }).slug,
   remove: (vault, value, readable) =>
-    removePledge(vault, { slug: value, ...(readable ? { readable } : {}) }).slug,
+    removePledge(vault, { slug: value, ...(readable ? { readable } : {}) }, SNAPSHOT_GATE).slug,
   rel: (slug) => posix.join("Brain", "pledges", `${slug}.md`),
 };
 
@@ -154,7 +155,7 @@ const obligationLane: TitledLane = {
     }).slug,
   remove: (vault, value, readable) => {
     const target = resolveObligationTarget(vault, value, readable);
-    removeObligation(vault, target);
+    removeObligation(vault, target, SNAPSHOT_GATE);
     return target.stem;
   },
   rel: (slug) => posix.join("Brain", "obligations", `${slug}.md`),

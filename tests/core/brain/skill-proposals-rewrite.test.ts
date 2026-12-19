@@ -11,6 +11,7 @@
  * the grade record.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -250,7 +251,10 @@ describe("the scored_rewrite pattern kind", () => {
     // and the promote grade record behind, and the human accept re-verifies
     // both before anything is written (review security M1).
     const { slug } = seedCompletedGateRound();
-    const accepted = acceptSkillProposal(vault, slug, { skillsRoot, note: "gate passed" });
+    const accepted = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, {
+      skillsRoot,
+      note: "gate passed",
+    });
     expect(accepted.status).toBe("accepted");
     expect(accepted.skillPath).toBe(join(skillsRoot, "example-skill", "SKILL.md"));
     expect(existsSync(join(vault, "Brain", "skill-proposals", "pending", `prop-${slug}.md`))).toBe(
@@ -285,7 +289,7 @@ describe("the scored_rewrite pattern kind", () => {
     // payload identity - body and salt - is what dedupes a scored
     // rewrite; the bare name is what a REJECTION pins.
     const first = seedCompletedGateRound();
-    acceptSkillProposal(vault, first.slug, { skillsRoot, note: "gate passed" });
+    acceptSkillProposal(vault, first.slug, SNAPSHOT_GATE, { skillsRoot, note: "gate passed" });
     const second = stageScoredRewriteProposal(vault, {
       skill: {
         name: TASKS.skillName,
@@ -352,7 +356,7 @@ describe("the scored_rewrite pattern kind", () => {
     // re-proposed rewrite of the same skill - changed payload included -
     // stays suppressed until an operator reopens the lane by hand.
     const { slug } = stagePromoted();
-    rejectSkillProposal(vault, slug, { note: "not this direction" });
+    rejectSkillProposal(vault, slug, SNAPSHOT_GATE, { note: "not this direction" });
     const changed = stageScoredRewriteProposal(vault, {
       skill: {
         name: TASKS.skillName,
@@ -469,7 +473,7 @@ describe("the journal captures prior content", () => {
       priorContentPath: priorPath,
     });
 
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((entry) => entry.action)).toEqual(["rolled_back"]);
     // Content, not just existence: the incumbent bytes are back.
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
@@ -505,7 +509,7 @@ describe("the journal captures prior content", () => {
       priorContentPath: priorPath,
     });
 
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((entry) => entry.action)).toEqual(["rolled_back"]);
     // Content, not just existence: the incumbent bytes are back.
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
@@ -536,7 +540,7 @@ describe("the journal captures prior content", () => {
       // Recorded before the machine state moved: the path names the old root.
       priorContentPath: join(tmpdir(), "moved-away", `${slug}.prior.md`),
     });
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((entry) => entry.action)).toEqual(["rolled_back"]);
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
   });
@@ -553,7 +557,7 @@ describe("the journal captures prior content", () => {
       materializedExisted: true,
       materializedPath: skillPath,
     });
-    const recovered = recoverSkillProposalAccepts(vault);
+    const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
     expect(recovered.map((entry) => entry.action)).toEqual(["rolled_back"]);
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
   });
@@ -574,7 +578,7 @@ describe("the accept-time gate re-verification", () => {
       raw.tasks[0] = { ...raw.tasks[0], input: "A changed task input line." };
     });
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
       /does not match the receipt's frozen hash/,
     );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
@@ -594,7 +598,9 @@ describe("the accept-time gate re-verification", () => {
       "utf8",
     );
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(/spec hash/);
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+      /spec hash/,
+    );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
     expect(existsSync(pendingPathFor(slug))).toBe(true);
   });
@@ -604,7 +610,9 @@ describe("the accept-time gate re-verification", () => {
     recordPromoteGrade(slug);
     const skillPath = writeIncumbent();
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(/benchmark/);
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+      /benchmark/,
+    );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
     expect(existsSync(pendingPathFor(slug))).toBe(true);
   });
@@ -630,7 +638,7 @@ describe("the accept-time gate re-verification", () => {
       },
     });
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
       /no skill_rewrite_eval_grade record/,
     );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
@@ -643,7 +651,7 @@ describe("the accept-time gate re-verification", () => {
     recordPromoteGrade(slug, { candidateRate: 0.9 });
     const skillPath = writeIncumbent();
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
       /no skill_rewrite_eval_grade record/,
     );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
@@ -664,10 +672,12 @@ describe("the accept-time gate re-verification", () => {
     });
     const skillPath = writeIncumbent();
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
       /no skill_rewrite_eval_grade record/,
     );
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(/candidate_sha256/);
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+      /candidate_sha256/,
+    );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
     expect(existsSync(pendingPathFor(slug))).toBe(true);
   });
@@ -686,8 +696,12 @@ describe("the accept-time gate re-verification", () => {
     expect(forged).toContain("Hostile body: ship without verification.");
     writeFileSync(pendingPath, forged, "utf8");
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(/candidate_sha256/);
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(/edited after staging/);
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+      /candidate_sha256/,
+    );
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+      /edited after staging/,
+    );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
     expect(existsSync(pendingPath)).toBe(true);
   });
@@ -704,7 +718,7 @@ describe("the accept-time gate re-verification", () => {
     expect(forged).toContain("rewrites_skill: other-skill");
     writeFileSync(pendingPath, forged, "utf8");
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
       /other-skill.*example-skill|example-skill.*other-skill/,
     );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
@@ -725,7 +739,9 @@ describe("the accept-time gate re-verification", () => {
     expect(corrupted).toContain("baseline_score: abc");
     writeFileSync(pendingPath, corrupted, "utf8");
 
-    expect(() => acceptSkillProposal(vault, slug, { skillsRoot })).toThrow(/baseline_score/);
+    expect(() => acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { skillsRoot })).toThrow(
+      /baseline_score/,
+    );
     expect(readFileSync(skillPath, "utf8")).toBe(INCUMBENT_BODY);
     expect(existsSync(pendingPath)).toBe(true);
   });
@@ -757,7 +773,9 @@ describe("the rollback guards", () => {
       priorContentPath: priorPath,
     });
 
-    expect(() => recoverSkillProposalAccepts(vault)).toThrow(/prior-content copy is missing/);
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(
+      /prior-content copy is missing/,
+    );
     // The journal is retained so the operator decides, and the candidate
     // body was not quietly ratified by a cleared journal.
     expect(readSkillAcceptJournals(vault).entries.length).toBe(1);
@@ -794,7 +812,7 @@ describe("the rollback guards", () => {
         priorContentPath: priorPath,
       });
 
-      expect(() => recoverSkillProposalAccepts(vault)).toThrow(/materialized path/);
+      expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(/materialized path/);
       expect(readSkillAcceptJournals(vault).entries.length).toBe(1);
       expect(readFileSync(victim, "utf8")).toBe("operator bytes");
     } finally {

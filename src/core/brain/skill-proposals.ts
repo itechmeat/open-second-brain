@@ -65,6 +65,7 @@ import {
   type ContinuityRecord,
 } from "./continuity/store.ts";
 import type { ContinuityPayload } from "./continuity/types.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
@@ -1160,6 +1161,7 @@ export function planDeclaredSkillProposal(
 export function acceptSkillProposal(
   vault: string,
   slug: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: SkillProposalAcceptOptions = {},
 ): SkillProposalReviewResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -1171,7 +1173,7 @@ export function acceptSkillProposal(
 
   const lock = acquireAcceptLock(vault);
   try {
-    resolveOutstandingAccepts(vault, recoverableAcceptJournals(vault));
+    resolveOutstandingAccepts(vault, snapshotGate, recoverableAcceptJournals(vault));
 
     const pendingPath = skillProposalPendingPath(vault, slug);
     if (!lanePageExists(vault, pendingPath)) {
@@ -1328,10 +1330,10 @@ export function acceptSkillProposal(
 
       journal = { ...journal, phase: "commit" };
       writeSkillAcceptJournal(vault, journal);
-      removeLanePage(vault, pendingPath);
+      removeLanePage(vault, pendingPath, snapshotGate);
       rebuildProceduralProjections(vault);
     } catch (error) {
-      compensateSkillAccept(vault, journal, error);
+      compensateSkillAccept(vault, journal, error, snapshotGate);
     }
 
     clearSkillAcceptJournal(vault, slug);
@@ -1359,12 +1361,17 @@ export function acceptSkillProposal(
  * ({@link SkillAcceptLockedError}) and an unreadable marker
  * (`SkillAcceptJournalUnreadableError`).
  */
-export function recoverSkillProposalAccepts(vault: string): ReadonlyArray<SkillAcceptRecovery> {
+export function recoverSkillProposalAccepts(
+  vault: string,
+  snapshotGate: DestructiveSnapshotGate,
+): ReadonlyArray<SkillAcceptRecovery> {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const lock = acquireAcceptLock(vault);
   try {
-    return Object.freeze(resolveOutstandingAccepts(vault, recoverableAcceptJournals(vault)));
+    return Object.freeze(
+      resolveOutstandingAccepts(vault, snapshotGate, recoverableAcceptJournals(vault)),
+    );
   } finally {
     lock.release();
   }
@@ -1462,6 +1469,7 @@ function acceptLockTarget(vault: string): string {
 /** Caller must already hold {@link acceptLockTarget}. `journals`: the markers to resolve. */
 function resolveOutstandingAccepts(
   vault: string,
+  snapshotGate: DestructiveSnapshotGate,
   journals: ReadonlyArray<SkillAcceptJournalEntry> = listSkillAcceptJournals(vault),
 ): SkillAcceptRecovery[] {
   // Below local reach a journal whose proposal, archive or materialized
@@ -1478,7 +1486,7 @@ function resolveOutstandingAccepts(
       : [
           {
             slug: journal.slug,
-            action: withPrivateShown(() => resolveSkillAccept(vault, journal)),
+            action: withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate)),
           },
         ],
   );
@@ -1494,6 +1502,7 @@ function resolveOutstandingAccepts(
 function resolveSkillAccept(
   vault: string,
   journal: SkillAcceptJournalEntry,
+  snapshotGate: DestructiveSnapshotGate,
 ): SkillAcceptRecoveryAction {
   const committed =
     journal.phase === "commit" &&
@@ -1501,13 +1510,13 @@ function resolveSkillAccept(
 
   if (!committed) {
     if (!journal.acceptedExisted) {
-      removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug));
+      removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug), snapshotGate);
     }
     if (!journal.materializedExisted) {
       // The recorded path, never a re-derived one: a `mature_page` accept
       // materializes under the skills root, which the slug does not name.
       const target = journal.materializedPath ?? procedurePath(vault, journal.slug);
-      removeLanePage(vault, target);
+      removeLanePage(vault, target, snapshotGate);
       // A skill directory this sequence created is now empty; leaving it
       // would make `discoverSkills` report a root with a nameless hole in
       // it. `rmdirSync` refuses a non-empty directory, which is exactly the
@@ -1621,12 +1630,13 @@ function compensateSkillAccept(
   vault: string,
   journal: SkillAcceptJournalEntry,
   error: unknown,
+  snapshotGate: DestructiveSnapshotGate,
 ): never {
   let repairFailure: unknown = null;
   try {
     // On the whole fold: an archive this accept wrote into `private` is
     // its own write, removed like any other (lane-private-partition-reach).
-    withPrivateShown(() => resolveSkillAccept(vault, journal));
+    withPrivateShown(() => resolveSkillAccept(vault, journal, snapshotGate));
   } catch (repairError) {
     repairFailure = repairError;
   }
@@ -2113,6 +2123,7 @@ function vaultRelative(vault: string, absolute: string): string {
 export function rejectSkillProposal(
   vault: string,
   slug: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: { now?: Date; note: string },
 ): SkillProposalReviewResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -2152,7 +2163,7 @@ export function rejectSkillProposal(
     },
   );
 
-  removeLanePage(vault, pendingPath);
+  removeLanePage(vault, pendingPath, snapshotGate);
   rebuildProceduralProjections(vault);
   return { id, slug, status: "rejected", proposalPath: rejectedPath };
 }

@@ -40,6 +40,8 @@ import {
   takeSnapshot,
   withDestructiveSnapshot,
 } from "../../helpers/snapshot-gate.ts";
+import { oneRecoveryPointGate } from "../../../src/core/brain/snapshot-gate.ts";
+import type { DestructiveSnapshotRun } from "../../../src/core/brain/types.ts";
 import {
   BrainSnapshotError,
   BrainSnapshotStoreError,
@@ -51,6 +53,8 @@ import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
 import { brainDirs, validateRunId } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { FileAlreadyExistsError, atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { extractSnapshotArchive } from "../../helpers/snapshot-archive.ts";
@@ -482,5 +486,112 @@ describe("an unusable Brain/.snapshots is diagnosed, not laddered past", () => {
     expect(thrown).toBeDefined();
     expect((thrown as Error).message).toContain(path);
     expect((thrown as Error).message).not.toMatch(/could not reserve a unique snapshot run id/);
+  });
+});
+
+describe("oneRecoveryPointGate", () => {
+  test("a gated call made inside the operation runs behind the point already taken", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const inners: DestructiveSnapshotRun<string>[] = [];
+    const outer = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, (point) => {
+      inners.push(
+        gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, (innerPoint) => {
+          expect(innerPoint).toEqual(point);
+          return "inner";
+        }),
+      );
+      return "outer";
+    });
+    expect(outer.result).toBe("outer");
+    expect(inners).toHaveLength(1);
+    expect(inners[0]?.snapshot).toEqual({
+      runId: outer.snapshot.runId,
+      path: outer.snapshot.path,
+    });
+    expect(inners[0]?.result).toBe("inner");
+    expect(inners[0]?.recoverability).toEqual(outer.recoverability);
+    // One archive for both calls, named for the decision that took it.
+    expect(listSnapshots(vault).snapshots.map((s) => s.run_id)).toEqual([outer.snapshot.runId]);
+    expect(outer.snapshot.runId).toMatch(/^entity-prune-/);
+  });
+
+  test("calls made one after another run behind the first call's point", () => {
+    // A sweep calls the gated removal once per page from a plain loop: at
+    // the default retention of 10 an archive per page would evict every
+    // point taken before the sweep.
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const earlier = takeSnapshot(vault, BRAIN_SNAPSHOT_REASON.dream, { configPath });
+    const runs = Array.from({ length: 12 }, () =>
+      gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, (point) => point.runId),
+    );
+    expect(new Set(runs.map((run) => run.result)).size).toBe(1);
+    expect(runs[0]?.snapshot.runId).toMatch(/^note-delete-/);
+    expect(
+      listSnapshots(vault)
+        .snapshots.map((s) => s.run_id)
+        .toSorted(),
+    ).toEqual([earlier.runId, runs[0]!.snapshot.runId].toSorted());
+  });
+
+  test("a point that is no longer on disk is not reused: the next call takes its own", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const first = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, () => undefined);
+    rmSync(first.snapshot.path);
+    const second = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
+    expect(second.snapshot.runId).not.toBe(first.snapshot.runId);
+    expect(second.snapshot.runId).toMatch(/^note-delete-/);
+    expect(existsSync(second.snapshot.path)).toBe(true);
+  });
+
+  test("an operation that throws keeps its point, and later calls run behind it", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const taken: string[] = [];
+    expect(() =>
+      gate(vault, BRAIN_SNAPSHOT_REASON.entityMerge, (point) => {
+        taken.push(point.runId);
+        throw new Error("merge failed");
+      }),
+    ).toThrow("merge failed");
+    expect(taken).toHaveLength(1);
+    expect(existsSync(snapshotPath(vault, taken[0]!))).toBe(true);
+    const after = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
+    expect(after.snapshot.runId).toBe(taken[0]!);
+    expect(listSnapshots(vault).snapshots.map((s) => s.run_id)).toEqual([taken[0]!]);
+  });
+
+  test("a freeze that begins after the point refuses the next call that would run behind it", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const ran: string[] = [];
+    gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => ran.push("first"));
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => ran.push("second"))).toThrow(
+      VaultFrozenError,
+    );
+    expect(ran).toEqual(["first"]);
+  });
+
+  test("a call for another vault inside the operation takes its own point", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const other = mkdtempSync(join(tmpdir(), "o2b-one-point-other-"));
+    const otherConfig = join(configHome, "other.yaml");
+    try {
+      atomicWriteFileSync(otherConfig, `vault: ${other}\n`);
+      bootstrapBrain(other, { configPath: otherConfig });
+      const outerRun = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, (point) => {
+        const otherRunId = gate(other, BRAIN_SNAPSHOT_REASON.noteDelete, (p) => p.runId).result;
+        // A call for the first vault after the other vault's call still
+        // runs behind the first vault's point.
+        const again = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, (p) => p.runId).result;
+        expect(again).toBe(point.runId);
+        return otherRunId;
+      });
+      const innerRunId: string = outerRun.result;
+      expect(innerRunId).toMatch(/^note-delete-/);
+      expect(existsSync(snapshotPath(other, innerRunId))).toBe(true);
+      expect(listSnapshots(other).snapshots).toHaveLength(1);
+      expect(listSnapshots(vault).snapshots).toHaveLength(1);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 });
