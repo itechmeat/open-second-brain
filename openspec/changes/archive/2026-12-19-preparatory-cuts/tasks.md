@@ -263,6 +263,7 @@ The time parser and the version comparison are already in the text kernel: merge
 - Install adapters: every adapter wrote the host configuration before the manifest write reached its new guard, so a frozen vault left a host entry the manifest did not record. `assertManifestWritable` runs at the top of every adapter's apply and uninstall, behind the dry-run flag, and the vault guard census counts it as a guard.
 - Census floors: the destructive census and the vault guard census raise their non-vacuity floors to just under the `src/core` measurement, and the overwrite class check states its measured relation to the removal rows.
 - Design text: Decision 8 now says that feedback events and learned weights stay writable on a frozen vault, as the code and its test do.
+- Second review round: a reused point runs the write guard as taking a new point does, so a freeze or a migration that begins during a sweep refuses its next step; the hygiene apply builds one gate for the whole apply instead of one per finding; an install that names no vault judges no directory, in the adapters' guard and in the manifest write; every adapter is held by one table test to refuse a frozen vault before any write under the host home, and the obligation tool by a test to take its own point on each call. The vault guard census classifies 129 guarded and 156 excluded modules.
 
 ## Workflow follow-up
 
