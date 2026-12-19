@@ -20,6 +20,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -269,10 +270,21 @@ export async function exportTraces(
   }
 }
 
-export function writeTraces(dir: string, traces: ReadonlyArray<Trace>): void {
-  if (existsSync(dir) && readdirSync(dir).length > 0) {
+/** Refuse a destination that is no directory, or one that already holds files. */
+function requireFreshDirectory(dir: string): void {
+  if (!existsSync(dir)) return;
+  if (!statSync(dir).isDirectory()) {
+    throw new TraceError(
+      `${dir} is not a directory; traces are written into a fresh directory only`,
+    );
+  }
+  if (readdirSync(dir).length > 0) {
     throw new TraceError(`${dir} is not empty; traces are written into a fresh directory only`);
   }
+}
+
+export function writeTraces(dir: string, traces: ReadonlyArray<Trace>): void {
+  requireFreshDirectory(dir);
   mkdirSync(dir, { recursive: true });
   for (const trace of traces)
     writeFileSync(join(dir, `${trace.schedule}${TRACE_EXTENSION}`), traceText(trace));
@@ -324,11 +336,7 @@ export async function runTraces(
     throw error;
   }
   try {
-    if (options.out !== null && existsSync(options.out) && readdirSync(options.out).length > 0) {
-      throw new TraceError(
-        `${options.out} is not empty; traces are written into a fresh directory only`,
-      );
-    }
+    if (options.out !== null) requireFreshDirectory(options.out);
     const traces = await exportTraces(schedules, exporter, options.model);
     if (options.out !== null) {
       writeTraces(options.out, traces);
