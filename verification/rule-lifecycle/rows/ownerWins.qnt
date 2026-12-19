@@ -92,39 +92,39 @@ module ownerWinsRow {
     sawAutoSubject: false,
   }
 
-  pure def recFor(x: str, now: int): Stored =
+  pure def recFor(x: str): Stored =
     if (x == "owner-status")
-      { id: "H", kind: "owner", auth: "human", stamp: now,
+      { id: "H", kind: "owner", auth: "human", stamp: 1,
         value: "retired", extra: "user-rejected", target: "status" }
     else if (x == "owner-words")
-      { id: "P", kind: "owner", auth: "human", stamp: now,
+      { id: "P", kind: "owner", auth: "human", stamp: 1,
         value: "OwnerWords", extra: "-", target: "words" }
     else if (x == "owner-words-2")
-      { id: "P2", kind: "owner", auth: "human", stamp: now,
+      { id: "P2", kind: "owner", auth: "human", stamp: 2,
         value: "OwnerWords2", extra: "-", target: "words" }
     else if (x == "owner-subject")
-      { id: "S", kind: "owner", auth: "human", stamp: now,
+      { id: "S", kind: "owner", auth: "human", stamp: 1,
         value: "person:tone", extra: "-", target: "subject" }
     else if (x == "pass-retire-agent")
-      { id: "R", kind: "pass", auth: "agent", stamp: now,
+      { id: "R", kind: "pass", auth: "agent", stamp: 2,
         value: "retired", extra: "stale-no-evidence", target: "status" }
     else if (x == "pass-retire-model")
-      { id: "RM", kind: "pass", auth: "model", stamp: now,
+      { id: "RM", kind: "pass", auth: "model", stamp: 2,
         value: "retired", extra: "stale-no-evidence", target: "status" }
     else if (x == "agent-words")
-      { id: "W", kind: "auto", auth: "agent", stamp: now,
+      { id: "W", kind: "auto", auth: "agent", stamp: 3,
         value: "AgentWords", extra: "-", target: "words" }
     else if (x == "model-words")
-      { id: "MW", kind: "auto", auth: "model", stamp: now,
+      { id: "MW", kind: "auto", auth: "model", stamp: 3,
         value: "ModelWords", extra: "-", target: "words" }
     else if (x == "agent-subject")
-      { id: "C", kind: "auto", auth: "agent", stamp: now,
+      { id: "C", kind: "auto", auth: "agent", stamp: 4,
         value: "project:alpha", extra: "-", target: "subject" }
     else if (x == "model-subject")
-      { id: "MC", kind: "auto", auth: "model", stamp: now,
+      { id: "MC", kind: "auto", auth: "model", stamp: 4,
         value: "project:beta", extra: "-", target: "subject" }
     else if (x == "create")
-      { id: "N", kind: "create", auth: "agent", stamp: now,
+      { id: "N", kind: "create", auth: "agent", stamp: 5,
         value: "-", extra: "-", target: "K" }
     else NO_REC
 
@@ -142,15 +142,10 @@ module ownerWinsRow {
         words: { ...BASE_WORD, stamp: rr.stamp, rec: rr.id },
         subject: { ...BASE_SUBJECT, stamp: rr.stamp, rec: rr.id } }
     } else if (rr.kind == "create") {
-      if (acc.ownerStatus.value == "retired")
-        { ...acc,
-          words: setReg(acc.words, "P1", "none", rr.stamp, rr.id, rr.kind),
-          subject: setReg(acc.subject, "unclassified", "none", rr.stamp, rr.id, rr.kind) }
-      else
-        { ...START,
-          status: { value: "confirmed", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" },
-          words: { value: "P1", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" },
-          subject: { value: "unclassified", auth: "none", stamp: rr.stamp, rec: rr.id, kind: "create" } }
+      { ...acc,
+        status: setReg(acc.status, "confirmed", rr.auth, rr.stamp, rr.id, rr.kind),
+        words: setReg(acc.words, "P1", rr.auth, rr.stamp, rr.id, rr.kind),
+        subject: setReg(acc.subject, "unclassified", rr.auth, rr.stamp, rr.id, rr.kind) }
     } else if (rr.kind == "owner") {
       val effAuth = rr.auth
       if (rr.target == "status")
@@ -230,10 +225,9 @@ module ownerWinsRow {
   ): Next = {
     if (not(RECORDS.contains(x)) or not(READERS.contains(r))) { enabled: false, st: st }
     else {
-      val id0 = recFor(x, now).id
-      if (st.seen.get(r).contains(id0)) { enabled: true, st: st }
+      val rr = recFor(x)
+      if (st.seen.get(r).contains(rr.id)) { enabled: true, st: st }
       else {
-        val rr = recFor(x, now + st.seen.get(r).size())
         val sc = stepFold(st.facts.get(r), rr, rule)
         { enabled: true,
           st: { facts: st.facts.set(r, sc),

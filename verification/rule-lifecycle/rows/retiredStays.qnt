@@ -73,27 +73,27 @@ module retiredStaysRow {
     badNewLife: false,
   }
 
-  pure def recFor(x: str, now: int): Stored =
+  pure def recFor(x: str): Stored =
     if (x == "retire-agent")
-      { id: "R", kind: "retire", auth: "agent", stamp: now,
+      { id: "R", kind: "retire", auth: "agent", stamp: 1,
         value: "stale-no-evidence", extra: "-", target: "K" }
     else if (x == "retire-model")
-      { id: "RM", kind: "retire", auth: "model", stamp: now,
+      { id: "RM", kind: "retire", auth: "model", stamp: 1,
         value: "stale-no-evidence", extra: "-", target: "K" }
     else if (x == "owner-reject")
-      { id: "H", kind: "owner-reject", auth: "human", stamp: now,
+      { id: "H", kind: "owner-reject", auth: "human", stamp: 1,
         value: "user-rejected", extra: "-", target: "K" }
     else if (x == "owner-write")
-      { id: "O", kind: "owner-write", auth: "human", stamp: now,
+      { id: "O", kind: "owner-write", auth: "human", stamp: 2,
         value: "confirmed", extra: "-", target: "K" }
     else if (x == "merge-local")
-      { id: "M", kind: "merge-local", auth: "agent", stamp: now,
+      { id: "M", kind: "merge-local", auth: "agent", stamp: 3,
         value: "confirmed", extra: "-", target: "K" }
     else if (x == "merge-stale")
-      { id: "X", kind: "merge-stale", auth: "agent", stamp: now,
+      { id: "X", kind: "merge-stale", auth: "agent", stamp: 4,
         value: "confirmed", extra: "-", target: "K" }
     else if (x == "create")
-      { id: "C", kind: "create", auth: "agent", stamp: now,
+      { id: "C", kind: "create", auth: "agent", stamp: 5,
         value: "W2", extra: "P2", target: "K" }
     else NO_REC
 
@@ -197,10 +197,9 @@ module retiredStaysRow {
   ): Next = {
     if (not(RECORDS.contains(x)) or not(READERS.contains(r))) { enabled: false, st: st }
     else {
-      val id0 = recFor(x, now).id
-      if (st.seen.get(r).contains(id0)) { enabled: true, st: st }
+      val rr = recFor(x)
+      if (st.seen.get(r).contains(rr.id)) { enabled: true, st: st }
       else {
-        val rr = recFor(x, now + st.seen.get(r).size())
         val sc = stepFold(st.facts.get(r), rr, rule)
         { enabled: true,
           st: { facts: st.facts.set(r, sc),

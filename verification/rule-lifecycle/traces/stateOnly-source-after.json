@@ -123,14 +123,14 @@
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "yes"
               },
               "ex": {
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "yes"
               },
               "sawRemoval": false,
@@ -141,14 +141,14 @@
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "retired"
               },
               "words": {
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "W2"
               }
             },
@@ -217,14 +217,14 @@
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "yes"
               },
               "ex": {
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "yes"
               },
               "sawRemoval": false,
@@ -235,14 +235,14 @@
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "retired"
               },
               "words": {
                 "auth": "agent",
                 "kind": "content",
                 "rec": "SRC",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "W2"
               }
             },

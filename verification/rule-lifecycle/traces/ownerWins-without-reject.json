@@ -182,7 +182,7 @@
                 "auth": "agent",
                 "kind": "pass",
                 "rec": "R",
-                "stamp": 1,
+                "stamp": 2,
                 "value": "retired"
               },
               "subject": {

@@ -119,7 +119,7 @@ module convergenceRow {
         else { ...s, out2: PEND, pend: PEND2, out1: if (s.pend == PEND1) LOST else s.out1 }
       } else s
     } else if (sym == L0) {
-      if (s.owner == -1) s
+      if (s.owner != 0) s
       else { ...s, owner: -1, pend: 0,
         out1: if (s.pend == PEND1) LOST else s.out1,
         out2: if (s.pend == PEND2) LOST else s.out2 }

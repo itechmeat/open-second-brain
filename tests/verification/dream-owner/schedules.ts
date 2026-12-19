@@ -149,10 +149,13 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("gate", "exclusive-request-race", "fresh", 10, [
     step("gate", 0),
     step("gate", 0),
-    step("startPass", 0),
     step("write", 1, 5),
     step("deliver", 0, 1, 0),
+    step("write", 2, 7),
     step("gate", 0),
+    step("deliver", 1, 0, 0),
+    step("deliver", 1, 0, 0),
     step("gate", 1),
+    step("gate", 2),
   ]),
 ];

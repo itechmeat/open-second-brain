@@ -53,16 +53,17 @@ module stateOnlyRow {
     sawSource: false,
   }
 
-  pure def recFor(x: str, now: int, rule: str): Stored =
+  pure def recFor(x: str, rule: str): Stored =
     if (x == "remove")
-      { id: "RM", kind: "remove", auth: "agent", stamp: now,
+      { id: "RM", kind: "remove", auth: "agent", stamp: 1,
         value: "", extra: "-", target: "K" }
     else if (x == "state")
-      { id: "ST", kind: "state", auth: "agent", stamp: now,
+      { id: "ST", kind: "state", auth: "agent",
+        stamp: if (rule == STATE_AFTER_SOURCE) 4 else 2,
         value: if (rule == STATE_AFTER_SOURCE) "W2" else "",
         extra: "retired", target: "K" }
     else if (x == "source")
-      { id: "SRC", kind: "content", auth: "agent", stamp: now,
+      { id: "SRC", kind: "content", auth: "agent", stamp: 3,
         value: "W2", extra: "retired", target: "K" }
     else NO_REC
 
@@ -130,10 +131,9 @@ module stateOnlyRow {
   ): Next = {
     if (not(RECORDS.contains(x)) or not(READERS.contains(r))) { enabled: false, st: st }
     else {
-      val id0 = recFor(x, now, rule).id
-      if (st.seen.get(r).contains(id0)) { enabled: true, st: st }
+      val rr = recFor(x, rule)
+      if (st.seen.get(r).contains(rr.id)) { enabled: true, st: st }
       else {
-        val rr = recFor(x, now + st.seen.get(r).size(), rule)
         val sc = stepFold(st.facts.get(r), rr, rule)
         { enabled: true,
           st: { facts: st.facts.set(r, sc),

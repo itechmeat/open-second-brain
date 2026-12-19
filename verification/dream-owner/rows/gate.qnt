@@ -8,14 +8,14 @@ module gateRow {
   import dream_records.* from "../records"
 
   pure val VARIANTS = Set("fresh", "noted")
-  pure val WRITE_WHO_VALUES = Set(1)
-  pure val WRITE_A_VALUES = Set(1, 3, 5)
-  pure val DELIVER_WHO_VALUES = Set(0)
-  pure val DELIVER_A_VALUES = Set(1)
+  pure val WRITE_WHO_VALUES = Set(1, 2)
+  pure val WRITE_A_VALUES = Set(1, 3, 5, 7)
+  pure val DELIVER_WHO_VALUES = Set(0, 1, 2)
+  pure val DELIVER_A_VALUES = Set(0, 1, 2)
   pure val DELIVER_B_VALUES = Set(0)
   pure val LOOK_WHO_VALUES = Set(0)
-  pure val GATE_WHO_VALUES = Set(0, 1)
-  pure val STARTPASS_WHO_VALUES = Set(0, 1)
+  pure val GATE_WHO_VALUES = Set(0, 1, 2)
+  pure val STARTPASS_WHO_VALUES = Set(0, 1, 2)
   pure val RELINQUISH_WHO_VALUES = Set(0)
   pure val RELEASE_WHO_VALUES = Set(0)
   pure val RELEASE_A_VALUES = Set(0)
@@ -28,8 +28,13 @@ module gateRow {
   pure val RUNWINDOW_WHO_VALUES = Set(0)
   pure val RUNWINDOW_A_VALUES = Set(0)
   pure val CRASH_WHO_VALUES = Set(0)
-  pure val SETLOCK_WHO_VALUES = Set(0)
+  pure val SETLOCK_WHO_VALUES = Set(0, 1, 2)
   pure val SETLOCK_A_VALUES = Set(0, 1, 2)
+
+  pure val WRITE_C1 = 1
+  pure val WRITE_F1 = 3
+  pure val WRITE_R1 = 5
+  pure val WRITE_R2 = 7
 
   type GFold = { owner: int, via: int, since: int, pend: int }
   pure val GINIT: GFold = { owner: -1, via: 0, since: 0, pend: 0 }
@@ -43,17 +48,24 @@ module gateRow {
     wc1: bool,
     wf1: bool,
     wr1: bool,
-    h0c1: bool,
-    h0f1: bool,
-    h0r1: bool,
+    wr2: bool,
+    oc1: int,
+    of1: int,
+    or1: int,
+    p01: int,
+    p02: int,
+    p10: int,
     relL1: bool,
     seen0: int,
     seen1: int,
+    seen2: int,
     unread0: bool,
     ticket0: int,
     ticket1: int,
-    lockHolder: int,
-    lockLive: bool,
+    ticket2: int,
+    lock0: bool,
+    lock1: bool,
+    lock2: bool,
     bad: bool,
     claimPassSeen: bool,
   }
@@ -66,32 +78,70 @@ module gateRow {
       wc1: false,
       wf1: false,
       wr1: false,
-      h0c1: false,
-      h0f1: false,
-      h0r1: false,
+      wr2: false,
+      oc1: 0,
+      of1: 0,
+      or1: 0,
+      p01: 0,
+      p02: 0,
+      p10: 0,
       relL1: false,
       seen0: if (choice == "noted") 1 else 0,
       seen1: 0,
+      seen2: 0,
       unread0: false,
       ticket0: 0,
       ticket1: 0,
-      lockHolder: NULL_DEV,
-      lockLive: false,
+      ticket2: 0,
+      lock0: false,
+      lock1: false,
+      lock2: false,
       bad: false,
       claimPassSeen: false,
     }
 
   pure def seenOf(st: State, device: int): int =
-    if (device == 0) st.seen0 else st.seen1
+    if (device == 0) st.seen0 else if (device == 1) st.seen1 else st.seen2
 
   pure def setSeen(st: State, device: int, value: int): State =
-    if (device == 0) { ...st, seen0: value } else { ...st, seen1: value }
+    if (device == 0) { ...st, seen0: value }
+    else if (device == 1) { ...st, seen1: value }
+    else { ...st, seen2: value }
 
   pure def ticketOf(st: State, device: int): int =
-    if (device == 0) st.ticket0 else st.ticket1
+    if (device == 0) st.ticket0 else if (device == 1) st.ticket1 else st.ticket2
 
   pure def setTicket(st: State, device: int, value: int): State =
-    if (device == 0) { ...st, ticket0: value } else { ...st, ticket1: value }
+    if (device == 0) { ...st, ticket0: value }
+    else if (device == 1) { ...st, ticket1: value }
+    else { ...st, ticket2: value }
+
+  pure def lockOf(st: State, device: int): bool =
+    if (device == 0) st.lock0 else if (device == 1) st.lock1 else st.lock2
+
+  pure def setLockOf(st: State, device: int, value: bool): State =
+    if (device == 0) { ...st, lock0: value }
+    else if (device == 1) { ...st, lock1: value }
+    else { ...st, lock2: value }
+
+  pure def writtenCount(st: State): int =
+    (if (st.wc1) 1 else 0) + (if (st.wf1) 1 else 0)
+      + (if (st.wr1) 1 else 0)
+
+  pure def device2Written(st: State): int = if (st.wr2) 1 else 0
+
+  pure def symAtOrder(st: State, order: int): str =
+    if (st.wc1 and st.oc1 == order) C1
+    else if (st.wf1 and st.of1 == order) F1
+    else if (st.wr1 and st.or1 == order) R1
+    else "-"
+
+  pure def codeOf(sym: str): int =
+    if (sym == C1) 1
+    else if (sym == F1) 2
+    else if (sym == R1) 3
+    else if (sym == R2) 5
+    else 0
 
   pure def gStepFold(f: GFold, code: int): GFold =
     if (code == 0) (if (f.owner == -1) { ...f, owner: 0, via: VIA_CLAIM, since: 1 } else f)
@@ -105,88 +155,101 @@ module gateRow {
       if (f.owner != -1 and f.pend == 1)
         { ...f, owner: 1, via: VIA_RELEASE, since: 5, pend: 0 }
       else f
+    } else if (code == 5) {
+      if (f.owner == -1) { ...f, owner: 2, via: VIA_REQUEST, since: 6, pend: 0 }
+      else if (f.owner != 2) { ...f, pend: 2 }
+      else f
     } else f
+
+  pure def foldWritten(st: State, start: GFold, limit: int): GFold = {
+    val s1 = if (limit >= 1) gStepFold(start, codeOf(symAtOrder(st, 1))) else start
+    val s2 = if (limit >= 2) gStepFold(s1, codeOf(symAtOrder(st, 2))) else s1
+    val s3 = if (limit >= 3) gStepFold(s2, codeOf(symAtOrder(st, 3))) else s2
+    if (limit >= 4) gStepFold(s3, codeOf(symAtOrder(st, 4))) else s3
+  }
 
   pure def foldDevice(st: State, device: int): GFold = {
     val s0 = GINIT
-    val s1 = if (device == 0) gStepFold(s0, 0) else s0
-    val s2 =
-      if (device == 0) (if (st.h0c1) gStepFold(s1, 1) else s1)
-      else (if (st.wc1) gStepFold(s1, 1) else s1)
-    val s3 =
-      if (device == 0) (if (st.h0f1) gStepFold(s2, 2) else s2)
-      else (if (st.wf1) gStepFold(s2, 2) else s2)
-    val s4 =
-      if (device == 0) (if (st.h0r1) gStepFold(s3, 3) else s3)
-      else (if (st.wr1) gStepFold(s3, 3) else s3)
-    if (device == 0 and st.relL1) gStepFold(s4, 4) else s4
+    if (device == 0) {
+      val s1 = gStepFold(s0, 0)
+      val s2 = foldWritten(st, s1, st.p01)
+      val s3 = if (st.p02 >= 1) gStepFold(s2, codeOf("R2")) else s2
+      if (st.relL1) gStepFold(s3, 4) else s3
+    } else if (device == 1) {
+      val s1 = if (st.p10 >= 1) gStepFold(s0, 0) else s0
+      val s2 = foldWritten(st, s1, writtenCount(st))
+      if (st.p10 >= 2) gStepFold(s2, 4) else s2
+    } else (if (st.wr2) gStepFold(s0, 5) else s0)
   }
 
   pure def apply(
     choice: str, st: State, act: str, who: int, a: int, b: int, rule: str,
   ): Next = {
     if (act == "write") {
-      if (who == 1 and (a == 1 or a == 3 or a == 5)) {
-        if (a == 1 and not(st.wc1))
-          { enabled: true, record: C1, st: { ...st, wc1: true } }
-        else if (a == 3 and not(st.wf1))
-          { enabled: true, record: F1, st: { ...st, wf1: true } }
-        else if (a == 5 and not(st.wr1))
-          { enabled: true, record: R1, st: { ...st, wr1: true } }
-        else { enabled: false, st: st, record: "-" }
-      } else { enabled: false, st: st, record: "-" }
+      val order = writtenCount(st) + 1
+      if (who == 1 and a == WRITE_C1 and not(st.wc1))
+        { enabled: true, record: C1, st: { ...st, wc1: true, oc1: order } }
+      else if (who == 1 and a == WRITE_F1 and not(st.wf1))
+        { enabled: true, record: F1, st: { ...st, wf1: true, of1: order } }
+      else if (who == 1 and a == WRITE_R1 and not(st.wr1))
+        { enabled: true, record: R1, st: { ...st, wr1: true, or1: order } }
+      else if (who == 2 and a == WRITE_R2 and not(st.wr2))
+        { enabled: true, record: R2, st: { ...st, wr2: true } }
+      else { enabled: false, st: st, record: "-" }
     } else if (act == "deliver") {
-      val sym =
-        if (st.wc1 and not(st.h0c1)) C1
-        else if (st.wf1 and not(st.h0f1)) F1
-        else if (st.wr1 and not(st.h0r1)) R1 else "-"
-      if (who == 0 and a == 1 and sym != "-") {
-        val st2 =
-          if (sym == C1) { ...st, h0c1: true }
-          else if (sym == F1) { ...st, h0f1: true }
-          else { ...st, h0r1: true }
-        { enabled: true, record: sym, st: st2 }
+      if (who == 0 and a == 1 and st.p01 < writtenCount(st)) {
+        val sym = symAtOrder(st, st.p01 + 1)
+        { enabled: true, record: sym, st: { ...st, p01: st.p01 + 1 } }
+      } else if (who == 0 and a == 2 and st.p02 < device2Written(st)) {
+        { enabled: true, record: R2, st: { ...st, p02: st.p02 + 1 } }
+      } else if (who == 1 and a == 0 and st.p10 < 1 + (if (st.relL1) 1 else 0)) {
+        val sym = if (st.p10 == 0) C0 else L1
+        { enabled: true, record: sym, st: { ...st, p10: st.p10 + 1 } }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "gate") {
-      if (who == 0 or who == 1) {
-        val before = foldDevice(st, who)
-        val canRel = who == 0 and not(st.unread0) and before.owner == 0
-          and before.pend == 1 and not(st.lockLive) and not(st.relL1)
-        val stRel = if (canRel) { ...st, relL1: true } else st
-        val after = foldDevice(stRel, who)
-        val unread = who == 0 and st.unread0
-        val isClaim = after.owner == who and after.via == VIA_CLAIM
-          and after.since != 0
-        val seenBefore = isClaim and seenOf(st, who) == after.since
-        val seen2 =
-          if (isClaim and not(seenBefore) and rule != NO_CLAIM_SETTLE)
-            setSeen(stRel, who, after.since)
-          else stRel
-        val seenNow = isClaim and seenOf(seen2, who) == after.since
-        val mode =
-          if (canRel) 0
-          else if (after.owner == -1) 2
-          else if (after.owner != who) 0
-          else if (after.via == VIA_CLAIM and not(seenBefore)
-            and rule != NO_CLAIM_SETTLE) 0
-          else 1
-        val passed = not(unread) and mode != 0
-        val badPass = passed and
-          (unread or canRel or
-            (if (after.owner == -1) false
-             else after.owner != who or (after.via == VIA_CLAIM and not(seenBefore))))
-        val claimPass = passed and after.owner == who and after.via == VIA_CLAIM
-          and seenBefore
-        { enabled: true, record: if (passed) "pass" else "refuse",
-          st: { ...seen2,
-                ticket0: if (who == 0) mode else seen2.ticket0,
-                ticket1: if (who == 1) mode else seen2.ticket1,
-                bad: seen2.bad or badPass,
-                claimPassSeen: seen2.claimPassSeen or claimPass,
-                relL1: seen2.relL1 or canRel } }
+      if (who == 0 or who == 1 or who == 2) {
+        if (who == 0 and st.unread0) {
+          { enabled: true, record: "refuse", st: { ...st, ticket0: 0 } }
+        } else {
+          val before = foldDevice(st, who)
+          val canRel = who == 0 and before.owner == 0 and before.pend == 1
+            and not(st.lock0) and not(st.relL1)
+          val stRel = if (canRel) { ...st, relL1: true } else st
+          val after = foldDevice(stRel, who)
+          val unread = who == 0 and st.unread0
+          val isClaim = after.owner == who and after.via == VIA_CLAIM
+            and after.since != 0
+          val seenBefore = isClaim and seenOf(st, who) == after.since
+          val seen2 =
+            if (isClaim and not(seenBefore) and rule != NO_CLAIM_SETTLE)
+              setSeen(stRel, who, after.since)
+            else stRel
+          val mode =
+            if (canRel) 0
+            else if (after.owner == -1) 2
+            else if (after.owner != who) 0
+            else if (after.via == VIA_CLAIM and not(seenBefore)
+              and rule != NO_CLAIM_SETTLE) 0
+            else 1
+          val passed = not(unread) and mode != 0
+          val badPass = passed and
+            (unread or canRel or
+              (if (after.owner == -1) false
+               else after.owner != who or (after.via == VIA_CLAIM and not(seenBefore))))
+          val claimPass = passed and after.owner == who and after.via == VIA_CLAIM
+            and seenBefore
+          { enabled: true, record: if (passed) "pass" else "refuse",
+            st: { ...seen2,
+                  ticket0: if (who == 0) mode else seen2.ticket0,
+                  ticket1: if (who == 1) mode else seen2.ticket1,
+                  ticket2: if (who == 2) mode else seen2.ticket2,
+                  bad: seen2.bad or badPass,
+                  claimPassSeen: seen2.claimPassSeen or claimPass,
+                  relL1: seen2.relL1 or canRel } }
+        }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "startPass") {
-      if (who == 0 or who == 1) {
+      if (who == 0 or who == 1 or who == 2) {
         val mode = ticketOf(st, who)
         val before = foldDevice(st, who)
         val unread = who == 0 and st.unread0
@@ -194,7 +257,7 @@ module gateRow {
           and before.since != 0
         val seenNow = isClaim and seenOf(st, who) == before.since
         val settled = not(isClaim) or seenNow or rule == NO_CLAIM_SETTLE
-        val lockBlocked = st.lockLive and st.lockHolder != who
+        val lockBlocked = lockOf(st, who)
         val passed = not(unread) and mode != 0 and not(lockBlocked)
           and (if (before.owner == -1) mode == 2
                else before.owner == who and settled)
@@ -202,30 +265,30 @@ module gateRow {
           (unread or mode == 0 or
             (if (before.owner == -1) mode != 2
              else before.owner != who or (before.via == VIA_CLAIM and not(seenNow))))
+        val stNext = { ...setTicket(st, who, 0),
+                       bad: st.bad or badPass }
         { enabled: mode != 0, record: if (passed) "pass" else "refuse",
-          st: { ...st,
-                ticket0: if (who == 0) 0 else st.ticket0,
-                ticket1: if (who == 1) 0 else st.ticket1,
-                lockHolder: if (passed) who else st.lockHolder,
-                lockLive: if (passed) true else st.lockLive,
-                bad: st.bad or badPass } }
+          st: if (passed) setLockOf(stNext, who, true) else stNext }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "setUnreadable") {
       if (who == 0 and (a == 0 or a == 1))
         { enabled: true, record: "unreadable", st: { ...st, unread0: a == 1 } }
       else { enabled: false, st: st, record: "-" }
     } else if (act == "setLock") {
-      if (who == 0 and (a == 0 or a == 1 or a == 2))
+      if ((who == 0 or who == 1 or who == 2) and (a == 0 or a == 1 or a == 2))
         { enabled: true, record: "lock",
-          st: { ...st,
-                lockHolder: if (a == 0) NULL_DEV else who,
-                lockLive: a == 1 } }
+          st: setLockOf(st, who, a == 1) }
       else { enabled: false, st: st, record: "-" }
     } else if (act == "crash") {
       if (who == 0)
         { enabled: true, record: "crash",
-          st: { ...st, ticket0: 0,
-                lockLive: if (st.lockHolder == 0) false else st.lockLive } }
+          st: { ...setTicket(st, 0, 0), lock0: false } }
+      else if (who == 1)
+        { enabled: true, record: "crash",
+          st: { ...setTicket(st, 1, 0), lock1: false } }
+      else if (who == 2)
+        { enabled: true, record: "crash",
+          st: { ...setTicket(st, 2, 0), lock2: false } }
       else { enabled: false, st: st, record: "-" }
     } else { enabled: false, st: st, record: "-" }
   }

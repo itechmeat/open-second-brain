@@ -274,7 +274,7 @@
                 "auth": "agent",
                 "kind": "merge-stale",
                 "rec": "X",
-                "stamp": 2,
+                "stamp": 4,
                 "value": "-"
               },
               "retAuth": {
@@ -290,7 +290,7 @@
                 "auth": "agent",
                 "kind": "merge-stale",
                 "rec": "X",
-                "stamp": 2,
+                "stamp": 4,
                 "value": "confirmed"
               },
               "words": {

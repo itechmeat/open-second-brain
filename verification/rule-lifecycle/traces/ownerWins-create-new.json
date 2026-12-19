@@ -182,7 +182,7 @@
                 "auth": "agent",
                 "kind": "pass",
                 "rec": "R",
-                "stamp": 1,
+                "stamp": 2,
                 "value": "retired"
               },
               "subject": {
@@ -298,31 +298,31 @@
                 "stamp": -999,
                 "value": "-"
               },
-              "sawAutoStatus": false,
+              "sawAutoStatus": true,
               "sawAutoSubject": false,
               "sawAutoWords": false,
               "sawOwnerStatus": false,
               "sawOwnerSubject": false,
               "sawOwnerWords": false,
               "status": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "confirmed"
               },
               "subject": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "unclassified"
               },
               "words": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "P1"
               }
             },

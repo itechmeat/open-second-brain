@@ -158,7 +158,7 @@
                 "auth": "agent",
                 "kind": "merge-stale",
                 "rec": "X",
-                "stamp": 1,
+                "stamp": 4,
                 "value": "-"
               },
               "retAuth": {
@@ -174,7 +174,7 @@
                 "auth": "agent",
                 "kind": "merge-stale",
                 "rec": "X",
-                "stamp": 1,
+                "stamp": 4,
                 "value": "confirmed"
               },
               "words": {
@@ -274,14 +274,14 @@
                 "auth": "human",
                 "kind": "owner-reject",
                 "rec": "H",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "user-rejected"
               },
               "retAuth": {
                 "auth": "human",
                 "kind": "owner-reject",
                 "rec": "H",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "human"
               },
               "sawLateWrite": false,
@@ -290,7 +290,7 @@
                 "auth": "human",
                 "kind": "owner-reject",
                 "rec": "H",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "retired"
               },
               "words": {

@@ -4,7 +4,18 @@
   "row": "gate",
   "initial": "fresh",
   "maxSteps": 10,
-  "steps": ["gate", "gate", "startPass", "write", "deliver", "gate", "gate"],
+  "steps": [
+    "gate",
+    "gate",
+    "write",
+    "deliver",
+    "write",
+    "gate",
+    "deliver",
+    "deliver",
+    "gate",
+    "gate"
+  ],
   "states": [
     {
       "action": "init",
@@ -26,20 +37,27 @@
         "st": {
           "bad": false,
           "claimPassSeen": false,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": false,
-          "lockHolder": -1,
-          "lockLive": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
           "relL1": false,
           "seen0": 0,
           "seen1": 0,
+          "seen2": 0,
           "ticket0": 0,
           "ticket1": 0,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": false
+          "wr1": false,
+          "wr2": false
         }
       }
     },
@@ -63,20 +81,27 @@
         "st": {
           "bad": false,
           "claimPassSeen": false,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": false,
-          "lockHolder": -1,
-          "lockLive": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
           "relL1": false,
           "seen0": 1,
           "seen1": 0,
+          "seen2": 0,
           "ticket0": 0,
           "ticket1": 0,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": false
+          "wr1": false,
+          "wr2": false
         }
       }
     },
@@ -100,57 +125,27 @@
         "st": {
           "bad": false,
           "claimPassSeen": true,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": false,
-          "lockHolder": -1,
-          "lockLive": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
           "relL1": false,
           "seen0": 1,
           "seen1": 0,
+          "seen2": 0,
           "ticket0": 1,
           "ticket1": 0,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": false
-        }
-      }
-    },
-    {
-      "action": "startPass",
-      "picks": {
-        "a": null,
-        "b": null,
-        "picked": null,
-        "who": 0
-      },
-      "vars": {
-        "#meta": {
-          "index": 3
-        },
-        "act": "startPass",
-        "choice": "fresh",
-        "idx": 3,
-        "reader": 0,
-        "record": "pass",
-        "st": {
-          "bad": false,
-          "claimPassSeen": true,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": false,
-          "lockHolder": 0,
-          "lockLive": true,
-          "relL1": false,
-          "seen0": 1,
-          "seen1": 0,
-          "ticket0": 0,
-          "ticket1": 0,
-          "unread0": false,
-          "wc1": false,
-          "wf1": false,
-          "wr1": false
+          "wr1": false,
+          "wr2": false
         }
       }
     },
@@ -164,30 +159,37 @@
       },
       "vars": {
         "#meta": {
-          "index": 4
+          "index": 3
         },
         "act": "write",
         "choice": "fresh",
-        "idx": 4,
+        "idx": 3,
         "reader": 1,
         "record": "R1",
         "st": {
           "bad": false,
           "claimPassSeen": true,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": false,
-          "lockHolder": 0,
-          "lockLive": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
           "relL1": false,
           "seen0": 1,
           "seen1": 0,
-          "ticket0": 0,
+          "seen2": 0,
+          "ticket0": 1,
           "ticket1": 0,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": true
+          "wr1": true,
+          "wr2": false
         }
       }
     },
@@ -201,30 +203,81 @@
       },
       "vars": {
         "#meta": {
-          "index": 5
+          "index": 4
         },
         "act": "deliver",
         "choice": "fresh",
-        "idx": 5,
+        "idx": 4,
         "reader": 0,
         "record": "R1",
         "st": {
           "bad": false,
           "claimPassSeen": true,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": true,
-          "lockHolder": 0,
-          "lockLive": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 0,
           "relL1": false,
           "seen0": 1,
           "seen1": 0,
-          "ticket0": 0,
+          "seen2": 0,
+          "ticket0": 1,
           "ticket1": 0,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": true
+          "wr1": true,
+          "wr2": false
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "a": 7,
+        "b": null,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "write",
+        "choice": "fresh",
+        "idx": 5,
+        "reader": 2,
+        "record": "R2",
+        "st": {
+          "bad": false,
+          "claimPassSeen": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 0,
+          "relL1": false,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 1,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": true,
+          "wr2": true
         }
       }
     },
@@ -244,24 +297,119 @@
         "choice": "fresh",
         "idx": 6,
         "reader": 0,
-        "record": "pass",
+        "record": "refuse",
         "st": {
           "bad": false,
           "claimPassSeen": true,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": true,
-          "lockHolder": 0,
-          "lockLive": true,
-          "relL1": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 0,
+          "relL1": true,
           "seen0": 1,
           "seen1": 0,
-          "ticket0": 1,
+          "seen2": 0,
+          "ticket0": 0,
           "ticket1": 0,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": true
+          "wr1": true,
+          "wr2": true
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 7
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 7,
+        "reader": 1,
+        "record": "C0",
+        "st": {
+          "bad": false,
+          "claimPassSeen": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 1,
+          "relL1": true,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": true,
+          "wr2": true
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 8
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 8,
+        "reader": 1,
+        "record": "L1",
+        "st": {
+          "bad": false,
+          "claimPassSeen": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 2,
+          "relL1": true,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": true,
+          "wr2": true
         }
       }
     },
@@ -275,30 +423,81 @@
       },
       "vars": {
         "#meta": {
-          "index": 7
+          "index": 9
         },
         "act": "gate",
         "choice": "fresh",
-        "idx": 7,
+        "idx": 9,
         "reader": 1,
         "record": "pass",
         "st": {
           "bad": false,
           "claimPassSeen": true,
-          "h0c1": false,
-          "h0f1": false,
-          "h0r1": true,
-          "lockHolder": 0,
-          "lockLive": true,
-          "relL1": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 2,
+          "relL1": true,
           "seen0": 1,
           "seen1": 0,
-          "ticket0": 1,
+          "seen2": 0,
+          "ticket0": 0,
           "ticket1": 1,
+          "ticket2": 0,
           "unread0": false,
           "wc1": false,
           "wf1": false,
-          "wr1": true
+          "wr1": true,
+          "wr2": true
+        }
+      }
+    },
+    {
+      "action": "gate",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 10
+        },
+        "act": "gate",
+        "choice": "fresh",
+        "idx": 10,
+        "reader": 2,
+        "record": "pass",
+        "st": {
+          "bad": false,
+          "claimPassSeen": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 1,
+          "p01": 1,
+          "p02": 0,
+          "p10": 2,
+          "relL1": true,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 1,
+          "ticket2": 1,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": true,
+          "wr2": true
         }
       }
     }

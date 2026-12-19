@@ -65,36 +65,36 @@ module retireKeepsRow {
     evidenceRecords: 0,
   }
 
-  pure def recFor(x: str, now: int): Stored =
+  pure def recFor(x: str): Stored =
     if (x == "retire-agent")
-      { id: "R-agent", kind: "retire", auth: "agent", stamp: now,
+      { id: "R-agent", kind: "retire", auth: "agent", stamp: 2,
         value: "stale-no-evidence", extra: "-", target: "K" }
     else if (x == "retire-human")
-      { id: "R-human", kind: "retire", auth: "human", stamp: now,
+      { id: "R-human", kind: "retire", auth: "human", stamp: 3,
         value: "user-rejected", extra: "-", target: "K" }
     else if (x == "retire-model")
-      { id: "R-model", kind: "retire", auth: "model", stamp: now,
+      { id: "R-model", kind: "retire", auth: "model", stamp: 4,
         value: "stale-no-evidence", extra: "-", target: "K" }
     else if (x == "merge-agent")
-      { id: "M-agent", kind: "merge", auth: "agent", stamp: now,
+      { id: "M-agent", kind: "merge", auth: "agent", stamp: 5,
         value: "merged-into", extra: "-", target: "K" }
     else if (x == "supersede-agent")
-      { id: "S-agent", kind: "supersede", auth: "agent", stamp: now,
+      { id: "S-agent", kind: "supersede", auth: "agent", stamp: 6,
         value: "superseded-by-context", extra: "-", target: "K" }
     else if (x == "expire-agent")
-      { id: "E-agent", kind: "expire", auth: "agent", stamp: now,
+      { id: "E-agent", kind: "expire", auth: "agent", stamp: 7,
         value: "expired-unconfirmed", extra: "-", target: "K" }
     else if (x == "tombstone-agent")
-      { id: "T-agent", kind: "tombstone", auth: "agent", stamp: now,
+      { id: "T-agent", kind: "tombstone", auth: "agent", stamp: 8,
         value: "superseded-by-context", extra: "-", target: "K" }
     else if (x == "forget")
-      { id: "F", kind: "remove", auth: "agent", stamp: now,
+      { id: "F", kind: "remove", auth: "agent", stamp: 9,
         value: "", extra: "-", target: "K" }
     else if (x == "create")
-      { id: "N", kind: "create", auth: "agent", stamp: now,
+      { id: "N", kind: "create", auth: "agent", stamp: 10,
         value: "W2", extra: "P2", target: "2" }
     else if (x == "evidence-2")
-      { id: "V3", kind: "evidence", auth: "agent", stamp: now,
+      { id: "V3", kind: "evidence", auth: "agent", stamp: 11,
         value: "applied", extra: "1", target: "K" }
     else NO_REC
 
@@ -108,9 +108,8 @@ module retireKeepsRow {
     if (choice == "double") [k, v1, v2] else [k, v1]
   }
 
-  pure def evidenceIn(rs: List[Stored], life: str): int =
-    rs.foldl(0, (n, rr) =>
-      if (rr.kind == "evidence" and rr.extra == life) n + 1 else n)
+  pure def evidenceIn(rs: List[Stored]): int =
+    rs.foldl(0, (n, rr) => if (rr.kind == "evidence") n + 1 else n)
 
   pure def stepFold(acc: Scene, rr: Stored, rule: str): Scene =
     if (rr.kind == "set") {
@@ -131,11 +130,9 @@ module retireKeepsRow {
       val cw = setReg(acc.cw, rr.value, rr.auth, rr.stamp, rr.id, rr.kind)
       val life = setReg(acc.life, rr.target, rr.auth, rr.stamp, rr.id, rr.kind)
       { ...acc, ex: ex, words: words, principle: principle, status: status,
-        reason: reason, cw: cw, life: life, recreated: true,
-        evidenceRecords: if (rr.target == acc.life.value) acc.evidenceRecords else 0 }
+        reason: reason, cw: cw, life: life, recreated: true }
     } else if (rr.kind == "evidence") {
-      if (rr.extra == acc.life.value) { ...acc, evidenceRecords: acc.evidenceRecords + 1 }
-      else acc
+      { ...acc, evidenceRecords: acc.evidenceRecords + 1 }
     } else if (rr.kind == "remove") {
       val ex = setReg(acc.ex, "no", rr.auth, rr.stamp, rr.id, rr.kind)
       val words = setReg(acc.words, "", rr.auth, rr.stamp, rr.id, rr.kind)
@@ -168,7 +165,7 @@ module retireKeepsRow {
       reason: sc.reason.value,
       evidence: if (sc.ex.value == "yes") sc.evidenceRecords else 0,
       wordsFromContent: sc.cw.value,
-      evidenceFromRecords: evidenceIn(rs, sc.life.value),
+      evidenceFromRecords: evidenceIn(rs),
       sawRetire: sc.sawRetire,
       forgot: sc.forgot,
       recreated: sc.recreated,
@@ -187,10 +184,9 @@ module retireKeepsRow {
   ): Next = {
     if (not(RECORDS.contains(x)) or not(READERS.contains(r))) { enabled: false, st: st }
     else {
-      val id0 = recFor(x, now).id
-      if (st.seen.get(r).contains(id0)) { enabled: true, st: st }
+      val rr = recFor(x)
+      if (st.seen.get(r).contains(rr.id)) { enabled: true, st: st }
       else {
-        val rr = recFor(x, now + st.seen.get(r).size())
         val sc = stepFold(st.facts.get(r), rr, rule)
         { enabled: true,
           st: { facts: st.facts.set(r, sc),

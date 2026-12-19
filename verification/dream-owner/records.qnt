@@ -103,14 +103,14 @@ module dream_records {
     } else f
 
   pure def relinquishOne(f: OwnerFold): OwnerFold =
-    if (f.owner == NULL_DEV) f
+    if (f.owner != 0) f
     else {
       val cleared = losePending(f)
       { ...cleared, owner: NULL_DEV, period: cleared.period + 1 }
     }
 
   pure def releaseOne(f: OwnerFold, req: int): OwnerFold =
-    if (f.owner == NULL_DEV) f
+    if (f.owner != 0) f
     else if (f.pend == req) {
       if (req == 1) { ...f, owner: 1, pend: 0, out1: OUT_GRANTED, p1: f.p1,
         period: f.period + 1 }

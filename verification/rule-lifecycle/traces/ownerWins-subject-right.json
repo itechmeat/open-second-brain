@@ -189,7 +189,7 @@
                 "auth": "agent",
                 "kind": "auto",
                 "rec": "C",
-                "stamp": 1,
+                "stamp": 4,
                 "value": "project:alpha"
               },
               "words": {
@@ -288,7 +288,7 @@
                 "auth": "human",
                 "kind": "owner",
                 "rec": "S",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "person:tone"
               },
               "ownerWords": {
@@ -315,7 +315,7 @@
                 "auth": "human",
                 "kind": "owner",
                 "rec": "S",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "person:tone"
               },
               "words": {

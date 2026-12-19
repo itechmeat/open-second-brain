@@ -267,7 +267,7 @@
                 "auth": "agent",
                 "kind": "create",
                 "rec": "C",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "P2"
               },
               "reason": {
@@ -297,7 +297,7 @@
                 "auth": "agent",
                 "kind": "create",
                 "rec": "C",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "W2"
               }
             },

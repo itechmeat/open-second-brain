@@ -222,7 +222,7 @@
                 "auth": "human",
                 "kind": "owner-class",
                 "rec": "OC",
-                "stamp": 0,
+                "stamp": 4,
                 "value": "person:style"
               }
             },

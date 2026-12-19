@@ -220,10 +220,10 @@
               ],
               "subject": {
                 "auth": "agent",
-                "kind": "subject",
-                "rec": "SUBJ",
-                "stamp": 0,
-                "value": "person:tone"
+                "kind": "classification",
+                "rec": "CLP",
+                "stamp": 2,
+                "value": "project:alpha"
               }
             },
             "2": {

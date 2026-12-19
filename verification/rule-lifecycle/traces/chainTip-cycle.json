@@ -186,7 +186,7 @@
                 "auth": "agent",
                 "kind": "supersede",
                 "rec": "SBA",
-                "stamp": 2,
+                "stamp": 3,
                 "value": "A"
               },
               "tip": "B"

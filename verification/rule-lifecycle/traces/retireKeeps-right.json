@@ -215,7 +215,7 @@
                 "auth": "agent",
                 "kind": "remove",
                 "rec": "F",
-                "stamp": 2,
+                "stamp": 9,
                 "value": "no"
               },
               "forgot": true,
@@ -230,14 +230,14 @@
                 "auth": "agent",
                 "kind": "remove",
                 "rec": "F",
-                "stamp": 2,
+                "stamp": 9,
                 "value": ""
               },
               "reason": {
                 "auth": "agent",
                 "kind": "remove",
                 "rec": "F",
-                "stamp": 2,
+                "stamp": 9,
                 "value": ""
               },
               "recreated": false,
@@ -246,14 +246,14 @@
                 "auth": "agent",
                 "kind": "remove",
                 "rec": "F",
-                "stamp": 2,
+                "stamp": 9,
                 "value": "none"
               },
               "words": {
                 "auth": "agent",
                 "kind": "remove",
                 "rec": "F",
-                "stamp": 2,
+                "stamp": 9,
                 "value": ""
               }
             },
@@ -338,7 +338,7 @@
                 "extra": "-",
                 "id": "F",
                 "kind": "remove",
-                "stamp": 2,
+                "stamp": 9,
                 "target": "K",
                 "value": ""
               }

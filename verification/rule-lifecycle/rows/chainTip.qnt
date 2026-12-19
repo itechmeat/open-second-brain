@@ -51,18 +51,18 @@ module chainTipRow {
     resolvedAll: true,
   }
 
-  pure def recFor(x: str, now: int): Stored =
+  pure def recFor(x: str): Stored =
     if (x == "supersede-A-B")
-      { id: "SAB", kind: "supersede", auth: "agent", stamp: now,
+      { id: "SAB", kind: "supersede", auth: "agent", stamp: 1,
         value: "B", extra: "-", target: "A" }
     else if (x == "supersede-A-B-2")
-      { id: "SAB2", kind: "supersede", auth: "agent", stamp: now,
+      { id: "SAB2", kind: "supersede", auth: "agent", stamp: 2,
         value: "B", extra: "-", target: "A" }
     else if (x == "supersede-B-A")
-      { id: "SBA", kind: "supersede", auth: "agent", stamp: now,
+      { id: "SBA", kind: "supersede", auth: "agent", stamp: 3,
         value: "A", extra: "-", target: "B" }
     else if (x == "rule-B")
-      { id: "RB", kind: "rule", auth: "agent", stamp: now,
+      { id: "RB", kind: "rule", auth: "agent", stamp: 4,
         value: "confirmed", extra: "-", target: "B" }
     else NO_REC
 
@@ -128,10 +128,9 @@ module chainTipRow {
   ): Next = {
     if (not(RECORDS.contains(x)) or not(READERS.contains(r))) { enabled: false, st: st }
     else {
-      val id0 = recFor(x, now).id
-      if (st.seen.get(r).contains(id0)) { enabled: true, st: st }
+      val rr = recFor(x)
+      if (st.seen.get(r).contains(rr.id)) { enabled: true, st: st }
       else {
-        val rr = recFor(x, now + st.seen.get(r).size())
         val sc = applyStored(st.facts.get(r), rr, rule)
         { enabled: true,
           st: { facts: st.facts.set(r, sc),

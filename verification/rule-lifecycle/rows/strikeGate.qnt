@@ -5,6 +5,10 @@ module strikeGateRow {
   import records.* from "../records"
 
   pure val NO_STRIKE_WINDOW = "noStrikeWindow"
+  pure val CLASS_NEW_STAMP = 1
+  pure val CLASS_PROJECT_STAMP = 2
+  pure val CLASS_SAME_STAMP = 3
+  pure val OWNER_CLASS_STAMP = 4
   pure val VARIANTS = Set("write-now", "write-later")
   pure val READERS = Set(1, 2)
   pure val RECORDS = Set(
@@ -96,19 +100,19 @@ module strikeGateRow {
       { id: "FS", kind: "feedback", auth: "agent", stamp: now,
         value: "agent-a", extra: "none", target: "agent-b" }
     else if (x == "classification-new")
-      { id: "CL", kind: "classification", auth: "agent", stamp: now,
+      { id: "CL", kind: "classification", auth: "agent", stamp: CLASS_NEW_STAMP,
         value: "person:style", extra: "-", target: "agent-a" }
     else if (x == "classification-project")
-      { id: "CLP", kind: "classification", auth: "agent", stamp: now,
+      { id: "CLP", kind: "classification", auth: "agent", stamp: CLASS_PROJECT_STAMP,
         value: "project:alpha", extra: "-", target: "agent-a" }
     else if (x == "classification-same")
-      { id: "CLU", kind: "classification", auth: "agent", stamp: now,
+      { id: "CLU", kind: "classification", auth: "agent", stamp: CLASS_SAME_STAMP,
         value: "person:tone", extra: "-", target: "agent-a" }
     else if (x == "owner-write")
       { id: "OW", kind: "owner-write", auth: "human", stamp: now,
         value: "person", extra: "-", target: "-" }
     else if (x == "owner-class")
-      { id: "OC", kind: "owner-class", auth: "human", stamp: now,
+      { id: "OC", kind: "owner-class", auth: "human", stamp: OWNER_CLASS_STAMP,
         value: "person:style", extra: "-", target: "-" }
     else NO_REC
 
@@ -127,7 +131,7 @@ module strikeGateRow {
     stamps.foldl(0, (n, s) =>
       if (s >= writeAt - 60 and s <= writeAt + 2) n + 1 else n)
 
-  pure def stepFold(acc: Scene, rr: Stored, rule: str): Scene =
+  pure def stepFold(acc: Scene, rr: Stored, rule: str, at: int): Scene =
     if (rr.kind == "strike")
       { ...acc, strikes: acc.strikes.append({ agent: rr.target, stamp: rr.stamp }) }
     else if (rr.kind == "subject")
@@ -154,7 +158,7 @@ module strikeGateRow {
         else []
       val selected =
         if (rule == NO_STRIKE_WINDOW) stamps.length()
-        else countWindow(stamps, rr.stamp)
+        else countWindow(stamps, at)
       val shouldRefuse = aboutPerson and not(validOwner) and not(equalClass)
         and not(ownerWrite) and not(ownerClass) and not(ownerHolds) and selected >= 2
       val outcome =
@@ -176,7 +180,7 @@ module strikeGateRow {
         kind: rr.kind,
         writerIdentity: writerIdentity,
         suppliedName: suppliedName,
-        writeAt: rr.stamp,
+        writeAt: at,
         visibleStrikes: acc.strikes,
         requestedClass: requestedClass,
         foldedClass: foldedClass,
@@ -196,7 +200,7 @@ module strikeGateRow {
 
   pure def initState(choice: str, rule: str): State = {
     val recs = initialRecords(choice)
-    val sc = recs.foldl(START, (acc, rr) => stepFold(acc, rr, rule))
+    val sc = recs.foldl(START, (acc, rr) => stepFold(acc, rr, rule, 0))
     { facts: READERS.mapBy(_ => sc), seen: READERS.mapBy(_ => idsOf(recs)) }
   }
 
@@ -205,11 +209,11 @@ module strikeGateRow {
   ): Next = {
     if (not(RECORDS.contains(x)) or not(READERS.contains(r))) { enabled: false, st: st }
     else {
-      val id0 = recFor(x, startTime(choice)).id
-      if (st.seen.get(r).contains(id0)) { enabled: true, st: st }
+      val at = startTime(choice)
+      val rr = recFor(x, at)
+      if (st.seen.get(r).contains(rr.id)) { enabled: true, st: st }
       else {
-        val rr = recFor(x, startTime(choice))
-        val sc = stepFold(st.facts.get(r), rr, rule)
+        val sc = stepFold(st.facts.get(r), rr, rule, at)
         { enabled: true,
           st: { facts: st.facts.set(r, sc),
                 seen: st.seen.set(r, st.seen.get(r).union(Set(rr.id))) } }

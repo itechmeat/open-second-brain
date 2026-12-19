@@ -196,7 +196,7 @@
                 "auth": "agent",
                 "kind": "auto",
                 "rec": "W",
-                "stamp": 1,
+                "stamp": 3,
                 "value": "AgentWords"
               }
             },
@@ -295,7 +295,7 @@
                 "auth": "human",
                 "kind": "owner",
                 "rec": "P",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "OwnerWords"
               },
               "sawAutoStatus": false,
@@ -322,7 +322,7 @@
                 "auth": "human",
                 "kind": "owner",
                 "rec": "P",
-                "stamp": 2,
+                "stamp": 1,
                 "value": "OwnerWords"
               }
             },

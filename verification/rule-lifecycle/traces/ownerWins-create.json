@@ -312,17 +312,17 @@
                 "value": "retired"
               },
               "subject": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "unclassified"
               },
               "words": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "P1"
               }
             },
@@ -438,17 +438,17 @@
                 "value": "retired"
               },
               "subject": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "unclassified"
               },
               "words": {
-                "auth": "none",
+                "auth": "agent",
                 "kind": "create",
                 "rec": "N",
-                "stamp": 2,
+                "stamp": 5,
                 "value": "P1"
               }
             },

@@ -94,9 +94,9 @@ module quiescenceRow {
     val q1 = pref(st, 1, device)
     val s0 = INIT_FOLD
     val s1 = if (q0 >= 1) stepFold(s0, K_C0, rule) else s0
-    val s2 = if (q1 >= 3) stepFold(s1, K_F1, rule) else s1
-    val s3 = if (q1 >= 1) stepFold(s2, K_R1, rule) else s2
-    val s4 = if (q1 >= 2) stepFold(s3, K_R2, rule) else s3
+    val s2 = if (q1 >= 1) stepFold(s1, K_R1, rule) else s1
+    val s3 = if (q1 >= 2) stepFold(s2, K_R2, rule) else s2
+    val s4 = if (q1 >= 3) stepFold(s3, K_F1, rule) else s3
     val relCode = if (q0 >= 2) st.rel else 0
     if (relCode == 1) stepFold(s4, K_L0, rule)
     else if (relCode == 2) stepFold(s4, K_L1, rule)
