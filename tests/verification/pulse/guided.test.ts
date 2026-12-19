@@ -80,7 +80,7 @@ describe("the guided forms", () => {
 
   test("a branch-shaped use outside an action is refused", () => {
     const text = [
-      "  action step = any { deliver }",
+      "  action deliver = all { x' = x }",
       "",
       "  pure def outside = List(1).exists(x =>",
       '    not(guided) or SCHEDULE[idx].act == "deliver",',

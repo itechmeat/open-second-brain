@@ -86,8 +86,8 @@ owner's words by `writePreference` at human (the principle is not a derived
 field), and the owner's subject by a classification at human. The `ownerWins`
 row carries owner status, words and subject records at human authority, equal
 authority records at different stamps, agent and model writes, and the create
-that starts a new incarnation, except over the owner's rejection, whose status
-record it leaves in place.
+that writes its fields through the same registers, so the owner's records still
+win and no register is reset.
 
 ## Bound choices
 
@@ -120,8 +120,8 @@ shows the create over a rule the pass retired starting a new life, and the four
 limit witnesses show their accepted situations. Kept traces cover two owner
 records at distinct stamps in `ownerWins`, a create over the owner's
 rejection that keeps the owner's status (`ownerWins-create`) and a create
-after a pass retirement that starts a new incarnation
-(`ownerWins-create-new`), two supersede records in
+after a pass retirement that wins by its later stamp (`ownerWins-create-new`),
+two supersede records in
 `chainTip`, a partial merge in `mergeOnce`, a state record without its source
 in `stateOnly`, write times one half-day apart in `strikeGate`, and the
 strike gate boundary, identity, owner sentence and equal class cases.

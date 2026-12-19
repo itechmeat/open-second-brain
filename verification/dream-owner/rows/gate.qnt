@@ -56,6 +56,7 @@ module gateRow {
     p02: int,
     p10: int,
     relL1: bool,
+    r2BeforeRel: bool,
     seen0: int,
     seen1: int,
     seen2: int,
@@ -86,6 +87,7 @@ module gateRow {
       p02: 0,
       p10: 0,
       relL1: false,
+      r2BeforeRel: false,
       seen0: if (choice == "noted") 1 else 0,
       seen1: 0,
       seen2: 0,
@@ -173,8 +175,9 @@ module gateRow {
     if (device == 0) {
       val s1 = gStepFold(s0, 0)
       val s2 = foldWritten(st, s1, st.p01)
-      val s3 = if (st.p02 >= 1) gStepFold(s2, codeOf("R2")) else s2
-      if (st.relL1) gStepFold(s3, 4) else s3
+      val s3 = if (st.p02 >= 1 and st.r2BeforeRel) gStepFold(s2, 5) else s2
+      val s4 = if (st.relL1) gStepFold(s3, 4) else s3
+      if (st.p02 >= 1 and not(st.r2BeforeRel)) gStepFold(s4, 5) else s4
     } else if (device == 1) {
       val s1 = if (st.p10 >= 1) gStepFold(s0, 0) else s0
       val s2 = foldWritten(st, s1, writtenCount(st))
@@ -214,7 +217,7 @@ module gateRow {
           val before = foldDevice(st, who)
           val canRel = who == 0 and before.owner == 0 and before.pend == 1
             and not(st.lock0) and not(st.relL1)
-          val stRel = if (canRel) { ...st, relL1: true } else st
+          val stRel = if (canRel) { ...st, relL1: true, r2BeforeRel: st.wr2 } else st
           val after = foldDevice(stRel, who)
           val unread = who == 0 and st.unread0
           val isClaim = after.owner == who and after.via == VIA_CLAIM
@@ -245,7 +248,8 @@ module gateRow {
                   ticket2: if (who == 2) mode else seen2.ticket2,
                   bad: seen2.bad or badPass,
                   claimPassSeen: seen2.claimPassSeen or claimPass,
-                  relL1: seen2.relL1 or canRel } }
+                  relL1: seen2.relL1 or canRel,
+                  r2BeforeRel: seen2.r2BeforeRel } }
         }
       } else { enabled: false, st: st, record: "-" }
     } else if (act == "startPass") {
