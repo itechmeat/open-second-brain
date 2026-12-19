@@ -1,0 +1,60 @@
+# Mapping of the dream owner model to the door
+
+How the symbols of the dream owner model of Open Second Brain translate into
+calls of the declared module. The action names are the model's steps; the
+calls are door operations and their function names.
+
+## Translation contract
+
+1. A device symbol is one device with its own home, environment, configuration
+   path, store root and device-local state directory. A record symbol is one
+   store record in the shared settings stream, carrying its device, clock, id,
+   authority, body fields and, for a release, its covered window and admission.
+2. The fold of a device is `foldDreamOwner` over the records it holds in the
+   store's order. A delivery is a longer prefix of a sender's shard, with
+   repeats applied once; an unreadable shard refuses reading and is never
+   treated as no records.
+3. The adapter translates symbols and observations only; it supplies no
+   default, reorders nothing and leaves out no mapped field. Environment
+   actions act on the devices' own files: the pass lock is planted or removed
+   under the device-local state directory, a settings shard is damaged or
+   repaired, and a lock is taken over.
+
+## Actions
+
+| Model action | Door call and function names | Observation |
+| --- | --- | --- |
+| `init` | `claimDreamOwnerOnCreate` on creation; `readDreamOwner` for the initial fold | The creating device owns the brain through its claim |
+| `write` (claim) | `takeDreamOwner` with `force` false, or `claimDreamOwnerOnCreate` | A claim record authored by its device |
+| `write` (request) | `takeDreamOwner` and `requestDreamOwner` | A request record with a distinct id |
+| `relinquish` | `releaseDreamOwner` under `withDreamPassLock` | A release with null request and null successor |
+| `look` | `assertDreamOwner` or `dreamOwnerStatus` with `look: true`, and `maintainDreamOwner` for the background look | A release for the pending request, a noted claim, or a cleared changed flag |
+| `gate` | `assertDreamOwner`, `lookAtDreamOwner`, `releaseIfRequested` and `claimSettled` | A gate pass or refusal with reason, ticket mode and whether the look handed a request over |
+| `startPass` | `assertDreamOwnerOn` with the recheck `recheckDreamOwner` or `recheckUnboundDreamOwner` under `withDreamPassLock` | A started pass only for the device the recheck still names |
+| `deliver` | Copying a sender's record prefix into another device's store, or repeating a prefix | The recipient's held record set and its arrival hint |
+| `deliverReplay` | `replayStatus`, `readConfiguredReplay` and `foldDreamReplay` over the delivered replay records | Coverage and admission records held by the recipient |
+| `deliverShard` | Advancing the source shard offset held by the recipient | The recorded offset of the shard the admission names |
+| `runWindow` | The replay pass and `replayWaitsForSync` or `waitForSync`, through `replayStatus` when refused | Whether a window ran, was blocked, or violated the wait |
+| `setUnreadable` | Damage or repair of a device's settings shard before `readDreamOwner` | The unreadable flag that refuses the live gate |
+| `setLock` | Planting or removing the pass lock file consumed by `withDreamPassLock` | The lock flag that keeps a pending request from being released, including a dead holder a live process may take over |
+| `crash` | Loss of a device process between its read and its append of a release | A cleared local gate ticket and a dead lock holder; no release record is appended |
+
+## Fold and observations
+
+The fold orders owner records in the store's order, takes the first claim or
+request in fold order when no owner is known, changes the owner's agent on a
+claim by the owner's device, takes the role at once on a forced claim, keeps
+one pending request with a newer request losing the older one, and applies a
+release only when the owner's device wrote it and it names the pending request
+or null. The acceptance of a claim by its own device passes its gate only after
+a look noted it; a forced claim, a request on an ownerless brain and a release
+that names the request pass at once. A release names the last covered window
+and its admission; the next owner waits for that coverage, that admission and
+the shard offset the admission records.
+
+## Reproduction
+
+```sh
+bun run verify:models --only dream-owner --json
+bun tests/verification/dream-owner/traces.ts --check
+```

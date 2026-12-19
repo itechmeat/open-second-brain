@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "schedule": "handover-crash",
+  "row": "handover",
+  "initial": "warm",
+  "maxSteps": 10,
+  "steps": ["release", "crash"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "warm",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "warm",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": false,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "release",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "release",
+        "choice": "warm",
+        "idx": 1,
+        "reader": 0,
+        "record": "release-read",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": true,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "crash",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "crash",
+        "choice": "warm",
+        "idx": 2,
+        "reader": 0,
+        "record": "crash",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": true,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": false,
+          "wF1": false
+        }
+      }
+    }
+  ]
+}

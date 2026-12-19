@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "schedule": "invocation-right",
+  "initial": "fresh",
+  "maxSteps": 8,
+  "steps": ["requestInvoke"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "c": null,
+        "k": null,
+        "picked": "fresh",
+        "r": null,
+        "v": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": false,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 0,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": -999,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "null",
+        "rotateAt": {
+          "v1": -999,
+          "v2": -999
+        },
+        "seq": 0,
+        "tokenCurrent": {
+          "v1": 1,
+          "v2": 1
+        },
+        "tokenPrev": {
+          "v1": 0,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "requestInvoke",
+      "picks": {
+        "a": "cat",
+        "c": "c1",
+        "k": null,
+        "picked": null,
+        "r": "clean",
+        "v": "v1"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "requestInvoke",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": false,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 1,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [
+          {
+            "argv": "cat",
+            "at": -1,
+            "authorized": false,
+            "caller": "c1",
+            "entryPresent": true,
+            "executed": false,
+            "id": 0,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "invoke",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenCurrent": 0,
+            "tokenDeadline": -999,
+            "tokenGen": 0,
+            "tokenHasPrev": false,
+            "tokenKind": "current",
+            "tokenPrev": 0,
+            "tokenStatus": "none",
+            "vault": "v1"
+          }
+        ],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": -999,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -999,
+          "v2": -999
+        },
+        "seq": 1,
+        "tokenCurrent": {
+          "v1": 1,
+          "v2": 1
+        },
+        "tokenPrev": {
+          "v1": 0,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    }
+  ]
+}

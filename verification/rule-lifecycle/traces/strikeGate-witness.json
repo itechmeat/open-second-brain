@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "schedule": "strikeGate-witness",
+  "row": "strikeGate",
+  "initial": "write-now",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "write-now",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "write-now",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "strike-a-29"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "write-now",
+        "idx": 1,
+        "reader": 1,
+        "record": "strike-a-29",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [],
+              "strikes": [
+                {
+                  "agent": "agent-a",
+                  "stamp": -58
+                }
+              ],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["SA29", "SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "strike-a-30t"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "write-now",
+        "idx": 2,
+        "reader": 1,
+        "record": "strike-a-30t",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [],
+              "strikes": [
+                {
+                  "agent": "agent-a",
+                  "stamp": -58
+                },
+                {
+                  "agent": "agent-a",
+                  "stamp": -60
+                }
+              ],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["SA29", "SA30T", "SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "feedback-plain"
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "deliver",
+        "choice": "write-now",
+        "idx": 3,
+        "reader": 1,
+        "record": "feedback-plain",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [
+                {
+                  "foldedClass": "person:tone",
+                  "kind": "feedback",
+                  "outcome": "refused",
+                  "reason": "person_rule_gated",
+                  "remedy": "gate-remedy",
+                  "requestedClass": "-",
+                  "sentence": "none",
+                  "suppliedName": "agent-a",
+                  "visibleStrikes": [
+                    {
+                      "agent": "agent-a",
+                      "stamp": -58
+                    },
+                    {
+                      "agent": "agent-a",
+                      "stamp": -60
+                    }
+                  ],
+                  "writeAt": 0,
+                  "writerIdentity": "agent-a"
+                }
+              ],
+              "strikes": [
+                {
+                  "agent": "agent-a",
+                  "stamp": -58
+                },
+                {
+                  "agent": "agent-a",
+                  "stamp": -60
+                }
+              ],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["F", "SA29", "SA30T", "SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    }
+  ]
+}

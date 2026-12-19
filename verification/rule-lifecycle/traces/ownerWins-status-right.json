@@ -1,0 +1,388 @@
+{
+  "version": 1,
+  "schedule": "ownerWins-status-right",
+  "row": "ownerWins",
+  "initial": "base",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "base",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "base",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "ownerStatus": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerSubject": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerWords": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawAutoStatus": false,
+              "sawAutoSubject": false,
+              "sawAutoWords": false,
+              "sawOwnerStatus": false,
+              "sawOwnerSubject": false,
+              "sawOwnerWords": false,
+              "status": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "subject": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "unclassified"
+              },
+              "words": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              }
+            },
+            "2": {
+              "ownerStatus": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerSubject": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerWords": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawAutoStatus": false,
+              "sawAutoSubject": false,
+              "sawAutoWords": false,
+              "sawOwnerStatus": false,
+              "sawOwnerSubject": false,
+              "sawOwnerWords": false,
+              "status": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "subject": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "unclassified"
+              },
+              "words": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K"],
+            "2": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "pass-retire-agent"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "base",
+        "idx": 1,
+        "reader": 1,
+        "record": "pass-retire-agent",
+        "st": {
+          "facts": {
+            "1": {
+              "ownerStatus": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerSubject": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerWords": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawAutoStatus": true,
+              "sawAutoSubject": false,
+              "sawAutoWords": false,
+              "sawOwnerStatus": false,
+              "sawOwnerSubject": false,
+              "sawOwnerWords": false,
+              "status": {
+                "auth": "agent",
+                "kind": "pass",
+                "rec": "R",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "subject": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "unclassified"
+              },
+              "words": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              }
+            },
+            "2": {
+              "ownerStatus": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerSubject": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerWords": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawAutoStatus": false,
+              "sawAutoSubject": false,
+              "sawAutoWords": false,
+              "sawOwnerStatus": false,
+              "sawOwnerSubject": false,
+              "sawOwnerWords": false,
+              "status": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "subject": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "unclassified"
+              },
+              "words": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "R"],
+            "2": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "owner-status"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "base",
+        "idx": 2,
+        "reader": 1,
+        "record": "owner-status",
+        "st": {
+          "facts": {
+            "1": {
+              "ownerStatus": {
+                "auth": "human",
+                "kind": "owner",
+                "rec": "H",
+                "stamp": 2,
+                "value": "retired"
+              },
+              "ownerSubject": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerWords": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawAutoStatus": true,
+              "sawAutoSubject": false,
+              "sawAutoWords": false,
+              "sawOwnerStatus": true,
+              "sawOwnerSubject": false,
+              "sawOwnerWords": false,
+              "status": {
+                "auth": "human",
+                "kind": "owner",
+                "rec": "H",
+                "stamp": 2,
+                "value": "retired"
+              },
+              "subject": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "unclassified"
+              },
+              "words": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              }
+            },
+            "2": {
+              "ownerStatus": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerSubject": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "ownerWords": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawAutoStatus": false,
+              "sawAutoSubject": false,
+              "sawAutoWords": false,
+              "sawOwnerStatus": false,
+              "sawOwnerSubject": false,
+              "sawOwnerWords": false,
+              "status": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "subject": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "unclassified"
+              },
+              "words": {
+                "auth": "none",
+                "kind": "base",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["H", "K", "R"],
+            "2": ["K"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "schedule": "quiescence-left",
+  "row": "quiescence",
+  "initial": "clean",
+  "maxSteps": 10,
+  "steps": ["deliver", "deliver", "look", "deliver", "deliver", "deliver", "deliver", "look"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "clean",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "clean",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "d0": false,
+          "d1": false,
+          "d2": false,
+          "lockLive": false,
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "clean",
+        "idx": 1,
+        "reader": 0,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": false,
+          "d2": false,
+          "lockLive": false,
+          "p01": 1,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "clean",
+        "idx": 2,
+        "reader": 0,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 0,
+          "w0": 1,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "look",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "look",
+        "choice": "clean",
+        "idx": 3,
+        "reader": 0,
+        "record": "L2",
+        "st": {
+          "d0": false,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "deliver",
+        "choice": "clean",
+        "idx": 4,
+        "reader": 1,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 2,
+          "p20": 1,
+          "p21": 0,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "deliver",
+        "choice": "clean",
+        "idx": 5,
+        "reader": 2,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 2,
+          "p20": 2,
+          "p21": 0,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "deliver",
+        "choice": "clean",
+        "idx": 6,
+        "reader": 2,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 2,
+          "p20": 2,
+          "p21": 1,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 7
+        },
+        "act": "deliver",
+        "choice": "clean",
+        "idx": 7,
+        "reader": 2,
+        "record": "deliver",
+        "st": {
+          "d0": true,
+          "d1": true,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 2,
+          "p20": 2,
+          "p21": 2,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    },
+    {
+      "action": "look",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 8
+        },
+        "act": "look",
+        "choice": "clean",
+        "idx": 8,
+        "reader": 1,
+        "record": "look",
+        "st": {
+          "d0": true,
+          "d1": false,
+          "d2": true,
+          "lockLive": false,
+          "p01": 2,
+          "p10": 2,
+          "p20": 2,
+          "p21": 2,
+          "rel": 3,
+          "w0": 2,
+          "w1": 2
+        }
+      }
+    }
+  ]
+}

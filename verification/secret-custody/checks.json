@@ -1,0 +1,82 @@
+{
+  "checks": [
+    {
+      "id": "invocationAuthority",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "invocationAuthority",
+      "maxSteps": 8
+    },
+    {
+      "id": "invocationAuthority-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "invocationControl",
+      "name": "invocationAuthority",
+      "maxSteps": 8,
+      "guards": "invocationAuthority"
+    },
+    {
+      "id": "invocationAuthority-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "invocationGuardUnreached",
+      "maxSteps": 8,
+      "guards": "invocationAuthority"
+    },
+    {
+      "id": "protectionClean",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "protectionClean",
+      "maxSteps": 8
+    },
+    {
+      "id": "protectionClean-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "protectionControl",
+      "name": "protectionClean",
+      "maxSteps": 8,
+      "guards": "protectionClean"
+    },
+    {
+      "id": "protectionClean-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "protectionUnreached",
+      "maxSteps": 8,
+      "guards": "protectionClean"
+    },
+    {
+      "id": "credentialAuthority",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "credentialAuthority",
+      "maxSteps": 8
+    },
+    {
+      "id": "credentialAuthority-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "credentialControl",
+      "name": "credentialAuthority",
+      "maxSteps": 8,
+      "guards": "credentialAuthority"
+    },
+    {
+      "id": "credentialAuthority-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "credentialUnreached",
+      "maxSteps": 8,
+      "guards": "credentialAuthority"
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "schedule": "stateOnly-left",
+  "row": "stateOnly",
+  "initial": "base",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "base",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "base",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "contentEx": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "ex": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "sawRemoval": false,
+              "sawSource": false,
+              "sawState": false,
+              "stateWordCount": 0,
+              "status": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W"
+              }
+            },
+            "2": {
+              "contentEx": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "ex": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "sawRemoval": false,
+              "sawSource": false,
+              "sawState": false,
+              "stateWordCount": 0,
+              "status": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K"],
+            "2": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "remove"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "base",
+        "idx": 1,
+        "reader": 1,
+        "record": "remove",
+        "st": {
+          "facts": {
+            "1": {
+              "contentEx": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": "no"
+              },
+              "ex": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": "no"
+              },
+              "sawRemoval": true,
+              "sawSource": false,
+              "sawState": false,
+              "stateWordCount": 0,
+              "status": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": "none"
+              },
+              "words": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": ""
+              }
+            },
+            "2": {
+              "contentEx": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "ex": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "sawRemoval": false,
+              "sawSource": false,
+              "sawState": false,
+              "stateWordCount": 0,
+              "status": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "RM"],
+            "2": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "state"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "base",
+        "idx": 2,
+        "reader": 1,
+        "record": "state",
+        "st": {
+          "facts": {
+            "1": {
+              "contentEx": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": "no"
+              },
+              "ex": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": "no"
+              },
+              "sawRemoval": true,
+              "sawSource": false,
+              "sawState": true,
+              "stateWordCount": 0,
+              "status": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": "none"
+              },
+              "words": {
+                "auth": "agent",
+                "kind": "remove",
+                "rec": "RM",
+                "stamp": 1,
+                "value": ""
+              }
+            },
+            "2": {
+              "contentEx": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "ex": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "yes"
+              },
+              "sawRemoval": false,
+              "sawSource": false,
+              "sawState": false,
+              "stateWordCount": 0,
+              "status": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "agent",
+                "kind": "content",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "RM", "ST"],
+            "2": ["K"]
+          }
+        }
+      }
+    }
+  ]
+}

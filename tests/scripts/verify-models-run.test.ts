@@ -62,7 +62,8 @@ function standIn(answer: (call: CheckerCall, index: number) => Behaviour) {
 
 /**
  * The behaviour a correct sample, a correct pulse protocol and a correct
- * store append model have. The store's out-of-assumption control
+ * store append, store migration, rule lifecycle, dream owner and secret
+ * custody model have. The store's out-of-assumption control
  * `concurrentStampsStale` is named apart from its single-rule controls.
  */
 const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
@@ -657,6 +658,139 @@ const STORE_MIGRATION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ],
 ];
 
+/** The protocol of the rule lifecycle model. */
+const RULE_LIFECYCLE_PROTOCOL = "rule-lifecycle";
+
+/** The 26 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
+const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["rule-lifecycle", "retireKeeps", "invariant", "retireKeeps", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "retireKeeps-control", "control", "retireKeeps", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "retireKeeps-witness", "witness", "retireKeepsUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "retiredStays", "invariant", "retiredStays", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "retiredStays-control", "control", "retiredStays", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "retiredStays-witness", "witness", "retiredStaysUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "ownerWins", "invariant", "ownerWins", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "ownerWins-control", "control", "ownerWins", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "ownerWins-witness", "witness", "ownerWinsUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "mergeOnce", "invariant", "mergeOnce", 4, "PASS", "PASS"],
+  ["rule-lifecycle", "mergeOnce-control", "control", "mergeOnce", 4, "FAIL", "FAIL"],
+  ["rule-lifecycle", "mergeOnce-witness", "witness", "mergeOnceUnreached", 4, "FAIL", "FAIL"],
+  ["rule-lifecycle", "chainTip", "invariant", "chainTip", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "chainTip-control", "control", "chainTip", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "chainTip-witness", "witness", "chainTipUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "stateOnly", "invariant", "stateOnly", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "stateOnly-control", "control", "stateOnly", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "stateOnly-witness", "witness", "stateOnlyUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "strikeGate", "invariant", "strikeGate", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "strikeGate-control", "control", "strikeGate", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "strikeGate-witness", "witness", "strikeGateUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "retiredStays-create", "witness", "createUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "mergeOnce-limitA", "witness", "limitAUnreached", 4, "FAIL", "FAIL"],
+  ["rule-lifecycle", "mergeOnce-limitB", "witness", "limitBUnreached", 4, "FAIL", "FAIL"],
+  ["rule-lifecycle", "retiredStays-limitC", "witness", "limitCUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "mergeOnce-limitD", "witness", "limitDUnreached", 4, "FAIL", "FAIL"],
+];
+
+/** The protocol of the dream owner model. */
+const DREAM_OWNER_PROTOCOL = "dream-owner";
+
+/** The 13 dream owner checks (`verification/dream-owner/checks.json`) as the runner reports them. */
+const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["dream-owner", "convergence", "invariant", "convergence", 10, "PASS", "PASS"],
+  ["dream-owner", "convergence-control", "control", "convergence", 10, "FAIL", "FAIL"],
+  ["dream-owner", "convergence-witness", "witness", "convergenceUnreached", 10, "FAIL", "FAIL"],
+  ["dream-owner", "localGate", "invariant", "localGateSound", 10, "PASS", "PASS"],
+  ["dream-owner", "localGate-control", "control", "localGateSound", 10, "FAIL", "FAIL"],
+  ["dream-owner", "localGate-witness", "witness", "localGateUnreached", 10, "FAIL", "FAIL"],
+  ["dream-owner", "quiescentAgreement", "invariant", "quiescentAgreement", 10, "PASS", "PASS"],
+  [
+    "dream-owner",
+    "quiescentAgreement-control",
+    "control",
+    "quiescentAgreement",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "dream-owner",
+    "quiescentAgreement-witness",
+    "witness",
+    "quiescentUnreached",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["dream-owner", "handoverContinuity", "invariant", "handoverContinuity", 10, "PASS", "PASS"],
+  [
+    "dream-owner",
+    "handoverContinuity-control",
+    "control",
+    "handoverContinuity",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["dream-owner", "handoverContinuity-witness", "witness", "handoverUnreached", 10, "FAIL", "FAIL"],
+  ["dream-owner", "handoverContinuity-crash", "witness", "crashUnreached", 10, "FAIL", "FAIL"],
+];
+
+/** The protocol of the secret custody model. */
+const SECRET_CUSTODY_PROTOCOL = "secret-custody";
+
+/** The 9 secret custody checks (`verification/secret-custody/checks.json`) as the runner reports them. */
+const SECRET_CUSTODY_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["secret-custody", "invocationAuthority", "invariant", "invocationAuthority", 8, "PASS", "PASS"],
+  [
+    "secret-custody",
+    "invocationAuthority-control",
+    "control",
+    "invocationAuthority",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "secret-custody",
+    "invocationAuthority-witness",
+    "witness",
+    "invocationGuardUnreached",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["secret-custody", "protectionClean", "invariant", "protectionClean", 8, "PASS", "PASS"],
+  ["secret-custody", "protectionClean-control", "control", "protectionClean", 8, "FAIL", "FAIL"],
+  [
+    "secret-custody",
+    "protectionClean-witness",
+    "witness",
+    "protectionUnreached",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["secret-custody", "credentialAuthority", "invariant", "credentialAuthority", 8, "PASS", "PASS"],
+  [
+    "secret-custody",
+    "credentialAuthority-control",
+    "control",
+    "credentialAuthority",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "secret-custody",
+    "credentialAuthority-witness",
+    "witness",
+    "credentialUnreached",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+];
+
 /** The pulse matrix (`tests/verification/pulse/matrix.ts`) as the runner reports it when every word is expected. */
 const PULSE_MATRIX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = pulseMatrixChecks().map(
   (c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.expected],
@@ -687,7 +821,15 @@ function discoveryMismatch(
   const expected =
     only === SAMPLE_PROTOCOL
       ? SAMPLE_ROWS
-      : [...PULSE_MATRIX_ROWS, ...SAMPLE_ROWS, ...STORE_APPEND_ROWS, ...STORE_MIGRATION_ROWS];
+      : [
+          ...DREAM_OWNER_ROWS,
+          ...PULSE_MATRIX_ROWS,
+          ...RULE_LIFECYCLE_ROWS,
+          ...SAMPLE_ROWS,
+          ...SECRET_CUSTODY_ROWS,
+          ...STORE_APPEND_ROWS,
+          ...STORE_MIGRATION_ROWS,
+        ];
   const actual = JSON.stringify(rows);
   return actual === JSON.stringify(expected)
     ? null
@@ -701,7 +843,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give every pulse triple, the sample, then the store append checks, --only sample the sample alone", async () => {
+  test("all protocols give the dream owner, pulse, rule lifecycle, sample, secret custody, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -720,6 +862,14 @@ describe("the real sample", () => {
     expect(discoveryMismatch(null, withoutStore)).toContain("expected");
     const withoutMigration = all.filter((row) => row[0] !== STORE_MIGRATION_PROTOCOL);
     expect(discoveryMismatch(null, withoutMigration)).toContain("expected");
+    for (const protocol of [
+      RULE_LIFECYCLE_PROTOCOL,
+      DREAM_OWNER_PROTOCOL,
+      SECRET_CUSTODY_PROTOCOL,
+    ]) {
+      const withoutProtocol = all.filter((row) => row[0] !== protocol);
+      expect(discoveryMismatch(null, withoutProtocol)).toContain("expected");
+    }
     const unexpectedWord = all.map((row, index) =>
       index === 0 ? [...row.slice(0, 6), "FAIL"] : row,
     );

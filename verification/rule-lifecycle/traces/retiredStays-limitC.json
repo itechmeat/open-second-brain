@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "schedule": "retiredStays-limitC",
+  "row": "retiredStays",
+  "initial": "fresh",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "fresh",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "fresh",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "badNewLife": false,
+              "badRevival": false,
+              "createApplied": false,
+              "createNewLife": false,
+              "everRetired": false,
+              "mergeResult": "-",
+              "principle": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              },
+              "reason": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "-"
+              },
+              "retAuth": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawLateWrite": false,
+              "sawOwnerReject": false,
+              "st": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W1"
+              }
+            },
+            "2": {
+              "badNewLife": false,
+              "badRevival": false,
+              "createApplied": false,
+              "createNewLife": false,
+              "everRetired": false,
+              "mergeResult": "-",
+              "principle": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              },
+              "reason": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "-"
+              },
+              "retAuth": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawLateWrite": false,
+              "sawOwnerReject": false,
+              "st": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K"],
+            "2": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "retire-agent"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 1,
+        "reader": 1,
+        "record": "retire-agent",
+        "st": {
+          "facts": {
+            "1": {
+              "badNewLife": false,
+              "badRevival": false,
+              "createApplied": false,
+              "createNewLife": false,
+              "everRetired": true,
+              "mergeResult": "-",
+              "principle": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              },
+              "reason": {
+                "auth": "agent",
+                "kind": "retire",
+                "rec": "R",
+                "stamp": 1,
+                "value": "stale-no-evidence"
+              },
+              "retAuth": {
+                "auth": "agent",
+                "kind": "retire",
+                "rec": "R",
+                "stamp": 1,
+                "value": "agent"
+              },
+              "sawLateWrite": false,
+              "sawOwnerReject": false,
+              "st": {
+                "auth": "agent",
+                "kind": "retire",
+                "rec": "R",
+                "stamp": 1,
+                "value": "retired"
+              },
+              "words": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W1"
+              }
+            },
+            "2": {
+              "badNewLife": false,
+              "badRevival": false,
+              "createApplied": false,
+              "createNewLife": false,
+              "everRetired": false,
+              "mergeResult": "-",
+              "principle": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              },
+              "reason": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "-"
+              },
+              "retAuth": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawLateWrite": false,
+              "sawOwnerReject": false,
+              "st": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "R"],
+            "2": ["K"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "merge-stale"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "fresh",
+        "idx": 2,
+        "reader": 1,
+        "record": "merge-stale",
+        "st": {
+          "facts": {
+            "1": {
+              "badNewLife": false,
+              "badRevival": false,
+              "createApplied": false,
+              "createNewLife": false,
+              "everRetired": true,
+              "mergeResult": "confirmed",
+              "principle": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              },
+              "reason": {
+                "auth": "agent",
+                "kind": "merge-stale",
+                "rec": "X",
+                "stamp": 2,
+                "value": "-"
+              },
+              "retAuth": {
+                "auth": "agent",
+                "kind": "retire",
+                "rec": "R",
+                "stamp": 1,
+                "value": "agent"
+              },
+              "sawLateWrite": true,
+              "sawOwnerReject": false,
+              "st": {
+                "auth": "agent",
+                "kind": "merge-stale",
+                "rec": "X",
+                "stamp": 2,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W1"
+              }
+            },
+            "2": {
+              "badNewLife": false,
+              "badRevival": false,
+              "createApplied": false,
+              "createNewLife": false,
+              "everRetired": false,
+              "mergeResult": "-",
+              "principle": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "P1"
+              },
+              "reason": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "-"
+              },
+              "retAuth": {
+                "auth": "none",
+                "kind": "-",
+                "rec": "-",
+                "stamp": -999,
+                "value": "-"
+              },
+              "sawLateWrite": false,
+              "sawOwnerReject": false,
+              "st": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "confirmed"
+              },
+              "words": {
+                "auth": "model",
+                "kind": "set",
+                "rec": "K",
+                "stamp": 0,
+                "value": "W1"
+              }
+            }
+          },
+          "seen": {
+            "1": ["K", "R", "X"],
+            "2": ["K"]
+          }
+        }
+      }
+    }
+  ]
+}

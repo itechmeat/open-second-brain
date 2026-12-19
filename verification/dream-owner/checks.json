@@ -1,0 +1,117 @@
+{
+  "checks": [
+    {
+      "id": "convergence",
+      "kind": "invariant",
+      "file": "rows/convergence.qnt",
+      "main": "convergenceModel",
+      "name": "convergence",
+      "maxSteps": 10
+    },
+    {
+      "id": "convergence-control",
+      "kind": "control",
+      "file": "rows/convergence.qnt",
+      "main": "convergenceControl",
+      "name": "convergence",
+      "maxSteps": 10,
+      "guards": "convergence"
+    },
+    {
+      "id": "convergence-witness",
+      "kind": "witness",
+      "file": "rows/convergence.qnt",
+      "main": "convergenceModel",
+      "name": "convergenceUnreached",
+      "maxSteps": 10,
+      "guards": "convergence"
+    },
+    {
+      "id": "localGate",
+      "kind": "invariant",
+      "file": "rows/gate.qnt",
+      "main": "gateModel",
+      "name": "localGateSound",
+      "maxSteps": 10
+    },
+    {
+      "id": "localGate-control",
+      "kind": "control",
+      "file": "rows/gate.qnt",
+      "main": "gateControl",
+      "name": "localGateSound",
+      "maxSteps": 10,
+      "guards": "localGate"
+    },
+    {
+      "id": "localGate-witness",
+      "kind": "witness",
+      "file": "rows/gate.qnt",
+      "main": "gateModel",
+      "name": "localGateUnreached",
+      "maxSteps": 10,
+      "guards": "localGate"
+    },
+    {
+      "id": "quiescentAgreement",
+      "kind": "invariant",
+      "file": "rows/quiescence.qnt",
+      "main": "quiescenceModel",
+      "name": "quiescentAgreement",
+      "maxSteps": 10
+    },
+    {
+      "id": "quiescentAgreement-control",
+      "kind": "control",
+      "file": "rows/quiescence.qnt",
+      "main": "quiescenceControl",
+      "name": "quiescentAgreement",
+      "maxSteps": 10,
+      "guards": "quiescentAgreement"
+    },
+    {
+      "id": "quiescentAgreement-witness",
+      "kind": "witness",
+      "file": "rows/quiescence.qnt",
+      "main": "quiescenceModel",
+      "name": "quiescentUnreached",
+      "maxSteps": 10,
+      "guards": "quiescentAgreement"
+    },
+    {
+      "id": "handoverContinuity",
+      "kind": "invariant",
+      "file": "rows/handover.qnt",
+      "main": "handoverModel",
+      "name": "handoverContinuity",
+      "maxSteps": 10
+    },
+    {
+      "id": "handoverContinuity-control",
+      "kind": "control",
+      "file": "rows/handover.qnt",
+      "main": "handoverControl",
+      "name": "handoverContinuity",
+      "maxSteps": 10,
+      "guards": "handoverContinuity"
+    },
+    {
+      "id": "handoverContinuity-witness",
+      "kind": "witness",
+      "file": "rows/handover.qnt",
+      "main": "handoverModel",
+      "name": "handoverUnreached",
+      "maxSteps": 10,
+      "guards": "handoverContinuity"
+    },
+    {
+      "id": "handoverContinuity-crash",
+      "kind": "witness",
+      "file": "rows/handover.qnt",
+      "main": "handoverModel",
+      "name": "crashUnreached",
+      "maxSteps": 10,
+      "guards": "handoverContinuity"
+    }
+  ]
+}
