@@ -158,4 +158,26 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     step("gate", 1),
     step("gate", 2),
   ]),
+  schedule("gate", "release-locked", "fresh", 10, [
+    step("write", 1, 5),
+    step("deliver", 0, 1, 0),
+    step("setLock", 0, 1),
+    step("gate", 0),
+  ]),
+  schedule("gate", "release-before-second", "fresh", 10, [
+    step("write", 1, 5),
+    step("deliver", 0, 1, 0),
+    step("gate", 0),
+    step("write", 2, 7),
+    step("deliver", 0, 2, 0),
+    step("gate", 0),
+  ]),
+  schedule("gate", "second-before-release", "fresh", 10, [
+    step("write", 1, 5),
+    step("deliver", 0, 1, 0),
+    step("write", 2, 7),
+    step("gate", 0),
+    step("deliver", 0, 2, 0),
+    step("gate", 0),
+  ]),
 ];
