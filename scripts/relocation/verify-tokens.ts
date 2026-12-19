@@ -495,9 +495,10 @@ function claimedEntries(row: Record<string, unknown>): string[] {
  * row held and nothing else, a module split off another one, and keeps
  * the fixed fields of every row it takes from; a group moved to an added
  * row claims the matching flat-root files that the retained row owned
- * through it in the base and no longer claims; and the mark of a hypothesis settles only on a row that
- * lost a unit or a group to an added row. The units, groups, `allow` and
- * `intended` of a row move freely.
+ * through it in the base and no longer claims; and the mark of a
+ * hypothesis settles only on a row that lost a unit or a group to an
+ * added row. The units, groups, `allow` and `intended` of a row move
+ * freely.
  */
 export function compareCatalogue(
   baseText: string,
