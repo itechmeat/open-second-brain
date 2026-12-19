@@ -33,7 +33,11 @@ import { processAlive } from "../runtime/process-alive.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import { processServerFacts } from "./outdated-facts.ts";
-import { countOutdatedServers, type OutdatedServerCount } from "./outdated-marks.ts";
+import {
+  countOutdatedServers,
+  type OutdatedCountOptions,
+  type OutdatedServerCount,
+} from "./outdated-marks.ts";
 import { pulseWakeHeld } from "./web-wake.ts";
 import {
   PULSE_STATE_DIR,
@@ -220,15 +224,22 @@ export function pulsePageHost(): {
 } {
   return {
     servedAddress: (store) => servedPulseWebAddress(store),
-    outdatedServers: (store) => {
-      const home = processDirsEnv().home;
-      return countOutdatedServers(store, Date.now(), {
-        home,
-        alive: processAlive,
-        identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-        processFacts: (pid, identity) => processServerFacts(pid, identity, { home }),
-      });
-    },
+    outdatedServers: (store) => countOutdatedServers(store, Date.now(), outdatedServerProbes()),
+  };
+}
+
+/**
+ * The runtime probes of the process table and the user's home folder the
+ * outdated-server count runs with, shared by the page host and the watch
+ * service so both count, and remove, the same marks.
+ */
+export function outdatedServerProbes(): OutdatedCountOptions {
+  const home = processDirsEnv().home;
+  return {
+    home,
+    alive: processAlive,
+    identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+    processFacts: (pid, identity) => processServerFacts(pid, identity, { home }),
   };
 }
 

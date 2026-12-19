@@ -96,7 +96,6 @@ import {
 import { atomicWriteText } from "../fs-atomic.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { processAlive } from "../runtime/process-alive.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
@@ -107,7 +106,6 @@ import {
   pulseOneLine,
 } from "./constants.ts";
 import { pulseRenumberDisplaced } from "./handler.ts";
-import { processServerFacts } from "./outdated-facts.ts";
 import { countOutdatedServers, type OutdatedServerCount } from "./outdated-marks.ts";
 import {
   pulseViewWriterRole,
@@ -132,6 +130,7 @@ import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
 import { listenPulseWake } from "./web-wake.ts";
 import {
   markPulseWatchRunningHere,
+  outdatedServerProbes,
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchChannelProof,
   pulseWatchFiles,
@@ -1137,13 +1136,7 @@ export async function startPulseWatch(
       // The marks of the servers that cannot write the board (design D7.5):
       // counted, the ones that do not count removed; a changed count is on
       // the Markdown page and in the web page's document at once.
-      const home = processDirsEnv().home;
-      const outdated = countOutdatedServers(store, at, {
-        home,
-        alive: processAlive,
-        identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-        processFacts: (pid, identity) => processServerFacts(pid, identity, { home }),
-      });
+      const outdated = countOutdatedServers(store, at, outdatedServerProbes());
       const outdatedChanged =
         outdatedServers !== null &&
         (outdated.count !== outdatedServers.count || outdated.atLeast !== outdatedServers.atLeast);
