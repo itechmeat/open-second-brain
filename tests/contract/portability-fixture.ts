@@ -553,28 +553,42 @@ export function maskPortabilityOutputs(
   return masked;
 }
 
-/** A printed path separator: a slash, a backslash, or a backslash escaped in JSON. */
-const PRINTED_SEPARATOR = /\\\\|\\|\//gu;
+/** A regular expression source that matches `text` literally. */
+function literalPattern(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+}
 
 /**
  * Replace the temporary root in one command's standard output by `<root>`
- * and print the rest of each such path with `/` separators. The root is
- * matched as printed raw, as a JSON string escapes it, and with `/`
- * separators, so the bytes agree on every platform.
+ * and print the rest of each such path with `/` separators, so the bytes
+ * agree on every platform. Inside a JSON string each backslash of the path
+ * is doubled and a lone backslash starts an escape, so that form is matched
+ * first and its path ends at the first lone backslash; printed raw, a
+ * backslash is a separator. The form with `/` separators is matched last.
  */
 function maskTempRoot(stdout: string, tempRoot: string): string {
-  const forms = new Set([
-    JSON.stringify(tempRoot).slice(1, -1),
-    tempRoot,
-    tempRoot.split(sep).join("/"),
-  ]);
+  const forms: ReadonlyArray<{
+    readonly root: string;
+    readonly tail: string;
+    readonly separator: RegExp;
+  }> = [
+    {
+      root: JSON.stringify(tempRoot).slice(1, -1),
+      tail: '(?:\\\\\\\\|[^\\\\\\s"])*',
+      separator: /\\\\/gu,
+    },
+    { root: tempRoot, tail: '[^\\s"]*', separator: /\\/gu },
+    { root: tempRoot.split(sep).join("/"), tail: "", separator: /\//gu },
+  ];
   let text = stdout;
-  for (const form of forms) text = text.replaceAll(form, PORTABILITY_MASK.tempRoot);
-  const tail = new RegExp(`${PORTABILITY_MASK.tempRoot}([\\\\/][^\\s"]*)`, "gu");
-  return text.replace(
-    tail,
-    (_match, rest: string) => `${PORTABILITY_MASK.tempRoot}${rest.replace(PRINTED_SEPARATOR, "/")}`,
-  );
+  for (const form of forms) {
+    const path = new RegExp(`${literalPattern(form.root)}(${form.tail})`, "gu");
+    text = text.replace(
+      path,
+      (_match, rest: string) => `${PORTABILITY_MASK.tempRoot}${rest.replace(form.separator, "/")}`,
+    );
+  }
+  return text;
 }
 
 /** Read one fixture file relative to a fixture root. */
