@@ -304,7 +304,11 @@ describe("the automatic pass of each trigger", () => {
 
 describe("the board page and the automatic pass", () => {
   test("a dream pass refreshes the existing board page and a session start never does", () => {
-    machine = showMachine("o2b-view-char-board-", { desktop: false, command: "platform" });
+    machine = showMachine("o2b-view-char-board-", {
+      desktop: false,
+      remote: true,
+      command: "platform",
+    });
     writeSource(machine.e.vault);
     card(machine.e.vault, "Card on the page");
     expect(openBoard(machine, { surface: "html" }).refusal).toBeNull();
@@ -329,7 +333,11 @@ describe("the board page and the automatic pass", () => {
   });
 
   test("a dream pass during which its onStart creates the page and adds a card shows that card when it ends", () => {
-    machine = showMachine("o2b-view-char-created-", { desktop: false, command: "platform" });
+    machine = showMachine("o2b-view-char-created-", {
+      desktop: false,
+      remote: true,
+      command: "platform",
+    });
     writeSource(machine.e.vault);
     expect(existsSync(machine.paths.page)).toBe(false);
     const m = machine;
