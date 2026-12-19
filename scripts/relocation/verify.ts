@@ -462,7 +462,10 @@ function staleFindings(
     for (const { target } of assembledPathNames(path, sourceFile, targetsAll, stands)) {
       add(target, target);
     }
-    for (const source of sourceRelativeNames(sourceFile, targetsAll)) add(source, source);
+    const isFile = (candidate: string): boolean => working.has(candidate);
+    for (const source of sourceRelativeNames(path, sourceFile, targetsAll, isFile)) {
+      add(source, source);
+    }
     for (const spelling of named.values()) stale(path, `${path} still names ${spelling}`);
   }
   return findings;

@@ -753,7 +753,8 @@ function computeDirect(
               );
             }
           }
-          for (const named of sourceRelativeNames(stagedSource, targetsAll)) {
+          const isFile = (candidate: string): boolean => workspace.kind(candidate) === "file";
+          for (const named of sourceRelativeNames(path, stagedSource, targetsAll, isFile)) {
             if (!unresolved.has(named)) {
               unresolved.set(
                 named,

@@ -1152,6 +1152,101 @@ describe("direct refuses a moved path that a literal holds with more than the pa
   });
 });
 
+describe("a relative specifier of a sibling that spells the tail of a moved path", () => {
+  const OWNERS = "src/cli/registrations/owners.ts";
+  const SIBLING = "src/cli/registrations/core/old/a.ts";
+  const SIBLING_NEW = "src/cli/registrations/core/new/a.ts";
+  const LONE = "src/cli/lone/probe.ts";
+  const SIBLING_IMPORT = `import { x } from "./core/old/a.ts";\nexport const y = x;\n`;
+  const MOVED_IMPORT = `import { x as z } from "../../core/old/a.ts";\nexport const w = z;\n`;
+
+  test("an import of the sibling is neither refused nor rewritten", () => {
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: SIBLING_IMPORT });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, OWNERS)).toBe(SIBLING_IMPORT);
+    expect(readTree(root, SIBLING)).toBe(BODY);
+  });
+
+  test("verify finds no stale name in the import of the sibling", () => {
+    const root = repo({
+      [A]: BODY,
+      [SIBLING]: BODY,
+      [OWNERS]: SIBLING_IMPORT,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+    });
+    const file = planFile(plan(false));
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.report.refusals).toEqual([]);
+    expect(directResult.exitCode).toBe(0);
+    const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(verified.report.refusals).toEqual([]);
+    expect(verified.exitCode).toBe(0);
+  });
+
+  /** A genuine name of the moved path relative to src, beside the sibling import or apart from it. */
+  const GENUINE: ReadonlyArray<readonly [string, string, string]> = [
+    [
+      "a longer literal beside the sibling import",
+      OWNERS,
+      `${SIBLING_IMPORT}export const p = "see core/old/a.ts#fn";\n`,
+    ],
+    ["a literal after ./ in a directory without the sibling", LONE, literalFile("./core/old/a.ts")],
+    [
+      "a longer literal after ./ in a directory without the sibling",
+      LONE,
+      literalFile("see ./core/old/a.ts:12"),
+    ],
+  ];
+
+  test.each(GENUINE)("%s is still refused without a manual entry", (_, path, text) => {
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: SIBLING_IMPORT, [path]: text });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: path,
+        code: "unresolved-reference",
+        detail: `${path} names ${A} relative to src/ and is not listed as manual`,
+      },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test("an import of the moved file beside the sibling import is rewritten", () => {
+    const text = `${SIBLING_IMPORT}${MOVED_IMPORT}`;
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, OWNERS)).toBe(
+      `${SIBLING_IMPORT}${MOVED_IMPORT.replace("core/old/a.ts", "core/new/a.ts")}`,
+    );
+  });
+
+  test("the same relative specifier is rewritten when the sibling moves too", () => {
+    const value: DirectPlan = {
+      moves: [
+        { from: SIBLING, to: SIBLING_NEW },
+        { from: A, to: A_NEW },
+      ],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: SIBLING_IMPORT });
+    const result = runDirect(root, value);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, OWNERS)).toBe(
+      SIBLING_IMPORT.replace("./core/old/a.ts", "./core/new/a.ts"),
+    );
+    expect(readTree(root, SIBLING_NEW)).toBe(BODY);
+  });
+});
+
 describe("whole-path spans", () => {
   test("the end-position scan stays inside the longest path", () => {
     const text = " ".repeat(50_000);

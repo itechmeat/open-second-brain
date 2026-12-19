@@ -6,7 +6,7 @@
  */
 
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import ts from "typescript";
 
 import { BASELINE_DIR } from "../boundaries/entries.ts";
@@ -308,11 +308,15 @@ export function wholePathHeads(text: string): string[] {
  * reads, because the root it is joined to is not literal. The path is
  * read as a whole path, as a reference file reads it, so a fragment, a
  * line number, a query, more text after it or other text before it does
- * not hide it.
+ * not hide it. A path after `./` that names, relative to the file at
+ * `path`, a file `isFile` holds and the plan does not move is that file:
+ * a relative specifier of a sibling, not a name relative to `src/`.
  */
 export function sourceRelativeNames(
+  path: string,
   sourceFile: ts.SourceFile,
   sources: ReadonlyMap<string, string>,
+  isFile: (candidate: string) => boolean,
 ): string[] {
   const names = new Set<string>();
   const complete = new Set<string>();
@@ -330,10 +334,17 @@ export function sourceRelativeNames(
     }
   }
   const named = new Set<string>();
+  const directory = posix.dirname(path);
+  const unmovedSibling = (text: string, start: number, end: number): boolean => {
+    if (start < 2 || text.slice(start - 2, start) !== "./") return false;
+    const sibling = posix.join(directory, text.slice(start, end));
+    return !sources.has(sibling) && isFile(sibling);
+  };
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node)) {
       const text = node.text;
       for (const { start, end } of namedWholePathSpans(text, longest, names, complete)) {
+        if (unmovedSibling(text, start, end)) continue;
         named.add(`${SOURCE_PREFIX}${text.slice(start, end)}`);
       }
     }
