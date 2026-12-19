@@ -698,29 +698,65 @@ function decodedJsonString(raw: string): string | null {
   }
 }
 
-/** The end of a double-quoted JSON string starting at `start`, or -1 when none closes on the line. */
-function jsonStringEnd(text: string, start: number): number {
+/** The quote of a JSON string, the only kind of string decoded. */
+const JSON_QUOTE = '"';
+/** The quote of a string some JSON readers accept, kept as written. */
+const SINGLE_QUOTE = "'";
+const LINE_COMMENT_OPEN = "//";
+const BLOCK_COMMENT_OPEN = "/*";
+const BLOCK_COMMENT_CLOSE = "*/";
+
+/** Whether a character ends a line, which also ends a line comment or an open string. */
+function isLineBreak(char: string | undefined): boolean {
+  return char === "\n" || char === "\r";
+}
+
+/**
+ * Where a string opened by the quote at `start` stops: after its closing
+ * quote, `closed`, or at the line break or the end of the text that
+ * leaves it open. A later quote inside an open string opens no string
+ * that closes either, so the scan resumes where it stopped.
+ */
+function quotedEnd(
+  text: string,
+  start: number,
+): { readonly end: number; readonly closed: boolean } {
+  const quote = text[start];
   for (let index = start + 1; index < text.length; index += 1) {
     const char = text[index];
     if (char === "\\") {
       index += 1;
       continue;
     }
-    if (char === "\n" || char === "\r") return -1;
-    if (char === '"') return index + 1;
+    if (isLineBreak(char)) return { end: index, closed: false };
+    if (char === quote) return { end: index + 1, closed: true };
   }
-  return -1;
+  return { end: text.length, closed: false };
+}
+
+/** Where a comment opened at `start` ends, or -1 when no comment opens there. */
+function commentEnd(text: string, start: number): number {
+  if (text.startsWith(LINE_COMMENT_OPEN, start)) {
+    let index = start + LINE_COMMENT_OPEN.length;
+    while (index < text.length && !isLineBreak(text[index])) index += 1;
+    return index;
+  }
+  if (!text.startsWith(BLOCK_COMMENT_OPEN, start)) return -1;
+  const close = text.indexOf(BLOCK_COMMENT_CLOSE, start + BLOCK_COMMENT_OPEN.length);
+  return close < 0 ? text.length : close + BLOCK_COMMENT_CLOSE.length;
 }
 
 /**
  * A non-strict JSON text with the moves applied: each well-formed
  * double-quoted JSON string becomes its decoded and mapped value as a JSON
  * string, so an escaped separator is mapped too, while the rest of the
- * text, comments and malformed or unterminated strings included, is mapped
- * as one text so a path written outside a string is mapped as well. The
- * head side, with no moves, decodes the same strings the same way, so the
- * escaping style of a double-quoted JSON string never makes the two sides
- * differ.
+ * text, comments, single-quoted strings and malformed or unterminated
+ * strings included, is mapped as one text so a path written outside a
+ * string is mapped as well. A quote inside a comment or another string
+ * opens no string, so decoding never turns comment or string text into
+ * document text. The head side, with no moves, decodes the same strings
+ * the same way, so the escaping style of a double-quoted JSON string
+ * never makes the two sides differ.
  */
 function mappedJsonText(text: string, moves: ReadonlyMap<string, string> | null): string {
   const rawMoves = moves === null ? null : jsonTextMoves(moves);
@@ -728,16 +764,19 @@ function mappedJsonText(text: string, moves: ReadonlyMap<string, string> | null)
   let cursor = 0;
   let index = 0;
   while (index < text.length) {
-    if (text[index] !== '"') {
+    const comment = commentEnd(text, index);
+    if (comment >= 0) {
+      index = comment;
+      continue;
+    }
+    const char = text[index];
+    if (char !== JSON_QUOTE && char !== SINGLE_QUOTE) {
       index += 1;
       continue;
     }
-    const end = jsonStringEnd(text, index);
-    if (end < 0) {
-      index += 1;
-      continue;
-    }
-    const decoded = decodedJsonString(text.slice(index, end));
+    const { end, closed } = quotedEnd(text, index);
+    const decoded =
+      closed && char === JSON_QUOTE ? decodedJsonString(text.slice(index, end)) : null;
     if (decoded === null) {
       index = end;
       continue;

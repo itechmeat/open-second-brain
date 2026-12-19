@@ -1262,6 +1262,31 @@ describe("JSON reference re-wrap", () => {
     );
   });
 
+  test.each([
+    [
+      "a decoded comment end",
+      `{"code":"${A}" /* " \\u002a/ , "enabled": true /* " */ }\n`,
+      `{"code":"${A_NEW}" /* " */ , "enabled": true /* " */ }\n`,
+    ],
+    [
+      "a decoded single quote",
+      `{'k': '" \\u0027, "enabled": true, "x": \\u0027 "', "code": "${A}"}\n`,
+      `{'k': '" ', "enabled": true, "x": ' "', "code": "${A_NEW}"}\n`,
+    ],
+  ])("a non-strict JSON reference where %s hides a new key is a finding", (_, base, head) => {
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": base,
+    });
+    direct(root);
+    writeTreeFile(root, "docs/catalog/demo.json", head);
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
   test("a JSON file with a mapped plain path and a kept escaped old path is a finding", () => {
     const escaped = A.replaceAll("/", "\\/");
     const root = repo({
