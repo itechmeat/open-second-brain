@@ -123,7 +123,8 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
   rmSync(staging, { recursive: true, force: true });
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
-    for (const name of names) copyOwnerOnly(join(legacy, name), join(staging, name), staging);
+    for (const name of names)
+      copyOwnerOnly(join(legacy, name), join(staging, name), staging, protectToOwner);
     try {
       renameSync(staging, dir);
     } catch (err) {

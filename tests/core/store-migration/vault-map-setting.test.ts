@@ -30,7 +30,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
 import { removeLegacy } from "./fixtures/outcome.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { readRemovalMarker } from "../../../src/core/store-migration/removal-marker.ts";
+import { readRemovalMarker } from "../../../src/core/brain/gates/legacy-archive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 

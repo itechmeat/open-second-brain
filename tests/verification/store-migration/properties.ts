@@ -52,6 +52,7 @@ import {
   logRow,
   makeSandbox,
   migrateStoreEntry,
+  productionHost,
   readAllText,
   removeLegacyEntry,
   rollbackEntry,
@@ -325,6 +326,7 @@ async function backupBeforeImport(history: {
         migrationCatalogue(sandbox.vault),
         dir,
         null,
+        productionHost().protectToOwner,
         history.tampered
           ? {
               afterManifest: () => {

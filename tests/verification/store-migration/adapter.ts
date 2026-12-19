@@ -56,7 +56,7 @@ import {
   MigrationGateBusyError,
 } from "../../../src/core/store-migration/quiesce.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
-import { readRemovalMarker } from "../../../src/core/store-migration/removal-marker.ts";
+import { readRemovalMarker } from "../../../src/core/brain/gates/legacy-archive.ts";
 import {
   readRemovalInProgress,
   REMOVAL_RUN_PREFIX,
@@ -810,7 +810,13 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             const dir = migrationDir(store);
             mkdirSync(dir, { recursive: true });
             try {
-              takeMigrationBackups(b.vault, migrationCatalogue(b.vault), dir, null);
+              takeMigrationBackups(
+                b.vault,
+                migrationCatalogue(b.vault),
+                dir,
+                null,
+                storeMigrationHost().protectToOwner,
+              );
               context["verified"] = true;
               context["refused"] = false;
             } catch (error) {

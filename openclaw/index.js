@@ -15656,7 +15656,8 @@ function foldersFrom(root, dir) {
     out.push(`${out.at(-1)}${sep9}${segment}`);
   return out;
 }
-function copyOwnerOnly(source, target, root) {
+function copyOwnerOnly(source, target, root, protectToOwner) {
+  requireOwnerProtection(protectToOwner);
   mkdirSync25(dirname34(target), { recursive: true, mode: DIR_MODE });
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname34(target)))
@@ -15721,7 +15722,7 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
-      copyOwnerOnly(join47(legacy, name), join47(staging, name), staging);
+      copyOwnerOnly(join47(legacy, name), join47(staging, name), staging, protectToOwner);
     try {
       renameSync4(staging, dir);
     } catch (err) {

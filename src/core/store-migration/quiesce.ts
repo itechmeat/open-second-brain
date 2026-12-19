@@ -57,7 +57,7 @@ import { acquireDirLock, STORE_LOCK_STALE_MS } from "../store/local-lock.ts";
 import { processAlive } from "../runtime/process-alive.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
 import { gateHolderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
-import { sameVaultPath } from "./removal-marker.ts";
+import { sameVaultPath } from "../brain/gates/legacy-archive.ts";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
 const HOLDER_PROBES: HolderProbes = {
