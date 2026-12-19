@@ -24,11 +24,13 @@ import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { ENTRY_FILES, TreeFacts, isPlanSource } from "./classify.ts";
 import { workingFiles } from "./derive.ts";
 import {
+  assembledPathNames,
   CODE_ROOTS,
   directMovedBytes,
-  joinedPaths,
+  JoinRunLimitError,
   mappedPath,
   prefixLines,
+  relativePathNames,
   rekeyedDeclarationText,
   requireSites,
   resolvedLoose,
@@ -412,6 +414,17 @@ function assembleReport(
   };
 }
 
+/** The structured refusal of a join call that expands past the run limit. */
+function joinLimitRefusal(error: JoinRunLimitError, dryRun: boolean): RunResult {
+  return {
+    exitCode: EXIT_REFUSED,
+    report: {
+      ...emptyReport(dryRun),
+      refusals: [{ from: error.path, code: "unresolved-reference", detail: error.message }],
+    },
+  };
+}
+
 /** Run the direct relocation. Never throws for anything a plan or a tree holds. */
 export function runDirect(options: DirectOptions): RunResult {
   const read = readDirectPlan(options.planFile);
@@ -457,17 +470,24 @@ export function runDirect(options: DirectOptions): RunResult {
       },
     };
   }
-  const outcome = computeDirect(options.root, facts, workspace, plan);
-  const pending = others.map(({ label, plan: other }) => ({
-    label,
-    pending:
-      other.kind === "direct"
-        ? pendingDirect(
-            other.plan,
-            computeDirect(options.root, facts, new Workspace(options.root), other.plan),
-          )
-        : pendingOutcome(computePlan(facts, other.plan, "move")),
-  }));
+  let outcome: DirectOutcome;
+  let pending: Array<{ readonly label: string; readonly pending: PendingRun }>;
+  try {
+    outcome = computeDirect(options.root, facts, workspace, plan);
+    pending = others.map(({ label, plan: other }) => ({
+      label,
+      pending:
+        other.kind === "direct"
+          ? pendingDirect(
+              other.plan,
+              computeDirect(options.root, facts, new Workspace(options.root), other.plan),
+            )
+          : pendingOutcome(computePlan(facts, other.plan, "move")),
+    }));
+  } catch (error) {
+    if (error instanceof JoinRunLimitError) return joinLimitRefusal(error, options.dryRun);
+    throw error;
+  }
   const { rows, log, importers, prefixes } = outcome;
   const refusals = [...outcome.refusals, ...overlapRefusals(pendingDirect(plan, outcome), pending)];
   const report = assembleReport(
@@ -691,21 +711,41 @@ function computeDirect(
         const stagedText = stagedBytes === null ? null : textOf(stagedBytes);
         if (stagedText !== null) {
           const stagedSource = parseSource(path, stagedText);
-          for (const joined of new Set(joinedPaths(stagedSource))) {
-            if (targetsAll.has(joined)) {
-              refusals.push({
-                from: path,
-                code: "unresolved-reference",
-                detail: `${path} assembles ${joined} from segments and is not listed as manual`,
-              });
+          const unresolved = new Map<string, string>();
+          // The old paths still stand here, so a directory named by a
+          // literal or a run wins over a file the loader would reach.
+          const stands = (candidate: string): boolean => workspace.diskKind(candidate) !== "absent";
+          for (const { value, target } of relativePathNames(
+            path,
+            stagedSource,
+            targetsAll,
+            stands,
+          )) {
+            if (!unresolved.has(target)) {
+              unresolved.set(
+                target,
+                `${path} names ${target} by the relative path ${value} and is not listed as manual`,
+              );
+            }
+          }
+          for (const { target } of assembledPathNames(path, stagedSource, targetsAll, stands)) {
+            if (!unresolved.has(target)) {
+              unresolved.set(
+                target,
+                `${path} assembles ${target} from segments and is not listed as manual`,
+              );
             }
           }
           for (const named of sourceRelativeNames(stagedSource, targetsAll)) {
-            refusals.push({
-              from: path,
-              code: "unresolved-reference",
-              detail: `${path} names ${named} relative to ${SOURCE_PREFIX} and is not listed as manual`,
-            });
+            if (!unresolved.has(named)) {
+              unresolved.set(
+                named,
+                `${path} names ${named} relative to ${SOURCE_PREFIX} and is not listed as manual`,
+              );
+            }
+          }
+          for (const detail of unresolved.values()) {
+            refusals.push({ from: path, code: "unresolved-reference", detail });
           }
         }
       }

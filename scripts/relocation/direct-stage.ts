@@ -19,13 +19,14 @@ import {
 } from "../boundaries/imports.ts";
 import { isRelativeSpecifier, resolveSpecifier } from "../boundaries/resolve.ts";
 import type { EdgeKind, ImportForm } from "../boundaries/types.ts";
-import { unitOf } from "../boundaries/units.ts";
+import { SOURCE_PREFIX, unitOf } from "../boundaries/units.ts";
 import { CLAIMED_FORM, REMOVED_FORM, UNASSIGNED_FORM, ownerForm } from "../boundaries/until.ts";
 import type { TreeFacts } from "./classify.ts";
 import { StepLog } from "./steps.ts";
 import {
   applyEdits,
   literalContent,
+  moduleCandidates,
   parseSource,
   relativeSpecifier,
   resolvedPath,
@@ -213,36 +214,369 @@ export function untilFor(
   return permitted ? ownerForm(owner) : REMOVED_FORM;
 }
 
+/** The members of `import.meta` and the global that hold the directory of the file. */
+const FILE_DIRECTORY_MEMBERS: ReadonlySet<string> = new Set(["dir", "dirname"]);
+const FILE_DIRECTORY_GLOBAL = "__dirname";
+/** The members of `import.meta` and the global that hold the path of the file. */
+const FILE_PATH_MEMBERS: ReadonlySet<string> = new Set(["path", "filename"]);
+const FILE_PATH_GLOBAL = "__filename";
+/** The member of `import.meta` that holds the URL of the file. */
+const FILE_URL_MEMBERS: ReadonlySet<string> = new Set(["url"]);
+const DIRNAME = "dirname";
+const FILE_URL_TO_PATH = "fileURLToPath";
+
+/** The modules whose function of a name surely reads the location of the file. */
+const LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
+  [DIRNAME]: new Set(["node:path", "path"]),
+  [FILE_URL_TO_PATH]: new Set(["node:url", "url"]),
+};
+
+/** The imported member name a default import or a `default as` binding carries. */
+const DEFAULT_IMPORT_MEMBER = "default";
+
+/** One import binding: the module it names and the member it takes, `null` for the module itself. */
+interface ImportBinding {
+  readonly module: string;
+  readonly member: string | null;
+}
+
+/** The bindings of a file that decide whether a name names its location. */
+interface FileBindings {
+  readonly counts: ReadonlyMap<string, number>;
+  readonly assigned: ReadonlySet<string>;
+  readonly imports: ReadonlyMap<string, ImportBinding>;
+}
+
 /**
- * The paths that `join` calls of a file assemble from literal segments:
- * leading non-literal arguments (a repository root, a file directory)
- * are skipped with any leading `.` or `..` segments, and the
- * consecutive literal run from the first literal argument is joined.
- * Constants bound to one string literal count as
- * literals. Shared by the `prefix` report of `direct` and the stale
- * assembled-path findings of `verify`.
+ * What an expression, parentheses looked through, may hold of the
+ * location of the file: surely, possibly (read both ways), or not.
  */
-export function joinedPaths(sourceFile: ts.SourceFile): string[] {
-  const constants = new Map<string, string>();
+type FileReading = "file" | "maybe-file" | "other";
+
+/** The weaker of two readings that must both hold. */
+function bothReadings(first: FileReading, second: FileReading): FileReading {
+  if (first === "other" || second === "other") return "other";
+  return first === "file" && second === "file" ? "file" : "maybe-file";
+}
+
+/** Whether a name is left to the global scope of the file. */
+function isGlobalName(name: string, bindings: FileBindings): boolean {
+  return !bindings.counts.has(name) && !bindings.assigned.has(name);
+}
+
+/**
+ * How a callee name resolves to the location function `name`, called
+ * directly or, with `asModule`, as the object of a member call. A single
+ * import of the function, under any local name, or of the whole module
+ * for a member call, from a module that surely holds it, and a global
+ * name, resolve to it surely. Any other binding (a module that may
+ * re-export it or holds it only for POSIX paths, a local declaration, an
+ * assignment, an import of another member, a name declared more than
+ * once) may hold it, and the call is read both ways.
+ */
+function calleeReading(
+  local: string,
+  name: string,
+  asModule: boolean,
+  bindings: FileBindings,
+): FileReading {
+  const imported = bindings.imports.get(local);
+  if (imported !== undefined && bindings.counts.get(local) === 1) {
+    const sure = LOCATION_MODULES[name]?.has(imported.module) === true;
+    const expected = asModule ? null : name;
+    return sure && imported.member === expected ? "file" : "maybe-file";
+  }
+  return isGlobalName(local, bindings) ? "file" : "maybe-file";
+}
+
+/** How a one-argument call of `name` resolves to its location function. */
+function callReading(node: ts.Expression, name: string, bindings: FileBindings): FileReading {
+  if (!ts.isCallExpression(node) || node.arguments.length !== 1) return "other";
+  if (LOCATION_MODULES[name] === undefined) return "other";
+  const callee = skipParentheses(node.expression);
+  if (ts.isIdentifier(callee)) {
+    if (callee.text === name) return calleeReading(name, name, false, bindings);
+    const imported = bindings.imports.get(callee.text);
+    return imported?.member === name ? calleeReading(callee.text, name, false, bindings) : "other";
+  }
+  if (ts.isPropertyAccessExpression(callee) && callee.name.text === name) {
+    const object = skipParentheses(callee.expression);
+    // A member of a member, such as `path.posix.dirname`, is not resolved
+    // and may be the location function.
+    return ts.isIdentifier(object)
+      ? calleeReading(object.text, name, true, bindings)
+      : "maybe-file";
+  }
+  return "other";
+}
+
+function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): boolean {
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    members.has(node.name.text) &&
+    ts.isMetaProperty(node.expression) &&
+    node.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    node.expression.name.text === "meta"
+  );
+}
+
+/**
+ * How an expression, parentheses looked through, holds the path of the
+ * file: `import.meta.path`, `import.meta.filename`, `__filename` or
+ * `fileURLToPath(import.meta.url)`. A `__filename` the file declares or
+ * assigns, or a call that may not be the URL function, may hold another
+ * path.
+ */
+function filePathReading(node: ts.Expression, bindings: FileBindings): FileReading {
+  const expression = skipParentheses(node);
+  if (ts.isIdentifier(expression)) {
+    if (expression.text !== FILE_PATH_GLOBAL) return "other";
+    return isGlobalName(FILE_PATH_GLOBAL, bindings) ? "file" : "maybe-file";
+  }
+  if (isImportMetaMember(expression, FILE_PATH_MEMBERS)) return "file";
+  const reading = callReading(expression, FILE_URL_TO_PATH, bindings);
+  if (reading === "other" || !ts.isCallExpression(expression)) return "other";
+  return isImportMetaMember(skipParentheses(expression.arguments[0]!), FILE_URL_MEMBERS)
+    ? reading
+    : "other";
+}
+
+/**
+ * What an expression may hold as the directory of the file: `import.meta.dir`,
+ * `import.meta.dirname`, `__dirname`, `dirname` of the path of the file, or
+ * a name bound to one of them. A `dirname` or a path of the file that is
+ * only possibly the location one is read both ways.
+ */
+function fileDirectoryKind(
+  node: ts.Expression,
+  bound: ReadonlySet<string>,
+  bindings: FileBindings,
+): FileReading {
+  const expression = skipParentheses(node);
+  if (ts.isIdentifier(expression)) return bound.has(expression.text) ? "file" : "other";
+  if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return "file";
+  const reading = callReading(expression, DIRNAME, bindings);
+  if (reading === "other" || !ts.isCallExpression(expression)) return "other";
+  return bothReadings(reading, filePathReading(expression.arguments[0]!, bindings));
+}
+
+/** The import binding of each local name of a file. */
+function importedModules(sourceFile: ts.SourceFile): Map<string, ImportBinding> {
+  const imports = new Map<string, ImportBinding>();
+  const bind = (
+    name: ts.Identifier,
+    specifier: ts.Expression | undefined,
+    member: string | null,
+  ): void => {
+    if (specifier !== undefined && ts.isStringLiteralLike(specifier)) {
+      const normalized = member === DEFAULT_IMPORT_MEMBER ? null : member;
+      imports.set(name.text, { module: specifier.text, member: normalized });
+    }
+  };
+  for (const statement of sourceFile.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause;
+      if (clause === undefined) continue;
+      if (clause.name !== undefined) bind(clause.name, statement.moduleSpecifier, null);
+      const bindings = clause.namedBindings;
+      if (bindings === undefined) continue;
+      if (ts.isNamespaceImport(bindings)) bind(bindings.name, statement.moduleSpecifier, null);
+      else {
+        for (const element of bindings.elements) {
+          const member = (element.propertyName ?? element.name).text;
+          bind(element.name, statement.moduleSpecifier, member);
+        }
+      }
+    } else if (
+      ts.isImportEqualsDeclaration(statement) &&
+      ts.isExternalModuleReference(statement.moduleReference)
+    ) {
+      bind(statement.name, statement.moduleReference.expression, null);
+    }
+  }
+  return imports;
+}
+
+/**
+ * What the argument before a literal run of a `join` call is: the
+ * directory of the file, a name that may hold it in one place and another
+ * directory in another, or anything else.
+ */
+type JoinBase = "file" | "maybe-file" | "other";
+
+/** One literal run of a `join` call: its segments and the base before it. */
+interface JoinRun {
+  readonly segments: ReadonlyArray<string>;
+  readonly base: JoinBase;
+}
+
+/** One argument of a `join` call: its string values and the name they come from. */
+interface JoinArgument {
+  readonly values: ReadonlyArray<string>;
+  readonly name: string | null;
+}
+
+/** How often each name is declared in a file, by any declaration that binds one name. */
+function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
+  const counts = new Map<string, number>();
+  const visit = (node: ts.Node): void => {
+    const name = (node as { readonly name?: ts.Node }).name;
+    if (
+      name !== undefined &&
+      ts.isIdentifier(name) &&
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isBindingElement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isFunctionExpression(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isClassExpression(node) ||
+        ts.isImportClause(node) ||
+        ts.isImportSpecifier(node) ||
+        ts.isNamespaceImport(node) ||
+        ts.isImportEqualsDeclaration(node))
+    ) {
+      counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return counts;
+}
+
+/** A leading run of `.` or `..` path segments in a joined path. */
+const LEADING_DOT_SEGMENTS = /^(?:\.\.?\/)+/;
+
+/** The most join runs one call expands to through its multi-valued names. */
+const MAX_JOIN_RUNS = 64;
+
+/** The error of a join call whose readings expand past the run limit, at its source location. */
+export class JoinRunLimitError extends Error {
+  constructor(
+    readonly path: string,
+    readonly line: number,
+    readonly character: number,
+    readonly limit: number,
+  ) {
+    super(`relocation: join at ${path}:${line}:${character} expands past ${limit} runs`);
+  }
+}
+
+/** Whether a variable declaration is a `const`, which no assignment can change. */
+function isConstDeclaration(node: ts.VariableDeclaration): boolean {
+  return (
+    ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0
+  );
+}
+
+function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
+  // A name may hold more than one string through declarations in different
+  // scopes; each value is read, so a later declaration never hides an
+  // earlier one.
+  const constants = new Map<string, string[]>();
+  // A name holds the directory of the file only when the file declares it
+  // once, as a `const`. A name that is given the directory of the file in
+  // one place but is shadowed or reassigned may hold it, and its runs are
+  // read both ways.
+  const counts = declarationCounts(sourceFile);
+  const fileDirectories = new Set<string>();
+  const possibleFileDirectories = new Set<string>();
+  const assigned = new Set<string>();
+  const imports = importedModules(sourceFile);
+  const declarations: ts.VariableDeclaration[] = [];
+  const assignments: Array<{ readonly name: string; readonly value: ts.Expression }> = [];
   const collect = (node: ts.Node): void => {
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left)
+    ) {
+      assigned.add(node.left.text);
+      assignments.push({ name: node.left.text, value: node.right });
+    }
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer !== undefined &&
-      ts.isStringLiteralLike(node.initializer) &&
       node.name !== undefined &&
       ts.isIdentifier(node.name)
     ) {
-      constants.set(node.name.text, node.initializer.text);
+      declarations.push(node);
+      if (ts.isStringLiteralLike(node.initializer)) {
+        const values = constants.get(node.name.text) ?? [];
+        if (!values.includes(node.initializer.text)) values.push(node.initializer.text);
+        constants.set(node.name.text, values);
+      }
     }
     ts.forEachChild(node, collect);
   };
   collect(sourceFile);
-  const literalOf = (node: ts.Node): string | null => {
-    if (ts.isStringLiteralLike(node)) return node.text;
-    if (ts.isIdentifier(node)) return constants.get(node.text) ?? null;
+  const bindings: FileBindings = { counts, assigned, imports };
+  const addPossible = (name: string): boolean => {
+    if (possibleFileDirectories.has(name)) return false;
+    possibleFileDirectories.add(name);
+    return true;
+  };
+  const addFile = (name: string): boolean => {
+    const changed = addPossible(name);
+    if (fileDirectories.has(name)) return changed;
+    fileDirectories.add(name);
+    return true;
+  };
+  // The global `__dirname` is the directory of the file; a local binding
+  // of the same name may hold another directory, so its runs are read both
+  // ways unless a `const` proves it holds the file directory.
+  if (counts.has(FILE_DIRECTORY_GLOBAL) || assigned.has(FILE_DIRECTORY_GLOBAL)) {
+    addPossible(FILE_DIRECTORY_GLOBAL);
+  } else {
+    addFile(FILE_DIRECTORY_GLOBAL);
+  }
+  // Assignments may stand before the declaration they read, and aliases
+  // may chain, so resolve the relationships until they settle.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of declarations) {
+      if (node.name === undefined || !ts.isIdentifier(node.name)) continue;
+      if (node.initializer === undefined || ts.isStringLiteralLike(node.initializer)) continue;
+      const name = node.name.text;
+      if (
+        fileDirectoryKind(node.initializer, possibleFileDirectories, bindings) !== "other" &&
+        addPossible(name)
+      ) {
+        changed = true;
+      }
+      if (
+        counts.get(name) === 1 &&
+        isConstDeclaration(node) &&
+        fileDirectoryKind(node.initializer, fileDirectories, bindings) === "file" &&
+        addFile(name)
+      ) {
+        changed = true;
+      }
+    }
+    for (const assignment of assignments) {
+      if (fileDirectoryKind(assignment.value, possibleFileDirectories, bindings) !== "other") {
+        if (addPossible(assignment.name)) changed = true;
+      }
+    }
+  }
+  const argumentOf = (node: ts.Node): JoinArgument | null => {
+    if (ts.isStringLiteralLike(node)) return { values: [node.text], name: null };
+    if (ts.isIdentifier(node)) {
+      const values = constants.get(node.text);
+      return values === undefined ? null : { values, name: node.text };
+    }
     return null;
   };
-  const out: string[] = [];
+  const baseOf = (before: ts.Expression | undefined): JoinBase => {
+    if (before === undefined) return "other";
+    if (fileDirectoryKind(before, fileDirectories, bindings) === "file") return "file";
+    if (fileDirectoryKind(before, possibleFileDirectories, bindings) !== "other") {
+      return "maybe-file";
+    }
+    return "other";
+  };
+  const out: JoinRun[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const callee = skipParentheses(node.expression);
@@ -250,15 +584,65 @@ export function joinedPaths(sourceFile: ts.SourceFile): string[] {
         (ts.isIdentifier(callee) && callee.text === "join") ||
         (ts.isPropertyAccessExpression(callee) && callee.name.text === "join");
       if (isJoin && node.arguments.length > 0) {
-        const parts = node.arguments.map(literalOf);
+        const parts = node.arguments.map(argumentOf);
         const first = parts.findIndex((part) => part !== null);
         if (first >= 0) {
-          const run: string[] = [];
-          for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
-            run.push(parts[index]!);
+          let end = first;
+          while (end < parts.length && parts[end] !== null) end += 1;
+          // Every name that has a string value and may hold the directory
+          // of the file is read both as a literal segment and as the base
+          // of the run after it.
+          const starts = [first];
+          for (let index = first; index + 1 < end; index += 1) {
+            const part = parts[index]!;
+            if (part.name !== null && possibleFileDirectories.has(part.name)) {
+              starts.push(index + 1);
+            }
           }
-          while (run[0] === "." || run[0] === "..") run.shift();
-          if (run.length > 0) out.push(posixJoin(...run));
+          let totalRuns = 0;
+          for (const start of starts) {
+            const choices = new Map<string, ReadonlyArray<string>>();
+            let count = 1;
+            for (let index = start; index < end; index += 1) {
+              const part = parts[index]!;
+              if (part.name === null || choices.has(part.name)) continue;
+              choices.set(part.name, part.values);
+              count *= part.values.length;
+            }
+            totalRuns += count;
+            if (totalRuns > MAX_JOIN_RUNS) {
+              const { line, character } = sourceFile.getLineAndCharacterOfPosition(
+                node.getStart(sourceFile),
+              );
+              throw new JoinRunLimitError(
+                sourceFile.fileName,
+                line + 1,
+                character + 1,
+                MAX_JOIN_RUNS,
+              );
+            }
+            let assignments: Array<Map<string, string>> = [new Map()];
+            for (const [name, values] of choices) {
+              const next: Array<Map<string, string>> = [];
+              for (const assignment of assignments) {
+                for (const value of values) {
+                  const chosen = new Map(assignment);
+                  chosen.set(name, value);
+                  next.push(chosen);
+                }
+              }
+              assignments = next;
+            }
+            const base = baseOf(start > 0 ? node.arguments[start - 1] : undefined);
+            for (const assignment of assignments) {
+              const segments = parts
+                .slice(start, end)
+                .map((part) =>
+                  part!.name === null ? part!.values[0]! : assignment.get(part!.name)!,
+                );
+              if (segments.length > 0) out.push({ segments, base });
+            }
+          }
         }
       }
     }
@@ -266,6 +650,122 @@ export function joinedPaths(sourceFile: ts.SourceFile): string[] {
   };
   visit(sourceFile);
   return out;
+}
+
+/**
+ * The paths that `join` calls of a file assemble from literal segments:
+ * leading non-literal arguments (a repository root, a file directory)
+ * are skipped with any leading `.` or `..` segments, and the
+ * consecutive literal run from the first literal argument is joined.
+ * Constants bound to one string literal count as literals. Shared by the
+ * `prefix` report of `direct`.
+ */
+export function joinedPaths(sourceFile: ts.SourceFile): string[] {
+  return joinRuns(sourceFile).flatMap(({ segments }) => {
+    const run = [...segments];
+    while (run[0] === "." || run[0] === "..") run.shift();
+    return run.length > 0 ? [posixJoin(...run)] : [];
+  });
+}
+
+/** A literal or an assembled path that names a plan source under `targets`. */
+export interface NamedPath {
+  readonly value: string;
+  readonly target: string;
+}
+
+/**
+ * The plan source a relative specifier of `from` names: the first
+ * candidate that stands under `exists`, a directory included, when it is
+ * a plan source.
+ */
+function namedTarget(
+  from: string,
+  specifier: string,
+  targets: ReadonlyMap<string, string>,
+  exists: (candidate: string) => boolean,
+): string | undefined {
+  const loaded = moduleCandidates(from, specifier).find(exists);
+  return loaded !== undefined && targets.has(loaded) ? loaded : undefined;
+}
+
+/**
+ * The plan sources named by relative string literals of a file, such as
+ * `"../../../src/core/old/a.ts"` or the string of a `new URL(...)` call.
+ * A plain `.` or `..` literal names a directory, never a moved file. A
+ * literal names the first candidate that stands in the tree `exists`
+ * reads, a directory included; an extensionless directory beside a moved
+ * file of the same name names the directory.
+ */
+export function relativePathNames(
+  from: string,
+  sourceFile: ts.SourceFile,
+  targets: ReadonlyMap<string, string>,
+  exists: (candidate: string) => boolean,
+): NamedPath[] {
+  const found: NamedPath[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) {
+      const value = node.text;
+      if (value !== "." && value !== ".." && isRelativeSpecifier(value)) {
+        const target = namedTarget(from, value, targets, exists);
+        if (target !== undefined) found.push({ value, target });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
+}
+
+/**
+ * The plan sources named by `join` calls. A run read relative to the file
+ * (one after the directory of the file, or one that starts at a `.` or
+ * `..` segment, as `join(dir, "..", "a.ts")` writes it) names the first
+ * candidate that stands under `exists`, as `relativePathNames` reads a
+ * literal. A run after any other base, or after none, may also be a
+ * repository path or a path relative to `src/` (as `posix.join("core",
+ * ...)` and `join(SRC, "core", ...)` write it). A run after a name that
+ * may hold the directory of the file is read both ways, and every target
+ * a reading names counts.
+ */
+export function assembledPathNames(
+  from: string,
+  sourceFile: ts.SourceFile,
+  targets: ReadonlyMap<string, string>,
+  exists: (candidate: string) => boolean,
+): NamedPath[] {
+  const found = new Map<string, string>();
+  const add = (target: string | undefined, value: string): void => {
+    if (target !== undefined && !found.has(target)) found.set(target, value);
+  };
+  const addRoot = (value: string, path: string): void => {
+    if (targets.has(path)) add(path, value);
+    if (targets.has(`${SOURCE_PREFIX}${path}`)) add(`${SOURCE_PREFIX}${path}`, value);
+  };
+  for (const { segments, base } of joinRuns(sourceFile)) {
+    const joined = posixJoin(...segments);
+    // An empty literal run, the separator of an array join, joins to `.`:
+    // the mark of a directory, never of a moved file.
+    if (joined === "." || joined === "..") continue;
+    const leading = segments[0]!;
+    if (base !== "other" || leading === "." || leading === ".." || isRelativeSpecifier(leading)) {
+      const specifier = isRelativeSpecifier(joined) ? joined : `./${joined}`;
+      add(namedTarget(from, specifier, targets, exists), joined);
+    }
+    // A run after a base that is not surely the directory of the file may
+    // also start at the repository root or at `src/`, a leading `./`
+    // included. A run that climbs with leading dot segments may start from
+    // a directory below the root, so its root reading strips them.
+    if (base !== "file") {
+      addRoot(joined, joined);
+      const rootJoined = joined.replace(LEADING_DOT_SEGMENTS, "");
+      if (rootJoined !== "" && rootJoined !== joined && rootJoined !== "." && rootJoined !== "..") {
+        addRoot(joined, rootJoined);
+      }
+    }
+  }
+  return [...found].map(([target, value]) => ({ value, target }));
 }
 
 /** One report line holds no line break: a literal that holds one is escaped. */

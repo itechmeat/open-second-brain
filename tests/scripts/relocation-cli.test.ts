@@ -81,6 +81,29 @@ describe("the command line", () => {
     },
     CLI_SPAWN_BUDGET_MS,
   );
+
+  test(
+    "direct --json reports a join past the run limit as a refusal",
+    async () => {
+      const LIMIT = "tests/join-limit.test.ts";
+      const root = tree({
+        "src/core/old/a.ts": `export const x = 1;\n`,
+        [LIMIT]: `import { join } from "node:path";\nexport function first(): string {\n  const a = "a1";\n  const b = "b1";\n  const c = "c1";\n  const d = "d1";\n  const e = "e1";\n  const f = "f1";\n  const g = "g1";\n  return join(a, b, c, d, e, f, g);\n}\nexport function second(): string {\n  const a = "a2";\n  const b = "b2";\n  const c = "c2";\n  const d = "d2";\n  const e = "e2";\n  const f = "f2";\n  const g = "g2";\n  return join(a, b, c, d, e, f, g);\n}\n`,
+      });
+      const plan = {
+        moves: [{ from: "src/core/old/a.ts", to: "src/core/new/a.ts" }],
+        resources: [],
+        located: [],
+        manual: [],
+      };
+      const result = await cli(["direct", "--plan", planFile(plan)], root);
+      expect(result.code).toBe(1);
+      expect(result.report.refusals[0]?.from).toBe(LIMIT);
+      expect(result.report.refusals[0]?.code).toBe("unresolved-reference");
+      expect(result.report.refusals[0]?.detail).toContain("64");
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
 });
 
 describe("a dry run on the real tree", () => {

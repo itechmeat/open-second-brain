@@ -126,9 +126,13 @@ An importer that does not move to the door has exactly one disposition, stated i
 
 Each row of the acceptance table of a part has a command, a success condition and a known violation that must fail. A violation is made outside the checkout, in the place its command needs:
 
-```sh
+```bash
 mkdir "$T/copy"
-git ls-files -co --exclude-standard | tar -cf - -T - | tar -xf - -C "$T/copy"
+git ls-files -co --exclude-standard -z |
+  while IFS= read -r -d '' f; do
+    if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
+  done |
+  tar --null -cf - -T - | tar -xf - -C "$T/copy"
 ln -s "$PWD/node_modules" "$T/copy/node_modules"
 ```
 

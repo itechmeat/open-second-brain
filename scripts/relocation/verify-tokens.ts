@@ -9,8 +9,15 @@
 import ts from "typescript";
 
 import { requireSites, untilFor } from "./direct-stage.ts";
-import { flatRootClaimant, type Catalogue } from "../boundaries/catalogue.ts";
-import { unitOf } from "../boundaries/units.ts";
+import {
+  flatRootClaimant,
+  groupPattern,
+  isFlatRootFile,
+  parseCatalogue,
+  type Catalogue,
+} from "../boundaries/catalogue.ts";
+import type { ShimTargets } from "../boundaries/shims.ts";
+import { SOURCE_PREFIX, unitOf } from "../boundaries/units.ts";
 
 import { canonical } from "./plan.ts";
 import { mappedText } from "./references.ts";
@@ -276,7 +283,7 @@ const NAMES_PATH = new RegExp(PATH_TEXT);
 const LONE_PATH = new RegExp(`^\\s*(?:-\\s+)?(["'\`]?)${PATH_TEXT}\\1,?\\s*$`);
 
 /** Files whose lines are data: any line that names a path is an entry of a registry. */
-const DATA_EXTENSIONS: ReadonlyArray<string> = [".md", ".txt", ".tsv", ".csv", ".json", ".jsonl"];
+const DATA_EXTENSIONS: ReadonlyArray<string> = [".md", ".txt", ".tsv", ".csv", ".jsonl"];
 
 /** Code files: a run of lone paths is a registry only inside an array literal. */
 const CODE_EXTENSIONS: ReadonlyArray<string> = [".ts", ".js", ".mjs", ".cjs"];
@@ -393,7 +400,111 @@ export function isSubMultiset(subset: string, superset: string): boolean {
   return true;
 }
 
-export function compareCatalogue(baseText: string, headText: string): boolean {
+interface CatalogueIdentity {
+  readonly name: string;
+  readonly layer: unknown;
+  readonly tier: unknown;
+  readonly units: unknown;
+  readonly groups: unknown;
+}
+
+function catalogueIdentity(row: unknown): CatalogueIdentity | null {
+  if (typeof row !== "object" || row === null || Array.isArray(row)) return null;
+  const record = row as Record<string, unknown>;
+  if (typeof record["name"] !== "string") return null;
+  return {
+    name: record["name"],
+    layer: record["layer"],
+    tier: record["tier"],
+    units: record["units"],
+    groups: record["groups"],
+  };
+}
+
+/**
+ * The head name of every base row: the row of the same name, or the
+ * unmatched head row named after a unit of the base row, a row renamed
+ * after the directory that becomes its root (such as `core/machine`
+ * to `core/runtime`). Any other new row of the head matches no base
+ * row, and a base row that no head row names, that two head rows could
+ * be renamed from, or whose candidate another base row could claim, is
+ * left unmapped.
+ */
+export function catalogueRowNames(
+  baseRows: ReadonlyArray<unknown>,
+  headRows: ReadonlyArray<unknown>,
+): Map<string, string> {
+  const base = baseRows.map(catalogueIdentity).filter((row) => row !== null);
+  const head = headRows.map(catalogueIdentity).filter((row) => row !== null);
+  const headByName = new Map(head.map((row) => [row.name, row] as const));
+  const names = new Map<string, string>();
+  const used = new Set<string>();
+  for (const row of base) {
+    if (headByName.has(row.name)) {
+      names.set(row.name, row.name);
+      used.add(row.name);
+    }
+  }
+  const remainingHead = head.filter((row) => !used.has(row.name));
+  // Every candidate is read before any is taken, so that neither the order
+  // of the head rows nor the order of the base rows decides a rename.
+  const candidatesOf = new Map<string, CatalogueIdentity[]>();
+  const claims = new Map<string, number>();
+  for (const row of base) {
+    if (names.has(row.name)) continue;
+    const found = remainingHead.filter(
+      (candidate) =>
+        Array.isArray(row.units) &&
+        row.units.includes(candidate.name) &&
+        canonical(candidate.layer) === canonical(row.layer) &&
+        canonical(candidate.tier) === canonical(row.tier),
+    );
+    candidatesOf.set(row.name, found);
+    for (const candidate of found) {
+      claims.set(candidate.name, (claims.get(candidate.name) ?? 0) + 1);
+    }
+  }
+  // A base row with two candidates, or a candidate two base rows could
+  // claim, leaves the rename open: the base row stays unmapped.
+  for (const [name, found] of candidatesOf) {
+    const [match] = found;
+    if (match !== undefined && found.length === 1 && claims.get(match.name) === 1) {
+      names.set(name, match.name);
+    }
+  }
+  return names;
+}
+
+/** The units and groups of a row, as strings; anything else counts as none. */
+function unitsAndGroups(row: Record<string, unknown>): string[] {
+  return [row["units"], row["groups"]].flatMap((list) =>
+    Array.isArray(list) ? list.filter((entry): entry is string => typeof entry === "string") : [],
+  );
+}
+
+/** The entries a row claims as a planned owner: its own name and its listed units and groups. */
+function claimedEntries(row: Record<string, unknown>): string[] {
+  const name = typeof row["name"] === "string" ? [row["name"]] : [];
+  return [...new Set([...name, ...unitsAndGroups(row)])];
+}
+
+/**
+ * Whether the head catalogue follows from the base one under a
+ * relocation: every base row keeps its fixed fields, or is renamed after
+ * one of its units; an added row takes at least one unit or group a base
+ * row held and nothing else, a module split off another one, and keeps
+ * the fixed fields of every row it takes from; a group moved to an added
+ * row claims the matching flat-root files that the retained row owned
+ * through it in the base and no longer claims; and the mark of a
+ * hypothesis settles only on a row that lost a unit or a group to an
+ * added row. The units, groups, `allow` and `intended` of a row move
+ * freely.
+ */
+export function compareCatalogue(
+  baseText: string,
+  headText: string,
+  flatRootFiles: ReadonlyArray<string> = [],
+): boolean {
   let base: unknown;
   let head: unknown;
   try {
@@ -409,19 +520,324 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   const baseModules = strip(base);
   const headModules = strip(head);
   if (!Array.isArray(baseModules) || !Array.isArray(headModules)) return false;
-  if (baseModules.length !== headModules.length) return false;
+  // A head row without a name, or a second row of one name, is no
+  // catalogue: the first of two would escape every comparison below.
+  const headRows: Array<Record<string, unknown>> = [];
+  for (const row of headModules) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
+    if (typeof (row as Record<string, unknown>)["name"] !== "string") return false;
+    headRows.push(row as Record<string, unknown>);
+  }
+  if (new Set(headRows.map((row) => row["name"])).size !== headRows.length) return false;
+  const parsedBase = parseCatalogue(baseText);
+  const parsedHead = parseCatalogue(headText);
+  if (!("catalogue" in parsedBase) || !("catalogue" in parsedHead)) return false;
+  const baseClaimant = flatRootClaimant(parsedBase.catalogue);
+  const headClaimant = flatRootClaimant(parsedHead.catalogue);
+  const names = catalogueRowNames(baseModules, headModules);
+  const records = (rows: ReadonlyArray<unknown>): Array<Record<string, unknown>> =>
+    rows.flatMap((row) =>
+      typeof row === "object" && row !== null && !Array.isArray(row)
+        ? [row as Record<string, unknown>]
+        : [],
+    );
+  const headByName = new Map(headRows.map((row) => [row["name"] as string, row] as const));
+  const renamed = new Set(names.values());
+  const added = [...headByName].filter(([name]) => !renamed.has(name));
+  const addedByName = new Map(added);
+  const baseByName = new Map(
+    records(baseModules)
+      .filter((row) => typeof row["name"] === "string")
+      .map((row) => [row["name"] as string, row] as const),
+  );
+  const groupsOf = (row: Record<string, unknown>): string[] =>
+    Array.isArray(row["groups"])
+      ? row["groups"].filter((entry): entry is string => typeof entry === "string")
+      : [];
+  const baseEntries = new Set(records(baseModules).flatMap(claimedEntries));
+  // A unit or a group lies in one row: a module split off another one
+  // takes it, and the row it leaves no longer claims it. A row claims
+  // its own name as a unit, as the ownership lookup does.
+  const holders = new Map<string, number>();
+  for (const row of headRows) {
+    for (const entry of claimedEntries(row)) holders.set(entry, (holders.get(entry) ?? 0) + 1);
+  }
   const movable = new Set(["name", "units", "groups", "allow", "intended"]);
-  const fixed = (row: unknown): unknown => {
-    if (typeof row !== "object" || row === null || Array.isArray(row)) return row;
+  const fixed = (row: Record<string, unknown>): unknown => {
     const copy: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(row as Record<string, unknown>)) {
-      if (!movable.has(key)) copy[key] = entry;
+    for (const [key, entry] of Object.entries(row)) {
+      if (!movable.has(key) && key !== "hypothesis") copy[key] = entry;
     }
     return copy;
   };
-  return baseModules.every(
-    (row, index) => canonical(fixed(row)) === canonical(fixed(headModules[index])),
-  );
+  // A module split off another one keeps the layer, the tier and every
+  // other fixed field of each row it takes a unit or a group from.
+  const origins = (entries: ReadonlyArray<string>): Array<Record<string, unknown>> =>
+    records(baseModules).filter((row) =>
+      claimedEntries(row).some((entry) => entries.includes(entry)),
+    );
+  // Only a validated transfer from a base row to an added row justifies
+  // settling a hypothesis. An added row whose own name is a unit a base
+  // row held is held to the same uniqueness and fixed-field rules as a
+  // listed unit; a fresh root name that claims no base unit stays free.
+  const transfers = new Set<string>();
+  for (const [name, row] of added) {
+    const listed = unitsAndGroups(row);
+    if (listed.length === 0) return false;
+    const claimedName = baseEntries.has(name);
+    const entries = claimedName && !listed.includes(name) ? [name, ...listed] : listed;
+    if (
+      listed.some((entry) => !baseEntries.has(entry) || holders.get(entry) !== 1) ||
+      (claimedName && holders.get(name) !== 1) ||
+      origins(entries).some((origin) => canonical(fixed(origin)) !== canonical(fixed(row)))
+    ) {
+      return false;
+    }
+    for (const entry of listed) transfers.add(entry);
+    if (claimedName) transfers.add(name);
+  }
+  // A group moved from a retained row to an added row is transferred only
+  // when the added row claims the flat-root files the retained row owned
+  // through it in the base: a broader group of the retained row may still
+  // claim them ahead of the added row. A matching file an earlier row
+  // owned in the base never belonged to the retained row and stays apart,
+  // unless the earlier row transferred its own matching group onward.
+  const earlierOwnerKept = (file: string, baseOwner: string, headOwner: string): boolean => {
+    const source = baseByName.get(baseOwner);
+    const headRow = headByName.get(headOwner);
+    if (source === undefined || headRow === undefined || !addedByName.has(headOwner)) {
+      return false;
+    }
+    const relative = file.slice(SOURCE_PREFIX.length);
+    const headClaims = claimedEntries(headRow);
+    return groupsOf(source).some(
+      (group) => headClaims.includes(group) && groupPattern(group).test(relative),
+    );
+  };
+  for (const [baseName, headName] of names) {
+    const baseRow = baseByName.get(baseName);
+    const headRow = headByName.get(headName);
+    if (baseRow === undefined || headRow === undefined) continue;
+    const headClaims = claimedEntries(headRow);
+    for (const group of groupsOf(baseRow)) {
+      if (headClaims.includes(group)) continue;
+      const destination = added.find(([, row]) => claimedEntries(row).includes(group));
+      if (destination === undefined) continue;
+      const destinationName = destination[0];
+      const pattern = groupPattern(group);
+      for (const file of flatRootFiles) {
+        if (!file.startsWith(SOURCE_PREFIX) || !isFlatRootFile(file)) continue;
+        if (!pattern.test(file.slice(SOURCE_PREFIX.length))) continue;
+        const baseOwner = baseClaimant(file)?.name;
+        const headOwner = headClaimant(file)?.name;
+        if (baseOwner !== baseName) {
+          const expectedOwner = baseOwner === undefined ? undefined : names.get(baseOwner);
+          if (headOwner === expectedOwner) continue;
+          if (
+            baseOwner !== undefined &&
+            headOwner !== undefined &&
+            earlierOwnerKept(file, baseOwner, headOwner)
+          ) {
+            continue;
+          }
+          return false;
+        }
+        if (headOwner !== destinationName) return false;
+      }
+    }
+  }
+  for (const row of baseModules) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
+    const baseRow = row as Record<string, unknown>;
+    if (typeof baseRow["name"] !== "string") return false;
+    const headName = names.get(baseRow["name"]);
+    if (headName === undefined) return false;
+    const headRow = headByName.get(headName);
+    if (headRow === undefined) return false;
+    if (canonical(fixed(baseRow)) !== canonical(fixed(headRow))) return false;
+    const baseHypothesis = baseRow["hypothesis"];
+    const headHypothesis = headRow["hypothesis"];
+    if (canonical(baseHypothesis) !== canonical(headHypothesis)) {
+      // A mark settles on the row a module was split off, never elsewhere.
+      const headClaims = claimedEntries(headRow);
+      const split = claimedEntries(baseRow).some(
+        (entry) => transfers.has(entry) && !headClaims.includes(entry),
+      );
+      if (!(baseHypothesis === true && headHypothesis === false && split)) return false;
+    }
+  }
+  return true;
+}
+
+/** The escape a JSON string uses for a separator. */
+const JSON_ESCAPED_SEPARATOR = "\\/";
+
+/** A text with the moves applied, or itself when no move map is given. */
+function mapRaw(text: string, moves: ReadonlyMap<string, string> | null): string {
+  return moves === null ? text : mappedText(text, moves);
+}
+
+/** The moves plus their form with every separator escaped as a JSON string writes it. */
+function jsonTextMoves(moves: ReadonlyMap<string, string>): Map<string, string> {
+  const all = new Map(moves);
+  for (const [from, to] of moves) {
+    all.set(
+      from.replaceAll("/", JSON_ESCAPED_SEPARATOR),
+      to.replaceAll("/", JSON_ESCAPED_SEPARATOR),
+    );
+  }
+  return all;
+}
+
+/** A JSON string token decoded by `JSON.parse`, or null when malformed or unterminated. */
+function decodedJsonString(raw: string): string | null {
+  try {
+    return JSON.parse(raw) as string;
+  } catch {
+    return null;
+  }
+}
+
+/** The quote of a JSON string, the only kind of string decoded. */
+const JSON_QUOTE = '"';
+/** The quote of a string some JSON readers accept, kept as written. */
+const SINGLE_QUOTE = "'";
+const LINE_COMMENT_OPEN = "//";
+const BLOCK_COMMENT_OPEN = "/*";
+const BLOCK_COMMENT_CLOSE = "*/";
+
+/** Whether a character ends a line, which also ends a line comment or an open string. */
+function isLineBreak(char: string | undefined): boolean {
+  return char === "\n" || char === "\r";
+}
+
+/**
+ * Where a string opened by the quote at `start` stops: after its closing
+ * quote, `closed`, or at the line break or the end of the text that
+ * leaves it open. A later quote inside an open string opens no string
+ * that closes either, so the scan resumes where it stopped.
+ */
+function quotedEnd(
+  text: string,
+  start: number,
+): { readonly end: number; readonly closed: boolean } {
+  const quote = text[start];
+  for (let index = start + 1; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === "\\") {
+      index += 1;
+      continue;
+    }
+    if (isLineBreak(char)) return { end: index, closed: false };
+    if (char === quote) return { end: index + 1, closed: true };
+  }
+  return { end: text.length, closed: false };
+}
+
+/** Where a comment opened at `start` ends, or -1 when no comment opens there. */
+function commentEnd(text: string, start: number): number {
+  if (text.startsWith(LINE_COMMENT_OPEN, start)) {
+    let index = start + LINE_COMMENT_OPEN.length;
+    while (index < text.length && !isLineBreak(text[index])) index += 1;
+    return index;
+  }
+  if (!text.startsWith(BLOCK_COMMENT_OPEN, start)) return -1;
+  const close = text.indexOf(BLOCK_COMMENT_CLOSE, start + BLOCK_COMMENT_OPEN.length);
+  return close < 0 ? text.length : close + BLOCK_COMMENT_CLOSE.length;
+}
+
+/**
+ * A non-strict JSON text with the moves applied: each well-formed
+ * double-quoted JSON string becomes its decoded and mapped value as a JSON
+ * string, so an escaped separator is mapped too, while the rest of the
+ * text, comments, single-quoted strings and malformed or unterminated
+ * strings included, is mapped as one text so a path written outside a
+ * string is mapped as well. A quote inside a comment or another string
+ * opens no string, so decoding never turns comment or string text into
+ * document text. The head side, with no moves, decodes the same strings
+ * the same way, so the escaping style of a double-quoted JSON string
+ * never makes the two sides differ.
+ */
+function mappedJsonText(text: string, moves: ReadonlyMap<string, string> | null): string {
+  const rawMoves = moves === null ? null : jsonTextMoves(moves);
+  const chunks: string[] = [];
+  let cursor = 0;
+  let index = 0;
+  while (index < text.length) {
+    const comment = commentEnd(text, index);
+    if (comment >= 0) {
+      index = comment;
+      continue;
+    }
+    const char = text[index];
+    if (char !== JSON_QUOTE && char !== SINGLE_QUOTE) {
+      index += 1;
+      continue;
+    }
+    const { end, closed } = quotedEnd(text, index);
+    const decoded =
+      closed && char === JSON_QUOTE ? decodedJsonString(text.slice(index, end)) : null;
+    if (decoded === null) {
+      index = end;
+      continue;
+    }
+    if (index > cursor) chunks.push(mapRaw(text.slice(cursor, index), rawMoves));
+    chunks.push(JSON.stringify(mapRaw(decoded, moves)));
+    cursor = end;
+    index = end;
+  }
+  if (cursor < text.length) chunks.push(mapRaw(text.slice(cursor), rawMoves));
+  return chunks.join("");
+}
+
+/**
+ * The tokens of a strict JSON text: a string by its decoded value mapped
+ * and encoded as a JSON string, any other token as written. Trivia is
+ * skipped, so a formatter re-wrap passes.
+ */
+function jsonTokens(text: string, moves: ReadonlyMap<string, string> | null): string[] {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
+  const tokens: string[] = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    if (kind !== ts.SyntaxKind.StringLiteral) {
+      tokens.push(scanner.getTokenText());
+      continue;
+    }
+    const value = scanner.getTokenValue();
+    tokens.push(JSON.stringify(mapRaw(value, moves)));
+  }
+  return tokens;
+}
+
+/** Whether a text is a strict JSON document. */
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether two JSON texts hold the same tokens in the same order, whatever
+ * their whitespace, with the string tokens of the base mapped first: a
+ * formatter re-wraps lines and never reorders a document, drops a repeated
+ * key or rewrites the digits of a number, all of which a comparison of
+ * parsed values would hide. A text that is not strict JSON is compared as
+ * written, with its decoded string tokens and the text around them mapped.
+ */
+export function jsonReferenceMatches(
+  baseText: string,
+  headText: string,
+  moves: ReadonlyMap<string, string>,
+): boolean {
+  if (!isJson(baseText) || !isJson(headText)) {
+    return mappedJsonText(baseText, moves) === mappedJsonText(headText, null);
+  }
+  const base = jsonTokens(baseText, moves);
+  const head = jsonTokens(headText, null);
+  return base.length === head.length && base.every((token, index) => token === head[index]);
 }
 
 /** The fields of an exception a direct relocation rewrites when its file moves. */
@@ -439,12 +855,20 @@ export interface HeadContext {
   readonly moduleOf: ReadonlyMap<string, string>;
 }
 
+/** The validated shims of the base and head trees, read through their targets. */
+export interface DeclaredShims {
+  readonly base: ShimTargets;
+  readonly head: ShimTargets;
+}
+
 export function compareDeclared(
   path: string,
   baseText: string,
   headText: string,
   targetsAll: ReadonlyMap<string, string>,
   headContext: HeadContext | null,
+  shims: () => DeclaredShims,
+  baseCatalogue: Catalogue | null = null,
 ): string | null {
   let base: unknown;
   let head: unknown;
@@ -466,11 +890,14 @@ export function compareDeclared(
   }
   const baseRecord = base as Record<string, unknown>;
   const headRecord = head as Record<string, unknown>;
+  const hasExceptions = (record: Record<string, unknown>): boolean =>
+    Object.prototype.hasOwnProperty.call(record, "exceptions");
   const { exceptions: baseExceptions, ...baseRest } = baseRecord;
   const { exceptions: headExceptions, ...headRest } = headRecord;
   if (canonical(baseRest) !== canonical(headRest)) {
     return "a declaration differs outside its exceptions";
   }
+  if (!hasExceptions(baseRecord) && !hasExceptions(headRecord)) return null;
   if (!Array.isArray(baseExceptions) || !Array.isArray(headExceptions)) {
     return "the exceptions are no lists";
   }
@@ -500,8 +927,31 @@ export function compareDeclared(
     const headEntry = headEntries.get(expectedImports);
     if (headEntry === undefined) return `${record["imports"]} does not follow the mapping`;
     if (!targetsAll.has(from)) {
-      if (canonical(headEntry) !== canonical(record)) {
+      if (canonical(fixedExceptionFields(headEntry)) !== canonical(fixedExceptionFields(record))) {
         return `the exception of ${expectedImports} changed though its file did not move`;
+      }
+      // Only the catalogue edit changes it: the base condition was the
+      // form under the base catalogue, the head condition is the form
+      // under the head catalogue. An unchanged condition must still
+      // follow a transition the catalogue edit derives.
+      const resolved = shims();
+      const form = (catalogue: Catalogue | null, targets: ShimTargets): string | null =>
+        catalogue === null || unit === null
+          ? null
+          : untilFor(unit, targets.get(mapped) ?? mapped, catalogue, flatRootClaimant(catalogue));
+      const baseForm = form(baseCatalogue, resolved.base);
+      const headForm = form(headContext?.catalogue ?? null, resolved.head);
+      const transition =
+        baseForm !== null &&
+        headForm !== null &&
+        headForm !== baseForm &&
+        record["until"] === baseForm;
+      if (canonical(headEntry["until"]) !== canonical(record["until"])) {
+        if (!transition || headEntry["until"] !== headForm) {
+          return `the exception of ${expectedImports} changed though its file did not move`;
+        }
+      } else if (transition) {
+        return `the until of ${expectedImports} must read "${headForm}"`;
       }
       continue;
     }

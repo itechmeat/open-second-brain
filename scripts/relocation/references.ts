@@ -149,12 +149,13 @@ const PATH_BEFORE = "[A-Za-z0-9_./-]";
  * A pattern that finds a repository-relative path as a whole path: not
  * preceded by a letter, digit or one of `_./-`, or preceded by `./`
  * that itself starts a path, and not followed by a letter, digit, one
- * of `_/-` or a dot followed by a letter or digit. A match covers the
+ * of `_/-`, a dot followed by a letter or digit, or the escaped
+ * separator `\/` a JSON string writes. A match covers the
  * path alone, so a leading `./` stays as written.
  */
 export function wholePathPattern(path: string): RegExp {
   return new RegExp(
-    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])`,
+    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9]|\\\\/)`,
     "g",
   );
 }

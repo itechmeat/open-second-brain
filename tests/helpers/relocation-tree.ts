@@ -7,9 +7,10 @@
  * prove that a refused or previewed command wrote nothing.
  */
 
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
+import { REPOSITORY_OVERRIDE_VARIABLES } from "../../scripts/boundaries/revision-tree.ts";
 import { relocate } from "../../scripts/relocate.ts";
 import type { RunResult } from "../../scripts/relocation/run.ts";
 import type { Plan } from "../../scripts/relocation/types.ts";
@@ -27,6 +28,47 @@ export function fixturePlan(...moves: Array<[string, string]>): Plan {
   return { until: UNTIL, moves: moves.map(([from, to]) => ({ from, to })) };
 }
 
+/** Identity of every fixture commit, so no test reads the machine's git identity. */
+const FIXTURE_IDENTITY = { name: "Fixture", email: "fixture@example.invalid" } as const;
+
+/**
+ * Run git in a fixture tree with the fixture identity; throws on a failed
+ * command. A repository named by the environment, as a git hook sets it,
+ * never reaches the fixture's git.
+ */
+export function fixtureGit(root: string, args: ReadonlyArray<string>): void {
+  const inherited: Record<string, string | undefined> = { ...process.env };
+  for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete inherited[name];
+  const globalConfig = join(root, ".git", "fixture.gitconfig");
+  mkdirSync(dirname(globalConfig), { recursive: true });
+  writeFileSync(globalConfig, "");
+  const proc = Bun.spawnSync(["git", ...args], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: {
+      ...inherited,
+      HOME: root,
+      GIT_CONFIG_GLOBAL: globalConfig,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: FIXTURE_IDENTITY.name,
+      GIT_AUTHOR_EMAIL: FIXTURE_IDENTITY.email,
+      GIT_COMMITTER_NAME: FIXTURE_IDENTITY.name,
+      GIT_COMMITTER_EMAIL: FIXTURE_IDENTITY.email,
+    },
+  });
+  if (proc.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(proc.stderr)}`);
+  }
+}
+
+/** Write one file of a fixture tree, creating its directories. */
+export function writeTreeFile(root: string, path: string, text: string): void {
+  const target = join(root, ...path.split("/"));
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text, "utf8");
+}
+
 /** A fixture factory bound to one test file's temporary directories. */
 export function relocationFixtures() {
   const mkTemp = tempDirs();
@@ -36,6 +78,16 @@ export function relocationFixtures() {
   function tree(files: Record<string, string>): string {
     const root = mkTemp(RELOCATION_TEMP_PREFIX);
     writeBoundariesTree(root, { "package.json": "{}\n", ...files });
+    return root;
+  }
+
+  /** A tree with the given files, committed as the base of a git repository. */
+  function repo(files: Record<string, string>): string {
+    const root = tree(files);
+    fixtureGit(root, ["init", "-q"]);
+    fixtureGit(root, ["config", "core.autocrlf", "false"]);
+    fixtureGit(root, ["add", "-A"]);
+    fixtureGit(root, ["commit", "-qm", "base"]);
     return root;
   }
 
@@ -59,7 +111,7 @@ export function relocationFixtures() {
     return relocate([command, "--plan", file, "--root", root, ...extra], root);
   }
 
-  return { tree, planFile, plan: fixturePlan, run };
+  return { tree, repo, planFile, plan: fixturePlan, run };
 }
 
 /** Every regular file below `root` (links recorded as links), with its bytes as text. */

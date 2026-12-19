@@ -119,7 +119,7 @@ function escapeRegExp(text: string): string {
 }
 
 /** A matcher of one group pattern, written relative to `src/`; `*` matches any run inside one name. */
-function groupPattern(pattern: string): RegExp {
+export function groupPattern(pattern: string): RegExp {
   const source = pattern.split(WILDCARD).map(escapeRegExp).join("[^/]*");
   return new RegExp(`^${source}$`);
 }
