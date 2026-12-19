@@ -631,7 +631,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           } else if (initial === "none") {
             for (const device of initialPending) retire(a, device);
           }
-          context = { seen, result: undefined, peers: 0 };
+          context = { seen, result: undefined, peers: 0, attemptPending: false };
         }
         break;
       case "nothingLeavesUnkept":
@@ -1001,6 +1001,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             return;
           }
           if (action !== "attempt") throw new Error(`unexpected action ${action} ${choice}`);
+          context["attemptPending"] = legacyDevices(a.store(), seen).length > 0;
           const result = removeLegacyEntry(a.vault, defaultConfigPath(), {
             force: choice === "removeForced",
           });
@@ -1390,6 +1391,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               result !== undefined && "removed" in result && result.removed ? result.forced : false,
             removed: result?.removed === true,
             refused: result !== undefined && !result.removed,
+            attemptPending: context["attemptPending"] === true,
           };
         }
         case "nothingLeavesUnkept": {

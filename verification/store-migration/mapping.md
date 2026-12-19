@@ -90,8 +90,9 @@ real call's result, never from the schedule:
   `removeTried`, `removed`: the legacy inbox items, the journal rows whose
   record ids remain in the store, the switch, the removal and the result;
 - `cohort`, `switched`, `retired`, `inFlight`, `forced`, `removed`,
-  `refused`: the removal result, `cohortStatus` device states, the
-  `cohortRecordsInFlight` device list and the forced flag;
+  `refused`, `attemptPending`: the removal result, `cohortStatus` device
+  states, the `cohortRecordsInFlight` device list, the forced flag and the
+  pending legacy devices observed before the removal attempt;
 - `allRoots`, `vaultRoots`, `archiveRoots`, `blocked`, `journal`, `marker`,
   `interrupted`: the vault directories, the archive directories, the
   collision file, `readRemovalInProgress` and `readRemovalMarker`;

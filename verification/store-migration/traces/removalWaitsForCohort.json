@@ -16,6 +16,7 @@
       "choice": "two",
       "vars": {
         "state": {
+          "attemptPending": false,
           "cohort": ["dev-a", "dev-b", "dev-c"],
           "forced": false,
           "inFlight": [],
@@ -31,6 +32,7 @@
       "choice": "remove",
       "vars": {
         "state": {
+          "attemptPending": true,
           "cohort": ["dev-a", "dev-b", "dev-c"],
           "forced": false,
           "inFlight": [],

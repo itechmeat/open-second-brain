@@ -25,6 +25,7 @@ module removalWaitsForCohortRow {
     forced: bool,
     removed: bool,
     refused: bool,
+    attemptPending: bool,
   }
 
   pure def pendingDevices(s: State): Set[str] =
@@ -47,7 +48,7 @@ module removalWaitsForCohortRow {
       switched: Set("dev-a"),
       retired: retiredOf(picked),
       inFlight: Set(),
-      forced: false, removed: false, refused: false,
+      forced: false, removed: false, refused: false, attemptPending: false,
     }
 
   pure def removalWaitsForCohortEnabled(s: State, kind: str, choice: str, rule: str): bool =
@@ -81,17 +82,19 @@ module removalWaitsForCohortRow {
           s.switched.filter(d => not(s.inFlight.contains(d))),
         )
         { ...s, inFlight: s.inFlight.union(Set(device)) }
-      } else
-        { ...s, inFlight: Set() }
+      } else {
+        val device = firstIn(DEVICE_ORDER, s.inFlight)
+        { ...s, inFlight: s.inFlight.exclude(Set(device)) }
+      }
     } else if (kind == "attempt") {
       val forced2 = s.forced or choice == "removeForced"
-      val pendingBlock =
-        pendingDevices(s).size() > 0 and not(forced2) and rule != WEAK_COHORT_CHECK
+      val pending = pendingDevices(s).size() > 0
+      val pendingBlock = pending and not(forced2) and rule != WEAK_COHORT_CHECK
       val inFlightBlock = cohortRecordsInFlight(s).size() > 0 and not(forced2)
       if (pendingBlock or inFlightBlock)
-        { ...s, forced: forced2, removed: false, refused: true }
+        { ...s, forced: forced2, removed: false, refused: true, attemptPending: pending }
       else
-        { ...s, forced: forced2, removed: true, refused: false }
+        { ...s, forced: forced2, removed: true, refused: false, attemptPending: pending }
     } else s
 
   /** An unforced removal ran only with no cohort device pending and no records in flight. */
@@ -99,9 +102,9 @@ module removalWaitsForCohortRow {
     (s.removed and not(s.forced)) implies
       (pendingDevices(s).size() == 0 and cohortRecordsInFlight(s).size() == 0)
 
-  /** A removal was refused with a device still pending and no force. */
+  /** A removal attempt was refused with a device still pending and no force. */
   pure def removalWaitsForCohortReached(s: State): bool =
-    pendingDevices(s).size() > 0 and not(s.forced) and s.refused and not(s.removed)
+    s.attemptPending and not(s.forced) and s.refused and not(s.removed)
 }
 
 module removalWaitsForCohortMachine {
