@@ -2423,7 +2423,7 @@
     },
     {
       "file": "docs/module-store-remainder.md",
-      "reason": "the inventory of the storage unit gains a row for each of the two files that enter it"
+      "reason": "the inventory of the storage unit gains a row for each of the two files that enter it, `src/core/store-migration/removal-marker.ts` and `src/core/store-migration/legacy-kept.ts`; under the fallback rules of Decision 8 both are held, no file enters and the inventory is unchanged"
     },
     {
       "file": "scripts/catalogue/measure.py",
@@ -2479,11 +2479,11 @@
     },
     {
       "file": "tests/core/architecture/dependency-direction.test.ts",
-      "reason": "its real-tree lists (the permitted pairs, the corrected files and `HOST_RESIDUE`) name moved paths, which the path map rewrites, and the row `core/machine`, which the catalogue decision of Decision 11 renames to `core/runtime`: `tree.ownerOf(underSource(pair).to) !== \"core/machine\"` becomes `!== \"core/runtime\"`; the test title keeps the old words, because the third rule never changes a title; its synthetic trees stay at the base text and, by admission condition 9 of the design, name no path this change moves"
+      "reason": "its real-tree lists (the permitted pairs, the corrected files and `HOST_RESIDUE`) name moved paths, which the path map rewrites, and the row `core/machine`, which the catalogue decision of Decision 11 renames to `core/runtime`: `tree.ownerOf(underSource(pair).to) !== \"core/machine\"` becomes `!== \"core/runtime\"`; the test title keeps the old words, because the third rule never changes a title; its synthetic trees stay at the base text and, by admission condition 8 of the design, name no path this change moves"
     },
     {
       "file": "tests/core/architecture/destructive-site-census.test.ts",
-      "reason": "its walker walks `src/core` as a whole, which admission condition 8 of the design requires on the base; the move therefore changes only the paths of its declaration map, which the tool rewrites to the mapped paths, and its population is the same set of files mapped: on the base and on the head it walks 885 modules, so its count assertions are unchanged; its population is recorded in 1.3 and compared in 4.5"
+      "reason": "its walker walks `src/core` as a whole, which admission condition 7 of the design requires on the base; the move therefore changes only the paths of its declaration map, which the tool rewrites to the mapped paths, and its population is the same set of files mapped: on the base and on the head it walks 885 modules, so its count assertions are unchanged; its population is recorded in 1.3 and compared in 4.5"
     },
     {
       "file": "tests/core/architecture/log-reader-census.test.ts",
@@ -2491,7 +2491,7 @@
     },
     {
       "file": "tests/core/architecture/module-cycles.test.ts",
-      "reason": "it names the row core/machine in its real-tree order and expectations and in the synthetic trees of its cycle assertion, which share the constant MACHINE; the catalogue decision of Decision 11 renames the row to core/runtime, so all 30 occurrences become core/runtime, one of them the row name inside an expected string of an order finding"
+      "reason": "it names the row core/machine in its real-tree records: the constant `MACHINE`, the planned `ORDER` and the `FINISHED` list; the catalogue decision of Decision 11 renames the row to core/runtime, so these three occurrences become core/runtime; its synthetic trees use their own constant `SYNTHETIC_MACHINE` (`core/machine-fixture`) and are not touched"
     },
     {
       "file": "tests/core/architecture/relocation-seams.test.ts",
@@ -2639,7 +2639,7 @@
     },
     {
       "file": "tests/core/brain/vault-guard-census.test.ts",
-      "reason": "its walker walks `src/core` as a whole, which admission condition 8 of the design requires on the base; the move therefore changes only the paths of its exclusion maps, which the tool rewrites to the mapped paths, and its population is the same set of files mapped: on the base and on the head it walks 885 modules, 409 of them under `src/core/brain/`, so its count assertions are unchanged; its population is recorded in 1.3 and compared in 4.5"
+      "reason": "its walker walks `src/core` as a whole, which admission condition 7 of the design requires on the base; the move therefore changes only the paths of its exclusion maps, which the tool rewrites to the mapped paths, and its population is the same set of files mapped: on the base and on the head it walks 885 modules, 409 of them under `src/core/brain/`, so its count assertions are unchanged; its population is recorded in 1.3 and compared in 4.5"
     },
     {
       "file": "tests/core/brain/write-advisory-routing-hint.test.ts",
