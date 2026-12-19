@@ -31,7 +31,7 @@ jobs:
 
       # v1.2.635 installs plugin-scanner 3.0.123.
       - name: Scan the plugin repository
-        uses: hashgraph-online/ai-plugin-scanner-action@73376037d699497132dc1587f82e8abcbd426369 # v1.2.823
+        uses: hashgraph-online/ai-plugin-scanner-action@5dcda50129c310b1c3c6865e57c1904e45d5cd14 # v1.2.827
         with:
           plugin_dir: "."
           min_score: 80
