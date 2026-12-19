@@ -6,6 +6,7 @@
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 
+import { BOARD_ACTIONS } from "../../src/core/board/actions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { mcpHarness, type McpHarness } from "../helpers/in-process-mcp.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
@@ -78,8 +79,9 @@ describe("every brain_board action", () => {
     "undo",
   ] as const;
 
-  test("the table names all nineteen actions", () => {
+  test("the table names exactly the nineteen actions of the tool", () => {
     expect(ACTIONS).toHaveLength(19);
+    expect([...ACTIONS].toSorted()).toEqual([...BOARD_ACTIONS].toSorted());
   });
 
   for (const action of ACTIONS) {

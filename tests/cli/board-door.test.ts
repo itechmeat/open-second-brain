@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 
+import { BOARD_SUBCOMMANDS } from "../../src/cli/brain/verbs/board.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { card, writeSource } from "../core/board/fixtures/projection.ts";
@@ -68,8 +69,11 @@ const SUBCOMMANDS = [
 ] as const;
 
 describe("every brain board subcommand", () => {
-  test("the list covers all twenty subcommands", () => {
+  test("the list names exactly the twenty registered subcommands", () => {
     expect(SUBCOMMANDS).toHaveLength(20);
+    expect<ReadonlyArray<string>>([...SUBCOMMANDS].toSorted()).toEqual(
+      [...BOARD_SUBCOMMANDS].toSorted(),
+    );
   });
 
   test("show and open print the board of the fixture vault", async () => {
