@@ -249,6 +249,23 @@ describe("catalogue equivalence", () => {
     }
   });
 
+  test("a head row two base rows could be renamed to is a finding in either base order", () => {
+    const wide = row("core/aa", { units: ["core/runtime", "core/process"] });
+    const narrow = row("core/bb", { units: ["core/process"] });
+    const head = catalogue([row("core/runtime"), row("core/process")]);
+    for (const rows of [
+      [wide, narrow],
+      [narrow, wide],
+    ]) {
+      const root = repo({ ...baseTree(), "docs/module-catalogue.json": catalogue(rows) });
+      direct(root);
+      writeTreeFile(root, "docs/module-catalogue.json", head);
+      const result = verify(root);
+      expect(result.exitCode).toBe(1);
+      expect(codes(result)).toContain("catalogue");
+    }
+  });
+
   test("an added row with no unit and no group is a finding", () => {
     const base = catalogue([row("core/aa")]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });

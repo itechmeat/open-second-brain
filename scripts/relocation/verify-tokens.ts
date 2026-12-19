@@ -419,8 +419,9 @@ function catalogueIdentity(row: unknown): CatalogueIdentity | null {
  * unmatched head row named after a unit of the base row, a row renamed
  * after the directory that becomes its root (such as `core/machine`
  * to `core/runtime`). Any other new row of the head matches no base
- * row, and a base row that no head row names, or that two head rows
- * could be renamed from, is left unmapped.
+ * row, and a base row that no head row names, that two head rows could
+ * be renamed from, or whose candidate another base row could claim, is
+ * left unmapped.
  */
 export function catalogueRowNames(
   baseRows: ReadonlyArray<unknown>,
@@ -438,22 +439,30 @@ export function catalogueRowNames(
     }
   }
   const remainingHead = head.filter((row) => !used.has(row.name));
+  // Every candidate is read before any is taken, so that neither the order
+  // of the head rows nor the order of the base rows decides a rename.
+  const candidatesOf = new Map<string, CatalogueIdentity[]>();
+  const claims = new Map<string, number>();
   for (const row of base) {
     if (names.has(row.name)) continue;
-    const namedByUnit = remainingHead.filter(
+    const found = remainingHead.filter(
       (candidate) =>
-        !used.has(candidate.name) &&
         Array.isArray(row.units) &&
         row.units.includes(candidate.name) &&
         canonical(candidate.layer) === canonical(row.layer) &&
         canonical(candidate.tier) === canonical(row.tier),
     );
-    // Two head rows named after units of one base row leave the rename
-    // open: the row stays unmapped rather than follow the order of the head.
-    const [match] = namedByUnit;
-    if (match !== undefined && namedByUnit.length === 1) {
-      names.set(row.name, match.name);
-      used.add(match.name);
+    candidatesOf.set(row.name, found);
+    for (const candidate of found) {
+      claims.set(candidate.name, (claims.get(candidate.name) ?? 0) + 1);
+    }
+  }
+  // A base row with two candidates, or a candidate two base rows could
+  // claim, leaves the rename open: the base row stays unmapped.
+  for (const [name, found] of candidatesOf) {
+    const [match] = found;
+    if (match !== undefined && found.length === 1 && claims.get(match.name) === 1) {
+      names.set(name, match.name);
     }
   }
   return names;
