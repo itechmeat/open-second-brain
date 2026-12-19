@@ -92,6 +92,7 @@ function envFor(parent: string, storeRoot: string, config: string): Record<strin
     OPEN_SECOND_BRAIN_STORE_ROOT: storeRoot,
     OPEN_SECOND_BRAIN_VIEW_TARGET: join(parent, "view"),
     O2B_DEVICE_ID: "dev-a",
+    VAULT_AGENT_NAME: "owner-agent",
   };
 }
 

@@ -22,7 +22,14 @@ import { card } from "../../core/board/fixtures/projection.ts";
 installConnectionScopedProcess();
 
 const mkTemp = tempDirs();
-const CLEARED = ["DISPLAY", "WAYLAND_DISPLAY", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"] as const;
+const CLEARED = [
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "SSH_CONNECTION",
+  "SSH_CLIENT",
+  "SSH_TTY",
+  "OPEN_SECOND_BRAIN_BOARD_SURFACE",
+] as const;
 
 let store: TestStore | undefined;
 let savedConfig: string | undefined;
