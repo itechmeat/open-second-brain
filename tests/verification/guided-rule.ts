@@ -55,6 +55,7 @@ function scanLine(
     if (char === "/" && next === "/") break;
     if (char === "/" && next === "*") {
       block = true;
+      code += " ";
       index += 2;
       continue;
     }
@@ -105,7 +106,7 @@ export function makeGuidedProblems(
       const count = code.match(OCCURRENCE)?.length ?? 0;
       if (count === 0) return;
       const at = { file, line: index + 1, text: line.trim() };
-      const form = forms.find((f) => f.pattern.test(code));
+      const form = forms.find((f) => f.pattern.test(code.trimEnd()));
       if (form === undefined || count !== 1) {
         problems.push({ ...at, reason: "not one of the allowed forms of guided" });
         return;
