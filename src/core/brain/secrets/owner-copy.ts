@@ -41,7 +41,12 @@ function foldersFrom(root: string, dir: string): string[] {
   return out;
 }
 
-/** Copy `source` to `target` (inside `root`), owner-only on every platform. */
+/**
+ * Copy `source` to `target` (inside `root`), owner-only on every platform.
+ * On Windows the restriction comes from `root`'s inheritable ACL, so `root`
+ * must have been prepared with {@link ensureOwnerOnlyRoot}; `protectToOwner`
+ * is required here so that no caller reaches a copy without one.
+ */
 export function copyOwnerOnly(
   source: string,
   target: string,
