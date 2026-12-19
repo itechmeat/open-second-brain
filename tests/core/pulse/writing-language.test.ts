@@ -260,7 +260,12 @@ describe("a pulse.language an earlier release stored is ignored", () => {
       const workspaceDir = join(dirname(handle.root), "alpha");
       mkdirSync(join(workspaceDir, ".git"), { recursive: true });
       const block = withDeviceId(DEVICE, () =>
-        pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+        pulseSessionBlock({
+          view: PULSE_VIEW_OPERATIONS,
+          webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+          vault: null,
+          workspaceDir,
+        }),
       );
       const snapshot = readPulseSnapshot(handle)!;
       return { answer, block, snapshot };
@@ -348,7 +353,12 @@ describe("the session block carries the one instruction and no tag", () => {
         const workspaceDir = join(dirname(handle.root), "alpha");
         mkdirSync(join(workspaceDir, ".git"), { recursive: true });
         const block = withDeviceId(DEVICE, () =>
-          pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+          pulseSessionBlock({
+            view: PULSE_VIEW_OPERATIONS,
+            webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+            vault: null,
+            workspaceDir,
+          }),
         );
         const lines = block.split("\n").slice(1, -1);
         expect(lines[0]).toStartWith("Pulse board, project ");

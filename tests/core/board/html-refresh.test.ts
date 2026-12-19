@@ -10,6 +10,7 @@
  * ruling 2.4 on the WP17 report, `html-session-start.test.ts`).
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -170,7 +171,12 @@ describe("a board command rewrites the page while it exists", () => {
       trigger: "session-start",
       configPath: env.configPath,
     });
-    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", configPath: env.configPath });
+    runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      configPath: env.configPath,
+      boardPage: loadedBoardPageStep(),
+    });
     const paths = pagePaths(handle(env.storeRoot));
     expect(existsSync(paths.page)).toBe(false);
     expect(existsSync(paths.stamp)).toBe(false);
@@ -230,6 +236,7 @@ describe("the session start and the dream pass", () => {
       { configPath: e.configPath } as DreamOptions,
       undefined,
       PULSE_VIEW_OPERATIONS,
+      loadedBoardPageStep(),
     );
     expect(page(paths)).toContain("Added before the dream pass");
     expect(page(paths)).toContain("Pledge synced from the other machine");
@@ -261,6 +268,7 @@ describe("the session start and the dream pass", () => {
     runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
+      boardPage: loadedBoardPageStep(),
       configPath: e.configPath,
       budgetMs: -1,
     });
@@ -277,6 +285,7 @@ describe("the session start and the dream pass", () => {
       const result = runAutoViewPass({
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
+        boardPage: loadedBoardPageStep(),
         configPath: e.configPath,
       });
       expect(result?.status).not.toBe("error");
@@ -286,6 +295,7 @@ describe("the session start and the dream pass", () => {
         runAutoViewPass({
           pulse: PULSE_VIEW_OPERATIONS,
           trigger: "dream",
+          boardPage: loadedBoardPageStep(),
           configPath: e.configPath,
         });
       });
@@ -300,6 +310,7 @@ describe("the session start and the dream pass", () => {
       runAutoViewPass({
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
+        boardPage: loadedBoardPageStep(),
         configPath: env.configPath,
       });
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
@@ -319,6 +330,7 @@ describe("the session start and the dream pass", () => {
       const result = runAutoViewPass({
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
+        boardPage: loadedBoardPageStep(),
         configPath: e.configPath,
         budgetMs,
       });

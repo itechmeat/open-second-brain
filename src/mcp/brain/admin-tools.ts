@@ -212,7 +212,11 @@ async function toolBrainMaintenance(
   const lane = buildLaneTasks({
     env: callerEnv(),
     o2bCommand,
-    dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+    dreamHost: dreamPassHost(
+      BOARD_HOST,
+      PULSE_VIEW_OPERATIONS,
+      await PULSE_VIEW_OPERATIONS.boardPage.load(ctx.configPath ?? defaultConfigPath()),
+    ),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
     searchConfig,

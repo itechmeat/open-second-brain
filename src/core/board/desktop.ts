@@ -10,14 +10,15 @@
  * passed in; nothing here reads the process's own.
  */
 
+import type { NoDesktopReason } from "./board-pages.ts";
+
+export type { NoDesktopReason };
+
 /** The variables that mark a remote shell. */
 const REMOTE_SHELL_VARIABLES = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"] as const;
 
 /** The variables that name a display on systems other than macOS and Windows. */
 const DISPLAY_VARIABLES = ["DISPLAY", "WAYLAND_DISPLAY"] as const;
-
-/** Why a session is not a desktop: a remote shell, or no display. */
-export type NoDesktopReason = "remote-shell" | "no-display";
 
 const set = (env: Readonly<Record<string, string | undefined>>, name: string): boolean =>
   (env[name] ?? "") !== "";

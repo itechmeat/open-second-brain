@@ -35,22 +35,15 @@ import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join, resolve, win32 } from "node:path";
 
 import { BOARD_OPEN_TARGET, type BoardOpenCommand } from "./machine-settings.ts";
+import type { OpenerProgram, OpenResult } from "./board-pages.ts";
+
+export type { OpenerProgram, OpenResult };
 
 /** How long the launcher waits for the program to exit (design D11.4). */
 export const OPENER_DEADLINE_MS = 10_000;
 
 /** How long past the deadline the launcher itself may take to answer. */
 export const LAUNCHER_GRACE_MS = 5_000;
-
-/** The program to start: its argv, the target's placeholder in one of its arguments. */
-export interface OpenerProgram {
-  readonly argv: ReadonlyArray<string>;
-}
-
-/** What an opener did. */
-export type OpenResult =
-  | { readonly result: "opened"; readonly program: string; readonly note?: "still-running" }
-  | { readonly result: "opener-failed"; readonly program: string; readonly reason: string };
 
 /**
  * The program `command` names, else the platform's opener; `null` for

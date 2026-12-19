@@ -58,17 +58,14 @@ import { SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_NOTES } from "../store/c
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { BOARD_NEEDS_PRIVATE } from "./constants.ts";
-import { noDesktopReason } from "./desktop.ts";
-import { boardHtmlPath } from "./html-paths.ts";
 import {
-  boardStateRefused,
   NEVER_OPENED,
-  publishBoardHtml,
   REFUSAL_HTML_REFUSED,
-  updateHtmlStamp,
+  type BoardPages,
   type HtmlStamp,
-} from "./html-state.ts";
+  type OpenResult,
+} from "./board-pages.ts";
+import { BOARD_NEEDS_PRIVATE } from "./constants.ts";
 import {
   boardMachineSettings,
   REUSE_MINUTES_DEFAULT,
@@ -82,7 +79,6 @@ import {
   vaultBoardPage,
   type VaultBoardPage,
 } from "./obsidian.ts";
-import { openerProgram, openTarget, type OpenResult } from "./opener.ts";
 import { renderBoardText } from "./render-text.ts";
 import {
   levelSelector,
@@ -195,12 +191,17 @@ const itemsOf = (
 export function showBoard(
   vault: string | null,
   request: ShowBoardRequest,
-  context: BoardReadContext & { readonly configPath?: string; readonly channel?: string },
+  context: BoardReadContext & {
+    readonly configPath?: string;
+    readonly channel?: string;
+    readonly pages: BoardPages;
+  },
   store: StoreHandle,
   boardHost: BoardHost,
 ): ShowBoardResult {
   const host = requireBoardHost(boardHost, "showBoard");
   const view = requireViewTargetHost(host.view, "showBoard");
+  const pages = context.pages;
   // Anyone but a person at the command line starts an opener at most once per window (finding 1).
   const limited = context.channel !== "cli";
   let rendered: ReadonlySet<string> | undefined;
@@ -227,7 +228,7 @@ export function showBoard(
     slice: request.slice,
     ...(request.fromServerStart === true ? { fromServerStart: true } : {}),
   };
-  const htmlPath = boardHtmlPath(store);
+  const htmlPath = pages.boardHtmlPath(store);
   let viewDir: string | null = null;
   try {
     viewDir = view.resolveViewTargetDir(store.root, context.configPath, vault);
@@ -236,7 +237,7 @@ export function showBoard(
   }
   const switches = boardSwitches(store);
   const hasCommand = settings.openCommand.kind === "command";
-  const program = openerProgram(settings.openCommand, platform, env);
+  const program = pages.openerProgram(settings.openCommand, platform, env);
   const plain = (): Readonly<Record<string, unknown>> =>
     showBoardAnswer(vault, store, shown, context).answer;
 
@@ -287,7 +288,7 @@ export function showBoard(
   };
   /** The stamp `stamp` with `opened_at` put back to `previous` when it still holds `ours` (finding 5). */
   const takeBack = (ours: string, previous: string): void => {
-    updateHtmlStamp(
+    pages.updateHtmlStamp(
       store,
       vault,
       (s) => (s !== null && s.opened_at === ours ? { ...s, opened_at: previous } : null),
@@ -302,10 +303,10 @@ export function showBoard(
    */
   const reserveVault = (): "granted" | "recent" | "busy" | "refused" => {
     if (!limited) return "granted";
-    if (boardStateRefused(store, vault, context.configPath, view)) return "refused";
+    if (pages.boardStateRefused(store, vault, context.configPath, view)) return "refused";
     let asked = false;
     let recent = false;
-    const wrote = updateHtmlStamp(
+    const wrote = pages.updateHtmlStamp(
       store,
       vault,
       (s) => {
@@ -366,7 +367,7 @@ export function showBoard(
       ...pathLines(),
     ]);
   }
-  const noDesktop = hasCommand ? null : noDesktopReason(env, platform);
+  const noDesktop = hasCommand ? null : pages.noDesktopReason(env, platform);
   const why =
     noDesktop === "remote-shell"
       ? "this session is a remote shell"
@@ -393,7 +394,7 @@ export function showBoard(
             setting: settings.obsidianPage,
           })
         : { path: present.path, base: false };
-    const result = openTarget(program, obsidian ? obsidianLink(target.path) : target.path, {
+    const result = pages.openTarget(program, obsidian ? obsidianLink(target.path) : target.path, {
       runtimePath: host.runtimePath,
     });
     return { target, result };
@@ -459,7 +460,7 @@ export function showBoard(
   const selector = levelSelector(request.level);
   const publish = (mode: "auto" | "html" | "write") => {
     let decision: Decision = "open";
-    const published = publishBoardHtml(store, vault, {
+    const published = pages.publishBoardHtml(store, vault, {
       ...shown,
       context,
       view,
@@ -550,7 +551,7 @@ export function showBoard(
     answer: Readonly<Record<string, unknown>>,
     earlier: ReadonlyArray<Attempt>,
   ): ShowBoardResult => {
-    const result = openTarget(program, htmlPath, { runtimePath: host.runtimePath });
+    const result = pages.openTarget(program, htmlPath, { runtimePath: host.runtimePath });
     const attempts = [...earlier, attemptOf("html", result)];
     const extra =
       switches.vaultBoard && obsidian

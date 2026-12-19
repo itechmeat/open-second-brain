@@ -133,7 +133,12 @@ describe("a record that already holds such a character is collapsed wherever it 
 
       const workspaceDir = join(dirname(board.root), "alpha");
       mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-      const block = pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir });
+      const block = pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+        vault: null,
+        workspaceDir,
+      });
       expect(block).not.toMatch(/[\v\f\r\u0085\u2028\u2029]/u);
       expect(block.split("\n").filter((l) => l.includes("Pulse =gf1"))).toHaveLength(1);
 

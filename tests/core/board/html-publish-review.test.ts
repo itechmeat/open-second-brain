@@ -14,6 +14,7 @@
  *  6. Every refresh of a board action checks the caller's machine config.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -216,6 +217,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
         runAutoViewPass({
           pulse: PULSE_VIEW_OPERATIONS,
           trigger: "dream",
+          boardPage: loadedBoardPageStep(),
           configPath: e.configPath,
           budgetMs: 2_000,
           now: () => clock,
@@ -238,6 +240,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
     runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
+      boardPage: loadedBoardPageStep(),
       configPath: e.configPath,
       budgetMs: 60_000,
     });

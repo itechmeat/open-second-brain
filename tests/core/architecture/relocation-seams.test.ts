@@ -85,44 +85,17 @@ const valueEdge = (from: string, to: string): SeamEdge => ({
  * edges of `buildGraph` and the `require()` literal. An
  * edge that is added or comes back fails its case; a cut that removes an
  * edge takes it out of its list here, and the list of a finished case is
- * `[]`. Cases 4 and 5 are empty after the migration cuts; case 6 keeps
- * its three edges by design, since `device-config.ts` is not cut.
+ * `[]`. Cases 1 to 5 are empty after the board, pulse board, view and
+ * migration cuts; case 6 keeps its three edges by design, since
+ * `device-config.ts` is not cut.
  */
 const KNOWN = {
-  /** Case 1: five from the board. */
-  board: [
-    valueEdge("src/core/board/actions.ts", "src/core/board/html-state.ts"),
-    valueEdge("src/core/board/show.ts", "src/core/board/desktop.ts"),
-    valueEdge("src/core/board/show.ts", "src/core/board/html-paths.ts"),
-    valueEdge("src/core/board/show.ts", "src/core/board/html-state.ts"),
-    valueEdge("src/core/board/show.ts", "src/core/board/opener.ts"),
-  ],
-  /** Case 2: six from the pulse board. */
-  pulse: [
-    valueEdge("src/core/pulse/adopt.ts", "src/core/pulse/web-wake.ts"),
-    valueEdge("src/core/pulse/handler.ts", "src/core/pulse/web-wake.ts"),
-    valueEdge("src/core/pulse/move.ts", "src/core/pulse/web-wake.ts"),
-    valueEdge("src/core/pulse/project-names.ts", "src/core/pulse/web-wake.ts"),
-    valueEdge("src/core/pulse/project-order.ts", "src/core/pulse/web-wake.ts"),
-    valueEdge("src/core/pulse/session-block.ts", "src/core/pulse/watch-state.ts"),
-  ],
-  /** Case 3: four from the view, the type-only import and the `require()` among them. */
-  view: [
-    valueEdge("src/core/view/auto-render.ts", "src/core/board/html-paths.ts"),
-    {
-      from: "src/core/view/auto-render.ts",
-      to: "src/core/board/html-state.ts",
-      kinds: ["type"],
-      forms: ["import-type"],
-    },
-    {
-      from: "src/core/view/auto-render.ts",
-      to: "src/core/board/html-state.ts",
-      kinds: ["value"],
-      forms: ["require"],
-    },
-    valueEdge("src/core/view/pulse-page.ts", "src/core/pulse/watch-state.ts"),
-  ],
+  /** Case 1: empty, the five edges of the board are cut. */
+  board: [],
+  /** Case 2: empty, the six edges of the pulse board are cut. */
+  pulse: [],
+  /** Case 3: empty, the four edges of the view are cut. */
+  view: [],
   /** Case 4: no migration tail to a domain file remains. */
   migration: [] as Array<
     SeamEdge & { readonly module: string | null; readonly layer: string | null }

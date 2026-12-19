@@ -156,7 +156,7 @@ describe("the board command and tool page steps", () => {
 });
 
 describe("the board page refresh after a dream pass and never at a session start", () => {
-  test("a dream pass rewrites an existing page with a new card; a session start leaves it unchanged", () => {
+  test("a dream pass rewrites an existing page with a new card; a session start leaves it unchanged", async () => {
     setSystemTime(FIXED_TIME);
     env = makeStoreEnv("o2b-page-steps-refresh-");
     writeSource(env.vault);
@@ -185,23 +185,28 @@ describe("the board page refresh after a dream pass and never at a session start
     const dream = runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
+      // The step an entry loads before the pass, with the page present.
+      boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(env.configPath),
       configPath: env.configPath,
     });
+    expect(dream).not.toBeNull();
     expect(dream?.status).not.toBe("error");
     expect(readFileSync(paths.page, "utf8")).toContain("Added after the page");
   });
 
-  test("a session start and a dream pass create no page when none exists", () => {
+  test("a session start and a dream pass create no page when none exists", async () => {
     setSystemTime(FIXED_TIME);
     env = makeStoreEnv("o2b-page-steps-nopage-");
     writeSource(env.vault);
     writeBoard(env.vault, [cardCreate("No page yet")]);
-    for (const trigger of ["session-start", "dream"] as const) {
-      const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
-        trigger,
-        configPath: env.configPath,
-      });
+    // An entry finds no page here, so it hands in no step.
+    expect(await PULSE_VIEW_OPERATIONS.boardPage.load(env.configPath)).toBeNull();
+    const common = { pulse: PULSE_VIEW_OPERATIONS, configPath: env.configPath } as const;
+    const results = [
+      runAutoViewPass({ ...common, trigger: "session-start" }),
+      runAutoViewPass({ ...common, trigger: "dream", boardPage: null }),
+    ];
+    for (const result of results) {
       // A pass that found no store would return null and never reach the page decision.
       expect(result).not.toBeNull();
       expect(result?.status).not.toBe("error");
@@ -242,6 +247,7 @@ describe("the pulse board's session block and vault page with and without a serv
 
     const blockInput = {
       view: PULSE_VIEW_OPERATIONS,
+      webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
       vault: null,
       workspaceDir: dir,
       configPath: w.config,
@@ -278,11 +284,15 @@ describe("the pulse board's session block and vault page with and without a serv
 
     const blockAfter = innerBlock(pulseSessionBlock(blockInput));
     expect(blockAfter).toBe(`${blockBefore}\nWeb page: ${address}`);
-    const refreshed = refreshPulsePage(w.store, {
-      viewWriter: true,
-      configPath: w.config,
-      current: () => readPulseSnapshot(w.store),
-    });
+    const refreshed = refreshPulsePage(
+      w.store,
+      {
+        viewWriter: true,
+        configPath: w.config,
+        current: () => readPulseSnapshot(w.store),
+      },
+      PULSE_VIEW_OPERATIONS,
+    );
     expect(refreshed).toBe("page");
     const pageAfter = w.page();
     expect(pageAfter).toContain(`Web page: ${address}`);

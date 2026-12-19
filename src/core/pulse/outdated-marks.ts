@@ -73,16 +73,9 @@ import { join } from "node:path";
 import { readOwnRegularFile } from "../board/regular-file.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { processAlive } from "../runtime/process-alive.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
 import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
-import {
-  NO_SERVER_FACTS,
-  processServerFacts,
-  serverHostName,
-  type OutdatedServerFacts,
-} from "./outdated-facts.ts";
+import { NO_SERVER_FACTS, serverHostName, type OutdatedServerFacts } from "./outdated-facts.ts";
 
 /** The format of a mark. */
 export const OUTDATED_MARK_FORMAT = 1;
@@ -144,13 +137,14 @@ export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({
   atLeast: false,
 });
 
-/** What a check may take besides the store: the identity query, for a test. */
+/** What a check takes besides the store: its process probes and optional test hooks. */
 export interface OutdatedCountOptions {
-  /**
-   * Reads the start identity of process `pid` within `timeoutMs`, `null`
-   * when it cannot be read (default `processStartIdentity` with that bound).
-   */
-  readonly identity?: (pid: number, timeoutMs: number) => string | null;
+  /** The home folder of the user this check runs as, supplied by the caller. */
+  readonly home: string;
+  /** Whether process `pid` lives now, from the caller's runtime probes. */
+  readonly alive: (pid: number) => boolean;
+  /** The start identity the process `pid` has, or `null` when it cannot be read. */
+  readonly identity: (pid: number, timeoutMs: number) => string | null;
   /** The clock the deadline is measured on (default `Date.now`). */
   readonly clock?: () => number;
   /** Opens the folder of the marks for reading, entry by entry (default `opendirSync`). */
@@ -161,13 +155,8 @@ export interface OutdatedCountOptions {
    * `readOwnRegularFile` of the whole file).
    */
   readonly readMark?: (path: string, maxBytes: number) => string | null;
-  /**
-   * What the process table tells of live server `pid` whose mark holds
-   * none of the facts and whose start identity was confirmed as the
-   * recorded `identity`, which it proves again (default
-   * {@link processServerFacts}).
-   */
-  readonly processFacts?: (pid: number, identity: string) => OutdatedServerFacts;
+  /** What the process table tells of live server `pid` whose mark holds none of the facts. */
+  readonly processFacts: (pid: number, identity: string) => OutdatedServerFacts;
 }
 
 /** The folder of the marks, read entry by entry: what `opendirSync` gives. */
@@ -298,9 +287,10 @@ export function outdatedServerRow(
   mark: OutdatedServerMark,
   proven: boolean,
   processFacts: (pid: number, identity: string) => OutdatedServerFacts,
+  home: string,
 ): OutdatedServerRow {
   const own: OutdatedServerFacts = {
-    host: serverHostName(mark.client),
+    host: serverHostName(mark.client, home),
     project: textOr(mark.project, NAME_MAX),
     folder: textOr(mark.folder, NAME_MAX),
     started: instantOr(mark.server_started),
@@ -376,19 +366,17 @@ function nextEntry(dir: OutdatedFolderReader): { readonly name: string } | null 
 export function countOutdatedServers(
   store: Pick<StoreHandle, "deviceStateDir">,
   now: number = Date.now(),
-  options: OutdatedCountOptions = {},
+  options: OutdatedCountOptions,
 ): OutdatedServerCount {
   const clock = options.clock ?? Date.now;
   // The deadline starts before any file system work.
   const started = clock();
-  const identity = options.identity ?? processStartIdentity;
+  const { alive, identity, processFacts, home } = options;
   const readMark = options.readMark ?? readMarkText;
-  const processFacts =
-    options.processFacts ?? ((pid: number, recorded: string) => processServerFacts(pid, recorded));
   const servers: OutdatedServerRow[] = [];
   const name = (mark: OutdatedServerMark, proven: boolean): void => {
     if (servers.length < OUTDATED_SERVERS_NAMED_MAX)
-      servers.push(outdatedServerRow(mark, proven, processFacts));
+      servers.push(outdatedServerRow(mark, proven, processFacts, home));
   };
   const folder = outdatedServersDir(store);
   let dir: OutdatedFolderReader;
@@ -427,7 +415,7 @@ export function countOutdatedServers(
         continue;
       }
       let liveness: HolderLiveness;
-      if (!processAlive(mark.pid)) liveness = "dead";
+      if (!alive(mark.pid)) liveness = "dead";
       else if (mark.started === null) liveness = "unknown";
       else if (
         clock() - started + OUTDATED_MARK_IDENTITY_TIMEOUT_MS <=

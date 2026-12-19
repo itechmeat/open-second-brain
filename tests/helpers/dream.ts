@@ -3,6 +3,7 @@ import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operatio
 import * as real from "../../src/core/brain/dream.ts";
 import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/brain/dream-types.ts";
@@ -24,6 +25,8 @@ export function dream(
     vault,
     resolved,
     host ??
-      (resolved.dryRun === true ? undefined : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS)),
+      (resolved.dryRun === true
+        ? undefined
+        : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
   );
 }

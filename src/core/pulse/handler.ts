@@ -132,7 +132,7 @@ import { nextToken, projectIdOf, type ProjectTake } from "./tokens.ts";
 import { isLanguageTag } from "./text-shape.ts";
 import type { LinesInput } from "./text-shape.ts";
 import type { PulseSnapshot, PulseResult } from "./types.ts";
-import { pokePulseWake } from "./web-wake.ts";
+import { pokePulseWake } from "./wake-signal.ts";
 import { PULSE_STRINGS } from "./i18n.ts";
 import { PULSE_ASK_RULE } from "./ask-rule.ts";
 

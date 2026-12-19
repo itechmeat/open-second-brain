@@ -28,9 +28,12 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { StoreHandle } from "../store/store-open.ts";
+import { processDirsEnv } from "../platform-dirs.ts";
 import { processAlive } from "../runtime/process-alive.ts";
 import { processStartIdentity } from "../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
+import { processServerFacts } from "./outdated-facts.ts";
+import { countOutdatedServers, type OutdatedServerCount } from "./outdated-marks.ts";
 import { pulseWakeHeld } from "./web-wake.ts";
 import {
   PULSE_STATE_DIR,
@@ -204,6 +207,29 @@ export function pulseWatchServiceRuns(
   if (liveness === "dead") return false;
   if (liveness === "alive") return true;
   return freshEnough(state, writtenAt, now) || channelHeld?.() === true;
+}
+
+/**
+ * The page host of the vault page: the served web address and the count of
+ * outdated servers of this machine, read under the page lock with the
+ * runtime probes of the process table.
+ */
+export function pulsePageHost(): {
+  readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
+  readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
+} {
+  return {
+    servedAddress: (store) => servedPulseWebAddress(store),
+    outdatedServers: (store) => {
+      const home = processDirsEnv().home;
+      return countOutdatedServers(store, Date.now(), {
+        home,
+        alive: processAlive,
+        identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
+        processFacts: (pid, identity) => processServerFacts(pid, identity, { home }),
+      });
+    },
+  };
 }
 
 /** The wake channel's proof of the board whose device-local state is `deviceStateDir`. */

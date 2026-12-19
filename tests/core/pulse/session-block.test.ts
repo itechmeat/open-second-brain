@@ -89,6 +89,7 @@ function blockOf(
     }
     const fenced = pulseSessionBlock({
       view: PULSE_VIEW_OPERATIONS,
+      webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
       vault: null,
       workspaceDir,
       ...(options.measure !== undefined ? { measure: options.measure } : {}),
@@ -308,15 +309,21 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
         // A hook passes a lock budget: the snapshot on disk still shows the item.
         const hook = pulseSessionBlock({
           view: PULSE_VIEW_OPERATIONS,
+          webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
           vault: null,
           workspaceDir,
           budgetMs: 250,
         });
         expect(hook).toContain("=al1 question blocked: Which database?");
         // brain_context waits the store lock wait: the fold of what was read holds nothing.
-        expect(pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir })).toBe(
-          "",
-        );
+        expect(
+          pulseSessionBlock({
+            view: PULSE_VIEW_OPERATIONS,
+            webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+            vault: null,
+            workspaceDir,
+          }),
+        ).toBe("");
 
         // With no snapshot on disk a hook has nothing to answer from.
         const handle = openStore({ root: store.root, device: "dev-a" });
@@ -324,6 +331,7 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
         expect(
           pulseSessionBlock({
             view: PULSE_VIEW_OPERATIONS,
+            webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
             vault: null,
             workspaceDir,
             budgetMs: 250,
@@ -368,13 +376,19 @@ describe("pulseSessionBlock past its budget with no snapshot on disk (review of 
           expect(
             pulseSessionBlock({
               view: PULSE_VIEW_OPERATIONS,
+              webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
               vault: null,
               workspaceDir,
               budgetMs: 0,
             }),
           ).toBe("");
           expect(
-            pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+            pulseSessionBlock({
+              view: PULSE_VIEW_OPERATIONS,
+              webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+              vault: null,
+              workspaceDir,
+            }),
           ).toContain("=al1 question blocked: Which database?");
         } finally {
           release();
@@ -595,7 +609,12 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
       const dir = join(dirname(off.root), "alpha");
       mkdirSync(join(dir, ".git"), { recursive: true });
       expect(
-        pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir: dir }),
+        pulseSessionBlock({
+          view: PULSE_VIEW_OPERATIONS,
+          webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+          vault: null,
+          workspaceDir: dir,
+        }),
       ).toBe("");
     } finally {
       setSystemTime();

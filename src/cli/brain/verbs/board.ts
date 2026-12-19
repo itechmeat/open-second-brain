@@ -44,6 +44,7 @@ import {
   type BoardActionRequest,
 } from "../../../core/board/actions.ts";
 import { CAPTURE_MANUAL } from "../../../core/board/capture.ts";
+import { boardPages } from "../../../core/board/html-state.ts";
 import { COLUMN_WAITING, REFUSAL_LOCAL_ONLY } from "../../../core/board/constants.ts";
 import { exportSlice, type ExportFormat } from "../../../core/board/export.ts";
 import { resolveBoardProject } from "../../../core/board/project-resolver.ts";
@@ -321,6 +322,7 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       captureProject: resolved,
       configPath: config,
       boardHost: BOARD_HOST,
+      pages: boardPages(),
       ...(capture ? { directory: process.cwd(), homeDir: homeDir() } : {}),
     };
     const typed = request as unknown as BoardActionRequest;

@@ -32,7 +32,7 @@ import { pulseNameEntry, pulseNameProblem, pulseNameRefusal, pulseTrimName } fro
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { pulseOwnerSettingsContext, settingsWriteTo } from "./project-order.ts";
 import { readSettingsRecords } from "./snapshot.ts";
-import { pokePulseWake } from "./web-wake.ts";
+import { pokePulseWake } from "./wake-signal.ts";
 
 export {
   PULSE_NAME_MARKS_MAX,

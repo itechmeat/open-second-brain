@@ -7,6 +7,7 @@
  */
 
 import type { StoreHandle } from "../store/store-open.ts";
+import type { OutdatedServerCount } from "./outdated-marks.ts";
 import type { PulseSnapshot } from "./types.ts";
 
 /** The snapshot on disk at this moment, or `null` when there is none to render. */
@@ -59,6 +60,39 @@ export interface PulseLaunchOperations {
   ) => PulseSpawned;
 }
 
+/** What one run of the board page step receives from the view pass. */
+export interface BoardPageRefreshInput {
+  readonly store: StoreHandle;
+  readonly vault: string | null;
+  readonly configPath?: string;
+  readonly now: () => number;
+  readonly leftMs?: number;
+  readonly deadlineMs?: number;
+}
+
+/**
+ * The board page step of a dream or worker pass, handed to the pass by the
+ * entry that starts it with the publisher already loaded: the pass is
+ * synchronous and loads nothing.
+ */
+export interface BoardPageStep {
+  /** What the rest of the pass's budget must be at least for the step to run. */
+  readonly minBudgetMs: number;
+  /** Whether the board's page exists for the store. */
+  readonly pageExists: (store: Pick<StoreHandle, "deviceStateDir">) => boolean;
+  /** Rewrites the page while it exists, inside the budget the pass hands over. */
+  readonly refresh: (input: BoardPageRefreshInput) => void;
+}
+
+/** Loads the board page step for the entry that starts a dream or worker pass. */
+export interface BoardPageStepLoader {
+  /**
+   * The step with its publisher loaded, or `null` when the configured store
+   * has no page to refresh: the publisher is loaded only when the page exists.
+   */
+  readonly load: (configPath: string | undefined) => Promise<BoardPageStep | null>;
+}
+
 /** The view operations the board and its watch service receive. */
 export interface PulseViewOperations {
   /** The rendered text of the pulse page for `snapshot`. */
@@ -71,6 +105,12 @@ export interface PulseViewOperations {
   readonly pageLocation: (store: StoreHandle, configPath?: string) => string | null;
   /** The host launch operations of the board's change command and watch service. */
   readonly launch: PulseLaunchOperations;
+  /** The web page's address while a service of this machine serves it, or `null`. */
+  readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
+  /** The count of outdated servers of this machine that cannot write the board. */
+  readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
+  /** The loader of the board page step a dream or worker pass runs. */
+  readonly boardPage: BoardPageStepLoader;
 }
 
 /** A required view-operations input was absent. */

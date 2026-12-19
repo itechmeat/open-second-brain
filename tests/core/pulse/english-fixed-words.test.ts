@@ -89,7 +89,12 @@ describe("a board an earlier release gave a language other than English", () => 
     try {
       const workspaceDir = join(dirname(board.root), "alpha");
       mkdirSync(join(workspaceDir, ".git"), { recursive: true });
-      const fenced = pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir });
+      const fenced = pulseSessionBlock({
+        view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+        vault: null,
+        workspaceDir,
+      });
       const block = fenced.split("\n").slice(1, -1);
       expect(block).toEqual([
         "Pulse board, project alpha: 1 open, 0 answered, 0 notices, 0 stale.",

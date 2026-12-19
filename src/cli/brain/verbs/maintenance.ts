@@ -387,7 +387,11 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       const lane = buildLaneTasks({
         env: process.env,
         o2bCommand,
-        dreamHost: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        dreamHost: dreamPassHost(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          await PULSE_VIEW_OPERATIONS.boardPage.load(config),
+        ),
         vault,
         configPath: config,
         searchConfig,

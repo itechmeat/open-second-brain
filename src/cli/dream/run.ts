@@ -453,6 +453,9 @@ async function runOnePass(
     produced: report.produced,
     answered: (closedQuestions?.answered ?? 0) + agentAnswered,
   };
+  // The board page step of the pass, its publisher loaded while the page
+  // exists (the pass itself loads nothing).
+  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath);
   let summary: ReturnType<typeof dream>;
   try {
     // The pass's own store work is a long background operation: its
@@ -469,7 +472,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage),
       ),
     );
   } catch (err) {

@@ -17,7 +17,7 @@ import { PULSE_MOVE_KIND, PULSE_STATE_DIR, PULSE_STREAM, PULSE_WRITE_LOCK } from
 import { foldPulse, readPulseRecords } from "./fold.ts";
 import { planMove, type MovePlan, type MoveTarget } from "./move-plan.ts";
 import { refreshPulse } from "./snapshot.ts";
-import { pokePulseWake } from "./web-wake.ts";
+import { pokePulseWake } from "./wake-signal.ts";
 import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
 
 /** Who moves: the owner, from a terminal. */

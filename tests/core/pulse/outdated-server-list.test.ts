@@ -28,6 +28,7 @@ import {
   writeOutdatedServerMark,
   type OutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
+import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -95,19 +96,35 @@ const never = (): OutdatedServerFacts => {
   throw new Error("the process table was asked for a mark that holds the facts");
 };
 
+/** The runtime probes the count now takes from its caller. */
+const PROBES = {
+  home: homedir(),
+  alive: processAlive,
+  identity: (pid: number, timeoutMs: number) => processStartIdentity(pid, timeoutMs),
+  processFacts: (pid: number, identity: string) =>
+    processServerFacts(pid, identity, { home: homedir() }),
+};
+
+/** The count with the runtime probes supplied and optional test overrides. */
+const count = (
+  store: { readonly deviceStateDir: string },
+  now: number,
+  options: Partial<Parameters<typeof countOutdatedServers>[2]> = {},
+) => countOutdatedServers(store, now, { ...PROBES, ...options });
+
 describe("the servers a check names", () => {
   test("none: no folder, or no live mark, names nobody", () => {
     const store = storeState();
-    expect(countOutdatedServers(store, NOW, { processFacts: never }).servers).toEqual([]);
+    expect(count(store, NOW, { processFacts: never }).servers).toEqual([]);
     mkdirSync(outdatedServersDir(store), { recursive: true });
-    expect(countOutdatedServers(store, NOW, { processFacts: never }).servers).toEqual([]);
+    expect(count(store, NOW, { processFacts: never }).servers).toEqual([]);
   });
 
   test("one mark that holds the facts is named by them, with its versions and times", () => {
     const store = storeState();
     const pid = liveChild();
     writeOutdatedServerMark(store, newMark(pid));
-    const result = countOutdatedServers(store, NOW, { processFacts: never });
+    const result = count(store, NOW, { processFacts: never });
     expect(result.count).toBe(1);
     expect(result.servers).toEqual([
       {
@@ -134,7 +151,7 @@ describe("the servers a check names", () => {
       folder: "~",
       started: "2026-12-01T08:00:00.000Z",
     };
-    const result = countOutdatedServers(store, NOW, {
+    const result = count(store, NOW, {
       processFacts: (p, identity) => {
         asked.push([p, identity]);
         return facts;
@@ -161,7 +178,7 @@ describe("the servers a check names", () => {
     writeOutdatedServerMark(store, oldMark(unrecorded, { started: null }));
     // A start recorded, but none readable now: no proof either.
     writeOutdatedServerMark(store, oldMark(unreadable));
-    const result = countOutdatedServers(store, NOW, {
+    const result = count(store, NOW, {
       identity: () => null,
       processFacts: never,
     });
@@ -188,7 +205,7 @@ describe("the servers a check names", () => {
         server_started: "soon",
       }),
     );
-    const result = countOutdatedServers(store, NOW, { processFacts: never });
+    const result = count(store, NOW, { processFacts: never });
     expect(result.count).toBe(1);
     expect(result.servers[0]).toMatchObject({ pid, ...NO_SERVER_FACTS });
   });
@@ -198,13 +215,13 @@ describe("the servers a check names", () => {
     const pid = liveChild();
     const longest = "f".repeat(255);
     writeOutdatedServerMark(store, newMark(pid, { project: "p".repeat(201), folder: longest }));
-    const kept = countOutdatedServers(store, NOW, { processFacts: never }).servers[0];
+    const kept = count(store, NOW, { processFacts: never }).servers[0];
     expect(kept).toMatchObject({ project: "p".repeat(201), folder: longest });
     writeOutdatedServerMark(
       store,
       newMark(pid, { project: "p".repeat(256), folder: `${longest}f` }),
     );
-    const refused = countOutdatedServers(store, NOW, { processFacts: never }).servers[0];
+    const refused = count(store, NOW, { processFacts: never }).servers[0];
     expect(refused).toMatchObject({ project: null, folder: null });
   });
 
@@ -215,7 +232,7 @@ describe("the servers a check names", () => {
     writeOutdatedServerMark(store, newMark(pids[1]!, { project: "alpha", folder: "alpha-wt" }));
     writeOutdatedServerMark(store, newMark(pids[2]!, { project: "alpha", folder: "alpha" }));
     writeOutdatedServerMark(store, newMark(pids[3]!, { project: null, folder: "~", client: null }));
-    const rows = countOutdatedServers(store, NOW, { processFacts: never }).servers;
+    const rows = count(store, NOW, { processFacts: never }).servers;
     expect(rows.map((r) => [r.project, r.folder])).toEqual([
       ["alpha", "alpha"],
       ["alpha", "alpha-wt"],
@@ -231,7 +248,7 @@ describe("the servers a check names", () => {
       const store = storeState();
       const total = OUTDATED_SERVERS_NAMED_MAX + 2;
       for (let i = 0; i < total; i += 1) writeOutdatedServerMark(store, newMark(liveChild()));
-      const result = countOutdatedServers(store, NOW, { processFacts: never });
+      const result = count(store, NOW, { processFacts: never });
       expect(result.count).toBe(total);
       expect(result.servers).toHaveLength(OUTDATED_SERVERS_NAMED_MAX);
     },
@@ -240,33 +257,33 @@ describe("the servers a check names", () => {
 
 describe("names, never paths", () => {
   test("a folder is its last part, the home folder ~", () => {
-    expect(serverFolderName(join(homedir(), "projects", "tools", "osb-wt-banner"))).toBe(
+    expect(serverFolderName(join(homedir(), "projects", "tools", "osb-wt-banner"), homedir())).toBe(
       "osb-wt-banner",
     );
-    expect(serverFolderName(homedir())).toBe("~");
-    expect(serverFolderName(`${homedir()}/`)).toBe("~");
-    expect(serverFolderName(null)).toBeNull();
-    expect(serverFolderName("")).toBeNull();
+    expect(serverFolderName(homedir(), homedir())).toBe("~");
+    expect(serverFolderName(`${homedir()}/`, homedir())).toBe("~");
+    expect(serverFolderName(null, homedir())).toBeNull();
+    expect(serverFolderName("", homedir())).toBeNull();
   });
 
   test("a host is a known name, or a short plain word, else unknown", () => {
-    expect(serverHostName("claude-code")).toBe("Claude Code");
-    expect(serverHostName("claude")).toBe("Claude Code");
-    expect(serverHostName("codex-mcp-client")).toBe("Codex");
-    expect(serverHostName("grok")).toBe("Grok");
-    expect(serverHostName("my-agent")).toBe("my-agent");
-    expect(serverHostName("2.1.332")).toBeNull();
-    expect(serverHostName("<b>x</b>")).toBeNull();
-    expect(serverHostName("/usr/bin/node --token=abc")).toBeNull();
-    expect(serverHostName("a".repeat(41))).toBeNull();
-    expect(serverHostName(undefined)).toBeNull();
+    expect(serverHostName("claude-code", homedir())).toBe("Claude Code");
+    expect(serverHostName("claude", homedir())).toBe("Claude Code");
+    expect(serverHostName("codex-mcp-client", homedir())).toBe("Codex");
+    expect(serverHostName("grok", homedir())).toBe("Grok");
+    expect(serverHostName("my-agent", homedir())).toBe("my-agent");
+    expect(serverHostName("2.1.332", homedir())).toBeNull();
+    expect(serverHostName("<b>x</b>", homedir())).toBeNull();
+    expect(serverHostName("/usr/bin/node --token=abc", homedir())).toBeNull();
+    expect(serverHostName("a".repeat(41), homedir())).toBeNull();
+    expect(serverHostName(undefined, homedir())).toBeNull();
   });
 
   test("a name of the object's own machinery is a plain word, never that machinery", () => {
-    expect(serverHostName("constructor")).toBe("constructor");
-    expect(serverHostName("toString")).toBe("toString");
-    expect(serverHostName("hasOwnProperty")).toBe("hasOwnProperty");
-    expect(serverHostName("__proto__")).toBeNull();
+    expect(serverHostName("constructor", homedir())).toBe("constructor");
+    expect(serverHostName("toString", homedir())).toBe("toString");
+    expect(serverHostName("hasOwnProperty", homedir())).toBe("hasOwnProperty");
+    expect(serverHostName("__proto__", homedir())).toBeNull();
   });
 
   test("a project is the board's name of the folder's repository, none outside projects", () => {
@@ -274,9 +291,9 @@ describe("names, never paths", () => {
     const repo = join(root, "repo-name");
     mkdirSync(join(repo, ".git"), { recursive: true });
     mkdirSync(join(repo, "src"));
-    expect(serverProjectName(join(repo, "src"), null)).toBe("repo-name");
-    expect(serverProjectName(root, null)).toBeNull();
-    expect(serverProjectName(null, null)).toBeNull();
+    expect(serverProjectName(join(repo, "src"), null, homedir())).toBe("repo-name");
+    expect(serverProjectName(root, null, homedir())).toBeNull();
+    expect(serverProjectName(null, null, homedir())).toBeNull();
   });
 
   test.skipIf(process.platform !== "linux")(
@@ -287,16 +304,19 @@ describe("names, never paths", () => {
       mkdirSync(folder);
       const before = Date.now();
       const pid = liveChild(folder);
-      const facts = processServerFacts(pid, processStartIdentity(pid)!);
+      const facts = processServerFacts(pid, processStartIdentity(pid)!, { home: homedir() });
       expect(facts.folder).toBe("work-folder");
       expect(facts.project).toBeNull();
       // The child's parent is this test process: its program name, not its arguments.
-      expect(facts.host).toBe(serverHostName(basename(process.argv0)));
+      expect(facts.host).toBe(serverHostName(basename(process.argv0), homedir()));
       const started = Date.parse(facts.started ?? "");
       expect(Math.abs(started - before)).toBeLessThan(5_000);
-      expect(processServerFacts(pid, processStartIdentity(pid)!, { platform: "darwin" })).toEqual(
-        NO_SERVER_FACTS,
-      );
+      expect(
+        processServerFacts(pid, processStartIdentity(pid)!, {
+          platform: "darwin",
+          home: homedir(),
+        }),
+      ).toEqual(NO_SERVER_FACTS);
     },
   );
 });
@@ -345,7 +365,9 @@ describe.skipIf(process.platform !== "linux")(
       mkdirSync(join(outer, ".git"), { recursive: true });
       mkdirSync(sub, { recursive: true });
       const plain = liveChild(sub);
-      expect(processServerFacts(plain, processStartIdentity(plain)!)).toMatchObject({
+      expect(
+        processServerFacts(plain, processStartIdentity(plain)!, { home: homedir() }),
+      ).toMatchObject({
         project: "outer",
         folder: "sub",
       });
@@ -354,7 +376,9 @@ describe.skipIf(process.platform !== "linux")(
         JSON.stringify({ vault: join(root, "some-vault") }),
       );
       const associated = liveChild(sub);
-      expect(processServerFacts(associated, processStartIdentity(associated)!)).toMatchObject({
+      expect(
+        processServerFacts(associated, processStartIdentity(associated)!, { home: homedir() }),
+      ).toMatchObject({
         project: null,
         folder: "sub",
       });
@@ -369,9 +393,13 @@ describe.skipIf(process.platform !== "linux")(
       const folder = join(mkTemp("o2b-outdated-reused-"), "reused");
       mkdirSync(folder);
       const pid = liveChild(folder);
-      expect(processServerFacts(pid, "linux:another-boot:1")).toEqual(NO_SERVER_FACTS);
+      expect(processServerFacts(pid, "linux:another-boot:1", { home: homedir() })).toEqual(
+        NO_SERVER_FACTS,
+      );
       // The same process under the start it has is described.
-      expect(processServerFacts(pid, processStartIdentity(pid)!).folder).toBe("reused");
+      expect(processServerFacts(pid, processStartIdentity(pid)!, { home: homedir() }).folder).toBe(
+        "reused",
+      );
     });
 
     test("a process of another user is not described, its folder never read", () => {
@@ -379,12 +407,12 @@ describe.skipIf(process.platform !== "linux")(
       mkdirSync(folder);
       const pid = liveChild(folder);
       const own = process.getuid?.() ?? 0;
-      expect(processServerFacts(pid, processStartIdentity(pid)!, { uid: own + 1 })).toEqual(
-        NO_SERVER_FACTS,
-      );
-      expect(processServerFacts(pid, processStartIdentity(pid)!, { uid: own }).folder).toBe(
-        "foreign",
-      );
+      expect(
+        processServerFacts(pid, processStartIdentity(pid)!, { uid: own + 1, home: homedir() }),
+      ).toEqual(NO_SERVER_FACTS);
+      expect(
+        processServerFacts(pid, processStartIdentity(pid)!, { uid: own, home: homedir() }).folder,
+      ).toBe("foreign");
     });
 
     test("a process whose start changes while it is read (the pid reused meanwhile) is not described", () => {
@@ -396,7 +424,9 @@ describe.skipIf(process.platform !== "linux")(
         seen.push(p);
         return seen.length === 1 ? proven : "linux:another-boot:2";
       };
-      expect(processServerFacts(pid, proven, { identity })).toEqual(NO_SERVER_FACTS);
+      expect(processServerFacts(pid, proven, { identity, home: homedir() })).toEqual(
+        NO_SERVER_FACTS,
+      );
       expect(seen).toEqual([pid, pid]);
     });
   },

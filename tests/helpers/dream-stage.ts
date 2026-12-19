@@ -3,12 +3,16 @@ import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operatio
 import * as real from "../../src/core/brain/dream-stage.ts";
 import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { loadedBoardPageStep } from "./board-page-step.ts";
 import type { DreamStageOptions } from "../../src/core/brain/dream-stage.ts";
 
 export const { DREAM_STAGE_SCHEMA_VERSION, discardDreamBundle, listDreamBundles } = real;
 
 function options(opts: DreamStageOptions): DreamStageOptions {
-  return { ...opts, host: opts.host ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS) };
+  return {
+    ...opts,
+    host: opts.host ?? dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep()),
+  };
 }
 
 export function stageDream(

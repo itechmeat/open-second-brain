@@ -66,7 +66,7 @@ import {
   stateOf,
   text,
 } from "./action-writes.ts";
-import { refreshBoardHtml, showWithPage } from "./html-state.ts";
+import type { BoardPages } from "./board-pages.ts";
 import { showBoard } from "./show.ts";
 import type { BoardAnswer, BoardCaptureProject, BoardCurrentProject } from "./projection.ts";
 import { projectionWindows } from "./projection-sources.ts";
@@ -167,6 +167,8 @@ export interface BoardActionContext {
   readonly homeDir?: string;
   /** The session facts and view target resolution the caller supplies. */
   readonly boardHost: BoardHost;
+  /** The page operations the actions call, built by the caller. */
+  readonly pages: BoardPages;
 }
 
 /** One identity a write changed, with its state before and after. */
@@ -316,7 +318,14 @@ function showAnswer(
   const own = viewed ? showBoardAnswer(vault, store, shown, context) : null;
   const answer: Record<string, unknown> = {
     ...(own?.answer ??
-      showWithPage(vault, store, shown, context, context.configPath, context.boardHost.view)),
+      context.pages.showWithPage(
+        vault,
+        store,
+        shown,
+        context,
+        context.configPath,
+        context.boardHost.view,
+      )),
   };
   if (own !== null && request.view === "project") {
     answer["groups"] = projectView(
@@ -331,7 +340,7 @@ function showAnswer(
     answer["portfolio"] = portfolioView(common);
   }
   if (own !== null) {
-    refreshBoardHtml(store, vault, context.now.getTime(), {
+    context.pages.refreshBoardHtml(store, vault, context.now.getTime(), {
       ...configOf(context),
       view: context.boardHost.view,
     });
@@ -661,7 +670,7 @@ export function runBoardAction(
           : writeAnswer(vault, request, context, store);
       // A board write through this machine rewrites the page while it exists (D20.7).
       if (answer.refusal === null) {
-        refreshBoardHtml(store, vault, context.now.getTime(), {
+        context.pages.refreshBoardHtml(store, vault, context.now.getTime(), {
           ...configOf(context),
           view: context.boardHost.view,
         });

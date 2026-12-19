@@ -31,7 +31,7 @@ import {
   PULSE_WRITE_LOCK,
 } from "./constants.ts";
 import { foldPulse, readPulseRecords, type PulseFold } from "./fold.ts";
-import { pokePulseWake } from "./web-wake.ts";
+import { pokePulseWake } from "./wake-signal.ts";
 
 /** Who adopts: the owner, from a terminal. */
 export interface PulseAdoptContext {

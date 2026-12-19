@@ -891,6 +891,7 @@
       "groups": ["core/brain/upgrade.ts"],
       "allow": [
         "core/audit",
+        "core/board",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",

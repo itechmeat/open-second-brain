@@ -65,7 +65,12 @@ function sessionBlock(): string {
   const workspaceDir = join(dirname(board.root), "my-app");
   mkdirSync(join(workspaceDir, ".git"), { recursive: true });
   const fenced = withDeviceId(BOARD_DEVICE, () =>
-    pulseSessionBlock({ view: PULSE_VIEW_OPERATIONS, vault: null, workspaceDir }),
+    pulseSessionBlock({
+      view: PULSE_VIEW_OPERATIONS,
+      webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
+      vault: null,
+      workspaceDir,
+    }),
   );
   return fenced.split("\n").slice(1, -1).join("\n");
 }

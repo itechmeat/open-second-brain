@@ -6,6 +6,10 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * writer reads nothing but the writer records.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
+import { boardPageStep } from "../../../src/core/maintenance/pulse-operations.ts";
+import { boardHtmlPath } from "../../../src/core/board/html-paths.ts";
+import { dirname } from "node:path";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -50,7 +54,9 @@ function writerStore(): StoreHandle {
 
 describe("automatic view render", () => {
   test("no store, or no device id: nothing runs", () => {
-    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" })).toBeNull();
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null }),
+    ).toBeNull();
     initStore({ root });
     process.env["O2B_DEVICE_ID"] = "";
     expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "session-start" })).toBeNull();
@@ -73,17 +79,19 @@ describe("automatic view render", () => {
     ).toBe("rendered");
     expect(fs.readFileSync(join(view, "about-me.md"), "utf8")).toContain("- Rule A.");
     // The dream trigger is not throttled.
-    expect(runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", now })?.status).toBe(
-      "rendered",
-    );
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null, now })
+        ?.status,
+    ).toBe("rendered");
   });
 
   test("a spent time budget defers the remaining pages to the next pass", () => {
     writerStore();
-    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" });
+    runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null });
     const result = runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
+      boardPage: loadedBoardPageStep(),
       budgetMs: -1,
     });
     expect(result?.status).toBe("rendered");
@@ -94,10 +102,74 @@ describe("automatic view render", () => {
     ).toBe(true);
   });
 
+  test("a dream or worker pass handed no board page step is refused before anything runs; a session start needs none", () => {
+    expect(() =>
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" } as never),
+    ).toThrow(/board page step/u);
+    expect(() =>
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "worker", budgetMs: 1 } as never),
+    ).toThrow(/board page step/u);
+    writerStore();
+    // `null` is the step of an entry that found no page: the pass runs and skips the step.
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: null })?.status,
+    ).not.toBe("error");
+  });
+
+  test("the pass returns its plain synchronous result only after the board page is written, with no thenable", async () => {
+    const store = writerStore();
+    const page = boardHtmlPath(store);
+    fs.mkdirSync(dirname(page), { recursive: true });
+    fs.writeFileSync(page, "<html></html>");
+    const events: string[] = [];
+    const step = boardPageStep(() => {
+      events.push("refresh-start");
+      fs.writeFileSync(page, "<html>written by the step</html>");
+      events.push("refresh-end");
+      return { answer: {}, wrote: true, stamp: null };
+    });
+    const result = runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      boardPage: step,
+    });
+    events.push("returned");
+    expect(events).toEqual(["refresh-start", "refresh-end", "returned"]);
+    expect(fs.readFileSync(page, "utf8")).toBe("<html>written by the step</html>");
+    if (result === null) throw new Error("expected a rendered result");
+    expect(result).not.toHaveProperty("then");
+    expect(Object.getOwnPropertyDescriptor(result, "then")).toBeUndefined();
+    expect(await Promise.resolve(result)).toEqual(result);
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+  });
+
+  test("a step whose publisher fails reports the error through the pass, as a failing load did", () => {
+    const store = writerStore();
+    const step = boardPageStep(() => {
+      throw new Error("the publisher could not be loaded");
+    });
+    // The step runs only while the page exists.
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: step })?.status,
+    ).not.toBe("error");
+    fs.mkdirSync(dirname(boardHtmlPath(store)), { recursive: true });
+    fs.writeFileSync(boardHtmlPath(store), "<html></html>");
+    expect(
+      runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream", boardPage: step }),
+    ).toEqual({
+      status: "error",
+      error: "the publisher could not be loaded",
+    });
+  });
+
   test("a failure is returned, never thrown", () => {
     writerStore();
     process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
-    const result = runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, trigger: "dream" });
+    const result = runAutoViewPass({
+      pulse: PULSE_VIEW_OPERATIONS,
+      trigger: "dream",
+      boardPage: null,
+    });
     expect(result?.status).toBe("error");
     expect(result?.status === "error" && result.error).toContain("inside the brain store");
   });

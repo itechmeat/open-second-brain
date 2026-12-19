@@ -90,8 +90,7 @@ import {
   pulseShownStale,
   pulseTally,
 } from "../pulse/listing.ts";
-import { countOutdatedServers } from "../pulse/outdated-marks.ts";
-import { servedPulseWebAddress } from "../pulse/watch-state.ts";
+import type { OutdatedServerCount } from "../pulse/outdated-marks.ts";
 import type {
   PulseSnapshot,
   SnapshotGroup,
@@ -262,6 +261,14 @@ function groupBlocks(
   return blocks;
 }
 
+/** The page host of the vault page: the two reads a page build makes under its lock. */
+export interface PulsePageHost {
+  /** The web page's address while a service of this machine serves it, or `null`. */
+  readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
+  /** The count of outdated servers of this machine that cannot write the board. */
+  readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
+}
+
 /** What the page's render takes beside the snapshot. */
 export interface PulsePageRenderOptions {
   /**
@@ -379,10 +386,10 @@ export function renderPulsePage(
  * stale-session-after-update, design D7.5: each Markdown page build counts
  * them and removes the ones that do not count).
  */
-function pageExtras(store: StoreHandle): PulsePageRenderOptions {
-  const outdated = countOutdatedServers(store);
+function pageExtras(store: StoreHandle, host: PulsePageHost): PulsePageRenderOptions {
+  const outdated = host.outdatedServers(store);
   return {
-    webAddress: servedPulseWebAddress(store),
+    webAddress: host.servedAddress(store),
     outdatedServers: outdated.count,
     outdatedServersAtLeast: outdated.atLeast,
   };
@@ -505,6 +512,7 @@ function writeCurrentPage(
   current: CurrentPulseSnapshot,
   createFolder: boolean,
   budgetMs: number | undefined,
+  host: PulsePageHost,
 ): PageWrite | null {
   try {
     return withLocalLock(
@@ -514,7 +522,7 @@ function writeCurrentPage(
         if (held !== null && !opensPulsePage(held)) return { status: "own-note" };
         const snapshot = current();
         if (snapshot === null) return { status: "no-snapshot" };
-        const text = renderPulsePage(snapshot, pageExtras(store));
+        const text = renderPulsePage(snapshot, pageExtras(store, host));
         if (held === null || !held.equals(Buffer.from(text, "utf8"))) {
           placePage(path, text, createFolder);
         }
@@ -583,7 +591,11 @@ export type { CurrentPulseSnapshot, PulsePageOptions, PulsePageOutcome };
  * write is `"failed"`: nothing is known about the page then, so a caller
  * that notes a page left for later keeps its note.
  */
-export function refreshPulsePage(store: StoreHandle, options: PulsePageOptions): PulsePageOutcome {
+export function refreshPulsePage(
+  store: StoreHandle,
+  options: PulsePageOptions,
+  host: PulsePageHost,
+): PulsePageOutcome {
   if (!options.viewWriter) return "nothing";
   try {
     const target =
@@ -599,6 +611,7 @@ export function refreshPulsePage(store: StoreHandle, options: PulsePageOptions):
       options.current,
       false,
       options.budgetMs,
+      host,
     );
     if (written === null) return "busy";
     return written.status === "page" ? "page" : "nothing";
@@ -624,17 +637,18 @@ export function passPulsePage(
   snapshot: PulseSnapshot,
   stats: PageStats,
   current: CurrentPulseSnapshot,
+  host: PulsePageHost,
   budgetMs?: number,
 ): string | null {
   try {
     const path = pagePath(target);
     const kept = stats.get(VIEW_PULSE_PAGE);
-    const sum = sha256Hex(renderPulsePage(snapshot, pageExtras(store)));
+    const sum = sha256Hex(renderPulsePage(snapshot, pageExtras(store, host)));
     if (kept !== undefined && kept.sum === sum && sameStat(kept, statPage(path))) return null;
     // Captured before the page is read or written: a stat taken later
     // vouches for the bytes only once its times are older than this.
     const observedAtMs = Date.now();
-    const written = writeCurrentPage(store, path, current, true, budgetMs);
+    const written = writeCurrentPage(store, path, current, true, budgetMs, host);
     if (written === null) {
       stats.delete(VIEW_PULSE_PAGE);
       return null;

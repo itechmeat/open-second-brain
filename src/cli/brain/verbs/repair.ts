@@ -142,6 +142,9 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       const dry = flags["dry-run"] === true;
       if (flags["worker"] === true) {
         // The detached worker a session start runs; quiet, never fails.
+        // The board page step is loaded before the worker, which renders
+        // synchronously; the pass itself loads nothing.
+        const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
@@ -150,6 +153,7 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
               pulse: PULSE_VIEW_OPERATIONS,
               trigger: "worker",
               configPath: config,
+              boardPage,
             }),
         });
         return 0;
@@ -167,6 +171,9 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         else printReport(report);
         return 0;
       }
+      // The board page step is loaded before the worker, which renders
+      // synchronously; the pass itself loads nothing.
+      const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
       const worker = runRepairWorker({
         configPath: config,
         vault: resolveVault(config),
@@ -177,6 +184,7 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
             pulse: PULSE_VIEW_OPERATIONS,
             trigger: "worker",
             configPath: config,
+            boardPage,
           }),
       });
       if (worker.status !== "ran" || worker.report === undefined) {

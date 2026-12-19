@@ -203,6 +203,7 @@ const entry = {
     return withDeviceId(DEVICE, () =>
       pulseSessionBlock({
         view: PULSE_VIEW_OPERATIONS,
+        webAddress: PULSE_VIEW_OPERATIONS.servedAddress,
         vault: null,
         workspaceDir: notes,
         configPath: config,
