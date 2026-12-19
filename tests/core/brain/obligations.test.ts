@@ -24,6 +24,7 @@ import {
   ObligationError,
   ObligationOccurrenceDone,
 } from "../../../src/core/brain/obligations.ts";
+import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import {
   clearOriginChannel,
@@ -192,6 +193,16 @@ test("removeObligation archives the page and clears the active file", () => {
   expect(existsSync(result.archivePath)).toBe(true);
   expect(result.archivePath).toContain(join("obligations", "archive", "old.md"));
   expect(showObligation(vault, "old")).toBeNull();
+});
+
+test("removeObligation leaves the page active and writes no archive copy when no recovery point can be written", () => {
+  const page = addObligation(vault, { title: "Kept", cadence: "weekly", agent: "a", now: NOW });
+  const snapshots = join(vault, "Brain", ".snapshots");
+  rmSync(snapshots, { recursive: true, force: true });
+  writeFileSync(snapshots, "not a directory\n");
+  expect(() => removeObligation(vault, "kept", SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
+  expect(existsSync(page.path)).toBe(true);
+  expect(existsSync(join(vault, "Brain", "obligations", "archive", "kept.md"))).toBe(false);
 });
 
 test("rejects an unparseable anchor date", () => {

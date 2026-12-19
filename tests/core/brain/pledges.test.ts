@@ -7,6 +7,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
+import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
@@ -508,6 +509,16 @@ test("listPledges reports a fulfilled past-due pledge as not overdue", () => {
   expect(items[0]!.overdue).toBe(false);
   // The calendar delta itself is unchanged: nine days past due.
   expect(items[0]!.daysUntilDue).toBe(-9);
+});
+
+test("removePledge leaves the pledge active and writes no archive copy when no recovery point can be written", () => {
+  const page = addPledge(vault, cite(["Grace will review the incident timeline"]));
+  const snapshots = join(vault, "Brain", ".snapshots");
+  rmSync(snapshots, { recursive: true, force: true });
+  writeFileSync(snapshots, "not a directory\n");
+  expect(() => removePledge(vault, { slug: page.slug }, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
+  expect(pledgeExists(vault, page.slug)).toBe(true);
+  expect(existsSync(join(vault, "Brain", "pledges", "archive", `${page.slug}.md`))).toBe(false);
 });
 
 test("removePledge honors the pledge-path lock across the archive move", () => {

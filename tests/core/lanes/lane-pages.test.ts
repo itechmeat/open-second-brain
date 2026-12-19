@@ -967,10 +967,9 @@ describe("legacy lane removals take a recovery point", () => {
     expect(() => removeLanePage(vault, page, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
     expect(existsSync(page)).toBe(true);
     rmSync(snapshots, { force: true });
-    const before = readFileSync(page, "utf8");
     expect(removeLanePage(vault, page, SNAPSHOT_GATE)).toBe(true);
     expect(existsSync(page)).toBe(false);
-    expect(before).toContain("kind: brain-dead-end");
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
   });
 
   test("removeLaneTree refuses a frozen vault and an unwritable archive, then removes on a healthy vault", () => {
@@ -987,10 +986,9 @@ describe("legacy lane removals take a recovery point", () => {
     expect(() => removeLaneTree(vault, dir, SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
     expect(existsSync(page)).toBe(true);
     rmSync(snapshots, { force: true });
-    const bytes = readFileSync(page, "utf8");
     removeLaneTree(vault, dir, SNAPSHOT_GATE);
     expect(existsSync(page)).toBe(false);
-    expect(bytes).toContain("Report.");
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
   });
 
   test("moveLanePage refuses a frozen vault and an unwritable archive, then moves the same bytes on a healthy vault", () => {
@@ -1013,6 +1011,7 @@ describe("legacy lane removals take a recovery point", () => {
     moveLanePage(vault, page, dest, SNAPSHOT_GATE);
     expect(existsSync(page)).toBe(false);
     expect(readFileSync(dest, "utf8")).toBe(original);
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
   });
 
   test("a legacy move with a rewrite writes the new page behind the recovery point of the removal", () => {
@@ -1059,6 +1058,24 @@ describe("legacy lane removals take a recovery point", () => {
     moveLaneTree(vault, from, to, SNAPSHOT_GATE);
     expect(existsSync(page)).toBe(false);
     expect(readFileSync(join(to, "REPORT.md"), "utf8")).toBe(original);
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
+
+  test("a copy written ahead of a removal runs on a switched machine too", () => {
+    // The store branch takes no archive, but a caller that writes its copy
+    // through the removal must not lose that copy once switched.
+    lane = makeLaneEnv("store");
+    const { vault } = lane;
+    const page = join(vault, "Brain", "obligations", "obl-copied.md");
+    const copy = join(vault, "Brain", "obligations", "archive", "obl-copied.md");
+    writeLanePage(vault, page, { kind: "brain-obligation" }, "Copied.\n");
+    const text = readLaneText(vault, page);
+    expect(text).not.toBeNull();
+    expect(
+      removeLanePage(vault, page, SNAPSHOT_GATE, () => writeLaneText(vault, copy, text!)),
+    ).toBe(true);
+    expect(lanePageExists(vault, page)).toBe(false);
+    expect(readLaneText(vault, copy)).toBe(text);
   });
 
   test("a standing-rules clear and a persona removal each take a snapshot on an unswitched machine", () => {

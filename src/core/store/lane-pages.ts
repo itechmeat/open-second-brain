@@ -561,10 +561,12 @@ function withCreateLock(
  * whether this call removed it (`false` when it was already gone, a lost
  * race with another remover included).
  *
- * On an unswitched machine `beforeRemoval`, when given, runs inside the
- * same recovery point, ahead of the removal: a legacy move with a rewrite
- * writes the new page there, so a point that cannot be written refuses
- * the whole move before the new page exists.
+ * `beforeRemoval`, when given, runs ahead of the removal on both
+ * machines, after the refusals that stand before any write; on an
+ * unswitched machine it runs inside the removal's recovery point. A copy
+ * written there (a legacy move with a rewrite, a publish, an archive
+ * copy) is refused with the removal when the point cannot be written, so
+ * the page never ends up in both places.
  */
 export function removeLanePage(
   vault: string,
@@ -574,6 +576,7 @@ export function removeLanePage(
 ): boolean {
   if (heldInStore(vault, path)) {
     reach.assertLaneRemovalAtReach(vault);
+    beforeRemoval?.();
     if (reach.withheldPrivateKey(vault, path) || storeEntry(vault, path) === null) return false;
     // In the partition the entry lives in, never re-judged from its
     // content now; the reach check, the winner and that partition come

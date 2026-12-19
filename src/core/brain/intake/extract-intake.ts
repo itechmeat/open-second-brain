@@ -652,13 +652,21 @@ export function intakeExtraction(
             return { entityId: page.id, pendingId: existingId, publishTarget };
           }
           const bytes = readLaneFile(vault, entityPath(vault, page.category, page.id));
-          const { pendingId } = stageForReview(
-            vault,
-            REVIEW_LANE.notes,
-            publishTarget,
-            () => bytes,
-          );
-          removeLanePage(vault, entityPath(vault, page.category, page.id), snapshotGate);
+          // The staged copy is written ahead of the removal and behind its
+          // recovery point, so a point that cannot be written leaves the
+          // page published and nothing staged for it.
+          let pendingId: string | undefined;
+          removeLanePage(vault, entityPath(vault, page.category, page.id), snapshotGate, () => {
+            pendingId = stageForReview(
+              vault,
+              REVIEW_LANE.notes,
+              publishTarget,
+              () => bytes,
+            ).pendingId;
+          });
+          if (pendingId === undefined) {
+            throw new Error(`staging ${publishTarget} recorded no pending id`);
+          }
           return { entityId: page.id, pendingId, publishTarget };
         })
       : undefined;

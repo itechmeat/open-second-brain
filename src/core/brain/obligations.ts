@@ -784,8 +784,13 @@ export function removeObligation(
       // active and archived. Only a legacy rename falls back to copy and
       // remove, and a page gone since the check still throws.
       if (lanePagesInStore(vault)) throw err;
-      writeLaneText(vault, archivePath, readLaneFile(vault, activePath));
-      removeLanePage(vault, activePath, snapshotGate);
+      // The copy and the removal share one recovery point: a point that
+      // cannot be written refuses both, so the obligation is never left
+      // both active and archived.
+      const text = readLaneFile(vault, activePath);
+      removeLanePage(vault, activePath, snapshotGate, () =>
+        writeLaneText(vault, archivePath, text),
+      );
     }
     return Object.freeze({ slug: normalized, archivePath });
   } finally {

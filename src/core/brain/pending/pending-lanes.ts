@@ -744,8 +744,12 @@ export function applyPendingLane(
   // honest, it does not replace the atomic one. A target under `Brain/`
   // is a lane record once switched; a note in the user's vault is a file,
   // behind the vault adapter's guard.
-  writeLaneText(vault, dest, contents, { exclusive: true });
-  removeLanePage(vault, src, snapshotGate);
+  // The publish runs ahead of the staged copy's removal and behind its
+  // recovery point, so a point that cannot be written refuses the apply
+  // before `dest` exists.
+  removeLanePage(vault, src, snapshotGate, () =>
+    writeLaneText(vault, dest, contents, { exclusive: true }),
+  );
   // The door's audit trail: one resolution row per real apply, naming
   // the decoded publish path it published into.
   recordResolutionRow(vault, id, target, "resolved", opts, `pending ${JSON.stringify(id)} applied`);

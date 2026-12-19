@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
 import { atomicWriteFileSync, FileAlreadyExistsError } from "../../../src/core/fs-atomic.ts";
@@ -352,6 +353,25 @@ describe("applyPendingLane", () => {
     const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     expect(applied.path).toBe(join(vault, "Brain/sources/src-x-abcdef123456.md"));
     expect(readFileSync(applied.path, "utf8")).toBe("page bytes");
+  });
+
+  test("a recovery point that cannot be written refuses the apply before the target exists", () => {
+    enableNotes();
+    const staged = stageForReview(vault, "notes", "Notes/Unprotected.md", () => "staged");
+    const snapshots = join(vault, "Brain", ".snapshots");
+    rmSync(snapshots, { recursive: true, force: true });
+    writeFileSync(snapshots, "not a directory\n");
+    expect(() => applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE)).toThrow(
+      BrainSnapshotError,
+    );
+    // Neither published nor lost: a retry after the archive is writable
+    // again applies, where a published copy would refuse it as occupied.
+    expect(existsSync(join(vault, "Notes/Unprotected.md"))).toBe(false);
+    expect(existsSync(staged.path)).toBe(true);
+    rmSync(snapshots, { force: true });
+    const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
+    expect(readFileSync(applied.path, "utf8")).toBe("staged");
+    expect(existsSync(staged.path)).toBe(false);
   });
 
   test("an occupied target refuses with PendingApplyConflictError and keeps the staged copy", () => {

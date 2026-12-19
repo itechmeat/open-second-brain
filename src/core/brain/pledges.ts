@@ -1051,8 +1051,12 @@ export function removePledge(
       if (lanePagesInStore(vault)) throw err;
       const text = readLaneText(vault, activePath);
       if (text === null) throw noPledgeError(normalized);
-      writeLaneText(vault, archivePath, text);
-      removeLanePage(vault, activePath, snapshotGate);
+      // The copy and the removal share one recovery point: a point that
+      // cannot be written refuses both, so the pledge is never left both
+      // active and archived.
+      removeLanePage(vault, activePath, snapshotGate, () =>
+        writeLaneText(vault, archivePath, text),
+      );
     }
     return Object.freeze({ slug: normalized, archivePath });
   } finally {
