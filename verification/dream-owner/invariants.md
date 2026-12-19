@@ -1,7 +1,7 @@
 # Invariants of the dream owner
 
-The four accepted invariants and the one deferred property of the dream owner
-model of Open Second Brain. Each accepted row has one sentence, its sources in
+The three accepted invariants, the candidate `convergence` and the one deferred
+property of the dream owner model of Open Second Brain. Each row has one sentence, its sources in
 `source-packet.md`, a pair of hand-worked inputs that differ in one fact with
 both expected results, its status under rule 11 of
 [the verification rules](../../docs/verification.md) and its evidence keys:
@@ -9,7 +9,8 @@ the invariant check, its control and its witness in `checks.json`.
 
 ## Statuses
 
-The four rows are **accepted**: each has a source, a pair, a negative control
+Three rows are **accepted** and `convergence` is a **candidate** (below): each
+has a source, a pair, a negative control
 that reports `FAIL` at the same bound and a reachable witness that reports
 `FAIL` at the same bound. Its traces are derived from the row machine and kept
 under `traces/`. The hand-over row has a second witness, `crashUnreached` in
@@ -43,7 +44,7 @@ and `traces/gate-exclusive-request-race.json`. The follow-up change
 device in one fixed order, so the order in which records arrived never enters
 the fold and the property holds by construction; `DEVICE_ORDER` replaces the
 fold function of two devices instead of weakening the store's ordering rule,
-and the witness holds at `init`. Rule 4 needs a row that keeps each device's
+and its witness is already reached at `init`. Rule 4 needs a row that keeps each device's
 arrival order and sorts it by the store's rule, which the declaring change
 `dream-door` brings. In the accepted rows, the forced half of
 `handoverContinuity` and the agreement half of `quiescentAgreement` hold by

@@ -161,7 +161,7 @@ module strikeGateRow {
         if (ownerHolds) "owner-holds"
         else if (equalClass) "unchanged"
         else if (ownerWrite) "accepted"
-        else if (ownerClass) "owner-holds"
+        else if (ownerClass) "accepted"
         else if (shouldRefuse) "refused" else "accepted"
       val reason = if (shouldRefuse) "person_rule_gated" else "-"
       val rawGiven = isFeedback
@@ -238,7 +238,7 @@ module strikeGateRow {
       if (ownerHolds) "owner-holds"
       else if (equalClass) "unchanged"
       else if (ownerWrite) "accepted"
-      else if (ownerClass) "owner-holds"
+      else if (ownerClass) "accepted"
       else if (shouldRefuse) "refused" else "accepted"
     val expectedReason = if (shouldRefuse) "person_rule_gated" else "-"
     val rawGiven = isFeedback

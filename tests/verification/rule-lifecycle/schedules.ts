@@ -93,6 +93,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("retiredStays", "witness", ["merge-local"], "retired"),
   schedule("retiredStays", "limitC", ["retire-agent", "merge-stale"]),
   schedule("retiredStays", "merge-owner", ["owner-reject", "merge-stale"]),
+  schedule("retiredStays", "merge-owner-before", ["merge-stale", "owner-reject"]),
   schedule("ownerWins", "status-left", ["owner-status", "pass-retire-agent"]),
   schedule("ownerWins", "status-right", ["pass-retire-agent", "owner-status"]),
   schedule("ownerWins", "words-left", ["owner-words", "agent-words"]),

@@ -188,7 +188,7 @@
                   "foldedAuth": "agent",
                   "foldedClass": "person:tone",
                   "kind": "owner-class",
-                  "outcome": "owner-holds",
+                  "outcome": "accepted",
                   "reason": "-",
                   "remedy": "-",
                   "requestedClass": "-",

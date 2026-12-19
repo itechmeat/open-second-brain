@@ -172,7 +172,7 @@ write instant.
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts`
 pins. The twenty-six checks of `checks.json` ran serially in 307 seconds on
 a development machine with a warm Apalache; the longest, the invariant
-`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the fifty-nine
+`mergeOnce` at 4 steps, took 86 seconds. The rederivation of the sixty
 kept traces took 22 seconds on the TypeScript simulator. The sum of the
 protocol is 329 seconds, within the 900 seconds rule 13 allows a leg of 30
 minutes.
