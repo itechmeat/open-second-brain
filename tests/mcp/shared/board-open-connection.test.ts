@@ -19,10 +19,6 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { card } from "../../core/board/fixtures/projection.ts";
 
-/** The process environment before the connection-scoped view is installed. */
-const PROCESS_ENV_BEFORE_INSTALL: Readonly<Record<string, string | undefined>> = {
-  ...process.env,
-};
 installConnectionScopedProcess();
 
 const mkTemp = tempDirs();
@@ -83,6 +79,18 @@ function connectionWith(extra: Record<string, string>, cwd: string) {
   return connectionFrom("board-open-case", { ...base, ...extra }, cwd);
 }
 
+/**
+ * Right after a connection ends, the process environment still has neither a
+ * display nor a remote shell, and its search path is the one it had before.
+ */
+function expectProcessEnvUnchanged(processPath: string | undefined): void {
+  expect({
+    DISPLAY: process.env["DISPLAY"],
+    SSH_CONNECTION: process.env["SSH_CONNECTION"],
+    PATH: process.env["PATH"],
+  }).toEqual({ DISPLAY: undefined, SSH_CONNECTION: undefined, PATH: processPath });
+}
+
 describe.skipIf(process.platform === "darwin" || process.platform === "win32")(
   "brain_board open at local reach inside a connection",
   () => {
@@ -92,9 +100,11 @@ describe.skipIf(process.platform === "darwin" || process.platform === "win32")(
         { DISPLAY: ":0", PATH: `${binDir!}${delimiter}${process.env["PATH"] ?? ""}` },
         process.cwd(),
       );
+      const processPath = process.env["PATH"];
       const outcome = await runInConnection(env, () =>
         harness.call("brain_board", { action: "open", board: "common" }),
       );
+      expectProcessEnvUnchanged(processPath);
       expect(outcome.isError).toBe(false);
       expect(JSON.stringify(outcome.structured)).toContain("opened-html");
       expect(existsSync(logPath!)).toBe(true);
@@ -111,20 +121,15 @@ describe.skipIf(process.platform === "darwin" || process.platform === "win32")(
         },
         process.cwd(),
       );
+      const processPath = process.env["PATH"];
       const outcome = await runInConnection(remote, () =>
         harness.call("brain_board", { action: "open", board: "common" }),
       );
+      expectProcessEnvUnchanged(processPath);
       expect(outcome.isError).toBe(false);
       expect(JSON.stringify(outcome.structured)).toContain("no-desktop");
       expect(JSON.stringify(outcome.structured)).toContain("remote-shell");
       expect(existsSync(logPath!)).toBe(false);
-    });
-
-    test("the process environment was not changed by the connection", () => {
-      harnessAndOpener();
-      expect(process.env["DISPLAY"]).toBeUndefined();
-      expect(process.env["SSH_CONNECTION"]).toBeUndefined();
-      expect(PROCESS_ENV_BEFORE_INSTALL["PATH"]).toBe(process.env["PATH"]);
     });
   },
 );
