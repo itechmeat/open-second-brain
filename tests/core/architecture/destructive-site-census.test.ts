@@ -748,12 +748,13 @@ describe("the census can fail", () => {
   test("the overwrite class is large, which is why the rule stops at removals", () => {
     // The measurement behind the narrowing in this file's header. These
     // modules replace bytes they themselves authored; over src/core they
-    // number about as many as the removal rows (95 against 106 when the
-    // walk was widened), so adding them would roughly double the registry
-    // and force a reason per entry that no one could write honestly.
+    // number at least four fifths of the removal rows, so adding them would
+    // nearly double the registry and force a reason per entry that no one
+    // could write honestly. The relation fails when the registry outgrows
+    // the class, which is when this narrowing needs a new argument.
     const overwriteOnly = CORE_TREE.filter(overwritesThroughASharedWriter);
     expect(overwriteOnly.length).toBeGreaterThan(90);
-    expect(overwriteOnly.length * 2).toBeGreaterThan(ROWS.length);
+    expect(overwriteOnly.length * 5).toBeGreaterThan(ROWS.length * 4);
   });
 
   test("the overwrite class is unheld by either census", () => {
