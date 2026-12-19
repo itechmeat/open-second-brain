@@ -6,15 +6,13 @@
  * of a JSON reference.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 
 import { relocate } from "../../scripts/relocate.ts";
 import { lineDiff } from "../../scripts/relocation/verify-tokens.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
-import { relocationFixtures } from "../helpers/relocation-tree.ts";
+import { relocationFixtures, writeTreeFile } from "../helpers/relocation-tree.ts";
 
-const { tree, planFile } = relocationFixtures();
+const { tree, repo, planFile } = relocationFixtures();
 
 const BODY = "export const x = 1;\n";
 const A = "src/core/old/a.ts";
@@ -26,34 +24,6 @@ const MOVES: DirectPlan = {
   manual: [],
 };
 
-function git(root: string, args: ReadonlyArray<string>): void {
-  const proc = Bun.spawnSync(["git", ...args], {
-    cwd: root,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      ...process.env,
-      HOME: root,
-      GIT_AUTHOR_NAME: "Fixture",
-      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-      GIT_COMMITTER_NAME: "Fixture",
-      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-    },
-  });
-  if (proc.exitCode !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(proc.stderr)}`);
-  }
-}
-
-function repo(files: Record<string, string>): string {
-  const root = tree({ ...files, "package.json": "{}\n" });
-  git(root, ["init", "-q"]);
-  git(root, ["config", "core.autocrlf", "false"]);
-  git(root, ["add", "-A"]);
-  git(root, ["commit", "-qm", "base"]);
-  return root;
-}
-
 function direct(root: string, plan: DirectPlan = MOVES): void {
   const result = relocate(["direct", "--plan", planFile(plan), "--root", root], root);
   expect(result.exitCode).toBe(0);
@@ -61,12 +31,6 @@ function direct(root: string, plan: DirectPlan = MOVES): void {
 
 function verify(root: string, plan: DirectPlan = MOVES): ReturnType<typeof relocate> {
   return relocate(["verify", "--plan", planFile(plan), "--base", "HEAD", "--root", root], root);
-}
-
-function write(root: string, path: string, text: string): void {
-  const target = join(root, ...path.split("/"));
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, text, "utf8");
 }
 
 function baseTree(): Record<string, string> {
@@ -120,7 +84,7 @@ describe("catalogue equivalence", () => {
     ]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root);
-    write(root, "docs/module-catalogue.json", head);
+    writeTreeFile(root, "docs/module-catalogue.json", head);
     const result = verify(root);
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
@@ -132,11 +96,19 @@ describe("catalogue equivalence", () => {
     const base = catalogue([row("core/audit")]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root);
-    write(root, "docs/module-catalogue.json", catalogue([row("core/audit", { layer: "host" })]));
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/audit", { layer: "host" })]),
+    );
     const changedLayer = verify(root);
     expect(changedLayer.exitCode).toBe(1);
     expect(codes(changedLayer)).toContain("catalogue");
-    write(root, "docs/module-catalogue.json", catalogue([row("core/audit", { hypothesis: true })]));
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/audit", { hypothesis: true })]),
+    );
     const changedHypothesis = verify(root);
     expect(changedHypothesis.exitCode).toBe(1);
     expect(codes(changedHypothesis)).toContain("catalogue");
@@ -151,7 +123,7 @@ describe("catalogue equivalence", () => {
     const base = catalogue([row("core/machine", machine), row("core/aa")]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       catalogue([row("core/platform", machine), row("core/aa")]),
@@ -165,7 +137,7 @@ describe("catalogue equivalence", () => {
     const base = catalogue([row("core/aa", { groups: ["core/brief.ts"] })]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       catalogue([row("core/aa"), row("core/briefs", { units: ["core/briefs"] })]),
@@ -173,7 +145,7 @@ describe("catalogue equivalence", () => {
     const newUnit = verify(root);
     expect(newUnit.exitCode).toBe(1);
     expect(codes(newUnit)).toContain("catalogue");
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       catalogue([row("core/aa"), row("core/briefs", { groups: ["core/other.ts"] })]),
@@ -187,7 +159,7 @@ describe("catalogue equivalence", () => {
     const base = catalogue([row("core/aa", { units: ["core/aa", "core/brief"] })]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       catalogue([
@@ -198,7 +170,7 @@ describe("catalogue equivalence", () => {
     const shared = verify(root);
     expect(shared.exitCode).toBe(1);
     expect(codes(shared)).toContain("catalogue");
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       catalogue([row("core/aa"), row("core/briefs", { units: ["core/brief"] })]),
@@ -221,11 +193,11 @@ describe("catalogue equivalence", () => {
       row("core/brain/temporal"),
       row("core/delivery", { units: ["core/delivery"] }),
     ]);
-    write(root, "docs/module-catalogue.json", catalogue([row("core/aa"), delivery]));
+    writeTreeFile(root, "docs/module-catalogue.json", catalogue([row("core/aa"), delivery]));
     const elsewhere = verify(root);
     expect(elsewhere.exitCode).toBe(1);
     expect(codes(elsewhere)).toContain("catalogue");
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       split.replace('"hypothesis":true', '"hypothesis":false'),
@@ -233,7 +205,7 @@ describe("catalogue equivalence", () => {
     const both = verify(root);
     expect(both.exitCode).toBe(1);
     expect(codes(both)).toContain("catalogue");
-    write(root, "docs/module-catalogue.json", split);
+    writeTreeFile(root, "docs/module-catalogue.json", split);
     const settled = verify(root);
     expect(settled.report.refusals).toEqual([]);
     expect(settled.exitCode).toBe(0);
@@ -245,15 +217,15 @@ describe("catalogue equivalence", () => {
     direct(root);
     const split = (more: Record<string, unknown>): string =>
       catalogue([row("core/aa"), row("core/brief", more)]);
-    write(root, "docs/module-catalogue.json", split({ layer: "host" }));
+    writeTreeFile(root, "docs/module-catalogue.json", split({ layer: "host" }));
     const layer = verify(root);
     expect(layer.exitCode).toBe(1);
     expect(codes(layer)).toContain("catalogue");
-    write(root, "docs/module-catalogue.json", split({ tier: 2 }));
+    writeTreeFile(root, "docs/module-catalogue.json", split({ tier: 2 }));
     const tier = verify(root);
     expect(tier.exitCode).toBe(1);
     expect(codes(tier)).toContain("catalogue");
-    write(root, "docs/module-catalogue.json", split({}));
+    writeTreeFile(root, "docs/module-catalogue.json", split({}));
     const kept = verify(root);
     expect(kept.report.refusals).toEqual([]);
     expect(kept.exitCode).toBe(0);
@@ -270,7 +242,7 @@ describe("catalogue equivalence", () => {
       [runtime, processRow],
       [processRow, runtime],
     ]) {
-      write(root, "docs/module-catalogue.json", catalogue([...rows, row("core/aa")]));
+      writeTreeFile(root, "docs/module-catalogue.json", catalogue([...rows, row("core/aa")]));
       const result = verify(root);
       expect(result.exitCode).toBe(1);
       expect(codes(result)).toContain("catalogue");
@@ -281,7 +253,7 @@ describe("catalogue equivalence", () => {
     const base = catalogue([row("core/aa")]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       catalogue([row("core/aa"), row("core/zzz", { units: [], groups: [] })]),
@@ -304,7 +276,7 @@ describe("catalogue equivalence", () => {
     };
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
     direct(root, plan);
-    write(root, "docs/module-catalogue.json", head);
+    writeTreeFile(root, "docs/module-catalogue.json", head);
     const result = verify(root, plan);
     expect(result.report.refusals).toEqual([]);
     expect(classCount(result, "catalogue")).toBe(1);
@@ -355,7 +327,7 @@ describe("directions row mapping", () => {
       "src/core/cc/c.ts": `import { r } from "../runtime/r.ts";\nexport const c = (): number => r();\n`,
     });
     direct(root, plan);
-    write(root, "docs/module-catalogue.json", head);
+    writeTreeFile(root, "docs/module-catalogue.json", head);
     const result = verify(root, plan);
     const directions = result.report.refusals.filter((refusal) => refusal.code === "direction");
     expect(directions).toEqual([]);
@@ -378,8 +350,8 @@ describe("directions row mapping", () => {
       "src/core/cc/c.ts": `export const c = (): number => 1;\n`,
     });
     direct(root, plan);
-    write(root, "docs/module-catalogue.json", head);
-    write(
+    writeTreeFile(root, "docs/module-catalogue.json", head);
+    writeTreeFile(
       root,
       "src/core/cc/c.ts",
       `import { a } from "../aa/a.ts";\nexport const c = (): number => a();\n`,
@@ -416,7 +388,7 @@ describe("stale scan string literals", () => {
     const result = verify(root, moves);
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
-    write(
+    writeTreeFile(
       root,
       "src/core/old/sub/leaf.ts",
       `export const dot = ".";\nexport const up = "..";\nexport const p = "../sub.ts";\n`,
@@ -445,7 +417,11 @@ describe("stale scan string literals", () => {
     });
     direct(root, moves);
     // A specifier is held to what it loads, a directory index included.
-    write(root, "src/core/old/sub/leaf.ts", `import { x } from ".";\nexport const leaf = x;\n`);
+    writeTreeFile(
+      root,
+      "src/core/old/sub/leaf.ts",
+      `import { x } from ".";\nexport const leaf = x;\n`,
+    );
     const control = verify(root, moves);
     expect(control.exitCode).toBe(1);
     expect(control.report.refusals).toContainEqual({
@@ -467,7 +443,7 @@ describe("declarations", () => {
     const result = verify(root);
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
-    write(
+    writeTreeFile(
       root,
       "src/core/alpha/module.json",
       `${JSON.stringify({ layer: "host", tier: 1, allow: [] }, null, 2)}\n`,
@@ -481,7 +457,7 @@ describe("declarations", () => {
     const declaration = `${JSON.stringify({ layer: "domain", tier: 1, allow: [] }, null, 2)}\n`;
     const root = repo({ ...baseTree(), "src/core/alpha/module.json": declaration });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "src/core/alpha/module.json",
       `${JSON.stringify({ layer: "domain", tier: 1, allow: [], exceptions: [] }, null, 2)}\n`,
@@ -535,8 +511,8 @@ describe("declarations", () => {
       "src/core/brain/sessions/module.json": declaration,
     });
     direct(root);
-    write(root, "docs/module-catalogue.json", head);
-    write(
+    writeTreeFile(root, "docs/module-catalogue.json", head);
+    writeTreeFile(
       root,
       "src/core/brain/sessions/module.json",
       declaration.replace("core/machine claims", "core/runtime claims"),
@@ -545,7 +521,7 @@ describe("declarations", () => {
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
     expect(classCount(result, "declared")).toBe(1);
-    write(
+    writeTreeFile(
       root,
       "src/core/brain/sessions/module.json",
       declaration.replace("core/machine claims", "another condition"),
@@ -590,20 +566,20 @@ describe("declarations", () => {
     });
     direct(root);
     // The catalogue is the same: an until brought to its form is a hand edit.
-    write(root, "src/core/aa/module.json", declaration(form));
+    writeTreeFile(root, "src/core/aa/module.json", declaration(form));
     const broughtToForm = verify(root);
     expect(broughtToForm.exitCode).toBe(1);
     expect(codes(broughtToForm)).toContain("declared");
     // The row renames, but the base until was not the form under the base
     // catalogue, so the rename is not what changed it.
-    write(
+    writeTreeFile(
       root,
       "docs/module-catalogue.json",
       `${JSON.stringify({
         modules: [hostRow("core/runtime", ["core/runtime"]), hostRow("core/aa", ["core/aa"])],
       })}\n`,
     );
-    write(
+    writeTreeFile(
       root,
       "src/core/aa/module.json",
       declaration("core/runtime claims this file and the import uses its door"),
@@ -635,12 +611,12 @@ describe("JSON reference re-wrap", () => {
       null,
       2,
     )}\n`;
-    write(root, "docs/catalog/demo.json", rewrapped);
+    writeTreeFile(root, "docs/catalog/demo.json", rewrapped);
     const result = verify(root);
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
     expect(classCount(result, "reference")).toBe(1);
-    write(
+    writeTreeFile(
       root,
       "docs/catalog/demo.json",
       `${JSON.stringify(
@@ -660,7 +636,7 @@ describe("JSON reference re-wrap", () => {
     const base = `${JSON.stringify({ area: "demo", code: [A], name: "Demo" })}\n`;
     const root = repo({ ...baseTree(), "docs/catalog/demo.json": base });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "docs/catalog/demo.json",
       `${JSON.stringify({ name: "Demo", area: "demo", code: [A_NEW] }, null, 2)}\n`,
@@ -680,7 +656,7 @@ describe("JSON reference re-wrap", () => {
       "docs/catalog/demo.json": `{"code": ["${A}"], "2": "b", "1": "a", "size": 9007199254740992}\n`,
     });
     direct(root);
-    write(
+    writeTreeFile(
       root,
       "docs/catalog/demo.json",
       `{\n  "code": ["${A_NEW}"],\n  "2": "b",\n  "1": "a",\n  "size": 9007199254740992\n}\n`,
@@ -692,7 +668,7 @@ describe("JSON reference re-wrap", () => {
       head(`"1": "a", "2": "b"`, "9007199254740992"),
       head(`"2": "b", "1": "a"`, "9007199254740993"),
     ]) {
-      write(root, "docs/catalog/demo.json", changed);
+      writeTreeFile(root, "docs/catalog/demo.json", changed);
       const control = verify(root);
       expect(control.exitCode).toBe(1);
       expect(control.report.refusals).toContainEqual(
@@ -707,7 +683,7 @@ describe("JSON reference re-wrap", () => {
       "docs/catalog/demo.json": `{"code": ["${A}"], "code": ["${A}"], "name": "Demo"}\n`,
     });
     direct(root);
-    write(root, "docs/catalog/demo.json", `{"code": ["${A_NEW}"], "name": "Demo"}\n`);
+    writeTreeFile(root, "docs/catalog/demo.json", `{"code": ["${A_NEW}"], "name": "Demo"}\n`);
     const control = verify(root);
     expect(control.exitCode).toBe(1);
     expect(control.report.refusals).toContainEqual(

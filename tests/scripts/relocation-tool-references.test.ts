@@ -4,14 +4,17 @@
  * relative literal, and `posix.join` or `join` relative to `src/`.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 
 import { relocate } from "../../scripts/relocate.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
-import { relocationFixtures, readTree, snapshotTree } from "../helpers/relocation-tree.ts";
+import {
+  relocationFixtures,
+  readTree,
+  snapshotTree,
+  writeTreeFile,
+} from "../helpers/relocation-tree.ts";
 
-const { tree, planFile } = relocationFixtures();
+const { tree, repo, planFile } = relocationFixtures();
 
 const BODY = "export const x = 1;\n";
 const A = "src/core/old/a.ts";
@@ -61,40 +64,6 @@ function runDirect(
   extra: ReadonlyArray<string> = [],
 ): ReturnType<typeof relocate> {
   return relocate(["direct", "--plan", planFile(value), "--root", root, ...extra], root);
-}
-
-function git(root: string, args: ReadonlyArray<string>): void {
-  const proc = Bun.spawnSync(["git", ...args], {
-    cwd: root,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      ...process.env,
-      HOME: root,
-      GIT_AUTHOR_NAME: "Fixture",
-      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-      GIT_COMMITTER_NAME: "Fixture",
-      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-    },
-  });
-  if (proc.exitCode !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(proc.stderr)}`);
-  }
-}
-
-function repo(files: Record<string, string>): string {
-  const root = tree({ ...files, "package.json": "{}\n" });
-  git(root, ["init", "-q"]);
-  git(root, ["config", "core.autocrlf", "false"]);
-  git(root, ["add", "-A"]);
-  git(root, ["commit", "-qm", "base"]);
-  return root;
-}
-
-function write(root: string, path: string, text: string): void {
-  const target = join(root, ...path.split("/"));
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, text, "utf8");
 }
 
 describe("direct refuses relative old paths it cannot rewrite", () => {
@@ -230,7 +199,7 @@ describe("verify reports a stale relative form until it is rewritten", () => {
       expect.objectContaining({ from: PROBE, code: "stale" }),
     );
     expect(stale.exitCode).toBe(1);
-    write(root, PROBE, fresh);
+    writeTreeFile(root, PROBE, fresh);
     const clean = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
     expect(clean.report.refusals).toEqual([]);
     expect(clean.exitCode).toBe(0);

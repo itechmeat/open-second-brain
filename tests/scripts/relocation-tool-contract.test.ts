@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 
 import { catalogue } from "../helpers/boundaries-modules-fixture.ts";
 import { gateFixtures, remove, run, write } from "../helpers/boundaries-gate.ts";
+import { fixtureGit } from "../helpers/relocation-tree.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const REPO = resolve(import.meta.dir, "..", "..");
@@ -107,25 +108,6 @@ describe("the exact load comparison with --declared", () => {
   });
 });
 
-function git(root: string, args: ReadonlyArray<string>): void {
-  const proc = Bun.spawnSync(["git", ...args], {
-    cwd: root,
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      ...process.env,
-      HOME: root,
-      GIT_AUTHOR_NAME: "Fixture",
-      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
-      GIT_COMMITTER_NAME: "Fixture",
-      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
-    },
-  });
-  if (proc.exitCode !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(proc.stderr)}`);
-  }
-}
-
 describe("the clean-copy recipe", () => {
   test.skipIf(process.platform === "win32")(
     "skips paths deleted from the working tree without an error",
@@ -140,9 +122,9 @@ describe("the clean-copy recipe", () => {
         "keep.txt": "keep\n",
         "gone.txt": "gone\n",
       });
-      git(root, ["init", "-q"]);
-      git(root, ["add", "-A"]);
-      git(root, ["commit", "-qm", "base"]);
+      fixtureGit(root, ["init", "-q"]);
+      fixtureGit(root, ["add", "-A"]);
+      fixtureGit(root, ["commit", "-qm", "base"]);
       remove(root, "gone.txt");
       const T = mkTemp("o2b-copy-recipe-");
       const result = Bun.spawnSync(["bash", "-euo", "pipefail", "-c", script!], {
