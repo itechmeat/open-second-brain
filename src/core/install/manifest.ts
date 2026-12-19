@@ -87,6 +87,16 @@ export function recordEntry(env: InstallEnv, entry: ManifestEntry): void {
   writeManifest(env.vault, next);
 }
 
+/**
+ * The guard {@link writeManifest} runs, for an adapter to run before its
+ * first write to the host's config: a refused vault (frozen, migrating, a
+ * swapped identity) then leaves the host config as it was, never changed
+ * and unrecorded. A dry run writes nothing and previews.
+ */
+export function assertManifestWritable(vault: string, opts: { readonly dryRun: boolean }): void {
+  if (!opts.dryRun) assertVaultIdentityForWrite(vault);
+}
+
 export function removeEntry(vault: string, target: string): void {
   const current = readManifest(vault);
   if (!(target in current.installs)) return;

@@ -61,7 +61,7 @@ const WRITE_CALL_RE = new RegExp(
  * verbs' (`lifecycle/memory-target.ts`), the same split).
  */
 const GUARD_RE =
-  /assertVaultIdentityForWrite|brainDirsForWrite|assertNoteVaultForWrite|assertLaneWrite|assertLifecycleWrite/;
+  /assertVaultIdentityForWrite|assertManifestWritable|brainDirsForWrite|assertNoteVaultForWrite|assertLaneWrite|assertLifecycleWrite/;
 
 /**
  * Every write-capable module that deliberately carries no guard, with the
@@ -266,20 +266,6 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "never writes. It opens regular files read-only with no-follow and non-block flags to read bounded content.",
   "src/core/fs/repository-root.ts":
     "never writes. It reads a bounded pointer file read-only to find the repository root.",
-  "src/core/install/adapters/codex.ts":
-    "writes the Codex MCP configuration and creates its home folder under the host user directories outside every vault; the install manifest is handled by the manifest module.",
-  "src/core/install/adapters/copilot-cli.ts":
-    "writes the Copilot MCP configuration under the host user directories outside every vault; no vault file is written directly.",
-  "src/core/install/adapters/generic.ts":
-    "writes the generic MCP configuration to the caller-named output file or standard output; it never opens or writes a vault path.",
-  "src/core/install/adapters/grok.ts":
-    "writes the Grok configuration and hooks file in the host user directories outside every vault; the install manifest is handled by the manifest module.",
-  "src/core/install/adapters/_json-mcp.ts":
-    "writes the runtime MCP JSON configuration at the adapter's host config path outside every vault; the install manifest write is in the manifest module.",
-  "src/core/install/adapters/opencode.ts":
-    "writes the OpenCode MCP configuration and plugin file under the host user directories outside every vault; the manifest write is in the manifest module.",
-  "src/core/install/adapters/pi.ts":
-    "creates and removes symlinks under the host skill directory outside every vault; it writes no vault file directly and the manifest write is in the manifest module.",
   "src/core/install/installed-version.ts":
     "never writes. It reads the installed version record read-only with no-follow and non-block flags.",
   "src/core/install/rules-block.ts":
@@ -562,13 +548,6 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/fs-lock.ts": "lock primitive; its callers guard the guarded work",
   "src/core/fs/regular-file.ts": "never writes; its opens are read-only",
   "src/core/fs/repository-root.ts": "never writes; its open is read-only",
-  "src/core/install/adapters/codex.ts": "writes host configuration outside the vault",
-  "src/core/install/adapters/copilot-cli.ts": "writes host configuration outside the vault",
-  "src/core/install/adapters/generic.ts": "writes only the caller-named output outside the vault",
-  "src/core/install/adapters/grok.ts": "writes host configuration outside the vault",
-  "src/core/install/adapters/_json-mcp.ts": "writes host configuration outside the vault",
-  "src/core/install/adapters/opencode.ts": "writes host configuration outside the vault",
-  "src/core/install/adapters/pi.ts": "writes host links outside the vault",
   "src/core/install/installed-version.ts": "never writes; its open is read-only",
   "src/core/install/rules-block.ts":
     "helper writes caller-named rule files; its vault callers assert vault identity, which asks the gate",

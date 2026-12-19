@@ -67,7 +67,7 @@ import {
 } from "../host-probe.ts";
 import { payloadWithRuntimeIdentity } from "../identity.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { readManifest, recordEntry, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
 import { expectedPayloadFromEnv } from "../payload-equals.ts";
 import { payloadForHost } from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
@@ -406,6 +406,7 @@ export const codexAdapter: InstallAdapter = {
   },
 
   apply(_plan: InstallPlan, rawPayload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     const payload = codexPayload(rawPayload, env);
     let viaCli: boolean;
     if (activeRunner.available()) {
@@ -429,6 +430,7 @@ export const codexAdapter: InstallAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const stored = readManifest(env.vault).installs[TARGET];
     if (!stored && !opts.fromSnippet) {
       throw new InstallError(

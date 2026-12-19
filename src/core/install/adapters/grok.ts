@@ -27,7 +27,7 @@ import type { InstallTargetId } from "../../runtime/host-facts.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
 import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { readManifest, recordEntry, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
 import { payloadForHost } from "../payload-host.ts";
 import { expectedPayloadFromEnv } from "../payload-equals.ts";
 import { defaultRegistry } from "../registry.ts";
@@ -177,6 +177,7 @@ export const grokAdapter = {
   },
 
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     const state = desired(payload, env);
     const entry: ManifestEntry = {
       target: TARGET,
@@ -223,6 +224,7 @@ export const grokAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const removedKeys: string[] = [];
     const removedPaths: string[] = [];
     const skipped: Array<readonly [string, string]> = [];

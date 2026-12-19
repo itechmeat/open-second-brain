@@ -192,7 +192,7 @@ describe("aider adapter", () => {
     } catch {}
   });
 
-  test("apply refuses a frozen vault before writing the sidecar, then writes the same bytes when healthy", () => {
+  test("apply refuses a frozen vault before writing the sidecar, then writes it when healthy", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     const sidecarPath = join(vault, ".open-second-brain", "aider-context.md");
     freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
@@ -201,7 +201,7 @@ describe("aider adapter", () => {
     ).toThrow(VaultFrozenError);
     expect(existsSync(sidecarPath)).toBe(false);
     expect(existsSync(aiderConfPath())).toBe(false);
-    expect(existsSync(join(vault, ".open-second-brain", "install.lock.json"))).toBe(false);
+    expect(existsSync(manifestPath(vault))).toBe(false);
     unfreezeVault(vault, { agent: "@test" });
     aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts());
     expect(existsSync(sidecarPath)).toBe(true);

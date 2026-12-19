@@ -33,7 +33,7 @@ import {
   O2B_KEY_WRITER,
 } from "../json-merge.ts";
 import { payloadForHost } from "../payload-host.ts";
-import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { deepJsonEquals, expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
 import {
   InstallError,
@@ -373,6 +373,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       env: InstallEnv,
       opts: ApplyOpts,
     ): ApplyResult {
+      assertManifestWritable(env.vault, opts);
       const path = spec.resolveConfigPath(env);
       const payload = payloadForSpec(spec, rawPayload, env);
       const onDisk = readOnDisk(spec, env, payload);
@@ -444,6 +445,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
     },
 
     uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+      assertManifestWritable(env.vault, opts);
       const path = spec.resolveConfigPath(env);
       const stored = readManifest(env.vault).installs[spec.target];
       const skipped: Array<readonly [string, string]> = [];

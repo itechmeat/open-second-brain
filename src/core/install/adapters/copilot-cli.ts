@@ -42,7 +42,7 @@ import {
 import { mergeMcpServers, removeMcpServers, O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { payloadForHost } from "../payload-host.ts";
 import { expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
-import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
+import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
@@ -371,6 +371,7 @@ export const copilotCliAdapter: InstallAdapter = {
   },
 
   apply(_plan: InstallPlan, rawPayload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    assertManifestWritable(env.vault, opts);
     // Same transform `verify` re-computes below, so a fresh install
     // compares against the bytes it just registered.
     const payload = payloadForHost(TARGET, rawPayload, env);
@@ -405,6 +406,7 @@ export const copilotCliAdapter: InstallAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    assertManifestWritable(env.vault, opts);
     const stored = readManifest(env.vault).installs[TARGET];
     const removed_keys: string[] = [];
     const removed_paths: string[] = [];

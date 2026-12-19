@@ -14,7 +14,9 @@ import { Writable } from "node:stream";
 
 import { cursorAdapter } from "../../../../src/core/install/adapters/cursor.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
-import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { manifestPath, readManifest } from "../../../../src/core/install/manifest.ts";
+import { freezeVault, unfreezeVault } from "../../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
 
 let vault: string;
@@ -215,6 +217,35 @@ describe("cursor adapter", () => {
     expect(parsed.mcpServers["open-second-brain"]).toBeUndefined();
     expect(parsed.mcpServers["open-second-brain-writer"]).toBeUndefined();
     expect(parsed.mcpServers.other).toEqual({ command: "x", args: [] });
+    expect(readManifest(vault).installs.cursor).toBeUndefined();
+  });
+
+  test("apply refuses a frozen vault before writing the host config, then installs when healthy", () => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const p = payload();
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() =>
+      cursorAdapter.apply(cursorAdapter.plan(p, makeEnv()), p, makeEnv(), applyOpts()),
+    ).toThrow(VaultFrozenError);
+    expect(existsSync(cursorConfigPath())).toBe(false);
+    expect(existsSync(manifestPath(vault))).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    cursorAdapter.apply(cursorAdapter.plan(p, makeEnv()), p, makeEnv(), applyOpts());
+    expect(existsSync(cursorConfigPath())).toBe(true);
+    expect(readManifest(vault).installs.cursor).toBeDefined();
+  });
+
+  test("uninstall refuses a frozen vault before touching the host config, then uninstalls when healthy", () => {
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const p = payload();
+    cursorAdapter.apply(cursorAdapter.plan(p, makeEnv()), p, makeEnv(), applyOpts());
+    const configBytes = readFileSync(cursorConfigPath(), "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => cursorAdapter.uninstall(makeEnv(), applyOpts())).toThrow(VaultFrozenError);
+    expect(readFileSync(cursorConfigPath(), "utf8")).toBe(configBytes);
+    expect(readManifest(vault).installs.cursor).toBeDefined();
+    unfreezeVault(vault, { agent: "@test" });
+    cursorAdapter.uninstall(makeEnv(), applyOpts());
     expect(readManifest(vault).installs.cursor).toBeUndefined();
   });
 
