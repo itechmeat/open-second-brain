@@ -88,13 +88,16 @@ afterEach(() => {
   machine?.e.cleanup();
   restoreShowEnv();
   machine = undefined;
-  auto?.cleanup();
-  auto = undefined;
+  // A test remembers a key after the fixture set it, so its saved value is
+  // the fixture's: restore those first and let the fixture's own restore,
+  // which holds the values from before the test, run last.
   for (const [key, value] of saved) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
   saved.clear();
+  auto?.cleanup();
+  auto = undefined;
 });
 
 beforeAll(() => {
