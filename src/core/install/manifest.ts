@@ -25,6 +25,7 @@ import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { installOrigin } from "./origin.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
@@ -95,11 +96,15 @@ const NO_VAULT = "";
  * first write to the host's config: a refused vault (frozen, migrating, a
  * swapped identity) then leaves the host config as it was, never changed
  * and unrecorded. A dry run writes nothing and previews. An install that
- * names no vault has no vault to guard; resolving the empty path would
- * judge whatever directory the command runs in.
+ * names no vault keeps its manifest in the device-local state, so it is
+ * held by the freeze of this machine, read through the no-vault root;
+ * resolving the empty path as a vault would judge whatever directory the
+ * command runs in.
  */
 export function assertManifestWritable(vault: string, opts: { readonly dryRun: boolean }): void {
-  if (!opts.dryRun && vault !== NO_VAULT) assertVaultIdentityForWrite(vault);
+  if (opts.dryRun) return;
+  if (vault === NO_VAULT) assertStoreContentWrite(null);
+  else assertVaultIdentityForWrite(vault);
 }
 
 export function removeEntry(vault: string, target: string): void {

@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import {
@@ -13,6 +13,9 @@ import {
 import type { ManifestEntry } from "../../../src/core/install/types.ts";
 import type { InstallOrigin } from "../../../src/core/install/origin.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { noVaultRoot } from "../../../src/core/platform-dirs.ts";
+import { markerPathIn } from "../../../src/core/store/freeze-gate.ts";
+import { machineStateRoot } from "../../../src/core/state/machine-state.ts";
 
 let vault: string;
 const mkTemp = tempDirs();
@@ -201,8 +204,38 @@ describe("an install that names no vault", () => {
     try {
       expect(() => assertManifestWritable("", { dryRun: false })).not.toThrow();
       expect(() => assertManifestWritable(vault, { dryRun: false })).toThrow(VaultFrozenError);
+      // The manifest write itself, which every adapter reaches after its
+      // host write: refused here, it would leave the host written and
+      // unrecorded.
+      const noVault = { ...installEnv(), vault: "" };
+      expect(() =>
+        recordEntry(noVault, {
+          target: "cursor",
+          applied_at: "2026-05-20T12:00:00.000Z",
+          operation: "json-merge",
+          config_path: join(vault, "mcp.json"),
+          owned_keys: ["mcpServers.open-second-brain"],
+        }),
+      ).not.toThrow();
+      expect(readManifest("").installs.cursor).toBeDefined();
+      removeEntry("", "cursor");
     } finally {
       process.chdir(cwd);
     }
+  });
+
+  test("is held by the freeze of this machine, read through the no-vault root", () => {
+    // The marker a freeze of a switched machine leaves in its device-local
+    // state; an unreadable marker still freezes.
+    const marker = markerPathIn(machineStateRoot(noVaultRoot()));
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(marker, "{}\n");
+    try {
+      expect(() => assertManifestWritable("", { dryRun: false })).toThrow(VaultFrozenError);
+      expect(() => assertManifestWritable("", { dryRun: true })).not.toThrow();
+    } finally {
+      rmSync(marker, { force: true });
+    }
+    expect(() => assertManifestWritable("", { dryRun: false })).not.toThrow();
   });
 });
