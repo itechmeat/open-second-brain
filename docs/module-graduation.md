@@ -128,11 +128,11 @@ Each row of the acceptance table of a part has a command, a success condition an
 
 ```sh
 mkdir "$T/copy"
-git ls-files -co --exclude-standard |
-  while IFS= read -r f; do
-    if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\n' "$f"; fi
+git ls-files -co --exclude-standard -z |
+  while IFS= read -r -d '' f; do
+    if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
   done |
-  tar -cf - -T - | tar -xf - -C "$T/copy"
+  tar --null -cf - -T - | tar -xf - -C "$T/copy"
 ln -s "$PWD/node_modules" "$T/copy/node_modules"
 ```
 

@@ -39,6 +39,9 @@ const FIXTURE_IDENTITY = { name: "Fixture", email: "fixture@example.invalid" } a
 export function fixtureGit(root: string, args: ReadonlyArray<string>): void {
   const inherited: Record<string, string | undefined> = { ...process.env };
   for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete inherited[name];
+  const globalConfig = join(root, ".git", "fixture.gitconfig");
+  mkdirSync(dirname(globalConfig), { recursive: true });
+  writeFileSync(globalConfig, "");
   const proc = Bun.spawnSync(["git", ...args], {
     cwd: root,
     stdout: "pipe",
@@ -46,6 +49,8 @@ export function fixtureGit(root: string, args: ReadonlyArray<string>): void {
     env: {
       ...inherited,
       HOME: root,
+      GIT_CONFIG_GLOBAL: globalConfig,
+      GIT_CONFIG_NOSYSTEM: "1",
       GIT_AUTHOR_NAME: FIXTURE_IDENTITY.name,
       GIT_AUTHOR_EMAIL: FIXTURE_IDENTITY.email,
       GIT_COMMITTER_NAME: FIXTURE_IDENTITY.name,

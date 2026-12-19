@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { REPOSITORY_OVERRIDE_VARIABLES } from "../../scripts/boundaries/revision-tree.ts";
 import { catalogue } from "../helpers/boundaries-modules-fixture.ts";
 import { gateFixtures, remove, run, write } from "../helpers/boundaries-gate.ts";
 import { fixtureGit } from "../helpers/relocation-tree.ts";
@@ -121,21 +122,25 @@ describe("the clean-copy recipe", () => {
       write(root, {
         "keep.txt": "keep\n",
         "gone.txt": "gone\n",
+        "odd\nname.txt": "odd\n",
       });
       fixtureGit(root, ["init", "-q"]);
       fixtureGit(root, ["add", "-A"]);
       fixtureGit(root, ["commit", "-qm", "base"]);
       remove(root, "gone.txt");
       const T = mkTemp("o2b-copy-recipe-");
+      const env: Record<string, string | undefined> = { ...process.env, T, HOME: root };
+      for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete env[name];
       const result = Bun.spawnSync(["bash", "-euo", "pipefail", "-c", script!], {
         cwd: root,
         stdout: "pipe",
         stderr: "pipe",
-        env: { ...process.env, T, HOME: root },
+        env,
       });
       expect(new TextDecoder().decode(result.stderr)).toBe("");
       expect(result.exitCode).toBe(0);
       expect(readFileSync(join(T, "copy", "keep.txt"), "utf8")).toBe("keep\n");
+      expect(readFileSync(join(T, "copy", "odd\nname.txt"), "utf8")).toBe("odd\n");
       expect(() => readFileSync(join(T, "copy", "gone.txt"), "utf8")).toThrow();
     },
   );
