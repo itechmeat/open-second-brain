@@ -57,7 +57,7 @@ function applyOpts(): ApplyOpts {
 describe("every install adapter refuses a frozen vault before its first host write", () => {
   const adapters = registerAllAdapters().list();
 
-  test("the registry lists every adapter module", () => {
+  test("the table is not vacuous: the registry holds the adapters it walks", () => {
     expect(adapters.length).toBeGreaterThan(9);
   });
 
