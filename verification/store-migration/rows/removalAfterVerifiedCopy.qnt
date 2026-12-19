@@ -76,9 +76,10 @@ module removalAfterVerifiedCopyRow {
   pure def removalAfterVerifiedCopyHolds(s: State): bool =
     (s.switched implies not(gapPresent(s))) and (s.removed implies not(gapPresent(s)))
 
-  /** A verification gap left the machine unswitched and refused the removal. */
+  /** A verification gap left the machine unswitched and refused an attempted removal. */
   pure def removalAfterVerifiedCopyReached(s: State): bool =
     gapPresent(s) and s.migrated and s.refused and not(s.switched) and not(s.removed)
+      and s.removeTried
 }
 
 module removalAfterVerifiedCopyMachine {
