@@ -24,7 +24,7 @@ import {
   ObligationError,
   ObligationOccurrenceDone,
 } from "../../../src/core/brain/obligations.ts";
-import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
+import { BrainSnapshotError, listSnapshots } from "../../../src/core/brain/snapshot.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import {
   clearOriginChannel,
@@ -203,6 +203,29 @@ test("removeObligation leaves the page active and writes no archive copy when no
   expect(() => removeObligation(vault, "kept", SNAPSHOT_GATE)).toThrow(BrainSnapshotError);
   expect(existsSync(page.path)).toBe(true);
   expect(existsSync(join(vault, "Brain", "obligations", "archive", "kept.md"))).toBe(false);
+});
+
+test("brain_obligation takes its own recovery point on each call, never the point of an earlier call", async () => {
+  // The tool builds its gate inside the call: a gate kept by the server
+  // would run every later removal behind the first call's archive.
+  addObligation(vault, { title: "First", cadence: "weekly", agent: "a", now: NOW });
+  addObligation(vault, { title: "Second", cadence: "weekly", agent: "a", now: NOW });
+  const ctx: ServerContext = {
+    protectToOwner: restrictToOwner,
+    vault,
+    configPath: null,
+    repoRoot: null,
+    reach: TRANSPORT_REACH.local,
+  };
+  const tool = findTool(buildToolTable("full"), "brain_obligation");
+  setOriginChannel(ORIGIN_CHANNEL.mcpTool);
+  try {
+    await tool.handler(ctx, { operation: "remove", slug: "first" });
+    await tool.handler(ctx, { operation: "remove", slug: "second" });
+  } finally {
+    clearOriginChannel();
+  }
+  expect(listSnapshots(vault).snapshots).toHaveLength(2);
 });
 
 test("rejects an unparseable anchor date", () => {
