@@ -529,7 +529,9 @@ describe("decision-model wire goldens", () => {
   });
 
   test("no golden holds the key, a scheme, the loopback host or the fake's port", () => {
-    const port = new URL(server.url).port;
+    // The port counts only as a whole number: the goldens hold hex digests
+    // whose digit runs may contain any five-digit port as a substring.
+    const port = new RegExp(`(?<![0-9a-fA-F])${new URL(server.url).port}(?![0-9a-fA-F])`, "u");
     const goldens = readdirSync(GOLDEN_DIR)
       .filter((name) => name.endsWith(".json"))
       .toSorted();
@@ -538,7 +540,7 @@ describe("decision-model wire goldens", () => {
       expect(text).not.toContain(FAKE_DECISION_KEY);
       expect(text).not.toContain("://");
       expect(text).not.toContain("127.0.0.1");
-      expect(text).not.toContain(port);
+      expect(text).not.toMatch(port);
     }
   });
 });
