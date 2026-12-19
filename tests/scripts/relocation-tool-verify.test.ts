@@ -1,0 +1,650 @@
+/**
+ * Negative controls and regression cases of the equivalence proof
+ * of the relocation design: catalogue equivalences, row mapping of the
+ * directions comparison, stale-scan literals, declarations without
+ * exceptions and the renamed row in an `until`, and a formatter re-wrap
+ * of a JSON reference.
+ */
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { relocate } from "../../scripts/relocate.ts";
+import { lineDiff } from "../../scripts/relocation/verify-tokens.ts";
+import type { DirectPlan } from "../../scripts/relocation/types.ts";
+import { relocationFixtures } from "../helpers/relocation-tree.ts";
+
+const { tree, planFile } = relocationFixtures();
+
+const BODY = "export const x = 1;\n";
+const A = "src/core/old/a.ts";
+const A_NEW = "src/core/new/a.ts";
+const MOVES: DirectPlan = {
+  moves: [{ from: A, to: A_NEW }],
+  resources: [],
+  located: [],
+  manual: [],
+};
+
+function git(root: string, args: ReadonlyArray<string>): void {
+  const proc = Bun.spawnSync(["git", ...args], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: {
+      ...process.env,
+      HOME: root,
+      GIT_AUTHOR_NAME: "Fixture",
+      GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+      GIT_COMMITTER_NAME: "Fixture",
+      GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+    },
+  });
+  if (proc.exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(proc.stderr)}`);
+  }
+}
+
+function repo(files: Record<string, string>): string {
+  const root = tree({ ...files, "package.json": "{}\n" });
+  git(root, ["init", "-q"]);
+  git(root, ["config", "core.autocrlf", "false"]);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "-qm", "base"]);
+  return root;
+}
+
+function direct(root: string, plan: DirectPlan = MOVES): void {
+  const result = relocate(["direct", "--plan", planFile(plan), "--root", root], root);
+  expect(result.exitCode).toBe(0);
+}
+
+function verify(root: string, plan: DirectPlan = MOVES): ReturnType<typeof relocate> {
+  return relocate(["verify", "--plan", planFile(plan), "--base", "HEAD", "--root", root], root);
+}
+
+function write(root: string, path: string, text: string): void {
+  const target = join(root, ...path.split("/"));
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text, "utf8");
+}
+
+function baseTree(): Record<string, string> {
+  return {
+    [A]: BODY,
+    "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+  };
+}
+
+function codes(result: ReturnType<typeof relocate>): string[] {
+  return result.report.refusals.map((refusal) => refusal.code);
+}
+
+function classCount(result: ReturnType<typeof relocate>, name: string): number {
+  return result.report.classes?.find((entry) => entry.name === name)?.count ?? -1;
+}
+
+describe("catalogue equivalence", () => {
+  const row = (name: string, more: Record<string, unknown> = {}): Record<string, unknown> => ({
+    name,
+    layer: "domain",
+    tier: 1,
+    units: [name],
+    groups: [],
+    hypothesis: false,
+    allow: [],
+    ...more,
+  });
+  const catalogue = (rows: ReadonlyArray<Record<string, unknown>>): string =>
+    `${JSON.stringify({ modules: rows })}\n`;
+
+  test("the Decision 11 row and the settled hypothesis are accepted", () => {
+    const delivery = row("core/delivery", {
+      units: ["core/delivery", "core/brain/temporal"],
+      hypothesis: true,
+    });
+    const machine = row("core/machine", {
+      layer: "host",
+      units: ["core/runtime", "core/process"],
+      groups: ["core/config.ts"],
+    });
+    const base = catalogue([row("core/audit"), machine, delivery]);
+    const head = catalogue([
+      row("core/audit"),
+      row("core/runtime", { layer: "host", units: ["core/runtime"], groups: ["core/config.ts"] }),
+      row("core/brain/temporal"),
+      row("core/delivery", {
+        units: ["core/delivery"],
+        groups: ["core/brain/morning-brief.ts"],
+      }),
+    ]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    write(root, "docs/module-catalogue.json", head);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "catalogue")).toBe(1);
+    expect(result.report.manualDiffs ?? []).toEqual([]);
+  });
+
+  test("a fixed catalogue field still reports a finding", () => {
+    const base = catalogue([row("core/audit")]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    write(root, "docs/module-catalogue.json", catalogue([row("core/audit", { layer: "host" })]));
+    const changedLayer = verify(root);
+    expect(changedLayer.exitCode).toBe(1);
+    expect(codes(changedLayer)).toContain("catalogue");
+    write(root, "docs/module-catalogue.json", catalogue([row("core/audit", { hypothesis: true })]));
+    const changedHypothesis = verify(root);
+    expect(changedHypothesis.exitCode).toBe(1);
+    expect(codes(changedHypothesis)).toContain("catalogue");
+  });
+
+  test("a row renamed to a name that is not one of its units is a finding", () => {
+    const machine = {
+      layer: "host",
+      units: ["core/runtime", "core/process"],
+      groups: ["core/config.ts"],
+    };
+    const base = catalogue([row("core/machine", machine), row("core/aa")]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    write(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/platform", machine), row("core/aa")]),
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("catalogue");
+  });
+
+  test("an added row over a unit or a group no base row held is a finding", () => {
+    const base = catalogue([row("core/aa", { groups: ["core/brief.ts"] })]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    write(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/aa"), row("core/briefs", { units: ["core/briefs"] })]),
+    );
+    const newUnit = verify(root);
+    expect(newUnit.exitCode).toBe(1);
+    expect(codes(newUnit)).toContain("catalogue");
+    write(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/aa"), row("core/briefs", { groups: ["core/other.ts"] })]),
+    );
+    const newGroup = verify(root);
+    expect(newGroup.exitCode).toBe(1);
+    expect(codes(newGroup)).toContain("catalogue");
+  });
+
+  test("an added row that shares a unit with the row that keeps it is a finding", () => {
+    const base = catalogue([row("core/aa", { units: ["core/aa", "core/brief"] })]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    write(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/aa", { units: ["core/aa", "core/brief"] }),
+        row("core/briefs", { units: ["core/brief"] }),
+      ]),
+    );
+    const shared = verify(root);
+    expect(shared.exitCode).toBe(1);
+    expect(codes(shared)).toContain("catalogue");
+    write(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/aa"), row("core/briefs", { units: ["core/brief"] })]),
+    );
+    const taken = verify(root);
+    expect(taken.report.refusals).toEqual([]);
+    expect(taken.exitCode).toBe(0);
+  });
+
+  test("a hypothesis settles only on the row a module was split off", () => {
+    const delivery = row("core/delivery", {
+      units: ["core/delivery", "core/brain/temporal"],
+      hypothesis: true,
+    });
+    const base = catalogue([row("core/aa", { hypothesis: true }), delivery]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    const split = catalogue([
+      row("core/aa", { hypothesis: true }),
+      row("core/brain/temporal"),
+      row("core/delivery", { units: ["core/delivery"] }),
+    ]);
+    write(root, "docs/module-catalogue.json", catalogue([row("core/aa"), delivery]));
+    const elsewhere = verify(root);
+    expect(elsewhere.exitCode).toBe(1);
+    expect(codes(elsewhere)).toContain("catalogue");
+    write(
+      root,
+      "docs/module-catalogue.json",
+      split.replace('"hypothesis":true', '"hypothesis":false'),
+    );
+    const both = verify(root);
+    expect(both.exitCode).toBe(1);
+    expect(codes(both)).toContain("catalogue");
+    write(root, "docs/module-catalogue.json", split);
+    const settled = verify(root);
+    expect(settled.report.refusals).toEqual([]);
+    expect(settled.exitCode).toBe(0);
+  });
+
+  test("an added row with no unit and no group is a finding", () => {
+    const base = catalogue([row("core/aa")]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    write(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([row("core/aa"), row("core/zzz", { units: [], groups: [] })]),
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("catalogue");
+  });
+
+  test("a catalogue listed as manual prints its whole diff beside its class", () => {
+    const delivery = row("core/delivery", {
+      units: ["core/delivery", "core/brain/temporal"],
+      hypothesis: true,
+    });
+    const base = catalogue([delivery]);
+    const head = catalogue([row("core/brain/temporal"), row("core/delivery")]);
+    const plan: DirectPlan = {
+      ...MOVES,
+      manual: [{ file: "docs/module-catalogue.json", reason: "it gains the row of the briefs" }],
+    };
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root, plan);
+    write(root, "docs/module-catalogue.json", head);
+    const result = verify(root, plan);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "catalogue")).toBe(1);
+    expect(classCount(result, "manual")).toBe(0);
+    expect(result.report.manualDiffs).toEqual([lineDiff("docs/module-catalogue.json", base, head)]);
+  });
+});
+
+describe("directions row mapping", () => {
+  const row = (
+    name: string,
+    layer: "domain" | "host",
+    units: ReadonlyArray<string>,
+  ): Record<string, unknown> => ({
+    name,
+    layer,
+    tier: 1,
+    units,
+    groups: [],
+    hypothesis: false,
+    allow: [],
+  });
+  const catalogue = (rows: ReadonlyArray<Record<string, unknown>>): string =>
+    `${JSON.stringify({ modules: rows })}\n`;
+  const plan: DirectPlan = {
+    moves: [{ from: A, to: A_NEW }],
+    resources: [],
+    located: [],
+    manual: [],
+  };
+
+  test("an inserted row and a renamed row keep existing cycle members", () => {
+    const base = catalogue([
+      row("core/aa", "domain", ["core/aa"]),
+      row("core/machine", "host", ["core/runtime"]),
+      row("core/cc", "domain", ["core/cc"]),
+    ]);
+    const head = catalogue([
+      row("core/brain/temporal", "domain", ["core/brain/temporal"]),
+      row("core/aa", "domain", ["core/aa"]),
+      row("core/runtime", "host", ["core/runtime"]),
+      row("core/cc", "domain", ["core/cc"]),
+    ]);
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/runtime/r.ts": `import { c } from "../cc/c.ts";\nexport const r = (): number => c();\n`,
+      "src/core/cc/c.ts": `import { r } from "../runtime/r.ts";\nexport const c = (): number => r();\n`,
+    });
+    direct(root, plan);
+    write(root, "docs/module-catalogue.json", head);
+    const result = verify(root, plan);
+    const directions = result.report.refusals.filter((refusal) => refusal.code === "direction");
+    expect(directions).toEqual([]);
+  });
+
+  test("a new cycle member is still reported", () => {
+    const base = catalogue([
+      row("core/aa", "domain", ["core/aa"]),
+      row("core/cc", "domain", ["core/cc"]),
+    ]);
+    const head = catalogue([
+      row("core/brain/temporal", "domain", ["core/brain/temporal"]),
+      row("core/aa", "domain", ["core/aa"]),
+      row("core/cc", "domain", ["core/cc"]),
+    ]);
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/aa/a.ts": `import { c } from "../cc/c.ts";\nexport const a = (): number => c();\n`,
+      "src/core/cc/c.ts": `export const c = (): number => 1;\n`,
+    });
+    direct(root, plan);
+    write(root, "docs/module-catalogue.json", head);
+    write(
+      root,
+      "src/core/cc/c.ts",
+      `import { a } from "../aa/a.ts";\nexport const c = (): number => a();\n`,
+    );
+    const result = verify(root, plan);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({
+        code: "direction",
+        detail: expect.stringContaining("new cycle member"),
+      }),
+    );
+  });
+});
+
+describe("stale scan string literals", () => {
+  test("dot and dot-dot literals are no old paths", () => {
+    const moves: DirectPlan = {
+      moves: [
+        { from: "src/core/old.ts", to: "src/core/new/old.ts" },
+        { from: A, to: A_NEW },
+        { from: "src/core/old/sub.ts", to: "src/core/new/sub.ts" },
+      ],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      ...baseTree(),
+      "src/core/old.ts": BODY,
+      "src/core/old/sub.ts": BODY,
+      "src/core/old/sub/leaf.ts": `export const dot = ".";\nexport const up = "..";\nexport const x = 1;\n`,
+    });
+    direct(root, moves);
+    const result = verify(root, moves);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    write(
+      root,
+      "src/core/old/sub/leaf.ts",
+      `export const dot = ".";\nexport const up = "..";\nexport const p = "../sub.ts";\n`,
+    );
+    const control = verify(root, moves);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "src/core/old/sub/leaf.ts", code: "stale" }),
+    );
+  });
+
+  test("a module specifier of dot that loads a moved file is still a finding", () => {
+    const moves: DirectPlan = {
+      moves: [
+        { from: A, to: A_NEW },
+        { from: "src/core/old/sub.ts", to: "src/core/new/sub.ts" },
+      ],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = repo({
+      ...baseTree(),
+      "src/core/old/sub.ts": BODY,
+      "src/core/old/sub/leaf.ts": `export const leaf = "..";\n`,
+    });
+    direct(root, moves);
+    // A specifier is held to what it loads, a directory index included.
+    write(root, "src/core/old/sub/leaf.ts", `import { x } from ".";\nexport const leaf = x;\n`);
+    const control = verify(root, moves);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual({
+      from: "src/core/old/sub/leaf.ts",
+      code: "stale",
+      detail: "src/core/old/sub/leaf.ts still names .",
+    });
+  });
+});
+
+describe("declarations", () => {
+  test("a declaration without exceptions is accepted, and a change outside them is a finding", () => {
+    const declaration = `${JSON.stringify({ layer: "domain", tier: 1, allow: [] }, null, 2)}\n`;
+    const root = repo({
+      ...baseTree(),
+      "src/core/alpha/module.json": declaration,
+    });
+    direct(root);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    write(
+      root,
+      "src/core/alpha/module.json",
+      `${JSON.stringify({ layer: "host", tier: 1, allow: [] }, null, 2)}\n`,
+    );
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(codes(control)).toContain("declared");
+  });
+
+  test("a declaration without exceptions that gains an empty list is a finding", () => {
+    const declaration = `${JSON.stringify({ layer: "domain", tier: 1, allow: [] }, null, 2)}\n`;
+    const root = repo({ ...baseTree(), "src/core/alpha/module.json": declaration });
+    direct(root);
+    write(
+      root,
+      "src/core/alpha/module.json",
+      `${JSON.stringify({ layer: "domain", tier: 1, allow: [], exceptions: [] }, null, 2)}\n`,
+    );
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(codes(control)).toContain("declared");
+  });
+
+  test("an until that follows a renamed row changes on an unmoved file", () => {
+    const hostRow = (name: string, units: ReadonlyArray<string>): Record<string, unknown> => ({
+      name,
+      layer: "host",
+      tier: 1,
+      units,
+      groups: [],
+      hypothesis: false,
+      allow: [],
+    });
+    const base = `${JSON.stringify({
+      modules: [
+        hostRow("core/machine", ["core/runtime"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const head = `${JSON.stringify({
+      modules: [
+        hostRow("core/runtime", ["core/runtime"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const declaration = `${JSON.stringify(
+      {
+        layer: "host",
+        tier: 1,
+        allow: [],
+        exceptions: [
+          {
+            imports: "core/runtime/host-facts.ts",
+            until: "core/machine claims this file and the import uses its door",
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/runtime/host-facts.ts": BODY,
+      "src/core/brain/sessions/module.json": declaration,
+    });
+    direct(root);
+    write(root, "docs/module-catalogue.json", head);
+    write(
+      root,
+      "src/core/brain/sessions/module.json",
+      declaration.replace("core/machine claims", "core/runtime claims"),
+    );
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "declared")).toBe(1);
+    write(
+      root,
+      "src/core/brain/sessions/module.json",
+      declaration.replace("core/machine claims", "another condition"),
+    );
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "src/core/brain/sessions/module.json", code: "declared" }),
+    );
+  });
+
+  test("an until of an unmoved file that no catalogue edit caused is a finding", () => {
+    const hostRow = (name: string, units: ReadonlyArray<string>): Record<string, unknown> => ({
+      name,
+      layer: "host",
+      tier: 1,
+      units,
+      groups: [],
+      hypothesis: false,
+      allow: [],
+    });
+    const form = "core/machine claims this file and the import uses its door";
+    const base = `${JSON.stringify({
+      modules: [hostRow("core/machine", ["core/runtime"]), hostRow("core/aa", ["core/aa"])],
+    })}\n`;
+    const declaration = (until: string): string =>
+      `${JSON.stringify(
+        {
+          layer: "host",
+          tier: 1,
+          allow: [],
+          exceptions: [{ imports: "core/runtime/host-facts.ts", until }],
+        },
+        null,
+        2,
+      )}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/runtime/host-facts.ts": BODY,
+      "src/core/aa/module.json": declaration("a condition an earlier plan wrote"),
+    });
+    direct(root);
+    // The catalogue is the same: an until brought to its form is a hand edit.
+    write(root, "src/core/aa/module.json", declaration(form));
+    const broughtToForm = verify(root);
+    expect(broughtToForm.exitCode).toBe(1);
+    expect(codes(broughtToForm)).toContain("declared");
+    // The row renames, but the base until was not the form under the base
+    // catalogue, so the rename is not what changed it.
+    write(
+      root,
+      "docs/module-catalogue.json",
+      `${JSON.stringify({
+        modules: [hostRow("core/runtime", ["core/runtime"]), hostRow("core/aa", ["core/aa"])],
+      })}\n`,
+    );
+    write(
+      root,
+      "src/core/aa/module.json",
+      declaration("core/runtime claims this file and the import uses its door"),
+    );
+    const outOfFormBase = verify(root);
+    expect(outOfFormBase.exitCode).toBe(1);
+    expect(codes(outOfFormBase)).toContain("declared");
+  });
+});
+
+describe("JSON reference re-wrap", () => {
+  test("a formatter re-wrap of the mapped JSON is accepted, and a value change is a finding", () => {
+    const base = `${JSON.stringify({
+      area: "demo",
+      code: [A, "src/core/other/b.ts"],
+      name: "Demo",
+    })}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": base,
+    });
+    direct(root);
+    const rewrapped = `${JSON.stringify(
+      {
+        area: "demo",
+        code: [A_NEW, "src/core/other/b.ts"],
+        name: "Demo",
+      },
+      null,
+      2,
+    )}\n`;
+    write(root, "docs/catalog/demo.json", rewrapped);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(classCount(result, "reference")).toBe(1);
+    write(
+      root,
+      "docs/catalog/demo.json",
+      `${JSON.stringify(
+        { area: "demo", code: [A_NEW, "src/core/other/b.ts"], name: "Other" },
+        null,
+        2,
+      )}\n`,
+    );
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
+  test("a reordered document is a finding", () => {
+    const base = `${JSON.stringify({ area: "demo", code: [A], name: "Demo" })}\n`;
+    const root = repo({ ...baseTree(), "docs/catalog/demo.json": base });
+    direct(root);
+    write(
+      root,
+      "docs/catalog/demo.json",
+      `${JSON.stringify({ name: "Demo", area: "demo", code: [A_NEW] }, null, 2)}\n`,
+    );
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
+  test("a dropped duplicate key is a finding", () => {
+    const root = repo({
+      ...baseTree(),
+      "docs/catalog/demo.json": `{"code": ["${A}"], "code": ["${A}"], "name": "Demo"}\n`,
+    });
+    direct(root);
+    write(root, "docs/catalog/demo.json", `{"code": ["${A_NEW}"], "name": "Demo"}\n`);
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+});

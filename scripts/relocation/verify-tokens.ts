@@ -393,6 +393,84 @@ export function isSubMultiset(subset: string, superset: string): boolean {
   return true;
 }
 
+interface CatalogueIdentity {
+  readonly name: string;
+  readonly layer: unknown;
+  readonly tier: unknown;
+  readonly units: unknown;
+  readonly groups: unknown;
+}
+
+function catalogueIdentity(row: unknown): CatalogueIdentity | null {
+  if (typeof row !== "object" || row === null || Array.isArray(row)) return null;
+  const record = row as Record<string, unknown>;
+  if (typeof record["name"] !== "string") return null;
+  return {
+    name: record["name"],
+    layer: record["layer"],
+    tier: record["tier"],
+    units: record["units"],
+    groups: record["groups"],
+  };
+}
+
+/**
+ * The head name of every base row: the row of the same name, or the
+ * unmatched head row named after a unit of the base row, a row renamed
+ * after the directory that becomes its root (such as `core/machine`
+ * to `core/runtime`). Any other new row of the head matches no base
+ * row, and a base row no head row names is left unmapped.
+ */
+export function catalogueRowNames(
+  baseRows: ReadonlyArray<unknown>,
+  headRows: ReadonlyArray<unknown>,
+): Map<string, string> {
+  const base = baseRows.map(catalogueIdentity).filter((row) => row !== null);
+  const head = headRows.map(catalogueIdentity).filter((row) => row !== null);
+  const headByName = new Map(head.map((row) => [row.name, row] as const));
+  const names = new Map<string, string>();
+  const used = new Set<string>();
+  for (const row of base) {
+    if (headByName.has(row.name)) {
+      names.set(row.name, row.name);
+      used.add(row.name);
+    }
+  }
+  const remainingHead = head.filter((row) => !used.has(row.name));
+  for (const row of base) {
+    if (names.has(row.name)) continue;
+    const namedByUnit = remainingHead.find(
+      (candidate) =>
+        !used.has(candidate.name) &&
+        Array.isArray(row.units) &&
+        row.units.includes(candidate.name) &&
+        canonical(candidate.layer) === canonical(row.layer) &&
+        canonical(candidate.tier) === canonical(row.tier),
+    );
+    const match = namedByUnit;
+    if (match !== undefined) {
+      names.set(row.name, match.name);
+      used.add(match.name);
+    }
+  }
+  return names;
+}
+
+/** The units and groups of a row, as strings; anything else counts as none. */
+function unitsAndGroups(row: Record<string, unknown>): string[] {
+  return [row["units"], row["groups"]].flatMap((list) =>
+    Array.isArray(list) ? list.filter((entry): entry is string => typeof entry === "string") : [],
+  );
+}
+
+/**
+ * Whether the head catalogue follows from the base one under a
+ * relocation: every base row keeps its fixed fields, or is renamed after
+ * one of its units; an added row takes at least one unit or group a base
+ * row held and nothing else, a module split off another one; and the mark
+ * of a hypothesis settles only on a row that lost a unit or a group to an
+ * added row. The units, groups, `allow` and `intended` of a row move freely.
+ */
 export function compareCatalogue(baseText: string, headText: string): boolean {
   let base: unknown;
   let head: unknown;
@@ -409,19 +487,117 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   const baseModules = strip(base);
   const headModules = strip(head);
   if (!Array.isArray(baseModules) || !Array.isArray(headModules)) return false;
-  if (baseModules.length !== headModules.length) return false;
+  // A head row without a name, or a second row of one name, is no
+  // catalogue: the first of two would escape every comparison below.
+  const headRows: Array<Record<string, unknown>> = [];
+  for (const row of headModules) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
+    if (typeof (row as Record<string, unknown>)["name"] !== "string") return false;
+    headRows.push(row as Record<string, unknown>);
+  }
+  if (new Set(headRows.map((row) => row["name"])).size !== headRows.length) return false;
+  const names = catalogueRowNames(baseModules, headModules);
+  const records = (rows: ReadonlyArray<unknown>): Array<Record<string, unknown>> =>
+    rows.flatMap((row) =>
+      typeof row === "object" && row !== null && !Array.isArray(row)
+        ? [row as Record<string, unknown>]
+        : [],
+    );
+  const headByName = new Map(headRows.map((row) => [row["name"] as string, row] as const));
+  const renamed = new Set(names.values());
+  const added = [...headByName].filter(([name]) => !renamed.has(name));
+  const addedEntries = new Set(added.flatMap(([, row]) => unitsAndGroups(row)));
+  const baseEntries = new Set(records(baseModules).flatMap(unitsAndGroups));
+  // A unit or a group lies in one row: a module split off another one
+  // takes it, and the row it leaves no longer holds it.
+  const holders = new Map<string, number>();
+  for (const row of headRows) {
+    for (const entry of unitsAndGroups(row)) holders.set(entry, (holders.get(entry) ?? 0) + 1);
+  }
+  if (
+    added.some(([, row]) => {
+      const entries = unitsAndGroups(row);
+      return (
+        entries.length === 0 ||
+        entries.some((entry) => !baseEntries.has(entry) || holders.get(entry) !== 1)
+      );
+    })
+  ) {
+    return false;
+  }
   const movable = new Set(["name", "units", "groups", "allow", "intended"]);
-  const fixed = (row: unknown): unknown => {
-    if (typeof row !== "object" || row === null || Array.isArray(row)) return row;
+  const fixed = (row: Record<string, unknown>): unknown => {
     const copy: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(row as Record<string, unknown>)) {
-      if (!movable.has(key)) copy[key] = entry;
+    for (const [key, entry] of Object.entries(row)) {
+      if (!movable.has(key) && key !== "hypothesis") copy[key] = entry;
     }
     return copy;
   };
-  return baseModules.every(
-    (row, index) => canonical(fixed(row)) === canonical(fixed(headModules[index])),
-  );
+  for (const row of baseModules) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
+    const baseRow = row as Record<string, unknown>;
+    if (typeof baseRow["name"] !== "string") return false;
+    const headName = names.get(baseRow["name"]);
+    if (headName === undefined) return false;
+    const headRow = headByName.get(headName);
+    if (headRow === undefined) return false;
+    if (canonical(fixed(baseRow)) !== canonical(fixed(headRow))) return false;
+    const baseHypothesis = baseRow["hypothesis"];
+    const headHypothesis = headRow["hypothesis"];
+    if (canonical(baseHypothesis) !== canonical(headHypothesis)) {
+      // A mark settles on the row a module was split off, never elsewhere.
+      const split = unitsAndGroups(baseRow).some(
+        (entry) => addedEntries.has(entry) && !unitsAndGroups(headRow).includes(entry),
+      );
+      if (!(baseHypothesis === true && headHypothesis === false && split)) return false;
+    }
+  }
+  return true;
+}
+
+/** The keys of one JSON object as written, a numeric key by its value. */
+function jsonKeys(object: ts.ObjectLiteralExpression): string[] {
+  return object.properties.map((property) => {
+    const name = property.name;
+    if (name === undefined) return "";
+    if (ts.isNumericLiteral(name)) return String(Number(name.text));
+    return ts.isComputedPropertyName(name) ? "" : name.text;
+  });
+}
+
+/** Whether a JSON text repeats a key in one object: a parse keeps the last one only. */
+function repeatedJsonKey(text: string): boolean {
+  const file = ts.parseJsonText("reference.json", text);
+  let repeated = false;
+  const walk = (node: ts.Node): void => {
+    if (repeated) return;
+    if (ts.isObjectLiteralExpression(node)) {
+      const names = jsonKeys(node);
+      if (new Set(names).size !== names.length) repeated = true;
+    }
+    ts.forEachChild(node, walk);
+  };
+  ts.forEachChild(file, walk);
+  return repeated;
+}
+
+/**
+ * Whether two JSON texts hold the same value in the same order of keys and
+ * elements, whatever their whitespace: a formatter re-wraps lines and
+ * never reorders a document. A repeated key is no value comparison, since
+ * a parse would drop every earlier one.
+ */
+export function jsonEqual(baseText: string, headText: string): boolean {
+  try {
+    return (
+      !repeatedJsonKey(baseText) &&
+      !repeatedJsonKey(headText) &&
+      JSON.stringify(JSON.parse(baseText) as unknown) ===
+        JSON.stringify(JSON.parse(headText) as unknown)
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** The fields of an exception a direct relocation rewrites when its file moves. */
@@ -445,6 +621,7 @@ export function compareDeclared(
   headText: string,
   targetsAll: ReadonlyMap<string, string>,
   headContext: HeadContext | null,
+  baseCatalogue: Catalogue | null = null,
 ): string | null {
   let base: unknown;
   let head: unknown;
@@ -466,11 +643,14 @@ export function compareDeclared(
   }
   const baseRecord = base as Record<string, unknown>;
   const headRecord = head as Record<string, unknown>;
+  const hasExceptions = (record: Record<string, unknown>): boolean =>
+    Object.prototype.hasOwnProperty.call(record, "exceptions");
   const { exceptions: baseExceptions, ...baseRest } = baseRecord;
   const { exceptions: headExceptions, ...headRest } = headRecord;
   if (canonical(baseRest) !== canonical(headRest)) {
     return "a declaration differs outside its exceptions";
   }
+  if (!hasExceptions(baseRecord) && !hasExceptions(headRecord)) return null;
   if (!Array.isArray(baseExceptions) || !Array.isArray(headExceptions)) {
     return "the exceptions are no lists";
   }
@@ -500,8 +680,28 @@ export function compareDeclared(
     const headEntry = headEntries.get(expectedImports);
     if (headEntry === undefined) return `${record["imports"]} does not follow the mapping`;
     if (!targetsAll.has(from)) {
-      if (canonical(headEntry) !== canonical(record)) {
+      if (canonical(fixedExceptionFields(headEntry)) !== canonical(fixedExceptionFields(record))) {
         return `the exception of ${expectedImports} changed though its file did not move`;
+      }
+      if (canonical(headEntry["until"]) !== canonical(record["until"])) {
+        // Only the catalogue edit changes it: the base condition was the
+        // form under the base catalogue, the head condition is the form
+        // under the head catalogue.
+        const form = (catalogue: Catalogue | null): string | null =>
+          catalogue === null || unit === null
+            ? null
+            : untilFor(unit, mapped, catalogue, flatRootClaimant(catalogue));
+        const headForm = form(headContext?.catalogue ?? null);
+        const baseForm = form(baseCatalogue);
+        if (
+          headForm === null ||
+          baseForm === null ||
+          headForm === baseForm ||
+          headEntry["until"] !== headForm ||
+          record["until"] !== baseForm
+        ) {
+          return `the exception of ${expectedImports} changed though its file did not move`;
+        }
       }
       continue;
     }
