@@ -140,6 +140,11 @@ const UNCERTAIN_DIRNAME_FORMS: ReadonlyArray<readonly [string, (tail: string) =>
     (tail) =>
       `import { dirname, join } from "node:path";\nimport { fileURLToPath as toPath } from "./helper.ts";\nconst base = dirname(toPath(import.meta.url));\nexport const p = join(base, ${tail});\n`,
   ],
+  [
+    "a renamed dirname import shadowed by a named function expression",
+    (tail) =>
+      `import { dirname as fileDirectory, join } from "node:path";\nexport const probe = function fileDirectory(value: string): string {\n  if (value === "") return value;\n  const base = fileDirectory(__filename);\n  return join(base, ${tail});\n};\n`,
+  ],
 ];
 
 /** The segments of a join that names the moved file beside it, and from the root. */

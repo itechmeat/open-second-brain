@@ -428,6 +428,7 @@ function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
         ts.isParameter(node) ||
         ts.isBindingElement(node) ||
         ts.isFunctionDeclaration(node) ||
+        ts.isFunctionExpression(node) ||
         ts.isClassDeclaration(node) ||
         ts.isImportClause(node) ||
         ts.isImportSpecifier(node) ||
