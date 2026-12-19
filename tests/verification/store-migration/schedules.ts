@@ -109,6 +109,7 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     attempt("firstImport"),
     deliver("editAppend"),
     attempt("lateImport"),
+    attempt("lateImport"),
   ]),
   schedule("rollbackOnce", "idle", [deliver("late"), attempt("rollback")]),
   schedule("rollbackRestoresWhole", "prepared", [

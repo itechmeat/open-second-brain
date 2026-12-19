@@ -16,6 +16,10 @@
     {
       "act": "attempt",
       "choice": "lateImport"
+    },
+    {
+      "act": "attempt",
+      "choice": "lateImport"
     }
   ],
   "states": [
@@ -63,6 +67,22 @@
           "importedV2": 0,
           "knownLine1": "v1",
           "knownLines": 1,
+          "line1": "v2"
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "lateImport",
+      "vars": {
+        "state": {
+          "hasLine2": true,
+          "hasWatermark": true,
+          "imported2": 1,
+          "importedV1": 1,
+          "importedV2": 1,
+          "knownLine1": "v2",
+          "knownLines": 2,
           "line1": "v2"
         }
       }

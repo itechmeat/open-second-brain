@@ -94,6 +94,11 @@ const ENV_KEYS = [
 
 export const FAST = { settleMs: 0 } as const;
 
+/** The transition statuses of a run whose legacy files and partitions did not change. */
+const SETTLED_TRANSITION_STATUSES: ReadonlyArray<
+  autoTransitionModule.AutoTransitionResult["status"]
+> = ["idle", "no-legacy-devices"];
+
 export function migrationOptions(
   configPath: string,
   extra: Partial<MigrationOptions> = {},
@@ -1089,7 +1094,10 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               trigger: "dream",
               now: () => Date.now(),
             });
-            if (result.status !== "imported") {
+            if (
+              result.status !== "imported" &&
+              !SETTLED_TRANSITION_STATUSES.includes(result.status)
+            ) {
               throw new Error(`unexpected transition status ${result.status}`);
             }
             return;
