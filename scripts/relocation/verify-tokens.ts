@@ -611,7 +611,8 @@ export function compareCatalogue(
         const baseOwner = baseClaimant(file)?.name;
         const headOwner = headClaimant(file)?.name;
         if (baseOwner !== baseName) {
-          if (headOwner !== baseOwner) return false;
+          const expectedOwner = baseOwner === undefined ? undefined : names.get(baseOwner);
+          if (headOwner !== expectedOwner) return false;
           continue;
         }
         if (headOwner !== destinationName) return false;

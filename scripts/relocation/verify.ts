@@ -714,7 +714,7 @@ function compareTrees(
         if (mapped === headText) count("reference");
         else if (path.endsWith(".json")) {
           count("reference");
-          if (!jsonEqual(mapped, headText, targetsAll)) {
+          if (!jsonEqual(baseText, headText, targetsAll)) {
             finding("reference", path, `${path} differs beyond the mapped paths`);
           }
         } else if (registryEqual(path, mapped, headText)) count("registry");

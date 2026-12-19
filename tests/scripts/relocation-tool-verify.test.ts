@@ -358,6 +358,31 @@ describe("catalogue equivalence", () => {
     expect(codes(result)).toContain("catalogue");
   });
 
+  test("a renamed earlier owner keeps its flat-root file through a group transfer", () => {
+    const base = catalogue([
+      row("core/aa", { units: ["core/aa", "core/runtime"], groups: ["core/*.ts"] }),
+      row("core/briefs", { groups: ["core/brief*.ts"] }),
+    ]);
+    const root = repo({
+      ...baseTree(),
+      "src/core/brief.ts": BODY,
+      "docs/module-catalogue.json": base,
+    });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/runtime", { units: ["core/aa"], groups: ["core/*.ts"] }),
+        row("core/notes", { units: [], groups: ["core/brief*.ts"] }),
+        row("core/briefs"),
+      ]),
+    );
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
   test("a transferred group leaves the flat-root files an earlier row owned in the base", () => {
     const base = catalogue([
       row("core/briefs", { groups: ["core/brief*.ts"] }),
