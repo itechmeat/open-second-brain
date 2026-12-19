@@ -550,6 +550,58 @@ describe("declarations", () => {
     );
   });
 
+  test("an unchanged until must follow a renamed catalogue row", () => {
+    const hostRow = (name: string, units: ReadonlyArray<string>): Record<string, unknown> => ({
+      name,
+      layer: "host",
+      tier: 1,
+      units,
+      groups: [],
+      hypothesis: false,
+      allow: [],
+    });
+    const base = `${JSON.stringify({
+      modules: [
+        hostRow("core/machine", ["core/runtime"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const head = `${JSON.stringify({
+      modules: [
+        hostRow("core/runtime", ["core/runtime"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const declaration = `${JSON.stringify(
+      {
+        layer: "host",
+        tier: 1,
+        allow: [],
+        exceptions: [
+          {
+            imports: "core/runtime/host-facts.ts",
+            until: "core/machine claims this file and the import uses its door",
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`;
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/runtime/host-facts.ts": BODY,
+      "src/core/brain/sessions/module.json": declaration,
+    });
+    direct(root);
+    writeTreeFile(root, "docs/module-catalogue.json", head);
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "src/core/brain/sessions/module.json", code: "declared" }),
+    );
+  });
+
   test("an until of an unmoved file that no catalogue edit caused is a finding", () => {
     const hostRow = (name: string, units: ReadonlyArray<string>): Record<string, unknown> => ({
       name,
@@ -701,6 +753,27 @@ describe("JSON reference re-wrap", () => {
     });
     direct(root);
     writeTreeFile(root, "docs/catalog/demo.json", `{"code": ["${A_NEW}"], "name": "Demo"}\n`);
+    const control = verify(root);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual(
+      expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
+    );
+  });
+
+  test("a reorder of adjacent path-valued lines is a finding", () => {
+    const base = `{\n  "z": "${A}",\n  "a": "src/core/other/b.ts",\n  "name": "Demo"\n}\n`;
+    const root = repo({ ...baseTree(), "docs/catalog/demo.json": base });
+    direct(root);
+    const ordered = `{\n  "z": "${A_NEW}",\n  "a": "src/core/other/b.ts",\n  "name": "Demo"\n}\n`;
+    writeTreeFile(root, "docs/catalog/demo.json", ordered);
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    writeTreeFile(
+      root,
+      "docs/catalog/demo.json",
+      `{\n  "a": "src/core/other/b.ts",\n  "z": "${A_NEW}",\n  "name": "Demo"\n}\n`,
+    );
     const control = verify(root);
     expect(control.exitCode).toBe(1);
     expect(control.report.refusals).toContainEqual(

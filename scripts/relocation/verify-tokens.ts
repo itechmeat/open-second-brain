@@ -690,25 +690,27 @@ export function compareDeclared(
       if (canonical(fixedExceptionFields(headEntry)) !== canonical(fixedExceptionFields(record))) {
         return `the exception of ${expectedImports} changed though its file did not move`;
       }
+      // Only the catalogue edit changes it: the base condition was the
+      // form under the base catalogue, the head condition is the form
+      // under the head catalogue. An unchanged condition must still
+      // follow a transition the catalogue edit derives.
+      const form = (catalogue: Catalogue | null): string | null =>
+        catalogue === null || unit === null
+          ? null
+          : untilFor(unit, mapped, catalogue, flatRootClaimant(catalogue));
+      const baseForm = form(baseCatalogue);
+      const headForm = form(headContext?.catalogue ?? null);
+      const transition =
+        baseForm !== null &&
+        headForm !== null &&
+        headForm !== baseForm &&
+        record["until"] === baseForm;
       if (canonical(headEntry["until"]) !== canonical(record["until"])) {
-        // Only the catalogue edit changes it: the base condition was the
-        // form under the base catalogue, the head condition is the form
-        // under the head catalogue.
-        const form = (catalogue: Catalogue | null): string | null =>
-          catalogue === null || unit === null
-            ? null
-            : untilFor(unit, mapped, catalogue, flatRootClaimant(catalogue));
-        const headForm = form(headContext?.catalogue ?? null);
-        const baseForm = form(baseCatalogue);
-        if (
-          headForm === null ||
-          baseForm === null ||
-          headForm === baseForm ||
-          headEntry["until"] !== headForm ||
-          record["until"] !== baseForm
-        ) {
+        if (!transition || headEntry["until"] !== headForm || record["until"] !== baseForm) {
           return `the exception of ${expectedImports} changed though its file did not move`;
         }
+      } else if (transition && headEntry["until"] !== headForm) {
+        return `the until of ${expectedImports} must read "${headForm}"`;
       }
       continue;
     }
