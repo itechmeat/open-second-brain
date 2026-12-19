@@ -402,6 +402,96 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
       `${SCRIPT} assembles src/assets/data.txt from segments and is not listed as manual`,
     );
   });
+
+  test("a name declared empty and later given the file directory keeps both readings", () => {
+    const NEAR = "src/core/old/probe.ts";
+    const root = tree({
+      [A]: BODY,
+      [NEAR]: `import { join } from "node:path";\nlet dir = "";\ndir = import.meta.dir;\nexport const p = join(dir, "a.ts");\n`,
+    });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: NEAR,
+        code: "unresolved-reference",
+        detail: `${NEAR} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test("a join repeated over a name with two values keeps each value paired with itself", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const MIXED = "src/red/blue/a.ts";
+    const value: DirectPlan = {
+      moves: [{ from: MIXED, to: A_NEW }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({
+      [MIXED]: BODY,
+      [SCRIPT]: `import { join } from "node:path";\nexport function first(): string {\n  const part = "red";\n  return join(part, part, "a.ts");\n}\nexport function second(): string {\n  const part = "blue";\n  return join(part, part, "a.ts");\n}\n`,
+    });
+    const result = runDirect(root, value);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  const SEVEN_VALUED_JOIN = `import { join } from "node:path";
+export function first(): string {
+  const a = "a1";
+  const b = "b1";
+  const c = "c1";
+  const d = "d1";
+  const e = "e1";
+  const f = "f1";
+  const g = "g1";
+  return join(a, b, c, d, e, f, g);
+}
+export function second(): string {
+  const a = "a2";
+  const b = "b2";
+  const c = "c2";
+  const d = "d2";
+  const e = "e2";
+  const f = "f2";
+  const g = "g2";
+  return join(a, b, c, d, e, f, g);
+}
+`;
+
+  test("a join past the run limit is a structured refusal that writes nothing", () => {
+    const LIMIT = "tests/join-limit.test.ts";
+    const root = tree({ [A]: BODY, [LIMIT]: SEVEN_VALUED_JOIN });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toHaveLength(1);
+    expect(result.report.refusals[0]?.from).toBe(LIMIT);
+    expect(result.report.refusals[0]?.code).toBe("unresolved-reference");
+    expect(result.report.refusals[0]?.detail).toContain(`${LIMIT}:`);
+    expect(result.report.refusals[0]?.detail).toContain("64");
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test("a join past the run limit in another plan is a structured refusal too", () => {
+    const LIMIT = "tests/join-limit.test.ts";
+    const root = tree({ [A]: BODY, [LIMIT]: SEVEN_VALUED_JOIN });
+    const before = snapshotTree(root);
+    const missing: DirectPlan = {
+      moves: [{ from: "src/core/old/missing.ts", to: "src/core/new/missing.ts" }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const result = runDirect(root, missing, ["--other", planFile(plan(false))]);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: LIMIT, code: "unresolved-reference" }),
+    );
+    expect(snapshotTree(root)).toEqual(before);
+  });
 });
 
 describe("verify reports a stale relative form until it is rewritten", () => {

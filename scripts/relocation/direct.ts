@@ -27,6 +27,7 @@ import {
   assembledPathNames,
   CODE_ROOTS,
   directMovedBytes,
+  JoinRunLimitError,
   mappedPath,
   prefixLines,
   relativePathNames,
@@ -413,6 +414,17 @@ function assembleReport(
   };
 }
 
+/** The structured refusal of a join call that expands past the run limit. */
+function joinLimitRefusal(error: JoinRunLimitError, dryRun: boolean): RunResult {
+  return {
+    exitCode: EXIT_REFUSED,
+    report: {
+      ...emptyReport(dryRun),
+      refusals: [{ from: error.path, code: "unresolved-reference", detail: error.message }],
+    },
+  };
+}
+
 /** Run the direct relocation. Never throws for anything a plan or a tree holds. */
 export function runDirect(options: DirectOptions): RunResult {
   const read = readDirectPlan(options.planFile);
@@ -458,17 +470,29 @@ export function runDirect(options: DirectOptions): RunResult {
       },
     };
   }
-  const outcome = computeDirect(options.root, facts, workspace, plan);
-  const pending = others.map(({ label, plan: other }) => ({
-    label,
-    pending:
-      other.kind === "direct"
-        ? pendingDirect(
-            other.plan,
-            computeDirect(options.root, facts, new Workspace(options.root), other.plan),
-          )
-        : pendingOutcome(computePlan(facts, other.plan, "move")),
-  }));
+  let outcome: DirectOutcome;
+  try {
+    outcome = computeDirect(options.root, facts, workspace, plan);
+  } catch (error) {
+    if (error instanceof JoinRunLimitError) return joinLimitRefusal(error, options.dryRun);
+    throw error;
+  }
+  let pending: Array<{ readonly label: string; readonly pending: PendingRun }>;
+  try {
+    pending = others.map(({ label, plan: other }) => ({
+      label,
+      pending:
+        other.kind === "direct"
+          ? pendingDirect(
+              other.plan,
+              computeDirect(options.root, facts, new Workspace(options.root), other.plan),
+            )
+          : pendingOutcome(computePlan(facts, other.plan, "move")),
+    }));
+  } catch (error) {
+    if (error instanceof JoinRunLimitError) return joinLimitRefusal(error, options.dryRun);
+    throw error;
+  }
   const { rows, log, importers, prefixes } = outcome;
   const refusals = [...outcome.refusals, ...overlapRefusals(pendingDirect(plan, outcome), pending)];
   const report = assembleReport(

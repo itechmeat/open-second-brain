@@ -285,6 +285,12 @@ interface JoinRun {
   readonly base: JoinBase;
 }
 
+/** One argument of a `join` call: its string values and the name they come from. */
+interface JoinArgument {
+  readonly values: ReadonlyArray<string>;
+  readonly name: string | null;
+}
+
 /** How often each name is declared in a file, by any declaration that binds one name. */
 function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
   const counts = new Map<string, number>();
@@ -315,6 +321,18 @@ const LEADING_DOT_SEGMENTS = /^(?:\.\.?\/)+/;
 
 /** The most join runs one call expands to through its multi-valued names. */
 const MAX_JOIN_RUNS = 64;
+
+/** The error of a join call whose readings expand past the run limit, at its source location. */
+export class JoinRunLimitError extends Error {
+  constructor(
+    readonly path: string,
+    readonly line: number,
+    readonly character: number,
+    readonly limit: number,
+  ) {
+    super(`relocation: join at ${path}:${line}:${character} expands past ${limit} runs`);
+  }
+}
 
 /** Whether a variable declaration is a `const`, which no assignment can change. */
 function isConstDeclaration(node: ts.VariableDeclaration): boolean {
@@ -409,10 +427,19 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
       }
     }
   }
-  const literalValues = (node: ts.Node): string[] | null => {
-    if (ts.isStringLiteralLike(node)) return [node.text];
-    if (ts.isIdentifier(node)) return constants.get(node.text) ?? null;
+  const argumentOf = (node: ts.Node): JoinArgument | null => {
+    if (ts.isStringLiteralLike(node)) return { values: [node.text], name: null };
+    if (ts.isIdentifier(node)) {
+      const values = constants.get(node.text);
+      return values === undefined ? null : { values, name: node.text };
+    }
     return null;
+  };
+  const baseOf = (before: ts.Expression | undefined): JoinBase => {
+    if (before === undefined) return "other";
+    if (isFileDirectory(before, fileDirectories)) return "file";
+    if (isFileDirectory(before, possibleFileDirectories)) return "maybe-file";
+    return "other";
   };
   const out: JoinRun[] = [];
   const visit = (node: ts.Node): void => {
@@ -422,37 +449,62 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
         (ts.isIdentifier(callee) && callee.text === "join") ||
         (ts.isPropertyAccessExpression(callee) && callee.name.text === "join");
       if (isJoin && node.arguments.length > 0) {
-        const parts = node.arguments.map(literalValues);
+        const parts = node.arguments.map(argumentOf);
         const first = parts.findIndex((part) => part !== null);
         if (first >= 0) {
-          let runs: string[][] = [[]];
-          for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
-            const values = parts[index]!;
-            if (runs.length * values.length > MAX_JOIN_RUNS) {
+          let end = first;
+          while (end < parts.length && parts[end] !== null) end += 1;
+          // Every name that has a string value and may hold the directory
+          // of the file is read both as a literal segment and as the base
+          // of the run after it.
+          const starts = [first];
+          for (let index = first; index + 1 < end; index += 1) {
+            const part = parts[index]!;
+            if (part.name !== null && possibleFileDirectories.has(part.name)) {
+              starts.push(index + 1);
+            }
+          }
+          for (const start of starts) {
+            const choices = new Map<string, ReadonlyArray<string>>();
+            let count = 1;
+            for (let index = start; index < end; index += 1) {
+              const part = parts[index]!;
+              if (part.name === null || choices.has(part.name)) continue;
+              choices.set(part.name, part.values);
+              count *= part.values.length;
+            }
+            if (count > MAX_JOIN_RUNS) {
               const { line, character } = sourceFile.getLineAndCharacterOfPosition(
                 node.getStart(sourceFile),
               );
-              throw new Error(
-                `relocation: join at ${sourceFile.fileName}:${line + 1}:${character + 1} expands past ${MAX_JOIN_RUNS} runs`,
+              throw new JoinRunLimitError(
+                sourceFile.fileName,
+                line + 1,
+                character + 1,
+                MAX_JOIN_RUNS,
               );
             }
-            const next: string[][] = [];
-            for (const segments of runs) {
-              for (const value of values) next.push([...segments, value]);
+            let assignments: Array<Map<string, string>> = [new Map()];
+            for (const [name, values] of choices) {
+              const next: Array<Map<string, string>> = [];
+              for (const assignment of assignments) {
+                for (const value of values) {
+                  const chosen = new Map(assignment);
+                  chosen.set(name, value);
+                  next.push(chosen);
+                }
+              }
+              assignments = next;
             }
-            runs = next;
-          }
-          const before = first > 0 ? node.arguments[first - 1]! : null;
-          const base: JoinBase =
-            before === null
-              ? "other"
-              : isFileDirectory(before, fileDirectories)
-                ? "file"
-                : isFileDirectory(before, possibleFileDirectories)
-                  ? "maybe-file"
-                  : "other";
-          for (const segments of runs) {
-            if (segments.length > 0) out.push({ segments, base });
+            const base = baseOf(start > 0 ? node.arguments[start - 1] : undefined);
+            for (const assignment of assignments) {
+              const segments = parts
+                .slice(start, end)
+                .map((part) =>
+                  part!.name === null ? part!.values[0]! : assignment.get(part!.name)!,
+                );
+              if (segments.length > 0) out.push({ segments, base });
+            }
           }
         }
       }
