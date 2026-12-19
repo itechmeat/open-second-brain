@@ -448,6 +448,8 @@ function rollbackJournalLines(dir: string): string[] {
 
 /** The errors a rename onto an occupied destination raises, by platform. */
 const MOVE_REFUSED_CODES: ReadonlyArray<string> = ["ENOTEMPTY", "EEXIST", "ENOTDIR", "EPERM"];
+/** The file that marks an occupied archive destination in replay and property checks. */
+export const COLLISION_FILE = "collide.txt";
 
 function countRowsInLog(vault: string, needle: string): number {
   return countOccurrences(readAllText(join(vault, "Brain", "log")), needle);
@@ -1001,12 +1003,12 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             at.toISOString().replace(/[:.]/g, "-"),
           );
           if (action === "deliver" && choice === "collide") {
-            mkdirSync(archive, { recursive: true });
-            writeFileSync(join(archive, "Brain"), "destination-exists");
+            mkdirSync(join(archive, "Brain"), { recursive: true });
+            writeFileSync(join(archive, "Brain", COLLISION_FILE), "destination-exists");
             return;
           }
           if (action === "deliver" && choice === "clear") {
-            rmSync(join(archive, "Brain"), { force: true });
+            rmSync(join(archive, "Brain"), { recursive: true, force: true });
             return;
           }
           if (action === "attempt" && choice === "remove") {
@@ -1382,13 +1384,10 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             at.toISOString().replace(/[:.]/g, "-"),
           );
           const vaultRoots = roots.filter((r) => existsSync(join(a.vault, r)));
-          const archiveRoots = archivedRoots(a.vault, archive, roots);
-          let blocked = "none";
-          try {
-            if (statSync(join(archive, "Brain")).isFile()) blocked = "Brain";
-          } catch {
-            // no collision file
-          }
+          const blocked = existsSync(join(archive, "Brain", COLLISION_FILE)) ? "Brain" : "none";
+          const archiveRoots = archivedRoots(a.vault, archive, roots).filter(
+            (root) => !(root === "Brain" && blocked === "Brain"),
+          );
           const journal = readRemovalInProgress(a.store()) !== null;
           const marker = readRemovalMarker(a.store(), a.vault) !== null;
           return {
@@ -1455,7 +1454,9 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               knownLines: 0,
             };
           }
-          const entry = Object.entries(files).find(([key]) => key.endsWith(TINY_LOG))?.[1];
+          const entry = Object.entries(files).find(([key]) =>
+            key.split("\\").join("/").endsWith(TINY_LOG),
+          )?.[1];
           if (entry === undefined) {
             return {
               line1,

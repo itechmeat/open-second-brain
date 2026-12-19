@@ -44,6 +44,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import {
   autoTransitionEntry,
+  COLLISION_FILE,
   countMigrated,
   CRASH_AFTER_RECORD,
   CRASH_AFTER_REPLAY,
@@ -611,7 +612,7 @@ async function nothingLeavesUnkept(history: {
     );
     if (history.collision) {
       mkdirSync(join(archive, "Brain"), { recursive: true });
-      writeFileSync(join(archive, "Brain", "collide.txt"), `already-here-${history.text}`);
+      writeFileSync(join(archive, "Brain", COLLISION_FILE), `already-here-${history.text}`);
     }
     let result: ReturnType<typeof removeLegacyEntry> | null = null;
     let caught: unknown = null;
