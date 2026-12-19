@@ -1,0 +1,11 @@
+--- a/src/core/store-migration/journal.ts
++++ b/src/core/store-migration/journal.ts
+@@ -395,7 +395,7 @@
+     journal: out,
+     fold: (partition, record) => {
+       const mark = migratedMark(record);
+-      if (mark === null) return false;
++      if (true) return false;
+       const vault = markVault(scope, mark.vault, record);
+       const at = scopedKey(scope, vault, mark.key);
+       const found = out.get(at, mark.sum);

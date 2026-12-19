@@ -431,6 +431,232 @@ const STORE_APPEND_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["store-append", "pendingBody-witness", "witness", "pendingBodyUnreached", 5, "FAIL", "FAIL"],
 ];
 
+/** The store migration checks (`verification/store-migration/checks.json`) as the runner reports them. */
+const STORE_MIGRATION_PROTOCOL = "store-migration";
+
+const STORE_MIGRATION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["store-migration", "gateHeld", "invariant", "gateHeld", 3, "PASS", "PASS"],
+  ["store-migration", "gateHeld-control", "control", "gateHeld", 3, "FAIL", "FAIL"],
+  ["store-migration", "gateHeld-witness", "witness", "gateHeldUnreached", 3, "FAIL", "FAIL"],
+  ["store-migration", "oneRunnerPerVault", "invariant", "oneRunnerPerVault", 3, "PASS", "PASS"],
+  [
+    "store-migration",
+    "oneRunnerPerVault-control",
+    "control",
+    "oneRunnerPerVault",
+    3,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "oneRunnerPerVault-witness",
+    "witness",
+    "oneRunnerPerVaultUnreached",
+    3,
+    "FAIL",
+    "FAIL",
+  ],
+  ["store-migration", "backupBeforeImport", "invariant", "backupBeforeImport", 4, "PASS", "PASS"],
+  [
+    "store-migration",
+    "backupBeforeImport-control",
+    "control",
+    "backupBeforeImport",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "backupBeforeImport-witness",
+    "witness",
+    "backupBeforeImportUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  ["store-migration", "importOnce", "invariant", "importOnce", 3, "PASS", "PASS"],
+  ["store-migration", "importOnce-control", "control", "importOnce", 3, "FAIL", "FAIL"],
+  ["store-migration", "importOnce-witness", "witness", "importOnceUnreached", 3, "FAIL", "FAIL"],
+  [
+    "store-migration",
+    "laterMachineWaitsForCut",
+    "invariant",
+    "laterMachineWaitsForCut",
+    4,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "store-migration",
+    "laterMachineWaitsForCut-control",
+    "control",
+    "laterMachineWaitsForCut",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "laterMachineWaitsForCut-witness",
+    "witness",
+    "laterMachineWaitsForCutUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "removalAfterVerifiedCopy",
+    "invariant",
+    "removalAfterVerifiedCopy",
+    4,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "store-migration",
+    "removalAfterVerifiedCopy-control",
+    "control",
+    "removalAfterVerifiedCopy",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "removalAfterVerifiedCopy-witness",
+    "witness",
+    "removalAfterVerifiedCopyUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "removalWaitsForCohort",
+    "invariant",
+    "removalWaitsForCohort",
+    4,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "store-migration",
+    "removalWaitsForCohort-control",
+    "control",
+    "removalWaitsForCohort",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "removalWaitsForCohort-witness",
+    "witness",
+    "removalWaitsForCohortUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  ["store-migration", "nothingLeavesUnkept", "invariant", "nothingLeavesUnkept", 5, "PASS", "PASS"],
+  [
+    "store-migration",
+    "nothingLeavesUnkept-control",
+    "control",
+    "nothingLeavesUnkept",
+    5,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "nothingLeavesUnkept-witness",
+    "witness",
+    "nothingLeavesUnkeptUnreached",
+    5,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "lateLinesBeforeRemoval",
+    "invariant",
+    "lateLinesBeforeRemoval",
+    4,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "store-migration",
+    "lateLinesBeforeRemoval-control",
+    "control",
+    "lateLinesBeforeRemoval",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "lateLinesBeforeRemoval-witness",
+    "witness",
+    "lateLinesBeforeRemovalUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  ["store-migration", "lateLinesOnce", "invariant", "lateLinesOnce", 4, "PASS", "PASS"],
+  ["store-migration", "lateLinesOnce-control", "control", "lateLinesOnce", 4, "FAIL", "FAIL"],
+  [
+    "store-migration",
+    "lateLinesOnce-witness",
+    "witness",
+    "lateLinesOnceUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  ["store-migration", "rollbackOnce", "invariant", "rollbackOnce", 4, "PASS", "PASS"],
+  ["store-migration", "rollbackOnce-control", "control", "rollbackOnce", 4, "FAIL", "FAIL"],
+  [
+    "store-migration",
+    "rollbackOnce-witness",
+    "witness",
+    "rollbackOnceUnreached",
+    4,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "rollbackRestoresWhole",
+    "invariant",
+    "rollbackRestoresWhole",
+    5,
+    "PASS",
+    "PASS",
+  ],
+  [
+    "store-migration",
+    "rollbackRestoresWhole-control",
+    "control",
+    "rollbackRestoresWhole",
+    5,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "store-migration",
+    "rollbackRestoresWhole-witness",
+    "witness",
+    "rollbackRestoresWholeUnreached",
+    5,
+    "FAIL",
+    "FAIL",
+  ],
+];
+
 /** The pulse matrix (`tests/verification/pulse/matrix.ts`) as the runner reports it when every word is expected. */
 const PULSE_MATRIX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = pulseMatrixChecks().map(
   (c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.expected],
@@ -461,7 +687,7 @@ function discoveryMismatch(
   const expected =
     only === SAMPLE_PROTOCOL
       ? SAMPLE_ROWS
-      : [...PULSE_MATRIX_ROWS, ...SAMPLE_ROWS, ...STORE_APPEND_ROWS];
+      : [...PULSE_MATRIX_ROWS, ...SAMPLE_ROWS, ...STORE_APPEND_ROWS, ...STORE_MIGRATION_ROWS];
   const actual = JSON.stringify(rows);
   return actual === JSON.stringify(expected)
     ? null
@@ -492,6 +718,8 @@ describe("the real sample", () => {
     expect(discoveryMismatch(null, withoutPulse)).toContain("expected");
     const withoutStore = all.filter((row) => row[0] !== STORE_APPEND_PROTOCOL);
     expect(discoveryMismatch(null, withoutStore)).toContain("expected");
+    const withoutMigration = all.filter((row) => row[0] !== STORE_MIGRATION_PROTOCOL);
+    expect(discoveryMismatch(null, withoutMigration)).toContain("expected");
     const unexpectedWord = all.map((row, index) =>
       index === 0 ? [...row.slice(0, 6), "FAIL"] : row,
     );

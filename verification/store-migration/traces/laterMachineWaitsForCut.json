@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "schedule": "laterMachineWaitsForCut",
+  "row": "laterMachineWaitsForCut",
+  "maxSteps": 4,
+  "initial": "short",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "laterMigrate"
+    },
+    {
+      "act": "deliver",
+      "choice": "other"
+    },
+    {
+      "act": "attempt",
+      "choice": "laterMigrate"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "short",
+      "vars": {
+        "state": {
+          "cutCount": 2,
+          "cutLast": "last",
+          "laterWrote": 0,
+          "shard": ["last"],
+          "switched": false,
+          "waiting": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "laterMigrate",
+      "vars": {
+        "state": {
+          "cutCount": 2,
+          "cutLast": "last",
+          "laterWrote": 0,
+          "shard": ["last"],
+          "switched": false,
+          "waiting": true
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "other",
+      "vars": {
+        "state": {
+          "cutCount": 2,
+          "cutLast": "last",
+          "laterWrote": 0,
+          "shard": ["last", "other"],
+          "switched": false,
+          "waiting": true
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "laterMigrate",
+      "vars": {
+        "state": {
+          "cutCount": 2,
+          "cutLast": "last",
+          "laterWrote": 1,
+          "shard": ["last", "other"],
+          "switched": true,
+          "waiting": false
+        }
+      }
+    }
+  ]
+}

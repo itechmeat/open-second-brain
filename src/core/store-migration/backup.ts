@@ -271,6 +271,12 @@ function copyVerified(file: string, target: string, root: string, path: string):
   throw new MigrationBackupError(`${path} kept changing while it was backed up`);
 }
 
+/** In-process hooks of the backup step, so a test can corrupt a copy between writes. */
+export interface MigrationBackupHooks {
+  /** After the manifest is written, before the test restore reads the copies. */
+  readonly afterManifest?: () => void;
+}
+
 /**
  * Copy and verify every backup-class surface of `vault` into
  * `migrationDir`. Throws {@link MigrationBackupError} on any failure;
@@ -281,6 +287,7 @@ export function takeMigrationBackups(
   catalogue: ReadonlyArray<CatalogueEntry>,
   migrationDir: string,
   snapshot: string | null,
+  hooks: MigrationBackupHooks = {},
 ): MigrationBackup {
   const root = join(migrationDir, BACKUP_DIR);
   try {
@@ -297,6 +304,7 @@ export function takeMigrationBackups(
       join(root, MANIFEST_FILE),
       `${JSON.stringify({ snapshot, files: rows, vault: of }, null, 2)}\n`,
     );
+    hooks.afterManifest?.();
     verifyRestore(root, rows);
     dropEarlierSnapshotCopies(root, snapshot);
     return { dir: root, snapshot, files: rows, vault: of };

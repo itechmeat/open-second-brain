@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "schedule": "rollbackRestoresWhole",
+  "row": "rollbackRestoresWhole",
+  "maxSteps": 5,
+  "initial": "prepared",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "rollbackCrashAfterReplay"
+    },
+    {
+      "act": "resume",
+      "choice": "resume"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "prepared",
+      "vars": {
+        "state": {
+          "journalDone": false,
+          "lateInStore": true,
+          "recordPresent": false,
+          "restoredState": false,
+          "snapshotPresent": true,
+          "switched": true
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "rollbackCrashAfterReplay",
+      "vars": {
+        "state": {
+          "journalDone": true,
+          "lateInStore": true,
+          "recordPresent": true,
+          "restoredState": true,
+          "snapshotPresent": true,
+          "switched": true
+        }
+      }
+    },
+    {
+      "action": "resume",
+      "choice": "resume",
+      "vars": {
+        "state": {
+          "journalDone": false,
+          "lateInStore": true,
+          "recordPresent": true,
+          "restoredState": false,
+          "snapshotPresent": true,
+          "switched": false
+        }
+      }
+    }
+  ]
+}

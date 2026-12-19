@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "schedule": "oneRunnerPerVault",
+  "row": "oneRunnerPerVault",
+  "maxSteps": 3,
+  "initial": "live",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "rollback"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "live",
+      "vars": {
+        "state": {
+          "firstWasRunning": false,
+          "gateKind": "migrate",
+          "gatePresent": true,
+          "gateStart": "start-1",
+          "holderAlive": true,
+          "holderStart": "start-1",
+          "refused": false,
+          "secondStarted": false
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "rollback",
+      "vars": {
+        "state": {
+          "firstWasRunning": true,
+          "gateKind": "migrate",
+          "gatePresent": true,
+          "gateStart": "start-1",
+          "holderAlive": true,
+          "holderStart": "start-1",
+          "refused": true,
+          "secondStarted": false
+        }
+      }
+    }
+  ]
+}

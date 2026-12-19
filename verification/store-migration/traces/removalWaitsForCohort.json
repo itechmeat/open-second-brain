@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "schedule": "removalWaitsForCohort",
+  "row": "removalWaitsForCohort",
+  "maxSteps": 4,
+  "initial": "two",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "remove"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "two",
+      "vars": {
+        "state": {
+          "attemptPending": false,
+          "cohort": ["dev-a", "dev-b", "dev-c"],
+          "forced": false,
+          "inFlight": [],
+          "refused": false,
+          "removed": false,
+          "retired": [],
+          "switched": ["dev-a"]
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "remove",
+      "vars": {
+        "state": {
+          "attemptPending": true,
+          "cohort": ["dev-a", "dev-b", "dev-c"],
+          "forced": false,
+          "inFlight": [],
+          "refused": true,
+          "removed": false,
+          "retired": [],
+          "switched": ["dev-a"]
+        }
+      }
+    }
+  ]
+}

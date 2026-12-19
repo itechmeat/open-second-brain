@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "schedule": "lateLinesOnce",
+  "row": "lateLinesOnce",
+  "maxSteps": 4,
+  "initial": "one",
+  "steps": [
+    {
+      "act": "attempt",
+      "choice": "firstImport"
+    },
+    {
+      "act": "deliver",
+      "choice": "editAppend"
+    },
+    {
+      "act": "attempt",
+      "choice": "lateImport"
+    },
+    {
+      "act": "attempt",
+      "choice": "lateImport"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "one",
+      "vars": {
+        "state": {
+          "hasLine2": false,
+          "hasWatermark": false,
+          "imported2": 0,
+          "importedV1": 0,
+          "importedV2": 0,
+          "knownLine1": "",
+          "knownLines": 0,
+          "line1": "v1"
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "firstImport",
+      "vars": {
+        "state": {
+          "hasLine2": false,
+          "hasWatermark": true,
+          "imported2": 0,
+          "importedV1": 1,
+          "importedV2": 0,
+          "knownLine1": "v1",
+          "knownLines": 1,
+          "line1": "v1"
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "editAppend",
+      "vars": {
+        "state": {
+          "hasLine2": true,
+          "hasWatermark": true,
+          "imported2": 0,
+          "importedV1": 1,
+          "importedV2": 0,
+          "knownLine1": "v1",
+          "knownLines": 1,
+          "line1": "v2"
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "lateImport",
+      "vars": {
+        "state": {
+          "hasLine2": true,
+          "hasWatermark": true,
+          "imported2": 1,
+          "importedV1": 1,
+          "importedV2": 1,
+          "knownLine1": "v2",
+          "knownLines": 2,
+          "line1": "v2"
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "lateImport",
+      "vars": {
+        "state": {
+          "hasLine2": true,
+          "hasWatermark": true,
+          "imported2": 1,
+          "importedV1": 1,
+          "importedV2": 1,
+          "knownLine1": "v2",
+          "knownLines": 2,
+          "line1": "v2"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "schedule": "rollbackOnce",
+  "row": "rollbackOnce",
+  "maxSteps": 4,
+  "initial": "idle",
+  "steps": [
+    {
+      "act": "deliver",
+      "choice": "late"
+    },
+    {
+      "act": "attempt",
+      "choice": "rollback"
+    }
+  ],
+  "states": [
+    {
+      "action": "init",
+      "choice": "idle",
+      "vars": {
+        "state": {
+          "gateAlive": false,
+          "gatePresent": false,
+          "gateStart": "",
+          "procStart": "",
+          "refused": false,
+          "rolledBack": false,
+          "snapshot": ["r1"],
+          "store": ["r1"],
+          "switched": true,
+          "writesR1": 0,
+          "writesR2": 0
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "choice": "late",
+      "vars": {
+        "state": {
+          "gateAlive": false,
+          "gatePresent": false,
+          "gateStart": "",
+          "procStart": "",
+          "refused": false,
+          "rolledBack": false,
+          "snapshot": ["r1"],
+          "store": ["r1", "r2"],
+          "switched": true,
+          "writesR1": 0,
+          "writesR2": 0
+        }
+      }
+    },
+    {
+      "action": "attempt",
+      "choice": "rollback",
+      "vars": {
+        "state": {
+          "gateAlive": false,
+          "gatePresent": false,
+          "gateStart": "",
+          "procStart": "",
+          "refused": false,
+          "rolledBack": true,
+          "snapshot": ["r1"],
+          "store": ["r1", "r2"],
+          "switched": false,
+          "writesR1": 0,
+          "writesR2": 1
+        }
+      }
+    }
+  ]
+}

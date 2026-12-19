@@ -1,0 +1,11 @@
+--- a/src/core/store-migration/migrate.ts
++++ b/src/core/store-migration/migrate.ts
+@@ -967,7 +967,7 @@
+       ),
+       sync_copies_archive: syncArchive?.dir ?? null,
+     };
+-    if (gaps.length > 0) {
++    if (false) {
+       save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });
+       return {
+         ok: false,
