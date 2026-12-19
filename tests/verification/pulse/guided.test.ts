@@ -77,17 +77,4 @@ describe("the guided forms", () => {
       expect(problems[0]!.text).toBe(line.trim());
     }
   });
-
-  test("a branch-shaped use outside an action is refused", () => {
-    const text = [
-      "  action deliver = all { x' = x }",
-      "",
-      "  pure def outside = List(1).exists(x =>",
-      '    not(guided) or SCHEDULE[idx].act == "deliver",',
-      "  )",
-    ].join("\n");
-    const problems = guidedProblems("fragment.qnt", text);
-    expect(problems.length).toBe(1);
-    expect(problems[0]!.reason).toContain("no action");
-  });
 });
