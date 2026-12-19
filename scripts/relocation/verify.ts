@@ -14,6 +14,7 @@ import ts from "typescript";
 
 import { readCatalogue, CATALOGUE_PATH } from "../boundaries/catalogue.ts";
 import { buildGraph } from "../boundaries/graph.ts";
+import { listDeclarations } from "../boundaries/units.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { withRevisionTree } from "../boundaries/revision-tree.ts";
 import { moduleCycles, plannedModules, proposals } from "../boundaries/planned.ts";
@@ -133,9 +134,11 @@ function mirrorBytes(
   return text === null ? null : bytesOf(mirror.spec.transform(text));
 }
 
-/** Whether a path is the declaration of a module. */
+/** Whether a path is the declaration at the root of a module unit. */
 function isDeclarationPath(path: string): boolean {
-  return path.startsWith("src/") && path.endsWith("/module.json");
+  if (!path.startsWith("src/")) return false;
+  const declaration = listDeclarations([path])[0];
+  return declaration !== undefined && declaration.placed;
 }
 
 function isRecordPath(path: string): boolean {
@@ -646,7 +649,11 @@ function compareTrees(
       const headText = headBytes === null ? null : textOf(headBytes);
       // A catalogue listed as manual has its whole diff printed beside its class.
       if (manualSet.has(path)) manualDiffs.push(lineDiff(path, baseText ?? "", headText ?? ""));
-      if (baseText === null || headText === null || !compareCatalogue(baseText, headText)) {
+      if (
+        baseText === null ||
+        headText === null ||
+        !compareCatalogue(baseText, headText, [...headInventory])
+      ) {
         finding("catalogue", path, "the catalogue differs beyond its movable fields");
       }
       continue;

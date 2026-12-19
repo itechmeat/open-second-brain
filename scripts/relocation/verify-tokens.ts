@@ -9,9 +9,14 @@
 import ts from "typescript";
 
 import { requireSites, untilFor } from "./direct-stage.ts";
-import { flatRootClaimant, type Catalogue } from "../boundaries/catalogue.ts";
+import {
+  flatRootClaimant,
+  isFlatRootFile,
+  parseCatalogue,
+  type Catalogue,
+} from "../boundaries/catalogue.ts";
 import type { ShimTargets } from "../boundaries/shims.ts";
-import { unitOf } from "../boundaries/units.ts";
+import { SOURCE_PREFIX, unitOf } from "../boundaries/units.ts";
 
 import { canonical } from "./plan.ts";
 import { mappedText } from "./references.ts";
@@ -482,16 +487,31 @@ function claimedEntries(row: Record<string, unknown>): string[] {
   return [...new Set([...name, ...unitsAndGroups(row)])];
 }
 
+/** Whether a catalogue group pattern matches a path relative to `src/`. */
+function groupMatches(pattern: string, relative: string): boolean {
+  const source = pattern
+    .split("*")
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[^/]*");
+  return new RegExp(`^${source}$`).test(relative);
+}
+
 /**
  * Whether the head catalogue follows from the base one under a
  * relocation: every base row keeps its fixed fields, or is renamed after
  * one of its units; an added row takes at least one unit or group a base
  * row held and nothing else, a module split off another one, and keeps
- * the fixed fields of every row it takes from; and the mark
- * of a hypothesis settles only on a row that lost a unit or a group to an
- * added row. The units, groups, `allow` and `intended` of a row move freely.
+ * the fixed fields of every row it takes from; a group moved to an added
+ * row claims the matching flat-root files that the retained row no
+ * longer claims; and the mark of a hypothesis settles only on a row that
+ * lost a unit or a group to an added row. The units, groups, `allow` and
+ * `intended` of a row move freely.
  */
-export function compareCatalogue(baseText: string, headText: string): boolean {
+export function compareCatalogue(
+  baseText: string,
+  headText: string,
+  flatRootFiles: ReadonlyArray<string> = [],
+): boolean {
   let base: unknown;
   let head: unknown;
   try {
@@ -516,6 +536,9 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
     headRows.push(row as Record<string, unknown>);
   }
   if (new Set(headRows.map((row) => row["name"])).size !== headRows.length) return false;
+  const parsedHead = parseCatalogue(headText);
+  if (!("catalogue" in parsedHead)) return false;
+  const headClaimant = flatRootClaimant(parsedHead.catalogue);
   const names = catalogueRowNames(baseModules, headModules);
   const records = (rows: ReadonlyArray<unknown>): Array<Record<string, unknown>> =>
     rows.flatMap((row) =>
@@ -526,7 +549,6 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   const headByName = new Map(headRows.map((row) => [row["name"] as string, row] as const));
   const renamed = new Set(names.values());
   const added = [...headByName].filter(([name]) => !renamed.has(name));
-  const addedEntries = new Set(added.flatMap(([, row]) => claimedEntries(row)));
   const baseEntries = new Set(records(baseModules).flatMap(claimedEntries));
   // A unit or a group lies in one row: a module split off another one
   // takes it, and the row it leaves no longer claims it. A row claims
@@ -549,17 +571,49 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
     records(baseModules).filter((row) =>
       claimedEntries(row).some((entry) => entries.includes(entry)),
     );
-  if (
-    added.some(([, row]) => {
-      const entries = unitsAndGroups(row);
-      return (
-        entries.length === 0 ||
-        entries.some((entry) => !baseEntries.has(entry) || holders.get(entry) !== 1) ||
-        origins(entries).some((origin) => canonical(fixed(origin)) !== canonical(fixed(row)))
-      );
-    })
-  ) {
-    return false;
+  // Only a validated transfer from a base row to an added row justifies
+  // settling a hypothesis. An added row whose own name is a unit a base
+  // row held is held to the same uniqueness and fixed-field rules as a
+  // listed unit; a fresh root name that claims no base unit stays free.
+  const transfers = new Set<string>();
+  for (const [name, row] of added) {
+    const listed = unitsAndGroups(row);
+    if (listed.length === 0) return false;
+    const claimedName = baseEntries.has(name);
+    const entries = claimedName && !listed.includes(name) ? [name, ...listed] : listed;
+    if (
+      listed.some((entry) => !baseEntries.has(entry) || holders.get(entry) !== 1) ||
+      (claimedName && holders.get(name) !== 1) ||
+      origins(entries).some((origin) => canonical(fixed(origin)) !== canonical(fixed(row)))
+    ) {
+      return false;
+    }
+    for (const entry of listed) transfers.add(entry);
+    if (claimedName) transfers.add(name);
+  }
+  // A group moved from a retained row to an added row is transferred only
+  // when the retained row no longer claims the flat-root files that match
+  // it and the added row does: a broader group of the retained row may
+  // still claim them ahead of the added row.
+  for (const [baseName, headName] of names) {
+    const baseRow = records(baseModules).find((row) => row["name"] === baseName);
+    const headRow = headByName.get(headName);
+    if (baseRow === undefined || headRow === undefined) continue;
+    const headClaims = claimedEntries(headRow);
+    const baseGroups = Array.isArray(baseRow["groups"])
+      ? baseRow["groups"].filter((entry): entry is string => typeof entry === "string")
+      : [];
+    for (const group of baseGroups) {
+      if (headClaims.includes(group)) continue;
+      const destination = added.find(([, row]) => claimedEntries(row).includes(group));
+      if (destination === undefined) continue;
+      const destinationName = destination[0];
+      for (const file of flatRootFiles) {
+        if (!file.startsWith(SOURCE_PREFIX) || !isFlatRootFile(file)) continue;
+        if (!groupMatches(group, file.slice(SOURCE_PREFIX.length))) continue;
+        if (headClaimant(file)?.name !== destinationName) return false;
+      }
+    }
   }
   for (const row of baseModules) {
     if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
@@ -576,7 +630,7 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
       // A mark settles on the row a module was split off, never elsewhere.
       const headClaims = claimedEntries(headRow);
       const split = claimedEntries(baseRow).some(
-        (entry) => addedEntries.has(entry) && !headClaims.includes(entry),
+        (entry) => transfers.has(entry) && !headClaims.includes(entry),
       );
       if (!(baseHypothesis === true && headHypothesis === false && split)) return false;
     }

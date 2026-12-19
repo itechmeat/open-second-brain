@@ -242,6 +242,97 @@ describe("catalogue equivalence", () => {
     expect(settled.exitCode).toBe(0);
   });
 
+  test("an added row named after a base unit must be its only holder", () => {
+    const base = catalogue([
+      row("core/aa", { units: ["core/aa", "core/feed"], hypothesis: true }),
+      row("core/bb", { units: ["core/bb", "core/spare"] }),
+    ]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/aa", { units: ["core/aa"] }),
+        row("core/bb", { units: ["core/bb", "core/feed"] }),
+        row("core/feed", { units: ["core/spare"] }),
+      ]),
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("catalogue");
+  });
+
+  test("an added row named after a base unit inherits that row's fixed fields", () => {
+    const base = catalogue([
+      row("core/aa", { layer: "host", units: ["core/aa", "core/feed"], hypothesis: true }),
+      row("core/bb", { units: ["core/bb", "core/spare"] }),
+    ]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/aa", { layer: "host", units: ["core/aa"] }),
+        row("core/bb", { units: ["core/bb"] }),
+        row("core/feed", { units: ["core/spare"] }),
+      ]),
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("catalogue");
+  });
+
+  test("a fresh root name that claims an existing unit still settles a hypothesis", () => {
+    const base = catalogue([row("core/aa", { units: ["core/aa", "core/feed"], hypothesis: true })]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/aa", { units: ["core/aa"] }),
+        row("core/split", { units: ["core/feed"] }),
+      ]),
+    );
+    const result = verify(root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a transferred group must claim its flat-root files ahead of the retained row", () => {
+    const base = catalogue([row("core/aa", { groups: ["core/brief*.ts"], hypothesis: true })]);
+    const root = repo({
+      ...baseTree(),
+      "src/core/brief.ts": BODY,
+      "docs/module-catalogue.json": base,
+    });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/aa", { groups: ["core/*.ts"] }),
+        row("core/briefs", { units: [], groups: ["core/brief*.ts"] }),
+      ]),
+    );
+    const shadowed = verify(root);
+    expect(shadowed.exitCode).toBe(1);
+    expect(codes(shadowed)).toContain("catalogue");
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/briefs", { units: [], groups: ["core/brief*.ts"] }),
+        row("core/aa", { groups: ["core/*.ts"] }),
+      ]),
+    );
+    const transferred = verify(root);
+    expect(transferred.report.refusals).toEqual([]);
+    expect(transferred.exitCode).toBe(0);
+  });
+
   test("an added row that changes the layer or the tier of its origin is a finding", () => {
     const base = catalogue([row("core/aa", { units: ["core/aa", "core/brief"] })]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
@@ -824,6 +915,41 @@ describe("declarations", () => {
     const followed = verify(root, plan);
     expect(followed.report.refusals).toEqual([]);
     expect(followed.exitCode).toBe(0);
+  });
+
+  test("a nested module.json fixture reaches the manual exemption, while a unit declaration is still checked", () => {
+    const FIXTURE = "src/core/brain/sessions/fixtures/module.json";
+    const fixturePlan: DirectPlan = {
+      ...MOVES,
+      manual: [{ file: FIXTURE, reason: "the fixture holds a sample declaration" }],
+    };
+    const root = repo({ ...baseTree(), [FIXTURE]: "[]\n" });
+    direct(root, fixturePlan);
+    const result = verify(root, fixturePlan);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+
+    const DECLARATION = "src/core/alpha/module.json";
+    const controlPlan: DirectPlan = {
+      ...MOVES,
+      manual: [
+        { file: DECLARATION, reason: "the declaration is checked before its exemption" },
+        { file: FIXTURE, reason: "the fixture holds a sample declaration" },
+      ],
+    };
+    const controlRoot = repo({
+      ...baseTree(),
+      [DECLARATION]: "[]\n",
+      [FIXTURE]: "[]\n",
+    });
+    direct(controlRoot, controlPlan);
+    const control = verify(controlRoot, controlPlan);
+    expect(control.exitCode).toBe(1);
+    expect(control.report.refusals).toContainEqual({
+      from: DECLARATION,
+      code: "declared",
+      detail: "a declaration is no object",
+    });
   });
 });
 

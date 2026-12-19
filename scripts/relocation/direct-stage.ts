@@ -225,14 +225,55 @@ const FILE_URL_MEMBERS: ReadonlySet<string> = new Set(["url"]);
 const DIRNAME = "dirname";
 const FILE_URL_TO_PATH = "fileURLToPath";
 
-/** Whether an expression is a call of the function `name`, plain or as a member. */
-function isCallOf(node: ts.Expression, name: string): node is ts.CallExpression {
+/** The modules whose function of a name reads the location of the file. */
+const LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
+  [DIRNAME]: new Set(["node:path", "path"]),
+  [FILE_URL_TO_PATH]: new Set(["node:url", "url"]),
+};
+
+/** The bindings of a file that decide whether a name names its location. */
+interface FileBindings {
+  readonly counts: ReadonlyMap<string, number>;
+  readonly assigned: ReadonlySet<string>;
+  readonly imports: ReadonlyMap<string, string>;
+}
+
+/** Whether a name is left to the global scope of the file. */
+function isGlobalName(name: string, bindings: FileBindings): boolean {
+  return !bindings.counts.has(name) && !bindings.assigned.has(name);
+}
+
+/** Whether a name resolves to an import of one of `modules`, or to a global. */
+function resolvesToModule(
+  name: string,
+  modules: ReadonlySet<string>,
+  bindings: FileBindings,
+): boolean {
+  const imported = bindings.imports.get(name);
+  if (imported !== undefined) {
+    return bindings.counts.get(name) === 1 && modules.has(imported);
+  }
+  return isGlobalName(name, bindings);
+}
+
+/** Whether an expression is a call of `name` that resolves to its location function. */
+function isCallOf(
+  node: ts.Expression,
+  name: string,
+  bindings: FileBindings,
+): node is ts.CallExpression {
   if (!ts.isCallExpression(node) || node.arguments.length !== 1) return false;
+  const modules = LOCATION_MODULES[name];
+  if (modules === undefined) return false;
   const callee = skipParentheses(node.expression);
-  return (
-    (ts.isIdentifier(callee) && callee.text === name) ||
-    (ts.isPropertyAccessExpression(callee) && callee.name.text === name)
-  );
+  if (ts.isIdentifier(callee)) {
+    return callee.text === name && resolvesToModule(name, modules, bindings);
+  }
+  if (ts.isPropertyAccessExpression(callee) && callee.name.text === name) {
+    const object = skipParentheses(callee.expression);
+    return ts.isIdentifier(object) && resolvesToModule(object.text, modules, bindings);
+  }
+  return false;
 }
 
 function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): boolean {
@@ -247,29 +288,78 @@ function isImportMetaMember(node: ts.Expression, members: ReadonlySet<string>): 
 
 /**
  * Whether an expression, parentheses looked through, is the path of the
- * file: `import.meta.path`, `import.meta.filename`, `__filename` or
- * `fileURLToPath(import.meta.url)`.
+ * file: `import.meta.path`, `import.meta.filename`, a global `__filename`
+ * or `fileURLToPath(import.meta.url)` from a URL module.
  */
-function isFilePath(node: ts.Expression): boolean {
+function isFilePath(node: ts.Expression, bindings: FileBindings): boolean {
   const expression = skipParentheses(node);
-  if (ts.isIdentifier(expression)) return expression.text === FILE_PATH_GLOBAL;
+  if (ts.isIdentifier(expression)) {
+    return expression.text === FILE_PATH_GLOBAL && isGlobalName(FILE_PATH_GLOBAL, bindings);
+  }
   if (isImportMetaMember(expression, FILE_PATH_MEMBERS)) return true;
   return (
-    isCallOf(expression, FILE_URL_TO_PATH) &&
+    isCallOf(expression, FILE_URL_TO_PATH, bindings) &&
     isImportMetaMember(skipParentheses(expression.arguments[0]!), FILE_URL_MEMBERS)
   );
 }
 
+/** What an expression, parentheses looked through, may hold as a join base. */
+type FileDirectoryKind = "file" | "maybe-file" | "other";
+
 /**
- * Whether an expression, parentheses looked through, is the directory of
- * the file: `import.meta.dir`, `import.meta.dirname`, `__dirname`,
- * `dirname` of the path of the file, or a name bound to one of them.
+ * What an expression may hold as the directory of the file: `import.meta.dir`,
+ * `import.meta.dirname`, `__dirname`, `dirname` of the path of the file, or
+ * a name bound to one of them. The `dirname` of a `__filename` the file itself
+ * declares or assigns may hold another directory, so it is read both ways.
  */
-function isFileDirectory(node: ts.Expression, bound: ReadonlySet<string>): boolean {
+function fileDirectoryKind(
+  node: ts.Expression,
+  bound: ReadonlySet<string>,
+  bindings: FileBindings,
+): FileDirectoryKind {
   const expression = skipParentheses(node);
-  if (ts.isIdentifier(expression)) return bound.has(expression.text);
-  if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return true;
-  return isCallOf(expression, DIRNAME) && isFilePath(expression.arguments[0]!);
+  if (ts.isIdentifier(expression)) return bound.has(expression.text) ? "file" : "other";
+  if (isImportMetaMember(expression, FILE_DIRECTORY_MEMBERS)) return "file";
+  if (!isCallOf(expression, DIRNAME, bindings)) return "other";
+  const argument = skipParentheses(expression.arguments[0]!);
+  if (isFilePath(argument, bindings)) return "file";
+  if (
+    ts.isIdentifier(argument) &&
+    argument.text === FILE_PATH_GLOBAL &&
+    !isGlobalName(FILE_PATH_GLOBAL, bindings)
+  ) {
+    return "maybe-file";
+  }
+  return "other";
+}
+
+/** The module specifier each import binding of a file names, by its local name. */
+function importedModules(sourceFile: ts.SourceFile): Map<string, string> {
+  const imports = new Map<string, string>();
+  const bind = (name: ts.Identifier, specifier: ts.Expression | undefined): void => {
+    if (specifier !== undefined && ts.isStringLiteralLike(specifier)) {
+      imports.set(name.text, specifier.text);
+    }
+  };
+  for (const statement of sourceFile.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause;
+      if (clause === undefined) continue;
+      if (clause.name !== undefined) bind(clause.name, statement.moduleSpecifier);
+      const bindings = clause.namedBindings;
+      if (bindings === undefined) continue;
+      if (ts.isNamespaceImport(bindings)) bind(bindings.name, statement.moduleSpecifier);
+      else {
+        for (const element of bindings.elements) bind(element.name, statement.moduleSpecifier);
+      }
+    } else if (
+      ts.isImportEqualsDeclaration(statement) &&
+      ts.isExternalModuleReference(statement.moduleReference)
+    ) {
+      bind(statement.name, statement.moduleReference.expression);
+    }
+  }
+  return imports;
 }
 
 /**
@@ -306,7 +396,8 @@ function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
         ts.isClassDeclaration(node) ||
         ts.isImportClause(node) ||
         ts.isImportSpecifier(node) ||
-        ts.isNamespaceImport(node))
+        ts.isNamespaceImport(node) ||
+        ts.isImportEqualsDeclaration(node))
     ) {
       counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
     }
@@ -354,6 +445,7 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   const fileDirectories = new Set<string>();
   const possibleFileDirectories = new Set<string>();
   const assigned = new Set<string>();
+  const imports = importedModules(sourceFile);
   const declarations: ts.VariableDeclaration[] = [];
   const assignments: Array<{ readonly name: string; readonly value: ts.Expression }> = [];
   const collect = (node: ts.Node): void => {
@@ -381,6 +473,7 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
     ts.forEachChild(node, collect);
   };
   collect(sourceFile);
+  const bindings: FileBindings = { counts, assigned, imports };
   const addPossible = (name: string): boolean => {
     if (possibleFileDirectories.has(name)) return false;
     possibleFileDirectories.add(name);
@@ -409,20 +502,23 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
       if (node.name === undefined || !ts.isIdentifier(node.name)) continue;
       if (node.initializer === undefined || ts.isStringLiteralLike(node.initializer)) continue;
       const name = node.name.text;
-      if (isFileDirectory(node.initializer, possibleFileDirectories) && addPossible(name)) {
+      if (
+        fileDirectoryKind(node.initializer, possibleFileDirectories, bindings) !== "other" &&
+        addPossible(name)
+      ) {
         changed = true;
       }
       if (
         counts.get(name) === 1 &&
         isConstDeclaration(node) &&
-        isFileDirectory(node.initializer, fileDirectories) &&
+        fileDirectoryKind(node.initializer, fileDirectories, bindings) === "file" &&
         addFile(name)
       ) {
         changed = true;
       }
     }
     for (const assignment of assignments) {
-      if (isFileDirectory(assignment.value, possibleFileDirectories)) {
+      if (fileDirectoryKind(assignment.value, possibleFileDirectories, bindings) !== "other") {
         if (addPossible(assignment.name)) changed = true;
       }
     }
@@ -437,8 +533,10 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   };
   const baseOf = (before: ts.Expression | undefined): JoinBase => {
     if (before === undefined) return "other";
-    if (isFileDirectory(before, fileDirectories)) return "file";
-    if (isFileDirectory(before, possibleFileDirectories)) return "maybe-file";
+    if (fileDirectoryKind(before, fileDirectories, bindings) === "file") return "file";
+    if (fileDirectoryKind(before, possibleFileDirectories, bindings) !== "other") {
+      return "maybe-file";
+    }
     return "other";
   };
   const out: JoinRun[] = [];

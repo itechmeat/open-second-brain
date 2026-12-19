@@ -358,6 +358,99 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     ]);
   });
 
+  const SHADOWED_FILENAME_FORMS: ReadonlyArray<readonly [string, string]> = [
+    [
+      "a parameter named __filename",
+      `import { dirname, join, resolve } from "node:path";\nexport function probe(__filename = resolve(import.meta.dir, "..")): string {\n  return join(dirname(__filename), "src", "core", "old", "a.ts");\n}\n`,
+    ],
+    [
+      "a const alias of dirname of a local __filename",
+      `import { dirname, join, resolve } from "node:path";\nexport function probe(__filename = resolve(import.meta.dir, "..")): string {\n  const base = dirname(__filename);\n  return join(base, "src", "core", "old", "a.ts");\n}\n`,
+    ],
+    [
+      "an assigned __filename",
+      `import { dirname, join, resolve } from "node:path";\nconst root = (): string => resolve(import.meta.dir, "..");\n__filename = root();\nexport const p = join(dirname(__filename), "src", "core", "old", "a.ts");\n`,
+    ],
+  ];
+
+  test.each(SHADOWED_FILENAME_FORMS)(
+    "a join after dirname of %s keeps the repository reading",
+    (_, text) => {
+      const SCRIPT = "scripts/probe.ts";
+      const root = tree({ [A]: BODY, [SCRIPT]: text });
+      const result = runDirect(root, plan(false));
+      expect(result.exitCode).toBe(1);
+      expect(result.report.refusals).toEqual([
+        {
+          from: SCRIPT,
+          code: "unresolved-reference",
+          detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+        },
+      ]);
+    },
+  );
+
+  const LOCAL_LOCATION_CALLEE_FORMS: ReadonlyArray<readonly [string, string]> = [
+    [
+      "a local dirname function",
+      `import { join, resolve } from "node:path";\nconst ROOT = resolve(import.meta.dir, "..");\nfunction dirname(p: string): string {\n  return p.length > 0 ? ROOT : p;\n}\nconst base = dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a dirname import from another module",
+      `import { join, resolve } from "node:path";\nimport { dirname } from "node:fs";\nconst ROOT = resolve(import.meta.dir, "..");\nconst base = dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a member dirname of another module",
+      `import { join, resolve } from "node:path";\nimport paths from "node:fs";\nconst ROOT = resolve(import.meta.dir, "..");\nconst base = paths.dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a local fileURLToPath function",
+      `import { dirname, join, resolve } from "node:path";\nfunction fileURLToPath(u: string): string {\n  return u.length > 0 ? resolve(import.meta.dir, "..", "file") : u;\n}\nconst base = dirname(fileURLToPath(import.meta.url));\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a fileURLToPath import from another module",
+      `import { dirname, join, resolve } from "node:path";\nimport { fileURLToPath } from "node:fs";\nconst ROOT = resolve(import.meta.dir, "..");\nconst base = dirname(fileURLToPath(import.meta.url));\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+  ];
+
+  test.each(LOCAL_LOCATION_CALLEE_FORMS)("a join after %s names the moved file", (_, text) => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = tree({ [A]: BODY, [SCRIPT]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
+  test.each([
+    [
+      "a named dirname import",
+      `import { dirname, join } from "node:path";\nconst base = dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a path namespace import",
+      `import * as path from "node:path";\nimport { join } from "node:path";\nconst base = path.dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+    [
+      "a path default import",
+      `import path, { join } from "node:path";\nconst base = path.dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    ],
+  ])(
+    "a join after dirname of the global __filename through %s keeps the file reading",
+    (_, text) => {
+      const SCRIPT = "scripts/probe.ts";
+      const root = tree({ [A]: BODY, [SCRIPT]: text });
+      const result = runDirect(root, plan(false));
+      expect(result.report.refusals).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+  );
+
   test("a join that climbs from an unknown base with a parent segment names the moved file", () => {
     const SCRIPT = "scripts/tools/probe.ts";
     const root = tree({
@@ -688,6 +781,52 @@ describe("verify reports a stale relative form until it is rewritten", () => {
     );
     expect(findings).toHaveLength(1);
     expect(findings[0]?.detail).toContain("../../../src/core/old/a.ts");
+    expect(stale.exitCode).toBe(1);
+  });
+
+  test("a join after dirname of a shadowed __filename is stale until rewritten", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [SCRIPT]: `import { dirname, join, resolve } from "node:path";\nexport function probe(__filename = resolve(import.meta.dir, "..")): string {\n  return join(dirname(__filename), "src", "core", "old", "a.ts");\n}\n`,
+    });
+    const value: DirectPlan = {
+      ...plan(false),
+      manual: [{ file: SCRIPT, reason: "names the moved path through a local __filename" }],
+    };
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(stale.report.refusals).toContainEqual({
+      from: SCRIPT,
+      code: "stale",
+      detail: `${SCRIPT} still names ${A}`,
+    });
+    expect(stale.exitCode).toBe(1);
+  });
+
+  test("a join after a local dirname function is stale until rewritten", () => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = repo({
+      [A]: BODY,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      [SCRIPT]: `import { join, resolve } from "node:path";\nconst ROOT = resolve(import.meta.dir, "..");\nfunction dirname(p: string): string {\n  return p.length > 0 ? ROOT : p;\n}\nconst base = dirname(__filename);\nexport const p = join(base, "src", "core", "old", "a.ts");\n`,
+    });
+    const value: DirectPlan = {
+      ...plan(false),
+      manual: [{ file: SCRIPT, reason: "names the moved path through a local dirname" }],
+    };
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.exitCode).toBe(0);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(stale.report.refusals).toContainEqual({
+      from: SCRIPT,
+      code: "stale",
+      detail: `${SCRIPT} still names ${A}`,
+    });
     expect(stale.exitCode).toBe(1);
   });
 });
