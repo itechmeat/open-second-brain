@@ -1,0 +1,10 @@
+{
+  "isError": false,
+  "text": "{\n  \"count\": 0,\n  \"pref_id\": \"pref-concise-notes\",\n  \"records\": [],\n  \"warnings\": []\n}",
+  "structured": {
+    "pref_id": "pref-concise-notes",
+    "count": 0,
+    "records": [],
+    "warnings": []
+  }
+}

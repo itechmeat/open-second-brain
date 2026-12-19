@@ -1,0 +1,5 @@
+{
+  "stdout": "{\n  \"ok\": true,\n  \"id\": \"pref-local-formatter\",\n  \"kind\": \"preference\",\n  \"path\": \"Brain/preferences/pref-local-formatter.md\",\n  \"expiration\": \"2027-01-15\",\n  \"previous\": null,\n  \"changed\": true\n}\n",
+  "stderr": "",
+  "returncode": 0
+}

@@ -1,0 +1,119 @@
+{
+  "schema": "1",
+  "generated_at": "2026-06-15T12:00:00Z",
+  "vault_basename": "portability-fixture",
+  "preferences": [
+    {
+      "id": "pref-deterministic",
+      "topic": "alpha",
+      "scope": "writing",
+      "status": "confirmed",
+      "principle": "Keep portability fixtures deterministic.",
+      "applied_count": 2,
+      "violated_count": 0,
+      "confidence": "high",
+      "confidence_value": 0.9,
+      "pinned": false,
+      "last_evidence_at": null,
+      "created_at": "2026-05-01T09:00:00Z",
+      "confirmed_at": "2026-05-02T09:00:00Z",
+      "unconfirmed_until": "2026-05-08T09:00:00Z",
+      "revision": 0,
+      "aliases": null,
+      "tags": ["brain/preference"],
+      "evidenced_by": [],
+      "body": "## Principle\n\nKeep portability fixtures deterministic."
+    },
+    {
+      "id": "pref-trial",
+      "topic": "beta",
+      "scope": "writing",
+      "status": "unconfirmed",
+      "principle": "Prefer literal fixture text.",
+      "applied_count": 0,
+      "violated_count": 0,
+      "confidence": "low",
+      "confidence_value": null,
+      "pinned": false,
+      "last_evidence_at": null,
+      "created_at": "2026-05-03T09:00:00Z",
+      "confirmed_at": null,
+      "unconfirmed_until": "2026-05-10T09:00:00Z",
+      "revision": 0,
+      "aliases": null,
+      "tags": ["brain/preference"],
+      "evidenced_by": [],
+      "body": "## Principle\n\nPrefer literal fixture text."
+    }
+  ],
+  "graph": {
+    "version": "1",
+    "nodes": [
+      {
+        "id": "Alpha",
+        "path": "Notes/Alpha.md",
+        "title": "Alpha",
+        "links": ["Beta", "Gamma"],
+        "relations": {}
+      },
+      {
+        "id": "Beta",
+        "path": "Notes/Beta.md",
+        "title": "Beta",
+        "links": ["Alpha"],
+        "relations": {}
+      },
+      {
+        "id": "Gamma",
+        "path": "Deep/Gamma.md",
+        "title": "Gamma",
+        "links": [],
+        "relations": {}
+      }
+    ]
+  },
+  "pages": [
+    {
+      "path": "Deep/Gamma.md",
+      "kind": "note",
+      "confidence": null,
+      "provenance": null,
+      "citations": [],
+      "aliases": [],
+      "freshness": "2026-06-01T10:00:00Z"
+    },
+    {
+      "path": "Notes/Alpha.md",
+      "kind": "note",
+      "confidence": null,
+      "provenance": null,
+      "citations": ["Beta", "Gamma"],
+      "aliases": [],
+      "freshness": "2026-06-01T10:00:00Z"
+    },
+    {
+      "path": "Notes/Beta.md",
+      "kind": "note",
+      "confidence": null,
+      "provenance": null,
+      "citations": ["Alpha"],
+      "aliases": [],
+      "freshness": "2026-06-01T10:00:00Z"
+    }
+  ],
+  "sources": {
+    "sources": [
+      {
+        "agent": "fixture-agent",
+        "source_type": "live",
+        "active": 1,
+        "processed": 0,
+        "archived": 0,
+        "distinct_topics": 1
+      }
+    ],
+    "total_active": 1,
+    "total_processed": 0,
+    "total_archived": 0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "isError": false,
+  "text": "{\n  \"action\": \"tip\",\n  \"cycle\": false,\n  \"resolved_all\": true,\n  \"steps\": 0,\n  \"tip\": \"pref-concise-notes\"\n}",
+  "structured": {
+    "action": "tip",
+    "tip": "pref-concise-notes",
+    "steps": 0,
+    "cycle": false,
+    "resolved_all": true
+  }
+}

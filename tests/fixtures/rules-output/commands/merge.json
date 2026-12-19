@@ -1,0 +1,5 @@
+{
+  "stdout": "",
+  "stderr": "error: brain merge: topic mismatch: keep='local-formatter', drop='test-first'. Merge is for near-duplicate rules in the same bucket; use `o2b brain reject` if drop is wrong rather than redundant.\n",
+  "returncode": 1
+}

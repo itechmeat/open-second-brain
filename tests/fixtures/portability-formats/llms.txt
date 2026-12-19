@@ -1,0 +1,13 @@
+# portability-fixture — Brain preferences
+
+> Active preferences captured by Open Second Brain. Auto-generated
+> by `o2b brain export --format llms-txt`. The canonical files
+> live under `<vault>/Brain/preferences/`.
+
+## Confirmed
+
+- pref-deterministic (topic: alpha, scope: writing): Keep portability fixtures deterministic.
+
+## Unconfirmed
+
+- pref-trial (topic: beta, scope: writing): Prefer literal fixture text.

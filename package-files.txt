@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8827249 bytes
-# Maximum unpacked size: 30015071 bytes
+# Maximum packed size: 8834361 bytes
+# Maximum unpacked size: 30038546 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -2442,3 +2442,8 @@ templates/identity-reminder.txt
 templates/install/aider-context.md.tmpl
 tests/fixtures/decision-model/recall-inject-take.json
 tests/fixtures/decision-model/rerank-take.json
+tests/fixtures/decision-model/wire/closed-questions.json
+tests/fixtures/decision-model/wire/converse.json
+tests/fixtures/decision-model/wire/llm-emulation.json
+tests/fixtures/decision-model/wire/systemone.json
+tests/fixtures/decision-model/wire/vercel-evaluate.json

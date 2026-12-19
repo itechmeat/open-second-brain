@@ -1,0 +1,10 @@
+{
+  "isError": false,
+  "text": "{\n  \"absolute_log_path\": \"<root>/store/shared/log/test-device/2026-11.jsonl\",\n  \"agent\": \"evidence-agent\",\n  \"log_path\": \"<root>/store/shared/log/test-device/2026-11.jsonl\",\n  \"logged_at\": \"2026-11-15T12:00:00Z\"\n}",
+  "structured": {
+    "logged_at": "2026-11-15T12:00:00Z",
+    "log_path": "<root>/store/shared/log/test-device/2026-11.jsonl",
+    "absolute_log_path": "<root>/store/shared/log/test-device/2026-11.jsonl",
+    "agent": "evidence-agent"
+  }
+}

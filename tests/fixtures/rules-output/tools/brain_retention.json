@@ -1,0 +1,23 @@
+{
+  "isError": false,
+  "text": "{\n  \"generated_at\": \"2026-11-15T12:00:00.000Z\",\n  \"recommendations\": [\n    {\n      \"action\": \"improve\",\n      \"artifact_type\": \"retired_preference\",\n      \"id\": \"ret-no-tabs\",\n      \"path\": \"Brain/retired/ret-no-tabs.md\",\n      \"reason\": \"recent retired rule has no evidence trail; review whether it needs clarification\"\n    }\n  ],\n  \"schema_version\": 1,\n  \"summary\": {\n    \"improve\": 1,\n    \"keep\": 0,\n    \"park\": 0,\n    \"prune\": 0\n  }\n}",
+  "structured": {
+    "schema_version": 1,
+    "generated_at": "2026-11-15T12:00:00.000Z",
+    "summary": {
+      "keep": 0,
+      "improve": 1,
+      "park": 0,
+      "prune": 0
+    },
+    "recommendations": [
+      {
+        "id": "ret-no-tabs",
+        "artifact_type": "retired_preference",
+        "action": "improve",
+        "reason": "recent retired rule has no evidence trail; review whether it needs clarification",
+        "path": "Brain/retired/ret-no-tabs.md"
+      }
+    ]
+  }
+}
