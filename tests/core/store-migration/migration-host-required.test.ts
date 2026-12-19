@@ -51,6 +51,15 @@ describe("the store migration host record", () => {
     ).toThrow(StoreMigrationHostMissingError);
   });
 
+  test("runAutoStoreMigration refuses before any write when the host record has no owner protection", () => {
+    expect(() =>
+      runAutoStoreMigration("/nonexistent/vault", {
+        configPath: defaultConfigPath(),
+        host: { ...storeMigrationHost(), protectToOwner: undefined as never },
+      }),
+    ).toThrow(/owner protection is required/);
+  });
+
   test("startAutoLegacyRemoval refuses when the detached launcher is missing", () => {
     expect(() => startAutoLegacyRemoval("/nonexistent/vault", undefined, new Date())).toThrow(
       DetachedLauncherMissingError,
