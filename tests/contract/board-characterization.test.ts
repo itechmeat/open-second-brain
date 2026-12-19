@@ -159,7 +159,9 @@ describe("case 2: brain_board through mcpHarness", () => {
       reason: "done",
     });
     expect(closed.isError).toBe(false);
-    expect(JSON.stringify(closed.structured)).toContain("changed");
+    expect(
+      (closed.structured as { changed?: Array<{ identity: string }> }).changed?.[0]?.identity,
+    ).toBe(id);
     const shownAfter = await harness.call("brain_board", { action: "show", board: "common" });
     expect(shownAfter.isError).toBe(false);
     expect(JSON.stringify(shownAfter.structured)).toContain("looks-done");
@@ -332,8 +334,8 @@ describe("case 6: session-start block and the brief board lines", () => {
         closed: Record<string, number>;
       };
     };
-    expect(brief.board).toMatchObject({
-      opened: { todo: 2 },
+    expect(brief.board?.opened).toMatchObject({ todo: 2 });
+    expect({ moved: brief.board?.moved, closed: brief.board?.closed }).toEqual({
       moved: {},
       closed: {},
     });
