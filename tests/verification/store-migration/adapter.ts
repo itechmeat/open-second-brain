@@ -448,7 +448,11 @@ function rollbackJournalLines(dir: string): string[] {
 
 /** The errors a rename onto an occupied destination raises, by platform. */
 const MOVE_REFUSED_CODES: ReadonlyArray<string> = ["ENOTEMPTY", "EEXIST", "ENOTDIR", "EPERM"];
-/** The file that marks an occupied archive destination in replay and property checks. */
+/**
+ * The file that marks an occupied archive destination in replay and property checks.
+ * The destination is a non-empty directory: renaming onto an occupied directory
+ * is refused on every platform, while Windows replaces a file at that path.
+ */
 export const COLLISION_FILE = "collide.txt";
 
 function countRowsInLog(vault: string, needle: string): number {
