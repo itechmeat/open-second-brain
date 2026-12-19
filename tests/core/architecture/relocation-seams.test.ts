@@ -85,7 +85,8 @@ const valueEdge = (from: string, to: string): SeamEdge => ({
  * edges of `buildGraph` and the `require()` literal. An
  * edge that is added or comes back fails its case; a cut that removes an
  * edge takes it out of its list here, and the list of a finished case is
- * `[]`. Cases 4 and 5 are empty after the migration cuts.
+ * `[]`. Cases 4 and 5 are empty after the migration cuts; case 6 keeps
+ * its three edges by design, since `device-config.ts` is not cut.
  */
 const KNOWN = {
   /** Case 1: five from the board. */
@@ -266,7 +267,7 @@ describe("the relocation seams on the source tree", () => {
     expect(bad).toEqual(KNOWN.ownerCopy);
   });
 
-  test("case 6: no migration file imports device-config.ts (three pinned on the base), no file outside the unit imports it, and moving it to the host row adds no direction proposal", () => {
+  test("case 6: the three migration files that import device-config.ts stay pinned, no file outside the unit imports it, and moving it to the host row adds no direction proposal", () => {
     expect(REAL.edges.filter(isDeviceConfigSeam)).toEqual(KNOWN.deviceConfig);
     const outside = REAL.edges.filter(
       (edge) => edge.to === DEVICE_CONFIG && !edge.from.startsWith("src/core/store-migration/"),
