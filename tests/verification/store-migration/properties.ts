@@ -693,7 +693,7 @@ async function lateLinesBeforeRemoval(history: {
   const sandbox = makeSandbox("o2b-prop-held-");
   try {
     prepareSwitched(sandbox, []);
-    const secret =
+    const privateNote =
       "---\nid: sig-secret\ntopic: secret\nprinciple: secret\nvisibility: private\n---\nRaw.\n";
     if (history.scenario === "resumed") {
       const aside = join(sandbox.parent, "private-aside");
@@ -706,7 +706,7 @@ async function lateLinesBeforeRemoval(history: {
       );
       const archivedPage = join(archive, "Brain", "inbox", "2026-11-08-secret.md");
       mkdirSync(dirname(archivedPage), { recursive: true });
-      writeFileSync(archivedPage, secret);
+      writeFileSync(archivedPage, privateNote);
       const journal = join(migrationDir(sandbox.store()), "removal.json");
       mkdirSync(dirname(journal), { recursive: true });
       writeFileSync(
@@ -737,7 +737,7 @@ async function lateLinesBeforeRemoval(history: {
     if (history.scenario === "heldBack") {
       const aside = join(sandbox.parent, "private-aside");
       moveNeverHeld(sandbox.storeRoot, aside);
-      sandbox.write("Brain/inbox/2026-11-05-secret.md", secret);
+      sandbox.write("Brain/inbox/2026-11-05-secret.md", privateNote);
       result = removeLegacyEntry(sandbox.vault, sandbox.configPath);
       if (
         result.removed ||
