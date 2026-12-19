@@ -130,9 +130,9 @@ devices of the shared three-device vocabulary.
 ## Versions and time
 
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts`
-pins. The thirteen checks of `checks.json` ran serially in 181 seconds on a
+pins. The thirteen checks of `checks.json` ran serially in 209 seconds on a
 development machine with a warm Apalache; the longest, the invariant
-`convergence` at 10 steps, took 37 seconds. The rederivation of the
-twenty-four kept traces took 16 seconds on the TypeScript simulator. The sum of
-the protocol is 197 seconds, within the 900 seconds rule 13 allows a leg of
+`convergence` at 10 steps, took 31 seconds. The rederivation of the
+twenty-four kept traces took 10 seconds on the TypeScript simulator. The sum of
+the protocol is 219 seconds, within the 900 seconds rule 13 allows a leg of
 30 minutes.
