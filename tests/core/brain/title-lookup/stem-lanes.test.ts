@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The lanes whose page name carries a title slug inside a longer stem, as
@@ -92,6 +93,7 @@ const REWRITE_LANES: readonly RewriteLane[] = [
       const res = ingestSource(
         vault,
         { sourcePath: SOURCE, summary: "A summary.", extraction: { entities: [], relations: [] } },
+        SNAPSHOT_GATE,
         {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",

@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Link & Recall Intelligence Suite - end-to-end composition over one
@@ -122,7 +123,10 @@ test("the suite composes end to end on one vault", async () => {
     // -- 4. Communities: the 4-clique materializes a cluster note --------
     const communities = detectCommunities(store, { minSize: 4 });
     expect(communities.some((c) => c.size === 4)).toBe(true);
-    const materialized = materializeClusterNotes(vault, communities, { store, now: NOW });
+    const materialized = materializeClusterNotes(vault, communities, SNAPSHOT_GATE, {
+      store,
+      now: NOW,
+    });
     expect(materialized.written.length).toBeGreaterThanOrEqual(1);
     appendMetric(vault, {
       surface: "communities",

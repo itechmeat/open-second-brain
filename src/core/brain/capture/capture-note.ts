@@ -58,6 +58,7 @@ import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 
 import type { FrontmatterMap } from "../../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { atomicWriteText, renameWithRetry } from "../../fs-atomic.ts";
 import {
   BRAIN_CAPTURES_PROCESSED_REL,
@@ -507,7 +508,11 @@ export function readCaptureNote(vault: string, id: string): CaptureNote | null {
 }
 
 /** Move a staged capture into the processed archive through the contract. */
-export function archiveCapture(vault: string, id: string): CaptureNote {
+export function archiveCapture(
+  vault: string,
+  id: string,
+  snapshotGate: DestructiveSnapshotGate,
+): CaptureNote {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const staging = captureStagingPath(vault, id);
@@ -516,7 +521,7 @@ export function archiveCapture(vault: string, id: string): CaptureNote {
   }
   const archive = captureArchivePath(vault, id);
   if (lanePagesInStore(vault)) {
-    moveLanePage(vault, staging, archive);
+    moveLanePage(vault, staging, archive, snapshotGate);
   } else {
     mkdirSync(capturesProcessedDir(vault), { recursive: true });
     try {

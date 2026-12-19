@@ -40,6 +40,8 @@ import {
   takeSnapshot,
   withDestructiveSnapshot,
 } from "../../helpers/snapshot-gate.ts";
+import { oneRecoveryPointGate } from "../../../src/core/brain/snapshot-gate.ts";
+import type { DestructiveSnapshotRun } from "../../../src/core/brain/types.ts";
 import {
   BrainSnapshotError,
   BrainSnapshotStoreError,
@@ -482,5 +484,81 @@ describe("an unusable Brain/.snapshots is diagnosed, not laddered past", () => {
     expect(thrown).toBeDefined();
     expect((thrown as Error).message).toContain(path);
     expect((thrown as Error).message).not.toMatch(/could not reserve a unique snapshot run id/);
+  });
+});
+
+describe("oneRecoveryPointGate", () => {
+  test("a gated call made inside the operation runs behind the point already taken", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const inners: DestructiveSnapshotRun<string>[] = [];
+    const outer = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, (point) => {
+      inners.push(
+        gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, (innerPoint) => {
+          expect(innerPoint).toEqual(point);
+          return "inner";
+        }),
+      );
+      return "outer";
+    });
+    expect(outer.result).toBe("outer");
+    expect(inners).toHaveLength(1);
+    expect(inners[0]?.snapshot).toEqual({
+      runId: outer.snapshot.runId,
+      path: outer.snapshot.path,
+    });
+    expect(inners[0]?.result).toBe("inner");
+    expect(inners[0]?.recoverability).toEqual(outer.recoverability);
+    // One archive for both calls, named for the decision that took it.
+    expect(listSnapshots(vault).snapshots.map((s) => s.run_id)).toEqual([outer.snapshot.runId]);
+    expect(outer.snapshot.runId).toMatch(/^entity-prune-/);
+  });
+
+  test("the hold ends with the operation: the next call takes its own point", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const first = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, () => undefined);
+    const second = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
+    expect(second.snapshot.runId).not.toBe(first.snapshot.runId);
+    expect(second.snapshot.runId).toMatch(/^note-delete-/);
+    expect(listSnapshots(vault).snapshots).toHaveLength(2);
+  });
+
+  test("an operation that throws releases the hold and keeps its point", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const taken: string[] = [];
+    expect(() =>
+      gate(vault, BRAIN_SNAPSHOT_REASON.entityMerge, (point) => {
+        taken.push(point.runId);
+        throw new Error("merge failed");
+      }),
+    ).toThrow("merge failed");
+    expect(taken).toHaveLength(1);
+    expect(existsSync(snapshotPath(vault, taken[0]!))).toBe(true);
+    const after = gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => undefined);
+    expect(after.snapshot.runId).not.toBe(taken[0]);
+    expect(
+      listSnapshots(vault)
+        .snapshots.map((s) => s.run_id)
+        .toSorted(),
+    ).toEqual([taken[0]!, after.snapshot.runId].toSorted());
+  });
+
+  test("a call for another vault inside the operation takes its own point", () => {
+    const gate = oneRecoveryPointGate(() => ({ configPath }));
+    const other = mkdtempSync(join(tmpdir(), "o2b-one-point-other-"));
+    const otherConfig = join(configHome, "other.yaml");
+    try {
+      atomicWriteFileSync(otherConfig, `vault: ${other}\n`);
+      bootstrapBrain(other, { configPath: otherConfig });
+      const outerRun = gate(vault, BRAIN_SNAPSHOT_REASON.entityPrune, () =>
+        gate(other, BRAIN_SNAPSHOT_REASON.noteDelete, (point) => point.runId),
+      );
+      const innerRunId: string = outerRun.result.result;
+      expect(innerRunId).toMatch(/^note-delete-/);
+      expect(existsSync(snapshotPath(other, innerRunId))).toBe(true);
+      expect(listSnapshots(other).snapshots).toHaveLength(1);
+      expect(listSnapshots(vault).snapshots).toHaveLength(1);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 });

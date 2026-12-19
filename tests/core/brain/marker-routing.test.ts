@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Routing coverage for the two capture marker kinds added by "signals
@@ -551,7 +552,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
         )
       ).skills,
     ).toBe(1);
-    rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, {
+    rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, SNAPSHOT_GATE, {
       note: "not a skill",
       now: NOW,
     });
@@ -596,7 +597,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
       },
       defaultConfigPath(),
     );
-    rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, {
+    rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, SNAPSHOT_GATE, {
       note: "not a skill",
       now: NOW,
     });
@@ -643,7 +644,9 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
       },
       defaultConfigPath(),
     );
-    acceptSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, { now: NOW });
+    acceptSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, SNAPSHOT_GATE, {
+      now: NOW,
+    });
 
     const note = writeNote(
       "Daily/2026-07-27.md",

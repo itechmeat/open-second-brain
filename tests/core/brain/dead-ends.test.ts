@@ -7,6 +7,7 @@
  * "prefer Y".
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -48,13 +49,17 @@ afterEach(() => {
 });
 
 function record(approach: string, over: { reason?: string; context?: string; now?: Date } = {}) {
-  return recordDeadEnd(vault, {
-    approach,
-    reason: over.reason ?? "It corrupted the index on concurrent writes",
-    ...(over.context !== undefined ? { context: over.context } : {}),
-    agent: "claude-dev-agent",
-    now: over.now ?? NOW,
-  });
+  return recordDeadEnd(
+    vault,
+    {
+      approach,
+      reason: over.reason ?? "It corrupted the index on concurrent writes",
+      ...(over.context !== undefined ? { context: over.context } : {}),
+      agent: "claude-dev-agent",
+      now: over.now ?? NOW,
+    },
+    SNAPSHOT_GATE,
+  );
 }
 
 describe("recordDeadEnd", () => {
@@ -90,13 +95,17 @@ describe("recordDeadEnd", () => {
     for (let i = 0; i < 4; i++) {
       record(`Approach number ${i}`, { now: new Date(`2026-06-0${i + 1}T10:00:00Z`) });
     }
-    const result = recordDeadEnd(vault, {
-      approach: "The newest approach",
-      reason: "Still failed",
-      agent: "claude-dev-agent",
-      now: new Date("2026-06-05T10:00:00Z"),
-      maxActive: 3,
-    });
+    const result = recordDeadEnd(
+      vault,
+      {
+        approach: "The newest approach",
+        reason: "Still failed",
+        agent: "claude-dev-agent",
+        now: new Date("2026-06-05T10:00:00Z"),
+        maxActive: 3,
+      },
+      SNAPSHOT_GATE,
+    );
     expect(result.archived.length).toBe(2);
     const active = listDeadEnds(vault);
     expect(active.entries).toHaveLength(3);
@@ -156,12 +165,16 @@ describe("recall integration", () => {
   test("dead-end notes index into FTS and surface on search", async () => {
     const tmp = createTempVault("dead-end-recall");
     try {
-      recordDeadEnd(tmp.vault, {
-        approach: "Sharding the quartz ledger by month",
-        reason: "Quartz ledger shards desynchronized under Syncthing",
-        agent: "claude-dev-agent",
-        now: NOW,
-      });
+      recordDeadEnd(
+        tmp.vault,
+        {
+          approach: "Sharding the quartz ledger by month",
+          reason: "Quartz ledger shards desynchronized under Syncthing",
+          agent: "claude-dev-agent",
+          now: NOW,
+        },
+        SNAPSHOT_GATE,
+      );
       const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath });
       await indexVault(config);
       const outcome = await search(config, {

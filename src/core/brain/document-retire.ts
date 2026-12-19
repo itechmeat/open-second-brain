@@ -68,6 +68,7 @@ import { basenameCollides, retargetWikilinks } from "./page-dedup.ts";
 import type { WikilinkRetargetReport } from "./page-dedup.ts";
 import { BRAIN_SNAPSHOT_REASON } from "./types.ts";
 import { withDestructiveSnapshot } from "./snapshot-gate.ts";
+import { configuredStoreRootSource } from "../store/store-location.ts";
 import { REVIEW_LANE } from "./write-gate.ts";
 import {
   classifyRecoverability,
@@ -391,7 +392,14 @@ function retireOneCopy(
   // 2. Remove the stale page. `false` here means the page vanished
   // between the existence check and the unlink - that is a failure to
   // report, not a success to claim.
-  if (!removeFile(vault, copy.path)) {
+  if (
+    !removeFile(vault, copy.path, (vault, reason, op, opts) =>
+      withDestructiveSnapshot(vault, reason, op, {
+        ...opts,
+        configPath: configuredStoreRootSource(undefined, vault).configPath,
+      }),
+    )
+  ) {
     throw new Error(`retired copy vanished before removal: ${copy.path}`);
   }
 

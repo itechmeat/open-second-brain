@@ -11,6 +11,7 @@
  *    name twice.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -220,6 +221,7 @@ describe("pledges: intake of a promise stored under its old slug", () => {
     const res = intakePledges(
       vault,
       { source: SOURCE, pledges: [{ title: first, due: "2026-08-10", evidence: [QUOTE] }] },
+      SNAPSHOT_GATE,
       { agent: "t", now: NOW },
     );
     expect(res.created).toEqual([]);

@@ -69,7 +69,12 @@ import {
 import type { WriteLane } from "./freeze-marker.ts";
 import { compactRunStamp } from "./time.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { BRAIN_SNAPSHOT_REASON, type BrainSnapshotReason } from "./types.ts";
+import {
+  BRAIN_SNAPSHOT_REASON,
+  type BrainSnapshotReason,
+  type DestructiveSnapshotGate,
+  type DestructiveSnapshotPoint,
+} from "./types.ts";
 
 /** The recovery point minted for a destructive operation. */
 export interface DestructiveSnapshot {
@@ -428,6 +433,61 @@ export function withDestructiveSnapshot<T>(
   const result = op(snapshot);
 
   return { snapshot, result, recoverability: recoverabilityOf(vault, opts) };
+}
+
+/**
+ * A gate that takes one recovery point per operation, however many gated
+ * calls the operation makes from inside its own callback.
+ *
+ * An operation that removes pages one by one reaches for a removal helper
+ * that is gated itself (`removeLanePage`). Handed this gate, the helper's
+ * call arrives while the operation's own point is held, so it runs behind
+ * that point: one archive and one retention pass for the whole decision.
+ * Handed the plain gate instead, each inner call takes another archive of
+ * the same tree, so a prune of N pages costs N + 1 archives and N + 1
+ * retention passes, each pass free to evict an older recovery point, and
+ * a write that fails on page k leaves pages 1 to k - 1 removed and the
+ * survivors not yet rewritten.
+ *
+ * The inner call's reason is the one the archive was taken under: the
+ * recovery point names the decision, not each step of it. The hold lasts
+ * exactly as long as the outer callback runs, and for its vault only, so
+ * a call for another vault inside the callback still takes its own point.
+ * `options` supplies the configuration path and any other option of every
+ * point this gate takes.
+ */
+export function oneRecoveryPointGate(
+  options: (vault: string) => WithDestructiveSnapshotOptions,
+): DestructiveSnapshotGate {
+  let held: {
+    readonly vault: string;
+    readonly point: DestructiveSnapshotPoint;
+    readonly recoverability: RecoverabilityVerdict;
+  } | null = null;
+  return (vault, reason, op, opts) => {
+    if (held !== null && held.vault === vault) {
+      return { snapshot: held.point, result: op(held.point), recoverability: held.recoverability };
+    }
+    const resolved = { ...options(vault), ...(opts ?? {}) };
+    if (typeof resolved.configPath !== "string") {
+      throw new TypeError("oneRecoveryPointGate requires opts.configPath from host or entry code");
+    }
+    const verdict = recoverabilityOf(vault, resolved);
+    return withDestructiveSnapshot(
+      vault,
+      reason,
+      (snapshot) => {
+        const point = { runId: snapshot.runId, path: snapshot.path };
+        held = { vault, point, recoverability: verdict };
+        try {
+          return op(point);
+        } finally {
+          held = null;
+        }
+      },
+      resolved,
+    );
+  };
 }
 
 /**

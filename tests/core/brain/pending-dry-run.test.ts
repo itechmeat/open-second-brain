@@ -12,6 +12,7 @@
  * think to look.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -71,12 +72,12 @@ describe("applyPending dry run", () => {
   test("reports exactly what an apply would move", () => {
     const id = stageOne("preview-me");
 
-    const preview = applyPending(vault, id, { dryRun: true });
+    const preview = applyPending(vault, id, SNAPSHOT_GATE, { dryRun: true });
     expect(preview.dryRun).toBe(true);
     expect(preview.id).toBe(id);
     expect(preview.path).toBe(join(brainDirs(vault).inbox, `${id}.md`));
 
-    const real = applyPending(vault, id);
+    const real = applyPending(vault, id, SNAPSHOT_GATE);
     expect(real.dryRun).toBe(false);
     // Identical report: the preview named the same id and the same
     // destination the apply actually used.
@@ -87,7 +88,7 @@ describe("applyPending dry run", () => {
     const id = stageOne("untouched");
     const before = digestVaultTree(vault);
 
-    applyPending(vault, id, { dryRun: true });
+    applyPending(vault, id, SNAPSHOT_GATE, { dryRun: true });
 
     expect(digestVaultTree(vault)).toBe(before);
     // And the queue still holds it, so the preview did not consume it.
@@ -95,20 +96,22 @@ describe("applyPending dry run", () => {
   });
 
   test("a missing id is refused by the preview exactly as by the apply", () => {
-    expect(() => applyPending(vault, "sig-2026-07-18-nope", { dryRun: true })).toThrow(
-      PendingSignalNotFoundError,
-    );
+    expect(() =>
+      applyPending(vault, "sig-2026-07-18-nope", SNAPSHOT_GATE, { dryRun: true }),
+    ).toThrow(PendingSignalNotFoundError);
   });
 
   test("a destination that already exists is refused before either path writes", () => {
     const id = stageOne("collide");
-    applyPending(vault, id);
+    applyPending(vault, id, SNAPSHOT_GATE);
     // Re-stage the same id so a second apply would target an occupied inbox slot.
     stageOne("collide");
     const before = digestVaultTree(vault);
 
-    expect(() => applyPending(vault, id, { dryRun: true })).toThrow(PendingApplyConflictError);
-    expect(() => applyPending(vault, id)).toThrow(PendingApplyConflictError);
+    expect(() => applyPending(vault, id, SNAPSHOT_GATE, { dryRun: true })).toThrow(
+      PendingApplyConflictError,
+    );
+    expect(() => applyPending(vault, id, SNAPSHOT_GATE)).toThrow(PendingApplyConflictError);
     expect(digestVaultTree(vault)).toBe(before);
   });
 });
@@ -119,7 +122,7 @@ describe("applyPending apply behaviour is unchanged", () => {
     const staged = join(brainDirs(vault).pending, `${id}.md`);
     const contents = readFileSync(staged, "utf8");
 
-    const result = applyPending(vault, id);
+    const result = applyPending(vault, id, SNAPSHOT_GATE);
 
     expect(existsSync(staged)).toBe(false);
     expect(readFileSync(result.path, "utf8")).toBe(contents);
@@ -128,7 +131,7 @@ describe("applyPending apply behaviour is unchanged", () => {
 
   test("omitting the option is the same call it always was", () => {
     const id = stageOne("default-arg");
-    const result = applyPending(vault, id);
+    const result = applyPending(vault, id, SNAPSHOT_GATE);
     expect(result.path).toBe(join(brainDirs(vault).inbox, `${id}.md`));
   });
 });

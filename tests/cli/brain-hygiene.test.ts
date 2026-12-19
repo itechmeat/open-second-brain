@@ -13,6 +13,7 @@
  * an apply is measured against the exact set of paths that changed.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -301,6 +302,7 @@ describe("the capture-scope archive finding on the CLI scan", () => {
         summary: "Kept durable.",
         extraction: { entities: [{ category: "concept", name: "Keep" }], relations: [] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
@@ -372,6 +374,7 @@ describe("the doctor archive section", () => {
         summary: "Counted.",
         extraction: { entities: [{ category: "concept", name: "Counted" }], relations: [] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),

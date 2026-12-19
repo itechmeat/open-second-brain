@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The writers and readers that take the host's platform directories as a
@@ -157,6 +158,7 @@ const WRITERS: ReadonlyArray<Writer> = [
       ingestSource(
         vault,
         { sourcePath: "Articles/host-input.md", summary: "a summary", extraction: {} } as never,
+        SNAPSHOT_GATE,
         { agent: "tester", now: new Date("2026-05-14T10:15:00Z") } as never,
       ),
   },

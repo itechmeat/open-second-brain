@@ -12,8 +12,16 @@
 
 import { join } from "node:path";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
+import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import {
+  VaultIdentityMismatchError,
+  assertVaultIdentityForWrite,
+  resetVaultIdentityPins,
+  vaultIdentityPath,
+  writeVaultIdentity,
+} from "../../../src/core/brain/vault-identity.ts";
 import {
   computeLearnedWeights,
   contributionsFromResult,
@@ -43,8 +51,20 @@ beforeEach(() => {
   ({ vault, dbPath, cleanup } = createTempVault("feedback"));
   // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
   mkdirSync(join(vault, "Brain"), { recursive: true });
+  resetVaultIdentityPins();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  resetVaultIdentityPins();
+});
+
+/** Swap the vault marker under a live process after its first guarded write pinned it. */
+function swapVaultIdentity(): void {
+  writeVaultIdentity(vault, { seed: "feedback-original" });
+  assertVaultIdentityForWrite(vault);
+  rmSync(vaultIdentityPath(vault));
+  writeVaultIdentity(vault, { seed: "feedback-replacement" });
+}
 
 function event(over: Partial<RecallFeedbackEvent>): RecallFeedbackEvent {
   return {
@@ -81,6 +101,39 @@ describe("feedback event store", () => {
 
   test("loadFeedbackEvents on a vault without feedback returns empty", () => {
     expect(loadFeedbackEvents(vault)).toEqual([]);
+  });
+
+  test("recordRecallFeedback refuses a swapped vault identity before writing the event", () => {
+    swapVaultIdentity();
+    expect(() => recordRecallFeedback(vault, event({ ts: 1_700_000_000_010 }))).toThrow(
+      VaultIdentityMismatchError,
+    );
+    expect(existsSync(feedbackDir(vault))).toBe(false);
+    expect(existsSync(learnedWeightsPath(vault))).toBe(false);
+  });
+
+  test("writeLearnedWeights and resetLearnedWeights refuse a swapped vault identity", () => {
+    mkdirSync(join(vault, "Brain", "search"), { recursive: true });
+    writeFileSync(learnedWeightsPath(vault), '{"events":0}\n');
+    const before = readFileSync(learnedWeightsPath(vault), "utf8");
+    swapVaultIdentity();
+    expect(() => writeLearnedWeights(vault, computeLearnedWeights([]))).toThrow(
+      VaultIdentityMismatchError,
+    );
+    expect(readFileSync(learnedWeightsPath(vault), "utf8")).toBe(before);
+    expect(() => resetLearnedWeights(vault)).toThrow(VaultIdentityMismatchError);
+    expect(readFileSync(learnedWeightsPath(vault), "utf8")).toBe(before);
+  });
+
+  test("the audit lane keeps feedback events and learned weights writable while frozen", () => {
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    recordRecallFeedback(vault, event({ ts: 1_700_000_000_020 }));
+    expect(loadFeedbackEvents(vault)).toHaveLength(1);
+    writeLearnedWeights(vault, computeLearnedWeights([]));
+    expect(learnedWeightsFingerprint(vault)).not.toBe("off");
+    resetLearnedWeights(vault);
+    expect(existsSync(learnedWeightsPath(vault))).toBe(false);
+    expect(readdirSync(feedbackDir(vault))).toHaveLength(1);
   });
 });
 

@@ -5,6 +5,7 @@
  * what the legacy tree held. A page that never reached the store is moved
  * or removed as a file alone.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -71,10 +72,20 @@ describe("an unswitched machine with the dual write on", () => {
     writeLaneText(vault, join(staged, "s1", "manifest.json"), '{"schema":"x"}\n');
     writeLaneText(vault, join(staged, "s2", "manifest.json"), '{"schema":"y"}\n');
 
-    removeLanePage(vault, join(deadEnds, "de-a.md"));
-    moveLanePage(vault, join(deadEnds, "de-b.md"), join(deadEnds, "archive", "de-b.md"));
-    moveLaneTree(vault, join(staged, "s1"), join(vault, "Brain", "dream", "applied", "s1"));
-    removeLaneTree(vault, join(staged, "s2"));
+    removeLanePage(vault, join(deadEnds, "de-a.md"), SNAPSHOT_GATE);
+    moveLanePage(
+      vault,
+      join(deadEnds, "de-b.md"),
+      join(deadEnds, "archive", "de-b.md"),
+      SNAPSHOT_GATE,
+    );
+    moveLaneTree(
+      vault,
+      join(staged, "s1"),
+      join(vault, "Brain", "dream", "applied", "s1"),
+      SNAPSHOT_GATE,
+    );
+    removeLaneTree(vault, join(staged, "s2"), SNAPSHOT_GATE);
 
     expect(live(lane)).toEqual(["dead-ends/archive/de-b", "dream/applied/s1/manifest.json"]);
   });
@@ -86,7 +97,7 @@ describe("an unswitched machine with the dual write on", () => {
     delete process.env[STORE_DUAL_WRITE_ENV];
     writeLanePage(vault, page, { kind: "brain-dead-end" }, "Old.\n");
     process.env[STORE_DUAL_WRITE_ENV] = "1";
-    expect(removeLanePage(vault, page)).toBe(true);
+    expect(removeLanePage(vault, page, SNAPSHOT_GATE)).toBe(true);
     expect(lane.laneRecords()).toEqual([]);
   });
 });
@@ -101,9 +112,9 @@ describe("an unswitched machine's dual-written move", () => {
     writeLaneText(vault, join(staged, "manifest.json"), '{"schema":"x"}\n');
     const before = lane.laneRecords().length;
 
-    moveLanePage(vault, page, page);
-    moveLanePage(vault, page, join(vault, "Brain", "dead-ends", ".", "de-a.md"));
-    moveLaneTree(vault, staged, staged);
+    moveLanePage(vault, page, page, SNAPSHOT_GATE);
+    moveLanePage(vault, page, join(vault, "Brain", "dead-ends", ".", "de-a.md"), SNAPSHOT_GATE);
+    moveLaneTree(vault, staged, staged, SNAPSHOT_GATE);
 
     expect(live(lane)).toEqual(["dead-ends/de-a", "dream/staged/s1/manifest.json"]);
     expect(lane.laneRecords()).toHaveLength(before);
@@ -119,7 +130,7 @@ describe("an unswitched machine's dual-written move", () => {
     legacyOnly(() =>
       writeLanePage(vault, page, { kind: "brain-dead-end" }, "New.\n", { overwrite: true }),
     );
-    moveLanePage(vault, page, join(deadEnds, "archive", "de-a.md"));
+    moveLanePage(vault, page, join(deadEnds, "archive", "de-a.md"), SNAPSHOT_GATE);
     expect(liveTexts(lane)).toEqual({ "dead-ends/archive/de-a": "New." });
 
     // A stored entry whose page was removed legacy-only moves nowhere: its
@@ -128,7 +139,7 @@ describe("an unswitched machine's dual-written move", () => {
     writeLaneText(vault, join(staged, "a.json"), '{"a":1}\n');
     writeLaneText(vault, join(staged, "b.json"), '{"b":1}\n');
     legacyOnly(() => rmSync(join(staged, "b.json")));
-    moveLaneTree(vault, staged, join(vault, "Brain", "dream", "applied", "s1"));
+    moveLaneTree(vault, staged, join(vault, "Brain", "dream", "applied", "s1"), SNAPSHOT_GATE);
     expect(live(lane)).toEqual(["dead-ends/archive/de-a", "dream/applied/s1/a.json"]);
   });
 
@@ -141,7 +152,7 @@ describe("an unswitched machine's dual-written move", () => {
     const secret = join(deadEnds, "de-secret.md");
     writeLanePage(vault, secret, { kind: "brain-dead-end", visibility: "private" }, "Secret.\n");
 
-    moveLanePage(vault, secret, target);
+    moveLanePage(vault, secret, target, SNAPSHOT_GATE);
 
     // A device that holds only `shared` no longer reads the replaced page.
     expect(liveTexts(lane, lane.laneRecords("shared"))).toEqual({});
@@ -165,8 +176,8 @@ describe("an unswitched machine's dual-written move", () => {
     const other = join(deadEnds, "de-other.md");
     writeLanePage(vault, other, { kind: "brain-dead-end" }, "Other.\n");
 
-    moveLanePage(vault, open, target);
-    moveLanePage(vault, other, legacyTarget);
+    moveLanePage(vault, open, target, SNAPSHOT_GATE);
+    moveLanePage(vault, other, legacyTarget, SNAPSHOT_GATE);
 
     expect(liveTexts(lane)).toEqual({
       "dead-ends/de-legacy": "Other.",
@@ -184,7 +195,7 @@ describe("an unswitched machine's dual-written move", () => {
     writeLanePage(vault, target, { kind: "brain-dead-end" }, "Stale.\n");
     const fresh = join(deadEnds, "de-fresh.md");
     legacyOnly(() => writeLanePage(vault, fresh, { kind: "brain-dead-end" }, "Fresh.\n"));
-    moveLanePage(vault, fresh, target);
+    moveLanePage(vault, fresh, target, SNAPSHOT_GATE);
     expect(liveTexts(lane)).toEqual({ "dead-ends/de-target": "Fresh." });
 
     // A private one is judged as a write of the page is: out of shared.
@@ -194,7 +205,7 @@ describe("an unswitched machine's dual-written move", () => {
     legacyOnly(() =>
       writeLanePage(vault, secret, { kind: "brain-dead-end", visibility: "private" }, "Secret.\n"),
     );
-    moveLanePage(vault, secret, shared);
+    moveLanePage(vault, secret, shared, SNAPSHOT_GATE);
     expect(liveTexts(lane)).toEqual({
       "dead-ends/de-shared": "Secret.",
       "dead-ends/de-target": "Fresh.",
@@ -210,7 +221,7 @@ describe("an unswitched machine's dual-written move", () => {
     legacyOnly(() => rmSync(applied, { recursive: true }));
     const staged = join(vault, "Brain", "dream", "staged", "s1");
     legacyOnly(() => writeLaneText(vault, join(staged, "m.json"), '{"fresh":1}\n'));
-    moveLaneTree(vault, staged, applied);
+    moveLaneTree(vault, staged, applied, SNAPSHOT_GATE);
     expect(liveTexts(lane)["dream/applied/s1/m.json"]).toBe("");
     const fields = foldLaneEntries(lane.laneRecords()).entries.get("dream/applied/s1/m.json");
     expect(fields?.value?.fields).toEqual({ fresh: 1 });
@@ -237,7 +248,7 @@ describe("an unswitched machine's dual-written move", () => {
     expect(foldIncomplete()).toBe(true);
     const shared = lane.laneRecords("shared").length;
 
-    moveLanePage(vault, page, join(deadEnds, "archive", "de-a.md"));
+    moveLanePage(vault, page, join(deadEnds, "archive", "de-a.md"), SNAPSHOT_GATE);
 
     // Only the old entry's tombstone reaches shared; the moved text does not.
     const added = lane.laneRecords("shared").slice(shared);
@@ -283,8 +294,8 @@ describe("an unswitched machine's dual-written move of a symbolic link", () => {
         symlinkSync(join(outside, "s1"), staged, "dir");
       });
 
-      moveLanePage(vault, page, join(deadEnds, "archive", "de-a.md"));
-      moveLaneTree(vault, staged, join(vault, "Brain", "dream", "applied", "s1"));
+      moveLanePage(vault, page, join(deadEnds, "archive", "de-a.md"), SNAPSHOT_GATE);
+      moveLaneTree(vault, staged, join(vault, "Brain", "dream", "applied", "s1"), SNAPSHOT_GATE);
 
       // Neither link is a page the store would import: the old entries go, nothing arrives.
       expect(live(lane)).toEqual([]);
@@ -301,7 +312,7 @@ describe("a store-only machine's move", () => {
     const { vault } = lane;
     const staged = join(vault, "Brain", "dream", "staged", "s1");
     writeLaneText(vault, join(staged, "manifest.json"), '{"schema":"x"}\n');
-    moveLaneTree(vault, staged, staged);
+    moveLaneTree(vault, staged, staged, SNAPSHOT_GATE);
     expect(live(lane)).toEqual(["dream/staged/s1/manifest.json"]);
   });
 
@@ -312,7 +323,9 @@ describe("a store-only machine's move", () => {
     writeLaneText(vault, join(staged, "a.json"), '{"a":1}\n');
     writeLaneText(vault, join(staged, "sub", "a.json"), '{"b":1}\n');
     const before = lane.laneRecords().length;
-    expect(() => moveLaneTree(vault, staged, join(staged, "sub"))).toThrow(/into itself/);
+    expect(() => moveLaneTree(vault, staged, join(staged, "sub"), SNAPSHOT_GATE)).toThrow(
+      /into itself/,
+    );
     expect(lane.laneRecords()).toHaveLength(before);
     expect(live(lane)).toEqual(["dream/staged/s1/a.json", "dream/staged/s1/sub/a.json"]);
   });
@@ -329,14 +342,14 @@ describe("a store-only machine's move", () => {
       { kind: "brain-dead-end", visibility: "private" },
       "Secret.\n",
     );
-    moveLanePage(vault, join(deadEnds, "de-secret.md"), target);
+    moveLanePage(vault, join(deadEnds, "de-secret.md"), target, SNAPSHOT_GATE);
     expect(liveTexts(lane, lane.laneRecords("shared"))).toEqual({});
 
     const applied = join(vault, "Brain", "dream", "applied", "s1");
     writeLaneText(vault, join(applied, "m.json"), '{"public":1}\n');
     const staged = join(vault, "Brain", "dream", "staged", "s1");
     writeLaneText(vault, join(staged, "m.json"), '{"visibility":"private","s":1}\n');
-    moveLaneTree(vault, staged, applied);
+    moveLaneTree(vault, staged, applied, SNAPSHOT_GATE);
     expect(liveTexts(lane, lane.laneRecords("shared"))).toEqual({});
     expect(Object.keys(liveTexts(lane))).toEqual([
       "dead-ends/de-target",
@@ -351,13 +364,13 @@ describe("a store-only machine's move", () => {
     const target = join(deadEnds, "de-target.md");
     writeLanePage(vault, target, { kind: "brain-dead-end", visibility: "private" }, "Secret.\n");
     writeLanePage(vault, join(deadEnds, "de-open.md"), { kind: "brain-dead-end" }, "Open.\n");
-    moveLanePage(vault, join(deadEnds, "de-open.md"), target);
+    moveLanePage(vault, join(deadEnds, "de-open.md"), target, SNAPSHOT_GATE);
 
     const applied = join(vault, "Brain", "dream", "applied", "s1");
     writeLaneText(vault, join(applied, "m.json"), '{"visibility":"private","s":1}\n');
     const staged = join(vault, "Brain", "dream", "staged", "s1");
     writeLaneText(vault, join(staged, "m.json"), '{"public":1}\n');
-    moveLaneTree(vault, staged, applied);
+    moveLaneTree(vault, staged, applied, SNAPSHOT_GATE);
 
     expect(live(lane)).toEqual(["dead-ends/de-target", "dream/applied/s1/m.json"]);
     expect(liveTexts(lane, lane.laneRecords("shared"))).toEqual({});
@@ -369,8 +382,8 @@ describe("a store-only machine's move", () => {
     const page = join(vault, "Brain", "dead-ends", "de-a.md");
     writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
     const before = lane.laneRecords().length;
-    moveLanePage(vault, page, page);
-    moveLanePage(vault, page, `${page}/`);
+    moveLanePage(vault, page, page, SNAPSHOT_GATE);
+    moveLanePage(vault, page, `${page}/`, SNAPSHOT_GATE);
     expect(lane.laneRecords()).toHaveLength(before);
     expect(live(lane)).toEqual(["dead-ends/de-a"]);
   });
@@ -387,12 +400,12 @@ describe("a lane move out of Brain/", () => {
       writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
       const before = lane.laneRecords().length;
 
-      expect(() => moveLaneTree(vault, staged, join(vault, "outside", "s1"))).toThrow(
-        /out of the Brain lanes/,
-      );
-      expect(() => moveLanePage(vault, page, join(vault, "outside", "de-a.md"))).toThrow(
-        /out of the Brain lanes/,
-      );
+      expect(() =>
+        moveLaneTree(vault, staged, join(vault, "outside", "s1"), SNAPSHOT_GATE),
+      ).toThrow(/out of the Brain lanes/);
+      expect(() =>
+        moveLanePage(vault, page, join(vault, "outside", "de-a.md"), SNAPSHOT_GATE),
+      ).toThrow(/out of the Brain lanes/);
 
       expect(lane.laneRecords()).toHaveLength(before);
       expect(live(lane)).toEqual(["dead-ends/de-a", "dream/staged/s1/a.json"]);

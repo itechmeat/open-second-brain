@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import {
   existsSync,
@@ -186,7 +187,7 @@ test("showObligation reads back round-trip and survives completions", () => {
 
 test("removeObligation archives the page and clears the active file", () => {
   const page = addObligation(vault, { title: "Old", cadence: "weekly", agent: "a", now: NOW });
-  const result = removeObligation(vault, "old");
+  const result = removeObligation(vault, "old", SNAPSHOT_GATE);
   expect(existsSync(page.path)).toBe(false);
   expect(existsSync(result.archivePath)).toBe(true);
   expect(result.archivePath).toContain(join("obligations", "archive", "old.md"));
@@ -255,7 +256,7 @@ test("an obligation stored under its old Latin-only slug is found by its title",
   expect(done.path).toBe(join(vault, "Brain", "obligations", "release-checklist.md"));
   // A different title that shared the old slug does not reach it.
   expect(showObligation(vault, OTHER_TITLE)).toBeNull();
-  const removed = removeObligation(vault, title);
+  const removed = removeObligation(vault, title, SNAPSHOT_GATE);
   expect(removed.archivePath).toBe(
     join(vault, "Brain", "obligations", "archive", "release-checklist.md"),
   );
@@ -279,7 +280,7 @@ test("a resolved target names one page: a page that appears under the new slug l
   expect(showObligation(vault, target)?.cadence).toBe("weekly");
   const done = completeObligation(vault, { slug: target, date: "2026-06-19" });
   expect(done.path).toBe(join(vault, "Brain", "obligations", "release-checklist.md"));
-  expect(removeObligation(vault, target).slug).toBe("release-checklist");
+  expect(removeObligation(vault, target, SNAPSHOT_GATE).slug).toBe("release-checklist");
   expect(showObligation(vault, title)?.cadence).toBe("daily");
 });
 
@@ -296,7 +297,7 @@ test.skipIf(IS_WINDOWS)(
     expect(completeObligation(vault, { slug: "nul", date: "2026-06-19" }).lastDone).toBe(
       "2026-06-19",
     );
-    const removed = removeObligation(vault, "nul");
+    const removed = removeObligation(vault, "nul", SNAPSHOT_GATE);
     expect(removed.archivePath).toBe(join(vault, "Brain", "obligations", "archive", "nul.md"));
     expect(listObligations(vault, { now: NOW })).toEqual([]);
   },

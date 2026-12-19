@@ -8,6 +8,8 @@
  * errors.
  */
 
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
 import { DEAD_END_MAX_ACTIVE, listDeadEnds, recordDeadEnd } from "../../../core/brain/dead-ends.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
@@ -47,14 +49,22 @@ export async function cmdBrainDeadEnd(argv: string[]): Promise<number> {
         process.stderr.write(`brain dead-end record: --max-active must be a positive integer\n`);
         return 2;
       }
-      const result = recordDeadEnd(vault, {
-        approach,
-        reason,
-        ...(typeof flags["context"] === "string" ? { context: flags["context"] as string } : {}),
-        agent: resolveBrainAgent(flags, config),
-        now: new Date(),
-        maxActive,
-      });
+      const result = recordDeadEnd(
+        vault,
+        {
+          approach,
+          reason,
+          ...(typeof flags["context"] === "string" ? { context: flags["context"] as string } : {}),
+          agent: resolveBrainAgent(flags, config),
+          now: new Date(),
+          maxActive,
+        },
+        (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: configuredStoreRootSource(undefined, vault).configPath,
+          }),
+      );
       if (asJson) {
         okJson({
           ok: true,

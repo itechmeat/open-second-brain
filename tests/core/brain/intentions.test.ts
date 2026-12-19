@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,7 +66,7 @@ test("listIntentions lists active chains sorted by scope", () => {
 
 test("moveIntentionToHistory archives the chain and clears the active file", () => {
   setIntention(vault, { scope: "ws", text: "Done soon", agent: "a", now: NOW });
-  const moved = moveIntentionToHistory(vault, { scope: "ws", now: LATER });
+  const moved = moveIntentionToHistory(vault, { scope: "ws", now: LATER }, SNAPSHOT_GATE);
   expect(moved.archivePath).toContain(join("Brain", "intentions", "history"));
   expect(existsSync(moved.archivePath)).toBe(true);
   expect(showIntention(vault, "ws")).toBeNull();
@@ -73,16 +74,16 @@ test("moveIntentionToHistory archives the chain and clears the active file", () 
 });
 
 test("moving an unknown scope throws a clear error", () => {
-  expect(() => moveIntentionToHistory(vault, { scope: "ghost", now: NOW })).toThrow(
+  expect(() => moveIntentionToHistory(vault, { scope: "ghost", now: NOW }, SNAPSHOT_GATE)).toThrow(
     "no active intention",
   );
 });
 
 test("archive collisions get a numeric suffix instead of clobbering", () => {
   setIntention(vault, { scope: "ws", text: "First run", agent: "a", now: NOW });
-  const first = moveIntentionToHistory(vault, { scope: "ws", now: LATER });
+  const first = moveIntentionToHistory(vault, { scope: "ws", now: LATER }, SNAPSHOT_GATE);
   setIntention(vault, { scope: "ws", text: "Second run", agent: "a", now: LATER });
-  const second = moveIntentionToHistory(vault, { scope: "ws", now: LATER });
+  const second = moveIntentionToHistory(vault, { scope: "ws", now: LATER }, SNAPSHOT_GATE);
   expect(second.archivePath).not.toBe(first.archivePath);
   expect(existsSync(first.archivePath)).toBe(true);
   expect(existsSync(second.archivePath)).toBe(true);

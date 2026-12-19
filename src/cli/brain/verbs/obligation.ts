@@ -4,6 +4,8 @@
  * cadence-driven next-due date.
  */
 
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
 import {
   addObligation,
   completeObligation,
@@ -150,7 +152,12 @@ export async function cmdBrainObligation(argv: string[]): Promise<number> {
 
     // remove
     if (slug === null) return fail("brain obligation remove requires --slug (or --title)");
-    const removed = removeObligation(vault, slug);
+    const removed = removeObligation(vault, slug, (vault, reason, op, opts) =>
+      withDestructiveSnapshot(vault, reason, op, {
+        ...opts,
+        configPath: configuredStoreRootSource(undefined, vault).configPath,
+      }),
+    );
     if (json) okJson({ ok: true, slug: removed.slug, archive_path: removed.archivePath });
     else ok(`obligation ${removed.slug} archived: ${removed.archivePath}`);
     return 0;

@@ -57,6 +57,7 @@ import {
   type RenderedLessonsBlock,
 } from "../../../core/brain/lessons-promotion.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
+import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "../../../core/brain/types.ts";
 import { AGENT_INSTRUCTION_FILES } from "../../../core/brain/writeback-contract.ts";
@@ -406,6 +407,7 @@ function provisionalRow(
 
 /** One rules-file write through the K1 writer, with the ownership stamp. */
 function writeBlock(
+  vault: string,
   file: string,
   body: string,
   opts: {
@@ -414,6 +416,7 @@ function writeBlock(
     readonly installedAtMs: number | null;
   },
 ): { readonly changed: boolean } {
+  if (!opts.dryRun) assertVaultIdentityForWrite(vault);
   const result = writeRulesBlock(file, RULES_BLOCK_ID.lessons, body, {
     dryRun: opts.dryRun,
     force: opts.force,
@@ -605,7 +608,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
     }
     if (body === null) continue; // unreachable: the approved lesson qualifies
     try {
-      writeBlock(join(vault, target), body, {
+      writeBlock(vault, join(vault, target), body, {
         dryRun: true,
         force,
         installedAtMs: installedAtMsFor(ledger, target),
@@ -627,7 +630,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
     for (const target of targets.targets) {
       const body = canonicalBodyFor(sim.promotable, simulated, target, vault);
       if (body === null) continue; // unreachable: the approved lesson qualifies
-      const result = writeBlock(join(vault, target), body, {
+      const result = writeBlock(vault, join(vault, target), body, {
         dryRun: false,
         force,
         installedAtMs: installedAtMsFor(ledger, target),
@@ -1062,7 +1065,7 @@ function runRefreshPass(
   for (const action of actions) {
     const file = join(vault, action.target);
     if (action.kind === "write") {
-      const result = writeBlock(file, action.body, {
+      const result = writeBlock(vault, file, action.body, {
         dryRun: opts.dryRun,
         force: opts.force,
         installedAtMs: action.installedAtMs,
@@ -1070,6 +1073,7 @@ function runRefreshPass(
       if (result.changed) changed.push(action.target);
       else unchanged.push(action.target);
     } else {
+      if (!opts.dryRun) assertVaultIdentityForWrite(vault);
       const result = removeRulesBlock(file, RULES_BLOCK_ID.lessons, { dryRun: opts.dryRun });
       if (result.removed) removed.push(action.target);
       else unchanged.push(action.target);

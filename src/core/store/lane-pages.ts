@@ -37,6 +37,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import type { Authority } from "./constants.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
+import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
   atomicCreateFileSyncExclusive,
@@ -559,8 +560,18 @@ function withCreateLock(
  * Remove the page at `path`; a page that is not there is a no-op. Returns
  * whether this call removed it (`false` when it was already gone, a lost
  * race with another remover included).
+ *
+ * On an unswitched machine `beforeRemoval`, when given, runs inside the
+ * same recovery point, ahead of the removal: a legacy move with a rewrite
+ * writes the new page there, so a point that cannot be written refuses
+ * the whole move before the new page exists.
  */
-export function removeLanePage(vault: string, path: string): boolean {
+export function removeLanePage(
+  vault: string,
+  path: string,
+  snapshotGate: DestructiveSnapshotGate,
+  beforeRemoval?: () => void,
+): boolean {
   if (heldInStore(vault, path)) {
     reach.assertLaneRemovalAtReach(vault);
     if (reach.withheldPrivateKey(vault, path) || storeEntry(vault, path) === null) return false;
@@ -576,17 +587,20 @@ export function removeLanePage(vault: string, path: string): boolean {
       ).length > 0
     );
   }
-  guardUserVaultWrite(vault, path);
-  let removed = true;
-  try {
-    rmSync(path);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-    removed = false;
-  }
-  // The entry the dual write put in the store goes too (`./lane-dual-moves.ts`).
-  dualWriteLaneRemoval(vault, () => [path], context(vault));
-  return removed;
+  return snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
+    beforeRemoval?.();
+    guardUserVaultWrite(vault, path);
+    let removed = true;
+    try {
+      rmSync(path);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      removed = false;
+    }
+    // The entry the dual write put in the store goes too (`./lane-dual-moves.ts`).
+    dualWriteLaneRemoval(vault, () => [path], context(vault));
+    return removed;
+  }).result;
 }
 
 /**
@@ -603,24 +617,33 @@ export function moveLanePage(
   vault: string,
   from: string,
   to: string,
+  snapshotGate: DestructiveSnapshotGate,
   rewrite?: { readonly frontmatter: FrontmatterMap; readonly body: string },
 ): void {
   assertLaneDestination(vault, from, to);
   if (!heldInStore(vault, from)) {
     if (rewrite !== undefined) {
-      writeLanePage(vault, to, rewrite.frontmatter, rewrite.body, {
-        overwrite: false,
-        vaultForRelativePath: vault,
-      });
-      removeLanePage(vault, from);
+      removeLanePage(
+        vault,
+        from,
+        snapshotGate,
+        // The new page and the removal of the old one share one recovery point.
+        () =>
+          writeLanePage(vault, to, rewrite.frontmatter, rewrite.body, {
+            overwrite: false,
+            vaultForRelativePath: vault,
+          }),
+      );
       return;
     }
-    guardUserVaultWrite(vault, from);
-    // Read before the rename replaces it, as a write over the page reads it.
-    const destinationPrivate = legacyPagePrivate(vault, to);
-    mkdirSync(dirname(to), { recursive: true });
-    renameWithRetry(from, to);
-    dualWriteLaneMove(vault, { from, to, destinationPrivate }, context(vault));
+    snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
+      guardUserVaultWrite(vault, from);
+      // Read before the rename replaces it, as a write over the page reads it.
+      const destinationPrivate = legacyPagePrivate(vault, to);
+      mkdirSync(dirname(to), { recursive: true });
+      renameWithRetry(from, to);
+      dualWriteLaneMove(vault, { from, to, destinationPrivate }, context(vault));
+    });
     return;
   }
   // The removal guard first: while the fold may miss a record, a source
@@ -707,7 +730,12 @@ export function listLaneDirs(vault: string, dir: string): string[] {
  * Folders that overlap, one inside the other, are refused in both modes
  * before anything moves; a folder moved onto itself changes nothing.
  */
-export function moveLaneTree(vault: string, from: string, to: string): void {
+export function moveLaneTree(
+  vault: string,
+  from: string,
+  to: string,
+  snapshotGate: DestructiveSnapshotGate,
+): void {
   const movedTo = (path: string): LaneMove => ({
     from: path,
     to: join(to, relative(from, path)),
@@ -717,10 +745,12 @@ export function moveLaneTree(vault: string, from: string, to: string): void {
   if (relative(from, to) === "") return;
   assertFoldersApart(from, to);
   if (!heldInStore(vault, from)) {
-    guardUserVaultWrite(vault, from);
-    mkdirSync(dirname(to), { recursive: true });
-    renameWithRetry(from, to);
-    dualWriteLaneTreeMove(vault, from, to, context(vault));
+    snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
+      guardUserVaultWrite(vault, from);
+      mkdirSync(dirname(to), { recursive: true });
+      renameWithRetry(from, to);
+      dualWriteLaneTreeMove(vault, from, to, context(vault));
+    });
     return;
   }
   reach.assertLaneRemovalAtReach(vault);
@@ -756,11 +786,17 @@ export function moveLaneTree(vault: string, from: string, to: string): void {
 }
 
 /** Remove the folder `dir` and every lane file below it; absent is a no-op. */
-export function removeLaneTree(vault: string, dir: string): void {
+export function removeLaneTree(
+  vault: string,
+  dir: string,
+  snapshotGate: DestructiveSnapshotGate,
+): void {
   if (!heldInStore(vault, dir)) {
-    guardUserVaultWrite(vault, dir);
-    rmSync(dir, { recursive: true, force: true });
-    dualWriteLaneRemoval(vault, () => storedLanePathsBelow(vault, dir, "", true), context(vault));
+    snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
+      guardUserVaultWrite(vault, dir);
+      rmSync(dir, { recursive: true, force: true });
+      dualWriteLaneRemoval(vault, () => storedLanePathsBelow(vault, dir, "", true), context(vault));
+    });
     return;
   }
   // One store write, so a folder is never half removed; each tombstone in

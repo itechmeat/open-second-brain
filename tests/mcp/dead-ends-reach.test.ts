@@ -9,6 +9,7 @@
  * proves the withheld dead end is there to list.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,19 +52,27 @@ function fixture(withPrivate: boolean): Fixture {
   bases.push(base);
   const f = buildReachLogFixture(base, false);
   const now = new Date("2026-05-03T00:00:00Z");
-  recordDeadEnd(f.vault, {
-    approach: "Try the readable route",
-    reason: "Readable reason.",
-    agent: "claude",
-    now,
-  });
-  if (withPrivate) {
-    const { entry } = recordDeadEnd(f.vault, {
-      approach: PRIVATE_APPROACH,
-      reason: PRIVATE_REASON,
+  recordDeadEnd(
+    f.vault,
+    {
+      approach: "Try the readable route",
+      reason: "Readable reason.",
       agent: "claude",
       now,
-    });
+    },
+    SNAPSHOT_GATE,
+  );
+  if (withPrivate) {
+    const { entry } = recordDeadEnd(
+      f.vault,
+      {
+        approach: PRIVATE_APPROACH,
+        reason: PRIVATE_REASON,
+        agent: "claude",
+        now,
+      },
+      SNAPSHOT_GATE,
+    );
     reserve(entry.path);
   }
   return f;
@@ -74,20 +83,28 @@ function fullFixture(): { f: Fixture; oldest: string } {
   const base = mkdtempSync(join(tmpdir(), "o2b-dead-ends-reach-full-"));
   bases.push(base);
   const f = buildReachLogFixture(base, false);
-  const { entry } = recordDeadEnd(f.vault, {
-    approach: PRIVATE_APPROACH,
-    reason: PRIVATE_REASON,
-    agent: "claude",
-    now: new Date("2026-01-01T00:00:00Z"),
-  });
+  const { entry } = recordDeadEnd(
+    f.vault,
+    {
+      approach: PRIVATE_APPROACH,
+      reason: PRIVATE_REASON,
+      agent: "claude",
+      now: new Date("2026-01-01T00:00:00Z"),
+    },
+    SNAPSHOT_GATE,
+  );
   reserve(entry.path);
   for (let i = 1; i < DEAD_END_MAX_ACTIVE; i += 1) {
-    recordDeadEnd(f.vault, {
-      approach: `Readable route ${i}`,
-      reason: "Readable reason.",
-      agent: "claude",
-      now: new Date(Date.UTC(2026, 1, 1, 0, 0, i)),
-    });
+    recordDeadEnd(
+      f.vault,
+      {
+        approach: `Readable route ${i}`,
+        reason: "Readable reason.",
+        agent: "claude",
+        now: new Date(Date.UTC(2026, 1, 1, 0, 0, i)),
+      },
+      SNAPSHOT_GATE,
+    );
   }
   return { f, oldest: entry.path };
 }

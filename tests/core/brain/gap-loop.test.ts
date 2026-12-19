@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -138,7 +139,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("promotes each recurring gap to one durable gap-task note under the Brain area", () => {
     seedGap("alpha topic", 3);
-    const result = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     expect(result.created).toHaveLength(1);
     const key = gapTaskKey("alpha topic");
     const path = join(vault, "Brain", "gap-tasks", `${key}.md`);
@@ -154,8 +155,8 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("re-promotion dedupes on the stable gap key and never collides", () => {
     seedGap("alpha topic", 3);
-    const first = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
-    const second = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    const first = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
+    const second = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     expect(first.created).toHaveLength(1);
     expect(second.created).toHaveLength(0);
     expect(second.skipped).toEqual([gapTaskKey("alpha topic")]);
@@ -163,7 +164,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("renders open gap tasks as a compact agenda through the shared helper", () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     const agenda = renderGapAgenda(vault, NOW);
     expect(agenda).toContain("alpha topic");
     // The shared activity helper stamps the fixed "open" marker for questions.
@@ -176,7 +177,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
     // fence, and each topic rides the single-line neutralizer.
     const zwsp = String.fromCodePoint(0x200b);
     seedGap(`al${zwsp}pha topic`, 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     const agenda = renderGapAgenda(vault, NOW);
     expect(agenda).toContain(`<${UNTRUSTED_SOURCE_TAG} origin="recall-gap-agenda">`);
     expect(agenda.trimEnd().endsWith(`</${UNTRUSTED_SOURCE_TAG}>`)).toBe(true);
@@ -192,7 +193,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("auto-closes a gap task once its topic is recalled with sufficient confidence", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     // Coverage above the floor, score far below it: only the gate that
     // reads coverage can close this task.
     const result = await autoCloseRecalledGaps(vault, retrieverWithCoverage(0.92, 0.05), {
@@ -211,7 +212,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("never self-closes: the gap-task note cannot supply the coverage the floor reads", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     // The gap-task note covers its own topic completely - it carries the
     // topic verbatim - and one ordinary note mentions it in passing. The
     // membership rule excludes the first, so the quality the floor reads
@@ -235,7 +236,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("a retriever that answers outside the membership rule is refused by name", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     // Ignores `admits` and returns the excluded row anyway. Its quality
     // number therefore describes rows the gate rejects, and reading it
     // would be reading a measurement of something else.
@@ -262,7 +263,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("keeps a gap task open when recall stays below the confidence floor", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     // Coverage below the floor, score far above it: only the gate that
     // reads coverage can keep this task open.
     const result = await autoCloseRecalledGaps(vault, retrieverWithCoverage(0.2, 0.99), {
@@ -275,7 +276,7 @@ describe("gap loop (A3 / t_67d38036)", () => {
 
   test("an unmeasurable recall never closes a task", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     // A confident-looking row with no measurable quality behind it: the
     // exact pair the old `totalIdf === 0 ? 1` produced, which cleared
     // every floor.
@@ -316,7 +317,7 @@ describe("gap-task retention", () => {
     writeTask("gap-recent", GAP_TASK_STATUS_CLOSED, NOW.toISOString());
     writeTask("gap-open", GAP_TASK_STATUS_OPEN);
 
-    const result = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     expect(result.pruned).toEqual(["gap-stale"]);
     expect(
       listGapTasks(vault)
@@ -327,7 +328,7 @@ describe("gap-task retention", () => {
 
   test("an open task is never pruned, however old it is", () => {
     writeTask("gap-open", GAP_TASK_STATUS_OPEN);
-    const result = promoteGapsToTasks(vault, {
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, {
       threshold: 2,
       now: new Date(NOW.getTime() + GAP_TASK_CLOSED_RETENTION_MS * 10),
     });
@@ -339,7 +340,7 @@ describe("gap-task retention", () => {
     for (let i = 0; i < GAP_TASKS_MAX_NOTES; i++)
       writeTask(`gap-filler-${i}`, GAP_TASK_STATUS_OPEN);
     seedGap("alpha topic", 3);
-    const result = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     expect(result.created).toEqual([]);
     expect(result.capped).toBe(1);
     expect(listGapTasks(vault)).toHaveLength(GAP_TASKS_MAX_NOTES);
@@ -351,7 +352,7 @@ describe("gap-task retention", () => {
       writeTask(`gap-filler-${i}`, GAP_TASK_STATUS_OPEN);
     }
     seedGap("alpha topic", 3);
-    const result = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     expect(result.capped).toBe(0);
     expect(result.skipped).toEqual([gapTaskKey("alpha topic")]);
   });
@@ -363,7 +364,7 @@ describe("gap-task retention", () => {
     }
     writeTask("gap-stale", GAP_TASK_STATUS_CLOSED, stale);
     seedGap("alpha topic", 3);
-    const result = promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    const result = promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     expect(result.pruned).toEqual(["gap-stale"]);
     expect(result.created).toEqual([gapTaskKey("alpha topic")]);
     expect(result.capped).toBe(0);

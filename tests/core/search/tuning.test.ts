@@ -13,6 +13,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { defaultTuningGrid, tuneRecall } from "../../../src/core/search/tuning.ts";
 import {
   applyTunedParameters,
@@ -164,6 +166,60 @@ describe("tuneRecall", () => {
     expect(existsSync(join(vault, "Brain", "search", "tuning.json"))).toBe(false);
     expect(loadTunedParameters(vault)).toBeNull();
     expect(resetTuning(vault)).toBe(false);
+  });
+
+  test("resetTuning refuses a frozen vault while a tuning file exists, then removes it when healthy", async () => {
+    const path = join(vault, "Brain", "search", "tuning.json");
+    mkdirSync(join(vault, "Brain", "search"), { recursive: true });
+    const record = JSON.stringify({
+      schema: "o2b.tuning.v1",
+      chosen: { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false },
+    });
+    writeFileSync(path, record);
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => resetTuning(vault)).toThrow(VaultFrozenError);
+    expect(readFileSync(path, "utf8")).toBe(record);
+    unfreezeVault(vault, { agent: "@test" });
+    expect(resetTuning(vault)).toBe(true);
+    expect(existsSync(path)).toBe(false);
+    expect(resetTuning(vault)).toBe(false);
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(resetTuning(vault)).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+  });
+
+  test("tuneRecall refuses to persist on a frozen vault, while a persist-false sweep still answers", async () => {
+    writeNotes();
+    await indexVault(config);
+    const path = join(vault, "Brain", "search", "tuning.json");
+    const grid = [
+      { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false },
+    ];
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    await expect(
+      tuneRecall(config, DATASET, { backgroundBuild: hostReindexStartInput(), grid, now: NOW }),
+    ).rejects.toThrow(VaultFrozenError);
+    expect(existsSync(path)).toBe(false);
+    const ephemeral = await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
+      grid,
+      now: NOW,
+      persist: false,
+    });
+    expect(ephemeral.chosen).toEqual(grid[0]!);
+    expect(existsSync(path)).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    const healthy = await tuneRecall(config, DATASET, {
+      backgroundBuild: hostReindexStartInput(),
+      grid,
+      now: NOW,
+    });
+    expect(healthy.chosen).toEqual(ephemeral.chosen);
+    expect(existsSync(path)).toBe(true);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
+      schema: "o2b.tuning.v1",
+      chosen: grid[0]!,
+    });
   });
 });
 

@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { freezeVault, unfreezeVault } from "../../src/core/brain/freeze.ts";
 import { computeContentHash } from "../../src/core/integrity/index.ts";
 import { listLogDates, readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import {
@@ -605,6 +606,95 @@ describe("o2b brain lessons refresh-blocks", () => {
     expect(existsSync(rulesPath) ? readFileSync(rulesPath, "utf8") : "").not.toContain(
       "HAND EDITED LINE",
     );
+  });
+
+  test("approve --apply refuses a frozen vault before writing the block or the ledger, then succeeds when healthy", async () => {
+    seedPreferredLesson("frozen-approve-lesson");
+    const rulesPath = join(vault, "AGENTS.md");
+    writeFileSync(rulesPath, "# house rules\n\nbe careful.\n");
+    const before = readFileSync(rulesPath, "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    const frozen = await runCli(
+      [
+        "brain",
+        "lessons",
+        "approve",
+        "pref-frozen-approve-lesson",
+        "--apply",
+        "--yes",
+        "--target",
+        "AGENTS.md",
+      ],
+      { env: env() },
+    );
+    expect(frozen.returncode).not.toBe(0);
+    expect(frozen.stderr).toContain("frozen");
+    expect(readFileSync(rulesPath, "utf8")).toBe(before);
+    expect(existsSync(lessonsApprovalsPath(vault))).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    const healthy = await runCli(
+      [
+        "brain",
+        "lessons",
+        "approve",
+        "pref-frozen-approve-lesson",
+        "--apply",
+        "--yes",
+        "--target",
+        "AGENTS.md",
+      ],
+      { env: env() },
+    );
+    expect(healthy.returncode).toBe(0);
+    const rules = readFileSync(rulesPath, "utf8");
+    expect(rules).toContain(RULES_BLOCK_MARKERS.lessons.begin);
+    expect(rules).toContain(PRINCIPLE);
+    expect(rules).toContain("# house rules");
+    expect(readLessonApprovals(vault)).toHaveLength(1);
+  });
+
+  test("refresh-blocks refuses a frozen vault before removing a block, then removes it when healthy", async () => {
+    seedPreferredLesson("frozen-remove-lesson");
+    const rulesPath = join(vault, "AGENTS.md");
+    writeFileSync(rulesPath, "# rules\n");
+    const approval = await runCli(
+      [
+        "brain",
+        "lessons",
+        "approve",
+        "pref-frozen-remove-lesson",
+        "--apply",
+        "--yes",
+        "--target",
+        "AGENTS.md",
+      ],
+      { env: env() },
+    );
+    expect(approval.returncode).toBe(0);
+    const prefPath = join(vault, "Brain", "preferences", "pref-frozen-remove-lesson.md");
+    writeFileSync(
+      prefPath,
+      readFileSync(prefPath, "utf8").replace(PRINCIPLE, `${PRINCIPLE}, amended`),
+    );
+    const withBlock = readFileSync(rulesPath, "utf8");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    const frozen = await runCli(["brain", "lessons", "refresh-blocks", "--apply", "--yes"], {
+      env: env(),
+    });
+    expect(frozen.returncode).not.toBe(0);
+    expect(frozen.stderr).toContain("frozen");
+    expect(readFileSync(rulesPath, "utf8")).toBe(withBlock);
+    // The preview writes nothing, so it answers on a frozen vault.
+    const preview = await runCli(["brain", "lessons", "refresh-blocks"], { env: env() });
+    expect(preview.returncode).toBe(0);
+    expect(preview.stdout).toContain("would remove the block");
+    expect(readFileSync(rulesPath, "utf8")).toBe(withBlock);
+    unfreezeVault(vault, { agent: "@test" });
+    const healthy = await runCli(["brain", "lessons", "refresh-blocks", "--apply", "--yes"], {
+      env: env(),
+    });
+    expect(healthy.returncode).toBe(0);
+    expect(readFileSync(rulesPath, "utf8")).not.toContain(PRINCIPLE);
   });
 
   test("a hand-edited block refuses the refresh by name; --force overrides", async () => {

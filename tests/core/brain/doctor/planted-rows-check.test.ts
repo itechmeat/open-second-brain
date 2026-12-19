@@ -10,6 +10,7 @@
  * report, never mutating and never throwing.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -341,6 +342,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     intakeExtraction(
       vault,
       { entities: [{ category: "person", name: "Alice Example" }], relations: [] },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
@@ -363,6 +365,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         entities: [{ category: "person", name: "Alice [[evil-target]] Example" }],
         relations: [],
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
@@ -443,6 +446,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         summary,
         extraction: { entities: [], relations: [] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",

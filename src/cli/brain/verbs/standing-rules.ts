@@ -1,3 +1,5 @@
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
 import { readFileSync } from "node:fs";
 
 import { processDirsEnv } from "../../../core/platform-dirs.ts";
@@ -103,7 +105,16 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
       return 0;
     }
     if (sub === "clear") {
-      const removed = clearOperatorRules(vault, target, processDirsEnv());
+      const removed = clearOperatorRules(
+        vault,
+        target,
+        processDirsEnv(),
+        (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: configuredStoreRootSource(undefined, vault).configPath,
+          }),
+      );
       if (json) okJson({ cleared: removed });
       else ok(removed ? `standing rules cleared (${describe(target)})` : "no standing rules");
       return 0;

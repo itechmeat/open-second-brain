@@ -31,7 +31,7 @@
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { brainDirsForWrite } from "./paths.ts";
 import { writeSignal, type WriteSignalInput } from "./signal.ts";
-import type { BrainSignal } from "./types.ts";
+import type { BrainSignal, DestructiveSnapshotGate } from "./types.ts";
 import {
   WRITE_APPROVAL_ENABLED_CONFIG_KEY,
   WRITE_APPROVAL_ENABLED_ENV_KEY,
@@ -143,9 +143,10 @@ export interface PendingApplyResult extends StageResult {
 export function applyPending(
   vault: string,
   id: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: PendingApplyOptions = {},
 ): PendingApplyResult {
-  return applyPendingLane(vault, id, opts);
+  return applyPendingLane(vault, id, snapshotGate, opts);
 }
 
 export interface RejectPendingOptions {
@@ -165,7 +166,8 @@ export function rejectPending(
   vault: string,
   id: string,
   reason: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: RejectPendingOptions = {},
 ): StageResult {
-  return rejectPendingLane(vault, id, reason, opts);
+  return rejectPendingLane(vault, id, reason, snapshotGate, opts);
 }

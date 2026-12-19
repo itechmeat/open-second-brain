@@ -6,6 +6,7 @@
  * body, and a stored projection row that cannot be judged is dropped.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,7 +110,7 @@ describe("private-partition lane entries are withheld below local reach: refusal
     const to = join(e.vault, "Brain", "procedures", "zqerrdest.md");
     let message = "";
     try {
-      withPrivateWithheld(true, () => moveLanePage(e.vault, from, to));
+      withPrivateWithheld(true, () => moveLanePage(e.vault, from, to, SNAPSHOT_GATE));
     } catch (err) {
       message = (err as Error).message;
     }

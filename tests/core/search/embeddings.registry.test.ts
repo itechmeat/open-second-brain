@@ -1,8 +1,10 @@
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { setSecret, secretsDir } from "../../../src/core/brain/secrets/store.ts";
 import { loadOrCreateKey } from "../../../src/core/brain/secrets/crypto.ts";
 import {
@@ -50,6 +52,21 @@ const nim = {
 
 test("empty vault has an empty registry", () => {
   expect(loadProviderRegistry(vault)).toEqual([]);
+});
+
+test("add and remove refuse a frozen vault, then write the same bytes when healthy", () => {
+  freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+  expect(() => addProviderProfile(vault, nim)).toThrow(VaultFrozenError);
+  expect(existsSync(providerRegistryPath(vault))).toBe(false);
+  unfreezeVault(vault, { agent: "@test" });
+  addProviderProfile(vault, nim);
+  const recorded = readFileSync(providerRegistryPath(vault), "utf8");
+  expect(recorded).toBe(JSON.stringify([nim], null, 2) + "\n");
+  freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+  expect(() => removeProviderProfile(vault, "nvidia-nim")).toThrow(VaultFrozenError);
+  expect(readFileSync(providerRegistryPath(vault), "utf8")).toBe(recorded);
+  unfreezeVault(vault, { agent: "@test" });
+  expect(removeProviderProfile(vault, "nvidia-nim").removed).toBe(true);
 });
 
 test("add -> list -> get -> remove round-trips a profile", () => {

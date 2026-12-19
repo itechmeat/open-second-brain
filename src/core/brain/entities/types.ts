@@ -9,7 +9,7 @@
  */
 
 import type { RelationEdge } from "../../graph/frontmatter-relations.ts";
-import type { BrainSnapshotReason } from "../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 
 /**
  * Lifecycle status of a stored entity.
@@ -47,12 +47,7 @@ export function isBrainEntityStatus(value: unknown): value is BrainEntityStatus 
  * The gate belongs to a later module, so the command that prunes or
  * merges supplies it.
  */
-export type EntityDestructiveSnapshot = <T>(
-  vault: string,
-  reason: BrainSnapshotReason,
-  op: () => T,
-  opts: { readonly now?: Date },
-) => { readonly snapshot: { readonly runId: string; readonly path: string }; readonly result: T };
+export type EntityDestructiveSnapshot = DestructiveSnapshotGate;
 
 /** Frontmatter `kind:` marker of an entity file. */
 export const BRAIN_ENTITY_KIND = "brain-entity";

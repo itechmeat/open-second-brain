@@ -1,3 +1,5 @@
+import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../core/store/store-location.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The lane and synthesis tools of the knowledge family (task 3.19):
@@ -427,11 +429,20 @@ export async function toolBrainClusters(
     // reach (design D4): detection is over the whole search index, and the
     // answer below stays filtered by the reach and owner views.
     const materialized = withPrivateShown(() =>
-      materializeClusterNotes(ctx.vault, communities, {
-        store,
-        now,
-        ...(batchSize !== undefined ? { batchSize: batchSize as number } : {}),
-      }),
+      materializeClusterNotes(
+        ctx.vault,
+        communities,
+        (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: configuredStoreRootSource(undefined, vault).configPath,
+          }),
+        {
+          store,
+          now,
+          ...(batchSize !== undefined ? { batchSize: batchSize as number } : {}),
+        },
+      ),
     );
     try {
       appendMetric(ctx.vault, {

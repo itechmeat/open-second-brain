@@ -10,6 +10,8 @@
  * failure, 2 on usage errors.
  */
 
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
@@ -304,11 +306,20 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       // O(1) from the snapshot detectCommunities just built (same index
       // revision -> cache hit, no second graph rebuild).
       const stats = graphStats(store, { top: 5 });
-      const result = materializeClusterNotes(vault, communities, {
-        store,
-        now,
-        ...(batchSize !== undefined ? { batchSize } : {}),
-      });
+      const result = materializeClusterNotes(
+        vault,
+        communities,
+        (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: configuredStoreRootSource(undefined, vault).configPath,
+          }),
+        {
+          store,
+          now,
+          ...(batchSize !== undefined ? { batchSize } : {}),
+        },
+      );
       const failedBatches = result.batches?.filter((b) => b.error !== undefined) ?? [];
       try {
         appendMetric(vault, {

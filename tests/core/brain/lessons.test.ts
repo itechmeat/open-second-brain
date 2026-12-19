@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Tests for `src/core/brain/lessons.ts` (t_62363378).
@@ -246,12 +247,16 @@ describe("regenerateLessons", () => {
   });
 
   test("writes a lessons.md digest and reports counts", () => {
-    recordDeadEnd(vault, {
-      approach: "polling loop that never converges",
-      reason: "burned the token budget",
-      agent: "tester",
-      now: new Date("2026-05-18T00:00:00Z"),
-    });
+    recordDeadEnd(
+      vault,
+      {
+        approach: "polling loop that never converges",
+        reason: "burned the token budget",
+        agent: "tester",
+        now: new Date("2026-05-18T00:00:00Z"),
+      },
+      SNAPSHOT_GATE,
+    );
     const result = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
     expect(result.changed).toBe(true);
     expect(result.counts.avoid).toBe(1);
@@ -264,12 +269,16 @@ describe("regenerateLessons", () => {
   });
 
   test("idempotent: a second regeneration with the same clock does not rewrite", () => {
-    recordDeadEnd(vault, {
-      approach: "x",
-      reason: "y",
-      agent: "tester",
-      now: new Date("2026-05-18T00:00:00Z"),
-    });
+    recordDeadEnd(
+      vault,
+      {
+        approach: "x",
+        reason: "y",
+        agent: "tester",
+        now: new Date("2026-05-18T00:00:00Z"),
+      },
+      SNAPSHOT_GATE,
+    );
     const first = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
     expect(first.changed).toBe(true);
     const second = regenerateLessons(vault, defaultConfigPath(), { now: NOW });

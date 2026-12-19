@@ -1,3 +1,5 @@
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain refresh` - targeted recompile of stale derived pages
@@ -36,12 +38,21 @@ export async function cmdBrainRefresh(argv: string[]): Promise<number> {
       now,
       includeActiveDigest: true,
     });
-    result = await executeRecompile(vault, plan, {
-      configPath: defaultConfigPath(),
-      dryRun: Boolean(flags["dry-run"]),
-      agent: resolveBrainAgent(flags, config),
-      now,
-    });
+    result = await executeRecompile(
+      vault,
+      plan,
+      (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, {
+          ...opts,
+          configPath: configuredStoreRootSource(undefined, vault).configPath,
+        }),
+      {
+        configPath: defaultConfigPath(),
+        dryRun: Boolean(flags["dry-run"]),
+        agent: resolveBrainAgent(flags, config),
+        now,
+      },
+    );
   } catch (exc) {
     return fail(`refresh failed: ${(exc as Error).message ?? exc}`);
   }

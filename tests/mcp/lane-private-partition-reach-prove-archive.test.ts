@@ -10,6 +10,7 @@
  * server on a twin store is the control.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -71,7 +72,7 @@ function entries(e: LaneEnv, lane: string, partition: "shared" | "private"): str
 /** A private entry at `to`, moved from the live private entry at `from`. */
 function holdSlot(e: LaneEnv, from: string, to: string): void {
   expect(laneEntryInPrivate(e.vault, from)).toBe(true);
-  moveLanePage(e.vault, from, to);
+  moveLanePage(e.vault, from, to, SNAPSHOT_GATE);
   expect(laneEntryInPrivate(e.vault, to)).toBe(true);
 }
 

@@ -17,6 +17,7 @@
 import { join, relative, posix, sep } from "node:path";
 
 import type { FrontmatterMap, FrontmatterValue } from "../../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { BRAIN_SOURCES_REL } from "../paths.ts";
 import { BRAIN_SOURCE_KIND } from "./ingest.ts";
@@ -133,7 +134,11 @@ export function getIngestedSource(vault: string, id: string): IngestedSourceDeta
  * `brain-source` page existed and was removed, false otherwise. An id
  * outside `Brain/sources` or a non-source page is never deleted.
  */
-export function deleteIngestedSource(vault: string, id: string): boolean {
+export function deleteIngestedSource(
+  vault: string,
+  id: string,
+  snapshotGate: DestructiveSnapshotGate,
+): boolean {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const abs = resolveSourceAbs(vault, id);
@@ -147,5 +152,5 @@ export function deleteIngestedSource(vault: string, id: string): boolean {
   if (meta["kind"] !== BRAIN_SOURCE_KIND) return false;
   // A concurrent delete (the page gone after the existence check) is
   // "not removed by us"; any other error (permissions, I/O) surfaces.
-  return removeLanePage(vault, abs);
+  return removeLanePage(vault, abs, snapshotGate);
 }

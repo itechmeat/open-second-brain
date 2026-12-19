@@ -5,6 +5,7 @@
  * device-local skills folder; none of them is a store record, and the
  * skill listing finds the accepted skill.
  */
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -77,7 +78,7 @@ describe.each(LANE_MODES)("skills directory (%s)", (mode) => {
     } else {
       seedMaturePage(vault);
       const staged = commitSkillPageDraft(vault, PAGE, DRAFT, { now: NOW });
-      const accepted = acceptSkillProposal(vault, staged.slug, { now: NOW });
+      const accepted = acceptSkillProposal(vault, staged.slug, SNAPSHOT_GATE, { now: NOW });
       expect(accepted.skillPath).toBe(join(defaultSkillsDir(vault), DRAFT.name, "SKILL.md"));
       expect(existsSync(accepted.skillPath!)).toBe(true);
     }

@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The record-lane modules on the lane page store (task 2.10 WP6), each in
@@ -178,7 +179,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     expect(done.nextDue).toBe("2026-12-01");
     expect(showObligation(vault, "pay-rent")?.completions).toEqual(["2026-11-01"]);
     expect(listObligations(vault, { now: NOW }).map((o) => o.slug)).toEqual(["pay-rent"]);
-    const removed = removeObligation(vault, "pay-rent");
+    const removed = removeObligation(vault, "pay-rent", SNAPSHOT_GATE);
     expect(removed.archivePath).toContain(join("obligations", "archive"));
     expect(listObligations(vault, { now: NOW })).toEqual([]);
     expectStoreOnly(lane, before, "obligations");
@@ -310,7 +311,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     expect(listPledges(vault, { now: NOW, includeFulfilled: true }).map((p) => p.slug)).toEqual([
       page.slug,
     ]);
-    removePledge(vault, { slug: page.slug });
+    removePledge(vault, { slug: page.slug }, SNAPSHOT_GATE);
     expect(showPledge(vault, { slug: page.slug })).toBeNull();
     expectStoreOnly(lane, before, "pledges");
   });
@@ -377,7 +378,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     saveWriteSession(vault, { ...a, attempts: 1 });
     expect(readWriteSession(vault, a.id, at).session?.attempts).toBe(1);
     expect(listWriteSessions(vault, at).length).toBe(2);
-    deleteWriteSession(vault, a.id);
+    deleteWriteSession(vault, a.id, SNAPSHOT_GATE);
     expect(readWriteSession(vault, a.id, at).session).toBeNull();
     expectStoreOnly(lane, before, "write-session");
   });
@@ -494,8 +495,12 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     }
     // Telemetry is a ledger (another package); only the gap-task lane is measured here.
     const before = lane.vaultHash();
-    expect(promoteGapsToTasks(vault, { threshold: 2, now: NOW }).created).toHaveLength(1);
-    expect(promoteGapsToTasks(vault, { threshold: 2, now: NOW }).created).toHaveLength(0);
+    expect(
+      promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW }).created,
+    ).toHaveLength(1);
+    expect(
+      promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW }).created,
+    ).toHaveLength(0);
     expect(listGapTasks(vault).map((t) => t.topic)).toEqual(["alpha topic"]);
     expectStoreOnly(lane, before, "gap-tasks");
   });
@@ -516,7 +521,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       });
     }
     const before = lane.vaultHash();
-    promoteGapsToTasks(vault, { threshold: 2, now: NOW });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 2, now: NOW });
     // A recall that covers the topic: an ordinary note the membership rule admits.
     const recalled: GapRecallRetriever = async () =>
       ({
@@ -539,7 +544,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       "alpha topic",
     ]);
     const later = new Date(NOW.getTime() + GAP_TASK_CLOSED_RETENTION_MS + 1);
-    expect(promoteGapsToTasks(vault, { threshold: 99, now: later }).pruned).toEqual([
+    expect(promoteGapsToTasks(vault, SNAPSHOT_GATE, { threshold: 99, now: later }).pruned).toEqual([
       gapTaskKey("alpha topic"),
     ]);
     expect(listGapTasks(vault)).toEqual([]);
@@ -566,7 +571,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       provenance: prov("02"),
     });
     expect(listStagedCaptures(vault).map((c) => c.id)).toEqual([a.id, b.id]);
-    archiveCapture(vault, a.id);
+    archiveCapture(vault, a.id, SNAPSHOT_GATE);
     expect(readCaptureNote(vault, a.id)?.staged).toBe(false);
     expect(readCaptureNote(vault, b.id)?.body).toBe("Second idea.");
     expect(listAllCaptures(vault)).toHaveLength(2);
@@ -698,7 +703,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     putSourceArchive(vault, "The redacted source.\n");
     expect(readSourceArchiveEntry(vault, hash)?.state).toBe("verified");
     expect(sourceArchiveStats(vault)).toEqual({ entries: 1, totalBytes: bytes });
-    expect(discardSourceArchive(vault, hash)).toBe(true);
+    expect(discardSourceArchive(vault, hash, SNAPSHOT_GATE)).toBe(true);
     expect(readSourceArchiveEntry(vault, hash)).toBeNull();
     expectStoreOnly(lane, before, "source-archive");
     if (mode !== "legacy") {
@@ -718,7 +723,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       () => "---\nkind: brain-source\n---\nPaper.\n",
     );
     expect(listPendingLane(vault, "ingest").entries.map((e) => e.id)).toEqual([staged.pendingId]);
-    applyPendingLane(vault, staged.pendingId);
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
     expect(listPendingLane(vault, "ingest").entries).toEqual([]);
     expect(readLanePage(vault, join(vault, "Brain", "sources", "src-paper.md"))?.body).toContain(
       "Paper.",
@@ -808,7 +813,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     expect(second.version).toBe(2);
     expect(showIntention(vault, "work")?.history).toHaveLength(1);
     expect(listIntentions(vault).map((c) => c.scope)).toEqual(["work"]);
-    moveIntentionToHistory(vault, { scope: "work", now: NOW });
+    moveIntentionToHistory(vault, { scope: "work", now: NOW }, SNAPSHOT_GATE);
     expect(listIntentions(vault)).toEqual([]);
     expectStoreOnly(lane, before, "intentions");
   });

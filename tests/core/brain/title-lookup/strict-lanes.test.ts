@@ -11,6 +11,7 @@
  *    name two records.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -417,6 +418,7 @@ describe("pledges: an identity-suffixed slug at the cap", () => {
         source: "notes/meeting.md",
         pledges: [{ title: LONG, due: "2026-08-12", evidence: ["Ada asked for a written recap"] }],
       },
+      SNAPSHOT_GATE,
       { agent: "tester", now: NOW },
     );
     expect(res.created).toHaveLength(1);

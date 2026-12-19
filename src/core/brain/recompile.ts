@@ -36,6 +36,7 @@ import {
 } from "../store/lane-pages.ts";
 import { lanePlaceOf } from "../store/lane-paths.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 
 export type RecompileEntryKind = "rederive-handoff" | "rederive-active" | "cleanup" | "manual";
 
@@ -162,7 +163,12 @@ async function readTranscriptTurns(transcript: string): Promise<SessionTurn[] | 
  * shared "archive, never delete" primitive for recompile cleanups and
  * hygiene `archive` / `forget` actions.
  */
-export function archivePage(vault: string, page: string, now: Date): string {
+export function archivePage(
+  vault: string,
+  page: string,
+  now: Date,
+  snapshotGate: DestructiveSnapshotGate,
+): string {
   // Vault-identity write guard (context-integrity-gates, Unit J). This is
   // a public export reached from hygiene `archive`/`forget` as well as
   // from the recompile executor, so it carries its own assertion ahead of
@@ -176,7 +182,7 @@ export function archivePage(vault: string, page: string, now: Date): string {
     target = join(dir, `${basename(page, ".md")}-${suffix}.md`);
     suffix++;
   }
-  moveIntoArchive(vault, page, target);
+  moveIntoArchive(vault, page, target, snapshotGate);
   return target;
 }
 
@@ -189,7 +195,12 @@ export function archivePage(vault: string, page: string, now: Date): string {
  * device-local state once switched, which can be another volume, so a
  * cross-device rename is a copy, then the removal of the source.
  */
-function moveIntoArchive(vault: string, page: string, target: string): void {
+function moveIntoArchive(
+  vault: string,
+  page: string,
+  target: string,
+  snapshotGate: DestructiveSnapshotGate,
+): void {
   const rel = relative(join(vault, BRAIN_ROOT_REL), page);
   const inBrain = rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
   const lanePage = inBrain && lanePlaceOf(rel.split(sep).join("/")) !== null;
@@ -200,7 +211,7 @@ function moveIntoArchive(vault: string, page: string, target: string): void {
       error.code = "ENOENT";
       throw error;
     }
-    archiveStoredPage(vault, page, target, text);
+    archiveStoredPage(vault, page, target, text, snapshotGate);
     return;
   }
   try {
@@ -219,7 +230,13 @@ function moveIntoArchive(vault: string, page: string, target: string): void {
  * free), and removed again when the entry's tombstone fails, so the page
  * is never both archived and live.
  */
-function archiveStoredPage(vault: string, page: string, target: string, text: string): void {
+function archiveStoredPage(
+  vault: string,
+  page: string,
+  target: string,
+  text: string,
+  snapshotGate: DestructiveSnapshotGate,
+): void {
   const temp = `${target}.${process.pid}.tmp`;
   try {
     writeFileSync(temp, text, { flag: "wx" });
@@ -229,7 +246,7 @@ function archiveStoredPage(vault: string, page: string, target: string, text: st
     throw err;
   }
   try {
-    removeLanePage(vault, page);
+    removeLanePage(vault, page, snapshotGate);
   } catch (err) {
     rmSync(target, { force: true });
     throw err;
@@ -243,6 +260,7 @@ function archiveStoredPage(vault: string, page: string, target: string, text: st
 export async function executeRecompile(
   vault: string,
   plan: RecompilePlan,
+  snapshotGate: DestructiveSnapshotGate,
   opts: ExecuteRecompileOptions,
 ): Promise<RecompileResult> {
   const dryRun = opts.dryRun === true;
@@ -282,7 +300,7 @@ export async function executeRecompile(
         const digest = regenerateActive(vault, { configPath: opts.configPath, now: opts.now });
         if (digest.changed) rederived.push(digest.path);
       } else {
-        archived.push(archivePage(vault, entry.page, opts.now));
+        archived.push(archivePage(vault, entry.page, opts.now, snapshotGate));
       }
     } catch (error) {
       errors.push({

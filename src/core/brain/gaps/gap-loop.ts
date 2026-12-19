@@ -40,6 +40,7 @@ import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { refusedByBusyLock } from "../../store/local-lock.ts";
 import { parseFrontmatterText } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import {
   assertLaneWrite,
   writeLanePage,
@@ -246,6 +247,7 @@ export interface GapPromotionResult {
  */
 export function promoteGapsToTasks(
   vault: string,
+  snapshotGate: DestructiveSnapshotGate,
   opts: { threshold?: number; now: Date },
 ): GapPromotionResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -253,7 +255,7 @@ export function promoteGapsToTasks(
   const dir = brainGapTasksDir(vault);
   const created: string[] = [];
   const skipped: string[] = [];
-  const pruned = pruneExpiredGapTasks(vault, opts.now);
+  const pruned = pruneExpiredGapTasks(vault, opts.now, snapshotGate);
   let noteCount = listGapTasks(vault).length;
   let capped = 0;
   let refused = 0;
@@ -319,13 +321,17 @@ export function promoteGapsToTasks(
  * an unremoved note still counts against the cap, so the bound holds
  * either way.
  */
-function pruneExpiredGapTasks(vault: string, now: Date): ReadonlyArray<string> {
+function pruneExpiredGapTasks(
+  vault: string,
+  now: Date,
+  snapshotGate: DestructiveSnapshotGate,
+): ReadonlyArray<string> {
   const cutoffMs = now.getTime() - GAP_TASK_CLOSED_RETENTION_MS;
   const removed: string[] = [];
   for (const task of listGapTasks(vault, { status: GAP_TASK_STATUS_CLOSED })) {
     const closedAtMs = Date.parse(task.closedAt);
     if (!Number.isFinite(closedAtMs) || closedAtMs >= cutoffMs) continue;
-    removeLanePage(vault, task.path);
+    removeLanePage(vault, task.path, snapshotGate);
     removed.push(task.key);
   }
   return Object.freeze(removed);

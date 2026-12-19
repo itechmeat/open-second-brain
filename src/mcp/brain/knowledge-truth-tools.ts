@@ -1,3 +1,5 @@
+import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../core/store/store-location.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The truth tools of the knowledge family (task 3.19):
@@ -384,14 +386,22 @@ export function toolBrainDeadEnds(
   const agent =
     normalizeAgentArgument(typeof agentArg === "string" ? agentArg : null) ??
     resolveAgentName(ctx.configPath ?? undefined);
-  const result = recordDeadEnd(vault, {
-    approach,
-    reason,
-    ...(typeof args["context"] === "string" ? { context: args["context"] as string } : {}),
-    agent,
-    now: new Date(),
-    ...(readable !== undefined ? { readable } : {}),
-  });
+  const result = recordDeadEnd(
+    vault,
+    {
+      approach,
+      reason,
+      ...(typeof args["context"] === "string" ? { context: args["context"] as string } : {}),
+      agent,
+      now: new Date(),
+      ...(readable !== undefined ? { readable } : {}),
+    },
+    (vault, reason, op, opts) =>
+      withDestructiveSnapshot(vault, reason, op, {
+        ...opts,
+        configPath: configuredStoreRootSource(undefined, vault).configPath,
+      }),
+  );
   // The overflow trim walks every active dead end, so below local reach the
   // ids it archived are left out: they would name or count withheld pages.
   // It archives as a local caller's trim does, so the cap holds on every

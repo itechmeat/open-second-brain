@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { createBrain } from "../../src/core/brain/sdk.ts";
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { exportBankBundle } from "../../src/core/brain/portability/bundle.ts";
 import { compress, expand } from "../../src/core/brain/portability/codec.ts";
 import { exportVaultGraph } from "../../src/core/brain/portability/graph.ts";
@@ -44,7 +45,7 @@ const UNMASKED_PACK_ENTRIES = new Set(["okf.json", "index.md", "preferences.json
 type Json = Record<string, unknown>;
 
 function brainOf(vault: string) {
-  return createBrain(vault, join(dirname(vault), "config.yaml"));
+  return createBrain(vault, join(dirname(vault), "config.yaml"), SNAPSHOT_GATE);
 }
 
 const FUNCTIONS: PortabilityFixtureFunctions = {

@@ -46,6 +46,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import type { FrontmatterMap } from "../types.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 import {
   formatFrontmatter,
   claimedTitleSlot,
@@ -1011,7 +1012,11 @@ export function listPledges(vault: string, input: ListPledgesInput): ReadonlyArr
 }
 
 /** Retire a pledge into Brain/pledges/archive/ with a collision suffix. */
-export function removePledge(vault: string, input: RemovePledgeInput): RemovePledgeResult {
+export function removePledge(
+  vault: string,
+  input: RemovePledgeInput,
+  snapshotGate: DestructiveSnapshotGate,
+): RemovePledgeResult {
   // Lane write guard: the vault identity guard on an unswitched machine,
   // the store identity check on a store-only one (design D14 item 13).
   assertLaneWrite(vault);
@@ -1036,7 +1041,7 @@ export function removePledge(vault: string, input: RemovePledgeInput): RemovePle
       archivePath = join(archiveDir, `${normalized}-${suffix}.md`);
     }
     try {
-      moveLanePage(vault, activePath, archivePath);
+      moveLanePage(vault, activePath, archivePath, snapshotGate);
     } catch (err) {
       // The store move is one operation (tombstone and new entry under one
       // verdict): retrying it as two writes would give that up. Only the
@@ -1047,7 +1052,7 @@ export function removePledge(vault: string, input: RemovePledgeInput): RemovePle
       const text = readLaneText(vault, activePath);
       if (text === null) throw noPledgeError(normalized);
       writeLaneText(vault, archivePath, text);
-      removeLanePage(vault, activePath);
+      removeLanePage(vault, activePath, snapshotGate);
     }
     return Object.freeze({ slug: normalized, archivePath });
   } finally {

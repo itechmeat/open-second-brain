@@ -171,6 +171,9 @@ describe("the audit lane's blast radius", () => {
     // frozen the legacy writers, so it takes the audit lane the migration
     // gate lets through on purpose: the archive is of a tree at rest.
     "src/core/store-migration/backup.ts",
+    // Feedback events and learned weights are record-keeping under
+    // Brain/search: a freeze must not silence the feedback ledger.
+    "src/core/search/feedback.ts",
   ]);
 
   function sourceFiles(dir: string): string[] {

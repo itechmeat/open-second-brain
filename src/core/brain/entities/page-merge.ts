@@ -620,7 +620,7 @@ export function applyEntityMerge(
         }
         // 3. The old page is archived - removed BEHIND the recovery point
         //    this callback runs under, never as a bare delete.
-        removeLanePage(vault, drop.path);
+        removeLanePage(vault, drop.path, opts.withDestructiveSnapshot);
       },
       opts.now !== undefined ? { now: opts.now } : {},
     );

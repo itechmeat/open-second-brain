@@ -1,3 +1,4 @@
+import { configuredStoreRootSource } from "../../core/store/store-location.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
@@ -245,6 +246,11 @@ export async function toolBrainIngestSource(
       res = ingestSource(
         ctx.vault,
         { sourcePath, summary, extraction: parsed.intake },
+        (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: configuredStoreRootSource(undefined, vault).configPath,
+          }),
         {
           agent,
           now: new Date(),
@@ -471,7 +477,12 @@ export function orphanedArchiveEntries(
  */
 export function discardOrphanedArchiveEntry(vault: string, hash: string): boolean {
   try {
-    return discardSourceArchive(vault, hash);
+    return discardSourceArchive(vault, hash, (vault, reason, op, opts) =>
+      withDestructiveSnapshot(vault, reason, op, {
+        ...opts,
+        configPath: configuredStoreRootSource(undefined, vault).configPath,
+      }),
+    );
   } catch {
     return false;
   }

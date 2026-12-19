@@ -17,6 +17,7 @@
  * that the one which CAN be resolved mechanically actually is.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -133,7 +134,7 @@ describe("an unreadable accept journal names the command that clears it", () => 
 
     let thrown: unknown = null;
     try {
-      acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+      acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     } catch (error) {
       thrown = error;
     }
@@ -160,7 +161,7 @@ describe("an unreadable accept journal names the command that clears it", () => 
     expect(discarded).toEqual([journal]);
     expect(existsSync(journal)).toBe(false);
 
-    const accepted = acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+    const accepted = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     expect(accepted.status).toBe("accepted");
     expect(existsSync(skillProposalAcceptedPath(vault, slug))).toBe(true);
   });
@@ -182,7 +183,7 @@ describe("an unreadable accept journal names the command that clears it", () => 
     const state = readSkillAcceptJournals(vault);
     expect(state.unreadable).toEqual([]);
     expect(state.entries.map((e) => e.slug)).toEqual([slug]);
-    expect(recoverSkillProposalAccepts(vault).map((r) => r.slug)).toEqual([slug]);
+    expect(recoverSkillProposalAccepts(vault, SNAPSHOT_GATE).map((r) => r.slug)).toEqual([slug]);
   });
 
   test("discarding nothing is not an error and reports nothing", () => {
@@ -207,7 +208,9 @@ describe("a hand-edited materialized path is refused at the journal boundary", (
       // The transaction path refuses through the same named error, and a
       // hand-edited journal is not a recovery input: retained, and the path
       // it named is untouched.
-      expect(() => recoverSkillProposalAccepts(vault)).toThrow(SkillAcceptJournalUnreadableError);
+      expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(
+        SkillAcceptJournalUnreadableError,
+      );
       expect(existsSync(journal)).toBe(true);
       expect(existsSync(outside)).toBe(true);
     } finally {
@@ -264,7 +267,7 @@ describe("a hand-edited materialized path is refused at the journal boundary", (
         materializedPath: skillFile,
       });
 
-      const recovered = recoverSkillProposalAccepts(vault);
+      const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
       expect(recovered.map((entry) => entry.action)).toEqual(["rolled_back"]);
       expect(existsSync(skillFile)).toBe(false);
     } finally {
@@ -297,7 +300,7 @@ describe("a hand-edited materialized path is refused at the journal boundary", (
 
       const state = readSkillAcceptJournals(vault);
       expect(state.unreadable).toEqual([]);
-      const recovered = recoverSkillProposalAccepts(vault);
+      const recovered = recoverSkillProposalAccepts(vault, SNAPSHOT_GATE);
       expect(recovered.map((entry) => entry.action)).toEqual(["rolled_back"]);
       expect(existsSync(skillFile)).toBe(false);
     } finally {
@@ -333,7 +336,7 @@ describe("a lock left by a crash refuses by name and is never broken", () => {
 
     let thrown: unknown = null;
     try {
-      acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+      acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     } catch (error) {
       thrown = error;
     }
@@ -348,7 +351,7 @@ describe("a lock left by a crash refuses by name and is never broken", () => {
 
   test("recovery refuses through the same named error", () => {
     const lock = stampAcceptLock();
-    expect(() => recoverSkillProposalAccepts(vault)).toThrow(SkillAcceptLockedError);
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(SkillAcceptLockedError);
     expect(() => discardUnreadableSkillAcceptJournals(vault)).toThrow(SkillAcceptLockedError);
     expect(existsSync(lock)).toBe(true);
   });
@@ -357,7 +360,7 @@ describe("a lock left by a crash refuses by name and is never broken", () => {
 describe("nothing changes when neither hazard is present", () => {
   test("a clean accept is unaffected and leaves no journal behind", () => {
     const slug = seedAndLearn("rotate_keys");
-    const accepted = acceptSkillProposal(vault, slug, { now: ACCEPTED_AT });
+    const accepted = acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: ACCEPTED_AT });
     expect(accepted.status).toBe("accepted");
     expect(readSkillAcceptJournals(vault)).toEqual({ entries: [], unreadable: [] });
     expect(existsSync(skillAcceptLockPath(vault))).toBe(false);

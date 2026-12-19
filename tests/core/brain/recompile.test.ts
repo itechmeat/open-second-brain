@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Targeted recompile of stale derived pages
@@ -107,7 +108,7 @@ describe("executeRecompile", () => {
     const { page } = seedStaleHandoff();
     const before = readFileSync(page, "utf8");
     const plan = planRecompile(vault, { configPath: defaultConfigPath() });
-    const result = await executeRecompile(vault, plan, {
+    const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
       dryRun: true,
       agent: "tester",
       now: NOW,
@@ -134,7 +135,7 @@ describe("executeRecompile", () => {
       page: digest,
       reason: "the active preference digest differs from current memory state",
     });
-    await executeRecompile(vault, plan, {
+    await executeRecompile(vault, plan, SNAPSHOT_GATE, {
       dryRun: true,
       agent: "tester",
       now: NOW,
@@ -142,7 +143,7 @@ describe("executeRecompile", () => {
     });
     expect(readFileSync(digest, "utf8")).toBe(stale);
 
-    const result = await executeRecompile(vault, plan, {
+    const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
       agent: "tester",
       now: NOW,
       configPath: defaultConfigPath(),
@@ -170,14 +171,18 @@ describe("executeRecompile", () => {
       configPath: defaultConfigPath(),
     });
     expect(plan.entries.map((entry) => entry.kind)).toEqual(["rederive-active"]);
-    await executeRecompile(vault, plan, {
+    await executeRecompile(vault, plan, SNAPSHOT_GATE, {
       dryRun: true,
       now: NOW,
       agent: "tester",
       configPath: defaultConfigPath(),
     });
     await expect(
-      executeRecompile(vault, plan, { now: NOW, agent: "tester", configPath: defaultConfigPath() }),
+      executeRecompile(vault, plan, SNAPSHOT_GATE, {
+        now: NOW,
+        agent: "tester",
+        configPath: defaultConfigPath(),
+      }),
     ).rejects.toThrow("frozen");
     expect(readFileSync(digest, "utf8")).toBe(stale);
   });
@@ -185,7 +190,7 @@ describe("executeRecompile", () => {
   test("re-derives a stale handoff note in place and makes it fresh again", async () => {
     const { page } = seedStaleHandoff();
     const plan = planRecompile(vault, { configPath: defaultConfigPath() });
-    const result = await executeRecompile(vault, plan, {
+    const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
       agent: "tester",
       now: NOW,
       configPath: defaultConfigPath(),
@@ -203,7 +208,7 @@ describe("executeRecompile", () => {
       "utf8",
     );
     const plan = planRecompile(vault, { configPath: defaultConfigPath() });
-    const result = await executeRecompile(vault, plan, {
+    const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
       agent: "tester",
       now: NOW,
       configPath: defaultConfigPath(),

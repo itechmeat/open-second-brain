@@ -40,6 +40,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatter, resolveTitleSlug } from "../../vault.ts";
@@ -191,6 +192,7 @@ function classify(
   note: CaptureNote,
   opts: DrainOptions,
   admission: DrainIngestAdmission,
+  snapshotGate: DestructiveSnapshotGate,
 ): RoutePlan | UnroutableCapture {
   const body = note.body.trim();
   const firstLine = body.split("\n", 1)[0]!.trim();
@@ -199,7 +201,7 @@ function classify(
     return planObligation(vault, firstLine, opts);
   }
   if (URL_SHAPED_RE.test(body)) {
-    return planSource(vault, body, opts, admission);
+    return planSource(vault, body, opts, admission, snapshotGate);
   }
   return planIdea(vault, body, opts);
 }
@@ -257,6 +259,7 @@ function planSource(
   url: string,
   opts: DrainOptions,
   admission: DrainIngestAdmission,
+  snapshotGate: DestructiveSnapshotGate,
 ): RoutePlan | UnroutableCapture {
   // A storage block the wall cannot see through refuses, the same rule
   // brain_ingest_source applies: reading it as "no cap" would ingest past
@@ -284,6 +287,7 @@ function planSource(
           summary: `Captured source reference: ${url}`,
           extraction: { entities: [] },
         },
+        snapshotGate,
         {
           agent: opts.agent,
           now: opts.now,
@@ -429,7 +433,11 @@ function requireDrainOperations(opts: DrainOptions): void {
 }
 
 /** Classify and (in apply mode) route every staged capture. */
-export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
+export function drainInbox(
+  vault: string,
+  snapshotGate: DestructiveSnapshotGate,
+  opts: DrainOptions,
+): DrainReport {
   requireDrainOperations(opts);
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
@@ -448,7 +456,7 @@ export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
   });
 
   for (const note of listStagedCaptures(vault)) {
-    const plan = classify(vault, note, opts, admission);
+    const plan = classify(vault, note, opts, admission, snapshotGate);
     if (plan instanceof UnroutableCapture) {
       unroutable += 1;
       items.push({
@@ -508,7 +516,7 @@ export function drainInbox(vault: string, opts: DrainOptions): DrainReport {
     }
 
     try {
-      archiveCapture(vault, note.id);
+      archiveCapture(vault, note.id, snapshotGate);
     } catch (err) {
       archiveFailed += 1;
       items.push({

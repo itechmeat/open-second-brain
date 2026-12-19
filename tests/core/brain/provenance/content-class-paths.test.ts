@@ -17,6 +17,7 @@
  * writer that knows the material may claim.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
@@ -136,6 +137,7 @@ function ingestLocalSource() {
       summary: "Agent-written summary prose.",
       extraction: { entities: [{ category: "concept", name: "Bolts" }], relations: [] },
     },
+    SNAPSHOT_GATE,
     {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
@@ -164,6 +166,7 @@ describe("ingest stamps the class", () => {
         summary: "Rewritten summary prose.",
         extraction: { entities: [{ category: "concept", name: "Bolts" }], relations: [] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",

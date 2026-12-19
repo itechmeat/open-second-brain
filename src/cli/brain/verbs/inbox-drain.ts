@@ -1,3 +1,5 @@
+import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../../core/store/store-location.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain inbox-drain` (Knowledge intake suite, I2, t_b0bba8cb): the
@@ -56,17 +58,25 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
-  const report = drainInbox(vault, {
-    platformDirsEnv: processDirsEnv(),
-    apply: flags["apply"] === true,
-    agent,
-    now: new Date(),
-    configPath: config,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
-    obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
-  });
+  const report = drainInbox(
+    vault,
+    (vault, reason, op, opts) =>
+      withDestructiveSnapshot(vault, reason, op, {
+        ...opts,
+        configPath: configuredStoreRootSource(undefined, vault).configPath,
+      }),
+    {
+      platformDirsEnv: processDirsEnv(),
+      apply: flags["apply"] === true,
+      agent,
+      now: new Date(),
+      configPath: config,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
+    },
+  );
 
   const pending = flags["apply"] !== true && report.items.length > 0;
 

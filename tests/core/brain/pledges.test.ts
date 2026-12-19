@@ -6,6 +6,7 @@
  * wave plan pins for A1.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
@@ -398,7 +399,7 @@ test("fulfillPledge defaults the date to the injected now and shares the no-pled
 // The no-pledge refusal is one named error shared by every slug-addressed
 // operation; this helper keeps that assertion next to the error import.
 function removeAbsentPledge(): unknown {
-  return removePledge(vault, { slug: "ghost" });
+  return removePledge(vault, { slug: "ghost" }, SNAPSHOT_GATE);
 }
 
 test("listPledges sorts by due then slug with overdue and daysUntilDue boundaries", () => {
@@ -517,7 +518,7 @@ test("removePledge honors the pledge-path lock across the archive move", () => {
   try {
     process.env[LOCK_WAIT_BUDGET_ENV] = "0";
     try {
-      removePledge(vault, { slug: page.slug });
+      removePledge(vault, { slug: page.slug }, SNAPSHOT_GATE);
     } catch (err) {
       collision = err;
     }
@@ -612,7 +613,7 @@ test("a hand-edited frontmatter date soft-parses instead of crashing the family"
 
 test("removePledge archives the page and a recreated slug archives with a collision suffix", () => {
   const first = addPledge(vault, cite(["Ada asked for a written recap of the migration steps"]));
-  const removed = removePledge(vault, { slug: first.slug });
+  const removed = removePledge(vault, { slug: first.slug }, SNAPSHOT_GATE);
   expect(existsSync(first.path)).toBe(false);
   expect(existsSync(removed.archivePath)).toBe(true);
   expect(removed.slug).toBe(first.slug);
@@ -624,13 +625,15 @@ test("removePledge archives the page and a recreated slug archives with a collis
 
   const second = addPledge(vault, cite(["Ada asked for a written recap of the migration steps"]));
   expect(second.slug).toBe(first.slug);
-  const again = removePledge(vault, { slug: second.slug });
+  const again = removePledge(vault, { slug: second.slug }, SNAPSHOT_GATE);
   expect(existsSync(again.archivePath)).toBe(true);
   expect(again.archivePath.endsWith(join("recap-pledge-2.md"))).toBe(true);
 });
 
 test("removePledge throws the shared no-pledge refusal for an unknown slug", () => {
-  expect(() => removePledge(vault, { slug: "ghost" })).toThrow(noPledgeError("ghost"));
+  expect(() => removePledge(vault, { slug: "ghost" }, SNAPSHOT_GATE)).toThrow(
+    noPledgeError("ghost"),
+  );
 });
 
 test("a withheld pledge page answers show as null and drops from list", () => {
@@ -819,7 +822,7 @@ test("a re-post of a suffix-filed pledge refuses once the title slug's holder is
     ...cite(["Grace will review the incident timeline"]),
     title: "Ship the parser, to Ada",
   });
-  removePledge(vault, { slug: muller.slug });
+  removePledge(vault, { slug: muller.slug }, SNAPSHOT_GATE);
   expect(() =>
     addPledge(vault, {
       ...cite(["Grace will review the incident timeline"]),

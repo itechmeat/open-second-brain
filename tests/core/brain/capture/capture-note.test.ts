@@ -7,6 +7,7 @@
  * archive path helpers, and the read/write/list/archive functions.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -124,7 +125,7 @@ test("archiveCapture moves a staged capture into the processed area", () => {
     body: "drain me",
     provenance: prov(),
   });
-  const archived = archiveCapture(vault, note.id);
+  const archived = archiveCapture(vault, note.id, SNAPSHOT_GATE);
   expect(archived.staged).toBe(false);
   expect(existsSync(join(vault, note.path))).toBe(false);
   expect(existsSync(join(vault, archived.path))).toBe(true);
@@ -133,7 +134,7 @@ test("archiveCapture moves a staged capture into the processed area", () => {
 });
 
 test("archiveCapture on an unknown id is a typed error", () => {
-  expect(() => archiveCapture(vault, "cap-2026-07-19-000000-deadbeef")).toThrow(
+  expect(() => archiveCapture(vault, "cap-2026-07-19-000000-deadbeef", SNAPSHOT_GATE)).toThrow(
     CaptureContractError,
   );
 });
@@ -150,7 +151,7 @@ test("capturesSince honours the watermark across staging and archive", () => {
     provenance: prov({ capturedAt: "2026-07-19T12:00:02Z" }),
   });
   // Archiving must not hide a capture from catchup.
-  archiveCapture(vault, a.id);
+  archiveCapture(vault, a.id, SNAPSHOT_GATE);
   expect(capturesSince(vault, null).map((c) => c.body)).toEqual(["a", "b"]);
   expect(capturesSince(vault, a.id).map((c) => c.body)).toEqual(["b"]);
   expect(capturesSince(vault, b.id)).toHaveLength(0);

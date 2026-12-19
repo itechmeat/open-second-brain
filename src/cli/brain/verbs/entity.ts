@@ -45,7 +45,7 @@ import {
   usageError,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
+import { oneRecoveryPointGate } from "../../../core/brain/snapshot-gate.ts";
 
 function entityPayload(entity: BrainEntity): Record<string, unknown> {
   return {
@@ -247,8 +247,9 @@ function entityPrune(argv: string[]): number {
       confirm,
       includeAdvisory,
       now: new Date(),
-      withDestructiveSnapshot: (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+      // One recovery point for the whole prune: each removal the prune
+      // makes from inside it runs behind that point.
+      withDestructiveSnapshot: oneRecoveryPointGate(() => ({ configPath: defaultConfigPath() })),
     });
     if (flags["json"]) {
       okJson({
@@ -610,8 +611,7 @@ async function runEntityMerge(
 
   try {
     const result = applyEntityMerge(vault, refs, {
-      withDestructiveSnapshot: (vault, reason, op, opts) =>
-        withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
+      withDestructiveSnapshot: oneRecoveryPointGate(() => ({ configPath: defaultConfigPath() })),
       expectHash,
       bypassEntityGuard: force,
       now: new Date(),

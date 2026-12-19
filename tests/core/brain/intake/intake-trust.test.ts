@@ -17,6 +17,7 @@
  * returns the untrusted-source verdict.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -175,7 +176,7 @@ describe("classifySourceOrigin", () => {
 describe("intakeExtraction - the trusted path did not move", () => {
   test("an intake citing a real vault source writes the pre-change bytes", () => {
     seed(TRUSTED_SOURCE);
-    intakeExtraction(vault, EXTRACTION, {
+    intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -190,7 +191,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
   // the caller name the lane, which is the switch GitHub #160 is about.
   test("the intake reports the lane it committed in", () => {
     seed(TRUSTED_SOURCE);
-    const res = intakeExtraction(vault, EXTRACTION, {
+    const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -203,7 +204,7 @@ describe("intakeExtraction - the trusted path did not move", () => {
 
 describe("intakeExtraction - the untrusted path", () => {
   function untrustedIntake(): void {
-    intakeExtraction(vault, EXTRACTION, {
+    intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -243,7 +244,7 @@ describe("intakeExtraction - the untrusted path", () => {
 
   test("a trusted intake leaves the gate's verdict clean", () => {
     seed(TRUSTED_SOURCE);
-    intakeExtraction(vault, EXTRACTION, {
+    intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -257,7 +258,7 @@ describe("intakeExtraction - the untrusted path", () => {
 
   test("an entity that already exists is not downgraded by a later untrusted mention", () => {
     seed(TRUSTED_SOURCE);
-    intakeExtraction(vault, EXTRACTION, {
+    intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "operator",
       now: NOW,
@@ -278,31 +279,23 @@ describe("ingestSource derives trust from the source identity", () => {
 
   test("a vault-relative source writes the summary bytes with the archive stamp", () => {
     seed(TRUSTED_SOURCE);
-    const res = ingestSource(
-      vault,
-      { ...INPUT, sourcePath: TRUSTED_SOURCE },
-      {
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        agent: "claude",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      },
-    );
+    const res = ingestSource(vault, { ...INPUT, sourcePath: TRUSTED_SOURCE }, SNAPSHOT_GATE, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(readFileSync(join(vault, res.summaryPath), "utf8")).toBe(GOLDEN_TRUSTED_SUMMARY_PAGE);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(1);
   });
 
   test("a URL source quarantines its entities and marks its summary page", () => {
-    const res = ingestSource(
-      vault,
-      { ...INPUT, sourcePath: UNTRUSTED_SOURCE },
-      {
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        agent: "claude",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      },
-    );
+    const res = ingestSource(vault, { ...INPUT, sourcePath: UNTRUSTED_SOURCE }, SNAPSHOT_GATE, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
     expect(listEntities(vault, { status: BRAIN_ENTITY_STATUS.quarantine })).toHaveLength(1);
 
@@ -315,16 +308,12 @@ describe("ingestSource derives trust from the source identity", () => {
 
   test("a scraped URL and a local file are no longer indistinguishable", () => {
     seed(TRUSTED_SOURCE);
-    const local = ingestSource(
-      vault,
-      { ...INPUT, sourcePath: TRUSTED_SOURCE },
-      {
-        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-        agent: "claude",
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      },
-    );
+    const local = ingestSource(vault, { ...INPUT, sourcePath: TRUSTED_SOURCE }, SNAPSHOT_GATE, {
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
     const scraped = ingestSource(
       vault,
       {
@@ -332,6 +321,7 @@ describe("ingestSource derives trust from the source identity", () => {
         sourcePath: UNTRUSTED_SOURCE,
         extraction: { entities: [{ category: "concept", name: "Scraped" }] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
@@ -357,7 +347,7 @@ describe("intakeExtraction with a reach predicate", () => {
   test("a refused single source is untrusted, asked by its canonical identity", () => {
     seed(TRUSTED_SOURCE);
     const asked: string[] = [];
-    const res = intakeExtraction(vault, EXTRACTION, {
+    const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -375,7 +365,7 @@ describe("intakeExtraction with a reach predicate", () => {
   test("a refused source among several makes the whole intake untrusted", () => {
     seed(TRUSTED_SOURCE);
     seed(OTHER_SOURCE);
-    const res = intakeExtraction(vault, EXTRACTION, {
+    const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -392,7 +382,7 @@ describe("intakeExtraction with a reach predicate", () => {
 
   test("a predicate that admits every source changes nothing", () => {
     seed(TRUSTED_SOURCE);
-    const res = intakeExtraction(vault, EXTRACTION, {
+    const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,

@@ -23,6 +23,7 @@
  * source still staged dedupes onto the open queue entries.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -111,7 +112,7 @@ afterEach(() => {
 
 describe("intakeExtraction under a stage disposition", () => {
   test("created entity pages stage into review instead of publishing", () => {
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -137,7 +138,7 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("applying the staged entry publishes the page verbatim at its canonical path", () => {
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -148,7 +149,7 @@ describe("intakeExtraction under a stage disposition", () => {
       join(vault, "Brain", "pending", "notes", `${staged!.pendingId}.md`),
       "utf8",
     );
-    applyPendingLane(vault, staged!.pendingId);
+    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE);
     const page = canonicalPage("concept", staged!.entityId);
     expect(existsSync(join(vault, page))).toBe(true);
     expect(readFileSync(join(vault, page), "utf8")).toBe(stagedBytes);
@@ -161,7 +162,7 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("the staged bytes are byte-identical to a publish-disposition intake", () => {
-    const staged = intakeExtraction(vault, SAMPLE, {
+    const staged = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -182,7 +183,7 @@ describe("intakeExtraction under a stage disposition", () => {
       const abs = join(controlVault, SOURCE);
       mkdirSync(join(abs, ".."), { recursive: true });
       writeFileSync(abs, `bytes of ${SOURCE}\n`, "utf8");
-      intakeExtraction(controlVault, SAMPLE, {
+      intakeExtraction(controlVault, SAMPLE, SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
@@ -199,7 +200,7 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("the update arm is untouched: an updated page stays published", () => {
-    intakeExtraction(vault, SAMPLE, {
+    intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -207,7 +208,7 @@ describe("intakeExtraction under a stage disposition", () => {
     const before = listEntities(vault, { category: "concept" })
       .map((e) => e.id)
       .toSorted();
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -224,7 +225,7 @@ describe("intakeExtraction under a stage disposition", () => {
   });
 
   test("an absent disposition keeps the publish arm byte-identical", () => {
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -236,15 +237,11 @@ describe("intakeExtraction under a stage disposition", () => {
 
   test("a malformed extraction still refuses before any write", () => {
     expect(() =>
-      intakeExtraction(
-        vault,
-        { entities: [{ category: "concept", name: "" }] },
-        {
-          ...opts({ disposition: "stage" }),
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-          platformDirsEnv: processDirsEnv(),
-        },
-      ),
+      intakeExtraction(vault, { entities: [{ category: "concept", name: "" }] }, SNAPSHOT_GATE, {
+        ...opts({ disposition: "stage" }),
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        platformDirsEnv: processDirsEnv(),
+      }),
     ).toThrow(IntakeValidationError);
     expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
   });
@@ -272,6 +269,7 @@ describe("the manifest row owes the disposition verdict too", () => {
     const res = ingestSource(
       vault,
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
@@ -300,6 +298,7 @@ describe("the manifest row owes the disposition verdict too", () => {
     const res = ingestSource(
       vault,
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
@@ -322,7 +321,7 @@ describe("the manifest row owes the disposition verdict too", () => {
     );
     // Applying the staged entries publishes exactly what a publish-disposition
     // ingest would have left behind.
-    for (const entry of notesEntries) applyPendingLane(vault, entry.id);
+    for (const entry of notesEntries) applyPendingLane(vault, entry.id, SNAPSHOT_GATE);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
   });
 
@@ -332,6 +331,7 @@ describe("the manifest row owes the disposition verdict too", () => {
     const res = ingestSource(
       vault,
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
@@ -376,7 +376,7 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
     seedLexicon(
       "Notes about the setup. The runner kept notes. Notes ran, notes ran. Restaking wraps staking. Restaking compounds. Restaking again.",
     );
-    const res = intakeExtraction(vault, JUNK_BATCH, {
+    const res = intakeExtraction(vault, JUNK_BATCH, SNAPSHOT_GATE, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -405,6 +405,7 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
         ],
         relations: [{ from: "Restaking", relation: "related", to: "Notes" }],
       },
+      SNAPSHOT_GATE,
       {
         ...opts(),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -423,12 +424,12 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
     seedLexicon(
       "Notes about the setup. The runner kept notes. Notes ran, notes ran. Restaking wraps staking. Restaking compounds. Restaking again.",
     );
-    const first = intakeExtraction(vault, JUNK_BATCH, {
+    const first = intakeExtraction(vault, JUNK_BATCH, SNAPSHOT_GATE, {
       ...opts(),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
-    const second = intakeExtraction(vault, JUNK_BATCH, {
+    const second = intakeExtraction(vault, JUNK_BATCH, SNAPSHOT_GATE, {
       ...opts({ now: LATER }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -455,6 +456,7 @@ describe("a refused label does not abort the intake batch (review M4)", () => {
             { category: "concept", name: "Restaking" },
           ],
         },
+        SNAPSHOT_GATE,
         {
           ...opts(),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -486,13 +488,14 @@ describe("staged intake defers relations into published pages (review M13)", () 
     intakeExtraction(
       vault,
       { entities: [{ category: "concept", name: "Validators" }] },
+      SNAPSHOT_GATE,
       {
         ...opts(),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
       },
     );
-    return intakeExtraction(vault, ANCHORED_BATCH, {
+    return intakeExtraction(vault, ANCHORED_BATCH, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -517,7 +520,7 @@ describe("staged intake defers relations into published pages (review M13)", () 
   test("a relation between two created pages still rides the staged bytes", () => {
     // Both endpoints stage together, so the edge is written before staging
     // exactly as before - it publishes with the pages it lives on.
-    const res = intakeExtraction(vault, SAMPLE, {
+    const res = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -530,11 +533,11 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const res = stageValidatorsToRestaking();
     const staged = res.stagedEntityPages?.[0];
     expect(staged).toBeDefined();
-    applyPendingLane(vault, staged!.pendingId);
+    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE);
     // The same extraction again - the re-run the held-back manifest row
     // guarantees. Both endpoints are published now, so nothing is deferred
     // and the edge lands on the published page.
-    const rerun = intakeExtraction(vault, ANCHORED_BATCH, {
+    const rerun = intakeExtraction(vault, ANCHORED_BATCH, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -549,13 +552,13 @@ describe("staged intake defers relations into published pages (review M13)", () 
   });
 
   test("a re-ingest while the staged pages are still pending dedupes onto the open entries", () => {
-    const first = intakeExtraction(vault, SAMPLE, {
+    const first = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
     });
     // A different day, so a duplicate staging would carry a different id.
-    const second = intakeExtraction(vault, SAMPLE, {
+    const second = intakeExtraction(vault, SAMPLE, SNAPSHOT_GATE, {
       ...opts({ now: LATER, disposition: "stage" }),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       platformDirsEnv: processDirsEnv(),
@@ -585,6 +588,7 @@ describe("the deny arm publishes nothing (pinned at the ingest pipeline)", () =>
       ingestSource(
         vault,
         { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
+        SNAPSHOT_GATE,
         {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "ingest-agent",

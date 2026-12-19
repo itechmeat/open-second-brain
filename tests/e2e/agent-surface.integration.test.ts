@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Agent Surface Suite end-to-end: one flow exercises the two-pass
@@ -123,6 +124,6 @@ test("session lifecycle trio: scoped focus, intention chain, handoff note", () =
   });
   expect(existsSync(handoff.path)).toBe(true);
 
-  const moved = moveIntentionToHistory(vault, { scope: "e2e-session" });
+  const moved = moveIntentionToHistory(vault, { scope: "e2e-session" }, SNAPSHOT_GATE);
   expect(existsSync(moved.archivePath)).toBe(true);
 });

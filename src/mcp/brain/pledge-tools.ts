@@ -19,6 +19,8 @@
  * could not anchor. This server runs no model.
  */
 
+import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import { configuredStoreRootSource } from "../../core/store/store-location.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import {
   addPledge,
@@ -230,7 +232,12 @@ function toolBrainPledge(
           });
           return { operation, pledge: pageJson(page) };
         }
-        const removed = removePledge(vault, { slug, ...reach });
+        const removed = removePledge(vault, { slug, ...reach }, (vault, reason, op, opts) =>
+          withDestructiveSnapshot(vault, reason, op, {
+            ...opts,
+            configPath: configuredStoreRootSource(undefined, vault).configPath,
+          }),
+        );
         // The archive name steps past every name already taken in archive/,
         // readable or not, so below local reach it is left out of the answer.
         if (readable !== undefined) return { operation, slug: removed.slug };
@@ -346,6 +353,11 @@ async function toolBrainIntakePledges(
     const result = intakePledges(
       vaultForNoteAction(ctx, "brain_intake_pledges"),
       { source: parsed.source, pledges: parsed.pledges },
+      (vault, reason, op, opts) =>
+        withDestructiveSnapshot(vault, reason, op, {
+          ...opts,
+          configPath: configuredStoreRootSource(undefined, vault).configPath,
+        }),
       {
         agent: agentFor(ctx, parsed.agent),
         now: new Date(),

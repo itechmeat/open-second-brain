@@ -1,6 +1,8 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import {
   readManifest,
   recordEntry,
@@ -161,5 +163,31 @@ describe("install manifest sidecar", () => {
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     writeFileSync(manifestPath(vault), "{ not json");
     expect(() => readManifest(vault)).toThrow();
+  });
+
+  test("recordEntry and removeEntry refuse a frozen vault, then write the same bytes when healthy", () => {
+    const entry: ManifestEntry = {
+      target: "cursor",
+      applied_at: "2026-05-20T12:00:00.000Z",
+      operation: "json-merge",
+      config_path: "/home/u/.cursor/mcp.json",
+      owned_keys: ["mcpServers.open-second-brain"],
+    };
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => recordEntry(installEnv(), entry)).toThrow(VaultFrozenError);
+    expect(readManifest(vault).installs).toEqual({});
+    unfreezeVault(vault, { agent: "@test" });
+    recordEntry(installEnv(), entry);
+    const recorded = readFileSync(manifestPath(vault), "utf8");
+    expect(readManifest(vault).installs.cursor).toEqual({
+      ...entry,
+      origin: installEnv().origin,
+    });
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => removeEntry(vault, "cursor")).toThrow(VaultFrozenError);
+    expect(readFileSync(manifestPath(vault), "utf8")).toBe(recorded);
+    unfreezeVault(vault, { agent: "@test" });
+    removeEntry(vault, "cursor");
+    expect(readManifest(vault).installs.cursor).toBeUndefined();
   });
 });

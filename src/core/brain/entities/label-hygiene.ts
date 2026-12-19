@@ -316,7 +316,9 @@ export function pruneEntityLabels(
       vault,
       BRAIN_SNAPSHOT_REASON.entityPrune,
       () => {
-        for (const path of prunePaths) removeLanePage(vault, path);
+        for (const path of prunePaths) {
+          removeLanePage(vault, path, opts.withDestructiveSnapshot);
+        }
         for (const rewrite of rewrites) {
           writeLanePage(vault, rewrite.path, rewrite.meta, rewrite.body, { overwrite: true });
         }

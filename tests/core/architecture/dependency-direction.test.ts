@@ -63,10 +63,10 @@
 
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
 import ts from "typescript";
 
-import { readCatalogue } from "../../../scripts/boundaries/catalogue.ts";
+import { isFlatRootFile, readCatalogue } from "../../../scripts/boundaries/catalogue.ts";
 import type { Finding } from "../../../scripts/boundaries/gate.ts";
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
 import { plannedModules } from "../../../scripts/boundaries/planned.ts";
@@ -83,6 +83,7 @@ import {
   SOURCE_PREFIX,
   sourceUnitLookup,
   unitKind,
+  unitOf,
 } from "../../../scripts/boundaries/units.ts";
 import { catalogue, shim } from "../../helpers/boundaries-modules-fixture.ts";
 import { BOUNDARIES_TEMP_PREFIX, writeBoundariesTree } from "../../helpers/boundaries-tree.ts";
@@ -278,6 +279,35 @@ function graphOf(files: Record<string, string>): ModuleGraph {
   const root = mkTemp(BOUNDARIES_TEMP_PREFIX);
   writeBoundariesTree(root, files);
   return buildGraph(root);
+}
+
+/** The relative specifier from the synthetic file `from` to the synthetic file `to`. */
+function specifierBetween(from: string, to: string): string {
+  const relative = posix.relative(posix.dirname(from), to);
+  return relative.startsWith(".") ? relative : `./${relative}`;
+}
+
+/** The same relative specifier with Windows separators. */
+function windowsSpecifierBetween(from: string, to: string): string {
+  return specifierBetween(from, to).replaceAll("/", "\\");
+}
+
+/** The directory of a synthetic source path, with its trailing slash. */
+function parentDir(path: string): string {
+  return path.slice(0, path.lastIndexOf("/") + 1);
+}
+
+/** A catalogue row of the synthetic trees that owns every path of `paths`. */
+function fixtureRow(name: string, layer: string, paths: ReadonlyArray<string>) {
+  const units = [
+    ...new Set(paths.filter((path) => !isFlatRootFile(path)).map((path) => unitOf(path)!)),
+  ];
+  const groups = [
+    ...new Set(
+      paths.filter((path) => isFlatRootFile(path)).map((path) => path.slice(SOURCE_PREFIX.length)),
+    ),
+  ];
+  return { name, layer, units, groups };
 }
 
 /** A tree with the three targets of Decision 1 and a plain MCP file. */
@@ -600,6 +630,59 @@ const DOCTOR_OWNER = "core/brain/doctor";
 /** The live repair driver, whose public operations only composition binds. */
 const REPAIR_DRIVER = "src/core/brain/diagnostics.ts";
 
+/** The live doctor provider. */
+const DOCTOR_PROVIDER = "src/core/brain/doctor.ts";
+
+/** A doctor internal file. */
+const DOCTOR_CHECK = "src/core/brain/doctor/check.ts";
+
+/** A file of the doctor's health feeder, whose directory the design names. */
+const HEALTH_RECONCILE = "src/core/brain/health/reconcile.ts";
+
+/** The live doctor exits file. */
+const DOCTOR_EXITS = "src/core/brain/doctor-exits.ts";
+
+/** The doctor file that annotates entity alias verdicts. */
+const DOCTOR_ENTITY_ALIAS = "src/core/brain/doctor/entity-alias-verdicts.ts";
+
+/** The health remediation file the entry binds. */
+const HEALTH_REMEDIATION = "src/core/brain/health/remediation.ts";
+
+/** The doctor's dormant relocation shim. */
+const HEALTH_EDIT_HISTORY = "src/core/brain/health/edit-history.ts";
+
+/** A kernel file of the text module. */
+const TEXT_SIMILARITY = "src/core/brain/similarity.ts";
+
+/** The policy directory and its synthetic files. */
+const POLICY_DIR = "src/core/brain/policy/";
+const POLICY_FACT = `${POLICY_DIR}fact.ts`;
+const POLICY_RULE = `${POLICY_DIR}rule.ts`;
+const POLICY_OLD_CHECK = `${POLICY_DIR}old-check.ts`;
+const POLICY_FORWARD = `${POLICY_DIR}forward.ts`;
+const POLICY_OLD_REPAIR = `${POLICY_DIR}old-repair.ts`;
+
+/** A rules file of the life-cycle feeder. */
+const RULES_HISTORY = "src/core/brain/lifecycle/history.ts";
+
+/** A delivery file declared at the flat root of its synthetic tree. */
+const DELIVERY_FEATURE = "src/core/delivery-feature.ts";
+
+/** A view file of the delivery owner. */
+const RENDER_VIEW = "src/core/brain/render/view.ts";
+
+/** The synthetic entry files of the doctor trees. */
+const SYNTHETIC_ENTRY = "src/cli/verbs/doctor.ts";
+const SYNTHETIC_MCP_TOOLS = "src/mcp/tools.ts";
+const SYNTHETIC_MCP_REPAIR = "src/mcp/repair.ts";
+const SYNTHETIC_CLI_FORWARD = "src/cli/forward.ts";
+
+const DOCTOR_DIR = parentDir(DOCTOR_CHECK);
+const HEALTH_DIR = parentDir(HEALTH_RECONCILE);
+const DOCTOR_LOWER = `${DOCTOR_DIR}lower.ts`;
+const HEALTH_INNER = `${HEALTH_DIR}inner.ts`;
+const HEALTH_OLD_HISTORY = `${HEALTH_DIR}old-history.ts`;
+
 /**
  * The names a binding of the repair driver may take: its two public
  * operations and the types of their options and results.
@@ -615,13 +698,18 @@ const REPAIR_BINDING_NAMES: ReadonlySet<string> = new Set([
 
 /** The files the design names as the planned doctor owner, frozen against the catalogue. */
 function isPlannedDoctorFile(path: string): boolean {
-  if (path.startsWith("src/core/brain/doctor/") || path.startsWith("src/core/brain/health/")) {
+  if (
+    path.startsWith(DOCTOR_DIR) ||
+    path.startsWith(HEALTH_DIR) ||
+    path.startsWith(parentDir(HEALTH_EDIT_HISTORY))
+  ) {
     return true;
   }
   if (path === REPAIR_DRIVER) return true;
-  const rest = path.slice("src/core/brain/".length);
+  const brainRoot = parentDir(DOCTOR_PROVIDER);
+  const rest = path.slice(brainRoot.length);
   return (
-    path.startsWith("src/core/brain/") &&
+    path.startsWith(brainRoot) &&
     !rest.includes("/") &&
     rest.startsWith("doctor") &&
     rest.endsWith(".ts")
@@ -644,20 +732,20 @@ interface Binding extends Pair {
  * doctor, and no file below the entries does.
  */
 const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
-  { from: "src/cli/brain/verbs/doctor.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/doctor.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
   {
     from: "src/cli/brain/verbs/doctor.ts",
-    to: "src/core/brain/doctor-exits.ts",
+    to: DOCTOR_EXITS,
     names: ["NO_EXIT_KEY", "noExitReasons"],
   },
   {
     from: "src/cli/brain/verbs/doctor.ts",
-    to: "src/core/brain/doctor/entity-alias-verdicts.ts",
+    to: DOCTOR_ENTITY_ALIAS,
     names: ["annotateEntityAliasIssues"],
   },
   {
     from: "src/cli/brain/verbs/doctor.ts",
-    to: "src/core/brain/health/remediation.ts",
+    to: HEALTH_REMEDIATION,
     names: ["applyRemediation", "collectDriftedSlugs", "collectWidePermissions", "planRemediation"],
   },
   {
@@ -665,37 +753,37 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
     to: REPAIR_DRIVER,
     names: ["applyRepair", "RepairOutcome"],
   },
-  { from: "src/cli/brain/verbs/explorer.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/health.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/status.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/summary.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
-  { from: "src/cli/brain/verbs/trigger.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/explorer.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/health.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/status.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/summary.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
+  { from: "src/cli/brain/verbs/trigger.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
   {
     from: "src/cli/brain/verbs/vitals.ts",
-    to: "src/core/brain/doctor.ts",
+    to: DOCTOR_PROVIDER,
     names: ["computeSemanticHealth"],
   },
-  { from: "src/mcp/brain/brief-tools.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
-  { from: "src/mcp/brain/health-tools.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: "src/mcp/brain/brief-tools.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
+  { from: "src/mcp/brain/health-tools.ts", to: DOCTOR_PROVIDER, names: ["runDoctor"] },
   {
     from: "src/mcp/brain/health-tools.ts",
-    to: "src/core/brain/doctor-exits.ts",
+    to: DOCTOR_EXITS,
     names: ["NO_EXIT_KEY", "noExitReasons"],
   },
   {
     from: "src/mcp/brain/health-tools.ts",
-    to: "src/core/brain/doctor/entity-alias-verdicts.ts",
+    to: DOCTOR_ENTITY_ALIAS,
     names: ["annotateEntityAliasIssues"],
   },
   {
     from: "src/mcp/brain/health-tools.ts",
-    to: "src/core/brain/health/reconcile.ts",
+    to: HEALTH_RECONCILE,
     names: ["foldSemanticHealthVerdict"],
   },
   { from: "src/mcp/brain/health-tools.ts", to: REPAIR_DRIVER, names: ["applyRepair"] },
   {
     from: "src/mcp/brain/workspace-tools.ts",
-    to: "src/core/brain/doctor.ts",
+    to: DOCTOR_PROVIDER,
     names: ["runDoctor"],
   },
 ];
@@ -981,55 +1069,60 @@ function doctorOwnershipDrift(tree: DoctorTree): ReadonlyArray<string> {
 }
 
 /** A small catalogue for synthetic trees: kernel text, policy, delivery, the doctor and the entries. */
-const DOCTOR_CATALOGUE = catalogue(
-  { name: "core/text", layer: "kernel", groups: ["core/brain/similarity.ts"] },
-  { name: "core/brain/policy", layer: "domain", units: ["core/brain/policy"] },
-  { name: "core/rules", layer: "domain", units: ["core/brain/lifecycle"] },
-  {
-    name: "core/delivery",
-    layer: "domain",
-    units: ["core/brain/render"],
-    groups: ["core/brain/digest.ts"],
-  },
-  {
-    name: DOCTOR_OWNER,
-    layer: "domain",
-    units: ["core/brain/doctor", "core/brain/health"],
-    groups: ["core/brain/doctor*.ts", "core/brain/diagnostics.ts"],
-  },
-  { name: "cli", layer: "composition", units: ["cli"] },
-  { name: "mcp", layer: "composition", units: ["mcp"] },
-);
+function doctorCatalogue(extraDoctorPaths: ReadonlyArray<string> = []): string {
+  const featureClaimedByDoctor = extraDoctorPaths.includes(DELIVERY_FEATURE);
+  return catalogue(
+    fixtureRow("core/text", "kernel", [TEXT_SIMILARITY]),
+    fixtureRow("core/brain/policy", "domain", [POLICY_FACT]),
+    fixtureRow("core/rules", "domain", [RULES_HISTORY]),
+    fixtureRow(
+      "core/delivery",
+      "domain",
+      featureClaimedByDoctor ? [RENDER_VIEW] : [RENDER_VIEW, DELIVERY_FEATURE],
+    ),
+    fixtureRow(DOCTOR_OWNER, "domain", [
+      DOCTOR_PROVIDER,
+      DOCTOR_CHECK,
+      REPAIR_DRIVER,
+      HEALTH_RECONCILE,
+      ...extraDoctorPaths,
+    ]),
+    fixtureRow("cli", "composition", [SYNTHETIC_ENTRY]),
+    fixtureRow("mcp", "composition", [SYNTHETIC_MCP_TOOLS]),
+  );
+}
+
+const DOCTOR_CATALOGUE = doctorCatalogue();
 
 /** A tree with a doctor provider, a check, the repair driver, a lower fact file and two entries. */
 const DOCTOR_FILES: Record<string, string> = {
   "docs/module-catalogue.json": DOCTOR_CATALOGUE,
-  "src/core/brain/doctor.ts":
-    `import { check } from "./doctor/check.ts";\n` +
-    `import { fact } from "./policy/fact.ts";\n` +
+  [DOCTOR_PROVIDER]:
+    `import { check } from "${specifierBetween(DOCTOR_PROVIDER, DOCTOR_CHECK)}";\n` +
+    `import { fact } from "${specifierBetween(DOCTOR_PROVIDER, POLICY_FACT)}";\n` +
     `export const runDoctor = () => [check, fact];\n` +
     `export const privateHelper = 1;\n` +
     `export type DoctorReport = { readonly n: number };\n`,
-  "src/core/brain/doctor/check.ts": `export const check = 1;\nexport type Finding = 1;\n`,
-  "src/core/brain/diagnostics.ts":
+  [DOCTOR_CHECK]: `export const check = 1;\nexport type Finding = 1;\n`,
+  [REPAIR_DRIVER]:
     `export const applyRepair = 1;\nexport const planRepair = 1;\n` +
     `export type RepairOutcome = 1;\nexport const doctorIssueRefs = 1;\n`,
-  "src/core/brain/policy/fact.ts": `export const fact = 1;\n`,
-  "src/core/brain/lifecycle/history.ts": `export const history = 1;\n`,
-  "src/core/brain/similarity.ts": `export const jaccard = 1;\n`,
-  "src/cli/verbs/doctor.ts":
-    `import { runDoctor } from "../../core/brain/doctor.ts";\n` +
-    `import { applyRepair, type RepairOutcome } from "../../core/brain/diagnostics.ts";\n` +
+  [POLICY_FACT]: `export const fact = 1;\n`,
+  [RULES_HISTORY]: `export const history = 1;\n`,
+  [TEXT_SIMILARITY]: `export const jaccard = 1;\n`,
+  [SYNTHETIC_ENTRY]:
+    `import { runDoctor } from "${specifierBetween(SYNTHETIC_ENTRY, DOCTOR_PROVIDER)}";\n` +
+    `import { applyRepair, type RepairOutcome } from "${specifierBetween(SYNTHETIC_ENTRY, REPAIR_DRIVER)}";\n` +
     `export const verb = [runDoctor, applyRepair];\nexport type V = RepairOutcome;\n`,
-  "src/mcp/tools.ts": `export const tools = 1;\n`,
+  [SYNTHETIC_MCP_TOOLS]: `export const tools = 1;\n`,
 };
 
 /** The bindings of {@link DOCTOR_FILES}. */
 const SYNTHETIC_BINDINGS: ReadonlyArray<Binding> = [
-  { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/doctor.ts", names: ["runDoctor"] },
+  { from: SYNTHETIC_ENTRY, to: DOCTOR_PROVIDER, names: ["runDoctor"] },
   {
-    from: "src/cli/verbs/doctor.ts",
-    to: "src/core/brain/diagnostics.ts",
+    from: SYNTHETIC_ENTRY,
+    to: REPAIR_DRIVER,
     names: ["applyRepair", "RepairOutcome"],
   },
 ];
@@ -1046,88 +1139,110 @@ function rejectedPairs(report: DoctorReport): Array<Pair & { kinds: ReadonlyArra
 }
 
 describe("the doctor rule on synthetic trees", () => {
+  const featureToCheck = specifierBetween(DELIVERY_FEATURE, DOCTOR_CHECK);
+  const featureToProvider = specifierBetween(DELIVERY_FEATURE, DOCTOR_PROVIDER);
+
   test("the provider, its check, its lower fact and the two bindings pass", () => {
     const tree = doctorTreeOf({});
     expect(tree.graph.errors).toEqual([]);
     expect(doctorDirections(tree, SYNTHETIC_BINDINGS)).toEqual({
       rejected: [],
-      signals: [{ from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" }],
+      signals: [{ from: SYNTHETIC_ENTRY, to: REPAIR_DRIVER }],
       forbiddenSignals: [],
       unusedBindings: [],
       shimForwards: [],
     });
   });
 
-  test.each<[string, string, ReadonlyArray<EdgeKind>, ReadonlyArray<string>]>([
-    ["a value import", `import { check } from "./doctor/check.ts";`, ["value"], ["check"]],
+  test.each<[string, string, string, ReadonlyArray<EdgeKind>, ReadonlyArray<string>]>([
+    [
+      "a value import",
+      `import { check } from "${featureToCheck}";`,
+      DOCTOR_CHECK,
+      ["value"],
+      ["check"],
+    ],
     [
       "a whole type import",
-      `import type { Finding } from "./doctor/check.ts";`,
+      `import type { Finding } from "${featureToCheck}";`,
+      DOCTOR_CHECK,
       ["type"],
       ["Finding"],
     ],
     [
       "a type-position import",
-      `import { type Finding } from "./doctor/check.ts";`,
+      `import { type Finding } from "${featureToCheck}";`,
+      DOCTOR_CHECK,
       ["value"],
       ["Finding"],
     ],
-    ["a side-effect import", `import "./doctor/check.ts";`, ["value"], [SIDE_EFFECT]],
-    ["a re-export", `export { check } from "./doctor/check.ts";`, ["value"], ["check"]],
+    ["a side-effect import", `import "${featureToCheck}";`, DOCTOR_CHECK, ["value"], [SIDE_EFFECT]],
+    [
+      "a re-export",
+      `export { check } from "${featureToCheck}";`,
+      DOCTOR_CHECK,
+      ["value"],
+      ["check"],
+    ],
     [
       "a literal dynamic import",
-      `export const load = () => import("./doctor/check.ts");`,
+      `export const load = () => import("${featureToCheck}");`,
+      DOCTOR_CHECK,
       ["dynamic"],
       [WHOLE_MODULE],
     ],
     [
       "an import type",
-      `export type R = import("./doctor.ts").DoctorReport;`,
+      `export type R = import("${featureToProvider}").DoctorReport;`,
+      DOCTOR_PROVIDER,
       ["type"],
       ["DoctorReport"],
     ],
-  ])("a feature reaching a doctor internal through %s is rejected", (_form, text, kinds, names) => {
-    const report = doctorDirections(
-      doctorTreeOf({ "src/core/brain/digest.ts": text }),
-      SYNTHETIC_BINDINGS,
-    );
-    expect(report.rejected).toEqual([
-      {
-        from: "src/core/brain/digest.ts",
-        to: text.includes("doctor.ts")
-          ? "src/core/brain/doctor.ts"
-          : "src/core/brain/doctor/check.ts",
-        effective: text.includes("doctor.ts")
-          ? "src/core/brain/doctor.ts"
-          : "src/core/brain/doctor/check.ts",
-        importerOwner: "core/delivery",
-        targetOwner: DOCTOR_OWNER,
-        kinds,
-        names,
-      },
-    ]);
-  });
+  ])(
+    "a feature reaching a doctor internal through %s is rejected",
+    (_form, text, target, kinds, names) => {
+      const report = doctorDirections(
+        doctorTreeOf({ [DELIVERY_FEATURE]: text }),
+        SYNTHETIC_BINDINGS,
+      );
+      expect(report.rejected).toEqual([
+        {
+          from: DELIVERY_FEATURE,
+          to: target,
+          effective: target,
+          importerOwner: "core/delivery",
+          targetOwner: DOCTOR_OWNER,
+          kinds,
+          names,
+        },
+      ]);
+    },
+  );
 
   test("an unauthorised repair binding from an entry is rejected and reported as a forbidden signal", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/mcp/repair.ts": `import { applyRepair } from "../core/brain/diagnostics.ts";\nexport const r = applyRepair;\n`,
+        [SYNTHETIC_MCP_REPAIR]:
+          `import { applyRepair } from "${specifierBetween(SYNTHETIC_MCP_REPAIR, REPAIR_DRIVER)}";\n` +
+          `export const r = applyRepair;\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(rejectedPairs(report)).toEqual([
-      { from: "src/mcp/repair.ts", to: "src/core/brain/diagnostics.ts", kinds: ["value"] },
+      { from: SYNTHETIC_MCP_REPAIR, to: REPAIR_DRIVER, kinds: ["value"] },
     ]);
-    expect(report.forbiddenSignals).toEqual([
-      { from: "src/mcp/repair.ts", to: "src/core/brain/diagnostics.ts" },
-    ]);
+    expect(report.forbiddenSignals).toEqual([{ from: SYNTHETIC_MCP_REPAIR, to: REPAIR_DRIVER }]);
   });
 
   test("a downward import of the doctor and an import inside it are not pairs of the rule", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/core/brain/doctor/lower.ts": `import { history } from "../lifecycle/history.ts";\nexport const lower = history;\n`,
-        "src/core/brain/health/inner.ts": `import { check } from "../doctor/check.ts";\nexport const inner = check;\n`,
+        [DOCTOR_LOWER]:
+          `import { history } from "${specifierBetween(DOCTOR_LOWER, RULES_HISTORY)}";\n` +
+          `export const lower = history;\n`,
+        [HEALTH_INNER]:
+          `import { check } from "${specifierBetween(HEALTH_INNER, DOCTOR_CHECK)}";\n` +
+          `export const inner = check;\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
@@ -1136,55 +1251,63 @@ describe("the doctor rule on synthetic trees", () => {
 
   test("an import of a recognised shim is judged by the owner of the file it forwards to", () => {
     const tree = doctorTreeOf({
-      "src/core/brain/policy/old-check.ts": shim("../doctor/check.ts"),
-      "src/core/brain/digest.ts": `import { check } from "./policy/old-check.ts";\nexport const d = check;\n`,
-      "src/core/brain/health/old-history.ts": shim("../lifecycle/history.ts"),
-      "src/core/brain/render/view.ts": `import { history } from "../health/old-history.ts";\nexport const v = history;\n`,
+      [POLICY_OLD_CHECK]: shim(specifierBetween(POLICY_OLD_CHECK, DOCTOR_CHECK)),
+      [DELIVERY_FEATURE]:
+        `import { check } from "${specifierBetween(DELIVERY_FEATURE, POLICY_OLD_CHECK)}";\n` +
+        `export const d = check;\n`,
+      [HEALTH_OLD_HISTORY]: shim(specifierBetween(HEALTH_OLD_HISTORY, RULES_HISTORY)),
+      [RENDER_VIEW]:
+        `import { history } from "${specifierBetween(RENDER_VIEW, HEALTH_OLD_HISTORY)}";\n` +
+        `export const v = history;\n`,
     });
-    expect(tree.shims.get("src/core/brain/policy/old-check.ts")).toBe(
-      "src/core/brain/doctor/check.ts",
-    );
+    expect(tree.shims.get(POLICY_OLD_CHECK)).toBe(DOCTOR_CHECK);
     const report = doctorDirections(tree, SYNTHETIC_BINDINGS);
     expect(report.rejected.map(({ from, to, effective }) => ({ from, to, effective }))).toEqual([
       {
-        from: "src/core/brain/digest.ts",
-        to: "src/core/brain/policy/old-check.ts",
-        effective: "src/core/brain/doctor/check.ts",
+        from: DELIVERY_FEATURE,
+        to: POLICY_OLD_CHECK,
+        effective: DOCTOR_CHECK,
       },
     ]);
-    expect(report.shimForwards).toEqual([
-      { from: "src/core/brain/health/old-history.ts", to: "src/core/brain/lifecycle/history.ts" },
-      { from: "src/core/brain/policy/old-check.ts", to: "src/core/brain/doctor/check.ts" },
-    ]);
+    expect(report.shimForwards).toEqual(
+      [
+        { from: HEALTH_OLD_HISTORY, to: RULES_HISTORY },
+        { from: POLICY_OLD_CHECK, to: DOCTOR_CHECK },
+      ].toSorted(byImporter),
+    );
   });
 
   test("the raw pairs to the repair driver count a shim's forwarding edge, not its importer", () => {
-    const shimPath = "src/core/brain/policy/old-repair.ts";
+    const shimPath = POLICY_OLD_REPAIR;
     const tree = doctorTreeOf({
-      [shimPath]: shim("../diagnostics.ts"),
-      "src/mcp/repair.ts": `import { applyRepair } from "../core/brain/policy/old-repair.ts";\nexport const r = applyRepair;\n`,
+      [shimPath]: shim(specifierBetween(shimPath, REPAIR_DRIVER)),
+      [SYNTHETIC_MCP_REPAIR]:
+        `import { applyRepair } from "${specifierBetween(SYNTHETIC_MCP_REPAIR, shimPath)}";\n` +
+        `export const r = applyRepair;\n`,
     });
     expect(tree.shims.get(shimPath)).toBe(REPAIR_DRIVER);
     const report = doctorDirections(tree, SYNTHETIC_BINDINGS);
     expect(report.signals).toEqual([
-      { from: "src/cli/verbs/doctor.ts", to: REPAIR_DRIVER },
+      { from: SYNTHETIC_ENTRY, to: REPAIR_DRIVER },
       { from: shimPath, to: REPAIR_DRIVER },
     ]);
-    expect(report.forbiddenSignals).toEqual([{ from: "src/mcp/repair.ts", to: shimPath }]);
+    expect(report.forbiddenSignals).toEqual([{ from: SYNTHETIC_MCP_REPAIR, to: shimPath }]);
   });
 
   test("an intermediate forwarding export is rejected at the forwarding file", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/core/brain/policy/forward.ts": `export { check } from "../doctor/check.ts";\n`,
-        "src/core/brain/digest.ts": `import { check } from "./policy/forward.ts";\nexport const d = check;\n`,
+        [POLICY_FORWARD]: `export { check } from "${specifierBetween(POLICY_FORWARD, DOCTOR_CHECK)}";\n`,
+        [DELIVERY_FEATURE]:
+          `import { check } from "${specifierBetween(DELIVERY_FEATURE, POLICY_FORWARD)}";\n` +
+          `export const d = check;\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(rejectedPairs(report)).toEqual([
       {
-        from: "src/core/brain/policy/forward.ts",
-        to: "src/core/brain/doctor/check.ts",
+        from: POLICY_FORWARD,
+        to: DOCTOR_CHECK,
         kinds: ["value"],
       },
     ]);
@@ -1193,65 +1316,63 @@ describe("the doctor rule on synthetic trees", () => {
   test("a forwarded repair operation from an entry fails the binding", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/cli/forward.ts": `export { applyRepair } from "../core/brain/diagnostics.ts";\n`,
+        [SYNTHETIC_CLI_FORWARD]: `export { applyRepair } from "${specifierBetween(SYNTHETIC_CLI_FORWARD, REPAIR_DRIVER)}";\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
-    expect(report.forbiddenSignals).toEqual([
-      { from: "src/cli/forward.ts", to: "src/core/brain/diagnostics.ts" },
-    ]);
+    expect(report.forbiddenSignals).toEqual([{ from: SYNTHETIC_CLI_FORWARD, to: REPAIR_DRIVER }]);
   });
 
   test("a wrong-case or missing doctor target is an extraction error, a correct one an edge", () => {
+    const rightSpecifier = featureToCheck;
+    const wrongSpecifier = rightSpecifier.replace(/check\.ts$/, "Check.ts");
+    const missingSpecifier = rightSpecifier.replace(/check\.ts$/, "absent.ts");
     const wrong = doctorTreeOf({
-      "src/core/brain/digest.ts": `import { check } from "./doctor/Check.ts";\n`,
+      [DELIVERY_FEATURE]: `import { check } from "${wrongSpecifier}";\n`,
     });
     expect(wrong.graph.errors.map(({ code, file, detail }) => ({ code, file, detail }))).toEqual([
-      { code: "unresolved", file: "src/core/brain/digest.ts", detail: "./doctor/Check.ts" },
+      { code: "unresolved", file: DELIVERY_FEATURE, detail: wrongSpecifier },
     ]);
     const missing = doctorTreeOf({
-      "src/core/brain/digest.ts": `import { check } from "./doctor/absent.ts";\n`,
+      [DELIVERY_FEATURE]: `import { check } from "${missingSpecifier}";\n`,
     });
     expect(missing.graph.errors.map(({ code }) => code)).toEqual(["unresolved"]);
     const right = doctorTreeOf({
-      "src/core/brain/digest.ts": `import { check } from "./doctor/check.ts";\n`,
+      [DELIVERY_FEATURE]: `import { check } from "${rightSpecifier}";\n`,
     });
     expect(right.graph.errors).toEqual([]);
     expect(doctorDirections(right, SYNTHETIC_BINDINGS).rejected).toHaveLength(1);
   });
 
   test("a doctor specifier with Windows separators is reported, never read as a package", () => {
+    const windowsSpecifier = windowsSpecifierBetween(DELIVERY_FEATURE, DOCTOR_CHECK);
     const tree = doctorTreeOf({
-      "src/core/brain/digest.ts": `import { check } from ".\\\\doctor\\\\check.ts";\n`,
+      [DELIVERY_FEATURE]: `import { check } from ${JSON.stringify(windowsSpecifier)};\n`,
     });
     const report = entryDirections(tree.graph, []);
-    expect(report.unresolvedRelative).toEqual([
-      { from: "src/core/brain/digest.ts", to: ".\\doctor\\check.ts" },
-    ]);
-    expect(specifierTarget("src/core/brain/digest.ts", ".\\doctor\\check.ts")).toBe(
-      "src/core/brain/doctor/check.ts",
-    );
+    expect(report.unresolvedRelative).toEqual([{ from: DELIVERY_FEATURE, to: windowsSpecifier }]);
+    expect(specifierTarget(DELIVERY_FEATURE, windowsSpecifier)).toBe(DOCTOR_CHECK);
   });
 
   test("replacing two forbidden doctor pairs by one new pair still fails, though the total falls", () => {
     const before = doctorDirections(
       doctorTreeOf({
-        "src/core/brain/digest.ts": `import { check } from "./doctor/check.ts";\n`,
-        "src/core/brain/policy/rule.ts": `import { runDoctor } from "../doctor.ts";\n`,
+        [DELIVERY_FEATURE]: `import { check } from "${specifierBetween(DELIVERY_FEATURE, DOCTOR_CHECK)}";\n`,
+        [POLICY_RULE]: `import { runDoctor } from "${specifierBetween(POLICY_RULE, DOCTOR_PROVIDER)}";\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     const after = doctorDirections(
       doctorTreeOf({
-        "src/core/brain/render/view.ts": `import { check } from "../doctor/check.ts";\n`,
+        [RENDER_VIEW]: `import { check } from "${specifierBetween(RENDER_VIEW, DOCTOR_CHECK)}";\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(after.rejected.length).toBeLessThan(before.rejected.length);
     expect(rejectedPairs(after)).toEqual([
       {
-        from: "src/core/brain/render/view.ts",
-        to: "src/core/brain/doctor/check.ts",
+        from: RENDER_VIEW,
+        to: DOCTOR_CHECK,
         kinds: ["value"],
       },
     ]);
@@ -1259,11 +1380,14 @@ describe("the doctor rule on synthetic trees", () => {
 });
 
 describe("the named composition bindings on synthetic trees", () => {
+  const byTarget = (a: { readonly to: string }, b: { readonly to: string }): number =>
+    a.to < b.to ? -1 : a.to > b.to ? 1 : 0;
+
   test("a binding passes with its permitted names, type-only names included", () => {
     const tree = doctorTreeOf({});
-    expect(tree.namesOf("src/cli/verbs/doctor.ts", "src/core/brain/diagnostics.ts")).toEqual([
-      { target: "src/core/brain/diagnostics.ts", name: "applyRepair", typeOnly: false },
-      { target: "src/core/brain/diagnostics.ts", name: "RepairOutcome", typeOnly: true },
+    expect(tree.namesOf(SYNTHETIC_ENTRY, REPAIR_DRIVER)).toEqual([
+      { target: REPAIR_DRIVER, name: "applyRepair", typeOnly: false },
+      { target: REPAIR_DRIVER, name: "RepairOutcome", typeOnly: true },
     ]);
     expect(doctorDirections(tree, SYNTHETIC_BINDINGS).rejected).toEqual([]);
   });
@@ -1271,87 +1395,87 @@ describe("the named composition bindings on synthetic trees", () => {
   test("a private symbol of a permitted target fails, though the pair is permitted", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/cli/verbs/doctor.ts":
-          `import { runDoctor, privateHelper } from "../../core/brain/doctor.ts";\n` +
-          `import { applyRepair, doctorIssueRefs } from "../../core/brain/diagnostics.ts";\n` +
+        [SYNTHETIC_ENTRY]:
+          `import { runDoctor, privateHelper } from "${specifierBetween(SYNTHETIC_ENTRY, DOCTOR_PROVIDER)}";\n` +
+          `import { applyRepair, doctorIssueRefs } from "${specifierBetween(SYNTHETIC_ENTRY, REPAIR_DRIVER)}";\n` +
           `export const verb = [runDoctor, privateHelper, applyRepair, doctorIssueRefs];\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
-    expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
-      { to: "src/core/brain/diagnostics.ts", names: ["doctorIssueRefs"] },
-      { to: "src/core/brain/doctor.ts", names: ["privateHelper"] },
-    ]);
-    expect(report.forbiddenSignals).toEqual([
-      { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" },
-    ]);
+    expect(report.rejected.map(({ to, names }) => ({ to, names })).toSorted(byTarget)).toEqual(
+      [
+        { to: REPAIR_DRIVER, names: ["doctorIssueRefs"] },
+        { to: DOCTOR_PROVIDER, names: ["privateHelper"] },
+      ].toSorted(byTarget),
+    );
+    expect(report.forbiddenSignals).toEqual([{ from: SYNTHETIC_ENTRY, to: REPAIR_DRIVER }]);
   });
 
   test("an import clause that binds no name, beside a permitted import, fails", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/cli/verbs/doctor.ts":
-          `import { runDoctor } from "../../core/brain/doctor.ts";\n` +
-          `import {} from "../../core/brain/doctor.ts";\n` +
-          `import { applyRepair, type RepairOutcome } from "../../core/brain/diagnostics.ts";\n` +
+        [SYNTHETIC_ENTRY]:
+          `import { runDoctor } from "${specifierBetween(SYNTHETIC_ENTRY, DOCTOR_PROVIDER)}";\n` +
+          `import {} from "${specifierBetween(SYNTHETIC_ENTRY, DOCTOR_PROVIDER)}";\n` +
+          `import { applyRepair, type RepairOutcome } from "${specifierBetween(SYNTHETIC_ENTRY, REPAIR_DRIVER)}";\n` +
           `export const verb = [runDoctor, applyRepair];\nexport type V = RepairOutcome;\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
-      { to: "src/core/brain/doctor.ts", names: [SIDE_EFFECT] },
+      { to: DOCTOR_PROVIDER, names: [SIDE_EFFECT] },
     ]);
   });
 
   test("a re-export of a permitted name from the binding file fails the binding", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/cli/verbs/doctor.ts":
-          `import { runDoctor } from "../../core/brain/doctor.ts";\n` +
-          `import { applyRepair, type RepairOutcome } from "../../core/brain/diagnostics.ts";\n` +
-          `export { applyRepair } from "../../core/brain/diagnostics.ts";\n` +
+        [SYNTHETIC_ENTRY]:
+          `import { runDoctor } from "${specifierBetween(SYNTHETIC_ENTRY, DOCTOR_PROVIDER)}";\n` +
+          `import { applyRepair, type RepairOutcome } from "${specifierBetween(SYNTHETIC_ENTRY, REPAIR_DRIVER)}";\n` +
+          `export { applyRepair } from "${specifierBetween(SYNTHETIC_ENTRY, REPAIR_DRIVER)}";\n` +
           `export const verb = [runDoctor, applyRepair];\nexport type V = RepairOutcome;\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(rejectedPairs(report)).toEqual([
-      { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts", kinds: ["value"] },
+      { from: SYNTHETIC_ENTRY, to: REPAIR_DRIVER, kinds: ["value"] },
     ]);
-    expect(report.forbiddenSignals).toEqual([
-      { from: "src/cli/verbs/doctor.ts", to: "src/core/brain/diagnostics.ts" },
-    ]);
+    expect(report.forbiddenSignals).toEqual([{ from: SYNTHETIC_ENTRY, to: REPAIR_DRIVER }]);
   });
 
   test("a whole-module import of a permitted target fails", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/cli/verbs/doctor.ts":
-          `import * as doctor from "../../core/brain/doctor.ts";\n` +
-          `import { applyRepair } from "../../core/brain/diagnostics.ts";\n` +
+        [SYNTHETIC_ENTRY]:
+          `import * as doctor from "${specifierBetween(SYNTHETIC_ENTRY, DOCTOR_PROVIDER)}";\n` +
+          `import { applyRepair } from "${specifierBetween(SYNTHETIC_ENTRY, REPAIR_DRIVER)}";\n` +
           `export const verb = [doctor, applyRepair];\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(report.rejected.map(({ to, names }) => ({ to, names }))).toEqual([
-      { to: "src/core/brain/doctor.ts", names: [WHOLE_MODULE] },
+      { to: DOCTOR_PROVIDER, names: [WHOLE_MODULE] },
     ]);
   });
 
   test("the same names bound from a different importer fail", () => {
     const report = doctorDirections(
       doctorTreeOf({
-        "src/mcp/tools.ts": `import { runDoctor } from "../core/brain/doctor.ts";\nexport const tools = runDoctor;\n`,
+        [SYNTHETIC_MCP_TOOLS]:
+          `import { runDoctor } from "${specifierBetween(SYNTHETIC_MCP_TOOLS, DOCTOR_PROVIDER)}";\n` +
+          `export const tools = runDoctor;\n`,
       }),
       SYNTHETIC_BINDINGS,
     );
     expect(rejectedPairs(report)).toEqual([
-      { from: "src/mcp/tools.ts", to: "src/core/brain/doctor.ts", kinds: ["value"] },
+      { from: SYNTHETIC_MCP_TOOLS, to: DOCTOR_PROVIDER, kinds: ["value"] },
     ]);
   });
 
   test("a binding no import uses is reported for removal", () => {
     const report = doctorDirections(
-      doctorTreeOf({ "src/cli/verbs/doctor.ts": "export const v = 1;\n" }),
+      doctorTreeOf({ [SYNTHETIC_ENTRY]: "export const v = 1;\n" }),
       SYNTHETIC_BINDINGS,
     );
     expect(report.unusedBindings).toEqual(SYNTHETIC_BINDINGS.map(({ from, to }) => ({ from, to })));
@@ -1359,25 +1483,12 @@ describe("the named composition bindings on synthetic trees", () => {
 
   test("an unrelated ownership reassignment that hides a pair fails the frozen doctor owner", () => {
     const files = {
-      "src/core/brain/digest.ts": `import { check } from "./doctor/check.ts";\n`,
-      "docs/module-catalogue.json": catalogue(
-        { name: "core/text", layer: "kernel", groups: ["core/brain/similarity.ts"] },
-        { name: "core/brain/policy", layer: "domain", units: ["core/brain/policy"] },
-        { name: "core/rules", layer: "domain", units: ["core/brain/lifecycle"] },
-        { name: "core/delivery", layer: "domain", units: ["core/brain/render"] },
-        {
-          name: DOCTOR_OWNER,
-          layer: "domain",
-          units: ["core/brain/doctor", "core/brain/health"],
-          groups: ["core/brain/doctor*.ts", "core/brain/diagnostics.ts", "core/brain/digest.ts"],
-        },
-        { name: "cli", layer: "composition", units: ["cli"] },
-        { name: "mcp", layer: "composition", units: ["mcp"] },
-      ),
+      [DELIVERY_FEATURE]: `import { check } from "${specifierBetween(DELIVERY_FEATURE, DOCTOR_CHECK)}";\n`,
+      "docs/module-catalogue.json": doctorCatalogue([DELIVERY_FEATURE]),
     };
     const tree = doctorTreeOf(files);
     expect(doctorDirections(tree, SYNTHETIC_BINDINGS).rejected).toEqual([]);
-    expect(doctorOwnershipDrift(tree)).toEqual(["src/core/brain/digest.ts"]);
+    expect(doctorOwnershipDrift(tree)).toEqual([DELIVERY_FEATURE]);
     expect(doctorOwnershipDrift(doctorTreeOf({}))).toEqual([]);
   });
 });
@@ -1438,7 +1549,7 @@ describe("the doctor rule on the source tree", () => {
 
   test("the dormant relocation shims among the doctor's files are listed apart, and nothing imports them", () => {
     const dormant = [...sourceDoctorTree.shims.keys()].filter(isPlannedDoctorFile);
-    expect(dormant).toEqual(["src/core/brain/health/edit-history.ts"]);
+    expect(dormant).toEqual([HEALTH_EDIT_HISTORY]);
     const importers = sourceDoctorTree.graph.edges.filter(
       (edge) => !edge.external && dormant.includes(edge.to),
     );
@@ -3420,40 +3531,60 @@ function storagePairsWithNames(tree: DoctorTree, report: StorageReport): NamedPa
     .toSorted(byImporter);
 }
 
+/** The synthetic paths of the storage rule trees. */
+const STORAGE_WIKILINK = "src/core/brain/wikilink.ts";
+const STORAGE_RECORDS = "src/core/store/records.ts";
+const STORAGE_STATE_LAYOUT = "src/core/state/layout.ts";
+const STORAGE_FLAT_LOG = "src/core/brain-log.ts";
+const STORAGE_TOPICS_FOLD = "src/core/topics/fold.ts";
+const STORAGE_TOPICS_INDEX = "src/core/topics/index.ts";
+const STORAGE_SIGNAL = "src/core/brain/signal.ts";
+const STORAGE_EXPIRE = "src/core/brain/lifecycle/expire.ts";
+const STORAGE_INIT = "src/core/brain/init-store.ts";
+const STORAGE_PROBE = "src/core/runtime/probe.ts";
+const STORAGE_DIGEST = "src/core/store/digest.ts";
+const STORAGE_STATUS = "src/core/store/status.ts";
+const STORAGE_FORWARD = "src/core/store/forward.ts";
+const STORAGE_USER = "src/core/store/user.ts";
+const STORAGE_READER = "src/core/store/reader.ts";
+const STORAGE_A = "src/core/store/a.ts";
+const STORAGE_B = "src/core/store/b.ts";
+const STORAGE_C = "src/core/store/c.ts";
+const STORAGE_STATE_OLD_FOLD = "src/core/state/old-fold.ts";
+const STORAGE_LOOSE = "src/core/loose.ts";
+
 const STORAGE_CATALOGUE = catalogue(
-  { name: "core/text", layer: "kernel", groups: ["core/brain/wikilink.ts"] },
-  {
-    name: STORAGE_OWNER,
-    layer: "storage",
-    units: ["core/store", "core/state"],
-    groups: ["core/brain/log*.ts", "core/brain/payload-json.ts"],
-  },
-  {
-    name: "core/rules",
-    layer: "domain",
-    units: ["core/brain/lifecycle"],
-    groups: ["core/brain/signal*.ts"],
-  },
-  { name: "core/topics", layer: "domain", units: ["core/topics"] },
-  { name: "core/upkeep", layer: "domain", groups: ["core/brain/init-store.ts"] },
-  { name: "core/machine", layer: "host", units: ["core/runtime"] },
+  fixtureRow("core/text", "kernel", [STORAGE_WIKILINK]),
+  fixtureRow(STORAGE_OWNER, "storage", [STORAGE_RECORDS, STORAGE_STATE_LAYOUT, STORAGE_FLAT_LOG]),
+  fixtureRow("core/rules", "domain", [STORAGE_EXPIRE, STORAGE_SIGNAL]),
+  fixtureRow("core/topics", "domain", [STORAGE_TOPICS_FOLD, STORAGE_TOPICS_INDEX]),
+  fixtureRow("core/upkeep", "domain", [STORAGE_INIT]),
+  fixtureRow("core/machine", "host", [STORAGE_PROBE]),
 );
 
 /** Storage that imports kernel and storage code only, and domain code that imports storage. */
 const STORAGE_FILES: Record<string, string> = {
   "docs/module-catalogue.json": STORAGE_CATALOGUE,
-  "src/core/brain/wikilink.ts": `export const extractId = (s: string) => s;\n`,
-  "src/core/store/records.ts": `import { extractId } from "../brain/wikilink.ts";\nexport const read = extractId;\n`,
-  "src/core/state/layout.ts": `import { read } from "../store/records.ts";\nexport const layout = read;\n`,
-  "src/core/brain/log.ts": `import { read } from "../store/records.ts";\nexport const log = read;\n`,
-  "src/core/topics/fold.ts":
-    `import { read } from "../store/records.ts";\n` +
+  [STORAGE_WIKILINK]: `export const extractId = (s: string) => s;\n`,
+  [STORAGE_RECORDS]:
+    `import { extractId } from "${specifierBetween(STORAGE_RECORDS, STORAGE_WIKILINK)}";\n` +
+    `export const read = extractId;\n`,
+  [STORAGE_STATE_LAYOUT]:
+    `import { read } from "${specifierBetween(STORAGE_STATE_LAYOUT, STORAGE_RECORDS)}";\n` +
+    `export const layout = read;\n`,
+  [STORAGE_FLAT_LOG]:
+    `import { read } from "${specifierBetween(STORAGE_FLAT_LOG, STORAGE_RECORDS)}";\n` +
+    `export const log = read;\n`,
+  [STORAGE_TOPICS_FOLD]:
+    `import { read } from "${specifierBetween(STORAGE_TOPICS_FOLD, STORAGE_RECORDS)}";\n` +
     `export const foldTopics = read;\nexport type TopicFold = { readonly n: number };\n`,
-  "src/core/topics/index.ts": `export { foldTopics } from "./fold.ts";\n`,
-  "src/core/brain/signal.ts": `export const writeSignal = 1;\n`,
-  "src/core/brain/lifecycle/expire.ts": `export const expire = 1;\n`,
-  "src/core/brain/init-store.ts": `import { read } from "../store/records.ts";\nexport const init = read;\n`,
-  "src/core/runtime/probe.ts": `export const probe = 1;\n`,
+  [STORAGE_TOPICS_INDEX]: `export { foldTopics } from "${specifierBetween(STORAGE_TOPICS_INDEX, STORAGE_TOPICS_FOLD)}";\n`,
+  [STORAGE_SIGNAL]: `export const writeSignal = 1;\n`,
+  [STORAGE_EXPIRE]: `export const expire = 1;\n`,
+  [STORAGE_INIT]:
+    `import { read } from "${specifierBetween(STORAGE_INIT, STORAGE_RECORDS)}";\n` +
+    `export const init = read;\n`,
+  [STORAGE_PROBE]: `export const probe = 1;\n`,
 };
 
 function storageTreeOf(changes: Record<string, string>): DoctorTree {
@@ -3471,31 +3602,32 @@ describe("the storage rule on synthetic trees", () => {
     expect(storageDirections(tree)).toEqual(NO_STORAGE_PAIR);
   });
 
+  const storeToFold = specifierBetween(STORAGE_DIGEST, STORAGE_TOPICS_FOLD);
   test.each<[string, string, ReadonlyArray<EdgeKind>]>([
     [
       "a value import",
-      `import { foldTopics } from "../topics/fold.ts";\nexport const x = foldTopics;`,
+      `import { foldTopics } from "${storeToFold}";\nexport const x = foldTopics;`,
       ["value"],
     ],
-    ["a side-effect import", `import "../topics/fold.ts";\nexport const x = 1;`, ["value"]],
-    ["a re-export", `export { foldTopics } from "../topics/fold.ts";`, ["value"]],
+    ["a side-effect import", `import "${storeToFold}";\nexport const x = 1;`, ["value"]],
+    ["a re-export", `export { foldTopics } from "${storeToFold}";`, ["value"]],
     [
       "a literal dynamic import",
-      `export const load = () => import("../topics/fold.ts");`,
+      `export const load = () => import("${storeToFold}");`,
       ["dynamic"],
     ],
     [
       "a whole type import",
-      `import type { TopicFold } from "../topics/fold.ts";\nexport type X = TopicFold;`,
+      `import type { TopicFold } from "${storeToFold}";\nexport type X = TopicFold;`,
       ["type"],
     ],
-    ["a type-position import", `export type X = import("../topics/fold.ts").TopicFold;`, ["type"]],
+    ["a type-position import", `export type X = import("${storeToFold}").TopicFold;`, ["type"]],
   ])(
     "a domain import from the unit through %s is a unit pair with its kinds",
     (_form, text, kinds) => {
-      const report = storageDirections(storageTreeOf({ "src/core/store/digest.ts": `${text}\n` }));
+      const report = storageDirections(storageTreeOf({ [STORAGE_DIGEST]: `${text}\n` }));
       expect(report.unit.map(({ from, to, kinds: found }) => ({ from, to, kinds: found }))).toEqual(
-        [{ from: "src/core/store/digest.ts", to: "src/core/topics/fold.ts", kinds }],
+        [{ from: STORAGE_DIGEST, to: STORAGE_TOPICS_FOLD, kinds }],
       );
       expect(report.rest).toEqual([]);
     },
@@ -3504,57 +3636,64 @@ describe("the storage rule on synthetic trees", () => {
   test("a claimed flat-root storage file and another storage unit importing domain code are rest pairs", () => {
     const report = storageDirections(
       storageTreeOf({
-        "src/core/brain/log.ts":
-          `import { read } from "../store/records.ts";\nimport { writeSignal } from "./signal.ts";\n` +
+        [STORAGE_FLAT_LOG]:
+          `import { read } from "${specifierBetween(STORAGE_FLAT_LOG, STORAGE_RECORDS)}";\n` +
+          `import { writeSignal } from "${specifierBetween(STORAGE_FLAT_LOG, STORAGE_SIGNAL)}";\n` +
           `export const log = [read, writeSignal];\n`,
-        "src/core/state/layout.ts": `import { expire } from "../brain/lifecycle/expire.ts";\nexport const layout = expire;\n`,
+        [STORAGE_STATE_LAYOUT]:
+          `import { expire } from "${specifierBetween(STORAGE_STATE_LAYOUT, STORAGE_EXPIRE)}";\n` +
+          `export const layout = expire;\n`,
       }),
     );
     expect(report.unit).toEqual([]);
     expect(storagePairs(report.rest)).toEqual([
-      { from: "src/core/brain/log.ts", to: "src/core/brain/signal.ts" },
-      { from: "src/core/state/layout.ts", to: "src/core/brain/lifecycle/expire.ts" },
+      { from: STORAGE_FLAT_LOG, to: STORAGE_SIGNAL },
+      { from: STORAGE_STATE_LAYOUT, to: STORAGE_EXPIRE },
     ]);
   });
 
   test("an import of a domain module's door is a pair with the door's owner", () => {
     const report = storageDirections(
       storageTreeOf({
-        "src/core/store/status.ts": `import { foldTopics } from "../topics/index.ts";\nexport const s = foldTopics;\n`,
+        [STORAGE_STATUS]:
+          `import { foldTopics } from "${specifierBetween(STORAGE_STATUS, STORAGE_TOPICS_INDEX)}";\n` +
+          `export const s = foldTopics;\n`,
       }),
     );
     expect(report.unit.map(({ to, targetOwner }) => ({ to, targetOwner }))).toEqual([
-      { to: "src/core/topics/index.ts", targetOwner: "core/topics" },
+      { to: STORAGE_TOPICS_INDEX, targetOwner: "core/topics" },
     ]);
   });
 
   test("a storage file forwarding a domain operation is rejected at the forwarding file", () => {
     const report = storageDirections(
       storageTreeOf({
-        "src/core/store/forward.ts": `export { foldTopics } from "../topics/fold.ts";\n`,
-        "src/core/store/user.ts": `import { foldTopics } from "./forward.ts";\nexport const u = foldTopics;\n`,
+        [STORAGE_FORWARD]: `export { foldTopics } from "${specifierBetween(STORAGE_FORWARD, STORAGE_TOPICS_FOLD)}";\n`,
+        [STORAGE_USER]:
+          `import { foldTopics } from "${specifierBetween(STORAGE_USER, STORAGE_FORWARD)}";\n` +
+          `export const u = foldTopics;\n`,
       }),
     );
-    expect(storagePairs(report.unit)).toEqual([
-      { from: "src/core/store/forward.ts", to: "src/core/topics/fold.ts" },
-    ]);
+    expect(storagePairs(report.unit)).toEqual([{ from: STORAGE_FORWARD, to: STORAGE_TOPICS_FOLD }]);
   });
 
   test("a validated shim's forward is listed apart, and its importer is judged at the target", () => {
     const tree = storageTreeOf({
-      "src/core/state/old-fold.ts": shim("../topics/fold.ts"),
-      "src/core/store/reader.ts": `import { foldTopics } from "../state/old-fold.ts";\nexport const r = foldTopics;\n`,
+      [STORAGE_STATE_OLD_FOLD]: shim(specifierBetween(STORAGE_STATE_OLD_FOLD, STORAGE_TOPICS_FOLD)),
+      [STORAGE_READER]:
+        `import { foldTopics } from "${specifierBetween(STORAGE_READER, STORAGE_STATE_OLD_FOLD)}";\n` +
+        `export const r = foldTopics;\n`,
     });
-    expect(tree.shims.get("src/core/state/old-fold.ts")).toBe("src/core/topics/fold.ts");
+    expect(tree.shims.get(STORAGE_STATE_OLD_FOLD)).toBe(STORAGE_TOPICS_FOLD);
     const report = storageDirections(tree);
     expect(report.shimForwards).toEqual([
-      { from: "src/core/state/old-fold.ts", to: "src/core/topics/fold.ts" },
+      { from: STORAGE_STATE_OLD_FOLD, to: STORAGE_TOPICS_FOLD },
     ]);
     expect(report.unit.map(({ from, to, effective }) => ({ from, to, effective }))).toEqual([
       {
-        from: "src/core/store/reader.ts",
-        to: "src/core/state/old-fold.ts",
-        effective: "src/core/topics/fold.ts",
+        from: STORAGE_READER,
+        to: STORAGE_STATE_OLD_FOLD,
+        effective: STORAGE_TOPICS_FOLD,
       },
     ]);
   });
@@ -3562,58 +3701,65 @@ describe("the storage rule on synthetic trees", () => {
   test("an unclaimed destination is reported apart, and a host import is no pair of this rule", () => {
     const report = storageDirections(
       storageTreeOf({
-        "src/core/loose.ts": `export const loose = 1;\n`,
-        "src/core/store/records.ts":
-          `import { extractId } from "../brain/wikilink.ts";\nimport { loose } from "../loose.ts";\n` +
-          `import { probe } from "../runtime/probe.ts";\nexport const read = [extractId, loose, probe];\n`,
+        [STORAGE_LOOSE]: `export const loose = 1;\n`,
+        [STORAGE_RECORDS]:
+          `import { extractId } from "${specifierBetween(STORAGE_RECORDS, STORAGE_WIKILINK)}";\n` +
+          `import { loose } from "${specifierBetween(STORAGE_RECORDS, STORAGE_LOOSE)}";\n` +
+          `import { probe } from "${specifierBetween(STORAGE_RECORDS, STORAGE_PROBE)}";\n` +
+          `export const read = [extractId, loose, probe];\n`,
       }),
     );
-    expect(report.unclaimed).toEqual([
-      { from: "src/core/store/records.ts", to: "src/core/loose.ts" },
-    ]);
+    expect(report.unclaimed).toEqual([{ from: STORAGE_RECORDS, to: STORAGE_LOOSE }]);
     expect(report.unit).toEqual([]);
   });
 
   test("a corrected owner takes its pair out of storage, and the original mapping still shows it", () => {
     const tree = storageTreeOf({
-      "src/core/brain/init-store.ts": `import { foldTopics } from "../topics/fold.ts";\nexport const init = foldTopics;\n`,
+      [STORAGE_INIT]:
+        `import { foldTopics } from "${specifierBetween(STORAGE_INIT, STORAGE_TOPICS_FOLD)}";\n` +
+        `export const init = foldTopics;\n`,
     });
     expect(storageDirections(tree)).toEqual(NO_STORAGE_PAIR);
     const original = (path: string): string | undefined =>
-      path === "src/core/brain/init-store.ts" ? STORAGE_OWNER : tree.ownerOf(path);
+      path === STORAGE_INIT ? STORAGE_OWNER : tree.ownerOf(path);
     expect(storagePairs(storageDirections(tree, original).rest)).toEqual([
-      { from: "src/core/brain/init-store.ts", to: "src/core/topics/fold.ts" },
+      { from: STORAGE_INIT, to: STORAGE_TOPICS_FOLD },
     ]);
   });
 
   test("replacing two storage pairs by one new pair still fails, though the total falls", () => {
     const before = storageDirections(
       storageTreeOf({
-        "src/core/store/a.ts": `import { foldTopics } from "../topics/fold.ts";\nexport const a = foldTopics;\n`,
-        "src/core/store/b.ts": `import { writeSignal } from "../brain/signal.ts";\nexport const b = writeSignal;\n`,
+        [STORAGE_A]:
+          `import { foldTopics } from "${specifierBetween(STORAGE_A, STORAGE_TOPICS_FOLD)}";\n` +
+          `export const a = foldTopics;\n`,
+        [STORAGE_B]:
+          `import { writeSignal } from "${specifierBetween(STORAGE_B, STORAGE_SIGNAL)}";\n` +
+          `export const b = writeSignal;\n`,
       }),
     );
     const after = storageDirections(
       storageTreeOf({
-        "src/core/store/c.ts": `import { expire } from "../brain/lifecycle/expire.ts";\nexport const c = expire;\n`,
+        [STORAGE_C]:
+          `import { expire } from "${specifierBetween(STORAGE_C, STORAGE_EXPIRE)}";\n` +
+          `export const c = expire;\n`,
       }),
     );
     expect(after.unit.length).toBeLessThan(before.unit.length);
-    expect(storagePairs(after.unit)).toEqual([
-      { from: "src/core/store/c.ts", to: "src/core/brain/lifecycle/expire.ts" },
-    ]);
+    expect(storagePairs(after.unit)).toEqual([{ from: STORAGE_C, to: STORAGE_EXPIRE }]);
   });
 });
 
 describe("the names a listed storage pair takes", () => {
   const listed: NamedPair = {
-    from: "src/core/store/digest.ts",
-    to: "src/core/topics/fold.ts",
+    from: STORAGE_DIGEST,
+    to: STORAGE_TOPICS_FOLD,
     names: ["foldTopics"],
   };
-  const LISTED_IMPORT = `import { foldTopics } from "../topics/fold.ts";\n`;
+  const digestToFold = specifierBetween(STORAGE_DIGEST, STORAGE_TOPICS_FOLD);
+  const LISTED_IMPORT = `import { foldTopics } from "${digestToFold}";\n`;
   const pairsOf = (text: string): NamedPair[] => {
-    const tree = storageTreeOf({ "src/core/store/digest.ts": `${text}export const x = 1;\n` });
+    const tree = storageTreeOf({ [STORAGE_DIGEST]: `${text}export const x = 1;\n` });
     return storagePairsWithNames(tree, storageDirections(tree));
   };
 
@@ -3622,10 +3768,10 @@ describe("the names a listed storage pair takes", () => {
   });
 
   test.each<[string, string]>([
-    ["an added type name", `import type { TopicFold } from "../topics/fold.ts";\n`],
-    ["a namespace import", `import * as fold from "../topics/fold.ts";\nexport const f = fold;\n`],
-    ["a side-effect import", `import "../topics/fold.ts";\n`],
-    ["a re-export of the listed name", `export { foldTopics } from "../topics/fold.ts";\n`],
+    ["an added type name", `import type { TopicFold } from "${digestToFold}";\n`],
+    ["a namespace import", `import * as fold from "${digestToFold}";\nexport const f = fold;\n`],
+    ["a side-effect import", `import "${digestToFold}";\n`],
+    ["a re-export of the listed name", `export { foldTopics } from "${digestToFold}";\n`],
   ])("the listed pair with %s no longer matches", (_form, extra) => {
     const found = pairsOf(`${LISTED_IMPORT}${extra}`);
     expect(found.map(({ from, to }) => ({ from, to }))).toEqual([
@@ -3635,7 +3781,7 @@ describe("the names a listed storage pair takes", () => {
   });
 
   test("a re-export of the listed name in place of the import no longer matches", () => {
-    const found = pairsOf(`export { foldTopics } from "../topics/fold.ts";\n`);
+    const found = pairsOf(`export { foldTopics } from "${digestToFold}";\n`);
     expect(found.map(({ from, to }) => ({ from, to }))).toEqual([
       { from: listed.from, to: listed.to },
     ]);

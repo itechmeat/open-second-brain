@@ -63,6 +63,7 @@ import {
   successorDue,
 } from "./obligation-occurrence.ts";
 import type { DrainObligations } from "./capture/inbox-drain.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 
 export { ObligationError, ObligationOccurrenceDone } from "./obligation-occurrence.ts";
 
@@ -757,6 +758,7 @@ export function listObligations(
 export function removeObligation(
   vault: string,
   slug: string | ObligationTarget,
+  snapshotGate: DestructiveSnapshotGate,
 ): RemoveObligationResult {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
@@ -775,7 +777,7 @@ export function removeObligation(
       archivePath = join(archiveDir, `${normalized}-${suffix}.md`);
     }
     try {
-      moveLanePage(vault, activePath, archivePath);
+      moveLanePage(vault, activePath, archivePath, snapshotGate);
     } catch (err) {
       // The store move is already one operation (tombstone and new entry in
       // one write): retrying it as two would leave the obligation both
@@ -783,7 +785,7 @@ export function removeObligation(
       // remove, and a page gone since the check still throws.
       if (lanePagesInStore(vault)) throw err;
       writeLaneText(vault, archivePath, readLaneFile(vault, activePath));
-      removeLanePage(vault, activePath);
+      removeLanePage(vault, activePath, snapshotGate);
     }
     return Object.freeze({ slug: normalized, archivePath });
   } finally {

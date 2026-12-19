@@ -61,6 +61,7 @@ import {
   laneFileBytes,
   removeLanePage,
 } from "../../store/lane-pages.ts";
+import type { DestructiveSnapshotGate } from "../types.ts";
 
 /**
  * Largest input an archive entry will hold, in UTF-8 bytes: 1 MiB, the
@@ -321,10 +322,14 @@ export function sourceArchiveStats(vault: string): ArchiveStats {
  * has decided to keep it - the caller owns the last-citing-page question.
  * False when there was nothing to remove; true only when bytes went away.
  */
-export function discardSourceArchive(vault: string, hash: string): boolean {
+export function discardSourceArchive(
+  vault: string,
+  hash: string,
+  snapshotGate: DestructiveSnapshotGate,
+): boolean {
   const path = sourceArchivePath(vault, hash);
   if (!lanePageExists(vault, path)) return false;
-  removeLanePage(vault, path);
+  removeLanePage(vault, path, snapshotGate);
   return true;
 }
 

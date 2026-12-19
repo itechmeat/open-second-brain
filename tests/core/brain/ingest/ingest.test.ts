@@ -6,6 +6,7 @@
  * the agent supplies the extraction and the summary prose.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -114,7 +115,7 @@ function readSummary(summaryPath: string): string {
 describe("ingestSource", () => {
   test("creates entity pages and a summary page that backlinks the source", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -144,7 +145,7 @@ describe("ingestSource", () => {
     });
     seedSourceFile();
 
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -160,13 +161,13 @@ describe("ingestSource", () => {
 
   test("is idempotent on the source path: re-ingest rewrites, does not duplicate", () => {
     seedSourceFile();
-    const first = ingestSource(vault, INPUT, {
+    const first = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const second = ingestSource(vault, INPUT, {
+    const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -183,7 +184,7 @@ describe("ingestSource", () => {
 
   test("entity pages cite the source in their body", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -202,7 +203,7 @@ describe("ingestSource", () => {
       ["Articles/restaking-primer.md"],
       computeExtractionContractFingerprint(vault),
     );
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -220,7 +221,7 @@ describe("ingestSource", () => {
       ["Articles/restaking-primer.md"],
       computeExtractionContractFingerprint(vault),
     );
-    ingestSource(vault, INPUT, {
+    ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -236,7 +237,7 @@ describe("ingestSource", () => {
     // `--reconcile` then reported every source as never ingested.
     seedSourceFile();
     expect(() =>
-      ingestSource(vault, INPUT, {
+      ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -267,7 +268,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
 
   test("returns deterministic code-structure seeds when the pass is on", () => {
     writeCode();
-    const res = ingestSource(vault, CODE_INPUT, {
+    const res = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -299,6 +300,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
         summary: "A dom module.",
         extraction: { entities: [{ category: "concept", name: "Dom" }], relations: [] },
       },
+      SNAPSHOT_GATE,
       {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
@@ -306,7 +308,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
         platformDirsEnv: processDirsEnv(),
       },
     );
-    const res = ingestSource(vault, CODE_INPUT, {
+    const res = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -337,7 +339,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       writeCode();
       writeManifestBytes(bytes);
       expect(() =>
-        ingestSource(vault, CODE_INPUT, {
+        ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -355,7 +357,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
     // Deliberately unseeded, so the ingest itself never reaches the manifest
     // update either: a corrupted manifest is then visible only to the pass.
     writeManifestBytes("{ not json");
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -370,7 +372,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
 
   test("a code source with no bytes on disk never reads the manifest", () => {
     writeManifestBytes("{ not json");
-    const res = ingestSource(vault, CODE_INPUT, {
+    const res = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -385,7 +387,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
 
   test("a code source the caller may not read answers as one with no bytes", () => {
     writeCode();
-    const refused = ingestSource(vault, CODE_INPUT, {
+    const refused = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -397,7 +399,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       extracted: false,
       reason: `source has no readable file bytes for code-structure pre-extraction: ${CODE_INPUT.sourcePath}`,
     });
-    const allowed = ingestSource(vault, CODE_INPUT, {
+    const allowed = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -414,7 +416,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       join(vault, "Code", "widget.ts"),
       `export const big = "${"x".repeat(PRE_EXTRACT_MAX_SOURCE_BYTES)}";\n`,
     );
-    const res = ingestSource(vault, CODE_INPUT, {
+    const res = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -439,7 +441,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
       // instead of hanging the run.
       const writer = Bun.spawn(["sh", "-c", 'exec 3>"$0"; exec sleep 2', fifo]);
       try {
-        const res = ingestSource(vault, CODE_INPUT, {
+        const res = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -462,13 +464,13 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
     // reaches a stable state where the entity already exists, so the page no
     // longer changes between runs. Compare that stable off-page against an
     // on-page: the only variable left is the pass, proving it never leaks.
-    ingestSource(vault, CODE_INPUT, {
+    ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const off = ingestSource(vault, CODE_INPUT, {
+    const off = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -477,7 +479,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
     const offBytes = readSummary(off.summaryPath);
     expect(off.preExtract).toBeUndefined();
 
-    const on = ingestSource(vault, CODE_INPUT, {
+    const on = ingestSource(vault, CODE_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -491,7 +493,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
   test("a non-code source reports unextracted rather than a fake empty success", () => {
     // Deliberately unseeded: INPUT's source is not materialized on disk, so
     // there is nothing to read (and the ingest quarantines its entities).
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -518,6 +520,7 @@ describe("ingestSource pre-extract pass (P4, t_ef786747)", () => {
           summary: "An outside file.",
           extraction: { entities: [{ category: "concept", name: "Outside" }], relations: [] },
         },
+        SNAPSHOT_GATE,
         {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
@@ -617,7 +620,7 @@ describe("ingestSource — extraction contract (t_586d5d8b)", () => {
       }),
     );
 
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -662,7 +665,7 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a first ingest stages the summary page while registration completes", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -692,7 +695,7 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("an apply of the staged page publishes byte-identical bytes", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -702,14 +705,14 @@ describe("ingestSource under the ingest review gate", () => {
       join(vault, "Brain/pending/ingest", `${res.pendingId}.md`),
       "utf8",
     );
-    const applied = applyPendingLane(vault, res.pendingId!);
+    const applied = applyPendingLane(vault, res.pendingId!, SNAPSHOT_GATE);
     expect(applied.path).toBe(join(vault, res.summaryPath));
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
   });
 
   test("a re-ingest of an already-published page stays direct", () => {
     seedSourceFile();
-    const first = ingestSource(vault, INPUT, {
+    const first = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -717,11 +720,11 @@ describe("ingestSource under the ingest review gate", () => {
     });
     // A staged ingest queues the summary AND its created entity pages, so
     // "already published" means the operator applied every staged entry.
-    applyPendingLane(vault, first.pendingId!);
+    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE);
     for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
-      applyPendingLane(vault, entry.id);
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE);
     }
-    const second = ingestSource(vault, INPUT, {
+    const second = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -735,7 +738,7 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a source cleanup removes the staged page like a published one", () => {
     seedSourceFile();
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -791,7 +794,7 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a staged ingest defers a relation into a published page - no dangling link", () => {
     seedPublishedAnchor();
-    const res = ingestSource(vault, ANCHORED_INPUT, {
+    const res = ingestSource(vault, ANCHORED_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -810,13 +813,13 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("a re-ingest while the first is still pending dedupes the pending entries", () => {
     seedPublishedAnchor();
-    const first = ingestSource(vault, ANCHORED_INPUT, {
+    const first = ingestSource(vault, ANCHORED_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const second = ingestSource(vault, ANCHORED_INPUT, {
+    const second = ingestSource(vault, ANCHORED_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -835,20 +838,20 @@ describe("ingestSource under the ingest review gate", () => {
 
   test("after the queue applies, a re-ingest applies the deferred relation", () => {
     seedPublishedAnchor();
-    const first = ingestSource(vault, ANCHORED_INPUT, {
+    const first = ingestSource(vault, ANCHORED_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
     const freshId = first.entitiesCreated[0]!;
-    applyPendingLane(vault, first.pendingId!);
+    applyPendingLane(vault, first.pendingId!, SNAPSHOT_GATE);
     for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
-      applyPendingLane(vault, entry.id);
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE);
     }
     // Both endpoints are published now: the same extraction applies the
     // edge instead of deferring it.
-    const second = ingestSource(vault, ANCHORED_INPUT, {
+    const second = ingestSource(vault, ANCHORED_INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -873,7 +876,7 @@ describe("ingestSource under a denying permissions document", () => {
     seedSourceFile();
     writeFileSync(join(vault, "Brain/_permissions.yaml"), "version: 1\ndefault_action: deny\n");
     expect(() =>
-      ingestSource(vault, INPUT, {
+      ingestSource(vault, INPUT, SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -904,7 +907,7 @@ describe("ingestSource under a denying permissions document", () => {
   test("an ask default stages the first publish and records exactly one row", () => {
     seedSourceFile();
     writeFileSync(join(vault, "Brain/_permissions.yaml"), "version: 1\ndefault_action: ask\n");
-    const res = ingestSource(vault, INPUT, {
+    const res = ingestSource(vault, INPUT, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,

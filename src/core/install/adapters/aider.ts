@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import {
   insertManagedBlock,
   removeManagedBlock,
@@ -164,6 +165,8 @@ export const aiderAdapter: InstallAdapter = {
   },
 
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
+    // A dry run writes nothing, so it previews whatever state the vault is in.
+    if (!opts.dryRun && env.vault !== "") assertVaultIdentityForWrite(env.vault);
     const conf = resolveConfPath(env);
     const sidecar = resolveSidecarPath(env, opts);
     const stored = readManifest(env.vault).installs[TARGET];
@@ -217,6 +220,7 @@ export const aiderAdapter: InstallAdapter = {
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
+    if (!opts.dryRun && env.vault !== "") assertVaultIdentityForWrite(env.vault);
     const stored = readManifest(env.vault).installs[TARGET];
     // Prefer the config path recorded at install time. `AIDER_CONFIG`
     // or `cwd` can change between install and uninstall, and

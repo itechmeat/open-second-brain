@@ -12,6 +12,7 @@
  * control proves the withheld chain is there to hide.
  */
 
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,7 +65,7 @@ function fixture(withPrivate: boolean): Vault {
     // below must not choose its archive name around it in sight of a
     // remote caller.
     setIntention(f.vault, { scope: PUBLIC_SCOPE, text: PRIVATE_TEXT, agent: AGENT });
-    reserve(moveIntentionToHistory(f.vault, { scope: PUBLIC_SCOPE }).archivePath);
+    reserve(moveIntentionToHistory(f.vault, { scope: PUBLIC_SCOPE }, SNAPSHOT_GATE).archivePath);
   }
   setIntention(f.vault, { scope: PUBLIC_SCOPE, text: PUBLIC_TEXT, agent: AGENT });
   const privateChain = join(f.vault, "Brain", "intentions", `${PRIVATE_SCOPE}.md`);

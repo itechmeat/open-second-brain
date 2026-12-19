@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
@@ -354,7 +355,10 @@ describe("gap-promote hook audit line and auto-close", () => {
 describe("gap-agenda hook (SessionStart)", () => {
   test("flag off is a silent no-op: no stdout", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: new Date("2026-06-01T12:00:00.000Z") });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, {
+      threshold: 2,
+      now: new Date("2026-06-01T12:00:00.000Z"),
+    });
     const r = await runHook(
       "gap-agenda",
       { hook_event_name: "SessionStart" },
@@ -366,7 +370,10 @@ describe("gap-agenda hook (SessionStart)", () => {
 
   test("flag on injects an open-gap agenda as additionalContext", async () => {
     seedGap("alpha topic", 3);
-    promoteGapsToTasks(vault, { threshold: 2, now: new Date("2026-06-01T12:00:00.000Z") });
+    promoteGapsToTasks(vault, SNAPSHOT_GATE, {
+      threshold: 2,
+      now: new Date("2026-06-01T12:00:00.000Z"),
+    });
     const r = await runHook(
       "gap-agenda",
       { hook_event_name: "SessionStart" },

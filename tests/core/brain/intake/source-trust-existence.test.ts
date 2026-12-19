@@ -24,6 +24,7 @@
  * quarantine the operator's own note and quarantine is one-way.
  */
 
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -197,7 +198,7 @@ describe("classifySourceTrust - the lane without the bytes", () => {
 
 describe("intakeExtraction - the verdict follows the bytes", () => {
   function intake(source: string): void {
-    intakeExtraction(vault, EXTRACTION, {
+    intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -223,7 +224,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
 
   test("the verdict is returned to the caller rather than recomputed by it", () => {
     seed(SOURCE);
-    const res = intakeExtraction(vault, EXTRACTION, {
+    const res = intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -241,7 +242,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
     // refusal, which is what makes the waste observable here.
     seed(SOURCE);
     seed("Articles/huge.md", "x".repeat(SOURCE_HASH_MAX_BYTES + 1));
-    intakeExtraction(vault, EXTRACTION, {
+    intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -260,7 +261,7 @@ describe("intakeExtraction - the verdict follows the bytes", () => {
 
   test("an intake citing no source at all is refused, and writes nothing", () => {
     expect(() =>
-      intakeExtraction(vault, EXTRACTION, {
+      intakeExtraction(vault, EXTRACTION, SNAPSHOT_GATE, {
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,

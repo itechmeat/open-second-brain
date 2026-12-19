@@ -41,6 +41,12 @@ afterEach(() => {
 
 const env = () => ({ OPEN_SECOND_BRAIN_CONFIG: configPath });
 
+/** The recovery points on disk in the vault, by archive name. */
+function archives(): string[] {
+  const dir = join(vault, "Brain", ".snapshots");
+  return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".tar.zst")) : [];
+}
+
 async function seed(): Promise<void> {
   const out = await runCli(
     [
@@ -330,6 +336,20 @@ describe("o2b brain entity prune - advisory classes are opt-in (recall-quality M
     expect(existsSync(nasa)).toBe(false);
     expect(existsSync(meeting)).toBe(false);
     expect(existsSync(junk)).toBe(false);
+    // Each removal runs behind the point the prune took: no archive per page.
+    expect(archives()).toHaveLength(1);
+  });
+
+  test("prune --confirm takes one recovery point for three removals", async () => {
+    await seedAdvisoryStore();
+    const out = await runCli(
+      ["brain", "entity", "prune", "--confirm", "--include-advisory", "--json"],
+      { env: env() },
+    );
+    expect(out.returncode).toBe(0);
+    const payload = JSON.parse(out.stdout) as { removed: string[]; snapshot_run_id: string };
+    expect(payload.removed).toHaveLength(3);
+    expect(archives()).toEqual([`${payload.snapshot_run_id}.tar.zst`]);
   });
 });
 
@@ -421,6 +441,9 @@ describe("o2b brain entity merge", () => {
     // not the prune verb the reason was borrowed from.
     expect(payload.snapshot_run_id).toMatch(/^entity-merge-/);
     expect(existsSync(dropPath)).toBe(false);
+    // One recovery point for the whole merge: the removal of the dropped
+    // page runs behind the point the merge took, not behind a second one.
+    expect(archives()).toEqual([`${payload.snapshot_run_id}.tar.zst`]);
     // The old name now resolves to the survivor.
     const get = await runCli(["brain", "entity", "get", "Ada", "--json"], { env: env() });
     expect(get.returncode).toBe(0);

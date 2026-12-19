@@ -419,6 +419,10 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "names the vault's reserved brain-store folder `.open-second-brain-store/`, which shares the prefix; never the derived store",
   ],
   [
+    "core/brain/destructive-sites.ts",
+    "declares the recovery story of destructive sites, including reasons that spell derived-store paths; it writes no file",
+  ],
+  [
     "core/search/brain-store/location.ts",
     "names the legacy derived-store file to place the store-aware index outside the vault",
   ],

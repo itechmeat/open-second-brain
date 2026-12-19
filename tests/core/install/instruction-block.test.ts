@@ -28,6 +28,8 @@ import {
   auditWritebackContractFile,
   CANONICAL_WRITEBACK_BLOCK_BODY,
 } from "../../../src/core/brain/writeback-contract.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/runtime/host-facts.ts";
 import {
   DEFAULT_BEGIN_MARKER,
@@ -42,6 +44,7 @@ import {
   planInstructionBlock,
   readInstructionBlockLock,
   recordInstructionBlock,
+  uninstallInstructionBlock,
 } from "../../../src/core/install/instruction-block.ts";
 import { HOST_INSTRUCTION_PRECEDENCE } from "../../../src/core/brain/writeback-contract.ts";
 import {
@@ -340,6 +343,23 @@ describe("applyInstructionBlock", () => {
     expect((thrown as Error & { kind?: string }).kind).toBe(RULES_BLOCK_ERROR_KIND.invalidPlan);
   });
 
+  test("apply refuses a frozen vault before writing the file or the lock, then writes the same bytes when healthy", () => {
+    writeFileSync(join(tmp, "AGENTS.md"), OPERATOR);
+    const env = envFor(tmp);
+    const approved = planInstructionBlock(env, "codex");
+    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => applyInstructionBlock(env, { approved })).toThrow(VaultFrozenError);
+    expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(OPERATOR);
+    expect(existsSync(instructionBlockLockPath(tmp))).toBe(false);
+    unfreezeVault(tmp, { agent: "@test" });
+    const result = applyInstructionBlock(env, { approved });
+    expect(result.changed).toBe(true);
+    expect(result.backupPath).not.toBeNull();
+    expect(readFileSync(result.backupPath as string, "utf8")).toBe(OPERATOR);
+    expect(auditWritebackContractFile(join(tmp, "AGENTS.md")).finding).toBe("conforming");
+    expect(readInstructionBlockLock(tmp).files["AGENTS.md"]).toBeDefined();
+  });
+
   test("an unchanged approved apply records ownership, so uninstall can find the block", () => {
     writeRulesBlock(join(tmp, "AGENTS.md"), RULES_BLOCK_ID.usage, CANONICAL_WRITEBACK_BLOCK_BODY);
     const env = envFor(tmp);
@@ -372,6 +392,51 @@ describe("applyInstructionBlock", () => {
     expect(updated.created).toBe(false);
     expect(updated.changed).toBe(true);
     expect(updated.backupPath).not.toBeNull();
+  });
+
+  test("uninstall on a vault with an unreadable identity marker still removes the block", () => {
+    writeFileSync(join(tmp, "AGENTS.md"), OPERATOR);
+    const env = envFor(tmp);
+    applyInstructionBlock(env, { approved: planInstructionBlock(env, "codex") });
+    writeFileSync(join(tmp, "Brain", "vault-id.json"), "{ not json");
+    const healthy = uninstallInstructionBlock(env, "AGENTS.md");
+    expect(healthy.removed).toBe(true);
+    expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(OPERATOR);
+    expect(readInstructionBlockLock(tmp).files["AGENTS.md"]).toBeUndefined();
+  });
+
+  test("uninstall refuses a frozen vault before rewriting the instruction file or the lock", () => {
+    writeFileSync(join(tmp, "AGENTS.md"), OPERATOR);
+    const env = envFor(tmp);
+    applyInstructionBlock(env, { approved: planInstructionBlock(env, "codex") });
+    const installed = readFileSync(join(tmp, "AGENTS.md"), "utf8");
+    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => uninstallInstructionBlock(env, "AGENTS.md")).toThrow(VaultFrozenError);
+    expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(installed);
+    expect(readInstructionBlockLock(tmp).files["AGENTS.md"]).toBeDefined();
+    unfreezeVault(tmp, { agent: "@test" });
+    const healthy = uninstallInstructionBlock(env, "AGENTS.md");
+    expect(healthy.removed).toBe(true);
+    expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(OPERATOR);
+    expect(readInstructionBlockLock(tmp).files["AGENTS.md"]).toBeUndefined();
+  });
+
+  test("a dry run previews a frozen vault and changes nothing", () => {
+    writeFileSync(join(tmp, "AGENTS.md"), OPERATOR);
+    const env = envFor(tmp);
+    const approved = planInstructionBlock(env, "codex");
+    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => applyInstructionBlock(env, { approved, dryRun: true })).not.toThrow();
+    expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(OPERATOR);
+    expect(existsSync(instructionBlockLockPath(tmp))).toBe(false);
+    unfreezeVault(tmp, { agent: "@test" });
+    applyInstructionBlock(env, { approved });
+    const installed = readFileSync(join(tmp, "AGENTS.md"), "utf8");
+    const lock = readFileSync(instructionBlockLockPath(tmp), "utf8");
+    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => uninstallInstructionBlock(env, "AGENTS.md", { dryRun: true })).not.toThrow();
+    expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(installed);
+    expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(lock);
   });
 
   test("a future-stamped applied_at is untrusted: a diverged block refuses without force", () => {
@@ -478,5 +543,25 @@ describe("instruction-block lock I/O", () => {
     writeFileSync(real, JSON.stringify({ schema_version: 1, files: {} }));
     symlinkSync(real, instructionBlockLockPath(tmp));
     expect(() => readInstructionBlockLock(tmp)).toThrow(RulesBlockError);
+  });
+
+  test("the lock writer refuses a frozen vault for record and clear, then writes the same bytes when healthy", () => {
+    const entry = {
+      block_id: RULES_BLOCK_ID.usage,
+      begin_marker: RULES_BLOCK_MARKERS.usage.begin,
+      applied_at: new Date(APPLIED_AT_MS).toISOString(),
+    };
+    recordInstructionBlock(tmp, "AGENTS.md", entry);
+    const recorded = readFileSync(instructionBlockLockPath(tmp), "utf8");
+    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => recordInstructionBlock(tmp, "GEMINI.md", entry)).toThrow(VaultFrozenError);
+    expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(recorded);
+    expect(() => clearInstructionBlock(tmp, "AGENTS.md")).toThrow(VaultFrozenError);
+    expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(recorded);
+    unfreezeVault(tmp, { agent: "@test" });
+    clearInstructionBlock(tmp, "AGENTS.md");
+    expect(readInstructionBlockLock(tmp).files["AGENTS.md"]).toBeUndefined();
+    recordInstructionBlock(tmp, "AGENTS.md", entry);
+    expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(recorded);
   });
 });

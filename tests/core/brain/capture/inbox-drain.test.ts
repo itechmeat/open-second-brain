@@ -1,3 +1,4 @@
+import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Inbox-drain classify-and-route pass (Knowledge intake suite, I2,
@@ -86,7 +87,7 @@ function seed() {
 
 test("dry-run is the default: it classifies every capture and writes nothing", () => {
   seed();
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -113,7 +114,7 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
 
 test("apply routes each class and archives the processed captures", () => {
   seed();
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -138,7 +139,7 @@ test("apply routes each class and archives the processed captures", () => {
 
 test("rerun after apply is a no-op via the processed-marker idempotency", () => {
   seed();
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -150,7 +151,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
     configPath: defaultConfigPath(),
   });
   const obligationsBefore = listObligations(vault, { now: NOW }).length;
-  const rerun = drainInbox(vault, {
+  const rerun = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -173,7 +174,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     body: "shared idea title",
     provenance: prov(1),
   });
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -189,7 +190,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     body: "shared idea title",
     provenance: prov(2),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -215,7 +216,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
     body: `${CAPTURE_OBLIGATION_MARKER}:weekly   `,
     provenance: prov(1),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -247,7 +248,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   const processed = capturesProcessedDir(vault);
   writeFileSync(processed, "blocker");
 
-  const first = drainInbox(vault, {
+  const first = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -268,7 +269,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
 
   // Clear the blocker; the re-run archives without re-appending the idea body.
   rmSync(processed, { force: true });
-  const rerun = drainInbox(vault, {
+  const rerun = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -313,7 +314,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     for (const apply of [false, true]) {
-      const report = drainInbox(vault, {
+      const report = drainInbox(vault, SNAPSHOT_GATE, {
         stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
         obligations: CAPTURE_DRAIN_OBLIGATIONS,
         admitIngest: evaluateIngestAdmission,
@@ -349,7 +350,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       body: "https://example.com/article",
       provenance: prov(1),
     });
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -377,7 +378,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       body: "https://example.com/article",
       provenance: prov(1),
     });
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -399,7 +400,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       body: "https://example.com/article",
       provenance: prov(1),
     });
-    drainInbox(vault, {
+    drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -428,7 +429,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       body: "a standalone atomic idea",
       provenance: prov(2),
     });
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -451,7 +452,7 @@ test("an obligation marker defaults the cadence when none is given", () => {
     body: `${CAPTURE_OBLIGATION_MARKER} tidy the desk`,
     provenance: prov(1),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -489,7 +490,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   test("a pack declaring page_types without captured-idea refuses the route and leaves the capture staged", () => {
     seedIdea();
     writeConfig(["note"]);
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -518,7 +519,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     // per item is a report the operator cannot act on.
     seedIdea();
     writeConfig(["note"]);
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -546,7 +547,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   test("a declared set containing captured-idea routes as before", () => {
     seedIdea();
     writeConfig(["note", "captured-idea"]);
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -565,7 +566,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
 
   test("absent config fails open and the idea note is byte-shaped as today", () => {
     seedIdea();
-    const report = drainInbox(vault, {
+    const report = drainInbox(vault, SNAPSHOT_GATE, {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -600,7 +601,7 @@ test("two ideas that differ only in their words outside the Latin script land in
     body: `${capitalised(c)} release checklist`,
     provenance: prov(2),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -631,7 +632,7 @@ test("an idea whose words are a Windows device name never lands in a note named 
     body: "nul",
     provenance: prov(2),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -661,7 +662,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     body: `${same} release checklist`,
     provenance: prov(1),
   });
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -686,7 +687,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     body: `${other} release checklist`,
     provenance: prov(3),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -713,7 +714,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     body,
     provenance: prov(1),
   });
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -734,7 +735,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     body,
     provenance: prov(2),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -758,7 +759,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     body,
     provenance: prov(1),
   });
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -774,7 +775,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     body,
     provenance: prov(2),
   });
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -798,7 +799,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     body: `${CAPTURE_OBLIGATION_MARKER} ${MARKED_WORD} release checklist`,
     provenance: prov(1),
   });
-  drainInbox(vault, {
+  drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -818,7 +819,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     body: `${CAPTURE_OBLIGATION_MARKER} ${MARKED_WORD} release checklist`,
     provenance: prov(2),
   });
-  const report = drainInbox(vault, {
+  const report = drainInbox(vault, SNAPSHOT_GATE, {
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -863,7 +864,7 @@ describe("required operations", () => {
       seed();
       const { [operation]: _omitted, ...partial } = fullOptions();
       expect(() =>
-        drainInbox(vault, partial as unknown as Parameters<typeof drainInbox>[1]),
+        drainInbox(vault, SNAPSHOT_GATE, partial as unknown as Parameters<typeof drainInbox>[2]),
       ).toThrow(`drainInbox requires ${operation} from the entry`);
       expectNothingRouted();
     });
@@ -873,9 +874,9 @@ describe("required operations", () => {
     seed();
     const { isRefusal: _omitted, ...register } = CAPTURE_DRAIN_OBLIGATIONS;
     const options = { ...fullOptions(), obligations: register };
-    expect(() => drainInbox(vault, options as unknown as Parameters<typeof drainInbox>[1])).toThrow(
-      "drainInbox requires obligations from the entry",
-    );
+    expect(() =>
+      drainInbox(vault, SNAPSHOT_GATE, options as unknown as Parameters<typeof drainInbox>[2]),
+    ).toThrow("drainInbox requires obligations from the entry");
     expectNothingRouted();
   });
 });

@@ -23,6 +23,7 @@ import { scopedRuleKey } from "./scoped-rule-key.ts";
 import type { ScopedRuleAxis } from "./scoped-rule-axis.ts";
 import { readOperatorRuleFile } from "./standing-rules.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { DestructiveSnapshotGate } from "./types.ts";
 
 /** Which rules: the vault-wide constitution, or one scoped rule file. */
 export type OperatorRuleTarget =
@@ -93,10 +94,11 @@ export function clearOperatorRules(
   vault: string,
   target: OperatorRuleTarget,
   platformDirsEnv: PlatformDirsEnv,
+  snapshotGate: DestructiveSnapshotGate,
 ): boolean {
   const path = operatorRulePath(vault, target);
   if (readOperatorRules(vault, target, platformDirsEnv) === null) return false;
   if (!lanePageExists(vault, path)) return false;
   assertLaneWrite(vault);
-  return removeLanePage(vault, path);
+  return removeLanePage(vault, path, snapshotGate);
 }

@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { installOrigin } from "./origin.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
@@ -95,6 +96,7 @@ export function removeEntry(vault: string, target: string): void {
 }
 
 function writeManifest(vault: string, m: Manifest): void {
+  assertVaultIdentityForWrite(vault);
   const path = manifestPath(vault);
   // ensureDir is handled by atomicWriteFileSync via mkdirSync — but the
   // helper does not create the parent. Call mkdir explicitly.

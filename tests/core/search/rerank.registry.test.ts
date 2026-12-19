@@ -5,9 +5,20 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 
 import {
   addRerankProviderProfile,
@@ -51,6 +62,27 @@ describe("rerank registry", () => {
       defaultModel: "jina-reranker-v2",
       envKey: "JINA_API_KEY",
     });
+  });
+
+  test("add and remove refuse a frozen vault, then write the same bytes when healthy", () => {
+    const profile = {
+      name: "jina",
+      baseUrl: "https://api.jina.ai/v1",
+      defaultModel: "jina-reranker-v2",
+      envKey: "JINA_API_KEY",
+    };
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => addRerankProviderProfile(vault, profile)).toThrow(VaultFrozenError);
+    expect(existsSync(rerankRegistryPath(vault))).toBe(false);
+    unfreezeVault(vault, { agent: "@test" });
+    addRerankProviderProfile(vault, profile);
+    const recorded = readFileSync(rerankRegistryPath(vault), "utf8");
+    expect(recorded).toBe(JSON.stringify([profile], null, 2) + "\n");
+    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    expect(() => removeRerankProviderProfile(vault, "jina")).toThrow(VaultFrozenError);
+    expect(readFileSync(rerankRegistryPath(vault), "utf8")).toBe(recorded);
+    unfreezeVault(vault, { agent: "@test" });
+    expect(removeRerankProviderProfile(vault, "jina").removed).toBe(true);
   });
 
   test("stored file contains the env-key NAME, never a secret value", () => {

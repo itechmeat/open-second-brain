@@ -11,6 +11,7 @@
  * a page is read, so a withheld old page answers like an absent one.
  */
 
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,7 +85,9 @@ describe("a title that only keys like a stored one reaches nothing", () => {
   test("ASCII: other punctuation", () => {
     add("Water the plants");
     expect(reaches("Water, the plants")).toBe(false);
-    expect(() => removeObligation(vault, "Water, the plants")).toThrow(ObligationError);
+    expect(() => removeObligation(vault, "Water, the plants", SNAPSHOT_GATE)).toThrow(
+      ObligationError,
+    );
     expect(reaches("Water the plants")).toBe(true);
     expect(showObligation(vault, "water-the-plants")?.title).toBe("Water the plants");
   });
@@ -165,7 +168,7 @@ describe("resolved targets stay bound to the record and reach that passed resolu
     renameSync(replacement, `${replacement}.old`);
     add("Review, the deployment");
 
-    expect(() => removeObligation(vault, target)).toThrow(ObligationError);
+    expect(() => removeObligation(vault, target, SNAPSHOT_GATE)).toThrow(ObligationError);
     expect(readFileSync(replacement, "utf8")).toContain('title: "Review, the deployment"');
   });
 
@@ -217,9 +220,9 @@ describe("a page whose cadence cannot be read", () => {
       expect(showObligation(vault, title)).toBeNull();
       expect(() => completeObligation(vault, { slug: title })).toThrow(ObligationError);
     }
-    expect(removeObligation(vault, "feed-the-cat").archivePath).toBe(
+    expect(removeObligation(vault, "feed-the-cat", SNAPSHOT_GATE).archivePath).toBe(
       join(dir, "archive", "feed-the-cat.md"),
     );
-    expect(removeObligation(vault, FEED_CAT).slug).toBe(`${FEED}-${CAT}`);
+    expect(removeObligation(vault, FEED_CAT, SNAPSHOT_GATE).slug).toBe(`${FEED}-${CAT}`);
   });
 });
