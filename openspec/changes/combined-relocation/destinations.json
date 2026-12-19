@@ -29,6 +29,10 @@
       "root": "src/core/brain/secrets"
     },
     {
+      "row": "core/brain/temporal",
+      "root": "src/core/brain/temporal"
+    },
+    {
       "row": "core/claims",
       "root": "src/core/claims"
     },
@@ -92,6 +96,31 @@
       "reason": "the registration file is named after its catalogue row, which is renamed to core/runtime"
     },
     {
+      "from": "src/core/board/desktop.ts",
+      "to": "src/core/pages/desktop.ts",
+      "reason": "a file of the task board's HTML page; it lies directly under the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/board/html-paths.ts",
+      "to": "src/core/pages/html-paths.ts",
+      "reason": "a file of the task board's HTML page; it lies directly under the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/board/html-state.ts",
+      "to": "src/core/pages/html-state.ts",
+      "reason": "a file of the task board's HTML page; it lies directly under the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/board/opener.ts",
+      "to": "src/core/pages/opener.ts",
+      "reason": "a file of the task board's HTML page; it lies directly under the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/board/render-html.ts",
+      "to": "src/core/pages/render-html.ts",
+      "reason": "a file of the task board's HTML page; it lies directly under the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
       "from": "src/core/brain/diagnostics.ts",
       "to": "src/core/brain/doctor/repair.ts",
       "reason": "the default basename would not say what the file does inside the doctor root"
@@ -107,21 +136,6 @@
       "reason": "the default basename would repeat the root and read like a door"
     },
     {
-      "from": "src/core/brain/monthly-review.ts",
-      "to": "src/core/brain/temporal/monthly-review.ts",
-      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
-    },
-    {
-      "from": "src/core/brain/morning-brief.ts",
-      "to": "src/core/brain/temporal/morning-brief.ts",
-      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
-    },
-    {
-      "from": "src/core/brain/operator-snapshot.ts",
-      "to": "src/core/brain/temporal/operator-snapshot.ts",
-      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
-    },
-    {
       "from": "src/core/brain/policy.ts",
       "to": "src/core/brain/policy/config-exports.ts",
       "reason": "the default basename would be mistaken for the door of the policy root"
@@ -135,11 +149,6 @@
       "from": "src/core/brain/reconcile-outcomes.ts",
       "to": "src/core/dream/reconcile-outcomes.ts",
       "reason": "no row plans the file and only the pass uses it"
-    },
-    {
-      "from": "src/core/brain/render",
-      "to": "src/core/brain/temporal/render",
-      "reason": "the feeder unit of the briefs becomes a subdirectory of their root under its last path segment"
     },
     {
       "from": "src/core/brain/rollup-ladder.ts",
@@ -167,11 +176,6 @@
       "reason": "the archive format belongs to the snapshots, which the catalogue plans it for from this change on"
     },
     {
-      "from": "src/core/brain/today-dashboard.ts",
-      "to": "src/core/brain/temporal/today-dashboard.ts",
-      "reason": "a brief; the catalogue plans it for the new row core/brain/temporal from this change on"
-    },
-    {
       "from": "src/core/process/run-program.ts",
       "to": "src/core/runtime/run-program.ts",
       "reason": "the one file of the feeder unit; a subdirectory for it would hold nothing else"
@@ -182,9 +186,94 @@
       "reason": "read only by the project history; the catalogue row changes with the move"
     },
     {
+      "from": "src/core/pulse/watch-state.ts",
+      "to": "src/core/pages/pulse/watch-state.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/watch-unit.ts",
+      "to": "src/core/pages/pulse/watch-unit.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/watch.ts",
+      "to": "src/core/pages/pulse/watch.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-app.ts",
+      "to": "src/core/pages/pulse/web-app.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-board.ts",
+      "to": "src/core/pages/pulse/web-board.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-notify.ts",
+      "to": "src/core/pages/pulse/web-notify.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-page.ts",
+      "to": "src/core/pages/pulse/web-page.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-port.ts",
+      "to": "src/core/pages/pulse/web-port.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-seen-body.ts",
+      "to": "src/core/pages/pulse/web-seen-body.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-server.ts",
+      "to": "src/core/pages/pulse/web-server.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-settings.ts",
+      "to": "src/core/pages/pulse/web-settings.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-wake.ts",
+      "to": "src/core/pages/pulse/web-wake.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
+      "from": "src/core/pulse/web-write-gate.ts",
+      "to": "src/core/pages/pulse/web-write-gate.ts",
+      "reason": "a file of the pulse page service; it lies under pages/pulse/ in the root of core/pages, and the preparatory cuts removed the imports of it from the board and the view"
+    },
+    {
       "from": "src/core/search/index.ts",
       "to": "src/core/search/search-config.ts",
       "reason": "the file holds configuration resolution, not a door; the path of the door is freed for the module change"
+    },
+    {
+      "from": "src/core/store-migration/device-config.ts",
+      "to": "src/core/runtime/device-config.ts",
+      "reason": "it reads the device configuration of the machine and joins the root of core/runtime; its three importers in the migration unit are cut before that module is declared"
+    },
+    {
+      "from": "src/core/store-migration/legacy-kept.ts",
+      "to": "src/core/store/legacy-kept.ts",
+      "reason": "a marker of the migration that the storage reads; it enters the storage unit, and the preparatory cuts removed its import of a domain file"
+    },
+    {
+      "from": "src/core/store-migration/owner-only-copy.ts",
+      "to": "src/core/brain/secrets/owner-only-copy.ts",
+      "reason": "the owner-only copy belongs to the custody files of the secrets, and the preparatory cuts removed its import of a host file"
+    },
+    {
+      "from": "src/core/store-migration/removal-marker.ts",
+      "to": "src/core/store/removal-marker.ts",
+      "reason": "a marker of the migration that the storage reads; it enters the storage unit, and the preparatory cuts removed its import of a domain file"
     },
     {
       "from": "src/mcp/registrations/core/machine.ts",
@@ -193,26 +282,6 @@
     }
   ],
   "holds": [
-    {
-      "path": "src/core/board/desktop.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/board/html-paths.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/board/html-state.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/board/opener.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/board/render-html.ts",
-      "until": "the preparatory cuts are merged"
-    },
     {
       "path": "src/core/brain/doctor/discipline-check.ts",
       "until": "a door or lower home for the doctor contract"
@@ -226,16 +295,8 @@
       "until": "a door or lower home for the doctor contract"
     },
     {
-      "path": "src/core/brain/health/iso-time.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
       "path": "src/core/brain/pack-stamp.ts",
       "until": "a lower home for the stamp vocabulary"
-    },
-    {
-      "path": "src/core/brain/temporal",
-      "until": "it does not move: the directory is the root of the row core/brain/temporal, which this change adds to the catalogue for the briefs"
     },
     {
       "path": "src/core/config.ts",
@@ -244,80 +305,16 @@
     {
       "path": "src/core/doctor.ts",
       "until": "the installation doctor imports host doors without loading process machinery"
-    },
-    {
-      "path": "src/core/pulse/watch-state.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/watch-unit.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/watch.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-app.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-board.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-notify.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-page.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-port.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-seen-body.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-server.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-settings.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-wake.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/pulse/web-write-gate.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/store-migration/device-config.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/store-migration/legacy-kept.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/store-migration/owner-only-copy.ts",
-      "until": "the preparatory cuts are merged"
-    },
-    {
-      "path": "src/core/store-migration/removal-marker.ts",
-      "until": "the preparatory cuts are merged"
     }
   ],
   "resources": [
     {
       "from": "src/core/brain/templates",
       "to": "src/core/brain/notes/templates"
+    },
+    {
+      "from": "src/core/pulse/web",
+      "to": "src/core/pages/pulse/web"
     }
   ],
   "located": [
@@ -330,24 +327,25 @@
       "file": "src/core/brain/templates.ts",
       "reads": ["src/core/brain/templates"],
       "adjusts": false
+    },
+    {
+      "file": "src/core/pulse/web-page.ts",
+      "reads": ["src/core/pulse/web"],
+      "adjusts": false
     }
   ],
   "manual": [
     {
       "file": "docs/module-catalogue.json",
-      "reason": "it gains the row of the briefs, which is more than the units and groups a move changes"
+      "reason": "the row `core/machine` is renamed to `core/runtime` with every `allow`, `intended` and `until` that names it, by Decision 11 item 7, and the emptied units leave their rows while the new roots are listed, which the tool does not rewrite; the row of the briefs and the ceiling of 39 are already on the base"
     },
     {
       "file": "docs/module-catalogue.md",
-      "reason": "its hypothesis on core/delivery is marked settled by hand; the tables are regenerated"
+      "reason": "its Modules table follows the data file and is spliced from the output of `scripts/catalogue/measure.py render` after the rename of `core/machine` and the changed units; its prose stays, and hypothesis 14 is already settled on the base"
     },
     {
       "file": "docs/module-store-remainder.md",
-      "reason": "its test checks every owner against the live catalogue and every predicate `unit-declared:<row>` against the owner, so the ten rows that name the owner `core/machine` (five of them with the predicate `unit-declared:core/machine`) are renamed to `core/runtime` in owner and predicate, by the catalogue decision of Decision 11; the inventory of the storage unit also gains a row for each of the two files that enter it, `src/core/store-migration/removal-marker.ts` and `src/core/store-migration/legacy-kept.ts`; under the fallback rules of Decision 8 both are held, no row is added and only the rename applies"
-    },
-    {
-      "file": "scripts/catalogue/measure.py",
-      "reason": "the catalogue decision of Decision 11, item 6, sets the limit of modules below composition: by hand the constant `BELOW_MAX` of this file changes only from 38, its old value, to 39, the value that decision states, the one limit case of Decision 3, step 6 item 1; no census equality is recorded for the file"
+      "reason": "its test checks every owner against the live catalogue and every predicate `unit-declared:<row>` against the owner, so the ten rows that name the owner `core/machine` (five of them with the predicate `unit-declared:core/machine`) are renamed to `core/runtime` in owner and predicate, by the rename of Decision 11 item 7; the inventory of the storage unit also gains a row for each of the two files that enter it, `src/core/store-migration/removal-marker.ts` and `src/core/store-migration/legacy-kept.ts`; under the fallback rules of Decision 8 both are held, no row is added and only the rename applies"
     },
     {
       "file": "scripts/pulse-web-icons.ts",
@@ -399,7 +397,7 @@
     },
     {
       "file": "tests/core/architecture/dependency-direction.test.ts",
-      "reason": "its real-tree lists (the permitted pairs, the corrected files and `HOST_RESIDUE`) name moved paths, which the path map rewrites, and the row `core/machine`, which the catalogue decision of Decision 11 renames to `core/runtime`: `tree.ownerOf(underSource(pair).to) !== \"core/machine\"` becomes `!== \"core/runtime\"`; the test title keeps the old words, because the third rule never changes a title; its synthetic trees stay at the base text and, by admission condition 8 of the design, name no path this change moves"
+      "reason": "its real-tree lists (the permitted pairs, the corrected files and `HOST_RESIDUE`) name moved paths, which the path map rewrites, and the row `core/machine`, which the rename of Decision 11 item 7 makes to `core/runtime`: `tree.ownerOf(underSource(pair).to) !== \"core/machine\"` becomes `!== \"core/runtime\"`; the test title keeps the old words, because the third rule never changes a title; its synthetic trees stay at the base text and, by admission condition 8 of the design, name no path this change moves"
     },
     {
       "file": "tests/core/architecture/destructive-site-census.test.ts",
@@ -411,7 +409,7 @@
     },
     {
       "file": "tests/core/architecture/module-cycles.test.ts",
-      "reason": "it names the row core/machine in its real-tree records: the constant `MACHINE`, the planned `ORDER` and the `FINISHED` list; the catalogue decision of Decision 11 renames the row to core/runtime, so these three occurrences become core/runtime; its synthetic trees use their own constant `SYNTHETIC_MACHINE` (`core/machine-fixture`) and are not touched"
+      "reason": "it names the row core/machine in its real-tree records: the constant `MACHINE`, the planned `ORDER` and the `FINISHED` list; the rename of Decision 11 item 7 makes the row core/runtime, so these three occurrences become core/runtime; its synthetic trees use their own constant `SYNTHETIC_MACHINE` (`core/machine-fixture`) and are not touched"
     },
     {
       "file": "tests/core/architecture/relocation-seams.test.ts",
@@ -463,7 +461,7 @@
     },
     {
       "file": "tests/core/brain/doctor-exit-census.test.ts",
-      "reason": "its census lists `doctor.ts` and every `.ts` file under `src/core/brain/doctor/` at any depth (64 files on the base); it keeps the three installation checks, the entry `doctor.ts` becomes `doctor/run.ts`, and nine files enter by moving under the directory: `src/core/brain/doctor/exits.ts` (from `src/core/brain/doctor-exits.ts`), `src/core/brain/doctor/repair.ts` (from `src/core/brain/diagnostics.ts`) and the seven files of `src/core/brain/health/` that move to `src/core/brain/doctor/health/` (`batch-inflation.ts`, `concept-gap.ts`, `contradiction.ts`, `reconcile.ts`, `remediation.ts`, `stale-claim.ts`, `thesis.ts`), while `edit-history.ts` stays in `src/core/brain/health/`, and `iso-time.ts` stays there under the fallback rules of Decision 8; the head population holds 73 files; rewrite its old paths, changing no assertion"
+      "reason": "its census lists `doctor.ts` and every `.ts` file under `src/core/brain/doctor/` at any depth (64 files on the base); it keeps the three installation checks, the entry `doctor.ts` becomes `doctor/run.ts`, and ten files enter by moving under the directory: `src/core/brain/doctor/exits.ts` (from `src/core/brain/doctor-exits.ts`), `src/core/brain/doctor/repair.ts` (from `src/core/brain/diagnostics.ts`) and the eight files of `src/core/brain/health/` that move to `src/core/brain/doctor/health/` (`batch-inflation.ts`, `concept-gap.ts`, `contradiction.ts`, `iso-time.ts`, `reconcile.ts`, `remediation.ts`, `stale-claim.ts`, `thesis.ts`), while the shim `edit-history.ts` stays in `src/core/brain/health/`; the head population holds 74 files; under the fallback rules of Decision 8 `iso-time.ts` is held, nine files enter and the head population holds 73; rewrite its old paths, changing no assertion"
     },
     {
       "file": "tests/core/brain/dream-queue/executor-contract.test.ts",

@@ -8,7 +8,7 @@ Where the source files of the planned modules of Open Second Brain lie after the
 
 ### Requirement: The claimed files lie under their planned roots
 
-Every file that the rules of the combined relocation assign to a catalogue row SHALL lie under the root of that row, and the measurement of each such row SHALL list as planned outside its root only the files the rules hold, each with the condition under which it moves.
+Every file that the rules of the combined relocation assign to a catalogue row SHALL lie under the root of that row, and the measurement of each such row SHALL list as planned outside its root only the files the rules hold, each with the condition under which it moves, and the validated shims the derivation names.
 
 #### Scenario: A row with a new root
 
@@ -42,7 +42,7 @@ Every file that the rules of the combined relocation assign to a catalogue row S
 
 ### Requirement: The files that stay are named with their reason
 
-The combined relocation SHALL NOT move a feeder of a module that is already declared while files outside that module import it, a feeder of the storage row, a file no row plans, or a file the rules hold, and its design SHALL list each of these kinds with its count and its reason. A file that stays SHALL keep its planned owner.
+The combined relocation SHALL NOT move a feeder of a module that is already declared while files outside that module import it, a feeder of the storage row, a file no row plans, a validated shim, or a file the rules hold, and its design SHALL list each of these kinds with its count and its reason. A file that stays SHALL keep its planned owner.
 
 #### Scenario: A feeder of a declared module
 
@@ -52,7 +52,7 @@ The combined relocation SHALL NOT move a feeder of a module that is already decl
 #### Scenario: The time parser
 
 - **WHEN** the feeder `src/core/brain/health/` is moved under the doctor root
-- **THEN** it holds no time parser any more, because the preparatory cuts lowered it into the text kernel, and under the fallback, where those cuts are not merged, the file is held and not moved
+- **THEN** its delegate `iso-time.ts`, which forwards to the text kernel, lies under `src/core/brain/doctor/health/` with the rest of the feeder, and under the fallback it is held at its present path
 
 #### Scenario: An owner changed without a move
 
