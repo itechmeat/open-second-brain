@@ -255,6 +255,15 @@ The time parser and the version comparison are already in the text kernel: merge
 - Changed paths in this pass: `openspec/changes/preparatory-cuts/tasks.md` (boxes 0.1, 0.2, 0.4, 6.2 and 8.1 and this record) and the archive of the change and the specifications its delta files update, as required by the archive step. No product file, test, snapshot, golden file, boundary record or bundle changed, and no file outside the temporary directory was left behind.
 
 
+### Record of the review corrections
+
+- Boxes: none changed. Corrections after the independent review of the branch, each with a test that fails on the reviewed head for the named reason.
+- One recovery point per invocation: the entry points handed core a plain gate, so a sweep that calls the gated removal once per page took one archive and one retention pass per page, and at the default retention of 10 an eleventh page evicted every point taken before it. `oneRecoveryPointGate` now takes one point per vault for the life of the gate and runs every later call behind it while the archive is on disk; the entry points build `defaultConfigSnapshotGate()` once per invocation, the document retirement, the source cleanup and the knowledge pack uninstall run their inner removals behind the point of the outer one, and the orphan discards of `brain_delete_by_source` run behind the delete's point. A call for another vault keeps its own point and no longer ends the first vault's.
+- Copies ahead of a gated removal: the pending apply, the legacy archive fallback of `removeObligation` and `removePledge` and the intake staging wrote their copy before the gate of the removal, so a point that could not be written left the page in two places. Each copy now runs as the removal's `beforeRemoval`, which runs on both machines.
+- Install adapters: every adapter wrote the host configuration before the manifest write reached its new guard, so a frozen vault left a host entry the manifest did not record. `assertManifestWritable` runs at the top of every adapter's apply and uninstall, behind the dry-run flag, and the vault guard census counts it as a guard.
+- Census floors: the destructive census and the vault guard census raise their non-vacuity floors to just under the `src/core` measurement, and the overwrite class check states its measured relation to the removal rows.
+- Design text: Decision 8 now says that feedback events and learned weights stay writable on a frozen vault, as the code and its test do.
+
 ## Workflow follow-up
 
 - Do not commit, push or open a pull request from these tasks; that follows the independent review of the result.
