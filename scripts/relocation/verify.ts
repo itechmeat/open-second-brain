@@ -20,6 +20,8 @@ import { moduleCycles, plannedModules, proposals } from "../boundaries/planned.t
 import { EDGE_SET_NAMES } from "../boundaries/cycles.ts";
 import { ENTRY_POINTS } from "../boundaries/load-points.ts";
 import { measureTree } from "../boundaries/measure-save.ts";
+import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
+import { SourceFactsCollector } from "../boundaries/source-facts.ts";
 import { MIRRORS, type MirrorSpec } from "../sync-plugin-mirrors.ts";
 import { walkAll, workingFiles } from "./derive.ts";
 import { assembledPathNames, CODE_ROOTS, walkTopTs } from "./direct-stage.ts";
@@ -48,6 +50,7 @@ import {
   registryEqual,
   specifierSpans,
   tokensEqual,
+  type DeclaredShims,
   type HeadContext,
 } from "./verify-tokens.ts";
 import type { RunResult } from "./run.ts";
@@ -153,6 +156,13 @@ function readBytes(root: string, path: string): Uint8Array | null {
   } catch {
     return null;
   }
+}
+
+/** The validated shims of a tree, each shim path with the source file it forwards to. */
+function validatedShims(root: string): ShimTargets {
+  const collector = new SourceFactsCollector();
+  const graph = buildGraph(root, { visit: collector.visit });
+  return validateShims(root, graph, collector.facts, null, []);
 }
 
 /** Whether anything stands at a path, a dangling link included. */
@@ -563,6 +573,11 @@ function compareTrees(
         }
       : null;
   const baseCatalogue = "catalogue" in baseCatalogueRead ? baseCatalogueRead.catalogue : null;
+  let declaredShims: DeclaredShims | null = null;
+  const shimsForDeclarations = (): DeclaredShims => {
+    declaredShims ??= { base: validatedShims(baseDir), head: validatedShims(headRoot) };
+    return declaredShims;
+  };
   let changeSeen = false;
   const union = [...new Set([...baseInventory, ...headInventory])].toSorted(compareCodeUnits);
   for (const path of union) {
@@ -593,7 +608,7 @@ function compareTrees(
       // moved path and still names the old one is a finding. A source
       // file is held to its literals by the stale scan, not to comments.
       const unchangedText = textOf(baseBytes);
-      if (unchangedText === null || manualSet.has(path)) continue;
+      if (unchangedText === null) continue;
       if (isDeclarationPath(path)) {
         const problem = compareDeclared(
           path,
@@ -601,13 +616,17 @@ function compareTrees(
           unchangedText,
           targetsAll,
           headContext,
+          shimsForDeclarations(),
           baseCatalogue,
         );
         if (problem !== null) {
           count("declared");
           finding("declared", path, problem);
         }
-      } else if (
+        continue;
+      }
+      if (manualSet.has(path)) continue;
+      if (
         !path.endsWith(".ts") &&
         isReferenceLocation(path) &&
         mappedText(unchangedText, targetsAll) !== unchangedText
@@ -648,6 +667,7 @@ function compareTrees(
         headText,
         targetsAll,
         headContext,
+        shimsForDeclarations(),
         baseCatalogue,
       );
       if (problem !== null) finding("declared", path, problem);

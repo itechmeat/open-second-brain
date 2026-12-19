@@ -180,6 +180,23 @@ describe("catalogue equivalence", () => {
     expect(taken.exitCode).toBe(0);
   });
 
+  test("a split is a finding when the retained row still claims the unit by its name", () => {
+    const base = catalogue([row("core/brief", { units: ["core/brief", "core/aa"] })]);
+    const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });
+    direct(root);
+    writeTreeFile(
+      root,
+      "docs/module-catalogue.json",
+      catalogue([
+        row("core/brief", { units: ["core/aa"] }),
+        row("core/briefs", { units: ["core/brief"] }),
+      ]),
+    );
+    const result = verify(root);
+    expect(result.exitCode).toBe(1);
+    expect(codes(result)).toContain("catalogue");
+  });
+
   test("a hypothesis settles only on the row a module was split off", () => {
     const delivery = row("core/delivery", {
       units: ["core/delivery", "core/brain/temporal"],
@@ -664,6 +681,135 @@ describe("declarations", () => {
     const outOfFormBase = verify(root);
     expect(outOfFormBase.exitCode).toBe(1);
     expect(codes(outOfFormBase)).toContain("declared");
+  });
+
+  test("an until of an exception that names a shim follows the shim target's renamed row", () => {
+    const hostRow = (name: string, units: ReadonlyArray<string>): Record<string, unknown> => ({
+      name,
+      layer: "host",
+      tier: 1,
+      units,
+      groups: [],
+      hypothesis: false,
+      allow: [],
+    });
+    const base = `${JSON.stringify({
+      modules: [
+        hostRow("core/machine", ["core/runtime"]),
+        hostRow("core/shimowner", ["core/shimowner"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const head = `${JSON.stringify({
+      modules: [
+        hostRow("core/runtime", ["core/runtime"]),
+        hostRow("core/shimowner", ["core/shimowner"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const declaration = (until: string): string =>
+      `${JSON.stringify(
+        {
+          layer: "host",
+          tier: 1,
+          allow: [],
+          exceptions: [{ imports: "core/shimowner/shim.ts", until }],
+        },
+        null,
+        2,
+      )}\n`;
+    const DECLARATION = "src/core/brain/sessions/module.json";
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/runtime/host-facts.ts": BODY,
+      "src/core/shimowner/shim.ts": `// relocation-shim: remove when the importers of the fixture are rewritten\nexport * from "../runtime/host-facts.ts";\n`,
+      [DECLARATION]: declaration("core/machine claims this file and the import uses its door"),
+    });
+    direct(root);
+    writeTreeFile(root, "docs/module-catalogue.json", head);
+    const stale = verify(root);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toContainEqual(
+      expect.objectContaining({ from: DECLARATION, code: "declared" }),
+    );
+    writeTreeFile(
+      root,
+      DECLARATION,
+      declaration("core/runtime claims this file and the import uses its door"),
+    );
+    const followed = verify(root);
+    expect(followed.report.refusals).toEqual([]);
+    expect(followed.exitCode).toBe(0);
+  });
+
+  test("an unchanged manual declaration is still checked against a renamed row", () => {
+    const hostRow = (name: string, units: ReadonlyArray<string>): Record<string, unknown> => ({
+      name,
+      layer: "host",
+      tier: 1,
+      units,
+      groups: [],
+      hypothesis: false,
+      allow: [],
+    });
+    const base = `${JSON.stringify({
+      modules: [
+        hostRow("core/machine", ["core/runtime"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const head = `${JSON.stringify({
+      modules: [
+        hostRow("core/runtime", ["core/runtime"]),
+        hostRow("core/brain/sessions", ["core/brain/sessions"]),
+      ],
+    })}\n`;
+    const declaration = (until: string): string =>
+      `${JSON.stringify(
+        {
+          layer: "host",
+          tier: 1,
+          allow: [],
+          exceptions: [{ imports: "core/runtime/host-facts.ts", until }],
+        },
+        null,
+        2,
+      )}\n`;
+    const DECLARATION = "src/core/brain/sessions/module.json";
+    const NOTES = "docs/notes.md";
+    const notes = `See ${A}.\n`;
+    const plan: DirectPlan = {
+      ...MOVES,
+      manual: [
+        { file: NOTES, reason: "the note is rewritten by hand" },
+        { file: DECLARATION, reason: "the row rename rewrites its until" },
+      ],
+    };
+    const root = repo({
+      ...baseTree(),
+      "docs/module-catalogue.json": base,
+      "src/core/runtime/host-facts.ts": BODY,
+      [DECLARATION]: declaration("core/machine claims this file and the import uses its door"),
+      [NOTES]: notes,
+    });
+    direct(root, plan);
+    writeTreeFile(root, "docs/module-catalogue.json", head);
+    writeTreeFile(root, NOTES, notes);
+    const stale = verify(root, plan);
+    expect(stale.exitCode).toBe(1);
+    expect(stale.report.refusals).toContainEqual(
+      expect.objectContaining({ from: DECLARATION, code: "declared" }),
+    );
+    expect(codes(stale)).not.toContain("reference");
+    writeTreeFile(
+      root,
+      DECLARATION,
+      declaration("core/runtime claims this file and the import uses its door"),
+    );
+    const followed = verify(root, plan);
+    expect(followed.report.refusals).toEqual([]);
+    expect(followed.exitCode).toBe(0);
   });
 });
 

@@ -10,6 +10,7 @@ import ts from "typescript";
 
 import { requireSites, untilFor } from "./direct-stage.ts";
 import { flatRootClaimant, type Catalogue } from "../boundaries/catalogue.ts";
+import type { ShimTargets } from "../boundaries/shims.ts";
 import { unitOf } from "../boundaries/units.ts";
 
 import { canonical } from "./plan.ts";
@@ -475,6 +476,12 @@ function unitsAndGroups(row: Record<string, unknown>): string[] {
   );
 }
 
+/** The entries a row claims as a planned owner: its own name and its listed units and groups. */
+function claimedEntries(row: Record<string, unknown>): string[] {
+  const name = typeof row["name"] === "string" ? [row["name"]] : [];
+  return [...new Set([...name, ...unitsAndGroups(row)])];
+}
+
 /**
  * Whether the head catalogue follows from the base one under a
  * relocation: every base row keeps its fixed fields, or is renamed after
@@ -520,12 +527,13 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   const renamed = new Set(names.values());
   const added = [...headByName].filter(([name]) => !renamed.has(name));
   const addedEntries = new Set(added.flatMap(([, row]) => unitsAndGroups(row)));
-  const baseEntries = new Set(records(baseModules).flatMap(unitsAndGroups));
+  const baseEntries = new Set(records(baseModules).flatMap(claimedEntries));
   // A unit or a group lies in one row: a module split off another one
-  // takes it, and the row it leaves no longer holds it.
+  // takes it, and the row it leaves no longer claims it. A row claims
+  // its own name as a unit, as the ownership lookup does.
   const holders = new Map<string, number>();
   for (const row of headRows) {
-    for (const entry of unitsAndGroups(row)) holders.set(entry, (holders.get(entry) ?? 0) + 1);
+    for (const entry of claimedEntries(row)) holders.set(entry, (holders.get(entry) ?? 0) + 1);
   }
   const movable = new Set(["name", "units", "groups", "allow", "intended"]);
   const fixed = (row: Record<string, unknown>): unknown => {
@@ -539,7 +547,7 @@ export function compareCatalogue(baseText: string, headText: string): boolean {
   // other fixed field of each row it takes a unit or a group from.
   const origins = (entries: ReadonlyArray<string>): Array<Record<string, unknown>> =>
     records(baseModules).filter((row) =>
-      unitsAndGroups(row).some((entry) => entries.includes(entry)),
+      claimedEntries(row).some((entry) => entries.includes(entry)),
     );
   if (
     added.some(([, row]) => {
@@ -622,12 +630,19 @@ export interface HeadContext {
   readonly moduleOf: ReadonlyMap<string, string>;
 }
 
+/** The validated shims of the base and head trees, read through their targets. */
+export interface DeclaredShims {
+  readonly base: ShimTargets;
+  readonly head: ShimTargets;
+}
+
 export function compareDeclared(
   path: string,
   baseText: string,
   headText: string,
   targetsAll: ReadonlyMap<string, string>,
   headContext: HeadContext | null,
+  shims: DeclaredShims,
   baseCatalogue: Catalogue | null = null,
 ): string | null {
   let base: unknown;
@@ -694,12 +709,12 @@ export function compareDeclared(
       // form under the base catalogue, the head condition is the form
       // under the head catalogue. An unchanged condition must still
       // follow a transition the catalogue edit derives.
-      const form = (catalogue: Catalogue | null): string | null =>
+      const form = (catalogue: Catalogue | null, targets: ShimTargets): string | null =>
         catalogue === null || unit === null
           ? null
-          : untilFor(unit, mapped, catalogue, flatRootClaimant(catalogue));
-      const baseForm = form(baseCatalogue);
-      const headForm = form(headContext?.catalogue ?? null);
+          : untilFor(unit, targets.get(mapped) ?? mapped, catalogue, flatRootClaimant(catalogue));
+      const baseForm = form(baseCatalogue, shims.base);
+      const headForm = form(headContext?.catalogue ?? null, shims.head);
       const transition =
         baseForm !== null &&
         headForm !== null &&
