@@ -139,10 +139,10 @@
               "stateWordCount": 0,
               "status": {
                 "auth": "agent",
-                "kind": "content",
-                "rec": "K",
-                "stamp": 0,
-                "value": "confirmed"
+                "kind": "state",
+                "rec": "ST",
+                "stamp": 2,
+                "value": "retired"
               },
               "words": {
                 "auth": "agent",

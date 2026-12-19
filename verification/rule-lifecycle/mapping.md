@@ -48,8 +48,9 @@ named it is the final path the relocation gives, never an intermediate path.
 
 Each field register resolves by authority then clock; the existence register
 chooses between content and removal records and ignores state records, and a
-state record proposes no existence or words and loses status to any content or
-removal record. Evidence counters count delivered `preference-evidence`
+state record proposes no existence or words and offers its status at its own
+authority, so the record it comes from, written later at the same authority,
+wins status over it wherever both are read. Evidence counters count delivered `preference-evidence`
 records, merge copies carry a source and writing device and are counted without
 a cap, subject registers resolve by authority then clock, the chain walk
 follows `superseded_by` under a depth limit and reports a cycle or exhausted

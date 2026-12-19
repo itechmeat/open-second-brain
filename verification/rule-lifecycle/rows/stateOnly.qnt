@@ -99,7 +99,7 @@ module stateOnlyRow {
           stateWordCount: acc.stateWordCount + (if (rr.value != "") 1 else 0),
           sawState: true }
       } else {
-        val status = setReg(acc.status, rr.extra, "state", rr.stamp, rr.id, rr.kind)
+        val status = setReg(acc.status, rr.extra, rr.auth, rr.stamp, rr.id, rr.kind)
         { ...acc, status: status,
           stateWordCount: acc.stateWordCount + (if (rr.value != "") 1 else 0),
           sawState: true }

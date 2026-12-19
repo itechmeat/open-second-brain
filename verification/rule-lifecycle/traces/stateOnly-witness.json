@@ -139,10 +139,10 @@
               "stateWordCount": 0,
               "status": {
                 "auth": "agent",
-                "kind": "remove",
-                "rec": "RM",
-                "stamp": 1,
-                "value": "none"
+                "kind": "state",
+                "rec": "ST",
+                "stamp": 2,
+                "value": "retired"
               },
               "words": {
                 "auth": "agent",
