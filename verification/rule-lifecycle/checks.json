@@ -1,0 +1,231 @@
+{
+  "checks": [
+    {
+      "id": "retireKeeps",
+      "kind": "invariant",
+      "file": "rows/retireKeeps.qnt",
+      "main": "retireKeepsModel",
+      "name": "retireKeeps",
+      "maxSteps": 3
+    },
+    {
+      "id": "retireKeeps-control",
+      "kind": "control",
+      "file": "rows/retireKeeps.qnt",
+      "main": "retireKeepsControl",
+      "name": "retireKeeps",
+      "maxSteps": 3,
+      "guards": "retireKeeps"
+    },
+    {
+      "id": "retireKeeps-witness",
+      "kind": "witness",
+      "file": "rows/retireKeeps.qnt",
+      "main": "retireKeepsModel",
+      "name": "retireKeepsUnreached",
+      "maxSteps": 3,
+      "guards": "retireKeeps"
+    },
+    {
+      "id": "retiredStays",
+      "kind": "invariant",
+      "file": "rows/retiredStays.qnt",
+      "main": "retiredStaysModel",
+      "name": "retiredStays",
+      "maxSteps": 3
+    },
+    {
+      "id": "retiredStays-control",
+      "kind": "control",
+      "file": "rows/retiredStays.qnt",
+      "main": "retiredStaysControl",
+      "name": "retiredStays",
+      "maxSteps": 3,
+      "guards": "retiredStays"
+    },
+    {
+      "id": "retiredStays-witness",
+      "kind": "witness",
+      "file": "rows/retiredStays.qnt",
+      "main": "retiredStaysModel",
+      "name": "retiredStaysUnreached",
+      "maxSteps": 3,
+      "guards": "retiredStays"
+    },
+    {
+      "id": "ownerWins",
+      "kind": "invariant",
+      "file": "rows/ownerWins.qnt",
+      "main": "ownerWinsModel",
+      "name": "ownerWins",
+      "maxSteps": 3
+    },
+    {
+      "id": "ownerWins-control",
+      "kind": "control",
+      "file": "rows/ownerWins.qnt",
+      "main": "ownerWinsControl",
+      "name": "ownerWins",
+      "maxSteps": 3,
+      "guards": "ownerWins"
+    },
+    {
+      "id": "ownerWins-witness",
+      "kind": "witness",
+      "file": "rows/ownerWins.qnt",
+      "main": "ownerWinsModel",
+      "name": "ownerWinsUnreached",
+      "maxSteps": 3,
+      "guards": "ownerWins"
+    },
+    {
+      "id": "mergeOnce",
+      "kind": "invariant",
+      "file": "rows/mergeOnce.qnt",
+      "main": "mergeOnceModel",
+      "name": "mergeOnce",
+      "maxSteps": 4
+    },
+    {
+      "id": "mergeOnce-control",
+      "kind": "control",
+      "file": "rows/mergeOnce.qnt",
+      "main": "mergeOnceControl",
+      "name": "mergeOnce",
+      "maxSteps": 4,
+      "guards": "mergeOnce"
+    },
+    {
+      "id": "mergeOnce-witness",
+      "kind": "witness",
+      "file": "rows/mergeOnce.qnt",
+      "main": "mergeOnceModel",
+      "name": "mergeOnceUnreached",
+      "maxSteps": 4,
+      "guards": "mergeOnce"
+    },
+    {
+      "id": "chainTip",
+      "kind": "invariant",
+      "file": "rows/chainTip.qnt",
+      "main": "chainTipModel",
+      "name": "chainTip",
+      "maxSteps": 3
+    },
+    {
+      "id": "chainTip-control",
+      "kind": "control",
+      "file": "rows/chainTip.qnt",
+      "main": "chainTipControl",
+      "name": "chainTip",
+      "maxSteps": 3,
+      "guards": "chainTip"
+    },
+    {
+      "id": "chainTip-witness",
+      "kind": "witness",
+      "file": "rows/chainTip.qnt",
+      "main": "chainTipModel",
+      "name": "chainTipUnreached",
+      "maxSteps": 3,
+      "guards": "chainTip"
+    },
+    {
+      "id": "stateOnly",
+      "kind": "invariant",
+      "file": "rows/stateOnly.qnt",
+      "main": "stateOnlyModel",
+      "name": "stateOnly",
+      "maxSteps": 3
+    },
+    {
+      "id": "stateOnly-control",
+      "kind": "control",
+      "file": "rows/stateOnly.qnt",
+      "main": "stateOnlyControl",
+      "name": "stateOnly",
+      "maxSteps": 3,
+      "guards": "stateOnly"
+    },
+    {
+      "id": "stateOnly-witness",
+      "kind": "witness",
+      "file": "rows/stateOnly.qnt",
+      "main": "stateOnlyModel",
+      "name": "stateOnlyUnreached",
+      "maxSteps": 3,
+      "guards": "stateOnly"
+    },
+    {
+      "id": "strikeGate",
+      "kind": "invariant",
+      "file": "rows/strikeGate.qnt",
+      "main": "strikeGateModel",
+      "name": "strikeGate",
+      "maxSteps": 3
+    },
+    {
+      "id": "strikeGate-control",
+      "kind": "control",
+      "file": "rows/strikeGate.qnt",
+      "main": "strikeGateControl",
+      "name": "strikeGate",
+      "maxSteps": 3,
+      "guards": "strikeGate"
+    },
+    {
+      "id": "strikeGate-witness",
+      "kind": "witness",
+      "file": "rows/strikeGate.qnt",
+      "main": "strikeGateModel",
+      "name": "strikeGateUnreached",
+      "maxSteps": 3,
+      "guards": "strikeGate"
+    },
+    {
+      "id": "retiredStays-create",
+      "kind": "witness",
+      "file": "rows/retiredStays.qnt",
+      "main": "retiredStaysModel",
+      "name": "createUnreached",
+      "maxSteps": 3,
+      "guards": "retiredStays"
+    },
+    {
+      "id": "mergeOnce-limitA",
+      "kind": "witness",
+      "file": "rows/mergeOnce.qnt",
+      "main": "mergeOnceModel",
+      "name": "limitAUnreached",
+      "maxSteps": 4,
+      "guards": "mergeOnce"
+    },
+    {
+      "id": "mergeOnce-limitB",
+      "kind": "witness",
+      "file": "rows/mergeOnce.qnt",
+      "main": "mergeOnceModel",
+      "name": "limitBUnreached",
+      "maxSteps": 4,
+      "guards": "mergeOnce"
+    },
+    {
+      "id": "retiredStays-limitC",
+      "kind": "witness",
+      "file": "rows/retiredStays.qnt",
+      "main": "retiredStaysModel",
+      "name": "limitCUnreached",
+      "maxSteps": 3,
+      "guards": "retiredStays"
+    },
+    {
+      "id": "mergeOnce-limitD",
+      "kind": "witness",
+      "file": "rows/mergeOnce.qnt",
+      "main": "mergeOnceModel",
+      "name": "limitDUnreached",
+      "maxSteps": 4,
+      "guards": "mergeOnce"
+    }
+  ]
+}

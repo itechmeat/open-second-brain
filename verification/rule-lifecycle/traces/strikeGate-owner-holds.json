@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "schedule": "strikeGate-owner-holds",
+  "row": "strikeGate",
+  "initial": "write-now",
+  "maxSteps": 3,
+  "steps": ["deliver", "deliver"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "picked": "write-now",
+        "r": null,
+        "x": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "write-now",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "owner-class"
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "deliver",
+        "choice": "write-now",
+        "idx": 1,
+        "reader": 1,
+        "record": "owner-class",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [
+                {
+                  "foldedAuth": "agent",
+                  "foldedClass": "person:tone",
+                  "kind": "owner-class",
+                  "outcome": "accepted",
+                  "reason": "-",
+                  "remedy": "-",
+                  "requestedClass": "-",
+                  "sentence": "-",
+                  "suppliedName": "-",
+                  "visibleStrikes": [],
+                  "writeAt": 0,
+                  "writerIdentity": "-"
+                }
+              ],
+              "strikes": [],
+              "subject": {
+                "auth": "human",
+                "kind": "owner-class",
+                "rec": "OC",
+                "stamp": 4,
+                "value": "person:style"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["OC", "SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "picked": null,
+        "r": 1,
+        "x": "classification-new"
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "deliver",
+        "choice": "write-now",
+        "idx": 2,
+        "reader": 1,
+        "record": "classification-new",
+        "st": {
+          "facts": {
+            "1": {
+              "results": [
+                {
+                  "foldedAuth": "agent",
+                  "foldedClass": "person:tone",
+                  "kind": "owner-class",
+                  "outcome": "accepted",
+                  "reason": "-",
+                  "remedy": "-",
+                  "requestedClass": "-",
+                  "sentence": "-",
+                  "suppliedName": "-",
+                  "visibleStrikes": [],
+                  "writeAt": 0,
+                  "writerIdentity": "-"
+                },
+                {
+                  "foldedAuth": "human",
+                  "foldedClass": "person:style",
+                  "kind": "classification",
+                  "outcome": "owner-holds",
+                  "reason": "-",
+                  "remedy": "-",
+                  "requestedClass": "person:style",
+                  "sentence": "-",
+                  "suppliedName": "agent-a",
+                  "visibleStrikes": [],
+                  "writeAt": 0,
+                  "writerIdentity": "agent-a"
+                }
+              ],
+              "strikes": [],
+              "subject": {
+                "auth": "human",
+                "kind": "owner-class",
+                "rec": "OC",
+                "stamp": 4,
+                "value": "person:style"
+              }
+            },
+            "2": {
+              "results": [],
+              "strikes": [],
+              "subject": {
+                "auth": "agent",
+                "kind": "subject",
+                "rec": "SUBJ",
+                "stamp": 0,
+                "value": "person:tone"
+              }
+            }
+          },
+          "seen": {
+            "1": ["CL", "OC", "SUBJ"],
+            "2": ["SUBJ"]
+          }
+        }
+      }
+    }
+  ]
+}

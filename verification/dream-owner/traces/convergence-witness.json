@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "schedule": "convergence-witness",
+  "row": "convergence",
+  "initial": "a-first",
+  "maxSteps": 10,
+  "steps": ["write"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "a-first",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "a-first",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "w0": 1,
+          "w1": 0
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "write",
+        "choice": "a-first",
+        "idx": 1,
+        "reader": 1,
+        "record": "C1",
+        "st": {
+          "p01": 0,
+          "p10": 1,
+          "p20": 1,
+          "p21": 0,
+          "w0": 1,
+          "w1": 1
+        }
+      }
+    }
+  ]
+}

@@ -69,6 +69,7 @@ describe("the guided forms", () => {
       "      ok' = guided and not(guided),",
       "      val guarded = guided",
       "  val bound = { guided = true }",
+      '  import rowMachine(rule = NO_RULE, guided = false or true, INITIAL = "", SCHEDULE = []).*',
     ];
     for (const line of refused) {
       const problems = guidedProblems("fragment.qnt", machineWith(line));

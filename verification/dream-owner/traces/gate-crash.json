@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "schedule": "gate-crash",
+  "row": "gate",
+  "initial": "noted",
+  "maxSteps": 10,
+  "steps": ["setLock", "gate", "crash"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "noted",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "noted",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "bad": false,
+          "claimPassSeen": false,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
+          "r2BeforeRel": false,
+          "relL1": false,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": false,
+          "wr2": false
+        }
+      }
+    },
+    {
+      "action": "setLock",
+      "picks": {
+        "a": 1,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "setLock",
+        "choice": "noted",
+        "idx": 1,
+        "reader": 0,
+        "record": "lock",
+        "st": {
+          "bad": false,
+          "claimPassSeen": false,
+          "lock0": true,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
+          "r2BeforeRel": false,
+          "relL1": false,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": false,
+          "wr2": false
+        }
+      }
+    },
+    {
+      "action": "gate",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "gate",
+        "choice": "noted",
+        "idx": 2,
+        "reader": 0,
+        "record": "pass",
+        "st": {
+          "bad": false,
+          "claimPassSeen": true,
+          "lock0": true,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
+          "r2BeforeRel": false,
+          "relL1": false,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 1,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": false,
+          "wr2": false
+        }
+      }
+    },
+    {
+      "action": "crash",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "crash",
+        "choice": "noted",
+        "idx": 3,
+        "reader": 0,
+        "record": "crash",
+        "st": {
+          "bad": false,
+          "claimPassSeen": true,
+          "lock0": false,
+          "lock1": false,
+          "lock2": false,
+          "oc1": 0,
+          "of1": 0,
+          "or1": 0,
+          "p01": 0,
+          "p02": 0,
+          "p10": 0,
+          "r2BeforeRel": false,
+          "relL1": false,
+          "seen0": 1,
+          "seen1": 0,
+          "seen2": 0,
+          "ticket0": 0,
+          "ticket1": 0,
+          "ticket2": 0,
+          "unread0": false,
+          "wc1": false,
+          "wf1": false,
+          "wr1": false,
+          "wr2": false
+        }
+      }
+    }
+  ]
+}
