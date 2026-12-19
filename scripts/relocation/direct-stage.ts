@@ -428,7 +428,14 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
           let runs: string[][] = [[]];
           for (let index = first; index < parts.length && parts[index] !== null; index += 1) {
             const values = parts[index]!;
-            if (runs.length * values.length > MAX_JOIN_RUNS) break;
+            if (runs.length * values.length > MAX_JOIN_RUNS) {
+              const { line, character } = sourceFile.getLineAndCharacterOfPosition(
+                node.getStart(sourceFile),
+              );
+              throw new Error(
+                `relocation: join at ${sourceFile.fileName}:${line + 1}:${character + 1} expands past ${MAX_JOIN_RUNS} runs`,
+              );
+            }
             const next: string[][] = [];
             for (const segments of runs) {
               for (const value of values) next.push([...segments, value]);
