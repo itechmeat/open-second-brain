@@ -10,6 +10,7 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { REPOSITORY_OVERRIDE_VARIABLES } from "../../scripts/boundaries/revision-tree.ts";
 import { relocate } from "../../scripts/relocate.ts";
 import type { RunResult } from "../../scripts/relocation/run.ts";
 import type { Plan } from "../../scripts/relocation/types.ts";
@@ -30,14 +31,20 @@ export function fixturePlan(...moves: Array<[string, string]>): Plan {
 /** Identity of every fixture commit, so no test reads the machine's git identity. */
 const FIXTURE_IDENTITY = { name: "Fixture", email: "fixture@example.invalid" } as const;
 
-/** Run git in a fixture tree with the fixture identity; throws on a failed command. */
+/**
+ * Run git in a fixture tree with the fixture identity; throws on a failed
+ * command. A repository named by the environment, as a git hook sets it,
+ * never reaches the fixture's git.
+ */
 export function fixtureGit(root: string, args: ReadonlyArray<string>): void {
+  const inherited: Record<string, string | undefined> = { ...process.env };
+  for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete inherited[name];
   const proc = Bun.spawnSync(["git", ...args], {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
     env: {
-      ...process.env,
+      ...inherited,
       HOME: root,
       GIT_AUTHOR_NAME: FIXTURE_IDENTITY.name,
       GIT_AUTHOR_EMAIL: FIXTURE_IDENTITY.email,
