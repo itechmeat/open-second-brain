@@ -284,8 +284,44 @@ interface JoinRun {
   readonly fromFile: boolean;
 }
 
+/** How often each name is declared in a file, by any declaration that binds one name. */
+function declarationCounts(sourceFile: ts.SourceFile): Map<string, number> {
+  const counts = new Map<string, number>();
+  const visit = (node: ts.Node): void => {
+    const name = (node as { readonly name?: ts.Node }).name;
+    if (
+      name !== undefined &&
+      ts.isIdentifier(name) &&
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isBindingElement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isImportClause(node) ||
+        ts.isImportSpecifier(node) ||
+        ts.isNamespaceImport(node))
+    ) {
+      counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return counts;
+}
+
+/** Whether a variable declaration is a `const`, which no assignment can change. */
+function isConstDeclaration(node: ts.VariableDeclaration): boolean {
+  return (
+    ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0
+  );
+}
+
 function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
   const constants = new Map<string, string>();
+  // A name holds the directory of the file only when the file declares it
+  // once, as a `const`: a shadowed or reassigned name stays unknown, and
+  // its runs keep the repository and `src/` readings.
+  const counts = declarationCounts(sourceFile);
   const fileDirectories = new Set<string>();
   const collect = (node: ts.Node): void => {
     if (
@@ -296,7 +332,11 @@ function joinRuns(sourceFile: ts.SourceFile): JoinRun[] {
     ) {
       if (ts.isStringLiteralLike(node.initializer)) {
         constants.set(node.name.text, node.initializer.text);
-      } else if (isFileDirectory(node.initializer, fileDirectories)) {
+      } else if (
+        counts.get(node.name.text) === 1 &&
+        isConstDeclaration(node) &&
+        isFileDirectory(node.initializer, fileDirectories)
+      ) {
         fileDirectories.add(node.name.text);
       }
     }

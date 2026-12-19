@@ -206,6 +206,29 @@ describe("direct refuses relative old paths it cannot rewrite", () => {
     ]);
   });
 
+  test.each([
+    [
+      "a shadowed name",
+      `import { join, resolve } from "node:path";\nfunction other(): string {\n  const HERE = import.meta.dir;\n  return HERE;\n}\nconst HERE = resolve(import.meta.dir, "..", "src");\nexport const p = join(HERE, "core", "old", "a.ts");\nexport const q = other();\n`,
+    ],
+    [
+      "a reassigned name",
+      `import { join, resolve } from "node:path";\nlet HERE = import.meta.dir;\nHERE = resolve(import.meta.dir, "..", "src");\nexport const p = join(HERE, "core", "old", "a.ts");\n`,
+    ],
+  ])("a join after %s that once held the file directory still names the moved file", (_, text) => {
+    const SCRIPT = "scripts/probe.ts";
+    const root = tree({ [A]: BODY, [SCRIPT]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: SCRIPT,
+        code: "unresolved-reference",
+        detail: `${SCRIPT} assembles ${A} from segments and is not listed as manual`,
+      },
+    ]);
+  });
+
   test("a directory reached through a parent segment is no assembled file", () => {
     const SUB = "src/core/old/sub/p.ts";
     const beside: DirectPlan = {
