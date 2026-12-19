@@ -83,7 +83,7 @@ This is a relocation under R1. Nothing is written first as a failing test, becau
 
 ## Follow-up
 
-- Do not push or open a pull request from these tasks; that follows the independent review of the result. The one commit of task 3.8 is made.
+- Do not push or open a pull request from these tasks; that follows the independent review of the result. The commit of task 3.8 is made, and a second commit adds the equivalence report of 4.1 (under the fallback, both once per part).
 - The pull request runs the complete suite on Linux and Windows, not the affected selection.
 - The pull request states in plain words that a session of a checkout install must be restarted after the pull, and that the guard looks once a minute, so it refuses the first write a minute or more after its last look; a write in the first minute after the pull goes through.
 - The change is archived inside its pull request, or inside the pull request of part B under the fallback; `moves.json` and `equivalence.json` move into the archive with it.
