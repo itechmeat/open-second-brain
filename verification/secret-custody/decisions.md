@@ -7,18 +7,24 @@ design is the change `secret-custody-door`.
 ## Boundary
 
 Inside the model are two callers c1 and c2, two vaults v1 and v2 with one stored
-name in each, the durable key form (`raw`, `wrapped` or `missing`), the entries,
+name in each, the durable key form (`raw` or `wrapped`; the model names a `missing` form that
+no initial state or action reaches, so the creation of a missing keyfile by
+`setSecret` lies outside the explored states), the entries,
 the stored argument vector of each name, the held keys of each caller, two
 token generations with their status, previous generation and grace deadline, a
 pending-write marker for the keyfile replacement and the token rotation, the
-writer lock holder of each vault, the observation log and the time choices -1
-(before the deadline), 0 (at the deadline) and 1 (after it). The environment
+writer lock holder of each vault, the observation log and the clock instants
+-1, 0 and 1, with the grace deadline one unit after the rotation instant. The environment
 chooses callers, vaults, argument vectors from the stored allowlist domains,
 token generations, repeated and reordered requests, time steps, writer lock
 takeovers and crashes, and the initial state is fresh, wrapped or missing the
 stored name. Atomic file replacement and authenticated encryption are
-primitives; the keyfile replacement and the token rotation each span two
-steps, so a crash between their two non-atomic writes has a state in every row.
+primitives. The model splits the keyfile replacement and the token rotation
+into two steps each, so a crash between the halves has a state in every row.
+The code writes each in one atomic replacement (`wrapKeyfile`, and
+`rotateAgentToken` through `writeTokenStore`), so the split over-approximates
+it: every state of the code is a state of the model, and the states between
+the halves have no counterpart in the code.
 
 ## Outside the model
 
@@ -44,7 +50,9 @@ decision. The redaction mechanism selects the literal redaction, the
 transformed path or a clean result; the token mechanism reads the active
 status, the current generation or the previous generation before its deadline.
 Invariants read the raw observation facts against their specification, never a
-flag.
+flag, with one exception: `protectionClean` reads the protected result kind the
+redaction step yields and checks it against the raw fact of a secret in the
+output.
 
 ## Guided export
 
@@ -84,8 +92,9 @@ presentation of a revoked or expired generation.
 ## Bounds and assumptions
 
 The table is held to `checks.json` by the protocol's checks: one row per
-invariant id with that id's `maxSteps`. Time choices are offsets from the
-grace deadline, in grace units. The limit of two generations is the current and
+invariant id with that id's `maxSteps`. Time choices are absolute clock
+instants; a rotation at instant t sets the grace deadline at t + 1, so before,
+at and after the deadline are all reached only after a rotation at -1. The limit of two generations is the current and
 the previous one. The store holds one stored argument vector per vault and a
 request chooses its vector from `echo` and `cat`.
 

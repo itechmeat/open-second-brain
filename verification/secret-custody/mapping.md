@@ -24,12 +24,12 @@ steps; the calls are the door operations and their function names.
 
 | Model action | Door call and function names | Observation |
 | --- | --- | --- |
-| `saveSecret` | `setSecret` and `listSecrets`; a valid key and the writer lock | Entry present, key form raw when a missing keyfile was created |
-| `wrap` | `lockSecretKeyfile` and the first keyfile replacement step of `wrapKeyfile`, with the required owner-protection input | Key form wrapped, held keys still present, pending write marker set |
-| `commitWrap` | The second step of `wrapKeyfile`, which clears the held key material | Key form wrapped, held keys for that vault cleared, pending marker clear |
-| `unlock` | `unlockKeyfile` with the passphrase, or `heldKeyOrRefusal` | The caller holds the vault key |
-| `rotate` | The first step of `rotateAgentToken` at the current time, publishing the new current generation | Generation advances, previous generation and deadline unchanged, pending marker set |
-| `commitRotate` | The second step of `rotateAgentToken`, publishing the previous generation and its deadline | Previous generation and grace deadline recorded, pending marker clear |
+| `saveSecret` | `setSecret` and `listSecrets`; a valid key and the writer lock | Entry present; the creation of a missing keyfile is not explored |
+| `wrap` | The wrap of the first `unlockSecretKeyfile`: `wrapKeyfile` under `withSecretsLock`, with the required owner-protection input, replacing the raw keyfile in one atomic write | Key form wrapped, pending write marker set |
+| `commitWrap` | No call of its own: the second half of the same atomic write, which the model splits | Key form wrapped, pending marker clear; no key of the vault is held, since an unlock needs the wrapped form |
+| `unlock` | `unlockSecretKeyfile` holding the key after its wrap, `unlockKeyfile` with the passphrase, or `heldKeyOrRefusal` | The caller holds the vault key |
+| `rotate` | `rotateAgentToken` at the current time, which publishes the new current generation, the previous generation and its deadline in one atomic `writeTokenStore`; the model splits it | Generation advances, previous generation and deadline unchanged, pending marker set |
+| `commitRotate` | No call of its own: the second half of the same atomic write | Previous generation and grace deadline recorded, pending marker clear |
 | `revoke` | `revokeAgentToken` | Status revoked |
 | `requestInvoke` | `runWithSecret` with the required invocation operation and owner protection, `SecretExecDeniedError` on refusal, and the CLI, MCP tool and stream redaction | An invocation observation with raw key facts, stored vector, name presence, raw kind and protected result kind |
 | `requestAuth` | `resolveAgentForTokenAt` and `hasAnyAgentTokenAt` with the required time reader and owner protection | An authentication observation with raw status, generation, previous flag, deadline and time |
@@ -44,9 +44,9 @@ and the path-keyed holder; a wrapped store without the held key is unusable. An
 invocation executes only when the name exists, the key is usable and the
 argument vector matches the stored vector; a refusal writes no result. The
 protected output removes the synthetic secret from a literal or transformed
-echo. Token validity is active status, current generation, or previous
-generation with the current generation above one and time strictly before the
-deadline.
+echo. A token is valid only with active status, and then for the current
+generation, or for a recorded previous generation equal to the current one
+minus one presented strictly before the deadline.
 
 ## Reproduction
 

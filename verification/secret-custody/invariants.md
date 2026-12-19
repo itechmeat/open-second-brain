@@ -60,8 +60,9 @@ from the quoted sources, not from the model.
    refused at time 1.
 4. Independent vaults: wrapping keyfile v1 leaves vault v2's raw key usable, and
    an invocation in v2 executes while v1 is wrapped.
-5. Non-atomic writes: a crash between `wrap` and `commitWrap` clears the held
+5. Split writes: a crash between `wrap` and `commitWrap` clears the held
    key and leaves the wrapped keyfile, so an invocation refuses until an
    unlock; a crash between `rotate` and `commitRotate` leaves the new current
    generation published without the new previous generation, so the previous
-   generation refuses.
+   generation refuses. The code writes each in one atomic replacement, so these
+   states over-approximate it (`decisions.md`, Boundary).
