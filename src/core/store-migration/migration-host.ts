@@ -7,7 +7,7 @@
  * it is absent.
  */
 
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { SelfHealUpgradeOutcome } from "./upgrade-state.ts";
 
@@ -49,8 +49,12 @@ export class StoreMigrationHostMissingError extends Error {
   }
 }
 
-/** `host`, or an explicit refusal when the caller passed none. */
+/**
+ * `host`, or an explicit refusal when the caller passed none or a record
+ * without owner protection.
+ */
 export function requireMigrationHost(host: StoreMigrationHost | undefined): StoreMigrationHost {
   if (host === undefined) throw new StoreMigrationHostMissingError();
+  requireOwnerProtection(host.protectToOwner);
   return host;
 }

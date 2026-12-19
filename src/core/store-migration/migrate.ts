@@ -130,7 +130,6 @@ import {
 } from "./quiesce.ts";
 import { sameVaultPath } from "../brain/gates/legacy-archive.ts";
 import { MigrationScratch } from "./spill-map.ts";
-import { requireOwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
 
@@ -737,7 +736,6 @@ function sameRunState(a: MigrationState | null, b: MigrationState | null): boole
 /** Run (or resume) the migration of `vault` on this machine. */
 export function runMigration(vault: string, options: MigrationOptions): MigrationResult {
   const host = requireMigrationHost(options.host);
-  requireOwnerProtection(host.protectToOwner);
   let store = openMigrationStore(vault, options.configPath);
   let checked: BeforeGate;
   try {

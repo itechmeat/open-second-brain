@@ -36,6 +36,15 @@ describe("the store migration host record", () => {
     );
   });
 
+  test("migrateStore refuses before opening a store when the host record has no owner protection", () => {
+    expect(() =>
+      migrateStore("/nonexistent/vault", {
+        configPath: defaultConfigPath(),
+        host: { ...storeMigrationHost(), protectToOwner: undefined as never },
+      }),
+    ).toThrow(/owner protection is required/);
+  });
+
   test("runAutoStoreMigration refuses when the host record is missing", () => {
     expect(() =>
       runAutoStoreMigration("/nonexistent/vault", { configPath: defaultConfigPath() }),
