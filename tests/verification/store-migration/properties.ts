@@ -144,18 +144,6 @@ export function requireSituations(row: StoreMigrationRow, counts: Record<string,
   }
 }
 
-function sleep(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-function waitFor(path: string, budgetMs = 5_000): void {
-  const until = Date.now() + budgetMs;
-  while (!existsSync(path)) {
-    if (Date.now() > until) throw new Error(`timed out waiting for ${path}`);
-    sleep(1);
-  }
-}
-
 function steps(root: string, suffix: string): string[] {
   const out: string[] = [];
   const walk = (dir: string): void => {
@@ -290,9 +278,10 @@ async function oneRunnerPerVault(history: {
   }
 }
 
-const TAMPER_CHILD = join(import.meta.dir, "tamper-child.ts");
-
 const BIG_BYTES = 4 * 1024 * 1024;
+
+/** The bytes the tampered backup copy holds after its manifest recorded the original hash. */
+const TAMPERED_COPY = "tampered-bytes";
 
 /** What the backup's test restore says when a copy changed after the manifest. */
 const RESTORE_REFUSAL = "did not restore intact";
@@ -319,7 +308,6 @@ async function backupBeforeImport(history: {
     const store = sandbox.store();
     const dir = migrationDir(store);
     mkdirSync(dir, { recursive: true });
-    const manifest = join(dir, "backup", "manifest.json");
     const target = join(
       dir,
       "backup",
@@ -328,27 +316,30 @@ async function backupBeforeImport(history: {
       "secrets",
       history.target === "last" ? "z-last.dat" : `notes-${history.label}.txt`,
     );
-    let child: ReturnType<typeof Bun.spawn> | null = null;
-    if (history.tampered) {
-      const ready = join(sandbox.parent, "tamper-ready");
-      child = Bun.spawn([process.execPath, TAMPER_CHILD, manifest, target, ready], {
-        stdout: "ignore",
-        stderr: "ignore",
-      });
-      waitFor(ready);
-    }
+    let injected = false;
     let accepted = false;
     let caught: unknown = null;
     try {
-      takeMigrationBackups(sandbox.vault, migrationCatalogue(sandbox.vault), dir, null);
+      takeMigrationBackups(
+        sandbox.vault,
+        migrationCatalogue(sandbox.vault),
+        dir,
+        null,
+        history.tampered
+          ? {
+              afterManifest: () => {
+                writeFileSync(target, TAMPERED_COPY);
+                injected = true;
+              },
+            }
+          : undefined,
+      );
       accepted = true;
     } catch (error) {
       caught = error;
     }
-    if (child !== null) {
-      // A backup that failed before its manifest leaves the child waiting.
-      if (child.exitCode === null) child.kill();
-      await child.exited;
+    if (history.tampered && !injected) {
+      throw new Error("the backup property did not inject the tamper before the test restore");
     }
     if (history.tampered && accepted) {
       throw violation("backupBeforeImport", "a backup that failed its test restore was accepted");

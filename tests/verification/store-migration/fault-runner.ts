@@ -21,7 +21,6 @@ const CHILD = "tests/verification/store-migration/fault-child.ts";
 const ENTRIES = [
   "tests/verification/store-migration/fault-child.ts",
   "tests/verification/store-migration/properties.ts",
-  "tests/verification/store-migration/tamper-child.ts",
   "src/core/store-migration/migrate.ts",
   "src/core/store-migration/outcome.ts",
   "src/core/store-migration/rollback.ts",
