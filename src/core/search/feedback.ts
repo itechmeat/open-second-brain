@@ -183,15 +183,14 @@ export function recordRecallFeedback(vault: string | null, event: RecallFeedback
   // (format version 1 has none for this ledger; the migration imports the
   // files).
   // First, before either branch: a store-only machine whose gate still names
-  // the vault must not append its ledger row and then be refused.
+  // the vault must not append its ledger row and then be refused. A feedback
+  // event is a record, so the audit lane keeps it writable under a freeze
+  // while checking the migration gate and the vault identity.
   if (vault !== null) assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
   let file: string;
   if (isStoreOnly({ vault })) {
     file = storeWrite(() => feedbackRowRecord(vault, event), { vault })[0]?.path ?? "";
   } else {
-    // The legacy feedback file is a record under Brain/search, so the audit
-    // lane keeps it writable under a freeze while checking the vault identity.
-    if (vault !== null) assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
     const dir = feedbackDir(vault);
     mkdirSync(dir, { recursive: true });
     const body = JSON.stringify(event, null, 2) + "\n";
