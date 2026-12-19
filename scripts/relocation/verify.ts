@@ -30,8 +30,8 @@ import { readDirectPlan } from "./plan.ts";
 import {
   isReferenceLocation,
   mappedText,
+  namedWholePathSpans,
   sourceRelativeNames,
-  wholePathSpans,
 } from "./references.ts";
 import { loadedCandidate, parseSource } from "./syntax.ts";
 import {
@@ -389,6 +389,7 @@ function staleFindings(
   baseDir: string,
   headRoot: string,
   targetsAll: ReadonlyMap<string, string>,
+  headValues: ReadonlySet<string>,
   baseInventory: ReadonlySet<string>,
 ): Refusal[] {
   const findings: Refusal[] = [];
@@ -405,11 +406,10 @@ function staleFindings(
   // reference file does: alone, after a leading `./`, before a fragment,
   // a line number, a query or more text, or after other text.
   let longest = 0;
-  for (const from of froms) longest = Math.max(longest, from.length);
+  for (const [from, to] of targetsAll) longest = Math.max(longest, from.length, to.length);
   const directOldPath = (value: string): string | null => {
-    for (const { start, end } of wholePathSpans(value, longest)) {
-      const named = value.slice(start, end);
-      if (froms.has(named)) return named;
+    for (const { start, end } of namedWholePathSpans(value, longest, froms, headValues)) {
+      return value.slice(start, end);
     }
     return null;
   };
@@ -757,7 +757,7 @@ function compareTrees(
   findings.push(...graphFindings(baseDir, headRoot, targetsAll));
   findings.push(...loadFindings(baseDir, headRoot, targetsAll));
   findings.push(...directionFindings(baseDir, headRoot, targetsAll));
-  findings.push(...staleFindings(baseDir, headRoot, targetsAll, baseInventory));
+  findings.push(...staleFindings(baseDir, headRoot, targetsAll, headValues, baseInventory));
   const notes: string[] = [];
   if (baseCatalogue !== null && headContext !== null) {
     const baseModuleOf = plannedModules(buildGraph(baseDir), baseCatalogue).moduleOf;

@@ -219,14 +219,42 @@ export function wholePathSpans(text: string, longest: number = text.length): Who
     if (index > 0 && endsPath(text, index)) ends.push(index);
   }
   const spans: WholePathSpan[] = [];
+  let upper = 0;
   for (const start of starts) {
-    for (let position = ends.length - 1; position >= 0; position -= 1) {
+    while (upper < ends.length && ends[upper]! <= start + longest) upper += 1;
+    for (let position = upper - 1; position >= 0; position -= 1) {
       const end = ends[position]!;
       if (end <= start) break;
-      if (end - start <= longest) spans.push({ start, end });
+      spans.push({ start, end });
     }
   }
   return spans;
+}
+
+/**
+ * The spans of `text` that name one of `names` as a whole path. A span
+ * strictly inside a longer whole path whose text is in `complete` is left
+ * out: a destination that holds an old path as its prefix, such as a new
+ * name with more words after it, is complete and already updated, while a
+ * separate old-path occurrence elsewhere in the text is still found.
+ */
+export function namedWholePathSpans(
+  text: string,
+  longest: number,
+  names: ReadonlySet<string>,
+  complete: ReadonlySet<string>,
+): WholePathSpan[] {
+  const spans = wholePathSpans(text, longest);
+  const completions = spans.filter((span) => complete.has(text.slice(span.start, span.end)));
+  return spans.filter((span) => {
+    if (!names.has(text.slice(span.start, span.end))) return false;
+    return !completions.some(
+      (outer) =>
+        outer.start <= span.start &&
+        span.end <= outer.end &&
+        (outer.start < span.start || span.end < outer.end),
+    );
+  });
 }
 
 /**
@@ -253,17 +281,27 @@ export function sourceRelativeNames(
   sourceFile: ts.SourceFile,
   sources: ReadonlyMap<string, string>,
 ): string[] {
-  const named = new Set<string>();
+  const names = new Set<string>();
+  const complete = new Set<string>();
   let longest = 0;
-  for (const path of sources.keys()) {
-    longest = Math.max(longest, path.length - SOURCE_PREFIX.length);
+  for (const [from, to] of sources) {
+    if (from.startsWith(SOURCE_PREFIX)) {
+      const name = from.slice(SOURCE_PREFIX.length);
+      names.add(name);
+      longest = Math.max(longest, name.length);
+    }
+    if (to.startsWith(SOURCE_PREFIX)) {
+      const name = to.slice(SOURCE_PREFIX.length);
+      complete.add(name);
+      longest = Math.max(longest, name.length);
+    }
   }
+  const named = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node)) {
       const text = node.text;
-      for (const { start, end } of wholePathSpans(text, longest)) {
-        const source = `${SOURCE_PREFIX}${text.slice(start, end)}`;
-        if (sources.has(source)) named.add(source);
+      for (const { start, end } of namedWholePathSpans(text, longest, names, complete)) {
+        named.add(`${SOURCE_PREFIX}${text.slice(start, end)}`);
       }
     }
     ts.forEachChild(node, visit);

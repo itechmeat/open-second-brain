@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { relocate } from "../../scripts/relocate.ts";
+import { wholePathSpans } from "../../scripts/relocation/references.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import {
   relocationFixtures,
@@ -1114,4 +1115,27 @@ describe("direct refuses a moved path that a literal holds with more than the pa
     expect(result.exitCode).toBe(0);
     expect(readTree(root, PROBE)).toBe(text);
   });
+
+  test("a complete destination relative to src is no unresolved reference", () => {
+    const COPY = `${A} copy.ts`;
+    const value: DirectPlan = {
+      moves: [{ from: A, to: COPY }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({ [A]: BODY, [PROBE]: literalFile(COPY.slice("src/".length)) });
+    const file = planFile(value);
+    const result = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+});
+
+describe("whole-path spans", () => {
+  test("the end-position scan stays inside the longest path", () => {
+    const text = " ".repeat(50_000);
+    const spans = wholePathSpans(text, 1);
+    expect(spans).toHaveLength(50_000);
+  }, 1000);
 });

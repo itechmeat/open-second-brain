@@ -841,6 +841,47 @@ describe("a literal that holds a moved path with more than the path", () => {
   });
 });
 
+describe("a destination that holds an old path as its prefix", () => {
+  const T = "tests/t.test.ts";
+  const COPY = `${A} copy.ts`;
+  const COPY_RELATIVE = COPY.slice("src/".length);
+  const listed: DirectPlan = {
+    moves: [{ from: A, to: COPY }],
+    resources: [],
+    located: [],
+    manual: [
+      { file: T, reason: "it names the moved path by a spelling the tool does not rewrite" },
+    ],
+  };
+  const DESTINATIONS: ReadonlyArray<readonly [string, string, string]> = [
+    ["the path from the root", COPY, A],
+    ["the path relative to src", COPY_RELATIVE, A.slice("src/".length)],
+  ];
+
+  test.each(DESTINATIONS)(
+    "a literal with %s as the complete destination is no stale name",
+    (_, fresh) => {
+      const root = repo({ ...baseTree(), [T]: literalFile(A) });
+      direct(root, listed);
+      writeTreeFile(root, T, literalFile(fresh));
+      const result = verify(root, listed);
+      expect(result.report.refusals).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+  );
+
+  test.each(DESTINATIONS)("a separate old path beside %s is still stale", (_, fresh, old) => {
+    const root = repo({ ...baseTree(), [T]: literalFile(A) });
+    direct(root, listed);
+    writeTreeFile(root, T, literalFile(`${fresh} and ${old}`));
+    const result = verify(root, listed);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: T, code: "stale" }),
+    );
+  });
+});
+
 describe("declarations", () => {
   test("a declaration without exceptions is accepted, and a change outside them is a finding", () => {
     const declaration = `${JSON.stringify({ layer: "domain", tier: 1, allow: [] }, null, 2)}\n`;
