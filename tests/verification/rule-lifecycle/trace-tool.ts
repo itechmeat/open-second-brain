@@ -7,7 +7,6 @@
  * compares re-derived traces with the kept ones as data.
  */
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -21,7 +20,7 @@ import { join, resolve } from "node:path";
 
 import { QUINT_CLI } from "../../../scripts/verify-models.ts";
 import { checkerEnv } from "../../../scripts/verification/runner.ts";
-import { runWithin } from "./spawn.ts";
+import { runWithin } from "../pulse/spawn.ts";
 
 export const TRACE_VERSION = 1;
 export const TRACE_EXTENSION = ".json";

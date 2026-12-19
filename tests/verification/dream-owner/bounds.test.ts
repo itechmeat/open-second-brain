@@ -7,6 +7,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { SCHEDULES } from "./schedules.ts";
+
 const DIR = join(import.meta.dir, "..", "..", "..", "verification", "dream-owner");
 
 /** The maxSteps column of the bounds table, by invariant definition. */
@@ -24,18 +26,39 @@ function boundsTable(): Map<string, number> {
 describe("the bounds of the dream owner", () => {
   test("the bounds table of decisions.md matches checks.json", () => {
     const list = JSON.parse(readFileSync(join(DIR, "checks.json"), "utf8")) as {
-      checks: Array<{ id: string; kind: string; name: string; maxSteps: number }>;
+      checks: Array<{
+        id: string;
+        kind: string;
+        file: string;
+        name: string;
+        maxSteps: number;
+        guards?: string;
+      }>;
     };
     const bounds = boundsTable();
     const invariants = list.checks.filter((check) => check.kind === "invariant");
     expect([...bounds.keys()]).toEqual(invariants.map((check) => check.name));
     for (const check of list.checks) {
-      const definition = invariants.find((entry) => entry.id === check.id.replace(/-\w+$/, ""));
-      expect([check.id, check.maxSteps, bounds.get(definition!.name)]).toEqual([
-        check.id,
-        bounds.get(definition!.name),
-        bounds.get(definition!.name),
-      ]);
+      const definition = invariants.find((entry) => entry.id === (check.guards ?? check.id));
+      expect([check.id, definition?.name]).toEqual([check.id, expect.any(String)]);
+      expect([check.id, bounds.get(definition!.name)]).toEqual([check.id, check.maxSteps]);
+    }
+  });
+
+  test("every schedule runs at the bound of its row's checks", () => {
+    const list = JSON.parse(readFileSync(join(DIR, "checks.json"), "utf8")) as {
+      checks: Array<{ id: string; file: string; maxSteps: number }>;
+    };
+    for (const schedule of SCHEDULES) {
+      const rowChecks = list.checks.filter((check) => check.file === `rows/${schedule.row}.qnt`);
+      expect([schedule.name, rowChecks.length > 0]).toEqual([schedule.name, true]);
+      for (const check of rowChecks) {
+        expect([schedule.name, check.id, schedule.maxSteps]).toEqual([
+          schedule.name,
+          check.id,
+          check.maxSteps,
+        ]);
+      }
     }
   });
 });

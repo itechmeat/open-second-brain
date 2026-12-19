@@ -7,6 +7,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { MAX_STEPS } from "./schedules.ts";
+
 const DIR = join(import.meta.dir, "..", "..", "..", "verification", "secret-custody");
 
 /** The maxSteps column of the bounds table, by invariant definition. */
@@ -31,11 +33,8 @@ describe("the bounds of secret custody", () => {
     expect([...bounds.keys()]).toEqual(invariants.map((check) => check.id));
     for (const check of list.checks) {
       const definition = check.id.replace(/-\w+$/, "");
-      expect([check.id, check.maxSteps, bounds.get(definition)]).toEqual([
-        check.id,
-        bounds.get(definition),
-        bounds.get(definition),
-      ]);
+      expect([check.id, bounds.get(definition)]).toEqual([check.id, check.maxSteps]);
+      expect([check.id, check.maxSteps]).toEqual([check.id, MAX_STEPS]);
     }
   });
 });

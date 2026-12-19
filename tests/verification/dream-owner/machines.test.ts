@@ -5,7 +5,7 @@
  * text, and each control weakens exactly the rule `invariants.md` names.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { DreamRow } from "./schedules.ts";
@@ -81,6 +81,12 @@ describe("the row files of the dream owner", () => {
 
   test("every row repeats the same machine, model and control around its own fold", () => {
     const rules = controlRules();
+    expect([...rules.keys()]).toEqual(ROWS.map((spec) => spec.definition));
+    expect(
+      readdirSync(join(DIR, "rows"))
+        .filter((name) => name.endsWith(".qnt"))
+        .toSorted(),
+    ).toEqual(ROWS.map((spec) => `${spec.row}.qnt`).toSorted());
     for (const spec of ROWS) {
       const rule = rules.get(spec.definition);
       expect([spec.row, rule]).toEqual([spec.row, expect.any(String)]);

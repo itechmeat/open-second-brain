@@ -10,9 +10,11 @@ import { SCHEDULES, type Schedule } from "./schedules.ts";
 import {
   ACTION_TAKEN,
   NONDET_PICKS,
+  TRACE_VERSION,
   TraceError,
   makeTraceTool,
   pick,
+  runCli,
   stateVars,
   type Json,
   type Trace,
@@ -64,7 +66,7 @@ function expectedPicks(step: Schedule["steps"][number]): Record<string, Json> {
     step.act === "runWindow" ||
     step.act === "setLock" ||
     step.act === "deliver";
-  if (step.act !== "init") expected["who"] = step.who;
+  expected["who"] = step.who;
   if (withA) expected["a"] = step.a;
   if (step.act === "deliver") expected["b"] = step.b;
   return expected;
@@ -108,7 +110,7 @@ export function traceOfRun(schedule: Schedule, itfText: string): Trace {
     return { action, picks: decodedPicks, vars: stateVars(state) };
   });
   return {
-    version: 1,
+    version: TRACE_VERSION,
     schedule: schedule.name,
     row: schedule.row,
     initial: schedule.initial,
@@ -138,8 +140,4 @@ export const exportTraces = tool.exportTraces;
 export const runTraces = tool.runTraces;
 
 // The script accepts "--check" beside --out <dir> through the shared tool.
-if (import.meta.main) {
-  const { code, lines } = await tool.runTraces(process.argv.slice(2));
-  for (const line of lines) (code === 0 ? console.log : console.error)(line);
-  process.exit(code);
-}
+if (import.meta.main) await runCli(tool);

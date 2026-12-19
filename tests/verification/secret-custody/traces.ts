@@ -7,13 +7,15 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 
-import { rawKindOf, SCHEDULES, type Schedule } from "./schedules.ts";
+import { MAX_STEPS, rawKindOf, SCHEDULES, type Schedule } from "./schedules.ts";
 import {
   ACTION_TAKEN,
   NONDET_PICKS,
+  TRACE_VERSION,
   TraceError,
   makeTraceTool,
   pick,
+  runCli,
   stateVars,
   type Json,
   type Trace,
@@ -49,8 +51,10 @@ export function inventoryRefusals(schedules: ReadonlyArray<Schedule>): string[] 
     if (seen.has(s.name)) refusals.push(`the schedule ${s.name} is listed twice`);
     seen.add(s.name);
     if (s.steps.length === 0) refusals.push(`the schedule ${s.name} has no step`);
-    if (s.steps.length > 8)
-      refusals.push(`the schedule ${s.name} has ${s.steps.length} steps, beyond the bound 8`);
+    if (s.steps.length > MAX_STEPS)
+      refusals.push(
+        `the schedule ${s.name} has ${s.steps.length} steps, beyond the bound ${MAX_STEPS}`,
+      );
   }
   return refusals;
 }
@@ -105,10 +109,10 @@ export function traceOfRun(schedule: Schedule, itfText: string): Trace {
     return { action, picks: decodedPicks, vars: stateVars(state) };
   });
   return {
-    version: 1,
+    version: TRACE_VERSION,
     schedule: schedule.name,
     initial: schedule.initial,
-    maxSteps: 8,
+    maxSteps: MAX_STEPS,
     steps: schedule.steps.map((s) => s.act),
     states: out,
   };
@@ -132,8 +136,4 @@ export const exportTraces = tool.exportTraces;
 export const runTraces = tool.runTraces;
 
 // The script accepts "--check" beside --out <dir> through the shared tool.
-if (import.meta.main) {
-  const { code, lines } = await tool.runTraces(process.argv.slice(2));
-  for (const line of lines) (code === 0 ? console.log : console.error)(line);
-  process.exit(code);
-}
+if (import.meta.main) await runCli(tool);

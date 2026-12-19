@@ -26,6 +26,9 @@ const step = (act: string, who = "-", vault = "-", key = "-", n = 0): ScheduledS
   n,
 });
 
+/** The step bound of every check in `checks.json` and of every schedule. */
+export const MAX_STEPS = 8;
+
 const schedule = (
   name: string,
   steps: ReadonlyArray<ScheduledStep>,

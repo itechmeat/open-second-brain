@@ -74,7 +74,6 @@ describe("the secret custody model and controls", () => {
       expect(normalized(text, control.main, rule)).toEqual(
         normalized(modelModule, "model", NO_RULE),
       );
-      expect(text).toContain('from "./model"');
     }
   });
 

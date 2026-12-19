@@ -156,8 +156,3 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     step("gate", 1),
   ]),
 ];
-
-export const symbolOfRank = (n: number): string => {
-  const names = ["C0", "C1", "C2", "F0", "F1", "F2", "R1", "R2", "L0", "L1", "L2"];
-  return names[n] ?? "-";
-};

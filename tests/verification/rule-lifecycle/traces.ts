@@ -10,10 +10,11 @@ import { MAX_STEPS, SCHEDULES, type Schedule } from "./schedules.ts";
 import {
   ACTION_TAKEN,
   NONDET_PICKS,
+  TRACE_VERSION,
   TraceError,
-  decodeItf,
   makeTraceTool,
   pick,
+  runCli,
   stateVars,
   type Json,
   type Trace,
@@ -77,15 +78,9 @@ export function traceOfRun(schedule: Schedule, itfText: string): Trace {
           `${where(index)}: started with another variant than ${schedule.initial}`,
         );
       }
-    } else if (step.act === "deliver") {
-      if (pick(picks, "r") !== step.reader || pick(picks, "x") !== step.record) {
-        throw new TraceError(
-          `${where(index)}: chose reader ${String(pick(picks, "r"))} and record ${String(pick(picks, "x"))}, scheduled ${step.reader} and ${step.record}`,
-        );
-      }
-    } else if (pick(picks, "r") !== step.reader) {
+    } else if (pick(picks, "r") !== step.reader || pick(picks, "x") !== step.record) {
       throw new TraceError(
-        `${where(index)}: chose reader ${String(pick(picks, "r"))}, scheduled ${step.reader}`,
+        `${where(index)}: chose reader ${String(pick(picks, "r"))} and record ${String(pick(picks, "x"))}, scheduled ${step.reader} and ${step.record}`,
       );
     }
     const decodedPicks: Record<string, Json> = {};
@@ -93,7 +88,7 @@ export function traceOfRun(schedule: Schedule, itfText: string): Trace {
     return { action, picks: decodedPicks, vars: stateVars(state) };
   });
   return {
-    version: 1,
+    version: TRACE_VERSION,
     schedule: schedule.name,
     row: schedule.row,
     initial: schedule.initial,
@@ -123,8 +118,4 @@ export const exportTraces = tool.exportTraces;
 export const runTraces = tool.runTraces;
 
 // The script accepts "--check" beside --out <dir> through the shared tool.
-if (import.meta.main) {
-  const { code, lines } = await tool.runTraces(process.argv.slice(2));
-  for (const line of lines) (code === 0 ? console.log : console.error)(line);
-  process.exit(code);
-}
+if (import.meta.main) await runCli(tool);
