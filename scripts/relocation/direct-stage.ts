@@ -225,13 +225,19 @@ const FILE_URL_MEMBERS: ReadonlySet<string> = new Set(["url"]);
 const DIRNAME = "dirname";
 const FILE_URL_TO_PATH = "fileURLToPath";
 
-/**
- * The modules whose function of a name reads the location of the file,
- * and their POSIX forms, which read a POSIX path of the file alike.
- */
+/** The modules whose function of a name surely reads the location of the file. */
 const LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
-  [DIRNAME]: new Set(["node:path", "path", "node:path/posix", "path/posix"]),
+  [DIRNAME]: new Set(["node:path", "path"]),
   [FILE_URL_TO_PATH]: new Set(["node:url", "url"]),
+};
+
+/**
+ * The modules whose function of a name reads the location of the file
+ * only from a POSIX path: from a native Windows path it answers another
+ * directory, so a call of it is read both ways.
+ */
+const POSIX_LOCATION_MODULES: Readonly<Record<string, ReadonlySet<string>>> = {
+  [DIRNAME]: new Set(["node:path/posix", "path/posix"]),
 };
 
 /** One import binding: the module it names and the member it takes, `null` for the module itself. */
@@ -265,11 +271,12 @@ function isGlobalName(name: string, bindings: FileBindings): boolean {
 }
 
 /**
- * How a callee name resolves to the location function `name` of one of
- * `modules`, called directly or, with `asModule`, as the object of a
- * member call. A single import of the function, or of the whole module
- * for a member call, and a global name resolve to it surely; a single
- * import from another module never does. Any other binding (a local
+ * How a callee name resolves to the location function `name`, called
+ * directly or, with `asModule`, as the object of a member call. A single
+ * import of the function, or of the whole module for a member call, from
+ * a module that surely holds it, and a global name, resolve to it surely;
+ * a single import from a module that holds no such function never does.
+ * Any other binding (a module that holds it only for POSIX paths, a local
  * declaration, an assignment, a renamed or other member, a name declared
  * more than once) may hold it, and the call is read both ways.
  */
@@ -277,13 +284,13 @@ function calleeReading(
   local: string,
   name: string,
   asModule: boolean,
-  modules: ReadonlySet<string>,
   bindings: FileBindings,
 ): FileReading {
   const imported = bindings.imports.get(local);
   if (imported !== undefined && bindings.counts.get(local) === 1) {
-    if (!modules.has(imported.module)) return "other";
-    return imported.member === (asModule ? null : name) ? "file" : "maybe-file";
+    const sure = LOCATION_MODULES[name]?.has(imported.module) === true;
+    if (!sure && POSIX_LOCATION_MODULES[name]?.has(imported.module) !== true) return "other";
+    return sure && imported.member === (asModule ? null : name) ? "file" : "maybe-file";
   }
   return isGlobalName(local, bindings) ? "file" : "maybe-file";
 }
@@ -291,18 +298,17 @@ function calleeReading(
 /** How a one-argument call of `name` resolves to its location function. */
 function callReading(node: ts.Expression, name: string, bindings: FileBindings): FileReading {
   if (!ts.isCallExpression(node) || node.arguments.length !== 1) return "other";
-  const modules = LOCATION_MODULES[name];
-  if (modules === undefined) return "other";
+  if (LOCATION_MODULES[name] === undefined) return "other";
   const callee = skipParentheses(node.expression);
   if (ts.isIdentifier(callee)) {
-    return callee.text === name ? calleeReading(name, name, false, modules, bindings) : "other";
+    return callee.text === name ? calleeReading(name, name, false, bindings) : "other";
   }
   if (ts.isPropertyAccessExpression(callee) && callee.name.text === name) {
     const object = skipParentheses(callee.expression);
     // A member of a member, such as `path.posix.dirname`, is not resolved
     // and may be the location function.
     return ts.isIdentifier(object)
-      ? calleeReading(object.text, name, true, modules, bindings)
+      ? calleeReading(object.text, name, true, bindings)
       : "maybe-file";
   }
   return "other";
