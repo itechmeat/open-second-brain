@@ -25,10 +25,15 @@ import { validateShims, type ShimTargets } from "../boundaries/shims.ts";
 import { SourceFactsCollector } from "../boundaries/source-facts.ts";
 import { MIRRORS, type MirrorSpec } from "../sync-plugin-mirrors.ts";
 import { walkAll, workingFiles } from "./derive.ts";
-import { assembledPathNames, CODE_ROOTS, walkTopTs } from "./direct-stage.ts";
+import { assembledPathNames, CODE_ROOTS, namedTarget, walkTopTs } from "./direct-stage.ts";
 import { readDirectPlan } from "./plan.ts";
-import { isReferenceLocation, mappedText, sourceRelativeNames } from "./references.ts";
-import { loadedCandidate, moduleCandidates, parseSource } from "./syntax.ts";
+import {
+  isReferenceLocation,
+  mappedText,
+  namedWholePathSpans,
+  sourceRelativeNames,
+} from "./references.ts";
+import { loadedCandidate, parseSource } from "./syntax.ts";
 import {
   compareCodeUnits,
   EXIT_INPUT,
@@ -380,13 +385,11 @@ function directionFindings(
   return findings;
 }
 
-/** The prefix of a path written from the current directory. */
-const CURRENT_DIRECTORY = "./";
-
 function staleFindings(
   baseDir: string,
   headRoot: string,
   targetsAll: ReadonlyMap<string, string>,
+  headValues: ReadonlySet<string>,
   baseInventory: ReadonlySet<string>,
 ): Refusal[] {
   const findings: Refusal[] = [];
@@ -399,10 +402,14 @@ function staleFindings(
   const stale = (file: string, detail: string): void => {
     findings.push({ from: file, code: "stale", detail });
   };
+  // A literal names an old path when it holds it as a whole path, as a
+  // reference file does: alone, after a leading `./`, before a fragment,
+  // a line number, a query or more text, or after other text.
+  let longest = 0;
+  for (const [from, to] of targetsAll) longest = Math.max(longest, from.length, to.length);
   const directOldPath = (value: string): string | null => {
-    if (froms.has(value)) return value;
-    if (value.startsWith(CURRENT_DIRECTORY) && froms.has(value.slice(CURRENT_DIRECTORY.length))) {
-      return value.slice(CURRENT_DIRECTORY.length);
+    for (const { start, end } of namedWholePathSpans(value, longest, froms, headValues)) {
+      return value.slice(start, end);
     }
     return null;
   };
@@ -413,16 +420,16 @@ function staleFindings(
     return loaded !== undefined && froms.has(loaded) ? loaded : null;
   };
   // A free relative literal names the first candidate that stands in either
-  // tree, a directory included, as direct reads it; a module specifier of
-  // `.` or `..` loads the directory index beside the file, while a free
-  // literal of the same text names a directory, never a moved file.
+  // tree, a directory included, as direct reads it, with whatever stands
+  // after the path in the literal; a module specifier of `.` or `..` loads
+  // the directory index beside the file, while a free literal of the same
+  // text names a directory, never a moved file.
   const literalTarget = (from: string, value: string): string | null => {
     if (value === "." || value === "..") return null;
     const direct = directOldPath(value);
     if (direct !== null) return direct;
     if (!isRelativeSpecifier(value)) return null;
-    const loaded = moduleCandidates(from, value).find(stands);
-    return loaded !== undefined && froms.has(loaded) ? loaded : null;
+    return namedTarget(from, value, targetsAll, stands) ?? null;
   };
   for (const path of walkTopTs(headRoot, CODE_ROOTS).filter((candidate) =>
     working.has(candidate),
@@ -650,7 +657,7 @@ function compareTrees(
       count("catalogue");
       const baseText = baseBytes === null ? null : textOf(baseBytes);
       const headText = headBytes === null ? null : textOf(headBytes);
-      // A catalogue listed as manual has its whole diff printed beside its class.
+      // A catalogue listed as manual has its diff printed beside its class.
       if (manualSet.has(path)) manualDiffs.push(lineDiff(path, baseText ?? "", headText ?? ""));
       if (
         baseText === null ||
@@ -669,7 +676,7 @@ function compareTrees(
         finding("declared", path, "a declaration is missing on one side");
         continue;
       }
-      // The whole diff of an edited declaration is read beside its class.
+      // The diff of an edited declaration is read beside its class.
       manualDiffs.push(lineDiff(path, baseText, headText));
       const problem = compareDeclared(
         path,
@@ -750,7 +757,7 @@ function compareTrees(
   findings.push(...graphFindings(baseDir, headRoot, targetsAll));
   findings.push(...loadFindings(baseDir, headRoot, targetsAll));
   findings.push(...directionFindings(baseDir, headRoot, targetsAll));
-  findings.push(...staleFindings(baseDir, headRoot, targetsAll, baseInventory));
+  findings.push(...staleFindings(baseDir, headRoot, targetsAll, headValues, baseInventory));
   const notes: string[] = [];
   if (baseCatalogue !== null && headContext !== null) {
     const baseModuleOf = plannedModules(buildGraph(baseDir), baseCatalogue).moduleOf;

@@ -1,9 +1,10 @@
 /**
  * Negative controls and regression cases of the equivalence proof
  * of the relocation design: catalogue equivalences, row mapping of the
- * directions comparison, stale-scan literals, declarations without
- * exceptions and the renamed row in an `until`, and a formatter re-wrap
- * of a JSON reference.
+ * directions comparison, stale-scan literals, a literal that holds a
+ * moved path with more than the path, declarations without exceptions
+ * and the renamed row in an `until`, a formatter re-wrap of a JSON
+ * reference, and the hunks of the diff of a manual file.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -47,6 +48,15 @@ function codes(result: ReturnType<typeof relocate>): string[] {
 function classCount(result: ReturnType<typeof relocate>, name: string): number {
   return result.report.classes?.find((entry) => entry.name === name)?.count ?? -1;
 }
+
+/** The test file with `value` as its one string literal. */
+const literalFile = (value: string): string => `const key = "${value}";\nexport { key };\n`;
+
+/** `count` numbered lines, each of `changed` followed by `suffix`. */
+const numberedLines = (count: number, changed: ReadonlyArray<number> = [], suffix = ""): string =>
+  Array.from({ length: count }, (_, index) =>
+    changed.includes(index + 1) ? `line ${index + 1}${suffix}` : `line ${index + 1}`,
+  ).join("\n") + "\n";
 
 describe("catalogue equivalence", () => {
   const row = (name: string, more: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -505,7 +515,7 @@ describe("catalogue equivalence", () => {
     expect(codes(result)).toContain("catalogue");
   });
 
-  test("a catalogue listed as manual prints its whole diff beside its class", () => {
+  test("a catalogue listed as manual prints its diff beside its class", () => {
     const delivery = row("core/delivery", {
       units: ["core/delivery", "core/brain/temporal"],
       hypothesis: true,
@@ -671,6 +681,204 @@ describe("stale scan string literals", () => {
       code: "stale",
       detail: "src/core/old/sub/leaf.ts still names .",
     });
+  });
+});
+
+describe("a literal that holds a moved path with more than the path", () => {
+  const T = "tests/t.test.ts";
+  const listed: DirectPlan = {
+    ...MOVES,
+    manual: [
+      { file: T, reason: "it names the moved path by a spelling the tool does not rewrite" },
+    ],
+  };
+  const RELATIVE = "../src/core/old/a.ts";
+  const TS_EXTENSION = ".ts";
+  const RELATIVE_NEW = "../src/core/new/a.ts";
+  const SOURCE_ROOT =
+    'import { join, resolve } from "node:path";\nconst SRC = resolve(import.meta.dir, "..", "..", "src");\n';
+
+  /** What may stand after a path of a literal and leaves it whole, as in a reference file. */
+  const AFTER: ReadonlyArray<readonly [string, string]> = [
+    ["", ""],
+    [" and a name after #", "#fn"],
+    [" and a line after :", ":12"],
+    [" and a query after ?", "?raw"],
+    [" and more text after a space", " holds the value"],
+  ];
+
+  /** What may stand before a path of a literal and leaves it whole, as in a reference file. */
+  const BEFORE: ReadonlyArray<readonly [string, string]> = [
+    ["", ""],
+    [" after other text", "see "],
+    [" after ./", "./"],
+  ];
+
+  /**
+   * A literal before the move and the same literal with the new path, in
+   * each spelling the stale scan reads.
+   */
+  const LITERALS: ReadonlyArray<readonly [string, string, string]> = [
+    ...BEFORE.flatMap(([beforeLabel, before]) =>
+      AFTER.map(([afterLabel, after]): readonly [string, string, string] => [
+        `the path from the root${beforeLabel}${afterLabel}`,
+        literalFile(`${before}${A}${after}`),
+        literalFile(`${before}${A_NEW}${after}`),
+      ]),
+    ),
+    ...BEFORE.flatMap(([beforeLabel, before]) =>
+      AFTER.map(([afterLabel, after]): readonly [string, string, string] => [
+        `the path relative to src${beforeLabel}${afterLabel}`,
+        literalFile(`${before}core/old/a.ts${after}`),
+        literalFile(`${before}core/new/a.ts${after}`),
+      ]),
+    ),
+    ...AFTER.map(([afterLabel, after]): readonly [string, string, string] => [
+      `the path relative to the file${afterLabel}`,
+      literalFile(`${RELATIVE}${after}`),
+      literalFile(`${RELATIVE_NEW}${after}`),
+    ]),
+  ];
+
+  /** A join that names the moved path in a directory, in each form the stale scan reads. */
+  const JOINS: ReadonlyArray<readonly [string, (directory: string, tail: string) => string]> = [
+    [
+      "a join from the src root",
+      (directory, tail) =>
+        `${SOURCE_ROOT}export const p = join(SRC, "core", "${directory}", "a.ts${tail}");\n`,
+    ],
+    [
+      "a posix.join relative to src",
+      (directory, tail) =>
+        `import { posix } from "node:path";\nexport const p = posix.join("core", "${directory}", "a.ts${tail}");\n`,
+    ],
+    [
+      "a join from the file directory",
+      (directory, tail) =>
+        `import { join } from "node:path";\nexport const p = join(import.meta.dir, "../src/core/${directory}/a.ts${tail}");\n`,
+    ],
+  ];
+
+  /** The same join before and after the move, for what may follow the path in its last segment. */
+  const JOINED: ReadonlyArray<readonly [string, string, string]> = JOINS.flatMap(([label, form]) =>
+    AFTER.map(([afterLabel, after]): readonly [string, string, string] => [
+      `${label}${afterLabel}`,
+      form("old", after),
+      form("new", after),
+    ]),
+  );
+
+  test("a path relative to src and a name after # is refused, then stale, with no manual entry", () => {
+    const root = repo({ ...baseTree(), [T]: literalFile("core/old/a.ts#fn") });
+    const file = planFile(MOVES);
+    const preview = relocate(["direct", "--plan", file, "--root", root, "--dry-run"], root);
+    expect(preview.exitCode).toBe(1);
+    expect(preview.report.refusals).toEqual([
+      {
+        from: T,
+        code: "unresolved-reference",
+        detail: `${T} names ${A} relative to src/ and is not listed as manual`,
+      },
+    ]);
+    // The move stands and the old name with it, as a hand edit leaves it.
+    direct(root, listed);
+    const stale = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(stale.report.refusals).toEqual([
+      { from: T, code: "stale", detail: `${T} still names ${A}` },
+    ]);
+    expect(stale.exitCode).toBe(1);
+    writeTreeFile(root, T, literalFile("core/new/a.ts#fn"));
+    const mapped = verify(root, listed);
+    expect(mapped.report.refusals).toEqual([]);
+    expect(mapped.exitCode).toBe(0);
+  });
+
+  test.each([...LITERALS, ...JOINED])(
+    "%s is stale until the literal names the new path",
+    (_, old, fresh) => {
+      const root = repo({ ...baseTree(), [T]: old });
+      direct(root, listed);
+      // The old name stands after the move, as a hand edit leaves it.
+      writeTreeFile(root, T, old);
+      const stale = verify(root, listed);
+      expect(stale.exitCode).toBe(1);
+      expect(stale.report.refusals).toContainEqual(
+        expect.objectContaining({ from: T, code: "stale" }),
+      );
+      writeTreeFile(root, T, fresh);
+      const mapped = verify(root, listed);
+      expect(mapped.report.refusals).toEqual([]);
+      expect(mapped.exitCode).toBe(0);
+    },
+  );
+
+  /** A literal that only looks like the path: the path is not whole in it. */
+  const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
+    ["a letter before the path relative to src", literalFile("xcore/old/a.ts")],
+    ["a hyphen before the path relative to src", literalFile("-core/old/a.ts")],
+    ["another extension after the path relative to src", literalFile("core/old/a.ts.bak")],
+    ["a hyphen and a name after the path relative to src", literalFile("core/old/a.ts-x")],
+    ["a directory below the path relative to src", literalFile("core/old/a.ts/other")],
+    ["a longer name that starts with the path relative to src", literalFile("core/old/a.tsx")],
+    ["a parent segment above the path relative to src", literalFile("old/../core/old/a.ts")],
+    ["another extension after the path relative to the file", literalFile(`${RELATIVE}.bak`)],
+    ["a directory below the path relative to the file", literalFile(`${RELATIVE}/other`)],
+    ["a longer name that starts with the path relative to the file", literalFile(`${RELATIVE}x`)],
+    [
+      "the path relative to the file without its extension and more text",
+      literalFile(`${RELATIVE.slice(0, -TS_EXTENSION.length)} holds the value`),
+    ],
+    ["a letter before the path from the root", literalFile(`x${A}`)],
+    ["a hyphen and a name after the path from the root", literalFile(`${A}-x`)],
+  ];
+
+  test.each(LOOK_ALIKES)("a literal with %s is no stale name", (_, text) => {
+    const root = repo({ ...baseTree(), [T]: text });
+    direct(root, listed);
+    const result = verify(root, listed);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+});
+
+describe("a destination that holds an old path as its prefix", () => {
+  const T = "tests/t.test.ts";
+  const COPY = `${A} copy.ts`;
+  const COPY_RELATIVE = COPY.slice("src/".length);
+  const listed: DirectPlan = {
+    moves: [{ from: A, to: COPY }],
+    resources: [],
+    located: [],
+    manual: [
+      { file: T, reason: "it names the moved path by a spelling the tool does not rewrite" },
+    ],
+  };
+  const DESTINATIONS: ReadonlyArray<readonly [string, string, string]> = [
+    ["the path from the root", COPY, A],
+    ["the path relative to src", COPY_RELATIVE, A.slice("src/".length)],
+  ];
+
+  test.each(DESTINATIONS)(
+    "a literal with %s as the complete destination is no stale name",
+    (_, fresh) => {
+      const root = repo({ ...baseTree(), [T]: literalFile(A) });
+      direct(root, listed);
+      writeTreeFile(root, T, literalFile(fresh));
+      const result = verify(root, listed);
+      expect(result.report.refusals).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+  );
+
+  test.each(DESTINATIONS)("a separate old path beside %s is still stale", (_, fresh, old) => {
+    const root = repo({ ...baseTree(), [T]: literalFile(A) });
+    direct(root, listed);
+    writeTreeFile(root, T, literalFile(`${fresh} and ${old}`));
+    const result = verify(root, listed);
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toContainEqual(
+      expect.objectContaining({ from: T, code: "stale" }),
+    );
   });
 });
 
@@ -1349,5 +1557,131 @@ describe("JSON reference re-wrap", () => {
     expect(control.report.refusals).toContainEqual(
       expect.objectContaining({ from: "docs/catalog/demo.json", code: "reference" }),
     );
+  });
+});
+
+describe("the diff of a manual file", () => {
+  const FILE = "docs/manual.md";
+
+  test("two changed lines far apart give two hunks of three lines of context, each line once", () => {
+    expect(
+      lineDiff(FILE, numberedLines(120), numberedLines(120, [2, 119], " changed")).split("\n"),
+    ).toEqual([
+      `--- ${FILE} (base)`,
+      `+++ ${FILE} (head)`,
+      "@@ -1,5 +1,5 @@",
+      " line 1",
+      "-line 2",
+      "+line 2 changed",
+      " line 3",
+      " line 4",
+      " line 5",
+      "@@ -116,5 +116,5 @@",
+      " line 116",
+      " line 117",
+      " line 118",
+      "-line 119",
+      "+line 119 changed",
+      " line 120",
+    ]);
+  });
+
+  test("one changed line shows with its three lines of context on either side", () => {
+    expect(lineDiff(FILE, numberedLines(10), numberedLines(10, [5], " changed"))).toBe(
+      [
+        `--- ${FILE} (base)`,
+        `+++ ${FILE} (head)`,
+        "@@ -2,7 +2,7 @@",
+        " line 2",
+        " line 3",
+        " line 4",
+        "-line 5",
+        "+line 5 changed",
+        " line 6",
+        " line 7",
+        " line 8",
+      ].join("\n"),
+    );
+  });
+
+  test("an added line and a removed line near each other share one hunk", () => {
+    const head = ["line 1", "line 2", "line 3", "line 5", "line 6", "line 7", "added line"];
+    expect(
+      lineDiff(FILE, numberedLines(10), `${[...head, "line 8", "line 9", "line 10"].join("\n")}\n`),
+    ).toBe(
+      [
+        `--- ${FILE} (base)`,
+        `+++ ${FILE} (head)`,
+        "@@ -1,10 +1,10 @@",
+        " line 1",
+        " line 2",
+        " line 3",
+        "-line 4",
+        " line 5",
+        " line 6",
+        " line 7",
+        "+added line",
+        " line 8",
+        " line 9",
+        " line 10",
+      ].join("\n"),
+    );
+  });
+
+  test("a file of one line, an added file, a removed file and a lost final newline", () => {
+    expect(lineDiff(FILE, "only\n", "only changed\n")).toBe(
+      [`--- ${FILE} (base)`, `+++ ${FILE} (head)`, "@@ -1 +1 @@", "-only", "+only changed"].join(
+        "\n",
+      ),
+    );
+    expect(lineDiff(FILE, "", "a\nb\n")).toBe(
+      [`--- ${FILE} (base)`, `+++ ${FILE} (head)`, "@@ -0,0 +1,2 @@", "+a", "+b"].join("\n"),
+    );
+    expect(lineDiff(FILE, "a\nb\n", "")).toBe(
+      [`--- ${FILE} (base)`, `+++ ${FILE} (head)`, "@@ -1,2 +0,0 @@", "-a", "-b"].join("\n"),
+    );
+    expect(lineDiff(FILE, "a\nb\n", "a\nb")).toBe(
+      [
+        `--- ${FILE} (base)`,
+        `+++ ${FILE} (head)`,
+        "@@ -1,2 +1,2 @@",
+        " a",
+        "-b",
+        "+b",
+        "\\ No newline at end of file",
+      ].join("\n"),
+    );
+    expect(lineDiff(FILE, numberedLines(10), numberedLines(10))).toBe(
+      [`--- ${FILE} (base)`, `+++ ${FILE} (head)`].join("\n"),
+    );
+  });
+
+  test("the report holds the hunks of a manual file once, with every changed line", () => {
+    const base = numberedLines(120);
+    const head = numberedLines(120, [2, 119], " changed");
+    const manual: DirectPlan = {
+      ...MOVES,
+      manual: [{ file: FILE, reason: "the page is rewritten by hand" }],
+    };
+    const root = repo({ ...baseTree(), [FILE]: base });
+    direct(root, manual);
+    writeTreeFile(root, FILE, head);
+    const result = verify(root, manual);
+    expect(result.report.refusals).toEqual([]);
+    expect(classCount(result, "manual")).toBe(1);
+    const diffs = result.report.manualDiffs ?? [];
+    expect(diffs).toHaveLength(1);
+    expect(diffs[0]).toBe(lineDiff(FILE, base, head));
+    const shown = diffs[0]!.split("\n");
+    expect(shown.filter((line) => line[0] === "-" && line[1] !== "-")).toEqual([
+      "-line 2",
+      "-line 119",
+    ]);
+    expect(shown.filter((line) => line[0] === "+" && line[1] !== "+")).toEqual([
+      "+line 2 changed",
+      "+line 119 changed",
+    ]);
+    expect(shown).not.toContain(" line 60");
+    expect(shown).toHaveLength(16);
   });
 });

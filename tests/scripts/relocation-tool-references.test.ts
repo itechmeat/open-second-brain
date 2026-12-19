@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { relocate } from "../../scripts/relocate.ts";
+import { namedWholePathSpans, wholePathSpans } from "../../scripts/relocation/references.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import {
   relocationFixtures,
@@ -20,6 +21,9 @@ const BODY = "export const x = 1;\n";
 const A = "src/core/old/a.ts";
 const A_NEW = "src/core/new/a.ts";
 const PROBE = "tests/core/brain/probe.test.ts";
+
+/** The probe file with `value` as its one string literal. */
+const literalFile = (value: string): string => `export const p = "${value}";\n`;
 
 const FORMS: ReadonlyArray<readonly [string, string, string]> = [
   [
@@ -975,4 +979,191 @@ describe("verify reports a stale relative form until it is rewritten", () => {
     });
     expect(stale.exitCode).toBe(1);
   });
+});
+
+describe("direct refuses a moved path that a literal holds with more than the path", () => {
+  const RELATIVE = "../../../src/core/old/a.ts";
+  const TS_EXTENSION = ".ts";
+  const SOURCE_ROOT =
+    'import { join, resolve } from "node:path";\nconst SRC = resolve(import.meta.dir, "..", "..", "..", "src");\n';
+
+  /** What may stand after a path of a literal and leaves it whole, as in a reference file. */
+  const AFTER: ReadonlyArray<readonly [string, string]> = [
+    ["", ""],
+    [" and a name after #", "#fn"],
+    [" and a line after :", ":12"],
+    [" and a query after ?", "?raw"],
+    [" and more text after a space", " holds the value"],
+  ];
+
+  /** What may stand before a path of a literal and leaves it whole, as in a reference file. */
+  const BEFORE: ReadonlyArray<readonly [string, string]> = [
+    ["", ""],
+    [" after other text", "see "],
+    [" after ./", "./"],
+  ];
+
+  /** The moved path from the root in a literal, before and after the move. */
+  const ROOT_LITERALS: ReadonlyArray<readonly [string, string, string]> = BEFORE.flatMap(
+    ([beforeLabel, before]) =>
+      AFTER.map(([afterLabel, after]): readonly [string, string, string] => [
+        `the path from the root${beforeLabel}${afterLabel}`,
+        literalFile(`${before}${A}${after}`),
+        literalFile(`${before}${A_NEW}${after}`),
+      ]),
+  );
+
+  /** A literal no rewrite reads, in each spelling the refusal reads. */
+  const LITERALS: ReadonlyArray<readonly [string, string]> = [
+    ...BEFORE.flatMap(([beforeLabel, before]) =>
+      AFTER.map(([afterLabel, after]): readonly [string, string] => [
+        `the path relative to src${beforeLabel}${afterLabel}`,
+        literalFile(`${before}core/old/a.ts${after}`),
+      ]),
+    ),
+    ...AFTER.map(([afterLabel, after]): readonly [string, string] => [
+      `the path relative to the file${afterLabel}`,
+      literalFile(`${RELATIVE}${after}`),
+    ]),
+  ];
+
+  /** A join that names the moved path, in each form the refusal reads. */
+  const JOINS: ReadonlyArray<readonly [string, (tail: string) => string]> = [
+    [
+      "a join from the src root",
+      (tail) => `${SOURCE_ROOT}export const p = join(SRC, "core", "old", "a.ts${tail}");\n`,
+    ],
+    [
+      "a posix.join relative to src",
+      (tail) =>
+        `import { posix } from "node:path";\nexport const p = posix.join("core", "old", "a.ts${tail}");\n`,
+    ],
+    [
+      "a join from the file directory",
+      (tail) =>
+        `import { join } from "node:path";\nexport const p = join(import.meta.dir, "${RELATIVE}${tail}");\n`,
+    ],
+  ];
+
+  /** The text of a join for each spelling that may follow the path in its last segment. */
+  const JOINED: ReadonlyArray<readonly [string, string]> = JOINS.flatMap(([label, form]) =>
+    AFTER.map(([afterLabel, after]): readonly [string, string] => [
+      `${label}${afterLabel}`,
+      form(after),
+    ]),
+  );
+
+  test.each([...LITERALS, ...JOINED])(
+    "a literal with %s is refused without a manual entry",
+    (_, text) => {
+      const root = tree({ [A]: BODY, [PROBE]: text });
+      const before = snapshotTree(root);
+      const result = runDirect(root, plan(false));
+      expect(result.exitCode).toBe(1);
+      expect(result.report.refusals.map((entry) => entry.code)).toContain("unresolved-reference");
+      expect(result.report.refusals[0]?.detail).toContain(PROBE);
+      expect(snapshotTree(root)).toEqual(before);
+    },
+  );
+
+  test.each([...LITERALS, ...JOINED])(
+    "a literal with %s lets the run pass with a manual entry",
+    (_, text) => {
+      const root = tree({ [A]: BODY, [PROBE]: text });
+      const result = runDirect(root, plan(true));
+      expect(result.report.refusals).toEqual([]);
+      expect(result.exitCode).toBe(0);
+      expect(readTree(root, PROBE)).toBe(text);
+    },
+  );
+
+  test.each(ROOT_LITERALS)(
+    "a literal with %s is rewritten as in a reference file",
+    (_, old, fresh) => {
+      const root = tree({ [A]: BODY, [PROBE]: old });
+      const result = runDirect(root, plan(false));
+      expect(result.report.refusals).toEqual([]);
+      expect(result.exitCode).toBe(0);
+      expect(readTree(root, PROBE)).toBe(fresh);
+    },
+  );
+
+  /** A literal that only looks like the path: the path is not whole in it. */
+  const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
+    ["a letter before the path relative to src", literalFile("xcore/old/a.ts")],
+    ["a hyphen before the path relative to src", literalFile("-core/old/a.ts")],
+    ["another extension after the path relative to src", literalFile("core/old/a.ts.bak")],
+    ["a hyphen and a name after the path relative to src", literalFile("core/old/a.ts-x")],
+    ["a directory below the path relative to src", literalFile("core/old/a.ts/other")],
+    ["a longer name that starts with the path relative to src", literalFile("core/old/a.tsx")],
+    ["a parent segment above the path relative to src", literalFile("old/../core/old/a.ts")],
+    ["another extension after the path relative to the file", literalFile(`${RELATIVE}.bak`)],
+    ["a directory below the path relative to the file", literalFile(`${RELATIVE}/other`)],
+    ["a longer name that starts with the path relative to the file", literalFile(`${RELATIVE}x`)],
+    [
+      "the path relative to the file without its extension and more text",
+      literalFile(`${RELATIVE.slice(0, -TS_EXTENSION.length)} holds the value`),
+    ],
+    ["a letter before the path from the root", literalFile(`x${A}`)],
+    ["a hyphen and a name after the path from the root", literalFile(`${A}-x`)],
+  ];
+
+  test.each(LOOK_ALIKES)("a literal with %s is no reference", (_, text) => {
+    const root = tree({ [A]: BODY, [PROBE]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, PROBE)).toBe(text);
+  });
+
+  test("a complete destination relative to src is no unresolved reference", () => {
+    const COPY = `${A} copy.ts`;
+    const value: DirectPlan = {
+      moves: [{ from: A, to: COPY }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({ [A]: BODY, [PROBE]: literalFile(COPY.slice("src/".length)) });
+    const file = planFile(value);
+    const result = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a complete destination in a reference file stays as written", () => {
+    const COPY = `${A} copy.ts`;
+    const GUIDE = "docs/guide.md";
+    const value: DirectPlan = {
+      moves: [{ from: A, to: COPY }],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({
+      [A]: BODY,
+      [GUIDE]: `Read ${COPY} and ${A}.\n`,
+    });
+    const file = planFile(value);
+    const result = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, GUIDE)).toBe(`Read ${COPY} and ${COPY}.\n`);
+  });
+});
+
+describe("whole-path spans", () => {
+  test("the end-position scan stays inside the longest path", () => {
+    const text = " ".repeat(50_000);
+    const spans = wholePathSpans(text, 1);
+    expect(spans).toHaveLength(50_000);
+  }, 1000);
+
+  test("a destination enclosing an old path is found without rescanning earlier spans", () => {
+    const old = A.slice("src/".length);
+    const complete = `${old} copy.ts`;
+    const text = `${complete} `.repeat(40_000);
+    const spans = namedWholePathSpans(text, complete.length, new Set([old]), new Set([complete]));
+    expect(spans).toEqual([]);
+  }, 1500);
 });

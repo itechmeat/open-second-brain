@@ -242,28 +242,163 @@ export function tokensEqual(
   return base.length === head.length && base.every((entry, index) => entry === head[index]);
 }
 
-export function lineDiff(path: string, baseText: string, headText: string): string {
-  const baseLines = baseText.split("\n");
-  const headLines = headText.split("\n");
+/** The unchanged lines a diff shows on either side of a change. */
+const CONTEXT_LINES = 3;
+
+/** A changed middle past this many cells of the alignment table is reported as one change. */
+const MAX_TABLE_CELLS = 16_777_216;
+
+/**
+ * The lines of a text, each with its line break. The last line of a text
+ * that ends without one has none, so two texts that differ only in their
+ * last line break differ in that line.
+ */
+function linesOf(text: string): string[] {
+  if (text === "") return [];
+  const lines = text.split("\n");
+  const complete = lines.at(-1) === "";
+  if (complete) lines.pop();
+  return lines.map((line, index) => (complete || index < lines.length - 1 ? `${line}\n` : line));
+}
+
+/** A change: the base lines `[baseStart, baseEnd)` became the head lines `[headStart, headEnd)`. */
+interface Change {
+  readonly baseStart: number;
+  readonly baseEnd: number;
+  readonly headStart: number;
+  readonly headEnd: number;
+}
+
+/**
+ * The changes that turn the lines of `base` into those of `head`: the
+ * two are aligned by their longest common subsequence after the common
+ * prefix and suffix are left out. A middle too large for the table is
+ * one change.
+ */
+function lineChanges(base: ReadonlyArray<string>, head: ReadonlyArray<string>): Change[] {
   let prefix = 0;
-  while (
-    prefix < baseLines.length &&
-    prefix < headLines.length &&
-    baseLines[prefix] === headLines[prefix]
-  ) {
+  while (prefix < base.length && prefix < head.length && base[prefix] === head[prefix]) {
     prefix += 1;
   }
   let suffix = 0;
   while (
-    suffix < baseLines.length - prefix &&
-    suffix < headLines.length - prefix &&
-    baseLines[baseLines.length - 1 - suffix] === headLines[headLines.length - 1 - suffix]
+    suffix < base.length - prefix &&
+    suffix < head.length - prefix &&
+    base[base.length - 1 - suffix] === head[head.length - 1 - suffix]
   ) {
     suffix += 1;
   }
+  const count = base.length - prefix - suffix;
+  const other = head.length - prefix - suffix;
+  // aligned[a]: the head line of the middle the base line a is aligned with, or -1.
+  const aligned = new Int32Array(count).fill(-1);
+  if (count > 0 && other > 0 && (count + 1) * (other + 1) <= MAX_TABLE_CELLS) {
+    // common[a * width + b]: the length of the longest common subsequence of
+    // the base lines from a and the head lines from b.
+    const width = other + 1;
+    const common = new Uint32Array((count + 1) * width);
+    for (let a = count - 1; a >= 0; a -= 1) {
+      for (let b = other - 1; b >= 0; b -= 1) {
+        common[a * width + b] =
+          base[prefix + a] === head[prefix + b]
+            ? common[(a + 1) * width + b + 1]! + 1
+            : Math.max(common[(a + 1) * width + b]!, common[a * width + b + 1]!);
+      }
+    }
+    let a = 0;
+    let b = 0;
+    while (a < count && b < other) {
+      if (base[prefix + a] === head[prefix + b]) {
+        aligned[a] = b;
+        a += 1;
+        b += 1;
+      } else if (common[(a + 1) * width + b]! >= common[a * width + b + 1]!) {
+        a += 1;
+      } else {
+        b += 1;
+      }
+    }
+  }
+  const changes: Change[] = [];
+  let a = 0;
+  let b = 0;
+  while (a < count || b < other) {
+    const start = a;
+    const otherStart = b;
+    while (a < count && aligned[a] === -1) a += 1;
+    // The base line a is aligned with the head line aligned[a]; the head
+    // lines before it, up to the end of the middle, are new.
+    const alignedTo = a < count ? aligned[a]! : other;
+    while (b < alignedTo) b += 1;
+    if (a > start || b > otherStart) {
+      changes.push({
+        baseStart: prefix + start,
+        baseEnd: prefix + a,
+        headStart: prefix + otherStart,
+        headEnd: prefix + b,
+      });
+    }
+    if (a < count) {
+      a += 1;
+      b += 1;
+    }
+  }
+  return changes;
+}
+
+/** The range of a hunk header: its first line and its count, as a unified diff writes them. */
+function range(start: number, end: number): string {
+  const count = end - start;
+  if (count === 1) return `${start + 1}`;
+  return `${count === 0 ? start : start + 1},${count}`;
+}
+
+/**
+ * The unified diff of two texts by lines: every changed line once, with
+ * {@link CONTEXT_LINES} unchanged lines around it and a hunk header in
+ * the form a unified diff writes it.
+ */
+export function lineDiff(path: string, baseText: string, headText: string): string {
+  const base = linesOf(baseText);
+  const head = linesOf(headText);
+  const changes = lineChanges(base, head);
   const lines = [`--- ${path} (base)`, `+++ ${path} (head)`];
-  for (const line of baseLines.slice(prefix, baseLines.length - suffix)) lines.push(`-${line}`);
-  for (const line of headLines.slice(prefix, headLines.length - suffix)) lines.push(`+${line}`);
+  const show = (mark: string, line: string): void => {
+    const complete = line.endsWith("\n");
+    lines.push(`${mark}${complete ? line.slice(0, -1) : line}`);
+    if (!complete) lines.push("\\ No newline at end of file");
+  };
+  for (let index = 0; index < changes.length;) {
+    // Changes less than two runs of context apart share one hunk.
+    let last = index;
+    while (
+      last + 1 < changes.length &&
+      changes[last + 1]!.baseStart - changes[last]!.baseEnd <= 2 * CONTEXT_LINES
+    ) {
+      last += 1;
+    }
+    const first = changes[index]!;
+    const final = changes[last]!;
+    const baseStart = Math.max(0, first.baseStart - CONTEXT_LINES);
+    const headStart = Math.max(0, first.headStart - CONTEXT_LINES);
+    const baseEnd = Math.min(base.length, final.baseEnd + CONTEXT_LINES);
+    const headEnd = Math.min(head.length, final.headEnd + CONTEXT_LINES);
+    lines.push(`@@ -${range(baseStart, baseEnd)} +${range(headStart, headEnd)} @@`);
+    for (let at = baseStart; at < first.baseStart; at += 1) show(" ", base[at]!);
+    for (let at = index; at <= last; at += 1) {
+      const change = changes[at]!;
+      for (let line = change.baseStart; line < change.baseEnd; line += 1) {
+        show("-", base[line]!);
+      }
+      for (let line = change.headStart; line < change.headEnd; line += 1) {
+        show("+", head[line]!);
+      }
+      const until = at < last ? changes[at + 1]!.baseStart : final.baseEnd;
+      for (let line = change.baseEnd; line < until; line += 1) show(" ", base[line]!);
+    }
+    for (let at = final.baseEnd; at < baseEnd; at += 1) show(" ", base[at]!);
+    index = last + 1;
+  }
   return lines.join("\n");
 }
 

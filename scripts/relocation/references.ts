@@ -146,6 +146,16 @@ function escapeRegExp(text: string): string {
 const PATH_BEFORE = "[A-Za-z0-9_./-]";
 
 /**
+ * What continues a path when it stands after it: a name, a directory, an
+ * extension or the separator a JSON string writes.
+ */
+const PATH_AFTER = "[A-Za-z0-9_/-]|\\.[A-Za-z0-9]|\\\\/";
+
+/** The same two tests, each at one position of a text. */
+const CHARACTER_BEFORE = new RegExp(PATH_BEFORE, "y");
+const CHARACTER_AFTER = new RegExp(PATH_AFTER, "y");
+
+/**
  * A pattern that finds a repository-relative path as a whole path: not
  * preceded by a letter, digit or one of `_./-`, or preceded by `./`
  * that itself starts a path, and not followed by a letter, digit, one
@@ -155,25 +165,177 @@ const PATH_BEFORE = "[A-Za-z0-9_./-]";
  */
 export function wholePathPattern(path: string): RegExp {
   return new RegExp(
-    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9]|\\\\/)`,
+    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))${escapeRegExp(path)}(?!${PATH_AFTER})`,
     "g",
   );
+}
+
+/** Whether the character at `index` of `text` continues a path that stands before it. */
+function continuesBefore(text: string, index: number): boolean {
+  CHARACTER_BEFORE.lastIndex = index;
+  return CHARACTER_BEFORE.test(text);
+}
+
+/** Whether a whole path starts at `index` of `text`, by the rule of the whole-path pattern. */
+function startsPath(text: string, index: number): boolean {
+  if (index === 0 || !continuesBefore(text, index - 1)) return true;
+  // A `./` stands before a path when no path character stands before the dot.
+  return (
+    text[index - 2] === "." &&
+    text[index - 1] === "/" &&
+    (index === 2 || !continuesBefore(text, index - 3))
+  );
+}
+
+/** Whether a whole path ends at `index` of `text`, by the rule of the whole-path pattern. */
+function endsPath(text: string, index: number): boolean {
+  if (index === text.length) return true;
+  CHARACTER_AFTER.lastIndex = index;
+  return !CHARACTER_AFTER.test(text);
+}
+
+/** A part of a text between two positions that is a whole path. */
+export interface WholePathSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Every span of `text` that is a whole path, by the rule the whole-path
+ * pattern holds a reference file to: a path starts at the text or after
+ * a character that does not continue a path, a `./` that starts one
+ * included, and ends at the text or before a character that does not
+ * continue one. A fragment, a query, a line number, more text after a
+ * path or other text before it does not hide it; a longer path, another
+ * extension or a name that starts with it does not pass for it. At a
+ * start the longest span comes first, and a span longer than `longest`
+ * is left out.
+ */
+export function wholePathSpans(text: string, longest: number = text.length): WholePathSpan[] {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (let index = 0; index <= text.length; index += 1) {
+    if (startsPath(text, index)) starts.push(index);
+    if (index > 0 && endsPath(text, index)) ends.push(index);
+  }
+  const spans: WholePathSpan[] = [];
+  let upper = 0;
+  for (const start of starts) {
+    while (upper < ends.length && ends[upper]! <= start + longest) upper += 1;
+    for (let position = upper - 1; position >= 0; position -= 1) {
+      const end = ends[position]!;
+      if (end <= start) break;
+      spans.push({ start, end });
+    }
+  }
+  return spans;
+}
+
+/**
+ * A test for whether a span lies strictly inside one of `outers`: an
+ * outer that starts before it and ends at or after it, or one that shares
+ * its start and ends after it. Starts are indexed once, so each query
+ * takes logarithmic time instead of scanning every outer.
+ */
+function strictContainment(outers: ReadonlyArray<WholePathSpan>): (span: WholePathSpan) => boolean {
+  if (outers.length === 0) return () => false;
+  const maxEndAtStart = new Map<number, number>();
+  for (const outer of outers) {
+    const known = maxEndAtStart.get(outer.start);
+    maxEndAtStart.set(outer.start, known === undefined ? outer.end : Math.max(known, outer.end));
+  }
+  const starts = [...maxEndAtStart.keys()].toSorted((a, b) => a - b);
+  const prefixMaxEnds: number[] = [];
+  let running = -1;
+  for (const start of starts) {
+    running = Math.max(running, maxEndAtStart.get(start)!);
+    prefixMaxEnds.push(running);
+  }
+  return ({ start, end }) => {
+    let low = 0;
+    let high = starts.length - 1;
+    let found = -1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (starts[middle]! <= start) {
+        found = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    if (found < 0) return false;
+    if (starts[found]! < start) return prefixMaxEnds[found]! >= end;
+    const earlier = found > 0 ? prefixMaxEnds[found - 1]! : -1;
+    return earlier >= end || maxEndAtStart.get(start)! > end;
+  };
+}
+
+/**
+ * The spans of `text` that name one of `names` as a whole path. A span
+ * strictly inside a longer whole path whose text is in `complete` is left
+ * out: a destination that holds an old path as its prefix, such as a new
+ * name with more words after it, is complete and already updated, while a
+ * separate old-path occurrence elsewhere in the text is still found.
+ */
+export function namedWholePathSpans(
+  text: string,
+  longest: number,
+  names: ReadonlySet<string>,
+  complete: ReadonlySet<string>,
+): WholePathSpan[] {
+  const spans = wholePathSpans(text, longest);
+  const completions = spans.filter((span) => complete.has(text.slice(span.start, span.end)));
+  const inside = strictContainment(completions);
+  return spans.filter((span) => names.has(text.slice(span.start, span.end)) && !inside(span));
+}
+
+/**
+ * Every start of `text` that is a whole path, the longest first: what a
+ * literal that begins with a path may name.
+ */
+export function wholePathHeads(text: string): string[] {
+  const heads: string[] = [];
+  for (let end = text.length; end > 0; end -= 1) {
+    if (endsPath(text, end)) heads.push(text.slice(0, end));
+  }
+  return heads;
 }
 
 /**
  * The plan sources under `src/` that a parsed file names by a string
  * literal holding the path relative to `src/`: a spelling no rewrite
- * reads, because the root it is joined to is not literal.
+ * reads, because the root it is joined to is not literal. The path is
+ * read as a whole path, as a reference file reads it, so a fragment, a
+ * line number, a query, more text after it or other text before it does
+ * not hide it.
  */
 export function sourceRelativeNames(
   sourceFile: ts.SourceFile,
   sources: ReadonlyMap<string, string>,
 ): string[] {
+  const names = new Set<string>();
+  const complete = new Set<string>();
+  let longest = 0;
+  for (const [from, to] of sources) {
+    if (from.startsWith(SOURCE_PREFIX)) {
+      const name = from.slice(SOURCE_PREFIX.length);
+      names.add(name);
+      longest = Math.max(longest, name.length);
+    }
+    if (to.startsWith(SOURCE_PREFIX)) {
+      const name = to.slice(SOURCE_PREFIX.length);
+      complete.add(name);
+      longest = Math.max(longest, name.length);
+    }
+  }
   const named = new Set<string>();
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteralLike(node)) {
-      const source = `${SOURCE_PREFIX}${node.text}`;
-      if (sources.has(source)) named.add(source);
+      const text = node.text;
+      for (const { start, end } of namedWholePathSpans(text, longest, names, complete)) {
+        named.add(`${SOURCE_PREFIX}${text.slice(start, end)}`);
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -199,7 +361,15 @@ export function wholePathEdits(text: string, moves: ReadonlyMap<string, string>)
       edits.push({ start: match.index, end: match.index + from.length, text: to, source: from });
     }
   }
-  return edits;
+  if (edits.length === 0) return edits;
+  const completions: WholePathSpan[] = [];
+  for (const destination of new Set(moves.values())) {
+    for (const match of text.matchAll(wholePathPattern(destination))) {
+      completions.push({ start: match.index, end: match.index + destination.length });
+    }
+  }
+  const inside = strictContainment(completions);
+  return edits.filter((edit) => !inside(edit));
 }
 
 function lineAndColumn(sourceFile: ts.SourceFile, position: number): string {

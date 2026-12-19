@@ -22,6 +22,7 @@ import type { EdgeKind, ImportForm } from "../boundaries/types.ts";
 import { SOURCE_PREFIX, unitOf } from "../boundaries/units.ts";
 import { CLAIMED_FORM, REMOVED_FORM, UNASSIGNED_FORM, ownerForm } from "../boundaries/until.ts";
 import type { TreeFacts } from "./classify.ts";
+import { wholePathHeads } from "./references.ts";
 import { StepLog } from "./steps.ts";
 import {
   applyEdits,
@@ -677,16 +678,26 @@ export interface NamedPath {
 /**
  * The plan source a relative specifier of `from` names: the first
  * candidate that stands under `exists`, a directory included, when it is
- * a plan source.
+ * a plan source. The specifier may hold more than the path: its longest
+ * start that is a whole path is read first, then each shorter one, until
+ * one names a file that stands. Only the whole specifier is read with the
+ * loader's suffixes; a shorter start names a path exactly, as a reference
+ * file names it.
  */
-function namedTarget(
+export function namedTarget(
   from: string,
   specifier: string,
   targets: ReadonlyMap<string, string>,
   exists: (candidate: string) => boolean,
 ): string | undefined {
-  const loaded = moduleCandidates(from, specifier).find(exists);
-  return loaded !== undefined && targets.has(loaded) ? loaded : undefined;
+  for (const head of wholePathHeads(specifier)) {
+    // The first candidate is the path as written, with no suffix.
+    const candidates = moduleCandidates(from, head);
+    const read = head === specifier ? candidates : candidates.slice(0, 1);
+    const loaded = read.find(exists);
+    if (loaded !== undefined) return targets.has(loaded) ? loaded : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -740,8 +751,11 @@ export function assembledPathNames(
     if (target !== undefined && !found.has(target)) found.set(target, value);
   };
   const addRoot = (value: string, path: string): void => {
-    if (targets.has(path)) add(path, value);
-    if (targets.has(`${SOURCE_PREFIX}${path}`)) add(`${SOURCE_PREFIX}${path}`, value);
+    // The path may hold more than the path at its end, as a literal may.
+    for (const head of wholePathHeads(path)) {
+      if (targets.has(head)) add(head, value);
+      if (targets.has(`${SOURCE_PREFIX}${head}`)) add(`${SOURCE_PREFIX}${head}`, value);
+    }
   };
   for (const { segments, base } of joinRuns(sourceFile)) {
     const joined = posixJoin(...segments);

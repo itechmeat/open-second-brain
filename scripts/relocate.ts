@@ -238,6 +238,9 @@ export function formatReport(report: Report): string {
   }
   for (const path of report.created) lines.push(`created ${path}`);
   for (const path of report.removed) lines.push(`removed ${path}`);
+  for (const path of report.removedDirectories ?? []) {
+    lines.push(`removed directory ${path}`);
+  }
   for (const entry of report.edited) lines.push(`edited ${entry.path} (${entry.replacements})`);
   for (const entry of report.candidates ?? []) {
     lines.push(

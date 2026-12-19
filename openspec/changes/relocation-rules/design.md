@@ -146,7 +146,7 @@ One run that stages everything before it writes anything, built on the existing 
 7. rewrite the whole-path references of the reference set, now with `verification/` and `.github/` added to it, move the resources, and list as `prefix <file> <directory>` every file outside the plan, a test, a script, a hook or a source file, that names, in a string literal or in literal segments of a path join, a directory the plan moves a source file or a resource out of: such a file may locate files by that directory, and the tool cannot know whether its population changed;
 8. re-key `exceptions[].imports` of every declaration to the mapped path, re-sort the list, and rewrite each `until` to the form M1 gives under the catalogue of the tree; the report lists every `module.json` it edited;
 9. check the staged result: no importer of an old path, no unresolved specifier, the mapped graph equal to the earlier one;
-10. write the result, with no shim: new files first, edited files next, the old paths last;
+10. write the result, with no shim: new files first, edited files next, the old paths last; then remove every directory the old paths leave empty, below the top directory of an old path, and list each as `removed directory <path>` in the report, which a dry run lists as well; a directory that holds any other entry, receives a new file or was empty before the run stays;
 11. list the regeneration commands of Decision 7.
 
 Refusals, each with a fixed code, no write and exit 1 (exit 2 for an invalid plan):
@@ -184,7 +184,7 @@ It reads the tracked files of the base revision into a temporary tree, as `bound
 | `registry`  | a file of the reference set whose lines or entries are ordered by path: the multiset of its lines, with the mapping applied to the earlier one, is equal, and the order may differ                                            |
 | `record`    | a file of a fixed list that a command regenerates: `boundaries/`, `package-files.txt`, `openclaw/index.js`, `docs/catalog/INDEX.md`, `docs/module-catalogue.md`                                                               |
 | `declared`  | a `module.json`, compared field by field: only `exceptions[].imports` and `until` differ, each as the mapping and M1 give                                                                                                     |
-| `manual`    | a file the plan lists under `manual`; its whole diff is printed in the report                                                                                                                                                 |
+| `manual`    | a file the plan lists under `manual`; its diff, each changed line once with three lines of context, is printed in the report                                                                                                  |
 | `change`    | the folder of the change that holds the plan (or else the report), its archive and `openspec/specs/`, counted as one entry whatever it holds, so that the report does not count itself; another change is classed like any file |
 | `catalogue` | `docs/module-catalogue.json`, compared row by row: only `name`, `units`, `groups`, `allow` and `intended` differ; a row keeps its name or is renamed after the one unit of its own that names a head row; an added row takes only units or groups that a base row held and no other head row keeps, keeps the fixed fields of every row it takes them from, and lets the `hypothesis` mark of such a row settle from true to false |
 
@@ -255,7 +255,7 @@ Every row names the violation it fails on. A violation that needs no history is 
 - A program that rewrites thousands of specifiers in one run can be wrong in a way no single diff shows. `verify` is a second program over the result, with its own classes, and the negative controls prove it can fail.
 - `direct` is not a transaction. A killed run leaves a mixed tree, which the next run refuses; the remedy is a restore from the index, which a relocation always permits because it starts from a clean tree.
 - Token comparison accepts a re-wrapped statement and so trusts the formatter; a statement that gains or loses a token is still a finding. It does not see comments at all, so an edit of a comment in a moved file or an importer is no finding; a review that wants the comments reads the diff with comments only.
-- `manual` is an escape from the machine check. Each entry carries its reason, the report prints its whole diff, and the tests of the tool hold that an unlisted unreadable reference refuses the run.
+- `manual` is an escape from the machine check. Each entry carries its reason, the report prints its diff with every changed line, and the tests of the tool hold that an unlisted unreadable reference refuses the run.
 - The class `registry` accepts a reordering. It compares multisets, so a lost, added or changed line is still a finding.
 - The per-protocol job raises the total time the checks may take. That is the stated contract change; the bound of every model stays, and the change is made only on recorded figures.
 - The exception clause of R3 keeps the shim procedure alive. It needs a stated condition in the pull request that uses it, and the gate records its edges as before.
