@@ -14,13 +14,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { scanInline } from "../../../src/core/brain/notes/inline-scan.ts";
+import * as policyDoor from "../../../src/core/brain/policy/index.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
 import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { deriveFact } from "../../../src/core/claims/derived-fact.ts";
@@ -203,6 +204,32 @@ describe("fact markers route to an unconfirmed preference", () => {
     expect(result.errors).toEqual([]);
     expect(result.facts).toBe(1);
     expect(existsSync(preferencePath(vault, "block-fact"))).toBe(true);
+  });
+});
+
+describe("the settings read of a scan", () => {
+  test("a scan over several files opens the policy settings once", async () => {
+    for (const day of ["2026-07-25", "2026-07-26", "2026-07-27"]) {
+      writeNote(`Daily/${day}.md`, `# ${day}\n\nno markers here\n`);
+    }
+    const opened = spyOn(policyDoor, "openPolicy");
+    try {
+      const result = await scanInline(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          skillProposals: DECLARED_SKILL_PROPOSALS,
+          agent: "tester",
+          now: NOW,
+          configPath: defaultConfigPath(),
+        },
+        defaultConfigPath(),
+      );
+      expect(result.scanned).toBe(3);
+      expect(opened).toHaveBeenCalledTimes(1);
+    } finally {
+      opened.mockRestore();
+    }
   });
 });
 

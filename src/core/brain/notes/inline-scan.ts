@@ -208,6 +208,9 @@ export async function scanInline(
   // `Brain/` root skip, and any `--exclude` prefixes - all assembled by
   // the shared walker helper.
   const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);
+  // The unconfirmed window of a derived fact does not depend on the file:
+  // read once for the scan, not once per walked file.
+  const windowDays = await unconfirmedWindowDays(vault, configPath);
 
   for (const file of walkMarkdownFiles(vault, roots, rules, {
     maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
@@ -328,7 +331,7 @@ export async function scanInline(
       now,
       platformDirsEnv: opts.platformDirsEnv,
       skillProposals: opts.skillProposals,
-      unconfirmedWindowDays: await unconfirmedWindowDays(vault, configPath),
+      unconfirmedWindowDays: windowDays,
     };
     for (const marker of routedMarkers) {
       try {
