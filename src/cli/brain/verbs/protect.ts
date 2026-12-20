@@ -28,6 +28,15 @@ import {
   resolveBrainAgent,
 } from "../helpers.ts";
 
+const PROTECT_TARGET_CHOICES = PROTECT_TARGETS.join(", ");
+
+function unknownTargetRefusal(verb: "protect" | "unprotect", target: unknown): number {
+  const shown = JSON.stringify(target) ?? "missing";
+  return fail(
+    `brain ${verb}: unknown --target ${shown}; supported targets: ${PROTECT_TARGET_CHOICES}`,
+  );
+}
+
 /**
  * Derive the consent verdict the guarded host-write lanes record, from
  * what actually happened (M3): a `--yes` flag that consented to a real
@@ -122,9 +131,7 @@ export async function cmdBrainProtect(argv: string[]): Promise<number> {
   });
   const rawTarget = typeof flags["target"] === "string" ? flags["target"] : undefined;
   if (!isProtectTarget(rawTarget)) {
-    return fail(
-      `brain protect --target='${flags["target"]}' is unknown; supported targets: ${PROTECT_TARGETS.join(", ")}`,
-    );
+    return unknownTargetRefusal("protect", rawTarget);
   }
   const target = rawTarget;
   const vault = brainVerbContext(flags).vault;
@@ -200,9 +207,7 @@ export async function cmdBrainUnprotect(argv: string[]): Promise<number> {
   });
   const rawTarget = typeof flags["target"] === "string" ? flags["target"] : undefined;
   if (!isProtectTarget(rawTarget)) {
-    return fail(
-      `brain unprotect --target='${flags["target"]}' is unknown; supported targets: ${PROTECT_TARGETS.join(", ")}`,
-    );
+    return unknownTargetRefusal("unprotect", rawTarget);
   }
   const target = rawTarget;
   const { config, vault } = brainVerbContext(flags);

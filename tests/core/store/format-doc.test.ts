@@ -44,6 +44,24 @@ import { SCHEMA_PACK_FIELDS } from "../../../src/core/claims/schema-pack-store.t
 
 const doc = shippedFormatDoc();
 
+const HTML_COMMENT_OPEN = "<!--";
+const HTML_COMMENT_CLOSE = "-->";
+
+/** The prose of `markdown` without its HTML comments, including multiline ones. */
+function withoutHtmlComments(markdown: string): string {
+  let prose = "";
+  let cursor = 0;
+  while (cursor < markdown.length) {
+    const start = markdown.indexOf(HTML_COMMENT_OPEN, cursor);
+    if (start === -1) return prose + markdown.slice(cursor);
+    prose += markdown.slice(cursor, start);
+    const end = markdown.indexOf(HTML_COMMENT_CLOSE, start + HTML_COMMENT_OPEN.length);
+    if (end === -1) throw new Error(`Unterminated HTML comment at offset ${start}`);
+    cursor = end + HTML_COMMENT_CLOSE.length;
+  }
+  return prose;
+}
+
 /** A definition bullet for `name`: `- \`<name>\`:` at the start of a line, the name matched literally. */
 const bullet = (name: string): RegExp =>
   new RegExp(`^- \`${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\`:`, "m");
@@ -223,7 +241,7 @@ describe("FORMAT.md", () => {
 
   test("follows the documentation style rules", () => {
     expect(doc).toContain("Open Second Brain");
-    const prose = doc.replaceAll(/<!--.*?-->/g, "");
+    const prose = withoutHtmlComments(doc);
     expect(/\bOSB\b/.test(prose)).toBe(false);
     expect(prose.includes("!")).toBe(false);
     expect(prose.includes("—")).toBe(false);

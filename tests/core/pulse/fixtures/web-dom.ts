@@ -715,7 +715,7 @@ function abortable<T>(signal: AbortSignal | undefined, answer: Promise<T>): Prom
 
 /** The text of the shell's one script element. */
 export function scriptOf(shellHtml: string): string {
-  const m = /<script>([\s\S]*?)<\/script>/.exec(shellHtml);
+  const m = /<script>([\s\S]*?)<\/script>/i.exec(shellHtml);
   if (m?.[1] === undefined) throw new Error("the shell has no script");
   return m[1];
 }
