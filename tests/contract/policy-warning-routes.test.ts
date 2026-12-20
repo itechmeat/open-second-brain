@@ -87,6 +87,7 @@ const SCHEMA_YAML = [
   "  signal_types: [observation]",
   "",
 ].join("\n");
+const ADDED_TYPE = "strategy";
 
 describe("the permissions document warning through the write routes", () => {
   test("the disposition of a note create", async () => {
@@ -166,7 +167,7 @@ describe("the permissions document warning through the write routes", () => {
     for (const surface of ["mcp", "cli"] as const) {
       const h = harness(SCHEMA_YAML);
       const doc = writeDocument(h.vault);
-      const mutation = { op: "add_type", category: "preference_types", token: "strategy" };
+      const mutation = { op: "add_type", category: "preference_types", token: ADDED_TYPE };
       // oxlint-disable-next-line no-await-in-loop -- one surface at a time
       const lines = await warningsOf(async () => {
         if (surface === "mcp") {
