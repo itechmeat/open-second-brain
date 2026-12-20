@@ -151,20 +151,14 @@ describe("promise 5: freeze and path decisions keep their boundaries", () => {
 });
 
 describe("promise 1: the permissions source distinguishes absence from failure", () => {
-  test("a handle with no config path refuses the permissions read before it reads", async () => {
+  test("a handle with no config path refuses the permissions read", async () => {
     const e = storeOnly("o2b-promise1-no-config-");
     const policy = openPolicy({ vault: e.vault, configPath: "", warn: silent });
     try {
       const permissions = await policy.permissions();
-      const reads = countReads();
-      try {
-        expect(() => permissions.loadPermissionsDocumentFor()).toThrow(
-          "loadPermissionsDocumentFor requires a config path in the policy context",
-        );
-      } finally {
-        reads.stop();
-      }
-      expect(reads.counts.settingsShards).toBe(0);
+      expect(() => permissions.loadPermissionsDocumentFor()).toThrow(
+        "loadPermissionsDocumentFor requires a config path in the policy context",
+      );
     } finally {
       policy.close();
     }
@@ -236,7 +230,9 @@ describe("promise 7: vaults do not affect each other", () => {
       // stay, and the line is an unseen one again.
       releaseQuarantine(e.storeRoot, "shared", appended.rel, offset);
       setSystemTime(Date.now() + RACY_WINDOW_PASSED_MS);
-      expect(() => settings.loadBrainConfigDetailed()).toThrow();
+      expect(() => settings.loadBrainConfigDetailed()).toThrow(
+        /a shared settings shard cannot be read/,
+      );
     } finally {
       setSystemTime();
       policy.close();

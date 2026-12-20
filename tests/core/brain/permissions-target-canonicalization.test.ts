@@ -161,7 +161,7 @@ describe("loadPermissionsDocument target warnings", () => {
     expect(warning).toContain("entries[0].target");
     expect(warning).toContain("Notes/a.md");
     // The document still loads; the rule is in force.
-    const { document } = loadPermissionsDocument(vault, createPermissionWarningWriter());
+    const { document } = loadPermissionsDocument(vault, () => {});
     expect(document!.entries[0]!.target).toBe("Notes\\a.md");
   });
 
@@ -207,7 +207,7 @@ describe("loadPermissionsDocument target warnings", () => {
     expect(warning).toContain("entries[0].target");
     expect(warning).toContain("..");
     // The document still loads; the entry stays inert by exact match.
-    const { document } = loadPermissionsDocument(vault, createPermissionWarningWriter());
+    const { document } = loadPermissionsDocument(vault, () => {});
     expect(document!.entries[0]!.target).toBe("../secrets/a.md");
     const decision = resolvePermission(document!, SUBJECT, "write", "secrets/a.md");
     expect(decision.verdict).toBe("allow");

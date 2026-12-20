@@ -68,7 +68,9 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 const VALUE_COUNT = 9;
 const TYPE_COUNT = 20;
 
-const PRIVATE_NAME = "resetPermissionWarnings";
+/** A name an inner file of the module exports and the door keeps out. */
+const PRIVATE_NAME = "loadPermissionsDocument";
+const PRIVATE_FILE = join(REPO, "src", "core", "brain", "policy", "permissions", "document.ts");
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 const expectedValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
@@ -147,7 +149,7 @@ export const use = (c: PolicyContext, s: PermissionSubject, t: ProtectTarget) =>
     codes: [] as ReadonlyArray<number>,
   },
   {
-    name: "private-reset",
+    name: "private-inner",
     source: `import { ${PRIVATE_NAME} } from ${doorSpecifier};\nexport { ${PRIVATE_NAME} };`,
     codes: MISSING_EXPORT,
   },
@@ -242,6 +244,8 @@ describe("the door of core/brain/policy", () => {
   });
 
   test("a consumer of a private name fails to type-check, its neighbour passes", () => {
+    // The probe is a real inner export, so its refusal is the door's doing.
+    expect(readFileSync(PRIVATE_FILE, "utf8")).toContain(`export function ${PRIVATE_NAME}(`);
     const codes = compileCases();
     for (const c of COMPILE_CASES) {
       const got = codes.get(c.name) ?? [];

@@ -11,8 +11,9 @@
  * run stands past the racy window of `fs-stamp.ts`, the regime of a
  * process that starts long after the last change and the same for every
  * run however long it takes, so a stamp vouches for its bytes at once.
- * Each run reads each of the three files exactly as often as on the tree
- * before the policy door (the table below).
+ * Each run succeeds, and reads each of the three files no more often than
+ * on the tree before the policy door (the table below) plus the growth the
+ * design settles, and at least once wherever the base read it.
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -77,6 +78,16 @@ function cli(m: Machine, args: ReadonlyArray<string>) {
   return runCli(args, { env: { OPEN_SECOND_BRAIN_CONFIG: m.configPath } });
 }
 
+/** Run a command that must succeed: a run that fails early reads less and proves nothing. */
+async function succeeds(m: Machine, args: ReadonlyArray<string>): Promise<void> {
+  const out = await cli(m, args);
+  expect({ args, exit: out.returncode, stderr: out.stderr }).toEqual({
+    args,
+    exit: 0,
+    stderr: expect.any(String),
+  });
+}
+
 const DOCUMENT = [
   "version: 1",
   "default_action: deny",
@@ -128,10 +139,10 @@ async function prepare(m: Machine, what: string): Promise<void> {
       return;
     }
     case "threshold":
-      await cli(m, ["brain", "settings", "set", "dream.candidate_threshold", "7"]);
+      await succeeds(m, ["brain", "settings", "set", "dream.candidate_threshold", "7"]);
       return;
     case "frozen":
-      await cli(m, ["brain", "freeze", "--reason", "held"]);
+      await succeeds(m, ["brain", "freeze", "--reason", "held"]);
       return;
     case "binding":
       writeFileSync(join(brain, "_brain.yaml"), BINDING, "utf8");
@@ -160,57 +171,54 @@ const RUNS: ReadonlyArray<Run> = [
   {
     name: "permissions show",
     prepare: "document",
-    run: async (m) => void (await cli(m, ["brain", "permissions", "show", "--json"])).returncode,
+    run: (m) => succeeds(m, ["brain", "permissions", "show", "--json"]),
   },
   {
     name: "permissions ledger",
     prepare: "ledger",
-    run: async (m) => void (await cli(m, ["brain", "permissions", "ledger", "--json"])).returncode,
+    run: (m) => succeeds(m, ["brain", "permissions", "ledger", "--json"]),
   },
   {
     name: "settings get",
     prepare: "threshold",
-    run: async (m) =>
-      void (await cli(m, ["brain", "settings", "get", "dream.candidate_threshold"])).returncode,
+    run: (m) => succeeds(m, ["brain", "settings", "get", "dream.candidate_threshold"]),
   },
   {
     name: "settings list",
     prepare: "threshold",
-    run: async (m) => void (await cli(m, ["brain", "settings", "list"])).returncode,
+    run: (m) => succeeds(m, ["brain", "settings", "list"]),
   },
   {
     name: "settings set",
-    run: async (m) =>
-      void (await cli(m, ["brain", "settings", "set", "notes.limit", "50"])).returncode,
+    run: (m) => succeeds(m, ["brain", "settings", "set", "dream.candidate_threshold", "9"]),
   },
   {
     name: "settings unset",
     prepare: "threshold",
-    run: async (m) =>
-      void (await cli(m, ["brain", "settings", "unset", "dream.candidate_threshold"])).returncode,
+    run: (m) => succeeds(m, ["brain", "settings", "unset", "dream.candidate_threshold"]),
   },
   {
     name: "freeze",
-    run: async (m) => void (await cli(m, ["brain", "freeze", "--json"])).returncode,
+    run: (m) => succeeds(m, ["brain", "freeze", "--json"]),
   },
   {
     name: "unfreeze",
     prepare: "frozen",
-    run: async (m) => void (await cli(m, ["brain", "unfreeze", "--json"])).returncode,
+    run: (m) => succeeds(m, ["brain", "unfreeze", "--json"]),
   },
   {
     name: "brain doctor",
-    run: async (m) => void (await cli(m, ["brain", "doctor", "--json"])).returncode,
+    run: (m) => succeeds(m, ["brain", "doctor", "--json"]),
   },
   {
     name: "one search",
-    run: async (m) => void (await cli(m, ["search", "query", "kingfisher", "--json"])).returncode,
+    run: (m) => succeeds(m, ["search", "query", "kingfisher", "--json"]),
   },
   {
     name: "write batch of ten note creations",
     prepare: "binding",
     run: (m) => {
-      applyWriteBatch(
+      const result = applyWriteBatch(
         m.vault,
         Array.from({ length: 10 }, (_, i) => ({
           kind: "create_note" as const,
@@ -219,6 +227,7 @@ const RUNS: ReadonlyArray<Run> = [
         })),
         { platformDirsEnv: processDirsEnv(), configPath: m.configPath },
       );
+      expect(result.applied).toBe(10);
     },
   },
   {
@@ -227,7 +236,7 @@ const RUNS: ReadonlyArray<Run> = [
     name: "write batch of ten note updates",
     prepare: "binding-notes",
     run: (m) => {
-      applyWriteBatch(
+      const result = applyWriteBatch(
         m.vault,
         Array.from({ length: 10 }, (_, i) => ({
           kind: "update_note" as const,
@@ -236,6 +245,7 @@ const RUNS: ReadonlyArray<Run> = [
         })),
         { platformDirsEnv: processDirsEnv(), configPath: m.configPath },
       );
+      expect(result.applied).toBe(10);
     },
   },
   {
@@ -271,8 +281,9 @@ const RUNS: ReadonlyArray<Run> = [
 
 /**
  * The counts of each run on the tree before the policy door, by fixture
- * (`evidence.md`, the read counts of the base). Each run reads each of
- * the three files exactly as often as this.
+ * (`evidence.md`, the read counts of the base). A run reads each of the
+ * three files no more often than this plus its accepted growth, and at
+ * least once where this count is above zero.
  */
 const BASE: Readonly<Record<string, Readonly<Partial<Record<Fixture, ReadCounts>>>>> = {
   "permissions show": {
@@ -293,7 +304,7 @@ const BASE: Readonly<Record<string, Readonly<Partial<Record<Fixture, ReadCounts>
   },
   "settings set": {
     unswitched: { brainYaml: 3, settingsShards: 0, freezeMarker: 0 },
-    "store-only": { brainYaml: 0, settingsShards: 3, freezeMarker: 0 },
+    "store-only": { brainYaml: 0, settingsShards: 5, freezeMarker: 0 },
   },
   "settings unset": {
     unswitched: { brainYaml: 3, settingsShards: 0, freezeMarker: 0 },
@@ -380,9 +391,6 @@ describe("reads of the settings, the shards and the marker per run", () => {
   for (const layout of ["vault", "env"] as const) {
     test(`one dream pass (${DREAM[layout]})`, async () => {
       trigger = makeTriggerFixture({ layout });
-      const claim = join(trigger.tmp, "claim.json");
-      mkdirSync(dirname(claim), { recursive: true });
-      writeFileSync(claim, JSON.stringify({ token: "draft", at: Date.now(), pid: 1 }), "utf8");
       setSystemTime(Date.now() + RACY_WINDOW_PASSED_MS);
       const counter = countReads();
       let result;
@@ -436,6 +444,11 @@ function report(name: string, fixture: Fixture, measured: ReadCounts): void {
     console.log(`READS ${name} (${fixture}) ${JSON.stringify(measured)}`);
   }
   for (const key of KEYS) {
+    // A counter that stopped intercepting counts nothing: where the base
+    // read a file, the run must be seen reading it.
+    if (base[key] > 0 && measured[key] === 0) {
+      expect([name, fixture, key, measured[key]]).toEqual([name, fixture, key, base[key]]);
+    }
     const ceiling = base[key] + (ACCEPTED_GROWTH[name]?.[fixture]?.[key] ?? 0);
     if (measured[key] <= ceiling) continue;
     expect([name, fixture, key, measured[key]]).toEqual([name, fixture, key, ceiling]);

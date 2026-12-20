@@ -21,6 +21,7 @@ import {
 import { createPermissionWarningWriter } from "../../src/core/runtime/permission-warnings.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../src/core/store/constants.ts";
+import { VaultFrozenError } from "../../src/core/store/freeze-gate.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { countReads, RACY_WINDOW_PASSED_MS } from "../helpers/read-counter.ts";
@@ -441,7 +442,7 @@ describe("promise 5: freeze and path decisions keep their boundaries", () => {
     });
     try {
       const freeze = await policy.freeze();
-      expect(() => freeze.assertVaultNotFrozen()).toThrow();
+      expect(() => freeze.assertVaultNotFrozen()).toThrow(VaultFrozenError);
       expect(freeze.unfreezeVault({ agent: "@operator" }).changed).toBe(true);
       expect(freeze.readFreezeMarker()).toBeNull();
     } finally {
@@ -635,8 +636,10 @@ describe("promise 7: vaults do not affect each other", () => {
       } finally {
         warm.stop();
       }
-      const bClosed = await b.settings();
-      expect(bClosed).toBeTruthy();
+      // The warm-up read the shards, so the zero below is the memo's doing.
+      expect(warm.counts.settingsShards).toBeGreaterThan(0);
+      const loadedBeforeClose = await b.settings();
+      expect(loadedBeforeClose).toBeTruthy();
       b.close();
       const after = countReads();
       try {

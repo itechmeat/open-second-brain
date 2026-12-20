@@ -7,7 +7,7 @@
  * importer of the module.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
@@ -109,9 +109,23 @@ describe("the load shape of the policy door", () => {
 
   test("opening a handle and loading every group resolves no store, writer, agent or device", async () => {
     const dir = mkTemp("o2b-policy-loads-open-");
+    // Every host input the context can carry counts its calls: opening and
+    // loading must call none of them and leave the folder as it was.
+    const calls: string[] = [];
     const handle = openPolicy({
       vault: join(dir, "no-vault"),
       configPath: join(dir, "no-config.yaml"),
+      deviceProvider: () => {
+        calls.push("deviceProvider");
+        return "";
+      },
+      clock: () => {
+        calls.push("clock");
+        return new Date(0);
+      },
+      warn: () => {
+        calls.push("warn");
+      },
     });
     try {
       for (const group of GROUPS) {
@@ -122,7 +136,8 @@ describe("the load shape of the policy door", () => {
     } finally {
       handle.close();
     }
-    expect(readFileSync(OPEN, "utf8")).not.toContain("deviceProvider:");
+    expect(calls).toEqual([]);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   test("no group load path reaches an importer of the door again", () => {
