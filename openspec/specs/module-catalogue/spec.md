@@ -31,7 +31,7 @@ The document SHALL open by saying that it is a plan and not a description of tod
 
 ### Requirement: One row per planned module
 
-The catalogue SHALL list every planned module once, with its name (the path of its planned root relative to `src/`), its layer, its tier, whether it is portable, the existing units that feed it whole, the flat-root groups that feed it, and the modules it may depend on. The number of modules below the composition layer SHALL be between 20 and 38, and the composition layer SHALL hold exactly the entry units.
+The catalogue SHALL list every planned module once, with its name (the path of its planned root relative to `src/`), its layer, its tier, whether it is portable, the existing units that feed it whole, the flat-root groups that feed it, and the modules it may depend on. The number of modules below the composition layer SHALL be between 20 and 39, and the composition layer SHALL hold exactly the entry units.
 
 #### Scenario: Looking up a directory
 
@@ -41,7 +41,12 @@ The catalogue SHALL list every planned module once, with its name (the path of i
 #### Scenario: Counting modules
 
 - **WHEN** the modules below the composition layer are counted
-- **THEN** the count is between 20 and 38
+- **THEN** the count is between 20 and 39
+
+#### Scenario: The briefs and the session context
+
+- **WHEN** the catalogue is read for the files that brief a person and the files that give a session its context
+- **THEN** they are two rows, and the hypothesis that tested them is recorded as settled
 
 ### Requirement: Dependencies of declared and undeclared rows
 
