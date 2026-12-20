@@ -13,6 +13,7 @@ import {
 } from "../../../src/core/claims/schema-pack-store.ts";
 import { parseSchemaPack, renderSchemaBlock } from "../../../src/core/claims/schema-pack.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -29,6 +30,7 @@ test("an entry holding a comment marker is stored as rendered", () => {
       authority: "human",
       agent: "@t",
       configPath: defaultConfigPath(),
+      writeSharedSettingEntries,
     },
     "schema:\n  expert_routing:\n    - review=docs #style\n  link_types:\n    - cites\n",
     "schema:\n  {}\n",

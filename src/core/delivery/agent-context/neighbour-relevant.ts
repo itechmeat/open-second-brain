@@ -28,7 +28,8 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../../redactor.ts";
 import type { NeighbourCandidate } from "./neighbours.ts";
 import { mayShareRecord } from "../../decision-model/egress-guard.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "../../decision-model/index.ts";
 
 /** A candidate the use judged. */
 export interface NeighbourRelevantOutcome {
@@ -57,7 +58,10 @@ export async function runNeighbourRelevant(input: {
   readonly prompt: string;
   readonly remainingMs: number;
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
 }): Promise<NeighbourRelevantOutcome> {
   const use = "neighbour_relevant" as const;
   const cfg = input.config;
@@ -126,11 +130,12 @@ export async function runNeighbourRelevant(input: {
     {
       config: cfg,
       protectToOwner: input.protectToOwner,
+      env: input.env,
+      resolveSecret: input.resolveSecret,
       timeoutMs: budgetMs,
       // The floor holds for each attempt of the chain, not only here.
       requestFloor: true,
       ...(input.provider !== undefined ? { provider: input.provider } : {}),
-      ...(input.env !== undefined ? { env: input.env } : {}),
       recordDetails: (response, context) => {
         // One entry per candidate, a private one written as withheld;
         // the probabilities line up with it (null where not asked).

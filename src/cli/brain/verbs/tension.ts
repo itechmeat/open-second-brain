@@ -1,3 +1,6 @@
+import type { TensionRecord } from "../../../core/claims/index.ts";
+import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../../core/config.ts";
 /**
  * `o2b brain tension <action>` - tension-object lifecycle CLI (Belief
  * lifecycle suite, S2, t_0e3f2bee).
@@ -20,17 +23,6 @@
  */
 
 import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
-import {
-  confirmTension,
-  detectTensionsInVault,
-  dismissTension,
-  listTensions,
-  listUnresolvedTensions,
-  resolveTension,
-  showTension,
-  type TensionRecord,
-} from "../../../core/claims/tensions.ts";
-import { verifyTensions } from "../../../core/claims/tension-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
@@ -60,6 +52,17 @@ function renderRow(t: TensionRecord): Record<string, unknown> {
 }
 
 export async function cmdBrainTension(argv: string[]): Promise<number> {
+  const {
+    confirmTension,
+    detectTensionsInVault,
+    dismissTension,
+    listTensions,
+    listUnresolvedTensions,
+    resolveTension,
+    showTension,
+    verifyTensions,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -198,9 +201,12 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
         }
         const verified = await verifyTensions(vault, records, {
           noteWalk: TENSION_NOTE_WALK,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: config,
+          env: process.env,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+          resolveSecret: resolveConfiguredSecret,
         });
         if (wantsJson) {
           okJson({

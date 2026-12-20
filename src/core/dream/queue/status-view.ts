@@ -10,8 +10,12 @@
  */
 
 import "./rollup-work.ts";
-import { discoverConfig, resolveVault } from "../../config.ts";
-import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision-model/config.ts";
+import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
+import {
+  decisionModelModeFor,
+  decisionThresholdsPathFor,
+  resolveDecisionModelConfig,
+} from "../../decision-model/config.ts";
 import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
 import { mayShareRecord } from "../../decision-model/egress-guard.ts";
 import type { ClosedUse } from "../../decision-model/topic-operation-vocabulary.ts";
@@ -30,7 +34,7 @@ import {
   type DreamAgentLastRun,
 } from "./agent-verified.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Whether this machine has a verified dream agent command (design D5 of `dream-launched-agent`). */
 export function dreamAgentReady(
@@ -176,7 +180,12 @@ function waitingReasons(
       config: discoverConfig(options.configPath).data,
       vault: resolveVault(options.configPath),
       protectToOwner: options.protectToOwner,
-      platformDirsEnv: options.platformDirsEnv,
+      markSource: options.platformDirsEnv,
+      thresholdsPath: decisionThresholdsPathFor(
+        env,
+        resolveDefaultConfigPath(options.platformDirsEnv),
+      ),
+      resolveSecret: resolveConfiguredSecret,
     },
     configPath,
   );
@@ -445,7 +454,12 @@ export function executorFor(
         config: discoverConfig(options.configPath).data,
         vault: resolveVault(options.configPath),
         protectToOwner: options.protectToOwner,
-        platformDirsEnv: options.platformDirsEnv,
+        markSource: options.platformDirsEnv,
+        thresholdsPath: decisionThresholdsPathFor(
+          env,
+          resolveDefaultConfigPath(options.platformDirsEnv),
+        ),
+        resolveSecret: resolveConfiguredSecret,
       },
       configPath,
     );

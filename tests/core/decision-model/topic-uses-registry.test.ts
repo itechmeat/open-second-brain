@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The nine topic and agent-context uses (brain-store-and-topics, design
@@ -136,11 +137,13 @@ describe("the shipped baseline covers the eight original uses only", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: typesafeConfig(allNineEnforce),
         vault: null,
         thresholdsPath: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -161,11 +164,13 @@ describe("the shipped baseline covers the eight original uses only", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: typesafeConfig(allEnforce),
         vault: null,
         thresholdsPath: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -181,11 +186,13 @@ describe("the shipped baseline covers the eight original uses only", () => {
     const probe = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: typesafeConfig("topic_route:enforce"),
         vault: null,
         thresholdsPath: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -197,11 +204,13 @@ describe("the shipped baseline covers the eight original uses only", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: typesafeConfig("topic_route:enforce"),
         vault: null,
         thresholdsPath: storePath,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );

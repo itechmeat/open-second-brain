@@ -33,6 +33,7 @@ import {
   type VerdictPairInput,
 } from "../../decision-model/pair-verdict.ts";
 import { DEDUP_QUESTIONS } from "../../decision-model/questions.ts";
+import { requirePlatformDirsEnv } from "../../paths/index.ts";
 import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
 import {
   entityLexicalAliasCandidates,
@@ -72,7 +73,9 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
   let byMessage: Map<string, EntityAliasCandidate>;
   let entities: Map<string, BrainEntity>;
   try {
-    const dedupCfg = resolveEntitySemanticDedupConfig(opts.platformDirsEnv);
+    const dedupCfg = resolveEntitySemanticDedupConfig(
+      requirePlatformDirsEnv(opts.markSource ?? undefined, "annotateEntityAliasIssues"),
+    );
     byMessage = new Map(
       entityLexicalAliasCandidates(vault, { threshold: dedupCfg.lexicalThreshold }).map((c) => [
         entityAliasCandidateMessage(c),
@@ -120,8 +123,9 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
   );
   if (run.status === "off") return null;

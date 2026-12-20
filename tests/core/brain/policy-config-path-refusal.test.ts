@@ -19,6 +19,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { brainTreeDigest, partitionRecords } from "./store-only/fixtures.ts";
+import { unconfirmedWindowDays } from "../../helpers/policy-capabilities.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -70,6 +71,7 @@ describe("a missing config path refuses by name", () => {
         env!.vault,
         { slug: "s", topic: "t", principle: "p", premises: ["pref-a"], level: "deduced" },
         {
+          unconfirmedWindowDays: unconfirmedWindowDays(env!.vault, MISSING),
           now: new Date("2026-12-01T00:00:00Z"),
           platformDirsEnv: processDirsEnv(),
           host: {

@@ -98,7 +98,6 @@ import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import { buildCaptureBoundary, type SessionCaptureDecision } from "../../rules/capture-boundary.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
-import { extractFacts, routeExtractedFacts } from "../../claims/fact-extract.ts";
 import { mineAndRecordTurn } from "../link-graph/session-mining.ts";
 import { readLineageLedger } from "../../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
@@ -330,6 +329,29 @@ export interface ImportSessionPathResult {
 export function sessionRefIdentity(absPath: string, recallSessionId?: string): string {
   const explicit = recallSessionId?.trim();
   return explicit && explicit.length > 0 ? explicit : basename(absPath);
+}
+
+/**
+ * The ambient guardrails of `vault` as the fact router takes them, read
+ * through the settings group of a policy handle opened at this point
+ * (`loadGuardrailsConfigSafe`: the defaults when the settings file is
+ * absent, the named error when it cannot be read).
+ */
+async function ambientGuardrails(
+  vault: string,
+  configPath: string,
+): Promise<{ readonly ambientWriteback: boolean; readonly ambientTtlDays: number }> {
+  const { openPolicy } = await import("../policy/index.ts");
+  const policy = openPolicy({ vault, configPath });
+  try {
+    const guardrails = (await policy.settings()).loadGuardrailsConfigSafe(vault, configPath);
+    return {
+      ambientWriteback: guardrails.ambient_writeback,
+      ambientTtlDays: guardrails.ambient_ttl_days,
+    };
+  } finally {
+    policy.close();
+  }
 }
 
 /**
@@ -711,13 +733,22 @@ export async function importSession(
     // Facts from USER turns only (the HANDOFF carve-out's conservative
     // core: bare assistant output is never auto-extracted).
     if (mayWrite && turn.text && turn.role === "user") {
+      const { extractFacts, routeExtractedFacts } = await import("../../claims/index.ts");
+      const facts = extractFacts(turn.text);
+      // No fact routes nothing and reads no guardrails, as the router itself
+      // returns before its consent read for an empty capture.
+      const ambient =
+        facts.length > 0
+          ? await ambientGuardrails(vault, opts.configPath)
+          : { ambientWriteback: true, ambientTtlDays: 0 };
       const routed = routeExtractedFacts(
         vault,
         {
+          ...ambient,
           host: FACT_ROUTE_HOST,
           platformDirsEnv: opts.platformDirsEnv,
           warn: opts.warn,
-          facts: extractFacts(turn.text),
+          facts,
           agent: agentLabelForTurn(turn, opts.agent),
           now,
           sessionRef: `${sessionKey}#${turn.turnId}`,

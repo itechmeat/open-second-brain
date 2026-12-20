@@ -45,30 +45,13 @@ import { readFileSync } from "node:fs";
 
 import { CliError, parseFlags } from "./argparse.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../core/config.ts";
-import {
-  buildDecisionModelCheck,
-  buildDecisionModelReport,
-  decisionModelCheckExitCode,
-  renderDecisionModelCheck,
-  renderDecisionModelReport,
-  renderEvalGradeLine,
-  type DecisionEvalGradeLine,
-} from "../core/decision-model/diagnostics.ts";
-import { isDecisionModelUse, type DecisionModelUse } from "../core/decision-model/contract.ts";
-import { resolveDecisionModelConfig } from "../core/decision-model/config.ts";
-import {
-  BUILTIN_USE_THRESHOLDS,
-  PRIMARY_THRESHOLD_NAME,
-} from "../core/decision-model/questions.ts";
-import {
-  decisionThresholdsPath,
-  parseThresholdsStore,
-  writeThresholdEntry,
-} from "../core/decision-model/thresholds.ts";
-import { runThresholdFit } from "../core/decision-model/thresholds-fit.ts";
-import { decisionEvalSpecFor } from "../core/decision-model/eval-spec.ts";
-import { runDecisionModelEval } from "../core/decision-model/eval/grade.ts";
-import { listDecisionModelEvalGrades } from "../core/decision-model/record.ts";
+import type {
+  DecisionEvalGradeLine,
+  DecisionModelUse,
+  ResolveDecisionSecret,
+} from "../core/decision-model/index.ts";
+
+type DecisionModelDoor = typeof import("../core/decision-model/index.ts");
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { recallInjectFilterOutcome } from "../core/delivery/recall-inject.ts";
@@ -98,7 +81,17 @@ function resolveTargets(flags: Record<string, unknown>): {
   return { configPath, config, vault };
 }
 
-async function checkVerb(argv: ReadonlyArray<string>): Promise<number> {
+async function checkVerb(
+  argv: ReadonlyArray<string>,
+  door: DecisionModelDoor,
+  resolveSecret: ResolveDecisionSecret,
+): Promise<number> {
+  const {
+    buildDecisionModelCheck,
+    decisionModelCheckExitCode,
+    decisionThresholdsPathFor,
+    renderDecisionModelCheck,
+  } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -112,10 +105,13 @@ async function checkVerb(argv: ReadonlyArray<string>): Promise<number> {
   const { config, vault } = resolveTargets(flags);
   const report = await buildDecisionModelCheck(
     {
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config,
       vault,
+      env: process.env,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+      resolveSecret,
       ping: flags["ping"] === true,
     },
     defaultConfigPath(),
@@ -128,7 +124,18 @@ async function checkVerb(argv: ReadonlyArray<string>): Promise<number> {
   return decisionModelCheckExitCode(report);
 }
 
-function reportVerb(argv: ReadonlyArray<string>): number {
+function reportVerb(
+  argv: ReadonlyArray<string>,
+  door: DecisionModelDoor,
+  resolveSecret: ResolveDecisionSecret,
+): number {
+  const {
+    buildDecisionModelReport,
+    decisionThresholdsPathFor,
+    isDecisionModelUse,
+    renderDecisionModelReport,
+    resolveDecisionModelConfig,
+  } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -161,10 +168,13 @@ function reportVerb(argv: ReadonlyArray<string>): number {
     ...(use !== undefined ? { use } : {}),
     config: resolveDecisionModelConfig(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config,
         vault,
+        env: process.env,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+        resolveSecret,
         secretsVault: vault ?? undefined,
       },
       defaultConfigPath(),
@@ -186,9 +196,12 @@ function sinceFlag(flags: Record<string, unknown>): string | undefined {
   return new Date(ms).toISOString();
 }
 
-function useFlag(flags: Record<string, unknown>): DecisionModelUse | undefined {
+function useFlag(
+  flags: Record<string, unknown>,
+  door: DecisionModelDoor,
+): DecisionModelUse | undefined {
   const use = flags["use"] as string | undefined;
-  if (use !== undefined && !isDecisionModelUse(use)) {
+  if (use !== undefined && !door.isDecisionModelUse(use)) {
     throw new CliError(`--use must be a decision-model use, got '${use}'`);
   }
   return use;
@@ -199,7 +212,9 @@ function gradeLines(
   vault: string,
   since: string | undefined,
   use: DecisionModelUse | undefined,
+  door: DecisionModelDoor,
 ): { grades: DecisionEvalGradeLine[]; skipped: string[] } {
+  const { listDecisionModelEvalGrades } = door;
   const { grades, skipped } = listDecisionModelEvalGrades(vault, since);
   const lines: DecisionEvalGradeLine[] = grades
     .filter((g) => use === undefined || g.use === use)
@@ -218,7 +233,17 @@ function gradeLines(
   return { grades: lines, skipped: [...skipped] };
 }
 
-async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
+async function evalRunVerb(
+  argv: ReadonlyArray<string>,
+  door: DecisionModelDoor,
+  resolveSecret: ResolveDecisionSecret,
+): Promise<number> {
+  const {
+    decisionEvalSpecFor,
+    decisionThresholdsPathFor,
+    resolveDecisionModelConfig,
+    runDecisionModelEval,
+  } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -229,17 +254,20 @@ async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
       `decision-model eval run takes no positional arguments: ${positional.join(" ")}`,
     );
   }
-  const use = useFlag(flags);
+  const use = useFlag(flags, door);
   if (use === undefined) throw new CliError("decision-model eval run needs --use <use>");
   const { config, vault } = resolveTargets(flags);
   // The same resolution the check verb reports: an inactive config is a
   // refusal naming the surface that explains it, not a half-run.
   const cfg = resolveDecisionModelConfig(
     {
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config,
       vault,
+      env: process.env,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+      resolveSecret,
       secretsVault: vault ?? undefined,
     },
     defaultConfigPath(),
@@ -265,13 +293,15 @@ async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
   // Every throw from the runner is a named refusal - no spec for the
   // use, a spec that names another use, a broken preregistration - and
   // is operator-actionable, so it exits 2 like the other refusals.
-  let result: Awaited<ReturnType<typeof runDecisionModelEval>>;
+  let result: Awaited<ReturnType<DecisionModelDoor["runDecisionModelEval"]>>;
   try {
     result = await runDecisionModelEval(use, {
       config: cfg,
       protectToOwner: restrictToOwner,
       recallInjectFilterOutcome,
       markSource: processDirsEnv(),
+      env: process.env,
+      resolveSecret,
     });
   } catch (err) {
     throw new CliError((err as Error).message);
@@ -284,7 +314,9 @@ async function evalRunVerb(argv: ReadonlyArray<string>): Promise<number> {
   return 0;
 }
 
-function renderEvalRun(result: Awaited<ReturnType<typeof runDecisionModelEval>>): string {
+function renderEvalRun(
+  result: Awaited<ReturnType<DecisionModelDoor["runDecisionModelEval"]>>,
+): string {
   const num = (v: number | null): string => (v === null ? "-" : v.toFixed(3));
   const lines = [
     `decision-model eval ${result.use}: ${result.verdict}`,
@@ -304,7 +336,8 @@ function renderEvalRun(result: Awaited<ReturnType<typeof runDecisionModelEval>>)
   return lines.join("\n");
 }
 
-function evalListVerb(argv: ReadonlyArray<string>): number {
+function evalListVerb(argv: ReadonlyArray<string>, door: DecisionModelDoor): number {
+  const { renderEvalGradeLine } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -320,7 +353,7 @@ function evalListVerb(argv: ReadonlyArray<string>): number {
   if (vault === null) {
     throw new CliError("no vault configured. Pass --vault <path>.");
   }
-  const { grades, skipped } = gradeLines(vault, sinceFlag(flags), useFlag(flags));
+  const { grades, skipped } = gradeLines(vault, sinceFlag(flags), useFlag(flags, door), door);
   if (flags["json"] === true) {
     process.stdout.write(JSON.stringify({ grades, skipped }, null, 2) + "\n");
   } else {
@@ -338,12 +371,16 @@ function evalListVerb(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function evalVerb(argv: ReadonlyArray<string>): number | Promise<number> {
+function evalVerb(
+  argv: ReadonlyArray<string>,
+  door: DecisionModelDoor,
+  resolveSecret: ResolveDecisionSecret,
+): number | Promise<number> {
   switch (argv[0]) {
     case "run":
-      return evalRunVerb(argv.slice(1));
+      return evalRunVerb(argv.slice(1), door, resolveSecret);
     case "list":
-      return evalListVerb(argv.slice(1));
+      return evalListVerb(argv.slice(1), door);
     default:
       process.stderr.write(USAGE);
       return 2;
@@ -352,13 +389,17 @@ function evalVerb(argv: ReadonlyArray<string>): number | Promise<number> {
 
 // ----- thresholds (the local per-model store, issue #264) ----------------
 
-function useFlagRequired(flags: Record<string, unknown>): DecisionModelUse {
-  const use = useFlag(flags);
+function useFlagRequired(
+  flags: Record<string, unknown>,
+  door: DecisionModelDoor,
+): DecisionModelUse {
+  const use = useFlag(flags, door);
   if (use === undefined) throw new CliError("decision-model thresholds needs --use <use>");
   return use;
 }
 
-function thresholdsFitVerb(argv: ReadonlyArray<string>): number {
+function thresholdsFitVerb(argv: ReadonlyArray<string>, door: DecisionModelDoor): number {
+  const { decisionThresholdsPath, runThresholdFit } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -371,7 +412,7 @@ function thresholdsFitVerb(argv: ReadonlyArray<string>): number {
       `decision-model thresholds fit takes no positional arguments: ${positional.join(" ")}`,
     );
   }
-  const use = useFlagRequired(flags);
+  const use = useFlagRequired(flags, door);
   const { configPath, vault } = resolveTargets(flags);
   if (vault === null) {
     throw new CliError("no vault configured. Pass --vault <path>.");
@@ -462,7 +503,8 @@ function renderThresholdEntry(
   return lines;
 }
 
-function thresholdsListVerb(argv: ReadonlyArray<string>): number {
+function thresholdsListVerb(argv: ReadonlyArray<string>, door: DecisionModelDoor): number {
+  const { decisionThresholdsPath, parseThresholdsStore } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -513,7 +555,13 @@ function thresholdsListVerb(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function thresholdsSetVerb(argv: ReadonlyArray<string>): number {
+function thresholdsSetVerb(argv: ReadonlyArray<string>, door: DecisionModelDoor): number {
+  const {
+    BUILTIN_USE_THRESHOLDS,
+    PRIMARY_THRESHOLD_NAME,
+    decisionThresholdsPath,
+    writeThresholdEntry,
+  } = door;
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -531,7 +579,7 @@ function thresholdsSetVerb(argv: ReadonlyArray<string>): number {
   if (model === undefined || model.trim() === "") {
     throw new CliError("decision-model thresholds set needs --model <id>");
   }
-  const use = useFlagRequired(flags);
+  const use = useFlagRequired(flags, door);
   const valueRaw = flags["value"] as string | undefined;
   const value = Number(valueRaw);
   if (valueRaw === undefined || !Number.isFinite(value) || value < 0 || value > 1) {
@@ -579,14 +627,14 @@ function thresholdsSetVerb(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function thresholdsVerb(argv: ReadonlyArray<string>): number {
+function thresholdsVerb(argv: ReadonlyArray<string>, door: DecisionModelDoor): number {
   switch (argv[0]) {
     case "fit":
-      return thresholdsFitVerb(argv.slice(1));
+      return thresholdsFitVerb(argv.slice(1), door);
     case "list":
-      return thresholdsListVerb(argv.slice(1));
+      return thresholdsListVerb(argv.slice(1), door);
     case "set":
-      return thresholdsSetVerb(argv.slice(1));
+      return thresholdsSetVerb(argv.slice(1), door);
     default:
       process.stderr.write(USAGE);
       return 2;
@@ -594,17 +642,19 @@ function thresholdsVerb(argv: ReadonlyArray<string>): number {
 }
 
 export async function handleDecisionModelSubcommand(argv: ReadonlyArray<string>): Promise<number> {
+  const door = await import("../core/decision-model/index.ts");
+  const { resolveNamedSecret } = await import("../core/brain/secrets/index.ts");
   const verb = argv[0];
   const rest = argv.slice(1);
   switch (verb) {
     case "check":
-      return await checkVerb(rest);
+      return await checkVerb(rest, door, resolveNamedSecret);
     case "report":
-      return reportVerb(rest);
+      return reportVerb(rest, door, resolveNamedSecret);
     case "eval":
-      return await evalVerb(rest);
+      return await evalVerb(rest, door, resolveNamedSecret);
     case "thresholds":
-      return thresholdsVerb(rest);
+      return thresholdsVerb(rest, door);
     default:
       process.stderr.write(USAGE);
       return 2;

@@ -13,32 +13,12 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import { aggregateQuantities } from "../../../core/claims/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../../core/claims/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../../core/claims/truth/conflicts.ts";
-import { claimEventLimit } from "../../../core/claims/truth/events-window.ts";
-import {
-  appendClaimEvent,
-  CLAIM_EVENT_MAX_COUNT,
-  ClaimWindowRefusal,
-  readClaimEvents,
-  sweepClaimEvents,
-} from "../../../core/claims/truth/store.ts";
-import {
-  appendStatedClaims,
-  StatedClaimsRefusal,
-} from "../../../core/claims/truth/stated-claims.ts";
-import { normalizeEntityName } from "../../../core/claims/entities/canonical.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
-import {
-  claimEventsReport,
-  statedClaimEntities,
-} from "../../../core/claims/truth/claim-events-report.ts";
 import { parseTimeBounds } from "../../../core/search/time-range.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
@@ -80,6 +60,23 @@ function requireString(flags: Record<string, unknown>, name: string): string {
 class UsageError extends Error {}
 
 export async function cmdBrainTruth(argv: string[]): Promise<number> {
+  const {
+    CLAIM_EVENT_MAX_COUNT,
+    ClaimWindowRefusal,
+    StatedClaimsRefusal,
+    aggregateQuantities,
+    appendClaimEvent,
+    appendStatedClaims,
+    claimEventLimit,
+    claimEventsReport,
+    computeTruthStateWithConflicts,
+    detectAgentCollisions,
+    normalizeEntityName,
+    readClaimEvents,
+    statedClaimEntities,
+    sweepClaimEvents,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     entity: { type: "string" },

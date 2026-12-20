@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { jaccard, tokenise } from "../../../src/core/brain/similarity.ts";
+import { jaccard, tokenise } from "../../../src/core/text/index.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 describe("tokenise", () => {

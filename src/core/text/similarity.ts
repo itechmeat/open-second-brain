@@ -1,5 +1,5 @@
 /**
- * Shared similarity helpers — `tokenise`, `jaccard`, and the
+ * Shared similarity helpers - `tokenise`, `jaccard`, and the
  * bucket-and-pair walk used by both the `duplicate-preferences`
  * doctor lint and the `merge-candidates` digest detector.
  *
@@ -54,7 +54,7 @@ export interface FindSimilarPairsOptions {
  * Group `entries` by `bucketKey`, then return every intra-bucket
  * pair whose jaccard similarity is at or above `threshold`. Pairs
  * are emitted with `a.id < b.id`. Buckets of size 1 are skipped.
- * No upper limit on output — callers truncate when needed.
+ * No upper limit on output - callers truncate when needed.
  */
 export function findSimilarPairs<T>(
   entries: ReadonlyArray<SimilarityEntry<T>>,

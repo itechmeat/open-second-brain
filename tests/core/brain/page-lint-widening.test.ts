@@ -21,7 +21,7 @@ import {
   collectWideningCandidates,
   WIDENING_QUERY_MAX_TERMS,
 } from "../../../src/core/upkeep/page-lint-widening.ts";
-import { tokenise } from "../../../src/core/brain/similarity.ts";
+import { tokenise } from "../../../src/core/text/index.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

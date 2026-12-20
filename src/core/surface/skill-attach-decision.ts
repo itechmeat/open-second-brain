@@ -81,7 +81,8 @@ import {
   type SkillAttachment,
 } from "./skill-attach.ts";
 import type { SkillEntry } from "./skills.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 
 /** Stands in for a skill that may not leave the machine, in records. */
 const WITHHELD_NAME = "(withheld)";
@@ -120,7 +121,10 @@ export interface DecisionSkillAttachmentOptions extends BuildSkillAttachmentOpti
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   /** Injected provider (tests); defaults to the configured adapter. */
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /** Whether the `token_impact` ledger is enabled. */
   readonly tokenImpact?: boolean;
 }
@@ -363,10 +367,11 @@ export async function buildSkillAttachmentWithDecision(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       timeoutMs: cfg.timeoutMs,
       ...(cfg.vault !== null ? { secretsVault: cfg.vault } : {}),
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
       recordDetails: (response, context) => {
         const details = {
           ...recordBase(1),
@@ -473,10 +478,11 @@ export async function buildSkillAttachmentWithDecision(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       timeoutMs: Math.max(1, deadline - clock()),
       ...(cfg.vault !== null ? { secretsVault: cfg.vault } : {}),
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
       recordDetails: (response, context) => {
         const details = {
           ...recordBase(2),

@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The default mode of the `pulse_ask` use (the pulse ask rule, the
@@ -38,10 +40,13 @@ const mode = (config: Record<string, string>, env: NodeJS.ProcessEnv = WITH_KEY)
     resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env,
         config,
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     ),
@@ -63,10 +68,13 @@ describe("the default mode of pulse_ask", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: enabled(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -84,10 +92,13 @@ describe("the default mode of pulse_ask", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: WITH_KEY,
         config: enabled("rerank:shadow"),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(WITH_KEY, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -117,7 +128,7 @@ describe("the default mode of pulse_ask", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: WITH_KEY,
         config: { ...enabled("pulse_ask:enforce,rerank:enforce"), decision_model_provider: "laya" },
         vault: null,
@@ -125,6 +136,8 @@ describe("the default mode of pulse_ask", () => {
         // file and no measured mark, so `rerank` is untuned here everywhere.
         thresholdsPath: null,
         measuredTunedMark: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -141,10 +154,13 @@ describe("the cost of the default", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: WITH_KEY,
           config: enabled(),
           vault: null,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(WITH_KEY, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -154,10 +170,13 @@ describe("the cost of the default", () => {
       resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: WITH_KEY,
           config: enabled("rerank:enforce"),
           vault: null,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(WITH_KEY, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -177,7 +196,14 @@ describe("the thresholds store the use reads", () => {
         config,
         `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`,
       );
-      const cfg = askVerdictConfig(config, null, restrictToOwner, processDirsEnv(), WITH_KEY);
+      const cfg = askVerdictConfig(
+        config,
+        null,
+        restrictToOwner,
+        processDirsEnv(),
+        WITH_KEY,
+        resolveNamedSecret,
+      );
       expect(cfg?.thresholdsPath).toBe(thresholds.decisionThresholdsPath(config));
     } finally {
       rmSync(dir, { recursive: true, force: true });

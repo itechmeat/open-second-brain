@@ -5,7 +5,7 @@
  * token overlap (`similarity.ts` jaccard), never lexical.
  */
 
-import { jaccard, tokenise } from "../../brain/similarity.ts";
+import { jaccard, tokenise } from "../../text/index.ts";
 
 /**
  * Minimum structural token overlap (jaccard of prompt tokens vs a rated

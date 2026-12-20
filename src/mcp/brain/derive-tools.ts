@@ -13,11 +13,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import {
-  deriveFact,
-  DeriveFactError,
-  parseDeriveFactInput,
-} from "../../core/claims/derived-fact.ts";
 import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { writePreference } from "../../core/rules/preference.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
@@ -30,10 +25,32 @@ import { wrapToolErrors } from "./shared.ts";
 
 const TOOL = "brain_derive_fact";
 
+/**
+ * The unconfirmed window of a derived fact for `vault`: the configured
+ * `dream.unconfirmed_window_days`, or the default when the settings cannot
+ * be read, through the settings group of a policy handle opened here.
+ */
+async function unconfirmedWindowDays(vault: string, configPath: string): Promise<number> {
+  const { openPolicy } = await import("../../core/brain/policy/index.ts");
+  const policy = openPolicy({ vault, configPath });
+  try {
+    const settings = await policy.settings();
+    try {
+      return settings.loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
+    } catch {
+      return settings.DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
+    }
+  } finally {
+    policy.close();
+  }
+}
+
 async function toolBrainDeriveFact(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { deriveFact, DeriveFactError, parseDeriveFactInput } =
+    await import("../../core/claims/index.ts");
   return wrapToolErrors(TOOL, [DeriveFactError, ResponseShapeError], async () => {
     if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
       throw new MCPError(
@@ -55,6 +72,10 @@ async function toolBrainDeriveFact(
         now: new Date(),
         platformDirsEnv: processDirsEnv(),
         host: { memoryPageExists, writePreference },
+        unconfirmedWindowDays: await unconfirmedWindowDays(
+          ctx.vault,
+          ctx.configPath ?? defaultConfigPath(),
+        ),
         ...(readable !== undefined ? { readable } : {}),
       },
       // The ownership stamp resolves the writing identity from the

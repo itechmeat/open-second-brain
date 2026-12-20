@@ -27,6 +27,7 @@ import {
 } from "../../../src/core/claims/fact-extract.ts";
 import { compileDurabilityDenylist } from "../../../src/core/rules/gates/durability.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
+import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
 
 let vault: string;
 let configHome: string;
@@ -62,6 +63,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -103,6 +105,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -127,6 +130,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -172,6 +176,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -199,6 +204,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,

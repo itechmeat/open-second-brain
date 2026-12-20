@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The private-data guard of the topic and agent-context uses (design
@@ -54,10 +56,13 @@ describe("providerKeepsDataLocal", () => {
   const cfg = resolveDecisionModelConfig(
     {
       protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       env: ENV,
       config: config(),
       vault: null,
+
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
     },
     defaultConfigPath(),
   );
@@ -102,7 +107,7 @@ describe("isLoopbackUrl at the edges", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: ENV,
           config: {
             decision_model_enabled: "true",
@@ -114,6 +119,8 @@ describe("isLoopbackUrl at the edges", () => {
           },
           vault: null,
           thresholdsPath: null,
+
+          resolveSecret: resolveNamedSecret,
         },
         defaultConfigPath(),
       );
@@ -126,7 +133,12 @@ describe("isLoopbackUrl at the edges", () => {
           context: null,
         }),
         () => ({ rel_0: { type: "noul", instructions: "relevant?" } }),
-        { protectToOwner: restrictToOwner, config: cfg, env: ENV },
+        {
+          protectToOwner: restrictToOwner,
+          config: cfg,
+          env: ENV,
+          resolveSecret: resolveNamedSecret,
+        },
       );
       expect(result.status).toBe("degraded");
       expect(local.requests).toHaveLength(1);
@@ -143,10 +155,13 @@ describe("mayShareRecord", () => {
     const hosted = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -154,10 +169,13 @@ describe("mayShareRecord", () => {
     const loopback = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: { decision_model_enabled: "true", decision_model_provider: "laya" },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -168,10 +186,13 @@ describe("mayShareRecord", () => {
     const loopback = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: { decision_model_enabled: "true", decision_model_provider: "laya" },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -179,10 +200,13 @@ describe("mayShareRecord", () => {
     const hosted = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -193,12 +217,15 @@ describe("mayShareRecord", () => {
     const mixed = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config({
           decision_model_providers: "typesafe,laya",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -210,13 +237,16 @@ describe("mayShareRecord", () => {
     const opted = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config({
           decision_model_uses: "topic_route:shadow,neighbour_relevant:shadow",
           decision_model_private_uses: "topic_route",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -237,10 +267,13 @@ describe("shareableHeadFields", () => {
     const hosted = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -255,10 +288,13 @@ describe("shareableHeadFields", () => {
     const opted = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config({ decision_model_private_uses: "topic_route" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -271,10 +307,13 @@ describe("decision_model_private_uses parsing", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config({ decision_model_private_uses: "topic_route,neighbour_relevant" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -285,10 +324,13 @@ describe("decision_model_private_uses parsing", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -299,10 +341,13 @@ describe("decision_model_private_uses parsing", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: config({ decision_model_private_uses: "topic_route,rerank" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -315,10 +360,16 @@ describe("decision_model_private_uses parsing", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: { ...ENV, OPEN_SECOND_BRAIN_DECISION_MODEL_PRIVATE_USES: "event_kind" },
         config: config({ decision_model_private_uses: "topic_route" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { ...ENV, OPEN_SECOND_BRAIN_DECISION_MODEL_PRIVATE_USES: "event_kind" },
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );

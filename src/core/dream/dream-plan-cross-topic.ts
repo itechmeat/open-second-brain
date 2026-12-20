@@ -61,7 +61,7 @@ import type { RefreshResult } from "./dream-refresh.ts";
 import { JACCARD_MERGE_SUGGEST_THRESHOLD } from "../rules/merge-candidates.ts";
 import { preferenceOwner } from "../claims/owner-scoped-facts.ts";
 import { crossTopicLedgerPath } from "../state/machine-state-paths.ts";
-import { jaccard, tokenise } from "../brain/similarity.ts";
+import { jaccard, tokenise } from "../text/index.ts";
 import { isoDate } from "../brain/time.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainConfig } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";

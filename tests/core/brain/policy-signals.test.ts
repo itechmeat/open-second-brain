@@ -20,6 +20,12 @@ const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SIGNALS_DIR = "src/core/brain/policy/signals/";
 /** The one file outside the directory the facts read: a policy leaf of its own. */
 const POLICY_LEAVES: ReadonlySet<string> = new Set(["src/core/brain/policy/write-refusal-exit.ts"]);
+/**
+ * The kernel door the facts may read below them: the collision command the
+ * codes name lives in the text kernel, which loads no doctor, check, repair
+ * driver or host code.
+ */
+const KERNEL_DOORS: ReadonlySet<string> = new Set(["src/core/text/index.ts"]);
 const FRAGMENTS = ["table-repair-and-doctor.ts", "table-states.ts", "table-exits.ts"] as const;
 
 describe("the diagnostic facts below the repair driver", () => {
@@ -29,7 +35,7 @@ describe("the diagnostic facts below the repair driver", () => {
     const escaping = graph.edges
       .filter((edge) => edge.from.startsWith(SIGNALS_DIR))
       .filter((edge) => edge.external || !edge.to.startsWith(SIGNALS_DIR))
-      .filter((edge) => !POLICY_LEAVES.has(edge.to))
+      .filter((edge) => !POLICY_LEAVES.has(edge.to) && !KERNEL_DOORS.has(edge.to))
       .map(({ from, to }) => ({ from, to }));
     expect(escaping).toEqual([]);
   });
@@ -50,7 +56,6 @@ describe("the diagnostic facts below the repair driver", () => {
       "src/core/brain/doctor/storage-capacity.ts",
       "src/core/brain/doctor/store-check.ts",
       "src/core/brain/doctor/store-gap-check.ts",
-      "src/core/claims/entities/canonical.ts",
       "src/mcp/brain/ingest-source-tools.ts",
     ]);
   });

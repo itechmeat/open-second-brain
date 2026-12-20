@@ -11,12 +11,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { decomposeAtomicFacts } from "../../../core/claims/atomic-facts.ts";
-import { buildEntityIndex } from "../../../core/claims/entities/index-builder.ts";
-import { resolveEntityLexicon } from "../../../core/claims/entities/lexicon.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { claimsFromAssertion } from "../../../core/claims/truth/ingest.ts";
-import { appendClaimEvent } from "../../../core/claims/truth/store.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
@@ -25,6 +20,14 @@ const USAGE =
   "[--ingest --entity E] [--agent N] [--vault <path>] [--json]";
 
 export async function cmdBrainFacts(argv: string[]): Promise<number> {
+  const {
+    appendClaimEvent,
+    buildEntityIndex,
+    claimsFromAssertion,
+    decomposeAtomicFacts,
+    resolveEntityLexicon,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     file: { type: "string" },

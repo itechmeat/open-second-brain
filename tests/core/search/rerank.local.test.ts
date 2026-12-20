@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { test, expect } from "bun:test";
 
 import { LocalRerankProvider, scoreLocalRerank } from "../../../src/core/search/rerank/local.ts";
@@ -68,6 +69,8 @@ test("applyCrossEncoderRerank with kind 'local' reorders offline (no endpoint)",
   ];
   const reordered = await applyCrossEncoderRerank(results, "gradient descent", LOCAL, {
     protectToOwner: restrictToOwner,
+    env: process.env,
+    resolveSecret: resolveNamedSecret,
   });
   // The best lexical match for "gradient descent" is doc 2; it must lead.
   expect(reordered[0]!.path).toBe("2.md");
@@ -81,7 +84,7 @@ test("disabled rerank returns the identical reference (byte-identical)", async (
     results,
     "q",
     { ...LOCAL, enabled: false },
-    { protectToOwner: restrictToOwner },
+    { protectToOwner: restrictToOwner, env: process.env, resolveSecret: resolveNamedSecret },
   );
   expect(out).toBe(results);
 });

@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { persistTension } from "../../src/core/claims/tensions.ts";
-import type { NoteContradictionFinding } from "../../src/core/brain/policy/stance.ts";
+import type { NoteContradictionFinding } from "../../src/core/paths/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
 

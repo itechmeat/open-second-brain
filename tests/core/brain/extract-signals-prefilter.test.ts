@@ -63,6 +63,8 @@ import {
 } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 
 const NOW = new Date("2026-09-20T10:00:00Z");
 const SESSION = "sess-prefilter";
@@ -165,6 +167,9 @@ describe("off", () => {
           now: NOW,
           decisionModel,
           provider,
+
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
         },
         defaultConfigPath(),
       );
@@ -191,7 +196,15 @@ describe("off", () => {
       ].join("\n") + "\n",
     );
     expect(
-      resolveExtractPrefilterConfig(vault, configPath, restrictToOwner, processDirsEnv(), {}),
+      resolveExtractPrefilterConfig(
+        vault,
+        configPath,
+        restrictToOwner,
+        processDirsEnv(),
+        {},
+        decisionThresholdsPathFor({}, defaultConfigPath()),
+        resolveNamedSecret,
+      ),
     ).toBeNull();
     const withKey = resolveExtractPrefilterConfig(
       vault,
@@ -201,6 +214,8 @@ describe("off", () => {
       {
         O2B_TEST_DM_KEY: FAKE_DECISION_KEY,
       },
+      decisionThresholdsPathFor({}, defaultConfigPath()),
+      resolveNamedSecret,
     );
     expect(withKey?.uses.extract_prefilter).toBe("enforce");
     expect(
@@ -210,6 +225,8 @@ describe("off", () => {
         restrictToOwner,
         processDirsEnv(),
         {},
+        decisionThresholdsPathFor({}, defaultConfigPath()),
+        resolveNamedSecret,
       ),
     ).toBeNull();
   });
@@ -229,6 +246,8 @@ describe("shadow", () => {
         now: NOW,
         decisionModel: config("shadow"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -280,6 +299,8 @@ describe("enforce", () => {
         now: NOW,
         decisionModel: config("enforce"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -308,6 +329,8 @@ describe("enforce", () => {
         now: NOW,
         decisionModel: config("enforce"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -327,6 +350,8 @@ describe("enforce", () => {
         decisionModel: config("enforce"),
         provider,
         tokenImpactEnabled: true,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -360,6 +385,8 @@ describe("enforce", () => {
         decisionModel: config("enforce"),
         provider,
         tokenImpactEnabled: true,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -380,6 +407,8 @@ describe("enforce", () => {
         now: NOW,
         decisionModel: config("enforce"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -403,6 +432,8 @@ describe("budget split", () => {
         now: NOW,
         decisionModel: config("enforce", { maxStateTokens }),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -439,6 +470,8 @@ describe("budget split", () => {
         now: NOW,
         decisionModel: config("enforce", { maxStateTokens: 256 + 40 }),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -472,6 +505,8 @@ describe("failure", () => {
             now: NOW,
             decisionModel: config(mode),
             provider: new FakeDecisionProvider({ fail: reason }),
+            env: process.env,
+            resolveSecret: resolveNamedSecret,
           },
           defaultConfigPath(),
         );
@@ -508,6 +543,8 @@ describe("failure", () => {
         now: NOW,
         decisionModel: config("enforce", { dailyCostGateUsd: 1e-12 }),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -522,6 +559,8 @@ describe("failure", () => {
         now: NOW,
         decisionModel: config("enforce", { dailyCostGateUsd: 1e-12 }),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -550,6 +589,8 @@ test("private regions never reach the provider", async () => {
       now: NOW,
       decisionModel: config("shadow"),
       provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -601,6 +642,8 @@ describe("mining tombstone", () => {
         now: NOW,
         decisionModel: config("enforce"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -630,6 +673,8 @@ describe("mining tombstone", () => {
           now: NOW,
           decisionModel,
           provider,
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
         },
         defaultConfigPath(),
       );
@@ -658,6 +703,8 @@ describe("mining tombstone", () => {
         now: NOW,
         decisionModel: config("shadow"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -699,6 +746,8 @@ describe("mining tombstone", () => {
           now: NOW,
           decisionModel: config("enforce"),
           provider,
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
         },
         defaultConfigPath(),
       ),
@@ -739,6 +788,8 @@ describe("mining tombstone", () => {
         now: NOW,
         decisionModel: config("enforce"),
         provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -765,6 +816,8 @@ describe("mining tombstone", () => {
             now: NOW,
             decisionModel: null,
             force,
+            env: process.env,
+            resolveSecret: resolveNamedSecret,
           },
           defaultConfigPath(),
         );

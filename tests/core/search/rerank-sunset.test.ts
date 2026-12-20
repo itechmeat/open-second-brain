@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * The rerank sunset survey and the skip it drives: once a surveyed model's
  * announced shutdown date has passed, the cross-encoder stage makes no
@@ -168,6 +169,8 @@ describe("the stage under an injected survey", () => {
           skipped += 1;
         },
       },
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     return { out, skipped };
   }

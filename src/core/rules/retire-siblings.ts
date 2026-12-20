@@ -23,7 +23,7 @@ import {
   type NearDuplicatePoolEntry,
   type ReadableRef,
 } from "../brain/near-duplicate.ts";
-import { tokenise } from "../brain/similarity.ts";
+import { tokenise } from "../text/index.ts";
 import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "../brain/types.ts";
 
 export const RETIRE_SIBLING_TRIGGER_REASONS: ReadonlySet<BrainRetiredReason> = new Set([

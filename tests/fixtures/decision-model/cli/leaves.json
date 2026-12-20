@@ -1,0 +1,37 @@
+{
+  "check": {
+    "stdout": "decision model: disabled\n  enabled: false\n  provider: (not set) (adapter systemone)\n  base url: (not set)\n  model: (not set)\n  key variable: (not named)\n  uses: rerank:off, answerable:off, skills:off, extract_prefilter:off, dedup:off, tension:off, labels:off, recall_inject:off, topic_route:off, event_kind:off, human_readable:off, topic_new:off, topic_same:off, question_resolved:off, milestone_done:off, head_select:off, neighbour_relevant:off, pulse_ask:off\n  vault opt-out: no\n  timeout: 3000ms, max state: 32000 tokens\n  threshold profile: (unknown: no use enforces); max choice options: 255\n  tuning: no threshold profile resolves, so the source table alone gates enforce\n  eval grades: none cached\n  daily cost gate: $0.5; today (UTC): unknown\n  hint: the feature is off; to try it, set decision_model_enabled: \"true\", a decision_model_provider and one use in shadow (for example decision_model_uses: \"rerank:shadow\") in the machine config\n",
+    "stderr": "",
+    "returncode": 0
+  },
+  "report": {
+    "stdout": "decision model calls: 0\n",
+    "stderr": "",
+    "returncode": 0
+  },
+  "eval run": {
+    "stdout": "",
+    "stderr": "error: decision-model eval run needs an active config (status disabled); run `o2b decision-model check` for what is missing\n",
+    "returncode": 2
+  },
+  "eval list": {
+    "stdout": "eval grades: none cached\n",
+    "stderr": "",
+    "returncode": 0
+  },
+  "thresholds fit": {
+    "stdout": "",
+    "stderr": "error: decision-model thresholds fit: use 'rerank' has no labelled report to fit from; fittable uses: dedup, tension, labels, extract_prefilter; nothing was written\n",
+    "returncode": 2
+  },
+  "thresholds list": {
+    "stdout": "thresholds: <root>/decision-thresholds.json\nmodels: none stored\n",
+    "stderr": "",
+    "returncode": 0
+  },
+  "thresholds set": {
+    "stdout": "thresholds set: wrote injection_flag_min = 0.5 for model 'fake-model' (use rerank)\n  store: <root>/decision-thresholds.json\n",
+    "stderr": "",
+    "returncode": 0
+  }
+}

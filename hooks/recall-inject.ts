@@ -56,6 +56,7 @@ import {
 } from "../src/core/config.ts";
 import {
   decisionModelModeFor,
+  decisionThresholdsPathFor,
   resolveDecisionModelConfig,
 } from "../src/core/decision-model/config.ts";
 import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../src/core/audit/token-impact.ts";
@@ -99,6 +100,8 @@ import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+const { resolveNamedSecret: hookResolveSecret } =
+  await import("../src/core/brain/secrets/index.ts");
 
 /**
  * Record one decision on both surfaces: the hook audit trail, and the
@@ -204,12 +207,16 @@ async function decisionFilterFor(
   vault: string,
 ): Promise<RecallInjectFilter | undefined> {
   try {
+    const env = process.env;
     const cfg = resolveDecisionModelConfig(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: discoverConfig(configPath).data,
         vault,
+        env,
+        thresholdsPath: decisionThresholdsPathFor(env, defaultConfigPath()),
+        resolveSecret: hookResolveSecret,
       },
       defaultConfigPath(),
     );
@@ -217,8 +224,13 @@ async function decisionFilterFor(
     const { createRecallInjectDecisionFilter } =
       await import("../src/core/delivery/recall-inject-decision.ts");
     return (
-      createRecallInjectDecisionFilter({ config: cfg, vault, protectToOwner: restrictToOwner }) ??
-      undefined
+      createRecallInjectDecisionFilter({
+        config: cfg,
+        vault,
+        protectToOwner: restrictToOwner,
+        env,
+        resolveSecret: hookResolveSecret,
+      }) ?? undefined
     );
   } catch {
     return undefined;

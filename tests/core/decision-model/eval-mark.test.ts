@@ -1,3 +1,5 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The machine-side tuning mark and the measured gate (cycle 20261020,
@@ -54,7 +56,13 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { recallInjectFilterOutcome } from "../../../src/core/delivery/recall-inject.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
-const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
+const host = () => ({
+  protectToOwner: restrictToOwner,
+  markSource: processDirsEnv(),
+  env: process.env,
+  thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+  resolveSecret: resolveNamedSecret,
+});
 
 let tmp: string;
 let vault: string;
@@ -244,6 +252,9 @@ describe("validatedTuningMark", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const mark = validatedTuningMark("laya", "rerank", stateEnv);
     expect(mark?.use).toBe("rerank");
@@ -258,6 +269,9 @@ describe("validatedTuningMark", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const path = decisionModelTuningMarkPath(stateEnv, "laya", "rerank");
     const valid = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -317,6 +331,9 @@ describe("validatedTuningMark", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const path = decisionModelTuningMarkPath(stateEnv, "laya", "rerank");
     const valid = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -353,6 +370,9 @@ describe("the eval runner writes the mark only on a promote", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("promote");
     expect(result.mark_written).toBe(true);
@@ -366,6 +386,9 @@ describe("the eval runner writes the mark only on a promote", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const raw = JSON.parse(
       readFileSync(decisionModelTuningMarkPath(stateEnv, "laya", "rerank"), "utf8"),
@@ -384,6 +407,9 @@ describe("the eval runner writes the mark only on a promote", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("hold");
     expect(result.mark_written).toBe(false);
@@ -403,6 +429,9 @@ describe("the eval runner writes the mark only on a promote", () => {
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
       spec,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(short.verdict).toBe("not_enough_evidence");
     expect(short.mark_written).toBe(false);
@@ -413,6 +442,9 @@ describe("the eval runner writes the mark only on a promote", () => {
       config: evalConfig(null),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(profileless.verdict).toBe("promote");
     expect(profileless.mark_written).toBe(false);
@@ -460,6 +492,9 @@ describe("the measured gate", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const reader = machineTunedMarkReader(ENDPOINT, stateEnv);
     const cfg = resolveDecisionModelConfig(
@@ -503,6 +538,9 @@ describe("the measured gate", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const previous = process.env["XDG_STATE_HOME"];
     process.env["XDG_STATE_HOME"] = stateEnv.env["XDG_STATE_HOME"]!;
@@ -544,6 +582,9 @@ describe("the measured gate", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const path = decisionModelTuningMarkPath(stateEnv, "laya", "rerank");
     const legacy = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -576,6 +617,9 @@ describe("the measured gate", () => {
         provider,
         markSource: stateEnv,
         ...(spec !== undefined ? { spec } : {}),
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       });
     const reader = machineTunedMarkReader(ENDPOINT, stateEnv);
     const gated = () =>
@@ -628,6 +672,9 @@ describe("the measured gate", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const path = decisionModelTuningMarkPath(stateEnv, "laya", "rerank");
     const valid = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -663,6 +710,9 @@ describe("the measured gate", () => {
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         markSource: stateEnv,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       });
       resetTuningMarkCache();
       const after = resolveDecisionModelConfig(
@@ -696,6 +746,9 @@ describe("the measured gate", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const cfg = resolveDecisionModelConfig(
       {

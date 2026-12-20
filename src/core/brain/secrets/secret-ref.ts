@@ -22,15 +22,9 @@ export interface SecretReferenceStatus {
 
 export type SecretProvider = Readonly<Record<string, string | undefined>>;
 
-export class SecretReferenceError extends Error {
-  readonly nameValue: string;
+import { SecretReferenceError, isSecretReferenceValue } from "../../paths/index.ts";
 
-  constructor(message: string, nameValue: string) {
-    super(message);
-    this.name = "SecretReferenceError";
-    this.nameValue = nameValue;
-  }
-}
+export { SecretReferenceError, isSecretReferenceValue };
 
 /**
  * The reference body spells every name the custody store can hold (its
@@ -61,15 +55,6 @@ export function parseSecretReference(value: unknown): SecretReference | null {
   const match = SECRET_REFERENCE_RE.exec(value.trim());
   if (!match) return null;
   return Object.freeze({ raw: value.trim(), name: match[1]! });
-}
-
-/**
- * Whether a config value claims to be a reference. `$secret:` with a
- * malformed body is still reference-shaped - it resolves to a
- * `SecretReferenceError`, never to the literal text.
- */
-export function isSecretReferenceValue(value: unknown): boolean {
-  return typeof value === "string" && value.trimStart().startsWith(REFERENCE_PREFIX);
 }
 
 /**

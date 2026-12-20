@@ -9,11 +9,6 @@
  */
 
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
-import {
-  DEAD_END_MAX_ACTIVE,
-  listDeadEnds,
-  recordDeadEnd,
-} from "../../../core/claims/dead-ends.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 const USAGE =
@@ -21,6 +16,9 @@ const USAGE =
   "[--approach T --reason T [--context T]] [--max-active N] [--agent N] [--vault <path>] [--json]";
 
 export async function cmdBrainDeadEnd(argv: string[]): Promise<number> {
+  const { DEAD_END_MAX_ACTIVE, listDeadEnds, recordDeadEnd } =
+    await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     approach: { type: "string" },

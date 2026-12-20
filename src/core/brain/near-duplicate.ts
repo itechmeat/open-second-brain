@@ -12,7 +12,7 @@
  * explicitly, so every unfiltered call site stays visible in the diff.
  */
 
-import { jaccard } from "./similarity.ts";
+import { jaccard } from "../text/index.ts";
 
 export type NearDuplicateMethod = "lexical" | "embedding";
 export type ReadableRef = (ref: string) => boolean;

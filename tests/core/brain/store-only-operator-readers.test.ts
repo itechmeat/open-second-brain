@@ -70,6 +70,7 @@ import {
 } from "../../../src/core/rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
+import { loadBrainConfig as policyLoadBrainConfig } from "../../helpers/policy-capabilities.ts";
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
 const SCHEMA_REPORT_READS = {
@@ -85,6 +86,7 @@ const SCHEMA_REPORT_READS = {
     frontmatter: Readonly<Record<string, unknown>>,
     raw: string | null,
   ) => parseStoreSignal(path, frontmatter, raw),
+  loadBrainConfig: policyLoadBrainConfig,
 };
 
 type Reader = (vault: string) => unknown;

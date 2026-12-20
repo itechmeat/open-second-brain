@@ -36,7 +36,6 @@ import {
 } from "../../brain/ledger-shards.ts";
 import { normalizeEntityName } from "../entities/canonical.ts";
 import { VALID_FROM_KEY, VALID_UNTIL_KEY } from "./frontmatter-validity.ts";
-import { resolveNotePath } from "../../brain/note-path.ts";
 import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "../../brain/wikilink.ts";
 import { computeTruthState } from "./fold.ts";
 import {
@@ -65,6 +64,7 @@ import { isStoreOnly } from "../../store/store-only.ts";
 import { routeWrite } from "../../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, truthClaimRowRecord } from "../../store/dual-write-records.ts";
 import { claimSourceIsPrivate } from "../../store/reference-privacy.ts";
+import { resolveNotePathIn } from "../../paths/index.ts";
 
 /** Default cap on retained claim events (explicit sweep only). */
 export const CLAIM_EVENT_MAX_COUNT = 10000;
@@ -155,7 +155,7 @@ function sourceFrontmatterWindow(
   for (const candidate of candidates) {
     let path: string;
     try {
-      path = resolveNotePath(vault, candidate, { mustExist: false });
+      path = resolveNotePathIn({ vaultRoot: vault }, candidate, { mustExist: false });
     } catch {
       return null; // lexical traversal or symlink escape: unreadable.
     }

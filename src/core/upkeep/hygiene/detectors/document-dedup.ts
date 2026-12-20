@@ -66,7 +66,7 @@ import { compositeScopeKey, scopeFromFrontmatter } from "../../../scope-key.ts";
 import { BRAIN_SOURCES_REL } from "../../../brain/paths.ts";
 import { BRAIN_SOURCE_KIND } from "../../../sources/ingest/ingest.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS, roundScore } from "../../../brain/near-duplicate.ts";
-import { findSimilarPairs, tokenise } from "../../../brain/similarity.ts";
+import { findSimilarPairs, tokenise } from "../../../text/index.ts";
 import {
   isMergeResolved,
   mergePointerLookup,

@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * Rerank kind `decision-model` (issue #213, Part 2), driven through
  * `applyCrossEncoderRerank` with an injected fake decision provider.
@@ -103,6 +104,8 @@ describe("decision-model rerank", () => {
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out.map((r) => r.path)).toEqual([
       "note-2.md",
@@ -130,6 +133,8 @@ describe("decision-model rerank", () => {
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out).toBe(RESULTS);
     const records = listDecisionModelCalls(vault);
@@ -151,6 +156,8 @@ describe("decision-model rerank", () => {
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: (path) =>
         path === "note-1.md" ? ["private"] : path === "note-4.md" ? null : [],
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const sent = JSON.stringify(provider.requests[0]!.state);
     expect(sent).not.toContain("note 1");
@@ -171,6 +178,8 @@ describe("decision-model rerank", () => {
       decisionProvider: new FakeDecisionProvider({ answer: byNote({ 0: 0.1, 2: 0.2, 3: 0.9 }) }),
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: (path) => (path === "note-1.md" ? ["private"] : []),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const payload = listDecisionModelCalls(vault)[0]!.payload;
     expect(payload["heuristic_order"]).toEqual([
@@ -187,6 +196,8 @@ describe("decision-model rerank", () => {
     const out = await applyCrossEncoderRerank(RESULTS, "q", config("enforce"), {
       protectToOwner: restrictToOwner,
       decisionProvider: provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out).toBe(RESULTS);
     expect(provider.requests).toHaveLength(0);
@@ -201,6 +212,8 @@ describe("decision-model rerank", () => {
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out[1]).toBe(RESULTS[1]!);
     expect(out.map((r) => r.path).slice(0, 4)).toEqual([
@@ -220,6 +233,8 @@ describe("decision-model rerank", () => {
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out.map((r) => r.path).slice(0, 4)).toEqual([
       "note-2.md",
@@ -240,6 +255,8 @@ describe("decision-model rerank", () => {
       decisionProvider: provider,
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out[1]!.path).toBe("note-1.md");
     expect(out[1]!.reasons).toContain("decision_model_injection_suspected");
@@ -255,6 +272,8 @@ describe("decision-model rerank", () => {
       }),
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const payload = listDecisionModelCalls(vault)[0]!.payload;
     expect(payload["decision_permutation"]).toEqual([2, 3, 1, 0]);
@@ -268,6 +287,8 @@ describe("decision-model rerank", () => {
       protectToOwner: restrictToOwner,
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out).toBe(RESULTS);
     expect(provider.requests).toHaveLength(0);
@@ -282,6 +303,8 @@ describe("decision-model rerank", () => {
       resolvePrivateRegions: NO_REGIONS,
       resolveVisibility: PUBLIC,
       onTelemetry: (e) => events.push(e),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out).toBe(RESULTS);
     expect(events).toEqual([]);
@@ -299,6 +322,8 @@ describe("decision-model rerank", () => {
       onDecisionExtras: (e) => {
         extras = e;
       },
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(Object.keys(off.requests[0]!.questions)).not.toContain("answerable");
     expect(extras).toBeUndefined();
@@ -312,6 +337,8 @@ describe("decision-model rerank", () => {
       onDecisionExtras: (e) => {
         extras = e;
       },
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(Object.keys(on.requests[0]!.questions)).toContain("answerable");
     expect(extras).toEqual({

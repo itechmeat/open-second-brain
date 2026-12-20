@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b decision-model thresholds fit|list|set` (issue #264) and the
@@ -28,7 +30,6 @@ import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { REPORT_READS } from "../helpers/report-reads.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -414,7 +415,6 @@ describe("shadow messaging", () => {
   test("check names the model without stored thresholds and the tuning command", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -427,6 +427,12 @@ describe("shadow messaging", () => {
         vault: null,
         env: cliEnv() as unknown as NodeJS.ProcessEnv,
         markSource: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          cliEnv() as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -458,7 +464,6 @@ describe("shadow messaging", () => {
     expect(set.returncode).toBe(0);
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -471,6 +476,12 @@ describe("shadow messaging", () => {
         vault: null,
         env: cliEnv() as unknown as NodeJS.ProcessEnv,
         markSource: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          cliEnv() as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -482,7 +493,6 @@ describe("shadow messaging", () => {
     // model id, never the provider preset.
     const other = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -495,6 +505,12 @@ describe("shadow messaging", () => {
         vault: null,
         env: cliEnv() as unknown as NodeJS.ProcessEnv,
         markSource: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          cliEnv() as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );

@@ -21,7 +21,7 @@
 import { isMergeResolved, mergePointerLookup } from "./lifecycle/page-axes.ts";
 import { memoryFolderPages } from "./memory-pages.ts";
 import { parsePreferenceMeta } from "./preference.ts";
-import { findSimilarPairs, tokenise } from "../brain/similarity.ts";
+import { findSimilarPairs, tokenise } from "../text/index.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../brain/types.ts";
 
 /** Inclusive lower bound for surfacing a pair to the digest. */

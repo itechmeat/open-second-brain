@@ -376,21 +376,56 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
  */
 const IMPORT_RE = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"([^"]+)"/g;
 
+/** The claims door replaces module-internal paths after the declaration. */
+const CLAIMS_DOOR_RE = /(?:^|\/)core\/claims\/index\.ts$/;
+const CLAIMS_DOOR_IDENTIFIERS: ReadonlySet<string> = new Set(
+  NOTE_CONTENT_PRODUCERS.filter((rule) => rule.specifierIncludes.startsWith("/claims/")).flatMap(
+    (rule) => rule.identifiers,
+  ),
+);
+const DYNAMIC_DESTRUCTURE_RE =
+  /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
+const DYNAMIC_NAMESPACE_RE =
+  /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
+
+function destructuredNames(raw: string): Set<string> {
+  return new Set(
+    raw.split(",").map((name) => {
+      const clean = name
+        .trim()
+        .replace(/^type\s+/, "")
+        .trim()
+        .split(/\s+as\s+/)[0]!
+        .trim();
+      return clean;
+    }),
+  );
+}
+
 /** Whether `text` imports any {@link NOTE_CONTENT_PRODUCERS} primitive. */
 function importsNoteContentPrimitive(text: string): boolean {
   for (const match of text.matchAll(IMPORT_RE)) {
-    const names = new Set(
-      match[1]!.split(",").map((n) =>
-        n
-          .trim()
-          .split(/\s+as\s+/)[0]!
-          .trim(),
-      ),
-    );
+    const names = destructuredNames(match[1]!);
     const specifier = match[2]!;
+    if (CLAIMS_DOOR_RE.test(specifier)) {
+      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+      continue;
+    }
     for (const rule of NOTE_CONTENT_PRODUCERS) {
       if (!specifier.includes(rule.specifierIncludes)) continue;
       if (rule.identifiers.some((id) => names.has(id))) return true;
+    }
+  }
+  for (const match of text.matchAll(DYNAMIC_DESTRUCTURE_RE)) {
+    if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
+    const names = destructuredNames(match[1]!);
+    if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+  }
+  for (const match of text.matchAll(DYNAMIC_NAMESPACE_RE)) {
+    if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
+    const alias = match[1]!;
+    for (const identifier of CLAIMS_DOOR_IDENTIFIERS) {
+      if (new RegExp(`\\b${alias}\\.${identifier}\\b`).test(text)) return true;
     }
   }
   return false;

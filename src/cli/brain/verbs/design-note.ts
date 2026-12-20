@@ -19,11 +19,6 @@ import { relative } from "node:path";
 
 import { canonicalNotePath } from "../../../core/path-safety.ts";
 
-import {
-  commitDesignNote,
-  DesignNoteError,
-  planDesignNote,
-} from "../../../core/claims/design-note.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import {
   parsePayloadJson,
@@ -48,14 +43,10 @@ const USAGE =
   "usage: o2b brain design-note <topic> [--payload <json> | --payload-file <path>] " +
   "[--agent <name>] [--vault <path>] [--json]";
 
-/** Refusals the caller caused, reported without a stack. */
-const NAMED_REFUSALS = [DesignNoteError, ResponseShapeError, ResponseCheckError] as const;
-
-function isNamedRefusal(err: unknown): err is Error {
-  return NAMED_REFUSALS.some((type) => err instanceof type);
-}
-
 export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
+  const { commitDesignNote, DesignNoteError, planDesignNote } =
+    await import("../../../core/claims/index.ts");
+  const namedRefusals = [DesignNoteError, ResponseShapeError, ResponseCheckError] as const;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     agent: { type: "string" },
@@ -162,9 +153,10 @@ export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
     if (strip !== undefined) ok(payloadStripNote(strip));
     return 0;
   } catch (err) {
-    const message = isNamedRefusal(err)
-      ? err.message
-      : `design-note failed: ${(err as Error).message ?? String(err)}`;
+    const message =
+      err instanceof Error && namedRefusals.some((type) => err instanceof type)
+        ? err.message
+        : `design-note failed: ${(err as Error).message ?? String(err)}`;
     if (asJson) {
       okJson({ ok: false, message });
       return 1;

@@ -19,16 +19,16 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  resolveDecisionModelConfig,
-  type ResolvedDecisionModelConfig,
-} from "../../src/core/decision-model/config.ts";
-import type { DecisionModelAdapter } from "../../src/core/decision-model/presets.ts";
-import type { DecisionRequest } from "../../src/core/decision-model/contract.ts";
-import { makeDecisionProvider } from "../../src/core/decision-model/provider.ts";
-import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
-import { runDecision } from "../../src/core/decision-model/run.ts";
-import {
   decisionThresholdsPath,
+  makeDecisionProvider,
+  resolveDecisionModelConfig,
+  runDecision,
+  type ResolvedDecisionModelConfig,
+} from "../../src/core/decision-model/index.ts";
+import type { DecisionRequest } from "../../src/core/decision-model/contract.ts";
+import type { DecisionModelAdapter } from "../../src/core/decision-model/presets.ts";
+import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
+import {
   resetThresholdsStoreCache,
   writeThresholdEntry,
 } from "../../src/core/decision-model/thresholds.ts";
@@ -429,11 +429,12 @@ describe("decision-model wire goldens", () => {
           protectToOwner: host().protectToOwner,
           config: cfg,
           env: ENV,
+          resolveSecret: host().resolveSecret,
           secretsVault: null,
         },
       );
       expect(result.status).toBe("ok");
-      const provider = makeDecisionProvider(cfg, ENV, host().protectToOwner);
+      const provider = makeDecisionProvider(cfg, ENV, host().protectToOwner, host().resolveSecret);
       expect(provider).not.toBeNull();
       expect(provider!.name).toBe(route.provider);
       expect(server.requests).toHaveLength(1);

@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Threshold profiles hold for every use, not only rerank: `enforce` on a
@@ -78,11 +80,13 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: ENV,
           config: config(profile),
           vault,
           thresholdsPath: null,
+
+          resolveSecret: resolveNamedSecret,
         },
         defaultConfigPath(),
       );
@@ -105,7 +109,13 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
             context: null,
           }),
           () => ({ q_0: { type: "noul", instructions: "Is it?" } }),
-          { protectToOwner: restrictToOwner, config: cfg, provider: new FakeDecisionProvider() },
+          {
+            protectToOwner: restrictToOwner,
+            config: cfg,
+            provider: new FakeDecisionProvider(),
+            env: process.env,
+            resolveSecret: resolveNamedSecret,
+          },
         );
         expect(`${use}: ${result.status}`).toBe(`${use}: ok`);
         expect(result.status === "ok" ? `${use}: ${result.mode}` : "").toBe(
@@ -126,11 +136,14 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
   test("check lists every use and names each shadow-only one", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: config("laya"),
         vault,
         env: ENV,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );

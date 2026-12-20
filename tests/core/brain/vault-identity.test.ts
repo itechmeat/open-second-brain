@@ -122,12 +122,14 @@ import { attestationIndexStamp } from "../../../src/core/search/attestation-inde
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
+import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
   refuseDocumentDeny,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
+  writeSharedSettingEntries,
 };
 
 let vault: string;
@@ -999,6 +1001,7 @@ describe("the guard fires on Brain write paths", () => {
             agent: "test-agent",
             now: NOW,
             platformDirsEnv: processDirsEnv(),
+            governWritePath,
           },
           defaultConfigPath(),
         ),

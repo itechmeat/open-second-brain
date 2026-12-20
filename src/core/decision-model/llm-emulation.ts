@@ -34,7 +34,7 @@
  * configured prices or unknown.
  */
 
-import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../text/index.ts";
 import { redactForEgress } from "../egress/guard.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { assertHttpEgressEndpoint, resolveOpenAiCompatEndpoint } from "../egress/http-endpoint.ts";

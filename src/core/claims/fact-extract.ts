@@ -27,11 +27,9 @@ import { createHash } from "node:crypto";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
 import { appendLogEvent } from "../brain/log.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import { sanitiseTextField } from "../redactor.ts";
 import { resolveWriteApprovalEnabled } from "../brain/pending.ts";
-import { loadGuardrailsConfigSafe } from "../brain/policy/config-exports.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
@@ -46,6 +44,7 @@ import {
 } from "./entities/canonical.ts";
 import { resolveEntityLexicon } from "./entities/lexicon.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./entities/status-scope.ts";
+import { isoSecondAt, isoDateAt } from "../paths/index.ts";
 
 export type FactFamily = "url" | "email" | "quantity";
 
@@ -277,24 +276,24 @@ export interface RouteFactsInput {
   readonly configPath: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   /**
-   * Ambient extraction consent (Task 11). When omitted the router
-   * resolves `guardrails.ambient_writeback` from the vault guardrails
-   * config on the capture; tests inject the boolean directly. An explicit
+   * Ambient extraction consent (Task 11): `guardrails.ambient_writeback`
+   * of the vault, which the caller reads through the settings group of the
+   * policy module (`loadGuardrailsConfigSafe`). Required. An explicit
    * `false` withholds the WHOLE capture before any gate runs: no signal
    * is written, no dedup entry is consumed, and one counted, logged
    * `ambient-withheld` event records the withholding (real runs only).
-   * Absent/`true` keeps the lane running.
+   * `true` keeps the lane running.
    */
-  readonly ambientWriteback?: boolean;
+  readonly ambientWriteback: boolean;
   /**
-   * Ambient signal TTL in days (Task 11). When omitted the router
-   * resolves `guardrails.ambient_ttl_days` from the vault guardrails
-   * config; tests inject the number directly. `N > 0` stamps
+   * Ambient signal TTL in days (Task 11): `guardrails.ambient_ttl_days`
+   * of the vault, read by the caller with the consent above. Required.
+   * `N > 0` stamps
    * `expiration_date = created + N` on every ambient-extracted signal
    * through the validated `writeSignal` chokepoint, so `filterExpired`
    * drops it at read; `0` (the default) stamps nothing, byte-identical.
    */
-  readonly ambientTtlDays?: number;
+  readonly ambientTtlDays: number;
   /**
    * Told of each fact whose signal write was refused (a busy lock, a store
    * failure), for a caller that counts such skips (the session capture
@@ -394,7 +393,7 @@ export function buildAnchorables(
         appendLogEvent(
           vault,
           {
-            timestamp: isoSecond(now),
+            timestamp: isoSecondDate(now),
             eventType: BRAIN_LOG_EVENT_KIND.entityAnchorSkip,
             body: { entity: entity.id, name: entity.name, reason: nameVerdict.reason!, agent },
           },
@@ -510,25 +509,25 @@ export function routeExtractedFacts(
   let deduped = 0;
   let durabilityRejected = 0;
 
-  // Ambient consent and TTL (Task 11), resolved once per capture. An
-  // injected value wins (tests); otherwise the vault guardrails config
-  // decides. Unlike the A2/A3 seams below, the config is consulted on dry
-  // runs too, deliberately: consent changes what a rehearsal may forecast,
-  // so a dry run against a consent-off vault must forecast nothing rather
-  // than promise writes the operator withheld. An ABSENT config falls open
-  // to today's behaviour (lane on, no stamp) inside the loader itself; a
-  // PRESENT-but-unreadable one raises the named BrainConfigError like at
-  // every other consumer of the safe loaders - an unreadable file is where
+  // Ambient consent and TTL (Task 11), read once per capture by the caller
+  // from the vault guardrails config. Unlike the A2/A3 seams below, they
+  // bind dry runs too, deliberately: consent changes what a dry run may
+  // forecast, so a dry run against a consent-off vault must forecast nothing
+  // rather than promise writes the operator withheld. An ABSENT config falls
+  // open to today's behaviour (lane on, no stamp) inside the caller's safe
+  // loader; a PRESENT-but-unreadable one raises the named BrainConfigError
+  // there - an unreadable file is where
   // an explicit `ambient_writeback: false` would most likely live, and
   // answering with the default would silently open the lane the operator
   // closed.
-  let ambientWriteback = input.ambientWriteback ?? true;
-  let ambientTtlDays = input.ambientTtlDays ?? 0;
-  if (input.ambientWriteback === undefined || input.ambientTtlDays === undefined) {
-    const guardrails = loadGuardrailsConfigSafe(vault, configPath);
-    if (input.ambientWriteback === undefined) ambientWriteback = guardrails.ambient_writeback;
-    if (input.ambientTtlDays === undefined) ambientTtlDays = guardrails.ambient_ttl_days;
+  if (typeof input.ambientWriteback !== "boolean") {
+    throw new TypeError("routeExtractedFacts requires ambientWriteback from the caller");
   }
+  if (typeof input.ambientTtlDays !== "number" || !Number.isFinite(input.ambientTtlDays)) {
+    throw new TypeError("routeExtractedFacts requires ambientTtlDays from the caller");
+  }
+  const ambientWriteback = input.ambientWriteback;
+  const ambientTtlDays = input.ambientTtlDays;
 
   // Consent boundary: an explicit `ambient_writeback: false` withholds the
   // whole capture BEFORE any gate or dedup consumption - no signal is
@@ -543,7 +542,7 @@ export function routeExtractedFacts(
         appendLogEvent(
           vault,
           {
-            timestamp: isoSecond(input.now),
+            timestamp: isoSecondDate(input.now),
             eventType: BRAIN_LOG_EVENT_KIND.ambientWithheld,
             agent: input.agent,
             body: { count: String(count), session_ref: input.sessionRef, agent: input.agent },
@@ -617,7 +616,7 @@ export function routeExtractedFacts(
           appendLogEvent(
             vault,
             {
-              timestamp: isoSecond(input.now),
+              timestamp: isoSecondDate(input.now),
               eventType: BRAIN_LOG_EVENT_KIND.durabilitySkip,
               agent: input.agent,
               body: {
@@ -660,8 +659,8 @@ export function routeExtractedFacts(
           signal: "positive",
           agent: input.agent,
           principle: fact.text,
-          created_at: isoSecond(input.now),
-          date: isoDate(input.now),
+          created_at: isoSecondDate(input.now),
+          date: isoDateDate(input.now),
           slug: topic,
           source: [`[[${input.sessionRef}]]`],
           source_type: BRAIN_SIGNAL_SOURCE_TYPE.extracted,
@@ -673,7 +672,9 @@ export function routeExtractedFacts(
           // and keeps the write byte-identical.
           ...(ambientTtlDays > 0
             ? {
-                expiration_date: isoSecond(new Date(input.now.getTime() + ambientTtlDays * DAY_MS)),
+                expiration_date: isoSecondDate(
+                  new Date(input.now.getTime() + ambientTtlDays * DAY_MS),
+                ),
               }
             : {}),
           ...(anchors.length > 0 ? { raw: `entities: ${anchors.join(", ")}` } : {}),
@@ -703,4 +704,14 @@ export function routeExtractedFacts(
     durabilityRejected,
     ambientWithheld: 0,
   };
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
+}
+
+function isoDateDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoDateAt({ nowMs: value.getTime() });
 }

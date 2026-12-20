@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Self-hosted presets (`laya`, `openjev`), per-preset limits and threshold
@@ -86,10 +88,13 @@ describe("self-hosted presets", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: {},
           config: preset(name),
           vault: null,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -98,7 +103,7 @@ describe("self-hosted presets", () => {
       expect(cfg.model).toBe(model);
       expect(cfg.envKey).toBeNull();
       expect(cfg.keyRequired).toBe(false);
-      expect(makeDecisionProvider(cfg, {}, restrictToOwner)).not.toBeNull();
+      expect(makeDecisionProvider(cfg, {}, restrictToOwner, resolveNamedSecret)).not.toBeNull();
     }
   });
 
@@ -106,31 +111,37 @@ describe("self-hosted presets", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("laya", {
           decision_model_base_url: "https://laya.example.com",
           decision_model_env_key: "O2B_TEST_LAYA_KEY",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
     expect(cfg.status).toBe("no_key");
-    expect(makeDecisionProvider(cfg, {}, restrictToOwner)).toBeNull();
+    expect(makeDecisionProvider(cfg, {}, restrictToOwner, resolveNamedSecret)).toBeNull();
   });
 
   test("compatible keeps needing a named key, even on loopback", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("compatible", {
           decision_model_base_url: "http://127.0.0.1:8080",
           decision_model_id: "local-model",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -141,10 +152,13 @@ describe("self-hosted presets", () => {
     const laya = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("laya"),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -152,10 +166,13 @@ describe("self-hosted presets", () => {
     const openjev = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("openjev"),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -163,10 +180,13 @@ describe("self-hosted presets", () => {
     const raised = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("laya", { decision_model_max_state_tokens: "6000" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -174,10 +194,13 @@ describe("self-hosted presets", () => {
     const clamped = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("laya", { decision_model_max_state_tokens: "50000" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -190,14 +213,17 @@ describe("self-hosted presets", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env,
           config: preset("openjev", { decision_model_base_url: server.url, ...extra }),
           vault: null,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
-      await makeDecisionProvider(cfg, env, restrictToOwner)!.decide(
+      await makeDecisionProvider(cfg, env, restrictToOwner, resolveNamedSecret)!.decide(
         { use: "rerank", state: "s", questions: { q: { type: "noul", instructions: "q?" } } },
         { timeoutMs: 2000 },
       );
@@ -215,10 +241,13 @@ describe("self-hosted presets", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("openjev", { decision_model_base_url: server.url }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -228,7 +257,12 @@ describe("self-hosted presets", () => {
         "rerank",
         () => ({ kind: "ok", state: "s", candidateCount: n, context: null }),
         () => ({ pick: choice(n) }),
-        { protectToOwner: restrictToOwner, config: cfg, env: {} },
+        {
+          protectToOwner: restrictToOwner,
+          config: cfg,
+          env: {},
+          resolveSecret: resolveNamedSecret,
+        },
       );
     server.setReply(() => ({
       json: {
@@ -251,13 +285,19 @@ describe("threshold profiles", () => {
     const jev = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: { O2B_TEST_TS_KEY: FAKE_DECISION_KEY },
         config: preset("typesafe", {
           decision_model_env_key: "O2B_TEST_TS_KEY",
           decision_model_uses: allEnforce,
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { O2B_TEST_TS_KEY: FAKE_DECISION_KEY },
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -273,11 +313,13 @@ describe("threshold profiles", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("laya", { decision_model_uses: "rerank:enforce,skills:shadow" }),
         vault: null,
         thresholdsPath: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -300,10 +342,13 @@ describe("threshold profiles", () => {
     const unknown = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env,
         config: base,
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -312,10 +357,13 @@ describe("threshold profiles", () => {
     const jev = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env,
         config: { ...base, decision_model_threshold_profile: "jev-1.13" },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -323,10 +371,13 @@ describe("threshold profiles", () => {
     const bad = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env,
         config: { ...base, decision_model_threshold_profile: "jev-9" },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -338,7 +389,7 @@ describe("threshold profiles", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: preset("laya", {
           decision_model_uses: "rerank:enforce",
@@ -346,6 +397,8 @@ describe("threshold profiles", () => {
         }),
         vault: null,
         thresholdsPath: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -359,11 +412,14 @@ describe("check and doctor for the new presets", () => {
   test("check warns once that enforce runs as shadow; the hot path never does", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: preset("laya", { decision_model_uses: "rerank:enforce" }),
         vault: null,
         env: {},
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -380,11 +436,14 @@ describe("check and doctor for the new presets", () => {
   test("check prints the licence note for openjev only", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: preset("openjev"),
         vault: null,
         env: {},
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -396,7 +455,7 @@ describe("check and doctor for the new presets", () => {
   test("check flags an uncalibrated provider", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: preset("llm-emulation", {
           decision_model_base_url: "https://api.example.com/v1",
@@ -405,6 +464,12 @@ describe("check and doctor for the new presets", () => {
         }),
         vault: null,
         env: { O2B_TEST_EMU_KEY: FAKE_DECISION_KEY },
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { O2B_TEST_EMU_KEY: FAKE_DECISION_KEY },
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -416,7 +481,7 @@ describe("check and doctor for the new presets", () => {
   test("check warns that an unpriced llm-emulation under-counts the daily cost gate", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: preset("llm-emulation", {
           decision_model_base_url: "https://api.example.com/v1",
@@ -425,6 +490,12 @@ describe("check and doctor for the new presets", () => {
         }),
         vault: null,
         env: { O2B_TEST_EMU_KEY: FAKE_DECISION_KEY },
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { O2B_TEST_EMU_KEY: FAKE_DECISION_KEY },
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -432,7 +503,7 @@ describe("check and doctor for the new presets", () => {
     // Priced, the unpriced-route warning goes.
     const priced = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: preset("llm-emulation", {
           decision_model_base_url: "https://api.example.com/v1",
@@ -443,6 +514,12 @@ describe("check and doctor for the new presets", () => {
         }),
         vault: null,
         env: { O2B_TEST_EMU_KEY: FAKE_DECISION_KEY },
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { O2B_TEST_EMU_KEY: FAKE_DECISION_KEY },
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -482,10 +559,13 @@ describe("the converse preset", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: converseConfig(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -497,7 +577,7 @@ describe("the converse preset", () => {
     expect(cfg.calibrated).toBe(false);
     expect(cfg.thresholdProfile).toBe("converse");
     expect(cfg.envKey).toBe("O2B_TEST_CONVERSE_KEY");
-    const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
+    const provider = makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret);
     expect(provider).toBeInstanceOf(ConverseDecisionProvider);
     expect(provider!.calibrated).toBe(false);
   });
@@ -507,10 +587,13 @@ describe("the converse preset", () => {
     const refused = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: enforcing,
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -519,13 +602,16 @@ describe("the converse preset", () => {
     const allowed = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: converseConfig({
           decision_model_uses: "rerank:enforce",
           decision_model_allow_uncalibrated: "true",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -539,26 +625,32 @@ describe("the converse preset", () => {
     const local = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: converseConfig({ decision_model_base_url: "http://127.0.0.1:9000" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
     expect(local.status).toBe("no_key");
     expect(local.keyRequired).toBe(true);
-    expect(makeDecisionProvider(local, {}, restrictToOwner)).toBeNull();
+    expect(makeDecisionProvider(local, {}, restrictToOwner, resolveNamedSecret)).toBeNull();
   });
 
   test("state clamps to the preset ceiling", () => {
     const clamped = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: converseConfig({ decision_model_max_state_tokens: "50000" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -570,7 +662,7 @@ describe("the converse preset", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: converseConfig({
           decision_model_uses: "rerank:enforce",
@@ -578,6 +670,9 @@ describe("the converse preset", () => {
           decision_model_threshold_profile: "jev-1.13",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -591,11 +686,14 @@ describe("the converse preset", () => {
   test("check lists the adapter and the profile and never the key value", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: converseConfig(),
         vault: null,
         env: ENV,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -613,11 +711,14 @@ describe("the converse preset", () => {
   test("check warns that the unpriced converse route is invisible to the daily cost gate", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: converseConfig(),
         vault: null,
         env: ENV,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -627,11 +728,14 @@ describe("the converse preset", () => {
     // the warning holds until the output price joins it.
     const inputOnly = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: converseConfig({ decision_model_input_price_usd_per_mtok: "0.05" }),
         vault: null,
         env: ENV,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -639,7 +743,7 @@ describe("the converse preset", () => {
     // Priced on both, the warning goes.
     const priced = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: converseConfig({
           decision_model_input_price_usd_per_mtok: "0.05",
@@ -647,6 +751,9 @@ describe("the converse preset", () => {
         }),
         vault: null,
         env: ENV,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );

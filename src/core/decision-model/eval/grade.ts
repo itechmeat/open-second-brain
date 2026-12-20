@@ -52,7 +52,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { DecisionModelUse, DecisionProvider } from "../contract.ts";
-import type { ResolvedDecisionModelConfig } from "../config-types.ts";
+import type { ResolveDecisionSecret, ResolvedDecisionModelConfig } from "../config-types.ts";
 import {
   decisionEvalSpecFor,
   decisionEvalSpecHash,
@@ -72,7 +72,7 @@ import {
   type DecisionTuningMark,
 } from "./mark.ts";
 import { loadDecisionEvalFixture, verifyEvalTake, type DecisionEvalItem } from "./take.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../brain/secrets/index.ts";
 
 type ItemAnswers = Readonly<
   Record<string, { readonly valid: boolean; readonly value: number | string }>
@@ -139,7 +139,10 @@ export interface DecisionEvalRunOptions {
   readonly config: ResolvedDecisionModelConfig;
   /** Injected provider (tests). Defaults to the configured adapter. */
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   readonly now?: Date;
   /**
    * The spec to run. Defaults to the registry entry for the use; an
@@ -273,6 +276,15 @@ export async function runDecisionModelEval(
   use: DecisionModelUse,
   opts: DecisionEvalRunOptions,
 ): Promise<DecisionEvalRunResult> {
+  if (opts === null || typeof opts !== "object") {
+    throw new TypeError("runDecisionModelEval requires env from the caller");
+  }
+  if (opts.env === null || typeof opts.env !== "object") {
+    throw new TypeError("runDecisionModelEval requires env from the caller");
+  }
+  if (typeof opts.resolveSecret !== "function") {
+    throw new TypeError("runDecisionModelEval requires resolveSecret from the caller");
+  }
   const spec = opts.spec ?? decisionEvalSpecFor(use);
   if (spec === null || spec === undefined) {
     throw new Error(`decision-model eval: no preregistered spec for use '${use}'`);
@@ -356,8 +368,9 @@ export async function runDecisionModelEval(
       {
         config: evalCfg,
         protectToOwner: opts.protectToOwner,
+        resolveSecret: opts.resolveSecret,
+        env: opts.env,
         ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-        ...(opts.env !== undefined ? { env: opts.env } : {}),
         // The eval measures what `enforce` would do, whatever the operator
         // configured: a shadow arm would measure nothing.
         modeOverride: "enforce",

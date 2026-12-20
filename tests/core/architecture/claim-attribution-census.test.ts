@@ -31,6 +31,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import ts from "typescript";
+
 import { lexSource } from "../../helpers/source-lexer.ts";
 
 const TRUTH_DIR = join(import.meta.dir, "..", "..", "..", "src", "core", "claims", "truth");
@@ -204,6 +206,33 @@ describe("claim-attribution census", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  test("(c) no counted truth module is a forwarding file", () => {
+    // A forwarding file is a pure re-export surface: every top-level
+    // statement is an import or an export declaration, at least one of
+    // them re-exports names from another module, and it defines nothing
+    // of its own. Such a file would hand the census a door or a shim
+    // instead of a truth module, so no counted file may be one.
+    const forwarding: string[] = [];
+    for (const path of truthModulePaths()) {
+      const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+      if (source.statements.length === 0) continue;
+      let onlyImportsOrExports = true;
+      let reexportsNames = false;
+      for (const statement of source.statements) {
+        if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) {
+          if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined) {
+            reexportsNames = true;
+          }
+          continue;
+        }
+        onlyImportsOrExports = false;
+        break;
+      }
+      if (onlyImportsOrExports && reexportsNames) forwarding.push(path);
+    }
+    expect(forwarding).toEqual([]);
   });
 
   test("(b) claim-provenance.ts performs no vault writes and binds no fs module", () => {

@@ -26,8 +26,8 @@
  */
 
 import { normalizeEntityName } from "../entities/canonical.ts";
-import { isoSecond } from "../../brain/time.ts";
 import type { ClaimEvent } from "./types.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 /** Default page size for the events operation. */
 export const DEFAULT_EVENT_LIST_LIMIT = 200;
@@ -99,8 +99,8 @@ export function eventsWindowBounds(
     );
   }
   return {
-    since: sinceMs === null ? null : isoSecond(new Date(floorToSecond(sinceMs))),
-    until: untilMs === null ? null : isoSecond(new Date(floorToSecond(untilMs))),
+    since: sinceMs === null ? null : isoSecondDate(new Date(floorToSecond(sinceMs))),
+    until: untilMs === null ? null : isoSecondDate(new Date(floorToSecond(untilMs))),
   };
 }
 
@@ -157,4 +157,9 @@ export function selectClaimEvents(
     total: matched.length,
     truncated: matched.length > limit,
   };
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
 }

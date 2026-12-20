@@ -86,9 +86,9 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import { defaultConfigPath, discoverConfig } from "../config.ts";
+import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
 import { homedir } from "node:os";
-import { resolveDecisionModelConfig } from "../decision-model/config.ts";
+import { decisionThresholdsPathFor, resolveDecisionModelConfig } from "../decision-model/config.ts";
 import {
   measuredTuning,
   measuredTuningSummary,
@@ -134,7 +134,7 @@ import {
 } from "../brain/notes/writeback-contract.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -456,7 +456,7 @@ export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerd
     // repeating the disclosure.
     const consent = resolveProviderConsent({
       configPath,
-      env: opts.env ?? process.env,
+      env: readinessEnv(opts),
       semantic,
     });
     if (providerConsentIsDeclined(consent)) {
@@ -644,6 +644,10 @@ export async function probeEmbeddingProvider(opts: ReadinessOptions): Promise<Re
  * it. `fail` only for an enabled config with an invalid value. No request
  * is sent: `o2b decision-model check --ping` is the live probe.
  */
+function readinessEnv(opts: ReadinessOptions): NodeJS.ProcessEnv {
+  return (opts.env ?? process.env) as NodeJS.ProcessEnv;
+}
+
 export async function probeDecisionModel(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const verdict = await decisionModelVerdict(opts);
   const vaultWarnings = vaultDecisionModelWarnings(opts.vault, opts.configPath);
@@ -662,13 +666,19 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
       detail: `config could not be read: ${(err as Error).message}`,
     };
   }
+  const probeEnv = readinessEnv(opts);
   const cfg = resolveDecisionModelConfig(
     {
       config: data,
       vault: opts.vault,
       protectToOwner: opts.protectToOwner,
-      platformDirsEnv: opts.platformDirsEnv,
-      ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
+      markSource: opts.platformDirsEnv,
+      env: probeEnv,
+      thresholdsPath: decisionThresholdsPathFor(
+        probeEnv,
+        resolveDefaultConfigPath(opts.platformDirsEnv),
+      ),
+      resolveSecret: resolveConfiguredSecret,
     },
     configPath,
   );

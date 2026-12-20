@@ -38,7 +38,7 @@ import {
   READ_ALL_REFS,
 } from "../../../src/core/brain/near-duplicate.ts";
 import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
-import { tokenise } from "../../../src/core/brain/similarity.ts";
+import { tokenise } from "../../../src/core/text/index.ts";
 import { ARTIFACT_MAX_BYTES } from "../../../src/core/brain/notes/write-session/validate.ts";
 
 let vault: string;

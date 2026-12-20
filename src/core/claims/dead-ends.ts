@@ -26,10 +26,10 @@ import {
 import type { FrontmatterMap } from "../types.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { allocateAndCreate } from "../brain/paths.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
 import { withheldPrivateKey } from "../store/lane-reach-guard.ts";
 import { FileAlreadyExistsError } from "../fs-atomic.ts";
+import { isoSecondAt, isoDateAt } from "../paths/index.ts";
 
 /** Active dead-ends kept before overflow archives the oldest. */
 export const DEAD_END_MAX_ACTIVE = 100;
@@ -122,8 +122,8 @@ export function recordDeadEnd(
   if (!input.agent || input.agent.trim() === "") throw new Error("dead-end missing field: agent");
 
   const dir = deadEndsDir(vault);
-  const date = isoDate(input.now);
-  const createdAt = isoSecond(input.now);
+  const date = isoDateDate(input.now);
+  const createdAt = isoSecondDate(input.now);
 
   // Allocation and creation are one step: two agents recording the same
   // approach on the same day both see the bare name free, and the loser
@@ -288,4 +288,14 @@ export function listDeadEnds(vault: string): ListDeadEndsResult {
     return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
   });
   return { entries: Object.freeze(entries), warnings: Object.freeze(warnings) };
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
+}
+
+function isoDateDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoDateAt({ nowMs: value.getTime() });
 }

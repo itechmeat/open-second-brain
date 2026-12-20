@@ -40,6 +40,7 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { writeSharedSettingEntries } from "../../../helpers/policy-capabilities.ts";
 
 const MARKER_REL = join("Brain", ".state", "frozen.json");
 
@@ -295,6 +296,7 @@ describe("the content writers above the door settle a backup-only marker and ref
         now: new Date("2026-11-06T10:05:00Z"),
         next: (current) => current,
         configPath: defaultConfigPath(),
+        writeSharedSettingEntries,
       });
     } catch (err) {
       caught = err;

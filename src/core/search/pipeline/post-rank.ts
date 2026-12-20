@@ -537,6 +537,8 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
   const runRerank = (): Promise<ReadonlyArray<BrainSearchResult>> =>
     applyCrossEncoderRerank(reinforced, input.query, config.rerank, {
       protectToOwner: input.config.ownerProtection,
+      env: input.config.env,
+      resolveSecret: input.config.resolveSecret,
       ...(input.signal !== undefined ? { signal: input.signal } : {}),
       sunset: {
         nowMs: input.nowMs,

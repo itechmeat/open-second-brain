@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `vercel-evaluate`: the Vercel AI Gateway `/v1/evaluate` field mapping,
@@ -150,7 +152,7 @@ describe("vercel-evaluate preset", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env,
         config: {
           decision_model_enabled: "true",
@@ -158,6 +160,9 @@ describe("vercel-evaluate preset", () => {
           decision_model_uses: "rerank:enforce",
         },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -168,7 +173,7 @@ describe("vercel-evaluate preset", () => {
     expect(cfg.envKey).toBe("AI_GATEWAY_API_KEY");
     expect(cfg.thresholdProfile).toBe("jev-1.13");
     expect(cfg.uses.rerank).toBe("enforce");
-    expect(makeDecisionProvider(cfg, env, restrictToOwner)).toBeInstanceOf(
+    expect(makeDecisionProvider(cfg, env, restrictToOwner, resolveNamedSecret)).toBeInstanceOf(
       VercelEvaluateDecisionProvider,
     );
   });

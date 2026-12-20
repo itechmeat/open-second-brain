@@ -1,7 +1,5 @@
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
-import { normalizeSchemaToken, splitCompoundSchemaKey } from "../../store/setting-grammar.ts";
-
-export { normalizeSchemaToken, splitCompoundSchemaKey };
+import { BRAIN_LOG_EVENT_KIND } from "./log-event-kinds.ts";
+import { normalizeSchemaToken, splitCompoundSchemaKey } from "../text/index.ts";
 
 export const SCHEMA_VOCAB_CATEGORIES = Object.freeze([
   "preference_types",

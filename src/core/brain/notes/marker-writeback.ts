@@ -410,6 +410,8 @@ export async function applyMarkerWritebacks(
             field: normalizedField,
             value: normalizedValue,
             pack,
+            // The same caller-named write check the attribute write ran before.
+            governWritePath: governCallerNamedWritePath,
           },
           opts.configPath,
         );

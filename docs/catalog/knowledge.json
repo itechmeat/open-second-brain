@@ -229,7 +229,7 @@
       ],
       "code": [
         "src/core/claims/tensions.ts",
-        "src/core/brain/policy/stance.ts",
+        "src/core/paths/stance.ts",
         "src/core/claims/tension-verdicts.ts"
       ],
       "keywords": [

@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * The typed rerank failure category: why a cross-encoder request failed,
  * as a closed vocabulary computed from typed errors and HTTP statuses,
@@ -75,6 +76,8 @@ async function runAgainst(
     protectToOwner: restrictToOwner,
     onTelemetry: (e) => events.push(e),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    env: process.env,
+    resolveSecret: resolveNamedSecret,
   });
   // Every failure degrades to the heuristic order.
   expect(out).toBe(RESULTS);
@@ -399,6 +402,8 @@ describe("failures outside the cross-encoder", () => {
       protectToOwner: restrictToOwner,
       provider,
       onTelemetry: (e) => events.push(e),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out).toBe(RESULTS);
     return events;
@@ -441,6 +446,8 @@ describe("failures outside the cross-encoder", () => {
       protectToOwner: restrictToOwner,
       provider: { name: "ok", model: "ok-1", rerank: async (_q, docs) => docs.map(() => 1) },
       onTelemetry: (e) => events.push(e),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(events).toEqual([{ status: "applied", candidateCount: 2 }]);
   });

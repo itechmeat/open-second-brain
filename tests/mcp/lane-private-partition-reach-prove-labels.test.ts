@@ -34,6 +34,7 @@ import {
   AGENT,
   REGION,
 } from "./lane-private-partition-reach-writes-fixture.ts";
+import { writeSharedSettingEntries } from "../helpers/policy-capabilities.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -60,6 +61,7 @@ function env(): LaneEnv {
       authority: "human",
       agent: AGENT,
       configPath: lane.env.configPath,
+      writeSharedSettingEntries,
     },
     ["schema:", "  labels:", "    - status=draft", "    - status=final", "  {}"].join("\n") + "\n",
     renderSchemaBlock(current.source.pack),

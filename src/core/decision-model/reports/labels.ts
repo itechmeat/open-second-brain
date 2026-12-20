@@ -22,7 +22,7 @@
  * degraded calls are left out. Read-only.
  */
 
-import { resolveNotePath } from "../../paths/index.ts";
+import { resolveNotePathIn } from "../../paths/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { listDecisionModelCalls } from "../record.ts";
 
@@ -78,7 +78,7 @@ function nowValue(
   let labels = cache.get(path);
   if (labels === undefined) {
     try {
-      labels = readLabels(parseFrontmatter(resolveNotePath(vault, path))[0]);
+      labels = readLabels(parseFrontmatter(resolveNotePathIn({ vaultRoot: vault }, path))[0]);
     } catch {
       labels = null;
     }

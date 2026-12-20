@@ -42,7 +42,8 @@ import type {
 import { PAIR_VERDICT_LIMITS } from "./questions.ts";
 import { runDecision } from "./run.ts";
 import { buildCandidateState, estimateTokens, type StateCandidate } from "./state.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "./config-types.ts";
 
 /** One advisory verdict, as the tool and CLI outputs carry it. */
 export interface PairVerdict {
@@ -75,7 +76,10 @@ export interface PairVerdictRunOptions {
   readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /**
    * No request starts at or after this moment of `clock`: a caller with a
    * share of a larger budget (the decide pass) stops between batches, and
@@ -232,6 +236,15 @@ export async function runPairVerdicts(
   spec: PairVerdictSpec,
   opts: PairVerdictRunOptions,
 ): Promise<PairVerdictRun> {
+  if (opts === null || typeof opts !== "object") {
+    throw new TypeError("runPairVerdicts requires env from the caller");
+  }
+  if (opts.env === null || typeof opts.env !== "object") {
+    throw new TypeError("runPairVerdicts requires env from the caller");
+  }
+  if (typeof opts.resolveSecret !== "function") {
+    throw new TypeError("runPairVerdicts requires resolveSecret from the caller");
+  }
   const cfg = opts.config;
   const configured = decisionModelModeFor(cfg, spec.use);
   if (configured === "off" || cfg === null || cfg === undefined) return { status: "off" };
@@ -275,6 +288,8 @@ export async function runPairVerdicts(
       {
         config: cfg,
         protectToOwner: opts.protectToOwner,
+        env: opts.env,
+        resolveSecret: opts.resolveSecret,
         // A request never runs past `until`: it gets what is left of it,
         // and with less than the minimum request time left (or per
         // attempt of the chain) it is not sent.
@@ -285,7 +300,6 @@ export async function runPairVerdicts(
             }
           : {}),
         ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-        ...(opts.env !== undefined ? { env: opts.env } : {}),
         recordDetails: (response) => ({
           pair_kind: spec.pairKind,
           correlation_id: correlationId,

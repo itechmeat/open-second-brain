@@ -49,7 +49,7 @@ import {
   type NearDuplicateCandidate,
   type NearDuplicateWideningStatus,
 } from "./page-lint.ts";
-import { tokenise } from "../brain/similarity.ts";
+import { tokenise } from "../text/index.ts";
 import { ARTIFACT_MAX_BYTES } from "../brain/notes/write-session/validate.ts";
 
 export interface WideningResult {

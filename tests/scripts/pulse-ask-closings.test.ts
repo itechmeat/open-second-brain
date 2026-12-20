@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 /**
  * The measuring run of the `pulse_ask` use (`scripts/pulse-ask-closings.ts`)
  * measures what the Stop hook does: it sends each closing line prepared as
@@ -47,6 +48,9 @@ describe("one verdict of a measuring run", () => {
       await judgeAnswer(cfg, "Waiting for your word.", null, {
         protectToOwner: restrictToOwner,
         provider: slow,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     ).toBeNull();
     const quick = new FakeDecisionProvider({ answer: () => 0.9 });
@@ -54,6 +58,9 @@ describe("one verdict of a measuring run", () => {
       await judgeAnswer(cfg, "Waiting for your word.", null, {
         protectToOwner: restrictToOwner,
         provider: quick,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     ).toBe("waiting");
   });

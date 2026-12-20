@@ -15,6 +15,9 @@ import type { BrainConfig, BrainHealthConfig, ResolvedBrainHealthConfig } from "
 import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import { isValidIsoInstant } from "../../../text/index.ts";
+import { BRAIN_HEALTH_DEFAULTS } from "../../../paths/index.ts";
+
+export { BRAIN_HEALTH_DEFAULTS };
 
 const BLOCK = "health";
 
@@ -25,39 +28,6 @@ const POSITIVE_INT_KEYS = [
   "remediation_step_cap",
   "materialize_max_age_days",
 ] as const;
-
-/**
- * Default `health:` block (v0.14.0). Drives the semantic-health
- * detectors and the remediation step cap. Absent block falls back here
- * via `resolveHealth`:
- *
- *   - `contradiction_jaccard: 0.5` - two confirmed preferences must
- *     share at least half their principle tokens (and carry opposite
- *     signs) to count as a contradiction.
- *   - `concept_gap_min_frequency: 3` - an entity must recur across 3
- *     distinct corpus entries before an uncovered-concept gap fires.
- *   - `stale_claim_max_age_days: 180` - 6 months without fresh
- *     evidence before a confirmed preference is flagged stale.
- *   - `remediation_step_cap: 20` - a single `doctor --remediate` run
- *     applies at most 20 auto-safe repairs.
- *   - `materialize_max_age_days: 30` - a derived artifact stops being
- *     fresh a month after it was written even if no input moved. Chosen
- *     short enough that the "fresh forever" defect it closes cannot
- *     outlive a release cycle - the algorithm that produced the artifact
- *     changes between releases, and the mtime comparison cannot see
- *     that - and long enough that `--if-stale` is still a useful
- *     fast-path in a vault being worked in daily. Deliberately NOT the
- *     180 of `stale_claim_max_age_days`, which would leave half a year
- *     of the same defect.
- */
-export const BRAIN_HEALTH_DEFAULTS: ResolvedBrainHealthConfig = Object.freeze({
-  contradiction_jaccard: 0.5,
-  concept_gap_min_frequency: 3,
-  stale_claim_max_age_days: 180,
-  remediation_step_cap: 20,
-  materialize_max_age_days: 30,
-  silence_before: null,
-}) as ResolvedBrainHealthConfig;
 
 /**
  * Merge a parsed `health` block (or `undefined`) with

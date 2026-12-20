@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * Model-mined session signals (salience-lifecycle-enrichment, unit 2,
  * t_1dace26d). Claims pinned here:
@@ -877,6 +878,9 @@ test("a matching tombstone suppresses the plan with the recorded breakdown", asy
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -895,6 +899,8 @@ test("a matching tombstone suppresses the plan with the recorded breakdown", asy
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -912,6 +918,8 @@ test("a re-import that changes the turns re-opens the session", async () => {
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -933,6 +941,8 @@ test("a corrupt mining ledger refuses the plan by name", async () => {
         protectToOwner: restrictToOwner,
         now: NOW,
         decisionModel: null,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -1145,6 +1155,8 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -1162,6 +1174,8 @@ function surfacePlan(): ReturnType<typeof planExtractSignalsPrefiltered> {
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -1397,6 +1411,8 @@ test("below local reach a survey store failure names no host path", async () => 
       now: NOW,
       decisionModel: null,
       closeHostErrors: true,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );

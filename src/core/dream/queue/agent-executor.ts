@@ -26,8 +26,12 @@
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { discoverConfig, resolveVault } from "../../config.ts";
-import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision-model/config.ts";
+import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
+import {
+  decisionModelModeFor,
+  decisionThresholdsPathFor,
+  resolveDecisionModelConfig,
+} from "../../decision-model/config.ts";
 import { findProgram, runProgram, type RunProgramResult } from "../../runtime/run-program.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
@@ -63,7 +67,7 @@ import {
 } from "./run-record.ts";
 import { closeStaleWork, serveReadyWork } from "./serve.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Time kept back from the caller's deadline for the pass that follows. */
 export const DREAM_AGENT_RESERVE_MS = 90_000;
@@ -138,7 +142,9 @@ export function agentOperations(
       config: discoverConfig(configPath).data,
       vault: resolveVault(configPath),
       protectToOwner,
-      platformDirsEnv,
+      markSource: platformDirsEnv,
+      thresholdsPath: decisionThresholdsPathFor(env, resolveDefaultConfigPath(platformDirsEnv)),
+      resolveSecret: resolveConfiguredSecret,
     },
     configPath,
   );

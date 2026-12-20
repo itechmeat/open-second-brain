@@ -28,20 +28,20 @@ import {
   advisoryDecisionConfig,
   advisoryUseActive,
   type AdvisoryDecisionOptions,
-} from "../decision-model/advisory.ts";
-import { CHOICE_MAX_OPTIONS } from "../decision-model/answers.ts";
-import { decisionModelModeFor } from "../decision-model/config.ts";
-import type { DecisionAnswer, DecisionChoiceQuestion } from "../decision-model/contract.ts";
-import { LABELS_QUESTIONS } from "../decision-model/questions.ts";
-import { runDecision } from "../decision-model/run.ts";
-import { estimateTokens, mayLeaveMachine } from "../decision-model/state.ts";
+} from "../decision-model/index.ts";
+import { CHOICE_MAX_OPTIONS } from "../decision-model/index.ts";
+import { decisionModelModeFor } from "../decision-model/index.ts";
+import type { DecisionAnswer, DecisionChoiceQuestion } from "../decision-model/index.ts";
+import { LABELS_QUESTIONS } from "../decision-model/index.ts";
+import { runDecision } from "../decision-model/index.ts";
+import { estimateTokens, mayLeaveMachine } from "../decision-model/index.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { LabelVocabularyError, readLabels } from "./labels.ts";
-import { resolveNotePath } from "../brain/note-path.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 import { normalizeSchemaToken } from "./schema-vocab.ts";
+import { resolveNotePathIn } from "../paths/index.ts";
 
 /** Refusal of a note that may not leave the machine. */
 export class LabelSuggestPrivateNoteError extends Error {
@@ -170,7 +170,7 @@ export async function suggestNoteLabels(
   opts: SuggestNoteLabelsOptions,
   configPath: string,
 ): Promise<LabelSuggestResult> {
-  const abs = resolveNotePath(vault, relPath);
+  const abs = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [meta, body] = parseFrontmatter(abs);
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "labels")) {
@@ -241,9 +241,10 @@ export async function suggestNoteLabels(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       secretsVault: vault,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
       recordDetails: (response) => ({
         note_path: relPath,
         skipped_count: skipped.length,

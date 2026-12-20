@@ -124,6 +124,26 @@ export interface ScanInlineResult {
   readonly filesWithMarkers: ReadonlyArray<ScanInlineFileSummary>;
 }
 
+/**
+ * The unconfirmed window of a derived fact for `vault`: the configured
+ * `dream.unconfirmed_window_days`, or the default when the settings cannot
+ * be read, through the settings group of a policy handle opened here.
+ */
+async function unconfirmedWindowDays(vault: string, configPath: string): Promise<number> {
+  const { openPolicy } = await import("../policy/index.ts");
+  const policy = openPolicy({ vault, configPath });
+  try {
+    const settings = await policy.settings();
+    try {
+      return settings.loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
+    } catch {
+      return settings.DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
+    }
+  } finally {
+    policy.close();
+  }
+}
+
 export async function scanInline(
   vault: string,
   opts: ScanInlineOptions,
@@ -308,6 +328,7 @@ export async function scanInline(
       now,
       platformDirsEnv: opts.platformDirsEnv,
       skillProposals: opts.skillProposals,
+      unconfirmedWindowDays: await unconfirmedWindowDays(vault, configPath),
     };
     for (const marker of routedMarkers) {
       try {

@@ -34,6 +34,7 @@ import { slugify } from "../../../src/core/vault.ts";
 import { codePointsOf, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
+import { unconfirmedWindowDays } from "../../helpers/policy-capabilities.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
 const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
@@ -751,7 +752,12 @@ describe("the fact route reads its outcome off the destination's contract", () =
         premises: ["gate-green"],
         level: "deduced",
       },
-      { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+      {
+        unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
+        platformDirsEnv: processDirsEnv(),
+        host: DERIVE_FACT_HOST,
+        now: NOW,
+      },
       defaultConfigPath(),
     );
     // `routeFactMarker` concludes "created" from the fact that deriveFact

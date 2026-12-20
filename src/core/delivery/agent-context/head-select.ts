@@ -27,7 +27,8 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
 import { privateRegionTexts } from "../../redactor.ts";
 import type { TopicState } from "../../topics/fold.ts";
 import { mayShareRecord, shareableHeadFields } from "../../decision-model/egress-guard.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "../../decision-model/index.ts";
 
 export interface HeadSelectRequest {
   /** The session's project key (the scoped-rule key), or null without a project. */
@@ -95,7 +96,10 @@ export async function runHeadSelect(input: {
   /** The remaining hook budget in ms; the request gets the smaller of it and `hookBudgetMs`. */
   readonly remainingMs: number;
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /** Clip of one head field in the state (default `headFieldClipChars`). */
   readonly clipChars?: number;
 }): Promise<HeadSelectOutcome> {
@@ -145,11 +149,12 @@ export async function runHeadSelect(input: {
     {
       config: cfg,
       protectToOwner: input.protectToOwner,
+      env: input.env,
+      resolveSecret: input.resolveSecret,
       timeoutMs: budgetMs,
       // The floor holds for each attempt of the chain, not only here.
       requestFloor: true,
       ...(input.provider !== undefined ? { provider: input.provider } : {}),
-      ...(input.env !== undefined ? { env: input.env } : {}),
       recordDetails: (response, context) => {
         const details: Record<string, unknown> = {
           topic_ids: heads.map((t) => (mayShareRecord(cfg, use, t.private) ? t.id : "(withheld)")),

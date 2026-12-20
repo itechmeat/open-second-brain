@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * Optional pluggable cross-encoder rerank stage
  * (retrieval-precision-quality-loop, card A / t_110867f5).
@@ -72,6 +73,8 @@ describe("applyCrossEncoderRerank", () => {
     const input = Object.freeze([result(1, "a"), result(2, "b"), result(3, "c")]);
     const out = await applyCrossEncoderRerank(input, "q", BASE, {
       protectToOwner: restrictToOwner,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     // Same reference: no allocation, byte-identical ordering.
     expect(out).toBe(input);
@@ -84,6 +87,7 @@ describe("applyCrossEncoderRerank", () => {
       await applyCrossEncoderRerank([result(1, "a")], "q", cfg, {
         protectToOwner: restrictToOwner,
         env: {},
+        resolveSecret: resolveNamedSecret,
       });
     } catch (e) {
       thrown = e;
@@ -109,6 +113,8 @@ describe("applyCrossEncoderRerank", () => {
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
       provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out.map((r) => r.documentId)).toEqual([3, 1, 2]);
     // Every reranked hit gains the explainability reason.
@@ -139,6 +145,8 @@ describe("applyCrossEncoderRerank", () => {
       protectToOwner: restrictToOwner,
       provider,
       onTelemetry: (e) => events.push(e),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out.map((r) => r.documentId)).toEqual([1, 2]); // unchanged order
     expect(events).toHaveLength(1);
@@ -167,6 +175,8 @@ describe("applyCrossEncoderRerank", () => {
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
       provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     // qualifying sorted desc: [3, 2], then below-floor in original order: [1].
     expect(out.map((r) => r.documentId)).toEqual([3, 2, 1]);
@@ -195,6 +205,8 @@ describe("applyCrossEncoderRerank", () => {
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
       provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(seenDocs[0]).toEqual(["a", "b"]); // only top-K handed to the model
     expect(out.map((r) => r.documentId)).toEqual([2, 1, 3, 4]);
@@ -213,6 +225,8 @@ describe("applyCrossEncoderRerank", () => {
     const out = await applyCrossEncoderRerank([], "q", cfg, {
       protectToOwner: restrictToOwner,
       provider: stubProvider(() => 1),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(out).toEqual([]);
   });

@@ -4,7 +4,7 @@
  * module so the pass reads no later module for them.
  */
 
-import type { DecisionModelUse } from "../decision-model/contract.ts";
+import type { DecisionModelUse } from "../decision-model/index.ts";
 
 export interface TopicVerdictBody {
   readonly use: DecisionModelUse;

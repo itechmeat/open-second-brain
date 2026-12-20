@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * Advisory `dedup` verdicts (issue #213, Part 5) on `brain_hygiene scan`
  * preference findings and on the doctor's entity alias-merge candidates,
@@ -214,13 +216,17 @@ describe("brain_hygiene scan: activation", () => {
       report.findings,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: activeDecisionConfig({
           vault,
           uses: { ...activeDecisionConfig().uses, rerank: "off", dedup: "enforce" },
         }),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -246,10 +252,14 @@ describe("dedup verdicts write nothing", () => {
       report.findings,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: cfg,
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -348,10 +358,14 @@ describe("entity alias candidates in the doctor output", () => {
         warnings,
         {
           configPath: defaultConfigPath(),
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           config: cfgWith("enforce"),
           provider,
+
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -394,10 +408,14 @@ describe("entity alias candidates in the doctor output", () => {
           warnings,
           {
             configPath: defaultConfigPath(),
-            platformDirsEnv: processDirsEnv(),
+            markSource: processDirsEnv(),
             protectToOwner: restrictToOwner,
             config: cfgWith("off"),
             provider,
+
+            env: process.env,
+            resolveSecret: resolveNamedSecret,
+            thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
           },
           defaultConfigPath(),
         ),
@@ -408,10 +426,14 @@ describe("entity alias candidates in the doctor output", () => {
         warnings,
         {
           configPath: defaultConfigPath(),
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           config: cfgWith("enforce"),
           provider,
+
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
       );

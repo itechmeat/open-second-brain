@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../../core/config.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain label <path> <dimension>=<value> | --remove <dimension> | --show
@@ -16,17 +18,6 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import {
-  assignNoteLabel,
-  LabelVocabularyError,
-  readLabels,
-  removeNoteLabel,
-} from "../../../core/claims/labels.ts";
-import {
-  LabelSuggestPrivateNoteError,
-  suggestNoteLabels,
-} from "../../../core/claims/label-suggest.ts";
-import { loadSchemaPack } from "../../../core/claims/schema-pack.ts";
 import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
@@ -40,7 +31,43 @@ const USAGE =
   "o2b brain label <path> --show | " +
   "o2b brain label <path> --suggest [--dimensions a,b]  [--agent N] [--vault <path>] [--json]";
 
+/**
+ * The caller-named write check of the policy module for `vault`, taken from
+ * the binding group of a policy handle opened at this demand point; the
+ * handle is closed once the write returns.
+ */
+async function withWriteCheck<T>(
+  vault: string,
+  run: (
+    governWritePath: (
+      vault: string,
+      relPath: string,
+      surface: string,
+      configPath: string,
+    ) => string,
+  ) => T,
+): Promise<T> {
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({ vault, configPath: defaultConfigPath() });
+  try {
+    const binding = await policy.binding();
+    return run(binding.governCallerNamedWritePath);
+  } finally {
+    policy.close();
+  }
+}
+
 export async function cmdBrainLabel(argv: string[]): Promise<number> {
+  const {
+    LabelSuggestPrivateNoteError,
+    LabelVocabularyError,
+    assignNoteLabel,
+    loadSchemaPack,
+    readLabels,
+    removeNoteLabel,
+    suggestNoteLabels,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     remove: { type: "string" },
@@ -87,7 +114,10 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         vault,
         relPath,
         {
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
+          env: process.env,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+          resolveSecret: resolveConfiguredSecret,
           protectToOwner: restrictToOwner,
           pack,
           ...(dimensions.length > 0 ? { dimensions } : {}),
@@ -110,11 +140,13 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
       return 0;
     }
     if (remove !== undefined) {
-      const result = removeNoteLabel(
-        vault,
-        relPath,
-        { dimension: remove, pack },
-        defaultConfigPath(),
+      const result = await withWriteCheck(vault, (governWritePath) =>
+        removeNoteLabel(
+          vault,
+          relPath,
+          { dimension: remove, pack, governWritePath },
+          defaultConfigPath(),
+        ),
       );
       if (asJson) okJson({ ...result });
       else if (result.removed) ok(`label removed: ${remove} (now: ${renderSet(result.labels)})`);
@@ -127,18 +159,21 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
       process.stderr.write(`brain label: assignment must be <dimension>=<value>\n${USAGE}\n`);
       return 2;
     }
-    const result = assignNoteLabel(
-      vault,
-      relPath,
-      {
-        platformDirsEnv: processDirsEnv(),
-        dimension: assignment!.slice(0, eq),
-        value: assignment!.slice(eq + 1),
-        pack,
-        agent: (flags["agent"] as string | undefined)?.trim() || resolveAgentName(config),
-        now: new Date(),
-      },
-      defaultConfigPath(),
+    const result = await withWriteCheck(vault, (governWritePath) =>
+      assignNoteLabel(
+        vault,
+        relPath,
+        {
+          platformDirsEnv: processDirsEnv(),
+          dimension: assignment!.slice(0, eq),
+          value: assignment!.slice(eq + 1),
+          pack,
+          agent: (flags["agent"] as string | undefined)?.trim() || resolveAgentName(config),
+          now: new Date(),
+          governWritePath,
+        },
+        defaultConfigPath(),
+      ),
     );
     if (asJson) okJson({ ...result });
     else ok(`labels: ${renderSet(result.labels)}${result.changed ? "" : " (unchanged)"}`);

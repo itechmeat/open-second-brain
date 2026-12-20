@@ -51,7 +51,7 @@ import {
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import { densityScore } from "./context-density.ts";
 import { normalizeForDedup } from "../text/index.ts";
-import { jaccard, tokenise } from "../brain/similarity.ts";
+import { jaccard, tokenise } from "../text/index.ts";
 import {
   allocateRecallBudget,
   applyCharBudget,

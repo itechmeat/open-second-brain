@@ -64,6 +64,11 @@ export interface CaptureRouteContext {
    * `skill-proposals.ts`).
    */
   readonly skillProposals: SkillProposalQueue;
+  /**
+   * Days a derived fact stays unconfirmed, read once by the scan through
+   * the settings group of the policy module.
+   */
+  readonly unconfirmedWindowDays: number;
 }
 
 /** An author's skill declaration, as the proposal queue receives it. */
@@ -172,6 +177,7 @@ function routeFactMarker(
       now: ctx.now,
       platformDirsEnv: ctx.platformDirsEnv,
       host: { memoryPageExists, writePreference },
+      unconfirmedWindowDays: ctx.unconfirmedWindowDays,
     },
     configPath,
   );

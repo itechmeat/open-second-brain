@@ -33,16 +33,16 @@ import {
   pageEgressFacts,
   type AdvisoryDecisionOptions,
   type PageEgressFacts,
-} from "../decision-model/advisory.ts";
-import { decisionModelModeFor } from "../decision-model/config.ts";
+} from "../decision-model/index.ts";
+import { decisionModelModeFor } from "../decision-model/index.ts";
 import {
   orderByVerdicts,
   runPairVerdicts,
   type AnnotatedItem,
   type VerdictPairInput,
-} from "../decision-model/pair-verdict.ts";
-import { TENSION_QUESTIONS } from "../decision-model/questions.ts";
-import { mayLeaveMachine } from "../decision-model/state.ts";
+} from "../decision-model/index.ts";
+import { TENSION_QUESTIONS } from "../decision-model/index.ts";
+import { mayLeaveMachine } from "../decision-model/index.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { readLanePage } from "../store/lane-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
@@ -159,7 +159,7 @@ export async function verifyTensions(
   if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
     throw new TypeError("verifyTensions: the note walk is required");
   }
-  requirePlatformDirsEnv(opts.platformDirsEnv, "verifyTensions");
+  const platformDirsEnv = requirePlatformDirsEnv(opts.markSource ?? undefined, "verifyTensions");
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };
@@ -171,7 +171,7 @@ export async function verifyTensions(
     vault,
     new Set(records.flatMap((t) => [t.subjectA, t.subjectB])),
     opts.noteWalk,
-    opts.platformDirsEnv,
+    platformDirsEnv,
     configPath,
   );
   const facts = new Map<string, PageEgressFacts>();
@@ -207,8 +207,9 @@ export async function verifyTensions(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
   );
   if (run.status === "off") {

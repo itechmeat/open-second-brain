@@ -116,7 +116,7 @@ import {
   type ReadableRef,
 } from "../brain/near-duplicate.ts";
 import { VALID_FROM_KEY } from "../rules/lifecycle/validity.ts";
-import { tokenise } from "../brain/similarity.ts";
+import { tokenise } from "../text/index.ts";
 import { parseCitations } from "../text/index.ts";
 import type { DoctorSeverity } from "../brain/types.ts";
 import {

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8875655 bytes
-# Maximum unpacked size: 30191591 bytes
+# Maximum packed size: 8897185 bytes
+# Maximum unpacked size: 30277492 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -808,7 +808,6 @@ src/core/brain/policy/recoverability.ts
 src/core/brain/policy/rule-caps.ts
 src/core/brain/policy/safeguard.ts
 src/core/brain/policy/safety/context-guard.ts
-src/core/brain/policy/schema-vocab.ts
 src/core/brain/policy/settings-entry-authority.ts
 src/core/brain/policy/settings-keys.ts
 src/core/brain/policy/settings-names.ts
@@ -826,7 +825,6 @@ src/core/brain/policy/signals/signal.ts
 src/core/brain/policy/signals/table-exits.ts
 src/core/brain/policy/signals/table-repair-and-doctor.ts
 src/core/brain/policy/signals/table-states.ts
-src/core/brain/policy/stance.ts
 src/core/brain/policy/trust.ts
 src/core/brain/policy/untrusted-source.ts
 src/core/brain/policy/validate.ts
@@ -917,7 +915,6 @@ src/core/brain/sessions/session-files.ts
 src/core/brain/sessions/types.ts
 src/core/brain/sessions/validate-feedback.ts
 src/core/brain/set-primary.ts
-src/core/brain/similarity.ts
 src/core/brain/surprisal.ts
 src/core/brain/sync-lockfile.ts
 src/core/brain/tag-syntax.ts
@@ -942,7 +939,6 @@ src/core/brain/temporal/today-dashboard.ts
 src/core/brain/temporal/types.ts
 src/core/brain/temporal/weekly-brief.ts
 src/core/brain/text/neutralize-markdown.ts
-src/core/brain/text/neutralize-untrusted.ts
 src/core/brain/text/normalize.ts
 src/core/brain/text/sanitize-principle.ts
 src/core/brain/text/text-budget.ts
@@ -984,8 +980,10 @@ src/core/claims/entities/topic-key.ts
 src/core/claims/entities/types.ts
 src/core/claims/entities/upsert-reach.ts
 src/core/claims/fact-extract.ts
+src/core/claims/index.ts
 src/core/claims/label-suggest.ts
 src/core/claims/labels.ts
+src/core/claims/module.json
 src/core/claims/owner-scoped-facts.ts
 src/core/claims/schema-admin.ts
 src/core/claims/schema-integrity.ts
@@ -1048,6 +1046,7 @@ src/core/config.ts
 src/core/decision-model/advisory.ts
 src/core/decision-model/answerable.ts
 src/core/decision-model/answers.ts
+src/core/decision-model/asker.ts
 src/core/decision-model/config-types.ts
 src/core/decision-model/config.ts
 src/core/decision-model/contract.ts
@@ -1058,8 +1057,10 @@ src/core/decision-model/eval-spec.ts
 src/core/decision-model/eval/grade.ts
 src/core/decision-model/eval/mark.ts
 src/core/decision-model/eval/take.ts
+src/core/decision-model/index.ts
 src/core/decision-model/latency.ts
 src/core/decision-model/llm-emulation.ts
+src/core/decision-model/module.json
 src/core/decision-model/pair-verdict.ts
 src/core/decision-model/presets.ts
 src/core/decision-model/provider-entries.ts
@@ -1363,18 +1364,24 @@ src/core/paths/device-state.ts
 src/core/paths/freeze-lane.ts
 src/core/paths/frontmatter-block.ts
 src/core/paths/harness.ts
+src/core/paths/health-defaults.ts
 src/core/paths/host-config.ts
 src/core/paths/host-ids.ts
 src/core/paths/host-memory-facts.ts
 src/core/paths/index.ts
+src/core/paths/log-event-kinds.ts
 src/core/paths/module.json
 src/core/paths/note-path.ts
 src/core/paths/platform-dirs.ts
 src/core/paths/privacy-markers.ts
+src/core/paths/schema-vocab.ts
 src/core/paths/scoped-rule-axis.ts
+src/core/paths/secret-reference.ts
 src/core/paths/session-adapter.ts
 src/core/paths/sharded-file-name.ts
+src/core/paths/signal-sign.ts
 src/core/paths/skill-benchmark-path.ts
+src/core/paths/stance.ts
 src/core/paths/time.ts
 src/core/paths/transport-reach.ts
 src/core/paths/vault-pointer.ts
@@ -2118,21 +2125,27 @@ src/core/surface/skills.ts
 src/core/tags.ts
 src/core/text/chunk-tokens.ts
 src/core/text/citation-markers.ts
+src/core/text/entity-commands.ts
 src/core/text/fenced-lines.ts
 src/core/text/frontmatter.ts
 src/core/text/index.ts
 src/core/text/iso-time.ts
 src/core/text/module.json
 src/core/text/nearest-name.ts
+src/core/text/neutralize-untrusted.ts
 src/core/text/normalize.ts
 src/core/text/plain-text.ts
+src/core/text/schema-token.ts
 src/core/text/scoped-key.ts
 src/core/text/semver.ts
 src/core/text/session-scope.ts
 src/core/text/session-stamp.ts
+src/core/text/setting-key.ts
+src/core/text/similarity.ts
 src/core/text/slug.ts
 src/core/text/tag-value.ts
 src/core/text/tags.ts
+src/core/text/untrusted-source.ts
 src/core/topics/actions.ts
 src/core/topics/candidates.ts
 src/core/topics/constants.ts
@@ -2452,6 +2465,7 @@ templates/identity-reminder.hermes.txt
 templates/identity-reminder.openclaw.txt
 templates/identity-reminder.txt
 templates/install/aider-context.md.tmpl
+tests/fixtures/decision-model/cli/leaves.json
 tests/fixtures/decision-model/recall-inject-take.json
 tests/fixtures/decision-model/rerank-take.json
 tests/fixtures/decision-model/wire/closed-questions.json

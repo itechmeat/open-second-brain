@@ -35,6 +35,8 @@ export {
   formatAttestationWrappedKeysSyncExposure,
 } from "./sync-exposure.ts";
 export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "./device-token-path.ts";
+export { resolveNamedSecret } from "./secret-resolver.ts";
+export type { OwnerProtection } from "./owner-protection.ts";
 export {
   mintAgentToken,
   rotateAgentToken,

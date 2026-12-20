@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,6 +38,8 @@ function semanticConfig(
   return Object.freeze({
     ownerProtection: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    env: process.env,
+    resolveSecret: resolveNamedSecret,
     vault: tmp,
     dbPath,
     scopeRules: Object.freeze({

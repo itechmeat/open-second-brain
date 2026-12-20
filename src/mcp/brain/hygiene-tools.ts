@@ -1,6 +1,9 @@
+import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
  * pipeline (continuity-hygiene-freshness suite; kanban t_698db8f7,
@@ -432,7 +435,10 @@ async function toolBrainHygiene(
       {
         configPath: ctx.configPath ?? defaultConfigPath(),
         protectToOwner: ctx.protectToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
+        env: callerEnv(),
+        thresholdsPath: decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
+        resolveSecret: resolveConfiguredSecret,
       },
       defaultConfigPath(),
     );

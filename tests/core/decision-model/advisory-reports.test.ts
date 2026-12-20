@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Report metrics of the advisory uses (issue #213, Parts 5 and 6):
@@ -10,7 +12,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
+import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { assignNoteLabel } from "../../../src/core/claims/labels.ts";
 import { suggestNoteLabels } from "../../../src/core/claims/label-suggest.ts";
 import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
@@ -28,6 +30,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
+import { governWritePath } from "../../helpers/policy-capabilities.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -168,11 +171,15 @@ describe("buildLabelsReport", () => {
       "notes/a.md",
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: PACK,
         config,
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -181,11 +188,15 @@ describe("buildLabelsReport", () => {
       "notes/b.md",
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: PACK,
         config,
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -201,6 +212,7 @@ describe("buildLabelsReport", () => {
         agent: "t",
         now,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -214,6 +226,7 @@ describe("buildLabelsReport", () => {
         agent: "t",
         now,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );

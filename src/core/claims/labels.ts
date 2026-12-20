@@ -19,14 +19,13 @@
  * Brain-root refusal that covers the note-write tools is not on this path.
  * The other caller-named-write walls - the write binding's own authority,
  * `Brain/_brain.yaml`, and the operator's declared write binding - are
- * applied through `governCallerNamedWritePath` for the same reason: a
+ * applied through the caller-named write check of the policy module, which
+ * the caller passes in (`governWritePath`), for the same reason: a
  * caller-named write answers to the same governance whether it lands
  * through the note envelope or around it.
  */
 
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
-import { resolveNotePath } from "../brain/note-path.ts";
-import { governCallerNamedWritePath } from "../brain/policy/write-binding/index.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { normalizeSchemaToken } from "./schema-vocab.ts";
 import { assertUpsertsAtReach, upsertEntity } from "./entities/registry.ts";
@@ -34,9 +33,10 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 
-import { readLabels } from "../decision-model/reports/labels.ts";
+import { readLabels } from "../decision-model/index.ts";
+import { resolveNotePathIn } from "../paths/index.ts";
 
-export { readLabels } from "../decision-model/reports/labels.ts";
+export { readLabels } from "../decision-model/index.ts";
 
 export const LABEL_ENTITY_CATEGORY = "label";
 
@@ -60,6 +60,31 @@ export class LabelVocabularyError extends Error {
   }
 }
 
+/**
+ * The caller-named write check of the policy module: it refuses a path the
+ * write binding, the binding's own configuration file or a named target
+ * forbids, and returns the normalised path. The caller takes it from the
+ * binding group of the policy handle (`governCallerNamedWritePath`).
+ */
+export type CallerNamedWriteCheck = (
+  vault: string,
+  relPath: string,
+  surface: string,
+  configPath: string,
+) => string;
+
+/** Refuse a call without the caller-named write check, before any effect. */
+export function requireWriteCheck(
+  opts: { readonly governWritePath?: unknown } | undefined,
+  entry: string,
+): CallerNamedWriteCheck {
+  const check = opts?.governWritePath;
+  if (typeof check !== "function") {
+    throw new TypeError(`${entry} requires the caller-named write check from the caller`);
+  }
+  return check as CallerNamedWriteCheck;
+}
+
 export interface LabelAssignment {
   readonly dimension: string;
   readonly value: string;
@@ -79,11 +104,15 @@ export interface AssignNoteLabelOptions {
   readonly readable?: NoteLabelReach;
   /** Platform directories of the host, for the entity denylist read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The caller-named write check; see {@link CallerNamedWriteCheck}. */
+  readonly governWritePath: CallerNamedWriteCheck;
 }
 
 export interface RemoveNoteLabelOptions {
   readonly dimension: string;
   readonly pack: SchemaPack;
+  /** The caller-named write check; see {@link CallerNamedWriteCheck}. */
+  readonly governWritePath: CallerNamedWriteCheck;
   /** The paths the caller may read; see {@link NoteLabelReach}. */
   readonly readable?: NoteLabelReach;
 }
@@ -169,6 +198,7 @@ export function assignNoteLabel(
   opts: AssignNoteLabelOptions,
   configPath: string,
 ): NoteLabelResult {
+  const governWritePath = requireWriteCheck(opts, "assignNoteLabel");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // The operator's standing rules are refused by NAME here. This surface
@@ -183,10 +213,10 @@ export function assignNoteLabel(
   // binding's own authority (`Brain/_brain.yaml`) and the operator's
   // declared write binding. Without this, a caller-named label write
   // rewrote frontmatter anywhere in the vault regardless of the binding.
-  governCallerNamedWritePath(vault, relPath, LABEL_ASSIGN_SURFACE, configPath);
+  governWritePath(vault, relPath, LABEL_ASSIGN_SURFACE, configPath);
   const assignment = validateLabelAssignment(opts.pack, opts.dimension, opts.value);
-  const path = resolveNotePath(
-    vault,
+  const path = resolveNotePathIn(
+    { vaultRoot: vault },
     relPath,
     opts.readable !== undefined ? { readable: opts.readable } : {},
   );
@@ -232,15 +262,16 @@ export function removeNoteLabel(
   opts: RemoveNoteLabelOptions,
   configPath: string,
 ): RemoveNoteLabelResult {
+  const governWritePath = requireWriteCheck(opts, "removeNoteLabel");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // Removal rewrites the same frontmatter with the same overwrite, so it
   // is the same write and takes the same refusals.
   assertStandingRulesNotTargeted(vault, relPath, LABEL_REMOVE_SURFACE);
-  governCallerNamedWritePath(vault, relPath, LABEL_REMOVE_SURFACE, configPath);
+  governWritePath(vault, relPath, LABEL_REMOVE_SURFACE, configPath);
   const dimension = normalizeSchemaToken(opts.dimension);
-  const path = resolveNotePath(
-    vault,
+  const path = resolveNotePathIn(
+    { vaultRoot: vault },
     relPath,
     opts.readable !== undefined ? { readable: opts.readable } : {},
   );

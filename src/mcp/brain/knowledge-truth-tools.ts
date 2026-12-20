@@ -1,3 +1,4 @@
+import type { StatedClaim } from "../../core/claims/index.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -14,28 +15,12 @@ import { listContextPackEvidence } from "../../core/delivery/context-pack-eviden
 import { listContextPackOutcomes } from "../../core/delivery/context-pack-outcome.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import { normalizeEntityName } from "../../core/claims/entities/canonical.ts";
-import {
-  appendStatedClaims,
-  StatedClaimsRefusal,
-  type StatedClaim,
-} from "../../core/claims/truth/stated-claims.ts";
-import { listDeadEnds, recordDeadEnd } from "../../core/claims/dead-ends.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
 import {
   buildCodegraphReport,
   type CodegraphReport,
 } from "../../core/project-history/partner/codegraph-report.ts";
 import { toolPath } from "./device-path.ts";
-import { aggregateQuantities } from "../../core/claims/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../core/claims/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../core/claims/truth/conflicts.ts";
-import {
-  appendClaimEvent,
-  ClaimWindowRefusal,
-  readClaimEvents,
-} from "../../core/claims/truth/store.ts";
-import { claimEventLimit } from "../../core/claims/truth/events-window.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
@@ -47,10 +32,6 @@ import { unknownOperationError } from "../coerce.ts";
 import { vaultRelativeSafe } from "./shared.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import {
-  claimEventsReport,
-  statedClaimEntities,
-} from "../../core/claims/truth/claim-events-report.ts";
 
 // ----- brain_context_pack (v0.10.15) ---------------------------------------
 
@@ -62,10 +43,26 @@ import {
  * claims via the state operation with per-claim anchoring verdicts. The
  * read ops are pure folds over the append-only ledger.
  */
-export function toolBrainTruth(
+export async function toolBrainTruth(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  const {
+    ClaimWindowRefusal,
+    StatedClaimsRefusal,
+    aggregateQuantities,
+    appendClaimEvent,
+    appendStatedClaims,
+    claimEventLimit,
+    claimEventsReport,
+    computeTruthStateWithConflicts,
+    detectAgentCollisions,
+    listDeadEnds,
+    normalizeEntityName,
+    readClaimEvents,
+    recordDeadEnd,
+    statedClaimEntities,
+  } = await import("../../core/claims/index.ts");
   const op = args["operation"];
   if (
     op !== "ingest" &&
@@ -349,10 +346,11 @@ export function toolBrainTruth(
  * Negative-knowledge registry: record one tried-and-failed approach
  * or list the bounded active set, newest first.
  */
-export function toolBrainDeadEnds(
+export async function toolBrainDeadEnds(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  const { listDeadEnds, recordDeadEnd } = await import("../../core/claims/index.ts");
   const op = args["operation"];
   if (op !== "record" && op !== "list") {
     throw unknownOperationError("brain_dead_ends: operation must be record|list");

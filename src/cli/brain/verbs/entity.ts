@@ -1,3 +1,5 @@
+import type { BrainEntity, EntityMergePlan } from "../../../core/claims/index.ts";
+type ClaimsDoor = typeof import("../../../core/claims/index.ts");
 /**
  * `o2b brain entity <set|get|list|relate|archive|merge>` - canonical entity
  * registry verbs (Memory Integrity Suite). Writes stay on the CLI;
@@ -6,31 +8,6 @@
 
 import { resolveAgentName } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import {
-  archiveEntity,
-  getEntity,
-  listEntities,
-  relateEntities,
-  upsertEntity,
-} from "../../../core/claims/entities/registry.ts";
-import {
-  EntityMergeError,
-  applyEntityMerge,
-  entityMergePlanHash,
-  planEntityMerge,
-  type EntityMergePlan,
-} from "../../../core/claims/entities/page-merge.ts";
-import {
-  BRAIN_ENTITY_STATUS_VALUES,
-  isBrainEntityStatus,
-  type BrainEntity,
-} from "../../../core/claims/entities/types.ts";
-import { pruneEntityLabels } from "../../../core/claims/entities/label-hygiene.ts";
-import {
-  deriveEntityLexicon,
-  ENTITY_LEXICON_ARTIFACT_REL,
-  writeEntityLexicon,
-} from "../../../core/claims/entities/lexicon.ts";
 import {
   brainVerbContext,
   CliError,
@@ -69,25 +46,26 @@ function entityLine(entity: BrainEntity): string {
 }
 
 export async function cmdBrainEntity(argv: string[]): Promise<number> {
+  const door = await import("../../../core/claims/index.ts");
   const sub = argv[0];
   const rest = argv.slice(1);
   switch (sub) {
     case "set":
-      return entitySet(rest);
+      return entitySet(rest, door);
     case "get":
-      return entityGet(rest);
+      return entityGet(rest, door);
     case "list":
-      return entityList(rest);
+      return entityList(rest, door);
     case "relate":
-      return entityRelate(rest);
+      return entityRelate(rest, door);
     case "archive":
-      return entityArchive(rest);
+      return entityArchive(rest, door);
     case "prune":
-      return entityPrune(rest);
+      return entityPrune(rest, door);
     case "lexicon":
-      return entityLexicon(rest);
+      return entityLexicon(rest, door);
     case "merge":
-      return await entityMerge(rest);
+      return await entityMerge(rest, door);
     default:
       return usageError(
         "brain entity requires a subcommand: set <category> <name> | get <name> | list | " +
@@ -98,7 +76,8 @@ export async function cmdBrainEntity(argv: string[]): Promise<number> {
   }
 }
 
-function entitySet(argv: string[]): number {
+function entitySet(argv: string[], door: ClaimsDoor): number {
+  const { upsertEntity } = door;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     alias: { type: "string-array" },
@@ -135,7 +114,8 @@ function entitySet(argv: string[]): number {
   }
 }
 
-function entityGet(argv: string[]): number {
+function entityGet(argv: string[], door: ClaimsDoor): number {
+  const { getEntity } = door;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     category: { type: "string" },
@@ -165,7 +145,8 @@ function entityGet(argv: string[]): number {
   }
 }
 
-function entityList(argv: string[]): number {
+function entityList(argv: string[], door: ClaimsDoor): number {
+  const { BRAIN_ENTITY_STATUS_VALUES, isBrainEntityStatus, listEntities } = door;
   const { flags } = parse(argv, {
     vault: { type: "string" },
     category: { type: "string" },
@@ -199,7 +180,8 @@ function entityList(argv: string[]): number {
   }
 }
 
-function entityRelate(argv: string[]): number {
+function entityRelate(argv: string[], door: ClaimsDoor): number {
+  const { relateEntities } = door;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "from-category": { type: "string" },
@@ -230,7 +212,8 @@ function entityRelate(argv: string[]): number {
   }
 }
 
-function entityPrune(argv: string[]): number {
+function entityPrune(argv: string[], door: ClaimsDoor): number {
+  const { pruneEntityLabels } = door;
   const { flags } = parse(argv, {
     vault: { type: "string" },
     confirm: { type: "boolean" },
@@ -327,7 +310,8 @@ function entityPrune(argv: string[]): number {
  * and removes nothing, so it never needs `--confirm` - the flag reserved
  * for destructive work (see `entity prune`).
  */
-function entityLexicon(argv: string[]): number {
+function entityLexicon(argv: string[], door: ClaimsDoor): number {
+  const { deriveEntityLexicon, ENTITY_LEXICON_ARTIFACT_REL, writeEntityLexicon } = door;
   const sub = argv[0];
   if (sub !== "rebuild") {
     return fail("brain entity lexicon requires a subcommand: rebuild [--apply]");
@@ -371,7 +355,8 @@ function entityLexicon(argv: string[]): number {
   }
 }
 
-function entityArchive(argv: string[]): number {
+function entityArchive(argv: string[], door: ClaimsDoor): number {
+  const { archiveEntity } = door;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     category: { type: "string" },
@@ -426,8 +411,8 @@ function mergePlanLines(plan: EntityMergePlan, hash: string, applyCommand: strin
 }
 
 /** Refusals carry the CODE first, then the sentence an agent can skip. */
-function entityMergeRefusal(exc: unknown, json: boolean): number {
-  if (exc instanceof EntityMergeError) {
+function entityMergeRefusal(exc: unknown, json: boolean, door: ClaimsDoor): number {
+  if (exc instanceof door.EntityMergeError) {
     if (json) {
       okJson({ ok: false, code: exc.code, message: exc.message });
       return 1;
@@ -466,7 +451,7 @@ type EntityMergeFlags = Record<string, string | boolean | string[] | undefined>;
  * still owes a `--json` caller a structured line on stdout instead of
  * prose on a channel the caller never reads.
  */
-async function entityMerge(argv: string[]): Promise<number> {
+async function entityMerge(argv: string[], door: ClaimsDoor): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "dry-run": { type: "boolean" },
@@ -477,7 +462,7 @@ async function entityMerge(argv: string[]): Promise<number> {
   });
   const json = flags["json"] === true;
   try {
-    return await runEntityMerge(flags, positional, json);
+    return await runEntityMerge(flags, positional, json, door);
   } catch (exc) {
     // A missing or empty --vault stays a usage-level CliError with its own
     // top-level formatting; everything else is an internal failure, and
@@ -496,7 +481,9 @@ async function runEntityMerge(
   flags: EntityMergeFlags,
   positional: string[],
   json: boolean,
+  door: ClaimsDoor,
 ): Promise<number> {
+  const { applyEntityMerge, entityMergePlanHash, planEntityMerge } = door;
   if (positional.length !== 2) {
     return fail("brain entity merge requires <keep> and <drop> (ids, names or aliases)");
   }
@@ -519,7 +506,7 @@ async function runEntityMerge(
     // is separate and stays unbypassable.
     plan = planEntityMerge(vault, refs, { bypassEntityGuard: force });
   } catch (exc) {
-    return entityMergeRefusal(exc, json);
+    return entityMergeRefusal(exc, json, door);
   }
   const hash = entityMergePlanHash(plan);
   // The echo is a command an operator (or an agent) pastes back, so every
@@ -550,12 +537,13 @@ async function runEntityMerge(
   // vault that moved under the operator.
   if (expectHash === null) {
     return entityMergeRefusal(
-      new EntityMergeError(
+      new door.EntityMergeError(
         "hash-required",
         "no --expect-hash given; run the --dry-run preview first and present the plan hash " +
           "it echoes",
       ),
       json,
+      door,
     );
   }
   if (expectHash !== hash) {
@@ -566,13 +554,14 @@ async function runEntityMerge(
     // refuses cannot be re-planned without it), so a mismatch means the
     // vault moved under the operator, and the refusal says so plainly.
     return entityMergeRefusal(
-      new EntityMergeError(
+      new door.EntityMergeError(
         "hash-mismatch",
         `--expect-hash ${expectHash} does not describe this vault's merge plan any more ` +
           `(${hash}); the vault changed since the preview - re-run the preview and apply ` +
           "the hash it echoes",
       ),
       json,
+      door,
     );
   }
 
@@ -636,6 +625,6 @@ async function runEntityMerge(
     }
     return 0;
   } catch (exc) {
-    return entityMergeRefusal(exc, json);
+    return entityMergeRefusal(exc, json, door);
   }
 }

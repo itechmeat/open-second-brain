@@ -30,7 +30,11 @@ import {
   type CredentialSourceContext,
 } from "./embeddings/credential-report.ts";
 import { loadRerankRegistry, expandRegisteredRerankProvider } from "./rerank/registry.ts";
-import { decisionModelModeFor, resolveDecisionModelConfig } from "../decision-model/config.ts";
+import {
+  decisionModelModeFor,
+  decisionThresholdsPathFor,
+  resolveDecisionModelConfig,
+} from "../decision-model/config.ts";
 import {
   isSearchTrustGateMode,
   resolveSearchTrustGateLegacyEnabled,
@@ -48,7 +52,7 @@ import {
 import { SearchError } from "./types.ts";
 import { isSecretReferenceValue, resolveNamedSecret } from "../brain/secrets/secret-resolver.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
 import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
 import {
   SecretStoreKeyfileMissingError,
@@ -1238,7 +1242,12 @@ export function resolveSearchConfig(opts: {
             config,
             vault: opts.vault,
             protectToOwner: opts.protectToOwner,
-            platformDirsEnv: opts.platformDirsEnv,
+            markSource: opts.platformDirsEnv,
+            thresholdsPath: decisionThresholdsPathFor(
+              env,
+              resolveDefaultConfigPath(opts.platformDirsEnv),
+            ),
+            resolveSecret: resolveNamedSecret,
           },
           opts.configPath,
         )
@@ -1607,6 +1616,8 @@ export function resolveSearchConfig(opts: {
     vault: opts.vault,
     ownerProtection: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
+    env,
+    resolveSecret: resolveNamedSecret,
     dbPath,
     brainStore,
     ...(storeProbe.kind === "unknown" ? { brainStoreUnknown: true } : {}),

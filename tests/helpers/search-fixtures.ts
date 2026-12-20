@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 /**
  * Helpers for building short-lived vault directories for search tests.
  */
@@ -162,6 +163,8 @@ export function makeConfig(opts: {
   return Object.freeze({
     ownerProtection: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    env: process.env,
+    resolveSecret: resolveNamedSecret,
     vault: opts.vault,
     dbPath: opts.dbPath,
     configPath: opts.configPath ?? defaultConfigPath(),

@@ -31,6 +31,7 @@ import {
 } from "../../../src/core/brain/pending.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
+import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
 
 let vault: string;
 let configHome: string;
@@ -73,6 +74,7 @@ describe("routeExtractedFacts staging decision", () => {
     const res = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -95,6 +97,7 @@ describe("routeExtractedFacts staging decision", () => {
     const res = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -120,6 +123,7 @@ describe("routeExtractedFacts staging decision", () => {
     routeExtractedFacts(
       inboxVault,
       {
+        ...ambientGuardrails(inboxVault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -136,6 +140,7 @@ describe("routeExtractedFacts staging decision", () => {
     routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -169,6 +174,7 @@ describe("routeExtractedFacts staging decision", () => {
       routeExtractedFacts(
         vault,
         {
+          ...ambientGuardrails(vault, defaultConfigPath()),
           host: FACT_ROUTE_HOST,
           ...base,
           configPath: "",
@@ -182,6 +188,7 @@ describe("routeExtractedFacts staging decision", () => {
       routeExtractedFacts(
         vault,
         {
+          ...ambientGuardrails(vault, defaultConfigPath()),
           host: FACT_ROUTE_HOST,
           ...base,
           configPath: defaultConfigPath(),

@@ -44,12 +44,14 @@ import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
   refuseDocumentDeny,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
+  writeSharedSettingEntries,
 };
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -125,6 +127,7 @@ describe("an entry another device adds while an apply runs", () => {
     await applySchemaMutationsToStore(e.vault, [addType("person")], {
       platformDirsEnv: SCHEMA_MUTATION_HOST.platformDirsEnv,
       resolveAgentName: SCHEMA_MUTATION_HOST.resolveAgentName,
+      writeSharedSettingEntries,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -326,6 +329,7 @@ describe("a repair of a dangling keyed entry", () => {
     await applySchemaMutationsToStore(e.vault, [addType("person")], {
       platformDirsEnv: SCHEMA_MUTATION_HOST.platformDirsEnv,
       resolveAgentName: SCHEMA_MUTATION_HOST.resolveAgentName,
+      writeSharedSettingEntries,
       actor: "operator-ann",
       now: tick(),
       authority: "human",
@@ -431,6 +435,7 @@ describe("an adoption-only apply on a store-only machine", () => {
     await applySchemaMutationsToStore(env.vault, [], {
       platformDirsEnv: SCHEMA_MUTATION_HOST.platformDirsEnv,
       resolveAgentName: SCHEMA_MUTATION_HOST.resolveAgentName,
+      writeSharedSettingEntries,
       actor: "operator-ann",
       now: tick(),
       authority: "human",

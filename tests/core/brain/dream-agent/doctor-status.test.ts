@@ -47,6 +47,8 @@ function doctor(): DoctorFindings {
       readable: true,
       reach: "local",
       withholdsPrivate: false,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
     } as never,
     out,
   );

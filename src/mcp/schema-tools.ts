@@ -1,19 +1,12 @@
+import type {
+  SchemaMutation,
+  SchemaMutationHost,
+  SchemaReportFinding,
+  SchemaReportReads,
+} from "../core/claims/index.ts";
 import { defaultConfigPath } from "../core/config.ts";
 import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
-import {
-  applySchemaAdminMutations,
-  buildSchemaGraph,
-  buildSchemaLint,
-  buildSchemaStats,
-  coerceSchemaMutations,
-  explainSchemaToken,
-  getActiveSchemaPack,
-  listSchemaPacks,
-  reviewSchemaOrphans,
-} from "../core/claims/schema-admin.ts";
-import { previewSchemaMutations, type SchemaMutation } from "../core/claims/schema-mutate.ts";
 import { WriteRefusedError } from "../core/rules/write-disposition.ts";
-import { buildSchemaReport, type SchemaReportFinding } from "../core/claims/schema-report.ts";
 import { reachView } from "../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { resolveSearchConfig } from "../core/search/search-config.ts";
@@ -25,10 +18,8 @@ import { contextReach, type ServerContext, type ToolDefinition } from "./tool-co
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { readBlockedRelationRows } from "../core/search/link-constraints.ts";
-import type { SchemaMutationHost } from "../core/claims/schema-mutate.ts";
 import { refuseDocumentDeny } from "../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../core/config.ts";
-import type { SchemaReportReads } from "../core/claims/schema-report.ts";
 import { signalPageRaw, storePagesIn } from "../core/rules/memory-pages.ts";
 import {
   parsePreference,
@@ -42,7 +33,7 @@ import { parseSignal, parseStoreSignal } from "../core/rules/signal.ts";
  * The memory page reads and parsers the schema report counts types
  * through (`SchemaReportReads`).
  */
-const SCHEMA_REPORT_READS: SchemaReportReads = {
+const SCHEMA_REPORT_READS: Omit<SchemaReportReads, "loadBrainConfig"> = {
   storePagesIn,
   signalPageRaw,
   parsePreference: (path) => parsePreference(path),
@@ -58,7 +49,7 @@ const SCHEMA_REPORT_READS: SchemaReportReads = {
  * (`SchemaMutationHost`): the agent and the platform directories of the
  * default configuration and process, as the apply read them itself.
  */
-const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
+const SCHEMA_MUTATION_HOST: Omit<SchemaMutationHost, "writeSharedSettingEntries"> = {
   refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
     refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
       ...opts,
@@ -101,16 +92,26 @@ function visibleFindings<T extends SchemaReportFinding>(
 // Read-side handlers behind the consolidated `schema_inspect` views.
 // The per-view alias tools were removed in 1.0.0 (tombstones in
 // `REMOVED_TOOLS`, src/mcp/tools.ts).
+type SchemaInspectDoor = typeof import("../core/claims/index.ts");
+
 const SCHEMA_INSPECT_VIEWS: Readonly<
-  Record<string, (ctx: ServerContext, args: Record<string, unknown>) => Promise<unknown> | unknown>
-> = Object.freeze({
-  graph: (ctx: ServerContext) => buildSchemaGraph(ctx.vault),
-  lint: (ctx: ServerContext) => {
-    const lint = buildSchemaLint(
+  Record<
+    string,
+    (
+      ctx: ServerContext,
+      args: Record<string, unknown>,
+      door: SchemaInspectDoor,
+      reads: SchemaReportReads,
+    ) => Promise<unknown> | unknown
+  >
+> = {
+  graph: (ctx, _args, door) => door.buildSchemaGraph(ctx.vault),
+  lint: (ctx, _args, door, reads) => {
+    const lint = door.buildSchemaLint(
       ctx.vault,
       {
         readBlockedRelationRows,
-        reportReads: SCHEMA_REPORT_READS,
+        reportReads: reads,
         dbPath: resolveSearchConfig({
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -122,31 +123,26 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
     );
     return { ...lint, findings: visibleFindings(ctx, lint.findings) };
   },
-  stats: (ctx: ServerContext) => {
-    const stats = buildSchemaStats(ctx.vault, SCHEMA_REPORT_READS, defaultConfigPath());
+  stats: (ctx, _args, door, reads) => {
+    const stats = door.buildSchemaStats(ctx.vault, reads, defaultConfigPath());
     if (contextReach(ctx) === TRANSPORT_REACH.local) return stats;
     return {
       ...stats,
       findings: visibleFindings(
         ctx,
-        buildSchemaReport(ctx.vault, SCHEMA_REPORT_READS, defaultConfigPath()).findings,
+        door.buildSchemaReport(ctx.vault, reads, defaultConfigPath()).findings,
       ).length,
     };
   },
-  orphans: (ctx: ServerContext) => {
-    const orphans = reviewSchemaOrphans(ctx.vault, SCHEMA_REPORT_READS, defaultConfigPath());
+  orphans: (ctx, _args, door, reads) => {
+    const orphans = door.reviewSchemaOrphans(ctx.vault, reads, defaultConfigPath());
     return { ...orphans, orphans: visibleFindings(ctx, orphans.orphans) };
   },
-  explain_type: (ctx: ServerContext, args: Record<string, unknown>) =>
-    explainSchemaToken(
-      ctx.vault,
-      coerceStr(args, "token")!,
-      SCHEMA_REPORT_READS,
-      defaultConfigPath(),
-    ),
-  active_pack: (ctx: ServerContext) => getActiveSchemaPack(ctx.vault),
-  packs: (ctx: ServerContext) => listSchemaPacks(ctx.vault),
-});
+  explain_type: (ctx, args, door, reads) =>
+    door.explainSchemaToken(ctx.vault, coerceStr(args, "token")!, reads, defaultConfigPath()),
+  active_pack: (ctx, _args, door) => door.getActiveSchemaPack(ctx.vault),
+  packs: (ctx, _args, door) => door.listSchemaPacks(ctx.vault),
+};
 
 function toolSchemaInspect(
   ctx: ServerContext,
@@ -165,7 +161,22 @@ function toolSchemaInspect(
       )}`,
     );
   }
-  return handler(ctx, args);
+  return (async (): Promise<unknown> => {
+    const door = await import("../core/claims/index.ts");
+    // The settings read the schema report hands to claims comes from the
+    // settings group of a policy handle opened here, closed with the view.
+    const { openPolicy } = await import("../core/brain/policy/index.ts");
+    const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
+    try {
+      const settings = await policy.settings();
+      return await handler(ctx, args, door, {
+        ...SCHEMA_REPORT_READS,
+        loadBrainConfig: settings.loadBrainConfig,
+      });
+    } finally {
+      policy.close();
+    }
+  })();
 }
 
 export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
@@ -221,6 +232,8 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       additionalProperties: false,
     },
     handler: async (ctx, args) => {
+      const { applySchemaAdminMutations, coerceSchemaMutations, previewSchemaMutations } =
+        await import("../core/claims/index.ts");
       let mutations: SchemaMutation[];
       let actor: string;
       let reason: string | undefined;
@@ -236,10 +249,16 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       // The preview shape carries no `audit_path` and no `applied` count, so
       // a dry run can never be read back as a mutation that landed.
       if (dryRun) return previewSchemaMutations(ctx.vault, mutations);
+      const { openPolicy } = await import("../core/brain/policy/index.ts");
+      const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
       try {
+        const settings = await policy.settings();
         return await applySchemaAdminMutations(ctx.vault, mutations, {
           configPath: ctx.configPath ?? defaultConfigPath(),
-          host: SCHEMA_MUTATION_HOST,
+          host: {
+            ...SCHEMA_MUTATION_HOST,
+            writeSharedSettingEntries: settings.writeSharedSettingEntries,
+          },
           actor,
           ...(reason !== undefined ? { reason } : {}),
           // An agent's change: on a store-only machine it never outvotes a
@@ -264,6 +283,8 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
           });
         }
         throw err;
+      } finally {
+        policy.close();
       }
     },
   },

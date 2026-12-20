@@ -1,3 +1,8 @@
+import type { TensionRecord } from "../../core/claims/index.ts";
+type ClaimsDoor = typeof import("../../core/claims/index.ts");
+import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../core/config.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 /**
  * Tension-object lifecycle MCP tool (Belief lifecycle suite, S2,
  * t_0e3f2bee).
@@ -17,18 +22,6 @@
  * core tensions module so the on-disk shape cannot drift.
  */
 
-import {
-  confirmTension,
-  detectTensionsInVault,
-  dismissTension,
-  listTensions,
-  listUnresolvedTensions,
-  resolveTension,
-  showTension,
-  TensionError,
-  type TensionRecord,
-} from "../../core/claims/tensions.ts";
-import { verifyTensions } from "../../core/claims/tension-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
@@ -82,10 +75,11 @@ function readableTension(
   vault: string,
   readable: ReadablePredicate | undefined,
   slug: string,
+  door: ClaimsDoor,
 ): TensionRecord {
-  const t = showTension(vault, slug);
+  const t = door.showTension(vault, slug);
   if (t === null || !tensionReadable(vault, readable, t)) {
-    throw new TensionError(`no tension: ${slug}`);
+    throw new door.TensionError(`no tension: ${slug}`);
   }
   return t;
 }
@@ -94,6 +88,17 @@ async function toolBrainTension(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const door = await import("../../core/claims/index.ts");
+  const {
+    confirmTension,
+    detectTensionsInVault,
+    dismissTension,
+    listTensions,
+    listUnresolvedTensions,
+    resolveTension,
+    TensionError,
+    verifyTensions,
+  } = door;
   return wrapToolErrors(TOOL, [TensionError], async () => {
     const action = coerceStr(args, "action", true)!;
     const agent = coerceStr(args, "agent", false) ?? undefined;
@@ -147,7 +152,7 @@ async function toolBrainTension(
       }
       case "show": {
         const slug = coerceStr(args, "slug", true)!;
-        const t = readableTension(vault, readable, slug);
+        const t = readableTension(vault, readable, slug, door);
         return {
           action,
           ...renderRow(t),
@@ -174,7 +179,7 @@ async function toolBrainTension(
             : action === "dismiss"
               ? dismissTension
               : resolveTension;
-        readableTension(vault, readable, slug);
+        readableTension(vault, readable, slug, door);
         const t = fn(vault, slug, { ...opts, resolveAgentName });
         return { action, ...renderRow(t) };
       }
@@ -185,7 +190,7 @@ async function toolBrainTension(
         const slug = coerceStr(args, "slug", false);
         let records: TensionRecord[];
         if (slug) {
-          records = [readableTension(vault, readable, slug)];
+          records = [readableTension(vault, readable, slug, door)];
         } else {
           records = visible(listUnresolvedTensions(vault));
         }
@@ -193,7 +198,10 @@ async function toolBrainTension(
           noteWalk: TENSION_NOTE_WALK,
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
+          env: callerEnv(),
+          thresholdsPath: decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
+          resolveSecret: resolveConfiguredSecret,
         });
         return {
           action,

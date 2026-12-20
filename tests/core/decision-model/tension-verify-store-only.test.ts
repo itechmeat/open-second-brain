@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `verifyTensions` on a store-only machine: the tension page is a store
@@ -10,7 +12,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
+import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { listTensions, persistTension } from "../../../src/core/claims/tensions.ts";
 import { verifyTensions } from "../../../src/core/claims/tension-verdicts.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
@@ -61,10 +63,14 @@ test("a shared tension held in the store is verified on a switched machine", asy
   const out = await verifyTensions(vault, listTensions(vault), {
     noteWalk: TENSION_NOTE_WALK,
     configPath: defaultConfigPath(),
-    platformDirsEnv: processDirsEnv(),
+    markSource: processDirsEnv(),
     protectToOwner: restrictToOwner,
     config,
     provider,
+
+    env: process.env,
+    resolveSecret: resolveNamedSecret,
+    thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
   });
   expect(out.available).toBe(true);
   const row = out.rows.find((r) => r.item.slug === record.slug)!;

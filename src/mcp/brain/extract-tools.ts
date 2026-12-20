@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../core/config.ts";
 /**
  * Session signal-mining tool (salience-lifecycle-enrichment, unit 2,
  * t_1dace26d).
@@ -63,7 +65,9 @@ async function toolBrainExtractSignals(
       ctx.configPath ?? defaultConfigPath(),
       ctx.protectToOwner,
       host,
-      host.env,
+      callerEnv(),
+      decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
+      resolveConfiguredSecret,
     );
     // Below local reach a store failure is named without its raised
     // message, which carries the absolute host path.
@@ -75,6 +79,8 @@ async function toolBrainExtractSignals(
         {
           platformDirsEnv: host,
           protectToOwner: restrictToOwner,
+          env: callerEnv(),
+          resolveSecret: resolveConfiguredSecret,
           now: new Date(),
           decisionModel,
           tokenImpactEnabled:

@@ -60,7 +60,8 @@ import { buildCandidateState, clip, mayLeaveMachine } from "../../decision-model
 import type { BrainSearchResult } from "../search-result.ts";
 import type { ResolvedRerankConfig } from "../types.ts";
 import type { RerankProvider } from "./contract.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "../../decision-model/index.ts";
 
 /** Stands in for a private or unresolvable page in accounting records. */
 const WITHHELD_PATH = "(withheld)";
@@ -109,7 +110,10 @@ export interface DecisionModelRerankProviderOptions {
   /** Documents not to send (frontmatter only), aligned with `documents`. */
   readonly skip?: ReadonlyArray<boolean>;
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /** The eval gate measures `enforce` whatever the configured mode. */
   readonly modeOverride?: Exclude<DecisionModelMode, "off">;
   readonly minScore?: number;
@@ -237,9 +241,10 @@ export class DecisionModelRerankProvider implements RerankProvider {
       {
         config: this.cfg,
         protectToOwner: this.opts.protectToOwner,
+        env: this.opts.env,
+        resolveSecret: this.opts.resolveSecret,
         ...(this.cfg.vault !== null ? { secretsVault: this.cfg.vault } : {}),
         ...(this.opts.provider !== undefined ? { provider: this.opts.provider } : {}),
-        ...(this.opts.env !== undefined ? { env: this.opts.env } : {}),
         ...(this.opts.modeOverride !== undefined ? { modeOverride: this.opts.modeOverride } : {}),
         ...(this.opts.signal !== undefined ? { signal: this.opts.signal } : {}),
         recordDetails: (response, context) => {
@@ -320,7 +325,10 @@ export interface ApplyDecisionModelRerankOptions {
   /** Visibility tokens for a result path, or null when unresolvable. */
   readonly resolveVisibility?: (path: string) => ReadonlyArray<string> | null;
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   readonly modeOverride?: Exclude<DecisionModelMode, "off">;
   /**
    * The `<private>` regions of a result's page (tags included), or null
@@ -402,6 +410,8 @@ export async function applyDecisionModelRerank(
   );
   const provider = new DecisionModelRerankProvider(cfg, {
     protectToOwner: opts.protectToOwner,
+    env: opts.env,
+    resolveSecret: opts.resolveSecret,
     visibility,
     privateRegions,
     paths: head.map((r) => r.path),

@@ -48,7 +48,8 @@ import {
   type RecallInjectFilterMode,
   type RecallInjectFilterVerdict,
 } from "./recall-inject.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 
 /** Stands in for a note that may not be named in a synced record. */
 const WITHHELD_PATH = "(withheld)";
@@ -60,7 +61,10 @@ export interface RecallInjectDecisionFilterOptions {
   readonly vault: string;
   /** Injected provider (tests). */
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /**
    * Resolves a note's visibility tokens and `<private>` regions. Defaults
    * to reading the page from the active vault; null when it cannot be
@@ -193,10 +197,11 @@ export function createRecallInjectDecisionFilter(
         {
           config: cfg,
           protectToOwner: opts.protectToOwner,
+          env: opts.env,
+          resolveSecret: opts.resolveSecret,
           timeoutMs: budgetMs,
           secretsVault: opts.vault,
           ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-          ...(opts.env !== undefined ? { env: opts.env } : {}),
           recordDetails: (response, context) => {
             // Paths of notes that may leave the machine, the rest masked:
             // continuity records sync and can be read raw.

@@ -86,6 +86,7 @@ import { estimateTokens as estimateTextTokens } from "../brain/text/tokenizer.ts
 import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../audit/token-impact.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 
 const USE = "extract_prefilter" as const;
 
@@ -142,7 +143,10 @@ export interface PrefilteredPlanOptions {
   readonly decisionModel: ResolvedDecisionModelConfig | null | undefined;
   /** Injected provider (tests). */
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /** The operator's `token_impact` ledger opt-in. */
   readonly tokenImpactEnabled?: boolean;
   /**
@@ -178,24 +182,45 @@ export function resolveExtractPrefilterConfig(
   vault: string,
   configPath: string,
   protectToOwner: OwnerProtection,
-  platformDirsEnv: PlatformDirsEnv,
+  markSource: PlatformDirsEnv | null,
   env: Readonly<Record<string, string | undefined>>,
+  thresholdsPath: string | null,
+  resolveSecret: ResolveDecisionSecret,
 ): ResolvedDecisionModelConfig | null {
+  if (env === null || typeof env !== "object") {
+    throw new TypeError("resolveExtractPrefilterConfig requires env from the caller");
+  }
+  if (markSource !== null && (markSource === undefined || typeof markSource !== "object")) {
+    throw new TypeError("resolveExtractPrefilterConfig requires markSource from the caller");
+  }
+  if (thresholdsPath !== null && typeof thresholdsPath !== "string") {
+    throw new TypeError("resolveExtractPrefilterConfig requires thresholdsPath from the caller");
+  }
+  if (typeof resolveSecret !== "function") {
+    throw new TypeError("resolveExtractPrefilterConfig requires resolveSecret from the caller");
+  }
+  if (typeof protectToOwner !== "function") {
+    throw new TypeError("resolveExtractPrefilterConfig requires protectToOwner from the caller");
+  }
+  let data: Readonly<Record<string, string>>;
   try {
-    const cfg = resolveDecisionModelConfig(
-      {
-        env,
-        config: pluginConfigData(platformDirsEnv, configPath),
-        vault,
-        protectToOwner,
-        platformDirsEnv,
-      },
-      configPath,
-    );
-    return extractPrefilterActive(cfg) ? cfg : null;
+    data = pluginConfigData(markSource as PlatformDirsEnv, configPath);
   } catch {
     return null;
   }
+  const cfg = resolveDecisionModelConfig(
+    {
+      env,
+      config: data,
+      vault,
+      protectToOwner,
+      markSource,
+      thresholdsPath,
+      resolveSecret,
+    },
+    configPath,
+  );
+  return extractPrefilterActive(cfg) ? cfg : null;
 }
 
 // ----- state chunks ------------------------------------------------------------
@@ -372,7 +397,7 @@ async function planPrefilteredEnvelope(
   }
   const provider =
     opts.provider ??
-    makeDecisionProvider(cfg, opts.env ?? opts.platformDirsEnv.env, opts.protectToOwner, vault);
+    makeDecisionProvider(cfg, opts.env, opts.protectToOwner, opts.resolveSecret, vault);
   if (provider === null) {
     return miningTombstoneGate(
       vault,
@@ -444,9 +469,10 @@ async function planPrefilteredEnvelope(
       {
         config: cfg,
         protectToOwner: opts.protectToOwner,
+        env: opts.env,
+        resolveSecret: opts.resolveSecret,
         provider,
         secretsVault: vault,
-        ...(opts.env !== undefined ? { env: opts.env } : {}),
         now: () => opts.now,
         recordDetails: (response) =>
           details(

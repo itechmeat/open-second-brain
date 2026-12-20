@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `brain_tension verify` (issue #213, Part 5, use `tension`) through the
@@ -10,7 +12,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
+import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { listTensions, persistTension } from "../../../src/core/claims/tensions.ts";
 import { verifyTensions } from "../../../src/core/claims/tension-verdicts.ts";
 import {
@@ -208,10 +210,14 @@ describe("tension verify privacy and writes", () => {
     const out = await verifyTensions(vault, listTensions(vault), {
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config: enforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     });
     expect(out.available).toBe(true);
     const clash = out.rows.find((r) => r.item.slug === clashSlug)!;
@@ -225,10 +231,14 @@ describe("tension verify privacy and writes", () => {
     const out = await verifyTensions(vault, listTensions(vault), {
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config: enforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     });
     expect(out.rows.find((r) => r.item.slug === orphan)!.verdict).toBeNull();
     expect(JSON.stringify(provider.requests)).not.toContain("Gone quote");
@@ -248,10 +258,14 @@ describe("tension verify privacy and writes", () => {
     const out = await verifyTensions(vault, listTensions(vault), {
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config: enforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     });
     expect(out.rows.find((r) => r.item.slug === twin)!.verdict).toBeNull();
     expect(out.rows.find((r) => r.item.slug === solo)!.verdict?.verdict).toBe("contradicts");
@@ -266,10 +280,14 @@ describe("tension verify privacy and writes", () => {
       const out = await verifyTensions(vault, listTensions(vault), {
         noteWalk: TENSION_NOTE_WALK,
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: enforce(),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       });
       expect(out).toMatchObject({ available: false, reason });
       expect(out.rows.every((r) => r.verdict === null)).toBe(true);
@@ -296,10 +314,14 @@ describe("tension verify privacy and writes", () => {
     const out = await verifyTensions(vault, listTensions(vault), {
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config: { ...enforce(), dailyCostGateUsd: 0.5 },
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     });
     expect(out).toMatchObject({ available: false, reason: "cost_gate" });
     expect(provider.requests).toHaveLength(0);
@@ -311,10 +333,14 @@ describe("tension verify privacy and writes", () => {
     const out = await verifyTensions(vault, listTensions(vault), {
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config: enforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     });
     expect(out.rows.every((r) => r.lowPriority)).toBe(true);
     const after = treeEntries(vault);

@@ -16,15 +16,14 @@
 
 import { vaultRelative } from "../path-safety.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import { loadBrainConfig, DEFAULT_BRAIN_CONFIG } from "../brain/policy/config-exports.ts";
 import { preferencePath } from "../brain/paths.ts";
 import {
   DERIVED_FACT_SHAPE,
   DERIVED_FACT_SURFACE,
   assertResponseShape,
 } from "../brain/response-shape.ts";
-import { isoSecond } from "../brain/time.ts";
 import { asProvenanceLevel, type ProvenanceLevel } from "./truth/provenance-level.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 export interface DeriveFactInput {
   readonly slug: string;
@@ -70,6 +69,12 @@ export interface DeriveFactOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The reads and the write the derivation runs through (required; see {@link DeriveFactHost}). */
   readonly host: DeriveFactHost;
+  /**
+   * Days a derived fact stays unconfirmed: `dream.unconfirmed_window_days`
+   * of the vault settings, or its default when they cannot be read. The
+   * caller reads it through the settings group of the policy module.
+   */
+  readonly unconfirmedWindowDays: number;
   /**
    * Plugin config the writing agent's identity is resolved from when the
    * ownership gate stamps the new preference. Absent falls back to the
@@ -141,14 +146,6 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
-function unconfirmedWindowDays(vault: string, configPath: string): number {
-  try {
-    return loadBrainConfig(vault, configPath).dream.unconfirmed_window_days;
-  } catch {
-    return DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
-  }
-}
-
 /**
  * Commit a derived fact. Validates the level is a derivation (not `stated`)
  * and that every premise preference exists, then writes an unconfirmed
@@ -171,6 +168,12 @@ export function deriveFact(
   }
   if (typeof configPath !== "string") {
     throw new TypeError("derived fact requires the config path from host or entry code");
+  }
+  if (
+    typeof opts.unconfirmedWindowDays !== "number" ||
+    !Number.isFinite(opts.unconfirmedWindowDays)
+  ) {
+    throw new TypeError("derived fact requires the unconfirmed window days from the caller");
   }
   const level = requireDerivationLevel(input.level);
   if (!input.slug.trim()) throw new DeriveFactError("derived fact missing slug");
@@ -201,8 +204,8 @@ export function deriveFact(
       slug: input.slug,
       topic: input.topic,
       principle: input.principle,
-      created_at: isoSecond(now),
-      unconfirmed_until: isoSecond(addDays(now, unconfirmedWindowDays(vault, configPath))),
+      created_at: isoSecondDate(now),
+      unconfirmed_until: isoSecondDate(addDays(now, opts.unconfirmedWindowDays)),
       status: "unconfirmed",
       evidenced_by: evidencedBy,
       provenance: level,
@@ -214,4 +217,9 @@ export function deriveFact(
   );
 
   return { id: `pref-${input.slug.trim()}` };
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
 }

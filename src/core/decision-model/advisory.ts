@@ -24,48 +24,85 @@ import {
   type ResolvedDecisionModelConfig,
 } from "./config.ts";
 import type { DecisionModelUse, DecisionProvider } from "./contract.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { ResolveDecisionSecret } from "./config-types.ts";
 
 /** Injection points shared by every advisory use (tests pass a fake). */
 export interface AdvisoryDecisionOptions {
   /** Owner protection for the config resolution's custody reads. */
   readonly protectToOwner: OwnerProtection;
   /** Platform directories of the host, for the measured-tune mark reader. */
-  readonly platformDirsEnv: PlatformDirsEnv;
+  readonly markSource: PlatformDirsEnv | null;
   /** A resolved config; defaults to the operator config for the vault. */
   readonly config?: ResolvedDecisionModelConfig | null;
   /** The operator config file the caller was started against. */
   readonly configPath: string;
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
+  /** The thresholds store path; null disables the store. */
+  readonly thresholdsPath: string | null;
 }
 
 /**
- * The decision config for `vault`, never throwing: an unreadable config
- * file is treated as no config (the use stays off).
+ * The decision config for `vault`, never throwing for a well-formed call:
+ * an unreadable config file is treated as no config (the use stays off). A
+ * missing required input throws a TypeError naming it.
  */
 export function advisoryDecisionConfig(
   vault: string,
   opts: AdvisoryDecisionOptions,
   configPath: string,
 ): ResolvedDecisionModelConfig | null {
+  if (opts === null || typeof opts !== "object") {
+    throw new TypeError("advisoryDecisionConfig requires env from the caller");
+  }
+  if (opts.env === null || typeof opts.env !== "object") {
+    throw new TypeError("advisoryDecisionConfig requires env from the caller");
+  }
+  if (opts.thresholdsPath !== null && typeof opts.thresholdsPath !== "string") {
+    throw new TypeError("advisoryDecisionConfig requires thresholdsPath from the caller");
+  }
+  if (
+    opts.markSource !== null &&
+    (opts.markSource === undefined || typeof opts.markSource !== "object")
+  ) {
+    throw new TypeError("advisoryDecisionConfig requires markSource from the caller");
+  }
+  if (typeof opts.resolveSecret !== "function") {
+    throw new TypeError("advisoryDecisionConfig requires resolveSecret from the caller");
+  }
+  if (typeof opts.protectToOwner !== "function") {
+    throw new TypeError("advisoryDecisionConfig requires protectToOwner from the caller");
+  }
+  if (typeof configPath !== "string" || configPath === "") {
+    throw new TypeError("advisoryDecisionConfig requires configPath from the caller");
+  }
+  if (typeof opts.configPath !== "string" || opts.configPath === "") {
+    throw new TypeError("advisoryDecisionConfig requires configPath from the caller");
+  }
   if (opts.config !== undefined) return opts.config;
+  let data: Readonly<Record<string, string>>;
   try {
-    const data = discoverConfigAt(opts.configPath).data;
-    return resolveDecisionModelConfig(
-      {
-        config: data,
-        vault,
-        protectToOwner: opts.protectToOwner,
-        platformDirsEnv: opts.platformDirsEnv,
-        ...(opts.env !== undefined ? { env: opts.env as NodeJS.ProcessEnv } : {}),
-      },
-      configPath,
-    );
+    data = discoverConfigAt(opts.configPath).data;
   } catch {
     return null;
   }
+  return resolveDecisionModelConfig(
+    {
+      config: data,
+      vault,
+      protectToOwner: opts.protectToOwner,
+      markSource: opts.markSource,
+      resolveSecret: opts.resolveSecret,
+      env: opts.env as NodeJS.ProcessEnv,
+      thresholdsPath: opts.thresholdsPath,
+    },
+    configPath,
+  );
 }
 
 /** Whether `use` would run at all under `cfg` (anything but `off`). */
