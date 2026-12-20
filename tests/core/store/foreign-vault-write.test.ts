@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { recordDecision } from "../../../src/core/brain/decisions/record.ts";
+import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";

@@ -27,8 +27,8 @@ import { basename, join } from "node:path";
 import {
   auditWritebackContractFile,
   CANONICAL_WRITEBACK_BLOCK_BODY,
-} from "../../../src/core/brain/writeback-contract.ts";
-import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+} from "../../../src/core/brain/notes/writeback-contract.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/runtime/host-facts.ts";
 import {
@@ -46,7 +46,7 @@ import {
   recordInstructionBlock,
   uninstallInstructionBlock,
 } from "../../../src/core/install/instruction-block.ts";
-import { HOST_INSTRUCTION_PRECEDENCE } from "../../../src/core/brain/writeback-contract.ts";
+import { HOST_INSTRUCTION_PRECEDENCE } from "../../../src/core/brain/notes/writeback-contract.ts";
 import {
   RULES_BLOCK_ERROR_KIND,
   RULES_BLOCK_ID,

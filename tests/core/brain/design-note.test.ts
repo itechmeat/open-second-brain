@@ -25,21 +25,24 @@ import {
   DESIGN_NOTE_STORE,
   designNoteGrounding,
   planDesignNote,
-} from "../../../src/core/brain/design-note.ts";
-import { recordDecision } from "../../../src/core/brain/decisions/record.ts";
+} from "../../../src/core/claims/design-note.ts";
+import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
 import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { ResponseCheckError } from "../../../src/core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
-import { persistTension } from "../../../src/core/brain/tensions.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
+import { persistTension } from "../../../src/core/claims/tensions.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
-import { findSimilarDecisions, listDecisions } from "../../../src/core/brain/decisions/record.ts";
+import {
+  findSimilarDecisions,
+  listDecisions,
+} from "../../../src/core/commitments/decisions/record.ts";
 import {
   buildLinkCandidateManifest,
   linkCandidateSchemaHint,
 } from "../../../src/core/brain/notes/link-candidates.ts";
-import type { DesignNoteReads } from "../../../src/core/brain/design-note.ts";
+import type { DesignNoteReads } from "../../../src/core/claims/design-note.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
 // The decision and link-candidate reads the planning command supplies (`DesignNoteReads`).

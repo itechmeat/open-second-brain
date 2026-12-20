@@ -12,7 +12,7 @@
 import { ACCESS_EVENT_PATHS_CAP, recordAccessEvent } from "../activation/store.ts";
 import { toSearchCard } from "../cards.ts";
 import { DEFAULT_DISCLOSURE_MODE, DISCLOSURE_MODE } from "../disclosure-mode.ts";
-import { classifyNegativeRecall, withoutCorpusCounts } from "../../brain/negative-recall.ts";
+import { classifyNegativeRecall, withoutCorpusCounts } from "../negative-recall.ts";
 import {
   resolvedTransportReach,
   TRANSPORT_REACH,
@@ -46,7 +46,7 @@ import type {
   CoverageIndexSnapshot,
   CoverageScope,
   NegativeRecallVerdict,
-} from "../../brain/negative-recall.ts";
+} from "../negative-recall.ts";
 import type { RetrievalCorpusStatement, RetrievalDegradation } from "../retrieval-trail.ts";
 import type { TrustReceipts } from "./post-rank.ts";
 import type { Store } from "../store.ts";

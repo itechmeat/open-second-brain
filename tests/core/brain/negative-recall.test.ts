@@ -9,7 +9,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { ClaimNode } from "../../../src/core/brain/claim-graph.ts";
+import type { ClaimNode } from "../../../src/core/claims/claim-graph.ts";
 import {
   buildCoverageReceipt,
   classifyNegativeRecall,
@@ -27,7 +27,7 @@ import {
   withoutCorpusCounts,
   type CoverageScope,
   type NegativeRecallUnknownReason,
-} from "../../../src/core/brain/negative-recall.ts";
+} from "../../../src/core/search/negative-recall.ts";
 
 const INDEXED_AT = "2026-08-01T00:00:00.000Z";
 

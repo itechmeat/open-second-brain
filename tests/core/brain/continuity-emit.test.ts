@@ -15,13 +15,13 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitGatedTelemetry } from "../../../src/core/brain/continuity/emit.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
+import { emitGatedTelemetry } from "../../../src/core/audit/continuity/emit.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
-import { RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

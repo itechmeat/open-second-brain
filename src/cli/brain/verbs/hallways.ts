@@ -21,7 +21,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -36,14 +36,14 @@ import {
   writeHallwaysProposals,
 } from "../../../core/brain/link-graph/hallways.ts";
 import { SESSION_MINING_FAMILIES } from "../../../core/brain/link-graph/session-mining.ts";
-import { getEntity, relateEntities, upsertEntity } from "../../../core/brain/entities/registry.ts";
-import { appendMetric } from "../../../core/brain/metrics.ts";
+import { getEntity, relateEntities, upsertEntity } from "../../../core/claims/entities/registry.ts";
+import { appendMetric } from "../../../core/audit/metrics.ts";
 import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../../core/brain/safeguard.ts";
-import { InvalidEntityLabelError } from "../../../core/brain/entities/canonical.ts";
+} from "../../../core/brain/policy/safeguard.ts";
+import { InvalidEntityLabelError } from "../../../core/claims/entities/canonical.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";

@@ -1,4 +1,4 @@
-import { readEditHistory, renderEditHistory } from "../../../core/brain/lifecycle/edit-history.ts";
+import { readEditHistory, renderEditHistory } from "../../../core/rules/lifecycle/edit-history.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 
 /**

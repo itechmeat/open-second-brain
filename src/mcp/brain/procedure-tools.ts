@@ -1,4 +1,4 @@
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Procedural memory: skill proposals, procedural reconcile, recurrence diagnostics, and the procedural graph.
@@ -20,9 +20,9 @@ import {
   resolveSkillProposalEvidence,
   SCORED_REWRITE_PATTERN_KIND,
   type SkillContractInput,
-} from "../../core/brain/skill-proposals.ts";
-import { commitSkillPageDraft, planSkillPageDrafts } from "../../core/brain/skill-page-drafts.ts";
-import { deriveSkillUsage } from "../../core/brain/skill-usage.ts";
+} from "../../core/surface/skill-proposals.ts";
+import { commitSkillPageDraft, planSkillPageDrafts } from "../../core/surface/skill-page-drafts.ts";
+import { deriveSkillUsage } from "../../core/surface/skill-usage.ts";
 import { resolveSkillsDir } from "../../core/config.ts";
 import {
   listProceduralMemory,
@@ -30,15 +30,21 @@ import {
   recordProceduralOutcome,
   rankProceduralMemory,
   reconcileProceduralMemory,
-} from "../../core/brain/procedural-memory.ts";
-import { readProceduralGraph, rebuildProceduralGraph } from "../../core/brain/procedural-graph.ts";
-import { readProceduralHints, rebuildProceduralHints } from "../../core/brain/procedural-hints.ts";
+} from "../../core/surface/procedural-memory.ts";
+import {
+  readProceduralGraph,
+  rebuildProceduralGraph,
+} from "../../core/surface/procedural-graph.ts";
+import {
+  readProceduralHints,
+  rebuildProceduralHints,
+} from "../../core/surface/procedural-hints.ts";
 import {
   applyRecurrenceEvidence,
   getRecurrenceEntry,
   listRecurrenceEntries,
   purgeRecurrenceSource,
-} from "../../core/brain/recurrence.ts";
+} from "../../core/commitments/recurrence.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";

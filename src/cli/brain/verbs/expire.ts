@@ -27,7 +27,7 @@ import {
   InvalidExpirationTargetError,
   setExpiration,
   type SetExpirationResult,
-} from "../../../core/brain/expiration-set.ts";
+} from "../../../core/rules/expiration-set.ts";
 import { CliError } from "../../argparse.ts";
 import {
   brainVerbContext,

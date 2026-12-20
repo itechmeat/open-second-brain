@@ -11,9 +11,9 @@ import { describe, expect, test } from "bun:test";
 import {
   computeTruthStateWithConflicts,
   CONFLICT_WINDOW_DAYS,
-} from "../../../../src/core/brain/truth/conflicts.ts";
-import { computeTruthState } from "../../../../src/core/brain/truth/fold.ts";
-import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
+} from "../../../../src/core/claims/truth/conflicts.ts";
+import { computeTruthState } from "../../../../src/core/claims/truth/fold.ts";
+import type { ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
 
 function claim(over: Partial<ClaimEvent> = {}): ClaimEvent {
   return {

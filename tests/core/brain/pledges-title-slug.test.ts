@@ -23,8 +23,8 @@ import {
   PledgeError,
   removePledge,
   showPledge,
-} from "../../../src/core/brain/pledges.ts";
-import { intakePledges } from "../../../src/core/brain/pledge-intake.ts";
+} from "../../../src/core/commitments/pledges.ts";
+import { intakePledges } from "../../../src/core/commitments/pledge-intake.ts";
 import { slugify } from "../../../src/core/vault.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 

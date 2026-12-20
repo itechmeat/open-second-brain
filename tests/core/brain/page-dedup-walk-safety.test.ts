@@ -43,7 +43,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { retargetWikilinks } from "../../../src/core/brain/page-dedup.ts";
+import { retargetWikilinks } from "../../../src/core/upkeep/page-dedup.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let vault: string;

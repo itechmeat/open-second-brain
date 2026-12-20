@@ -25,7 +25,7 @@ import {
   CaptureContractError,
   writeCaptureNote,
   type CaptureNote,
-} from "../../../core/brain/capture/capture-note.ts";
+} from "../../../core/sources/capture/capture-note.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { readStdinText } from "../../stdin.ts";
 import { CliError } from "../../argparse.ts";

@@ -21,7 +21,7 @@ import {
   isCanonicalUtcTimestamp,
   listContinuityRecords,
   paginateContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let vault: string;

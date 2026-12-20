@@ -9,7 +9,7 @@
  *   - Non-session / non-signal files are ignored.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { planAuthoredAtBackfill } from "../../../src/core/brain/authored-at-backfill.ts";
-import { parseSignal, writeSignal } from "../../../src/core/brain/signal.ts";
+import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 
 let vault: string;

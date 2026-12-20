@@ -12,17 +12,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * changes no promotion outcome for signals still inside the window.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainConfigPath, brainDirs, logPath } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 

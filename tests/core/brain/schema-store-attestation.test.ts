@@ -14,14 +14,14 @@ import { join } from "node:path";
 
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { appendAuditRecord } from "../../../src/core/reliability/audit.ts";
-import { applySchemaAdminMutations } from "../../../src/core/brain/schema-admin.ts";
+import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";
 import {
   assessSchemaPackIntegrity,
   computeSchemaPackDigest,
   schemaMutationAuditDir,
-} from "../../../src/core/brain/schema-integrity.ts";
-import type { SchemaMutation } from "../../../src/core/brain/schema-mutate.ts";
-import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
+import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
+import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_ENTRY_KIND, SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { bodyChecksum, type StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -32,9 +32,9 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { ledgerRows, partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 import { sync, twoMachines, use, type Machine } from "./store-only/two-machines.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

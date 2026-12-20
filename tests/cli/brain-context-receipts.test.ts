@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

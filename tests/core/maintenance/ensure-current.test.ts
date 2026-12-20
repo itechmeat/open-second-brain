@@ -12,11 +12,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { planUpgrade } from "../../../src/core/brain/upgrade.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { CHUNKER_VERSION } from "../../../src/core/search/chunker.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { LATEST_SCHEMA_VERSION, readSchemaVersion } from "../../../src/core/search/schema.ts";
@@ -28,7 +28,7 @@ import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;

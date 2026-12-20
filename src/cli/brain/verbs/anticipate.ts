@@ -13,11 +13,11 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import {
   readAnticipatoryContext,
   refreshAnticipatoryCache,
-} from "../../../core/brain/anticipatory-cache.ts";
-import { loadBrainConfig } from "../../../core/brain/policy.ts";
+} from "../../../core/delivery/anticipatory-cache.ts";
+import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import {
   loadInjectContextFailOpen,
   readInjectCache,
-} from "../../../src/core/brain/inject-failopen.ts";
+} from "../../../src/core/delivery/inject-failopen.ts";
 
 let vault: string;
 

@@ -16,7 +16,7 @@ import {
   todaySpendUsd,
 } from "../../../src/core/decision-model/record.ts";
 import { createDecisionLatencyScope } from "../../../src/core/decision-model/latency.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { buildDecisionModelReport } from "../../../src/core/decision-model/diagnostics.ts";
 import {
   activeDecisionConfig,

@@ -20,7 +20,7 @@ import {
   trustsVerifiedPrefixes,
   verifiedPrefixStats,
 } from "../../src/core/store/verified-prefixes.ts";
-import { workrunPath } from "../../src/core/brain/dream-workrun.ts";
+import { workrunPath } from "../../src/core/dream/dream-workrun.ts";
 import { storeLogDays, withWholeLogReadPass } from "../../src/core/brain/log-days.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";

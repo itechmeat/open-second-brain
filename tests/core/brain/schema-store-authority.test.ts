@@ -14,14 +14,14 @@ import {
   setBrainSetting,
   unsetBrainSetting,
 } from "../../../src/core/brain/policy/settings-write.ts";
-import { applySchemaAdminMutations } from "../../../src/core/brain/schema-admin.ts";
-import type { SchemaMutation } from "../../../src/core/brain/schema-mutate.ts";
-import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";
+import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
+import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

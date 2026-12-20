@@ -20,7 +20,7 @@
  * Task 4 in `plan.md`.
  */
 
-import { memoryFolderPages, memoryPageNamed } from "./../memory-pages.ts";
+import { memoryFolderPages, memoryPageNamed } from "../../rules/memory-pages.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND, type BrainApplyResult } from "./../types.ts";
 import { classifyFreshnessTrend, type FreshnessTrendReport } from "./freshness-trend.ts";
 import { extractId } from "../wikilink.ts";

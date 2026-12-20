@@ -43,9 +43,9 @@
         "docs/dream.md#catch-up-after-missed-days"
       ],
       "code": [
-        "src/core/brain/dream.ts",
-        "src/core/brain/dream-plan-topics.ts",
-        "src/core/brain/dream-trigger"
+        "src/core/dream/dream.ts",
+        "src/core/dream/dream-plan-topics.ts",
+        "src/core/dream/trigger"
       ],
       "keywords": [
         "memory consolidation",
@@ -83,7 +83,7 @@
         "docs/how-it-works.md#windows-one-pass-after-any-silence"
       ],
       "code": [
-        "src/core/brain/dream-plan-cross-topic.ts",
+        "src/core/dream/dream-plan-cross-topic.ts",
         "src/core/brain/policy/blocks/context.ts"
       ],
       "keywords": [
@@ -125,8 +125,8 @@
         "docs/brain-store.md#the-dream-owner"
       ],
       "code": [
-        "src/core/brain/dream-owner/fold.ts",
-        "src/core/brain/dream-owner/gate.ts",
+        "src/core/dream/owner/fold.ts",
+        "src/core/dream/owner/gate.ts",
         "src/cli/dream/owner.ts"
       ],
       "keywords": [
@@ -179,8 +179,8 @@
         "docs/mcp.md#the-dream-executor-profile"
       ],
       "code": [
-        "src/core/brain/dream-queue/agent-executor.ts",
-        "src/core/brain/dream-queue/queue.ts",
+        "src/core/dream/queue/agent-executor.ts",
+        "src/core/dream/queue/queue.ts",
         "src/mcp/dream-executor.ts"
       ],
       "keywords": [
@@ -217,8 +217,8 @@
       },
       "docs": ["docs/dream.md#drafts"],
       "code": [
-        "src/core/brain/dream-queue/fold.ts",
-        "src/core/brain/dream-queue/rollup-work.ts",
+        "src/core/dream/queue/fold.ts",
+        "src/core/dream/queue/rollup-work.ts",
         "src/cli/dream/queue.ts"
       ],
       "keywords": [
@@ -269,9 +269,9 @@
         "docs/cli-reference.md#brain-observing-memory"
       ],
       "code": [
-        "src/core/brain/query.ts",
-        "src/core/brain/merge.ts",
-        "src/core/brain/pref-audit.ts"
+        "src/core/search/query.ts",
+        "src/core/rules/merge.ts",
+        "src/core/rules/pref-audit.ts"
       ],
       "keywords": [
         "memory management",
@@ -308,9 +308,9 @@
       },
       "docs": ["docs/cli-reference.md#belief-lifecycle-and-decision-memory-since-v1330"],
       "code": [
-        "src/core/brain/lifecycle/tombstone.ts",
-        "src/core/brain/lifecycle/correction.ts",
-        "src/core/brain/lifecycle/temporal-replace.ts"
+        "src/core/rules/lifecycle/tombstone.ts",
+        "src/core/rules/lifecycle/correction.ts",
+        "src/core/rules/lifecycle/temporal-replace.ts"
       ],
       "keywords": [
         "memory correction",
@@ -357,8 +357,8 @@
         "docs/cli-reference.md#write-path-integrity-and-store-safety-since-v1320"
       ],
       "code": [
-        "src/core/brain/lessons.ts",
-        "src/core/brain/lessons-promotion.ts",
+        "src/core/rules/lessons.ts",
+        "src/core/rules/lessons-promotion.ts",
         "src/cli/brain/verbs/lessons.ts"
       ],
       "keywords": [
@@ -444,8 +444,8 @@
       "docs": ["docs/cli-reference.md#memory-observability-since-v0390"],
       "code": [
         "src/core/reliability/command-bridge.ts",
-        "src/core/bench/judge.ts",
-        "src/core/brain/hygiene/resolve-conflicts.ts"
+        "src/core/search/bench/judge.ts",
+        "src/core/upkeep/hygiene/resolve-conflicts.ts"
       ],
       "keywords": [
         "llm as judge",

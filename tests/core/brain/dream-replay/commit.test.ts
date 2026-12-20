@@ -9,22 +9,22 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * records of an uninterrupted pass, with one set of audit events and one
  * spend of each allowance.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
-import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
 import { existsSync } from "node:fs";
 
 import { dream } from "../../../helpers/dream.ts";
-import { workrunPath } from "../../../../src/core/brain/dream-workrun.ts";
-import { DREAM_WINDOW_PLAN_KIND } from "../../../../src/core/brain/dream-replay/records.ts";
-import * as healRun from "../../../../src/core/brain/heal-run.ts";
+import { workrunPath } from "../../../../src/core/dream/dream-workrun.ts";
+import { DREAM_WINDOW_PLAN_KIND } from "../../../../src/core/dream/replay/records.ts";
+import * as healRun from "../../../../src/core/upkeep/heal-run.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import type { DreamRunSummary } from "../../../../src/core/brain/dream-types.ts";
+import type { DreamRunSummary } from "../../../../src/core/dream/dream-types.ts";
 import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
-import type { Safeguard } from "../../../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
+import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { dumpStore, firstDreamHistoryDifference } from "../../../helpers/dream-history.ts";
 import {
   makeDreamReplayFixture,

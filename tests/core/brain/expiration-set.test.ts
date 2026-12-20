@@ -29,25 +29,25 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     equivalent spelling writes no bytes and logs no event.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { regenerateActive } from "../../../src/core/brain/active.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { regenerateActive } from "../../../src/core/rules/active.ts";
 import {
   EXPIRATION_CLEAR,
   ExpirationTargetNotFoundError,
   ExpirationValueError,
   setExpiration,
-} from "../../../src/core/brain/expiration-set.ts";
-import { queryByRuleTopic } from "../../../src/core/brain/query.ts";
+} from "../../../src/core/rules/expiration-set.ts";
+import { queryByRuleTopic } from "../../../src/core/search/query.ts";
 import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import { logShardJsonlPath } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 let vault: string;

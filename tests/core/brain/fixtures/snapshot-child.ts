@@ -4,7 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * so the PATH it starts with (a test's tar shim first) is the PATH its tar
  * runs under. Prints {"ok":true,"path":...} or {"ok":false,"error":...}.
  */
-import { createSnapshot } from "../../../../src/core/brain/snapshot.ts";
+import { createSnapshot } from "../../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 
 const vault = process.argv[2]!;

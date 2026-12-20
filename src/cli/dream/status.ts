@@ -13,13 +13,13 @@ import {
   describeReplayStatus,
   replayStatus,
   replayStatusJson,
-} from "../../core/brain/dream-replay/status-view.ts";
+} from "../../core/dream/replay/status-view.ts";
 import {
   describeQueueStatus,
   queueStatus,
   queueSummaryJson,
   waitingByOperation,
-} from "../../core/brain/dream-queue/status-view.ts";
+} from "../../core/dream/queue/status-view.ts";
 // The topic and board operations register at module load; the queue view
 // reads from the registry who answers each item.
 import "../../core/topics/decide-operations.ts";
@@ -28,11 +28,11 @@ import {
   describeDreamDay,
   dreamDayStatus,
   dreamDayStatusJson,
-} from "../../core/brain/dream-trigger/status.ts";
+} from "../../core/dream/trigger/status.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 export const DREAM_STATUS_USAGE =
   "usage: o2b dream status [--vault <path>] [--config <file>] [--json]";

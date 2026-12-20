@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { discoverIdeas, ideaCandidates } from "../../../src/core/brain/idea-discovery.ts";
-import { createTriggers } from "../../../src/core/brain/triggers/store.ts";
+import { createTriggers } from "../../../src/core/commitments/triggers/store.ts";
 
 let vault: string;
 const NOW = new Date("2026-06-03T10:00:00Z");

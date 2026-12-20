@@ -24,7 +24,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,27 +32,27 @@ import { join, relative } from "node:path";
 
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { canonicalNotePath } from "../../../src/core/path-safety.ts";
-import { getEntity, listEntities } from "../../../src/core/brain/entities/registry.ts";
+import { getEntity, listEntities } from "../../../src/core/claims/entities/registry.ts";
 import {
   deriveEntityLexicon,
   writeEntityLexicon,
-} from "../../../src/core/brain/entities/lexicon.ts";
+} from "../../../src/core/claims/entities/lexicon.ts";
 import { entityPath } from "../../../src/core/brain/paths.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   intakeExtraction,
   IntakeValidationError,
   type ExtractionIntake,
   type IntakeOptions,
   type IntakeResult,
-} from "../../../src/core/brain/intake/extract-intake.ts";
-import { ingestSource } from "../../../src/core/brain/ingest/ingest.ts";
+} from "../../../src/core/sources/intake/extract-intake.ts";
+import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import {
   applyPendingLane,
   listPendingLane,
-} from "../../../src/core/brain/pending/pending-lanes.ts";
-import { REVIEW_LANE } from "../../../src/core/brain/write-gate.ts";
-import { WriteRefusedError } from "../../../src/core/brain/write-disposition.ts";
+} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { REVIEW_LANE } from "../../../src/core/brain/policy/write-gate.ts";
+import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

@@ -6,7 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
-import { SCOPED_RULE_AXES } from "../../core/brain/scoped-rules.ts";
+import { SCOPED_RULE_AXES } from "../../core/rules/scoped-rules.ts";
 import { CURSOR_SCHEMA } from "./pagination.ts";
 import { type ToolDefinition } from "../tool-contract.ts";
 import { VAULT_PATH_OUTPUT_SCHEMA } from "../vault-path-field.ts";
@@ -76,7 +76,7 @@ const BRAIN_CONTEXT_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> =
     // cheap, bounded proxy over the single newest `Brain/log/` day only -
     // `null` when there is no log history yet or the newest day could
     // not be read. See `computeMaintenanceOverdueFlag`'s docblock
-    // (`src/core/brain/status.ts`) for exactly what it measures and its
+    // (`src/core/delivery/status.ts`) for exactly what it measures and its
     // cost bound; it is NOT the precise `maintenance_debt` figure that
     // `second_brain_status` / `o2b://status` report.
     maintenance_overdue: {},

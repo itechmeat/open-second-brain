@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 

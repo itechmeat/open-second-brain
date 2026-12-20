@@ -53,11 +53,14 @@ import {
 } from "../src/core/config.ts";
 import { listLogShardFiles, readLogDay } from "../src/core/brain/log-jsonl.ts";
 import type { BrainLogEntry } from "../src/core/brain/log.ts";
-import { fenceUntrustedContent, neutralizeSingleLine } from "../src/core/brain/untrusted-source.ts";
+import {
+  fenceUntrustedContent,
+  neutralizeSingleLine,
+} from "../src/core/brain/policy/untrusted-source.ts";
 import {
   renderActivityTimeline,
   type ActivityItem,
-} from "../src/core/brain/render/activity-line.ts";
+} from "../src/core/brain/temporal/render/activity-line.ts";
 import {
   LOG_CATCHUP_MAX_CHARS,
   LOG_CATCHUP_MAX_LINES,

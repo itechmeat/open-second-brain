@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { takeSnapshot } from "../../helpers/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

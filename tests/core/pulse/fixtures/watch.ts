@@ -10,8 +10,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PULSE_STATE_DIR, PULSE_WATCH_LOG_FILE } from "../../../../src/core/pulse/constants.ts";
-import type { WatchClock } from "../../../../src/core/pulse/watch.ts";
-import { PULSE_WEB_PORT_FILE } from "../../../../src/core/pulse/web-port.ts";
+import type { WatchClock } from "../../../../src/core/pages/pulse/watch.ts";
+import { PULSE_WEB_PORT_FILE } from "../../../../src/core/pages/pulse/web-port.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { VIEW_PULSE_PAGE } from "../../../../src/core/view/constants.ts";

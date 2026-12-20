@@ -1,7 +1,7 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
- * Tests for `src/core/brain/lessons.ts` (t_62363378).
+ * Tests for `src/core/rules/lessons.ts` (t_62363378).
  *
  * Drives the unified, signed, recency-scored lessons corpus:
  *   - positive (apply-evidence `applied`) vs negative (`violated` /
@@ -23,16 +23,16 @@ import {
   regenerateLessons,
   LESSON_TIER,
   LESSON_STANCE,
-} from "../../../src/core/brain/lessons.ts";
+} from "../../../src/core/rules/lessons.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { recordDeadEnd } from "../../../src/core/brain/dead-ends.ts";
+import { recordDeadEnd } from "../../../src/core/claims/dead-ends.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
 } from "../../../src/core/brain/types.ts";
-import type { DeadEndEntry } from "../../../src/core/brain/dead-ends.ts";
+import type { DeadEndEntry } from "../../../src/core/claims/dead-ends.ts";
 
 const NOW = new Date("2026-05-20T00:00:00Z");
 

@@ -21,7 +21,7 @@ import {
   normalizeQueryTerms,
   readQueryDemand,
   recordQueryDemand,
-} from "../../../src/core/brain/query-demand.ts";
+} from "../../../src/core/search/query-demand.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";

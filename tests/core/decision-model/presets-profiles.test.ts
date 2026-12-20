@@ -25,7 +25,7 @@ import {
 import { ConverseDecisionProvider } from "../../../src/core/decision-model/converse.ts";
 import { makeDecisionProvider } from "../../../src/core/decision-model/provider.ts";
 import { runDecision } from "../../../src/core/decision-model/run.ts";
-import { probeDecisionModel } from "../../../src/core/doctor-readiness.ts";
+import { probeDecisionModel } from "../../../src/core/install/doctor-readiness.ts";
 import { DECISION_MODEL_HOSTED_MAX_STATE_TOKENS } from "../../../src/core/decision-model/presets.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import {
@@ -34,7 +34,7 @@ import {
   type FakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let server: FakeSystemOne;
 beforeAll(async () => {

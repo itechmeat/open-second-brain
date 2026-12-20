@@ -10,7 +10,7 @@ import {
   type PulseWebGroup,
   type PulseWebItem,
   type PulseWebLastChange,
-} from "../../../../src/core/pulse/web-page.ts";
+} from "../../../../src/core/pages/pulse/web-page.ts";
 import { rightToLeftLetters } from "../../../helpers/unicode-samples.ts";
 
 /** Two words of right-to-left letters, built from Unicode properties. */

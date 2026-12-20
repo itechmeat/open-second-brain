@@ -27,14 +27,14 @@
  * that code lives with the pipeline's other degradations.
  */
 
-import { normalizeEntityName } from "../brain/entities/canonical.ts";
+import { normalizeEntityName } from "../claims/entities/canonical.ts";
 import {
   isPersonCategory,
   personNameComparisonForm,
   derivePersonNameVariants,
-} from "../brain/entities/person-variants.ts";
-import { resolvePersonDerivedIndex, type PersonDerivedIndex } from "../brain/entities/registry.ts";
-import type { BrainEntity } from "../brain/entities/types.ts";
+} from "../claims/entities/person-variants.ts";
+import { resolvePersonDerivedIndex, type PersonDerivedIndex } from "../claims/entities/registry.ts";
+import type { BrainEntity } from "../claims/entities/types.ts";
 
 // The nickname reader lives on the brain side (`person-nicknames.ts`),
 // beside the kernel it feeds: the registry's derived lookup lane and the
@@ -45,7 +45,7 @@ export {
   PERSON_NICKNAMES_ARTIFACT_REL,
   PersonNicknameConfigError,
   resolvePersonNicknameMap,
-} from "../brain/entities/person-nicknames.ts";
+} from "../claims/entities/person-nicknames.ts";
 
 /**
  * The degradation code naming a person form that reaches more than one

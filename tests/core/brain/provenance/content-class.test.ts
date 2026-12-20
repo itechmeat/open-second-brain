@@ -20,7 +20,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *    where a closed vocabulary met a hand editor.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,8 +36,8 @@ import {
   omittedPageReferenceMatcher,
   readContentClass,
   resolveContentClass,
-} from "../../../../src/core/brain/provenance/content-class.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../../src/core/brain/write-batch.ts";
+} from "../../../../src/core/sources/provenance/content-class.ts";
+import { applyWriteBatch, WriteBatchError } from "../../../../src/core/brain/notes/write-batch.ts";
 import { createNote } from "../../../../src/core/brain/notes/create-note.ts";
 import {
   clearOriginChannel,

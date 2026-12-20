@@ -22,7 +22,7 @@ import {
   readIndexBuild,
   stagingIndexPath,
 } from "../../../src/core/search/build-progress.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.ts";
@@ -31,7 +31,7 @@ import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The build runs in a spawned o2b; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

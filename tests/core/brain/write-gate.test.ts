@@ -23,7 +23,7 @@ import {
   WRITE_APPROVAL_NOTES_ENV_KEY,
   isReviewLane,
   resolveWriteApprovalLane,
-} from "../../../src/core/brain/write-gate.ts";
+} from "../../../src/core/brain/policy/write-gate.ts";
 
 const toCleanup: string[] = [];
 const envSaved = new Map<string, string | undefined>();

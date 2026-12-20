@@ -21,7 +21,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import {
   CONTENT_CLASS,
   CONTENT_CLASS_FIELD,
-} from "../../src/core/brain/provenance/content-class.ts";
+} from "../../src/core/sources/provenance/content-class.ts";
 import { EGRESS_CONTENT_CLASS_INCLUDE_NOTICE } from "../../src/core/egress/guard.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

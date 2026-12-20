@@ -5,8 +5,8 @@ import {
   type ExtractSnapshotResult,
   type SnapshotInfo,
   type SnapshotListing,
-} from "../../../core/brain/snapshot.ts";
-import { restoreSnapshotWithRecoveryPoint } from "../../../core/brain/snapshot-gate.ts";
+} from "../../../core/snapshots/snapshot.ts";
+import { restoreSnapshotWithRecoveryPoint } from "../../../core/snapshots/snapshot-gate.ts";
 import {
   BRAIN_MANIFEST_SIDECAR_SINCE_VERSION,
   buildManifest,
@@ -16,8 +16,11 @@ import {
   renderManifestDriftJson,
   renderManifestDriftMarkdown,
 } from "../../../core/brain/manifest.ts";
-import { diffBrainTrees } from "../../../core/brain/snapshot-diff.ts";
-import { renderDiffJson, renderDiffMarkdown } from "../../../core/brain/snapshot-diff-render.ts";
+import { diffBrainTrees } from "../../../core/snapshots/snapshot-diff.ts";
+import {
+  renderDiffJson,
+  renderDiffMarkdown,
+} from "../../../core/snapshots/snapshot-diff-render.ts";
 import { brainDirs } from "../../../core/brain/paths.ts";
 import { storeOnlyMode } from "../../../core/store/store-only.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";

@@ -12,15 +12,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * nothing. Each remote case is paired with the local control.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { preferencePathOf } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";

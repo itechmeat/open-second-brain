@@ -16,16 +16,16 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     `processed/`.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { dream } from "../helpers/dream.ts";
-import { moveToRetired, writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { brainDirs, preferencePath, retiredPath, signalPath } from "../../src/core/brain/paths.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 

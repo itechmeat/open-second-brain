@@ -25,7 +25,10 @@
  * a shorter summary, and says how many it did not list.
  */
 
-import { fenceUntrustedContent, neutralizeUntrustedText } from "../brain/untrusted-source.ts";
+import {
+  fenceUntrustedContent,
+  neutralizeUntrustedText,
+} from "../brain/policy/untrusted-source.ts";
 import { PULSE_BLOCK_ORIGIN, pulseOneLine } from "./constants.ts";
 import { PULSE_STRINGS, pulseGroupLabel, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
 import { cutText } from "./read.ts";

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import {
   VaultIdentityMismatchError,
   assertVaultIdentityForWrite,

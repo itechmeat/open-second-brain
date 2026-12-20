@@ -25,8 +25,8 @@ export {
   linkConstraintAllows,
   type BlockedRelationRow,
   type LinkConstraintMap,
-} from "../brain/schema-pack.ts";
-import type { BlockedRelationRow } from "../brain/schema-pack.ts";
+} from "../claims/schema-pack.ts";
+import type { BlockedRelationRow } from "../claims/schema-pack.ts";
 
 /** One typed edge whose endpoints violate the declared constraints. */
 export interface LinkConstraintViolation {

@@ -24,7 +24,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { probeDecisionModel } from "../../src/core/doctor-readiness.ts";
+import { probeDecisionModel } from "../../src/core/install/doctor-readiness.ts";
 import {
   decisionEvalSpecFor,
   decisionEvalSpecHash,
@@ -34,7 +34,7 @@ import { startFakeSystemOne, type FakeSystemOne } from "../helpers/fake-decision
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -268,7 +268,7 @@ describe("o2b decision-model eval", () => {
       env: childEnv(),
     });
     // A hand-written record that claims a measurement without the fields.
-    const { appendContinuityRecord } = await import("../../src/core/brain/continuity/store.ts");
+    const { appendContinuityRecord } = await import("../../src/core/audit/continuity/store.ts");
     appendContinuityRecord(vault, {
       kind: "decision_model_eval_grade",
       createdAt: new Date().toISOString(),

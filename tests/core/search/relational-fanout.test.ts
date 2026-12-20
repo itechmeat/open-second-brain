@@ -20,7 +20,7 @@ import {
   TRAVERSAL_MAX_SEEDS as SEEDS_FROM_BARREL,
   TRAVERSAL_MAX_TOTAL_NODES as TOTAL_FROM_BARREL,
   resolveTraversalBudgets as resolveFromBarrel,
-} from "../../../src/core/search/index.ts";
+} from "../../../src/core/search/search-config.ts";
 
 type Edge = {
   sourceDocumentId: number;

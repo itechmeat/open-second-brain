@@ -43,16 +43,16 @@
 
 import { lstatSync, statSync } from "node:fs";
 
-import { readDreamOwner } from "../brain/dream-owner/owner.ts";
-import type { DreamWorkState } from "../brain/dream-queue/fold.ts";
+import { readDreamOwner } from "../dream/owner/owner.ts";
+import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
   dreamQueueForPass,
   dreamWorkItemBody,
   produceWork,
   readDreamWork,
   type ProduceSpec,
-} from "../brain/dream-queue/queue.ts";
-import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
+} from "../dream/queue/queue.ts";
+import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readTopicsOf, type TopicRead } from "../topics/read.ts";

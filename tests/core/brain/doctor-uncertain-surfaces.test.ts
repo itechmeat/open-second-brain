@@ -20,11 +20,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { selfHealUpgradeLockPath } from "../../../src/core/maintenance/self-heal-upgrade-state.ts";
 import { DEGRADATION_CODE } from "../../../src/core/integrity/degradation.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
-import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
+import { recordLineageObservation } from "../../../src/core/audit/lineage/ledger.ts";
 import {
   resetVaultIdentityPins,
   writeVaultIdentity,
@@ -32,7 +32,7 @@ import {
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

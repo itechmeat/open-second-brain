@@ -426,7 +426,7 @@ export function recordOutdatedSessionNoticed(
 /**
  * A preference bullet as the active digest renders it: a line that starts
  * with `` - `pref-<slug>` `` followed by a space or the line end (see
- * `renderConfirmedLine` and its siblings in src/core/brain/active.ts). A
+ * `renderConfirmedLine` and its siblings in src/core/rules/active.ts). A
  * backticked `pref-` token anywhere else in a line, such as a lesson or a
  * prose line quoting one, is not a rendered preference and does not match.
  */

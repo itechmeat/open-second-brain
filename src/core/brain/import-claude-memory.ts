@@ -2,18 +2,21 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { basename, dirname, join } from "node:path";
 
-import { existingPreferencePageText, writePreferencePageText } from "./preference-page-write.ts";
+import {
+  existingPreferencePageText,
+  writePreferencePageText,
+} from "../rules/preference-page-write.ts";
 import { mergePreservingEvidence } from "../paths/index.ts";
 
 export { mergePreservingEvidence } from "../paths/index.ts";
-import { preferencesStoreOnly } from "./preference-store.ts";
+import { preferencesStoreOnly } from "../rules/preference-store.ts";
 
 import { digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";
 import { appendLogEvent } from "./log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "./types.ts";
-import { takeSnapshot } from "./snapshot-gate.ts";
+import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { isoSecond } from "./time.ts";
-import { loadBrainConfig } from "./policy.ts";
+import { loadBrainConfig } from "./policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./policy/defaults.ts";
 import { resolveAgentName } from "../config.ts";
 import { loadManifest, saveManifest } from "./claude-memory-manifest.ts";
@@ -22,7 +25,7 @@ import { assertSafeMemoryPath, homeRelativePath } from "./claude-memory-paths.ts
 import { claudeMemoryBackend } from "./agent-backend/claude.ts";
 import type { MemorySourceBackend } from "./agent-backend/types.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath } from "./paths.ts";
-import { preferencePresence, resolvedOwnerFor } from "./preference.ts";
+import { preferencePresence, resolvedOwnerFor } from "../rules/preference.ts";
 import { TagSyntaxError } from "./tag-syntax.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 

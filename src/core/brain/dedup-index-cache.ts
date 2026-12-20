@@ -56,7 +56,7 @@ import { join, resolve } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { RACY_WINDOW_MS as RACY_WINDOW_MS_VALUE } from "../fs/index.ts";
 import type { Safeguard } from "../integrity/index.ts";
-import { APP_DIR_NAME, cacheBaseDir } from "../platform-dirs.ts";
+import { APP_DIR_NAME, cacheBaseDir } from "../runtime/platform-dirs.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { readSignals } from "../store/read/signals.ts";
 import { parseFrontmatterText } from "../vault.ts";

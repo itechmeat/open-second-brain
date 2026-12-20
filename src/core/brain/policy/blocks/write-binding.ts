@@ -25,7 +25,7 @@ import type { BrainWriteBindingConfig } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
 import { assertNoYamlUnsafeChars, describe, requireArrayField } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import { normaliseWriteBindingPrefix } from "../../../write-binding/prefix.ts";
+import { normaliseWriteBindingPrefix } from "../write-binding/prefix.ts";
 
 const BLOCK = "write_binding";
 const PREFIXES_KEY = "path_prefixes";

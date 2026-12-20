@@ -11,11 +11,11 @@ import { join } from "node:path";
 
 import { handleSearchSubcommand } from "../../src/cli/search.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { recordQueryDemand } from "../../src/core/brain/query-demand.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { recordQueryDemand } from "../../src/core/search/query-demand.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configPath: string;

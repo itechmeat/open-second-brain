@@ -20,13 +20,13 @@ import { dirname, join } from "node:path";
 import {
   CONTINUITY_RECORD_KINDS,
   isContinuityRecordKind,
-} from "../../../src/core/brain/continuity/types.ts";
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/types.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   parseSkillBenchmarkTasks,
   skillBenchmarkRelPath,
   SKILL_BENCHMARK_SPEC_FILE,
-} from "../../../src/core/brain/skill-rewrite-tasks.ts";
+} from "../../../src/core/surface/skill-rewrite-tasks.ts";
 import {
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
@@ -42,7 +42,7 @@ import {
   SKILL_REWRITE_SPEC_SCHEMA,
   SKILL_REWRITE_SPLIT_RULE,
   SKILL_REWRITE_VERDICT,
-} from "../../../src/core/brain/skill-rewrite-spec.ts";
+} from "../../../src/core/surface/skill-rewrite-spec.ts";
 import {
   listPendingSkillProposals,
   readRewriteIncumbent,
@@ -52,11 +52,11 @@ import {
   recordSkillRewriteGrade,
   acceptSkillProposal,
   rejectSkillProposal,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 import {
   readSkillAcceptJournals,
   writeSkillAcceptJournal,
-} from "../../../src/core/brain/skill-accept-journal.ts";
+} from "../../../src/core/surface/skill-accept-journal.ts";
 import {
   resolveSkillRewriteJudgeCmd,
   SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY,

@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { cmdBrainUpgrade } from "../../src/cli/brain/verbs/upgrade.ts";
-import * as upgradeModule from "../../src/core/brain/upgrade.ts";
-import type { UpgradePlan } from "../../src/core/brain/upgrade.ts";
+import * as upgradeModule from "../../src/core/maintenance/upgrade.ts";
+import type { UpgradePlan } from "../../src/core/maintenance/upgrade.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

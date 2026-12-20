@@ -8,9 +8,9 @@
 import { existsSync } from "node:fs";
 
 import { parseFrontmatter } from "../../vault.ts";
-import { computeActiveBudgetPressure } from "../active-budget-pressure.ts";
-import { compiledDigestPath } from "../compiled-digest-path.ts";
-import { INJECT_BUDGET_CHARS_DEFAULT } from "../policy.ts";
+import { computeActiveBudgetPressure } from "../../rules/active-budget-pressure.ts";
+import { compiledDigestPath } from "../../rules/compiled-digest-path.ts";
+import { INJECT_BUDGET_CHARS_DEFAULT } from "../policy/config-exports.ts";
 import type { DoctorCheck } from "./check.ts";
 
 /**

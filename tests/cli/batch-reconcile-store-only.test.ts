@@ -6,13 +6,13 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * manifest. On a switched machine each must hand over the real one: of the
  * sources a run ingested, the census counts every one that reads back.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { planBatches } from "../../src/core/brain/ingest/batch-plan.ts";
-import { ingestSource } from "../../src/core/brain/ingest/ingest.ts";
+import { planBatches } from "../../src/core/sources/ingest/batch-plan.ts";
+import { ingestSource } from "../../src/core/sources/ingest/ingest.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";

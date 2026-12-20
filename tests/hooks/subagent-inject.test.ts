@@ -37,27 +37,27 @@ import {
 } from "../../hooks/lib/injection-ledger.ts";
 import { renderStandingBlock } from "../../hooks/lib/standing-block.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
-import { budgetActiveBodyContent } from "../../src/core/brain/active-budget.ts";
+import { budgetActiveBodyContent } from "../../src/core/rules/active-budget.ts";
 import { HOST_CONTEXT_CEILING_CHARS } from "../../hooks/lib/host-context-ceiling.ts";
 import {
   renderDigestCutNote,
   type DigestCut,
-} from "../../src/core/agent-context/digest-cut-note.ts";
+} from "../../src/core/delivery/agent-context/digest-cut-note.ts";
 import {
   neutralizeUntrustedText,
   untrustedBindingFramingHeader,
-} from "../../src/core/brain/untrusted-source.ts";
+} from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY, SOURCE_LESSONS_BODY } from "../../hooks/lib/active-context.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
-import { INJECT_BUDGET_CHARS_DEFAULT } from "../../src/core/brain/policy.ts";
-import { readScopedRules, scopedRuleKey } from "../../src/core/brain/scoped-rules.ts";
-import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/brain/standing-rules.ts";
+import { INJECT_BUDGET_CHARS_DEFAULT } from "../../src/core/brain/policy/config-exports.ts";
+import { readScopedRules, scopedRuleKey } from "../../src/core/rules/scoped-rules.ts";
+import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/rules/standing-rules.ts";
 import { parseFrontmatterText } from "../../src/core/vault.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

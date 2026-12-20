@@ -19,12 +19,12 @@
  * planner with the default bar and the content repair `topics-by-project`.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { topicsByProjectRule } from "../../../src/core/repairs/rules/topics-by-project.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";

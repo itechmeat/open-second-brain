@@ -30,7 +30,7 @@ import { defaultRegistry } from "../core/install/registry.ts";
 import "../core/install/adapters/all.ts";
 import type { DataOwnership } from "../core/install/ownership.ts";
 import { measureDataOwnership } from "../core/install/ownership-measure.ts";
-import { resolveSearchConfig } from "../core/search/index.ts";
+import { resolveSearchConfig } from "../core/search/search-config.ts";
 import { readEntitiesOf } from "../core/store/read/store-entities.ts";
 import { inspectStore, type StoreInspection } from "../core/store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
@@ -39,10 +39,10 @@ import {
   renderRuntimeNotices,
   type RuntimeNotice,
 } from "../core/brain/runtime-notices.ts";
-import { storeRecordPages } from "../core/brain/memory-pages.ts";
+import { storeRecordPages } from "../core/rules/memory-pages.ts";
 import { storeOnlyMode } from "../core/store/store-only.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 export interface OnboardingStep {
   readonly id: string;

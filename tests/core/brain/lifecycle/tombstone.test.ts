@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseFrontmatter, writeFrontmatter } from "../../../../src/core/vault.ts";
-import { regenerateActive } from "../../../../src/core/brain/active.ts";
+import { regenerateActive } from "../../../../src/core/rules/active.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { logShardJsonlPath } from "../../../../src/core/brain/paths.ts";
@@ -18,7 +18,7 @@ import {
   resolveChainTipInVault,
   supersede,
   tombstone,
-} from "../../../../src/core/brain/lifecycle/tombstone.ts";
+} from "../../../../src/core/rules/lifecycle/tombstone.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;

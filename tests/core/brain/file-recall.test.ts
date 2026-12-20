@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { fileContextRecall, deriveFileQuery } from "../../../src/core/brain/file-recall.ts";
+import { fileContextRecall, deriveFileQuery } from "../../../src/core/search/file-recall.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 

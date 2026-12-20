@@ -628,25 +628,25 @@ describe("the direction rule on the source tree", () => {
 const DOCTOR_OWNER = "core/brain/doctor";
 
 /** The live repair driver, whose public operations only composition binds. */
-const REPAIR_DRIVER = "src/core/brain/diagnostics.ts";
+const REPAIR_DRIVER = "src/core/brain/doctor/repair.ts";
 
 /** The live doctor provider. */
-const DOCTOR_PROVIDER = "src/core/brain/doctor.ts";
+const DOCTOR_PROVIDER = "src/core/brain/doctor/run.ts";
 
 /** A doctor internal file. */
 const DOCTOR_CHECK = "src/core/brain/doctor/check.ts";
 
 /** A file of the doctor's health feeder, whose directory the design names. */
-const HEALTH_RECONCILE = "src/core/brain/health/reconcile.ts";
+const HEALTH_RECONCILE = "src/core/brain/doctor/health/reconcile.ts";
 
 /** The live doctor exits file. */
-const DOCTOR_EXITS = "src/core/brain/doctor-exits.ts";
+const DOCTOR_EXITS = "src/core/brain/doctor/exits.ts";
 
 /** The doctor file that annotates entity alias verdicts. */
 const DOCTOR_ENTITY_ALIAS = "src/core/brain/doctor/entity-alias-verdicts.ts";
 
 /** The health remediation file the entry binds. */
-const HEALTH_REMEDIATION = "src/core/brain/health/remediation.ts";
+const HEALTH_REMEDIATION = "src/core/brain/doctor/health/remediation.ts";
 
 /** The doctor's dormant relocation shim. */
 const HEALTH_EDIT_HISTORY = "src/core/brain/health/edit-history.ts";
@@ -803,12 +803,12 @@ const HANDED_OVER_PAIRS: ReadonlyArray<Pair> = [
   },
   { from: "core/brain/link-graph/orphan-repair.ts", to: "core/brain/doctor/report.ts" },
   { from: "core/brain/link-graph/orphan-repair.ts", to: "core/brain/doctor/unreadable-path.ts" },
-  { from: "core/brain/page-lint.ts", to: "core/brain/doctor/records.ts" },
-  { from: "core/brain/stale-dependency.ts", to: "core/brain/doctor/records.ts" },
-  { from: "core/brain/observed-use.ts", to: "core/brain/health/contradiction.ts" },
-  { from: "core/brain/tensions.ts", to: "core/brain/health/contradiction.ts" },
-  { from: "core/brain/write-advisory.ts", to: "core/brain/health/contradiction.ts" },
-  { from: "mcp/brain/brief-view-tools.ts", to: "core/brain/diagnostics.ts" },
+  { from: "core/upkeep/page-lint.ts", to: "core/brain/doctor/records.ts" },
+  { from: "core/upkeep/stale-dependency.ts", to: "core/brain/doctor/records.ts" },
+  { from: "core/audit/observed-use.ts", to: "core/brain/doctor/health/contradiction.ts" },
+  { from: "core/claims/tensions.ts", to: "core/brain/doctor/health/contradiction.ts" },
+  { from: "core/brain/notes/write-advisory.ts", to: "core/brain/doctor/health/contradiction.ts" },
+  { from: "mcp/brain/brief-view-tools.ts", to: "core/brain/doctor/repair.ts" },
 ];
 
 /**
@@ -1568,7 +1568,10 @@ describe("the doctor rule on the source tree", () => {
       .map((edge) => sourceDoctorTree.ownerOf(edge.to));
     expect(new Set(targets)).toEqual(new Set(["core/text"]));
     const original = originalOwners(sourceDoctorTree);
-    const importers = ["src/core/brain/write-advisory.ts", "src/core/brain/retire-siblings.ts"];
+    const importers = [
+      "src/core/brain/notes/write-advisory.ts",
+      "src/core/rules/retire-siblings.ts",
+    ];
     expect(importers.map((path) => [sourceDoctorTree.ownerOf(path), original(scorer)])).toEqual([
       ["core/brain/notes", "core/search"],
       ["core/rules", "core/search"],
@@ -1971,7 +1974,7 @@ const SERVING_HEAVY: ReadonlyArray<string> = [
   "src/core/config.ts",
   "src/core/install/env.ts",
   "src/core/brain/secrets/token-store.ts",
-  "src/core/pulse/watch.ts",
+  "src/core/pages/pulse/watch.ts",
   "node:http",
   "node:net",
   "node:readline",
@@ -2322,11 +2325,11 @@ const STORAGE_OWNER = "core/store-engine";
 const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   {
     from: "core/brain/idempotency-ledger.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["processDirsEnv"],
   },
   {
-    from: "core/brain/init-store.ts",
+    from: "core/upkeep/init-store.ts",
     to: "core/config.ts",
     names: [
       "isUsableLocalDeviceId",
@@ -2339,13 +2342,13 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   { from: "core/brain/ledger-shards.ts", to: "core/config.ts", names: ["resolveDeviceId"] },
   { from: "core/brain/log.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
   {
-    from: "core/brain/shared-namespace.ts",
+    from: "core/rules/shared-namespace.ts",
     to: "core/config.ts",
     names: ["resolveSharedNamespace"],
   },
   {
     from: "core/migration-gate.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["PlatformDirsEnv", "processDirsEnv", "stateRootDir"],
   },
   { from: "core/reliability/audit.ts", to: "core/config.ts", names: ["resolveVault"] },
@@ -2356,12 +2359,12 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   },
   {
     from: "core/state/layout.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["noVaultRoot", "processDirsEnv"],
   },
   {
     from: "core/store/content-write-gates.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["noVaultRoot"],
   },
   { from: "core/store/device-retirement.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
@@ -2380,25 +2383,37 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   },
   {
     from: "core/store/held-ledger.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["PlatformDirsEnv", "processDirsEnv"],
   },
   {
     from: "core/store/lane-fold-cache.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["processDirsEnv", "stateRootDir"],
   },
-  { from: "core/store/lane-pages.ts", to: "core/platform-dirs.ts", names: ["noVaultRoot"] },
+  { from: "core/store/lane-pages.ts", to: "core/runtime/platform-dirs.ts", names: ["noVaultRoot"] },
   { from: "core/store/migration-availability.ts", to: "core/config.ts", names: ["readDeviceId"] },
   { from: "core/store/reader.ts", to: "core/config.ts", names: ["isValidDeviceId"] },
-  { from: "core/store/reference-privacy.ts", to: "core/platform-dirs.ts", names: ["noVaultRoot"] },
-  { from: "core/store/seen-shards.ts", to: "core/platform-dirs.ts", names: ["processDirsEnv"] },
+  {
+    from: "core/store/reference-privacy.ts",
+    to: "core/runtime/platform-dirs.ts",
+    names: ["noVaultRoot"],
+  },
+  {
+    from: "core/store/seen-shards.ts",
+    to: "core/runtime/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
   {
     from: "core/store/shard-list.ts",
     to: "core/config.ts",
     names: ["isValidDeviceId", "isWindowsReservedDeviceId"],
   },
-  { from: "core/store/store-identity.ts", to: "core/platform-dirs.ts", names: ["processDirsEnv"] },
+  {
+    from: "core/store/store-identity.ts",
+    to: "core/runtime/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
   {
     from: "core/store/store-location.ts",
     to: "core/config.ts",
@@ -2409,11 +2424,15 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
     to: "core/config.ts",
     names: ["readDeviceId", "resolveVault"],
   },
-  { from: "core/store/store-only.ts", to: "core/platform-dirs.ts", names: ["processDirsEnv"] },
+  {
+    from: "core/store/store-only.ts",
+    to: "core/runtime/platform-dirs.ts",
+    names: ["processDirsEnv"],
+  },
   { from: "core/store/store-open.ts", to: "core/config.ts", names: ["isUsableLocalDeviceId"] },
   {
     from: "core/store/store-open.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["PlatformDirsEnv", "processDirsEnv"],
   },
   {
@@ -2423,7 +2442,7 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   },
   {
     from: "core/store/store-paths.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["APP_DIR_NAME", "PlatformDirsEnv", "dataBaseDir", "processDirsEnv", "stateBaseDir"],
   },
   {
@@ -2433,7 +2452,7 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   },
   {
     from: "core/store/store-relocation.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["processDirsEnv"],
   },
   {
@@ -2444,19 +2463,23 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
   { from: "core/store/store-write.ts", to: "core/config.ts", names: ["resolveDeviceId"] },
   {
     from: "core/store/store-write.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["noVaultRoot", "processDirsEnv"],
   },
-  { from: "core/store/vault-of-store.ts", to: "core/platform-dirs.ts", names: ["noVaultRoot"] },
+  {
+    from: "core/store/vault-of-store.ts",
+    to: "core/runtime/platform-dirs.ts",
+    names: ["noVaultRoot"],
+  },
   {
     from: "core/store/verified-prefixes.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["processDirsEnv"],
   },
   { from: "core/vault-adapter/vault-binding.ts", to: "core/config.ts", names: ["readDeviceId"] },
   {
     from: "core/vault-adapter/vault-binding.ts",
-    to: "core/platform-dirs.ts",
+    to: "core/runtime/platform-dirs.ts",
     names: ["processDirsEnv"],
   },
 ];
@@ -3030,7 +3053,7 @@ describe("the host side of storage on the source tree", () => {
   test("the residue holds the forty-one pairs recorded on the base of the part, all to core/machine", () => {
     expect(HOST_RESIDUE).toHaveLength(41);
     expect(
-      HOST_RESIDUE.filter((pair) => tree.ownerOf(underSource(pair).to) !== "core/machine"),
+      HOST_RESIDUE.filter((pair) => tree.ownerOf(underSource(pair).to) !== "core/runtime"),
     ).toEqual([]);
   });
 
@@ -3399,15 +3422,15 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
   readonly original: string;
   readonly corrected: string;
 }> = [
-  { path: "src/core/brain/init-store.ts", original: STORAGE_OWNER, corrected: "core/upkeep" },
+  { path: "src/core/upkeep/init-store.ts", original: STORAGE_OWNER, corrected: "core/upkeep" },
   {
-    path: "src/core/brain/payload-inventory.ts",
+    path: "src/core/upkeep/payload-inventory.ts",
     original: STORAGE_OWNER,
     corrected: "core/upkeep",
   },
-  { path: "src/core/brain/shared-namespace.ts", original: STORAGE_OWNER, corrected: "core/rules" },
+  { path: "src/core/rules/shared-namespace.ts", original: STORAGE_OWNER, corrected: "core/rules" },
   {
-    path: "src/core/brain/store-record-visibility.ts",
+    path: "src/core/rules/store-record-visibility.ts",
     original: STORAGE_OWNER,
     corrected: "core/rules",
   },
@@ -3538,9 +3561,9 @@ const STORAGE_STATE_LAYOUT = "src/core/state/layout.ts";
 const STORAGE_FLAT_LOG = "src/core/brain-log.ts";
 const STORAGE_TOPICS_FOLD = "src/core/topics/fold.ts";
 const STORAGE_TOPICS_INDEX = "src/core/topics/index.ts";
-const STORAGE_SIGNAL = "src/core/brain/signal.ts";
+const STORAGE_SIGNAL = "src/core/rules/signal.ts";
 const STORAGE_EXPIRE = "src/core/brain/lifecycle/expire.ts";
-const STORAGE_INIT = "src/core/brain/init-store.ts";
+const STORAGE_INIT = "src/core/upkeep/init-store.ts";
 const STORAGE_PROBE = "src/core/runtime/probe.ts";
 const STORAGE_DIGEST = "src/core/store/digest.ts";
 const STORAGE_STATUS = "src/core/store/status.ts";

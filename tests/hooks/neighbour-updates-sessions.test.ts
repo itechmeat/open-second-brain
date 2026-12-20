@@ -24,7 +24,7 @@ import {
   sessionKey,
   sessionStamp,
   writerSessionKey,
-} from "../../src/core/agent-context/session-identity.ts";
+} from "../../src/core/delivery/agent-context/session-identity.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

@@ -12,7 +12,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveVaultScope, walkVaultScope } from "../../../core/vault-scope/index.ts";
+import { resolveVaultScope, walkVaultScope } from "../../../core/brain/policy/vault-scope/index.ts";
 import { CliError, parseFlags } from "../../argparse.ts";
 import { resolveBrainVault } from "../../brain/helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";

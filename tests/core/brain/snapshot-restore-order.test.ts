@@ -35,7 +35,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import lockfile from "proper-lockfile";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
 import { BRAIN_ARTIFACTS_DIR } from "../../../src/core/brain/path-constants.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
@@ -48,7 +48,7 @@ import {
   SNAPSHOT_TOOL_TIMEOUT_ENV,
   StoreLockToken,
   storePlacement,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { restoreSnapshotWithRecoveryPoint } from "../../helpers/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

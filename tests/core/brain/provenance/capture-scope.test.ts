@@ -31,8 +31,8 @@ import {
   excerptDigest,
   readExcerptSection,
   renderExcerptSection,
-} from "../../../../src/core/brain/provenance/capture-scope.ts";
-import { INTAKE_TRUST } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/sources/provenance/capture-scope.ts";
+import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 
 describe("CAPTURE_SCOPE vocabulary", () => {
   // Frozenness, membership and guard agreement are owned by the vocabulary

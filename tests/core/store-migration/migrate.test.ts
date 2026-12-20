@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * with identical content, a file that grows during conversion, a
  * verification gap and a backup failure.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   appendFileSync,
@@ -27,7 +27,7 @@ import {
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { MigrationBackupError } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir, writeMigrationState } from "../../../src/core/store-migration/journal.ts";
@@ -49,7 +49,7 @@ import {
   vaultBindingPath,
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { readViewWriter } from "../../../src/core/view/writer.ts";
-import { readDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
+import { readDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { UNCONFIGURED_AGENT_NAME } from "../../../src/core/config.ts";
 import { BENCH_DEVICE, makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 import { runStateOf } from "./fixtures/run-state.ts";
@@ -68,7 +68,7 @@ import { proceduralMemoryUsagePath } from "../../../src/core/state/machine-state
 import {
   listProceduralMemory,
   markProceduralMemoryUsed,
-} from "../../../src/core/brain/procedural-memory.ts";
+} from "../../../src/core/surface/procedural-memory.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

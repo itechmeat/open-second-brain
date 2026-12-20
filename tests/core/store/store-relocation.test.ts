@@ -31,7 +31,7 @@ import {
   RelocatedStoreUnavailableError,
 } from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import {
   carryLateWrites,

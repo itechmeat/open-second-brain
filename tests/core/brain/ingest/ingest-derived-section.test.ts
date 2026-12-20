@@ -8,7 +8,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -23,10 +23,10 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { hashBytes } from "../../../../src/core/brain/ingest/content-manifest.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
+import { hashBytes } from "../../../../src/core/sources/ingest/content-manifest.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import { INGEST_TOOLS } from "../../../../src/mcp/brain/ingest-tools.ts";
 import { createHash } from "node:crypto";
 

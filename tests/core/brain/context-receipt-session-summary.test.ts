@@ -17,9 +17,9 @@ import {
   emitContextReceipt,
   summarizeContextReceiptSession,
   type ContextReceiptItemInput,
-} from "../../../src/core/brain/context-receipts.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import { emitObservedUse, observedReuseRates } from "../../../src/core/brain/observed-use.ts";
+} from "../../../src/core/audit/context-receipts.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { emitObservedUse, observedReuseRates } from "../../../src/core/audit/observed-use.ts";
 
 let vault: string;
 

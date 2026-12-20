@@ -11,38 +11,38 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * marker already names the condition.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
-import { ingestSource } from "../../../src/core/brain/ingest/ingest.ts";
+import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import {
   BRAIN_REPORT_KIND,
   writeResearchReport,
-} from "../../../src/core/brain/research/research.ts";
-import { distillSource } from "../../../src/core/brain/distill/distill-source.ts";
+} from "../../../src/core/sources/research/research.ts";
+import { distillSource } from "../../../src/core/sources/distill/distill-source.ts";
 import {
   CAPTURE_SCOPE,
   excerptDigest,
   renderExcerptSection,
-} from "../../../src/core/brain/provenance/capture-scope.ts";
+} from "../../../src/core/sources/provenance/capture-scope.ts";
 import {
   CAPTURE_SCOPE_DETECTOR_ID,
   detectCaptureScope,
-} from "../../../src/core/brain/hygiene/detectors/capture-scope.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+} from "../../../src/core/upkeep/hygiene/detectors/capture-scope.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   hasUntrustedSourceMarker,
-} from "../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/brain/hygiene/types.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

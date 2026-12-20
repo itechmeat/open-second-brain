@@ -15,14 +15,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * release. Absence of an observer is not a feature flag.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   PROGRESS_KIND,
   PROGRESS_REASON,
@@ -32,8 +32,8 @@ import {
   createSafeguard,
   OPERATION,
   SafeguardAbortError,
-} from "../../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+} from "../../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { treeEntries, digestVaultTree } from "../../helpers/vault-digest.ts";
 

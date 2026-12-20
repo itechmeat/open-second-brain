@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * output so existing fixtures and tests stay green.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,8 +16,8 @@ import {
   parsePreference,
   writePreference,
   type WritePreferenceInput,
-} from "../../../src/core/brain/preference.ts";
-import { readLifecycle } from "../../../src/core/brain/page-meta/lifecycle.ts";
+} from "../../../src/core/rules/preference.ts";
+import { readLifecycle } from "../../../src/core/brain/notes/page-meta/lifecycle.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 

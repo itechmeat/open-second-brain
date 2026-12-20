@@ -3,7 +3,7 @@ import { captureSessionLifecycleEvent } from "../../../core/brain/session-lifecy
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

@@ -26,7 +26,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *   - the CLI rendering of the result (`tests/cli/bank-bundle-cli.test.ts`).
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,12 +43,12 @@ import {
   PREFERENCE_FIELDS_NOT_RESTORED,
   PREFERENCE_RESTORE_FAILURE,
 } from "../../../../src/core/brain/portability/preference-restore.ts";
-import type { ExportedPreferenceRow } from "../../../../src/core/brain/export.ts";
+import type { ExportedPreferenceRow } from "../../../../src/core/brain/portability/export.ts";
 import {
   writePreference,
   type WritePreferenceInput,
-} from "../../../../src/core/brain/preference.ts";
-import { readPrefAudit } from "../../../../src/core/brain/pref-audit.ts";
+} from "../../../../src/core/rules/preference.ts";
+import { readPrefAudit } from "../../../../src/core/rules/pref-audit.ts";
 import { brainDirs, preferencePath } from "../../../../src/core/brain/paths.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 

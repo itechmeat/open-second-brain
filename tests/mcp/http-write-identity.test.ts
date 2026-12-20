@@ -11,7 +11,7 @@
  * where the token's agent decides.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -30,11 +30,11 @@ import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { EXPIRE_TOOL } from "../../src/mcp/brain/expire-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
-import { queryDecisionLedger } from "../../src/core/brain/permissions/ledger.ts";
+import { queryDecisionLedger } from "../../src/core/brain/policy/permissions/ledger.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

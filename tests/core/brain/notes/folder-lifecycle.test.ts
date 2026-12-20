@@ -37,7 +37,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   BASENAME_REWRITE,
   isNoteLifecycleAction,
@@ -54,7 +54,7 @@ import {
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;

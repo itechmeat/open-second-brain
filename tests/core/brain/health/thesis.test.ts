@@ -31,7 +31,7 @@ import {
   ThesisError,
   updateThesis,
   type ThesisForMonitor,
-} from "../../../../src/core/brain/health/thesis.ts";
+} from "../../../../src/core/brain/doctor/health/thesis.ts";
 
 const NOW = new Date("2026-07-08T12:00:00Z");
 

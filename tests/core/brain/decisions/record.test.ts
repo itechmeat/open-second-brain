@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { parseFrontmatter, slugify } from "../../../../src/core/vault.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
-import { listObligations } from "../../../../src/core/brain/obligations.ts";
-import { queryByRuleTopic } from "../../../../src/core/brain/query.ts";
+import { listObligations } from "../../../../src/core/commitments/obligations.ts";
+import { queryByRuleTopic } from "../../../../src/core/search/query.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import {
   DECISION_TYPE,
@@ -20,11 +20,11 @@ import {
   recordDecision,
   showDecision,
   updateRating,
-} from "../../../../src/core/brain/decisions/record.ts";
+} from "../../../../src/core/commitments/decisions/record.ts";
 import {
   DECISION_CHANGE_REASON,
   queryDecisionChangeHistory,
-} from "../../../../src/core/brain/decisions/receipts.ts";
+} from "../../../../src/core/commitments/decisions/receipts.ts";
 
 let vault: string;
 

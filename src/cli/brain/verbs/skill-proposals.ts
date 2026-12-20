@@ -1,4 +1,4 @@
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -12,7 +12,7 @@ import {
   SkillPageDraftError,
   commitSkillPageDraft,
   planSkillPageDrafts,
-} from "../../../core/brain/skill-page-drafts.ts";
+} from "../../../core/surface/skill-page-drafts.ts";
 import {
   acceptSkillProposal,
   discardUnreadableSkillAcceptJournals,
@@ -27,7 +27,7 @@ import {
   stageScoredRewriteProposal,
   DeclaredSkillProposalError,
   type RewriteIncumbent,
-} from "../../../core/brain/skill-proposals.ts";
+} from "../../../core/surface/skill-proposals.ts";
 import {
   buildRewriteEnvelopes,
   buildRewriteGradeRecord,
@@ -38,25 +38,25 @@ import {
   selectRewriteCandidate,
   type RewriteTaskScore,
   type SkillRewriteMode,
-} from "../../../core/brain/skill-rewrite.ts";
+} from "../../../core/surface/skill-rewrite.ts";
 import {
   parseSkillRewriteSpec,
   skillRewriteSpecHash,
   verifyRewriteTake,
   SKILL_REWRITE_VERDICT,
   type SkillRewriteSpec,
-} from "../../../core/brain/skill-rewrite-spec.ts";
+} from "../../../core/surface/skill-rewrite-spec.ts";
 import { sha256Hex } from "../../../core/integrity/index.ts";
 import {
   parseSkillBenchmarkTasks,
   SKILL_BENCHMARK_TASKS_FILE,
-} from "../../../core/brain/skill-rewrite-tasks.ts";
+} from "../../../core/surface/skill-rewrite-tasks.ts";
 import {
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
 } from "../../../core/brain/paths.ts";
-import { deriveSkillUsage } from "../../../core/brain/skill-usage.ts";
+import { deriveSkillUsage } from "../../../core/surface/skill-usage.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
 import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
 import {

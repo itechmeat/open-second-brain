@@ -1,10 +1,10 @@
 import { vaultRelativeOf } from "./no-vault.ts";
 import { isAbsolute } from "node:path";
-import { isExpired } from "./expiration.ts";
-import { loadBrainConfig } from "./policy.ts";
-import { memoryFolderPages } from "./memory-pages.ts";
-import { parseRetiredMeta } from "./preference.ts";
-import { parseSignalPage } from "./signal.ts";
+import { isExpired } from "../rules/expiration.ts";
+import { loadBrainConfig } from "./policy/config-exports.ts";
+import { memoryFolderPages } from "../rules/memory-pages.ts";
+import { parseRetiredMeta } from "../rules/preference.ts";
+import { parseSignalPage } from "../rules/signal.ts";
 import { BRAIN_SIGNAL_SIGN, type BrainSignal, type BrainSignalSign } from "./types.ts";
 
 export type BrainIntentDecision =

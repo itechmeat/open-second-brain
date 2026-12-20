@@ -13,7 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * serializer.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -29,12 +29,12 @@ import { join } from "node:path";
 import { QUERY_TOOLS } from "../../src/mcp/brain/query-tools.ts";
 import { DECISIONS_TOOLS } from "../../src/mcp/brain/decisions-tools.ts";
 import { KNOWLEDGE_TOOLS } from "../../src/mcp/brain/knowledge-tools.ts";
-import { recordDecision } from "../../src/core/brain/decisions/record.ts";
+import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
 import { deliveryView } from "../../src/mcp/brain/reach-events.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,
@@ -43,7 +43,7 @@ import {
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

@@ -17,7 +17,7 @@
  *     SessionEnd), not an event id, so it resolves as SESSION-level
  *     provenance (kind `session`) and is labeled as such;
  *   - auto-extract: a bare session reference with no fragment —
- *     src/core/brain/extract-signals.ts:646 stores the caller's
+ *     src/core/rules/extract-signals.ts:646 stores the caller's
  *     session id verbatim, so no turn is available.
  *
  * The never-guess rule under every case below: a ref whose shape no
@@ -30,7 +30,7 @@ import { readFileSync } from "node:fs";
 import {
   parseSessionRef,
   resolvePreferenceProvenance,
-} from "../../../src/core/brain/preference-provenance.ts";
+} from "../../../src/core/rules/preference-provenance.ts";
 // The live writer half of the import-session ref: the portable session
 // key is exactly what `sessionRefIdentity` returns.
 import { sessionRefIdentity } from "../../../src/core/brain/sessions/import.ts";
@@ -253,7 +253,7 @@ describe("resolvePreferenceProvenance", () => {
 describe("purity pin", () => {
   test("the module is an import-free leaf: no fs, no path, no vault APIs", () => {
     const source = readFileSync(
-      new URL("../../../src/core/brain/preference-provenance.ts", import.meta.url),
+      new URL("../../../src/core/rules/preference-provenance.ts", import.meta.url),
       "utf8",
     );
     expect(source).not.toMatch(/^[ \t]*import\b/m);

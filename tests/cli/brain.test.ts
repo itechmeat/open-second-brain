@@ -34,7 +34,7 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { listLogDates, readLogDay } from "../../src/core/brain/log-jsonl.ts";
-import { regenerateActive } from "../../src/core/brain/active.ts";
+import { regenerateActive } from "../../src/core/rules/active.ts";
 import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

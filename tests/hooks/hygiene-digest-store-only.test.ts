@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { appendClaimEvent } from "../../src/core/brain/truth/store.ts";
+import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { HYGIENE_DIGEST_HASH_FILENAME } from "../../hooks/lib/hygiene-digest-state.ts";
 import { homeEnv } from "../helpers/platform.ts";

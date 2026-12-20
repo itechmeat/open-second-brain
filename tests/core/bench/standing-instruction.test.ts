@@ -29,15 +29,15 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
-import { runMemoryBench } from "../../../src/core/bench/phases.ts";
+import { parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
+import { runMemoryBench } from "../../../src/core/search/bench/phases.ts";
 import {
   DEFAULT_BENCH_KNOB_PIN,
   type BenchFixture,
   type BenchPinnedKnobs,
-} from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 

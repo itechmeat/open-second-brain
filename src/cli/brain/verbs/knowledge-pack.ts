@@ -18,7 +18,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * text, exactly as `okf-export` and `bank-export` scan them.
  */
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   installKnowledgePack,
   KnowledgePackError,
@@ -38,7 +38,7 @@ import {
 } from "../../../core/egress/guard.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 
 const USAGE =
   "usage: o2b brain knowledge-pack export --name <name> --select <sel>[,<sel>…] --out <dir> [--version <v>] [--force] [--json]\n" +

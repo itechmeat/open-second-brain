@@ -3,7 +3,7 @@ import { exportVaultGraph } from "../../../core/brain/portability/graph.ts";
 import {
   isPromptDerivedPage,
   omittedPageReferenceMatcher,
-} from "../../../core/brain/provenance/content-class.ts";
+} from "../../../core/sources/provenance/content-class.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_CONTENT_CLASS_INCLUDE_NOTICE,

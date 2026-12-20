@@ -22,8 +22,11 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { inspectPath, resolveVaultScope } from "../../../core/vault-scope/index.ts";
-import { resolveWriteBinding, writeBindingAdmits } from "../../../core/write-binding/index.ts";
+import { inspectPath, resolveVaultScope } from "../../../core/brain/policy/vault-scope/index.ts";
+import {
+  resolveWriteBinding,
+  writeBindingAdmits,
+} from "../../../core/brain/policy/write-binding/index.ts";
 import { CliError, parseFlags } from "../../argparse.ts";
 import { resolveBrainVault } from "../../brain/helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";

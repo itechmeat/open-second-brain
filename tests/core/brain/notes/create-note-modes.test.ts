@@ -22,7 +22,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * which stays untouched and green.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -43,7 +43,7 @@ import {
   type CreateNoteResult,
 } from "../../../../src/core/brain/notes/create-note.ts";
 import { listNoteWrites } from "../../../../src/core/brain/notes/write-log.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../../src/core/brain/write-batch.ts";
+import { applyWriteBatch, WriteBatchError } from "../../../../src/core/brain/notes/write-batch.ts";
 
 /**
  * One raw C0 control character, built rather than typed so it is

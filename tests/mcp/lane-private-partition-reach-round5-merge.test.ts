@@ -9,12 +9,12 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the fixed answer is kept for a refusal only a private entity makes.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { BrainMergeError, mergePreferences } from "../../src/core/brain/merge.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { BrainMergeError, mergePreferences } from "../../src/core/rules/merge.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { AGENT } from "./lane-private-partition-reach-writes-fixture.ts";

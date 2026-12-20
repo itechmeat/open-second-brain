@@ -10,7 +10,7 @@ import {
   TemporalReplaceError,
   isValidAt,
   temporalReplace,
-} from "../../../../src/core/brain/lifecycle/temporal-replace.ts";
+} from "../../../../src/core/rules/lifecycle/temporal-replace.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;

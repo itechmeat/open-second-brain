@@ -2,7 +2,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain lessons` - operator-approved lesson promotion (t_1e952e43,
  * task C2). Thin CLI wrapper over the promotion kernel
- * (`src/core/brain/lessons-promotion.ts`); qualification, rendering and
+ * (`src/core/rules/lessons-promotion.ts`); qualification, rendering and
  * the approval ledger all live there. This verb adds only the operator
  * surfaces: listing, the consent ladder, and managed-block maintenance.
  *
@@ -55,12 +55,12 @@ import {
   type LessonApprovalRow,
   type LessonPromotionCandidate,
   type RenderedLessonsBlock,
-} from "../../../core/brain/lessons-promotion.ts";
+} from "../../../core/rules/lessons-promotion.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "../../../core/brain/types.ts";
-import { AGENT_INSTRUCTION_FILES } from "../../../core/brain/writeback-contract.ts";
+import { AGENT_INSTRUCTION_FILES } from "../../../core/brain/notes/writeback-contract.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import {
   FUTURE_ANCHOR_ALLOWANCE_MS,

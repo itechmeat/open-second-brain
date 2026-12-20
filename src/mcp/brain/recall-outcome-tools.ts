@@ -11,13 +11,16 @@ import {
   postContextPackOutcome,
   summarizeContextPackOutcomes,
   type ContextPackOutcomeFilter,
-} from "../../core/brain/context-pack-outcome.ts";
+} from "../../core/delivery/context-pack-outcome.ts";
 import {
   CONTEXT_PACK_EVIDENCE_FIELD,
   type ContextPackEvidenceClaim,
-} from "../../core/brain/context-pack-evidence.ts";
+} from "../../core/delivery/context-pack-evidence.ts";
 import { resolveContextPackOutcomeEnabled } from "../../core/config.ts";
-import { aggregateQueryDemand, serializeQueryDemandReport } from "../../core/brain/query-demand.ts";
+import {
+  aggregateQueryDemand,
+  serializeQueryDemandReport,
+} from "../../core/search/query-demand.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";

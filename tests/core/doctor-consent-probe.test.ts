@@ -32,9 +32,9 @@ import {
   probeLlmKey,
   probeProviderConsent,
   runReadinessProbes,
-} from "../../src/core/doctor-readiness.ts";
+} from "../../src/core/install/doctor-readiness.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /** The environment variable whose NAME may be reported and whose VALUE may not. */
 const PROVIDER_KEY_ENV = "OPEN_SECOND_BRAIN_EMBEDDING_KEY";

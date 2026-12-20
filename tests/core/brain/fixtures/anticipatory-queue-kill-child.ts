@@ -7,7 +7,7 @@
  * argv: <vault>
  * The environment (state directories) is the parent's.
  */
-import { drainAnticipatoryQueue } from "../../../../src/core/brain/anticipatory-queue.ts";
+import { drainAnticipatoryQueue } from "../../../../src/core/delivery/anticipatory-queue.ts";
 
 const [vault] = process.argv.slice(2) as [string];
 drainAnticipatoryQueue(vault, () => {

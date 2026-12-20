@@ -8,21 +8,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `label` entity in the registry for clustering.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { listEntities } from "../../../src/core/brain/entities/registry.ts";
+import { listEntities } from "../../../src/core/claims/entities/registry.ts";
 import {
   assignNoteLabel,
   LabelVocabularyError,
   labelToken,
   removeNoteLabel,
   validateLabelAssignment,
-} from "../../../src/core/brain/labels.ts";
-import { parseSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/labels.ts";
+import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 
 const PRIORITY_HIGH = "priority/high";

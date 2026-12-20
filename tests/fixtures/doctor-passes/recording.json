@@ -57,7 +57,7 @@
     },
     {
       "name": "staleDependencyCheck",
-      "module": "src/core/brain/doctor.ts",
+      "module": "src/core/brain/doctor/run.ts",
       "failSoft": true
     },
     {

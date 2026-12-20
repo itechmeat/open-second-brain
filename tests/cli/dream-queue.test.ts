@@ -9,18 +9,14 @@ import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  claimDreamOwner,
-  claimSettled,
-  readDreamOwner,
-} from "../../src/core/brain/dream-owner/owner.ts";
+import { claimDreamOwner, claimSettled, readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import {
   answerWork,
   dreamQueueOn,
   produceWork,
   takeWork,
   type ProduceSpec,
-} from "../../src/core/brain/dream-queue/queue.ts";
+} from "../../src/core/dream/queue/queue.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";

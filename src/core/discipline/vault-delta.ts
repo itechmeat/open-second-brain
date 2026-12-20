@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePagesIn } from "../brain/memory-pages.ts";
+import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
 import { BRAIN_INBOX_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../brain/paths.ts";
 import type { ActivityWindow } from "./activity-git.ts";
 

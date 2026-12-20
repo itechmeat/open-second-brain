@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import {
   assertManifestWritable,
@@ -13,7 +13,7 @@ import {
 import type { ManifestEntry } from "../../../src/core/install/types.ts";
 import type { InstallOrigin } from "../../../src/core/install/origin.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
-import { noVaultRoot } from "../../../src/core/platform-dirs.ts";
+import { noVaultRoot } from "../../../src/core/runtime/platform-dirs.ts";
 import { markerPathIn } from "../../../src/core/store/freeze-gate.ts";
 import { machineStateRoot } from "../../../src/core/state/machine-state.ts";
 

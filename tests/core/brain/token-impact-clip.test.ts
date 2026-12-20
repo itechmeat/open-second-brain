@@ -3,13 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitTokenImpact, listTokenImpact } from "../../../src/core/brain/token-impact.ts";
-import { clipPayloadToBudget } from "../../../src/core/brain/continuity/store.ts";
-import { normalizeContinuityRecord } from "../../../src/core/brain/continuity/read-model.ts";
+import { emitTokenImpact, listTokenImpact } from "../../../src/core/audit/token-impact.ts";
+import { clipPayloadToBudget } from "../../../src/core/audit/continuity/store.ts";
+import { normalizeContinuityRecord } from "../../../src/core/audit/continuity/read-model.ts";
 import {
   CONTINUITY_AGENT_ID_KEY,
   CONTINUITY_SESSION_ID_KEY,
-} from "../../../src/core/brain/continuity/types.ts";
+} from "../../../src/core/audit/continuity/types.ts";
 
 let tmp: string;
 let vault: string;

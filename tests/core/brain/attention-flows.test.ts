@@ -8,9 +8,9 @@ import {
   evaluateAttentionFlow,
   listAttentionFlows,
   renderAttentionFlow,
-} from "../../../src/core/brain/attention-flows.ts";
-import { applyRecurrenceEvidence } from "../../../src/core/brain/recurrence.ts";
-import { reconcileProceduralMemory } from "../../../src/core/brain/procedural-memory.ts";
+} from "../../../src/core/delivery/attention-flows.ts";
+import { applyRecurrenceEvidence } from "../../../src/core/commitments/recurrence.ts";
+import { reconcileProceduralMemory } from "../../../src/core/surface/procedural-memory.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
 import { skillProposalPendingPath } from "../../../src/core/brain/paths.ts";
 

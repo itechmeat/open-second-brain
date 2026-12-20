@@ -22,22 +22,22 @@ import {
   SESSION_LIFECYCLE_AUDIT_DIR,
   WATCHDOG_AUDIT_DIR,
 } from "../../../src/core/brain/audit-dirs.ts";
-import { continuityLogDir } from "../../../src/core/brain/continuity/store.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { continuityLogDir } from "../../../src/core/audit/continuity/store.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { idempotencyLogDir } from "../../../src/core/brain/idempotency-ledger.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { gitStoreDir } from "../../../src/core/brain/git/store.ts";
-import { brainStateDirPath } from "../../../src/core/brain/lineage/ledger.ts";
-import { metricsDir } from "../../../src/core/brain/metrics.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { gitStoreDir } from "../../../src/core/project-history/git/store.ts";
+import { brainStateDirPath } from "../../../src/core/audit/lineage/ledger.ts";
+import { metricsDir } from "../../../src/core/audit/metrics.ts";
 import { BRAIN_SKILL_PROPOSALS_REL } from "../../../src/core/brain/path-constants.ts";
 import { brainDirs, prefAuditDir } from "../../../src/core/brain/paths.ts";
 import { hookAuditDir } from "../../../src/core/state/machine-state-paths.ts";
-import { schemaMutationAuditDir } from "../../../src/core/brain/schema-integrity.ts";
-import { watchdogFallbackAuditDir } from "../../../src/core/brain/watchdog.ts";
+import { schemaMutationAuditDir } from "../../../src/core/claims/schema-integrity.ts";
+import { watchdogFallbackAuditDir } from "../../../src/core/upkeep/watchdog.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

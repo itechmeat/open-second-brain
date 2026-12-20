@@ -8,13 +8,13 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * machine imports those writes exactly once, naming the machine as still
  * on the legacy layout.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { existsSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";

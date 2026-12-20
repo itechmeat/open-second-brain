@@ -9,7 +9,7 @@
  * file injects byte-for-byte what the same vault without it injects.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
@@ -24,17 +24,17 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { STANDING_RULES_HEADER } from "../../src/core/brain/standing-rules.ts";
+import { STANDING_RULES_HEADER } from "../../src/core/rules/standing-rules.ts";
 import {
   SCOPED_RULES_HEADER,
   SCOPED_RULES_NOTICE_RESERVE,
   readScopedRules,
-} from "../../src/core/brain/scoped-rules.ts";
-import { budgetActiveBodyContent } from "../../src/core/brain/active-budget.ts";
+} from "../../src/core/rules/scoped-rules.ts";
+import { budgetActiveBodyContent } from "../../src/core/rules/active-budget.ts";
 import {
   neutralizeUntrustedText,
   untrustedBindingFramingHeader,
-} from "../../src/core/brain/untrusted-source.ts";
+} from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY } from "../../hooks/lib/active-context.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { homeEnv } from "../helpers/platform.ts";

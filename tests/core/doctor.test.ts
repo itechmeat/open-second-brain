@@ -15,7 +15,7 @@ import {
   checkVaultWriteable,
   doctor,
 } from "../../src/core/doctor.ts";
-import { checkHermesResolverParity } from "../../src/core/doctor-hermes-parity.ts";
+import { checkHermesResolverParity } from "../../src/core/install/doctor-hermes-parity.ts";
 import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { pinHome } from "../helpers/temp-dir.ts";

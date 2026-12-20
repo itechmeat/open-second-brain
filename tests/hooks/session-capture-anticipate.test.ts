@@ -12,8 +12,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { anticipatoryCachePath } from "../../src/core/brain/anticipatory-cache.ts";
-import { anticipatoryQueueDir } from "../../src/core/brain/anticipatory-queue.ts";
+import { anticipatoryCachePath } from "../../src/core/delivery/anticipatory-cache.ts";
+import { anticipatoryQueueDir } from "../../src/core/delivery/anticipatory-queue.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 

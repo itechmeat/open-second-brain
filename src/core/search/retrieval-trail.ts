@@ -56,7 +56,7 @@ import type {
   NegativeRecallState,
   NegativeRecallUnknownReason,
   NegativeRecallVerdict,
-} from "../brain/negative-recall.ts";
+} from "./negative-recall.ts";
 
 /**
  * Why a retrieval narrowed, as a closed vocabulary.

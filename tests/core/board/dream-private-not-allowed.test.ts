@@ -33,7 +33,7 @@ import * as boardItemSpec from "../../../src/core/board/board-item-spec.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
 import * as regularFile from "../../../src/core/board/regular-file.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
-import { readDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
+import { readDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import {
   agentOperations,
   prepareClosedQuestions,
@@ -55,7 +55,7 @@ import {
 } from "./fixtures/dream-operations.ts";
 import { card, topic } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

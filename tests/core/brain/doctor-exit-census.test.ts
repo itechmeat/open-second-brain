@@ -70,7 +70,7 @@ import {
   DOCTOR_EXIT_EXCLUSIONS,
   doctorExitReason,
   noExitReasons,
-} from "../../../src/core/brain/doctor-exits.ts";
+} from "../../../src/core/brain/doctor/exits.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const BRAIN_DIR = join(REPO_ROOT, "src", "core", "brain");
@@ -91,20 +91,20 @@ const HEALTH_FEEDER_ROLE =
  * renamed part fails here instead of entering the population unseen.
  */
 const NON_CHECK_PARTS: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/doctor-exits.ts":
+  "src/core/brain/doctor/exits.ts":
     "the exit table: it holds the written reason of every code that has no command, and the census " +
     "asks it to account for the population, so reading it as a source would make it vouch for itself",
-  "src/core/brain/diagnostics.ts":
+  "src/core/brain/doctor/repair.ts":
     "the guarded repair driver: it spells the codes of the repair pipeline, which the repair command " +
     "reports, and runs after the doctor, never as one of its checks",
-  "src/core/brain/health/batch-inflation.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/concept-gap.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/contradiction.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/iso-time.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/reconcile.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/remediation.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/stale-claim.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/health/thesis.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/batch-inflation.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/concept-gap.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/contradiction.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/iso-time.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/reconcile.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/remediation.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/stale-claim.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/doctor/health/thesis.ts": HEALTH_FEEDER_ROLE,
 });
 
 /** Every `.ts` file under `dir`, at any depth, that `excluded` does not hold, in a stable order. */
@@ -153,7 +153,7 @@ function codeConstantSources(paths: ReadonlyArray<string>): ReadonlyArray<string
 
 /** The registry plus every check module it runs, enumerated from disk. */
 const DOCTOR_CHECK_PATHS: ReadonlyArray<string> = [
-  join(BRAIN_DIR, "doctor.ts"),
+  join(BRAIN_DIR, "doctor", "run.ts"),
   ...checkModules(CHECKS_DIR, NON_CHECK_PATHS),
 ];
 

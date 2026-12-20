@@ -10,12 +10,12 @@ import {
   EntityAmbiguityError,
   getEntity,
   listEntities,
-} from "../../core/brain/entities/registry.ts";
-import { validateEntityCategory } from "../../core/brain/entities/canonical.ts";
+} from "../../core/claims/entities/registry.ts";
+import { validateEntityCategory } from "../../core/claims/entities/canonical.ts";
 import {
   BRAIN_ENTITY_STATUS_VALUES,
   isBrainEntityStatus,
-} from "../../core/brain/entities/types.ts";
+} from "../../core/claims/entities/types.ts";
 import { switchProfile, listProfiles } from "../../core/brain/portability/profiles.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { MCPError } from "../protocol.ts";
@@ -27,7 +27,7 @@ import { laneVault } from "./lane-vault.ts";
 
 /** Serialize one entity for the MCP payload (no absolute paths). */
 function entityToPayload(
-  entity: import("../../core/brain/entities/types.ts").BrainEntity,
+  entity: import("../../core/claims/entities/types.ts").BrainEntity,
 ): Record<string, unknown> {
   return {
     id: entity.id,

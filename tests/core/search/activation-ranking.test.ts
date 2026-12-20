@@ -8,7 +8,7 @@
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 
 import { loadAccessEvents, recordAccessEvent } from "../../../src/core/search/activation/store.ts";
-import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";

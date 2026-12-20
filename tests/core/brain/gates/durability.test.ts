@@ -18,7 +18,7 @@ import {
   hasRunIdShape,
   hasTempPath,
   type DurabilitySignal,
-} from "../../../../src/core/brain/gates/durability.ts";
+} from "../../../../src/core/rules/gates/durability.ts";
 import {
   caselessLetters,
   ideographs,

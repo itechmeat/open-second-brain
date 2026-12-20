@@ -1,4 +1,4 @@
-import { freezeVault, unfreezeVault } from "../../../core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../core/brain/policy/freeze.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";

@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { removeLegacy } from "./fixtures/outcome.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { readRemovalMarker } from "../../../src/core/brain/gates/legacy-archive.ts";
+import { readRemovalMarker } from "../../../src/core/rules/gates/legacy-archive.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

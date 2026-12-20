@@ -26,15 +26,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readAnticipatoryContext } from "../../../src/core/brain/anticipatory-cache.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
+import { readAnticipatoryContext } from "../../../src/core/delivery/anticipatory-cache.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { brainActivePath, brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
-import { BrainConfigError, brainConfigUnreadableReport } from "../../../src/core/brain/policy.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
+import {
+  BrainConfigError,
+  brainConfigUnreadableReport,
+} from "../../../src/core/brain/policy/config-exports.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /**
  * Parses as YAML and fails validation. The exact shape the reviewer

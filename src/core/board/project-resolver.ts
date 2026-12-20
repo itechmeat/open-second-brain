@@ -59,9 +59,9 @@ import {
   GIT_PROBE_TIMEOUT_MS,
   readGitRepositoryLayout,
   type GitRepositoryLayout,
-} from "../brain/git/reader.ts";
+} from "../project-history/git/reader.ts";
 import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
-import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readBoardFold } from "./read.ts";

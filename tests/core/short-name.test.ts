@@ -9,9 +9,9 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { discoverMarkers } from "../../src/core/brain/inline.ts";
-import { rewriteMarkers } from "../../src/core/brain/inline-rewrite.ts";
-import { scanPayloadReferences } from "../../src/core/brain/payload-inventory.ts";
+import { discoverMarkers } from "../../src/core/brain/notes/inline.ts";
+import { rewriteMarkers } from "../../src/core/brain/notes/inline-rewrite.ts";
+import { scanPayloadReferences } from "../../src/core/upkeep/payload-inventory.ts";
 import {
   mayHoldPayloadRef,
   PAYLOAD_REF_PREFIX,

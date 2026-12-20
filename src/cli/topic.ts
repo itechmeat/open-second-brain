@@ -19,7 +19,7 @@
  */
 
 import "../core/board/dream-operations.ts";
-import { writerSessionKey } from "../core/agent-context/session-identity.ts";
+import { writerSessionKey } from "../core/delivery/agent-context/session-identity.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";
 import { runTopicAction, TopicActionError, type TopicActionInput } from "../core/topics/actions.ts";

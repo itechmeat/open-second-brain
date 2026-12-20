@@ -9,21 +9,21 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { hashFile } from "../../src/core/brain/ingest/content-manifest.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { hashFile } from "../../src/core/sources/ingest/content-manifest.ts";
 import {
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-} from "../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../src/core/rules/trust/untrusted-provenance.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
 import {
   CAPTURE_EXCERPT_MAX_BYTES,
   CAPTURE_SCOPE,
-} from "../../src/core/brain/provenance/capture-scope.ts";
-import { DISTILL_CLAIMS_MAX } from "../../src/core/brain/distill/distill-source.ts";
-import { QUOTE_CHECK_OUTCOME } from "../../src/core/brain/distill/quote-verdict.ts";
+} from "../../src/core/sources/provenance/capture-scope.ts";
+import { DISTILL_CLAIMS_MAX } from "../../src/core/sources/distill/distill-source.ts";
+import { QUOTE_CHECK_OUTCOME } from "../../src/core/sources/distill/quote-verdict.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { PROPERTY_DESCRIPTION_MAX, TOOL_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";

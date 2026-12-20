@@ -8,19 +8,19 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import {
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_SET_KIND,

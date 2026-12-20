@@ -13,19 +13,19 @@
  * the staging path (`targetDir` set) never re-enters the gate it feeds.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { PermissionsDocumentError } from "../../../src/core/brain/permissions/document.ts";
-import { queryDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
+import { PermissionsDocumentError } from "../../../src/core/brain/policy/permissions/document.ts";
+import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { stagePendingSignal } from "../../../src/core/brain/pending.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { WriteRefusedError } from "../../../src/core/brain/write-disposition.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
 
 let tmp: string;
 let vault: string;

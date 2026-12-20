@@ -5,16 +5,16 @@
  * decomposition with optional ledger ingest.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendClaimEvent, readClaimEvents } from "../../src/core/brain/truth/store.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
-import { emitContextPackOutcome } from "../../src/core/brain/context-pack-outcome.ts";
+import { appendClaimEvent, readClaimEvents } from "../../src/core/claims/truth/store.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
+import { emitContextPackOutcome } from "../../src/core/delivery/context-pack-outcome.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";

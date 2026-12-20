@@ -5,8 +5,8 @@
  */
 import { afterEach, expect, test } from "bun:test";
 
-import { digestCachePath } from "../../../src/core/brain/compiled-digest-path.ts";
-import { noVaultRoot } from "../../../src/core/platform-dirs.ts";
+import { digestCachePath } from "../../../src/core/rules/compiled-digest-path.ts";
+import { noVaultRoot } from "../../../src/core/runtime/platform-dirs.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;

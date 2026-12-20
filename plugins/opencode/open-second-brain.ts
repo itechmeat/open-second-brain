@@ -287,7 +287,7 @@ function spoolDir(): string {
   const override = envValue("O2B_OPENCODE_SPOOL_DIR");
   if (override && override.length > 0) return override;
   const xdg = process.env["XDG_DATA_HOME"];
-  // Mirrors `dataBaseDir` in src/core/platform-dirs.ts (this file is copied
+  // Mirrors `dataBaseDir` in src/core/runtime/platform-dirs.ts (this file is copied
   // into opencode's plugin directory and cannot import it): XDG wins, then
   // %LOCALAPPDATA% on native Windows, then ~/.local/share.
   const local = process.env["LOCALAPPDATA"];
@@ -470,7 +470,7 @@ function messageList(response: unknown): unknown[] | null {
 /**
  * The machine config path, matching the core default: the XDG layout on
  * POSIX, `%LOCALAPPDATA%\open-second-brain\config.yaml` on native
- * Windows (the same resolution `src/core/platform-dirs.ts` and the
+ * Windows (the same resolution `src/core/runtime/platform-dirs.ts` and the
  * spool-dir resolver below make, so a flag the shims honor is one this
  * relay reads); the env override wins. A missing file means every flag
  * is off.

@@ -12,9 +12,9 @@ import {
   BrainUpgradeError,
   BrainUpgradeStoreOnlyError,
   upgradeBlockedByStore,
-} from "../../../src/core/brain/upgrade.ts";
+} from "../../../src/core/maintenance/upgrade.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { runSelfHealUpgrade } from "../../../src/core/maintenance/self-heal-upgrade.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
@@ -25,7 +25,7 @@ import { switchDevice as switchDeviceAt } from "./store-only/fixtures.ts";
 import { join } from "node:path";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

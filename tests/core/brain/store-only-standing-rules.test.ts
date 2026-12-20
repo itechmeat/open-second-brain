@@ -6,14 +6,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * sub-agent carrier, `brain_context`) reads them back from there, byte for
  * byte as the files said, with no `Brain/` folder written.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { renderStandingBlock } from "../../../hooks/lib/standing-block.ts";
-import { readScopedRules } from "../../../src/core/brain/scoped-rules.ts";
-import { readStandingRules } from "../../../src/core/brain/standing-rules.ts";
+import { readScopedRules } from "../../../src/core/rules/scoped-rules.ts";
+import { readStandingRules } from "../../../src/core/rules/standing-rules.ts";
 import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

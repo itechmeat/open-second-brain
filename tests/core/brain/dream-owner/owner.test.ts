@@ -17,7 +17,7 @@ import {
   requestDreamOwner,
   takeDreamOwner,
   withDreamPassLock,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { makeMachines, type Machines } from "../../view/fixtures/machines.ts";
 import { blobPath, partitionDir } from "../../../../src/core/store/store-paths.ts";
@@ -219,7 +219,7 @@ describe("dream owner role", () => {
     const holder = await startDreamPassHolder(a, 10_000, claimed);
     const script = [
       'import { existsSync, writeFileSync } from "node:fs";',
-      'import { takeDreamOwner } from "./src/core/brain/dream-owner/owner.ts";',
+      'import { takeDreamOwner } from "./src/core/dream/owner/owner.ts";',
       'import { openStore } from "./src/core/store/store-open.ts";',
       "const raw = JSON.parse(Bun.argv[1]);",
       "const files = JSON.parse(Bun.argv[2]);",

@@ -13,7 +13,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 import {
   detectStaleClaims,
   type PreferenceForStaleClaim,
-} from "../../../../src/core/brain/health/stale-claim.ts";
+} from "../../../../src/core/brain/doctor/health/stale-claim.ts";
 
 const NOW = new Date("2026-05-27T00:00:00Z");
 

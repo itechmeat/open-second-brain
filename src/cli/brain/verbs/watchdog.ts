@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { runBrainWatchdog } from "../../../core/brain/watchdog.ts";
+import { runBrainWatchdog } from "../../../core/upkeep/watchdog.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainWatchdog(argv: string[]): Promise<number> {

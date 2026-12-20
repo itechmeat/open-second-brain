@@ -131,17 +131,17 @@ import {
   destructiveSiteRecoverability,
   FS_UNRESOLVED_CALL,
   REMOVAL_CALLS,
-} from "../../../src/core/brain/destructive-sites.ts";
+} from "../../../src/core/brain/policy/destructive-sites.ts";
 import {
   isRecoverabilityBlocker,
   isRecoveryCoverage,
   RECOVERABILITY_STATE,
-} from "../../../src/core/brain/gates/recoverability.ts";
+} from "../../../src/core/rules/gates/recoverability.ts";
 import { type LexedSource, lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const CORE_ROOT = join(REPO_ROOT, "src", "core");
-const SNAPSHOT_GATE = "src/core/brain/snapshot-gate.ts";
+const SNAPSHOT_GATE = "src/core/snapshots/snapshot-gate.ts";
 
 /** The relative specifier from the synthetic file `from` to the synthetic file `to`. */
 function specifierBetween(from: string, to: string): string {

@@ -24,12 +24,12 @@ import {
 import { estimateTokens } from "../../../src/core/search/embeddings/signature.ts";
 import { OpenAICompatProvider } from "../../../src/core/search/embeddings/openai-compat.ts";
 import { ZeroEntropyProvider } from "../../../src/core/search/embeddings/zeroentropy.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY, fakeCredential } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 

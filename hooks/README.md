@@ -387,7 +387,7 @@ call would.
   answer-time quote verification (since v1.81.0). It reads the
   transcript's bounded tail window, resolves each quoted span's cited
   note or injection-ledger evidence, checks it through
-  `src/core/brain/answer-quotes/check.ts`, and answers with one
+  `src/core/sources/answer-quotes/check.ts`, and answers with one
   `additionalContext` annotation listing the unverified spans; in
   `enforce` it also appends one Brain-log event. Since v1.95.0 it folds
   one session-keyed `reply_presence` continuity record per checked turn
@@ -400,7 +400,7 @@ call would.
 - `counterparty-brief.ts` — Bun entry script for the opt-in
   UserPromptSubmit counterparty brief (dated-commitments wave). Thin by
   design: the flag and the trigger vocabulary are checked first, the
-  decision core is `src/core/brain/counterparty-brief.ts` (exactly-one
+  decision core is `src/core/commitments/counterparty-brief.ts` (exactly-one
   entity, shareable-only items, named caps), the delivered entity id is
   recorded in the injection ledger after the stdout write, and every
   path exits 0.

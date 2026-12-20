@@ -10,20 +10,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { aggregateUnmetRecall } from "../../src/core/brain/query-demand.ts";
+import { aggregateUnmetRecall } from "../../src/core/search/query-demand.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import {
   NEGATIVE_RECALL_STATE,
   NEGATIVE_RECALL_STATES,
-} from "../../src/core/brain/negative-recall.ts";
+} from "../../src/core/search/negative-recall.ts";
 import { assertOutputContract } from "../../src/mcp/output-contract.ts";
 import { RECALL_GATE_NEGATIVE_STATES } from "../../src/mcp/search-tools.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;

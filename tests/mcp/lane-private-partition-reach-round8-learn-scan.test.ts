@@ -15,7 +15,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { callJson, localServer, server } from "./lane-private-partition-reach-writes-fixture.ts";
 

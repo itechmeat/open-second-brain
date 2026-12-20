@@ -42,7 +42,7 @@ import {
   runRelationalArm,
 } from "./pipeline/relational-arm.ts";
 import { resolveSearchRequest } from "./pipeline/request.ts";
-import { SEARCH_TRUST_GATE_MODE } from "../brain/trust/retrieval-gate.ts";
+import { SEARCH_TRUST_GATE_MODE } from "../rules/trust/retrieval-gate.ts";
 import {
   resolveIterativeRequest,
   runDeciderRound,

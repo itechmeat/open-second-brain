@@ -30,7 +30,7 @@ import {
   applyStoreEntityFilter,
   precomputedAnswerAdmitted,
 } from "../../../src/core/search/brain-store/entity-filter.ts";
-import { expandHit, planRead } from "../../../src/core/search/index.ts";
+import { expandHit, planRead } from "../../../src/core/search/search-config.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";

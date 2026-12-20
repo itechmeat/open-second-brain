@@ -27,12 +27,15 @@ import {
   PULSE_WATCH_LAUNCHD_LABEL,
   PULSE_WATCH_SYSTEMD_UNIT,
   pulseWatchUnitPlace,
-} from "../../src/core/pulse/watch-unit.ts";
+} from "../../src/core/pages/pulse/watch-unit.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
-import { PULSE_WATCH_STATE_SCHEMA, pulseWatchFiles } from "../../src/core/pulse/watch-state.ts";
+import {
+  PULSE_WATCH_STATE_SCHEMA,
+  pulseWatchFiles,
+} from "../../src/core/pages/pulse/watch-state.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { until } from "../core/pulse/fixtures/watch.ts";

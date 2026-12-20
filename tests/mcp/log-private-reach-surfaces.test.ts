@@ -6,18 +6,18 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * event that names nothing unless it says otherwise, and asserts the
  * remote answer and the local one.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { appendFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../src/core/brain/preference-page-write.ts";
-import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
+} from "../../src/core/rules/preference-page-write.ts";
+import { listRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,
@@ -34,13 +34,13 @@ import { recordNoteWrite, storeBeforeImage } from "../../src/core/brain/notes/wr
 import {
   computeTokenFootprint,
   TOKEN_WARN_THRESHOLD_DEFAULT,
-} from "../../src/core/brain/token-footprint.ts";
+} from "../../src/core/audit/token-footprint.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../src/core/vault.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../src/core/rules/memory-pages.ts";
 
 const SHARED_TEXT = "a shared note of the surfaces";
 const PRIVATE_TEXT = "a private note that names nothing";

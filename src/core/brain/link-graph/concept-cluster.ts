@@ -16,9 +16,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePageInPreferenceFolders } from "../memory-pages.ts";
+import { memoryFromStore, storePageInPreferenceFolders } from "../../rules/memory-pages.ts";
 import { parseFrontmatter } from "../../vault.ts";
-import { buildBacklinkIndex, type BacklinkRef } from "../backlinks.ts";
+import { buildBacklinkIndex, type BacklinkRef } from "./backlinks.ts";
 import { brainDirs } from "../paths.ts";
 import { isoSecond } from "../time.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";

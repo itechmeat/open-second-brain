@@ -16,24 +16,24 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { continuityLogDir } from "../../../src/core/brain/continuity/store.ts";
+import { continuityLogDir } from "../../../src/core/audit/continuity/store.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { metricsDir } from "../../../src/core/brain/metrics.ts";
+import { metricsDir } from "../../../src/core/audit/metrics.ts";
 import {
   RECEIPT_LEDGER_GROWTH_CODE,
   RECEIPT_LEDGER_GROWTH_MIN_FOLDABLE,
   RECEIPT_LEDGER_UNMEASURED_CODE,
 } from "../../../src/core/brain/doctor/receipt-ledger.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { compactReceiptLedgers } from "../../../src/core/brain/receipts/compact.ts";
-import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/brain/receipts/types.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { compactReceiptLedgers } from "../../../src/core/audit/receipts/compact.ts";
+import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/audit/receipts/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
@@ -232,7 +232,7 @@ describe("receiptLedgerCheck", () => {
   test("both codes are classified: growth registered, unmeasured excused with a reason", async () => {
     const { DIAGNOSTIC_SIGNALS } =
       await import("../../../src/core/brain/policy/signals/registry.ts");
-    const { DOCTOR_EXIT_EXCLUSIONS } = await import("../../../src/core/brain/doctor-exits.ts");
+    const { DOCTOR_EXIT_EXCLUSIONS } = await import("../../../src/core/brain/doctor/exits.ts");
     expect(DIAGNOSTIC_SIGNALS.get(RECEIPT_LEDGER_GROWTH_CODE)?.nextCommand).toBe(
       "o2b brain receipts scan",
     );

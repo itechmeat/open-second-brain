@@ -15,7 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/backlinks.ts";
+import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { pinHome } from "../../helpers/temp-dir.ts";
 

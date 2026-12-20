@@ -20,7 +20,7 @@ export function lingerGuardEnv(): Record<string, string> {
     OPEN_SECOND_BRAIN_DECISION_MODEL_TIMEOUT_MS: PAST_THE_TEST_MS,
     // A hook spawned with this environment starts no pulse board watch
     // service of its own either: nothing of it outlives the test
-    // (`PULSE_WATCH_AUTO_ENV` in `src/core/pulse/watch-unit.ts`).
+    // (`PULSE_WATCH_AUTO_ENV` in `src/core/pages/pulse/watch-unit.ts`).
     OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
   };
 }

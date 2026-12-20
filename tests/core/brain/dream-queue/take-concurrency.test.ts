@@ -12,8 +12,8 @@ import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
-import { dreamQueueOn, produceWork } from "../../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
+import { dreamQueueOn, produceWork } from "../../../../src/core/dream/queue/queue.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import {

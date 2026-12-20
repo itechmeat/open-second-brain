@@ -13,14 +13,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
-import { runDecisionExecutor } from "../../../src/core/brain/dream-queue/decision-executor.ts";
+import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let f: ClosedFixture;
 

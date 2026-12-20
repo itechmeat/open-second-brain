@@ -23,8 +23,8 @@ import { join, relative, sep } from "node:path";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { canonicalNotePath } from "../path-safety.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import { admitToIndex } from "../vault-scope/index-admission.ts";
-import { matchScope, mayDescend } from "../vault-scope/index.ts";
+import { admitToIndex } from "../brain/policy/vault-scope/index-admission.ts";
+import { matchScope, mayDescend } from "../brain/policy/vault-scope/index.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 
 export interface WalkedFile {

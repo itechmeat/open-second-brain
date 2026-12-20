@@ -6,21 +6,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * owner-visibility model. Default (no scope / flag off) is byte-identical.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { writePreference, parsePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference, parsePreference } from "../../../src/core/rules/preference.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import {
   isPreferenceVisible,
   preferenceOwner,
-} from "../../../src/core/brain/owner-scoped-facts.ts";
+} from "../../../src/core/claims/owner-scoped-facts.ts";
 import { OWNER_UNRESOLVED } from "../../../src/core/graph/agent-scope.ts";
 import { QUERY_TOOLS } from "../../../src/mcp/brain/query-tools.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";

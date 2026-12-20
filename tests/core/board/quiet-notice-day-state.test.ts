@@ -33,7 +33,7 @@ import { sessionBoardSource } from "../../../src/core/board/session-block.ts";
 import {
   BOARD_QUIET_DIGEST_KEY,
   pendingDreamDigest,
-} from "../../../src/core/brain/digest-brief.ts";
+} from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { leavePartition } from "../../../src/core/store/partition-leave.ts";
 import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";

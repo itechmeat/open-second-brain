@@ -8,9 +8,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createTriggers } from "../../src/core/brain/triggers/store.ts";
+import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { TRIGGER_STATUSES, type InsightCandidate } from "../../src/core/brain/triggers/types.ts";
+import {
+  TRIGGER_STATUSES,
+  type InsightCandidate,
+} from "../../src/core/commitments/triggers/types.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

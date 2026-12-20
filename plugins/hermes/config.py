@@ -56,7 +56,7 @@ Three differences remain, named here rather than left as a false claim:
   collapses redundant separators, so a config value like ``~/a//b`` yields a
   byte-different (though equivalent) path on the two sides. Canonical values -
   everything ``o2b`` and the wizard write - are unaffected.
-- The platform default mirrors ``src/core/platform-dirs.ts``:
+- The platform default mirrors ``src/core/runtime/platform-dirs.ts``:
   ``%LOCALAPPDATA%\\open-second-brain\\config.yaml`` on native Windows (Hermes
   Agent runs there natively), ``~/.config/open-second-brain/config.yaml``
   everywhere else. ``XDG_CONFIG_HOME`` wins on both.

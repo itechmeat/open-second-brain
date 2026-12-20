@@ -27,8 +27,8 @@ import {
   PERMISSIONS_LEGACY_ONLY_CODE,
   permissionsLegacyOnlyCheck,
 } from "../../../src/core/brain/doctor/permissions-check.ts";
-import { loadPermissionsDocumentFor } from "../../../src/core/brain/permissions/document-source.ts";
-import { PERMISSIONS_DOCUMENT_SETTING } from "../../../src/core/brain/permissions/document.ts";
+import { loadPermissionsDocumentFor } from "../../../src/core/brain/policy/permissions/document-source.ts";
+import { PERMISSIONS_DOCUMENT_SETTING } from "../../../src/core/brain/policy/permissions/document.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord, type StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -56,7 +56,7 @@ import { runStateOf } from "./fixtures/run-state.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const FAST = { settleMs: 0 } as const;

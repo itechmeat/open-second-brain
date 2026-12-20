@@ -28,9 +28,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { type DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
-import { buildDedupIndex, loadDedupIndex } from "../../../src/core/brain/dedup-telemetry.ts";
+import { buildDedupIndex, loadDedupIndex } from "../../../src/core/audit/dedup-telemetry.ts";
 import { dedupIndexCachePath } from "../../../src/core/brain/dedup-index-cache.ts";
-import { createSafeguard, SafeguardTimeoutError } from "../../../src/core/brain/safeguard.ts";
+import {
+  createSafeguard,
+  SafeguardTimeoutError,
+} from "../../../src/core/brain/policy/safeguard.ts";
 
 const HOUR_S = 3600;
 

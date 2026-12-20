@@ -13,14 +13,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import {
   clearPulseProjectName,
   pulseProjectNamesOf,
   writePulseProjectName,
 } from "../../../src/core/pulse/project-names.ts";
-import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pulse/web-wake.ts";
+import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pages/pulse/web-wake.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";

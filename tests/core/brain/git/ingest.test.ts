@@ -10,15 +10,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { repoKey } from "../../../../src/core/brain/git/identity.ts";
-import { GitIngestError, ingestGitHistory } from "../../../../src/core/brain/git/ingest.ts";
+import { repoKey } from "../../../../src/core/project-history/git/identity.ts";
+import {
+  GitIngestError,
+  ingestGitHistory,
+} from "../../../../src/core/project-history/git/ingest.ts";
 import {
   gitStoreDir,
   listGitCommits,
   listGitTags,
   readGitState,
   writeGitState,
-} from "../../../../src/core/brain/git/store.ts";
+} from "../../../../src/core/project-history/git/store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

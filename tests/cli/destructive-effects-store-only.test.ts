@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * holds, a cascade plan names the page that derives from the note, and a
  * note-write revert restores the earlier bytes behind its recovery point.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,8 +21,8 @@ import {
   selectKnowledgePack,
 } from "../../src/core/brain/portability/knowledge-pack.ts";
 import { writeOkfBundle } from "../../src/core/brain/portability/okf.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { listSnapshots } from "../../src/core/brain/snapshot.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { listSnapshots } from "../../src/core/snapshots/snapshot.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { MCPServer } from "../../src/mcp/server.ts";

@@ -20,7 +20,7 @@ import type { Store } from "./store.ts";
 import { deriveTrust, hasSupersededRelation } from "./enrich.ts";
 import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "../brain/portability/pack-stamp.ts";
 import { isTerminalStatus } from "./evidence-pack.ts";
-import { isTombstoned } from "../brain/lifecycle/tombstone-read.ts";
+import { isTombstoned } from "../rules/lifecycle/tombstone-read.ts";
 import { SUPERSEDE_FADE_MULTIPLIER } from "./ranker.ts";
 import {
   keepVerdict,
@@ -33,7 +33,7 @@ import {
   isPathReadableAtReach,
   readCachedFrontmatterEntry,
   type FrontmatterCache,
-} from "../brain/provenance/reach-read.ts";
+} from "../sources/provenance/reach-read.ts";
 
 // The frontmatter read the reach rule rests on, and the reach rule itself,
 // are facts the sources read as well when they decide what a caller may
@@ -44,7 +44,7 @@ export {
   storedMemoryPageText,
   type CachedFrontmatter,
   type FrontmatterCache,
-} from "../brain/provenance/reach-read.ts";
+} from "../sources/provenance/reach-read.ts";
 
 /**
  * The parsed map alone, for the filters that treat an unreadable page and
@@ -297,7 +297,7 @@ export function applyVisibilityScope(
   );
 }
 
-export { isPathReadableAtReach } from "../brain/provenance/reach-read.ts";
+export { isPathReadableAtReach } from "../sources/provenance/reach-read.ts";
 
 /**
  * Composite scope filter (t_37c05a34): drop results outside the requested

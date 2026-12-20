@@ -10,14 +10,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * The string form keeps its exact behavior: same text, no report.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createBrain } from "../../../src/core/brain/sdk.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 
 let vault: string;
 

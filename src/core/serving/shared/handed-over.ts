@@ -21,7 +21,7 @@ import { HANDED_OVER_SOCKET_NAME, privateFolder, sharedSocketDir } from "../shar
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { sessionStamp } from "../../agent-context/session-identity.ts";
+import { sessionStamp } from "../../delivery/agent-context/session-identity.ts";
 import { compareVersions } from "../../install/semver.ts";
 import { controlRequest } from "./control.ts";
 import type { SharedStatus } from "./server.ts";

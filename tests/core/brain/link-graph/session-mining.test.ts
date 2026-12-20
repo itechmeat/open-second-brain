@@ -21,12 +21,12 @@ import {
   FAKE_VENDOR_KEY,
   fakeCredential,
 } from "../../../helpers/fake-credentials.ts";
-import { extractFacts } from "../../../../src/core/brain/fact-extract.ts";
+import { extractFacts } from "../../../../src/core/claims/fact-extract.ts";
 import {
   appendContinuityRecord,
   continuityLogDir,
-} from "../../../../src/core/brain/continuity/store.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   SessionCoverageEntityUnknownError,
   resolveEntityMentionRows,

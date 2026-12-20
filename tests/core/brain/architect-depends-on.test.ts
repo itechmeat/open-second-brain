@@ -16,8 +16,8 @@ import { join } from "node:path";
 import {
   ArchFrontmatterError,
   generateArchDocs,
-} from "../../../src/core/brain/architect/generate.ts";
-import type { GenerateArchDocsResult } from "../../../src/core/brain/architect/generate.ts";
+} from "../../../src/core/project-history/architect/generate.ts";
+import type { GenerateArchDocsResult } from "../../../src/core/project-history/architect/generate.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";

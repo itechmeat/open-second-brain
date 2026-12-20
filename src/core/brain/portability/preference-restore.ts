@@ -71,16 +71,16 @@ import {
   collectPreferenceRows,
   type ExportedPreferenceRow,
   type PreferenceParseFailure,
-} from "../export.ts";
-import { topicKey } from "../entities/topic-key.ts";
+} from "./export.ts";
+import { topicKey } from "../../claims/entities/topic-key.ts";
 import {
   BrainCollisionError,
   BRAIN_COLLISION_KIND,
   noRevisionRewind,
   writePreferenceTxn,
-} from "../preference-txn.ts";
-import type { WritePreferenceInput } from "../preference.ts";
-import { loadBrainConfig } from "../policy.ts";
+} from "../../rules/preference-txn.ts";
+import type { WritePreferenceInput } from "../../rules/preference.ts";
+import { loadBrainConfig } from "../policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../policy/defaults.ts";
 import { isoSecond } from "../time.ts";
 import {

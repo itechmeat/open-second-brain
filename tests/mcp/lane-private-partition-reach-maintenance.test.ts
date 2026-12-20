@@ -22,8 +22,8 @@ import {
   skillProposalAcceptedPath,
   skillProposalPendingPath,
 } from "../../src/core/brain/paths.ts";
-import * as journalModule from "../../src/core/brain/skill-accept-journal.ts";
-import { readSkillAcceptJournals } from "../../src/core/brain/skill-accept-journal.ts";
+import * as journalModule from "../../src/core/surface/skill-accept-journal.ts";
+import { readSkillAcceptJournals } from "../../src/core/surface/skill-accept-journal.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import {
   laneEntryInPrivate,

@@ -82,8 +82,8 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { addRecallSource } from "../../src/core/brain/portability/recall-sources.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,
@@ -91,7 +91,7 @@ import {
 } from "../../src/core/brain/types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { PROGRESS_META_KEY } from "../../src/mcp/progress.ts";
@@ -118,7 +118,7 @@ import {
   type ProbeEntry,
 } from "../helpers/tool-probe-catalogue.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const PROBE_PROGRESS = "probe-token";
 

@@ -18,15 +18,15 @@ import { join } from "node:path";
 import {
   emitRecallTelemetry,
   RECALL_CHANNEL,
-} from "../../../../src/core/brain/recall-telemetry.ts";
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
-import { loadNormalizedContinuityRecords } from "../../../../src/core/brain/continuity/read-model.ts";
+} from "../../../../src/core/search/recall-telemetry.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
+import { loadNormalizedContinuityRecords } from "../../../../src/core/audit/continuity/read-model.ts";
 import {
   decayWeight,
   deriveUsageSignals,
   rankByUsageDecay,
   usageForRecord,
-} from "../../../../src/core/brain/continuity/usage-signal.ts";
+} from "../../../../src/core/audit/continuity/usage-signal.ts";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-06-14T00:00:00.000Z");

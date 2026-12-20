@@ -45,7 +45,7 @@ import { join } from "node:path";
 
 import { resolveStopAdvisoryDelivery, resolveStopGuardrailEnabled } from "../../src/core/config.ts";
 import { atomicWriteText, sleepSync } from "../../src/core/fs-atomic.ts";
-import { stateRootDir } from "../../src/core/platform-dirs.ts";
+import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
 import { detectHookRuntime } from "./detect.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 

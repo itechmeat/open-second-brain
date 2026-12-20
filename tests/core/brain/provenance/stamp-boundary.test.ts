@@ -23,7 +23,7 @@ import {
   CONTENT_CLASS,
   readContentClass,
   stampPromptDerivedLine,
-} from "../../../../src/core/brain/provenance/content-class.ts";
+} from "../../../../src/core/sources/provenance/content-class.ts";
 import {
   parseFrontmatterText,
   parseFrontmatterTextWithNotices,

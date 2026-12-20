@@ -7,7 +7,7 @@ import {
   normalizeSchemaToken,
   resolveSchemaVocabulary,
   validateSchemaDeclarations,
-} from "../../../src/core/brain/schema-vocab.ts";
+} from "../../../src/core/claims/schema-vocab.ts";
 
 describe("Brain schema vocabulary", () => {
   test("default vocabulary is frozen and exposes the built-in taxonomy", () => {

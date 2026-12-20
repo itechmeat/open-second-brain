@@ -42,7 +42,7 @@ import { join } from "node:path";
 import { runCli } from "../helpers/run-cli.ts";
 import { exportVaultGraph } from "../../src/core/brain/portability/graph.ts";
 import { buildOkfBundle } from "../../src/core/brain/portability/okf.ts";
-import { exportPreferencesLlmsTxt } from "../../src/core/brain/export.ts";
+import { exportPreferencesLlmsTxt } from "../../src/core/brain/portability/export.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../../src/core/egress/guard.ts";
 import { FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";

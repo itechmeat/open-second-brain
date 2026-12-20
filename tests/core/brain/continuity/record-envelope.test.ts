@@ -42,13 +42,13 @@ import {
   buildContinuityRecord,
   continuityLogPath,
   listContinuityRecords,
-} from "../../../../src/core/brain/continuity/store.ts";
-import { CONTINUITY_SCHEMA_VERSION } from "../../../../src/core/brain/continuity/types.ts";
-import { loadNormalizedContinuityRecords } from "../../../../src/core/brain/continuity/read-model.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
+import { CONTINUITY_SCHEMA_VERSION } from "../../../../src/core/audit/continuity/types.ts";
+import { loadNormalizedContinuityRecords } from "../../../../src/core/audit/continuity/read-model.ts";
 import type {
   AppendContinuityRecordInput,
   ContinuityRecord,
-} from "../../../../src/core/brain/continuity/types.ts";
+} from "../../../../src/core/audit/continuity/types.ts";
 
 let vault: string;
 

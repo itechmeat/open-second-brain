@@ -75,15 +75,15 @@
  * "before the final save" are the same boundary (nothing runs between the
  * claim and the save of `phase: done`), so one row covers both.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, spyOn } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { AUTO_MIGRATION_START, planAutoMigrationStart } from "../../../helpers/ensure-current.ts";
@@ -93,7 +93,7 @@ import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { deviceSwitchedHere, storeOnlyMode } from "../../../../src/core/store/store-only.ts";
 import { inspectStore, openStore } from "../../../../src/core/store/store-open.ts";
-import { listMetrics } from "../../../../src/core/brain/metrics.ts";
+import { listMetrics } from "../../../../src/core/audit/metrics.ts";
 import * as probe from "../../../../src/core/store-migration/auto-probe.ts";
 import { autoMigrationReport } from "../../../../src/core/store-migration/auto-report.ts";
 import {

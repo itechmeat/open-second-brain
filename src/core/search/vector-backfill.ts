@@ -64,7 +64,7 @@ export interface VectorBackfillOptions {
    * the whole vault.
    */
   readonly pathPrefixes?: ReadonlyArray<string>;
-  readonly safeguard?: import("../brain/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
   readonly signal?: AbortSignal;
   /**
    * Live progress observer (nothing-runs-unwatched, U1). This verb owns

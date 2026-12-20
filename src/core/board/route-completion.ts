@@ -45,8 +45,8 @@ import {
   completeObligation,
   ObligationError,
   ObligationOccurrenceDone,
-} from "../brain/obligations.ts";
-import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../brain/pledges.ts";
+} from "../commitments/obligations.ts";
+import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../commitments/pledges.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
 import { appendStoreRecords } from "../store/dual-write.ts";

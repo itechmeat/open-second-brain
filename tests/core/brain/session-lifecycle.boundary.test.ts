@@ -15,14 +15,14 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
-import { parseSignal } from "../../../src/core/brain/signal.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
+import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

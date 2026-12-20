@@ -45,8 +45,8 @@
  */
 
 import { canonicalNotePath } from "../path-safety.ts";
-import { buildDedupIndex } from "./dedup-telemetry.ts";
-import { classifyPaths, readManifest } from "./ingest/content-manifest.ts";
+import { buildDedupIndex } from "../audit/dedup-telemetry.ts";
+import { classifyPaths, readManifest } from "../sources/ingest/content-manifest.ts";
 import {
   buildReconciliationReport,
   deriveReconciliationOutcome,
@@ -55,8 +55,8 @@ import {
 // The census shape is a fact the batch reconciliation of the sources
 // reads as well; it lives in `ingest/reconcile.ts` and is re-exported here
 // by name.
-export type { ImportCensus } from "./ingest/reconcile.ts";
-import type { ImportCensus } from "./ingest/reconcile.ts";
+export type { ImportCensus } from "../sources/ingest/reconcile.ts";
+import type { ImportCensus } from "../sources/ingest/reconcile.ts";
 
 /**
  * Build a census from a claim list and a presence test. `claimed` is deduped

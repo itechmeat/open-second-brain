@@ -13,8 +13,8 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * matching the sibling verbs' exit-2 usage-error contract.
  */
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
-import { buildTodayDashboard } from "../../../core/brain/today-dashboard.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { buildTodayDashboard } from "../../../core/brain/temporal/today-dashboard.ts";
 import { parseOptionalNumberFlag } from "../../coerce.ts";
 import { brainVerbContext, localTimeFields, parse, usageError } from "../helpers.ts";
 

@@ -7,15 +7,15 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * frozen effect and must finish the window, not refuse the preference it
  * created itself.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
-import { storePreferenceEntry } from "../../../../src/core/brain/preference-store.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
+import { storePreferenceEntry } from "../../../../src/core/rules/preference-store.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,

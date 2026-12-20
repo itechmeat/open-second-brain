@@ -74,13 +74,13 @@ import {
   type ProviderProbeState,
 } from "./provider-probe.ts";
 import { extractFrontmatterRelations } from "../graph/frontmatter-relations.ts";
-import { loadSchemaPack, type SchemaPack } from "../brain/schema-pack.ts";
-import { tieredFieldsForKind } from "../brain/frontmatter-tiers.ts";
-import { parsePinned } from "../brain/preference.ts";
-import { normalizeSchemaToken } from "../brain/schema-vocab.ts";
+import { loadSchemaPack, type SchemaPack } from "../claims/schema-pack.ts";
+import { tieredFieldsForKind } from "../brain/notes/frontmatter-tiers.ts";
+import { parsePinned } from "../rules/preference.ts";
+import { normalizeSchemaToken } from "../claims/schema-vocab.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import { parseFrontmatterTextWithNotices } from "../vault.ts";
-import { appendMetric } from "../brain/metrics.ts";
+import { appendMetric } from "../audit/metrics.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import {
   OPERATION,
@@ -88,10 +88,10 @@ import {
   withProgressAsync,
   type ProgressCounter,
 } from "../brain/progress.ts";
-import { throwIfAborted } from "../brain/safeguard.ts";
+import { throwIfAborted } from "../brain/policy/safeguard.ts";
 import { extractEntities } from "./entities.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
-import { pathCovers } from "../vault-scope/defaults.ts";
+import { pathCovers } from "../brain/policy/vault-scope/defaults.ts";
 
 import {
   acquireWriterLease,
@@ -214,7 +214,7 @@ export interface IndexVaultOptions {
    * Cooperative deadline (t_06784b8d): checkpointed once per walked
    * file, so a tripped guard aborts between files - never mid-write.
    */
-  readonly safeguard?: import("../brain/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
   /**
    * On-demand cancellation (Indexer Durability suite). Checked at the
    * same boundaries the deadline uses - between files and between embed
@@ -1213,7 +1213,7 @@ export interface EmbeddingPhaseOptions {
    * Recomputed in full when absent.
    */
   readonly plan?: EmbeddingSpendPlan;
-  readonly safeguard?: import("../brain/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
   readonly signal?: AbortSignal;
   /**
    * The RUN's progress counter, not a sink of its own.

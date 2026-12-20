@@ -25,7 +25,7 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   appendContinuitySourceInvalidation,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import {
   collectExplorerConsole,
   EXPLORER_CONSOLE_MOST_RECALLED_LIMIT,
@@ -36,7 +36,7 @@ import {
   emitRecallTelemetry,
   RECALL_CHANNEL,
   summarizeRecallTelemetry,
-} from "../../../src/core/brain/recall-telemetry.ts";
+} from "../../../src/core/search/recall-telemetry.ts";
 import { writeReportSnapshot } from "../../../src/core/brain/report-snapshot.ts";
 
 const NOW = new Date("2026-05-20T12:00:00.000Z");

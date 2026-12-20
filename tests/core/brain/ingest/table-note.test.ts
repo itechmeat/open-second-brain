@@ -33,7 +33,7 @@ import {
   type TableNoteRendered,
   type TableNoteResult,
   type TableNoteSkipped,
-} from "../../../../src/core/brain/ingest/table-note.ts";
+} from "../../../../src/core/sources/ingest/table-note.ts";
 
 const encoder = new TextEncoder();
 

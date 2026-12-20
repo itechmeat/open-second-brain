@@ -64,7 +64,7 @@
  */
 
 import { probeVaultBacking, VAULT_BACKING, type VaultBackingVerdict } from "../vault-backing.ts";
-import { describeBaseDir } from "../platform-dirs.ts";
+import { describeBaseDir } from "../runtime/platform-dirs.ts";
 
 /** Locations below are printed for the platform that reads them. */
 const WINDOWS = process.platform === "win32";
@@ -209,7 +209,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: [
       "src/core/config.ts",
       "src/core/paths/config-file.ts",
-      "src/core/platform-dirs.ts",
+      "src/core/runtime/platform-dirs.ts",
       "src/core/paths/platform-dirs.ts",
     ],
   },
@@ -282,7 +282,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "The operating-system service that starts `o2b brain pulse watch` at login and restarts it " +
       "on failure. It holds the installed command, the machine config's path and a PATH, never " +
       "vault text.",
-    sources: ["src/core/pulse/watch-unit.ts", "src/cli/install/pulse-watch-unit.ts"],
+    sources: ["src/core/pages/pulse/watch-unit.ts", "src/cli/install/pulse-watch-unit.ts"],
   },
   {
     id: "codex_instruction_fence",
@@ -294,7 +294,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     note:
       "The same verb's claudecode target writes inside the vault instead, so this row is about " +
       "the codex target only.",
-    sources: ["src/core/brain/protect.ts"],
+    sources: ["src/core/brain/policy/protect.ts"],
   },
   {
     id: "host_settings_backups",
@@ -314,7 +314,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "write can be undone by hand. It holds the host client's configuration, never vault " +
       "memory, and it sits beside the file it protects so it is findable where the damage " +
       "would have been.",
-    sources: ["hooks/pretool-host-backup.ts", "src/core/brain/pretool-host-backup.ts"],
+    sources: ["hooks/pretool-host-backup.ts", "src/core/install/pretool-host-backup.ts"],
   },
   {
     id: "hook_reminder_markers",
@@ -395,7 +395,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "merely puts that use back in shadow until the eval promotes it again.",
     sources: [
       "src/core/decision-model/eval/mark.ts",
-      "src/core/platform-dirs.ts",
+      "src/core/runtime/platform-dirs.ts",
       "src/core/paths/platform-dirs.ts",
     ],
   },
@@ -416,7 +416,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "last read about the dream owner. A claim file beside it exists only while a dream worker the " +
       "trigger started runs. It carries days, times, counts, device and agent names and the names of " +
       "waiting work - never vault text.",
-    sources: ["src/core/brain/dream-trigger/record.ts"],
+    sources: ["src/core/dream/trigger/record.ts"],
   },
   {
     id: "decision_model_thresholds",
@@ -524,15 +524,15 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "lives inside the store, so another machine never sees a lock or a clock of this one.",
     sources: [
       "src/core/store/store-paths.ts",
-      "src/core/platform-dirs.ts",
+      "src/core/runtime/platform-dirs.ts",
       "src/core/paths/platform-dirs.ts",
       "src/core/search/brain-store/location.ts",
       "src/core/view/auto-render.ts",
       "src/core/store-migration/auto-state.ts",
       "src/core/board/scan-ledger.ts",
       "src/core/board/quiet-notice-day.ts",
-      "src/core/board/render-html.ts",
-      "src/core/board/html-state.ts",
+      "src/core/pages/render-html.ts",
+      "src/core/pages/html-state.ts",
     ],
   },
   {
@@ -712,7 +712,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "no path it or anything else writes to",
   ],
   [
-    "src/core/doctor-selftest.ts",
+    "src/core/install/doctor-selftest.ts",
     "the doctor self-test builds one temp-rooted scratch vault per run (its store database is " +
       "pinned inside it) and removes the whole tree on every exit path, so nothing it creates " +
       "outlives the run outside the vault",
@@ -737,7 +737,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "that the same run removes, so nothing it creates outlives the run",
   ],
   [
-    "src/core/brain/snapshot.ts",
+    "src/core/snapshots/snapshot.ts",
     "its only home- or temp-rooted write is an `mkdtempSync` staging directory that the same " +
       "call removes; the archives it stages are written under Brain/.snapshots inside the vault, " +
       "so nothing it creates outlives the run outside the vault",
@@ -749,7 +749,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing behind on the machine",
   ],
   [
-    "src/core/brain/maintenance/custom-tasks.ts",
+    "src/core/upkeep/maintenance/custom-tasks.ts",
     "it reads the home directory only to hand it to a declared custom task as its default " +
       "working directory; it builds no path to write, and whatever the operator's own command " +
       "does there is that command's state, not this program's",
@@ -802,7 +802,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "strings in it are the instructions it prints about those two rows",
   ],
   [
-    "src/core/doctor-readiness.ts",
+    "src/core/install/doctor-readiness.ts",
     "it reads `process.env['HOME']` only to build the `InstallEnv` each adapter's own `verify` " +
       "is called with, and every probe in it is read-only by contract - the doctor establishes " +
       "state, it never creates any",
@@ -875,7 +875,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "creates is left outside the vault",
   ],
   [
-    "src/core/brain/gates/durability.ts",
+    "src/core/rules/gates/durability.ts",
     "the temp-directory tokens in it are a REFUSAL list: the gate matches a candidate vault path " +
       "against them so a vault on volatile storage is rejected before anything is written. It " +
       "builds no path and writes nothing anywhere",
@@ -905,7 +905,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   [
     "src/cli/launcher.ts",
     "the launcher folder is `launcherDir(dirs)` of src/core/install/launcher-layout.ts and the bin folder is " +
-      "`userBinDir(dirs)` of core/platform-dirs.ts (swept); this module builds no root of its own, " +
+      "`userBinDir(dirs)` of core/runtime/platform-dirs.ts (swept); this module builds no root of its own, " +
       "so it carries no home or XDG token to match on",
   ],
   [
@@ -927,16 +927,16 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/core/install/launcher-layout.ts",
-    "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/platform-dirs.ts, which IS swept " +
+    "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/runtime/platform-dirs.ts, which IS swept " +
       "and holds the XDG tokens; this module only appends the product's folder names to that root",
   ],
   [
-    "src/core/board/render-html.ts",
+    "src/core/pages/render-html.ts",
     "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
       "resolves from the store",
   ],
   [
-    "src/core/board/html-state.ts",
+    "src/core/pages/html-state.ts",
     "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
       "resolves from the store",
   ],
@@ -964,7 +964,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/core/brain/dedup-index-cache.ts",
-    "the cache root comes from `cacheBaseDir()` in `core/platform-dirs.ts`, or from " +
+    "the cache root comes from `cacheBaseDir()` in `core/runtime/platform-dirs.ts`, or from " +
       "OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR, so there is no home or XDG token in this file for the " +
       "sweep to match on",
   ],
@@ -972,7 +972,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
     "src/cli/install-cli.ts",
     "it writes the launchers and, for a plugin-cache install, calls `keepLauncher` in src/cli/launcher.ts " +
       "(attributed to the `cli_symlinks` row), but the bin directory it writes into comes from " +
-      "`userBinDir()` in `core/platform-dirs.ts` (so POSIX and native Windows agree on it), which " +
+      "`userBinDir()` in `core/runtime/platform-dirs.ts` (so POSIX and native Windows agree on it), which " +
       "leaves no home or `.local` token in this file for the sweep to match on",
   ],
   [
@@ -1051,7 +1051,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/core/decision-model/eval/mark.ts",
-    "the tuning-mark root arrives from `decisionModelStateDir()` in `src/core/platform-dirs.ts`, " +
+    "the tuning-mark root arrives from `decisionModelStateDir()` in `src/core/runtime/platform-dirs.ts`, " +
       "which the sweep already enrols and the machine_config row already attributes, so no home or " +
       "XDG token appears in this file's own source; the location it writes is the " +
       "decision_model_tuning_marks row",

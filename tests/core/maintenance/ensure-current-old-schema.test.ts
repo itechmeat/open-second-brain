@@ -16,9 +16,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import {
   DEFAULT_FTS_TOKENIZE,
   LATEST_SCHEMA_VERSION,
@@ -33,7 +33,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // A test here starts the detached self-heal worker and waits for it;
 // see tests/helpers/cli-timeout.ts.

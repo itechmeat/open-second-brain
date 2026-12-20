@@ -29,12 +29,12 @@ import {
   writeAttestationRecord,
   type AttestationEntry,
   type AttestationRecord,
-} from "../../../core/brain/attestation/record.ts";
+} from "../../../core/audit/attestation/record.ts";
 import {
   assertAttestationMeasurable,
   attestationStoreDigest,
   collectAttestationManifest,
-} from "../../../core/brain/attestation/digest.ts";
+} from "../../../core/audit/attestation/digest.ts";
 import {
   ATTESTATION_KEY_MISSING,
   AttestationKeyExistsError,
@@ -42,11 +42,11 @@ import {
   AttestationPassphraseError,
   generateAttestationKeypair,
   signAttestationRecord,
-} from "../../../core/brain/attestation/signing.ts";
-import { verifyAttestation } from "../../../core/brain/attestation/verify.ts";
+} from "../../../core/audit/attestation/signing.ts";
+import { verifyAttestation } from "../../../core/audit/attestation/verify.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,
   ATTESTATIONS_ABSENT_CODE,

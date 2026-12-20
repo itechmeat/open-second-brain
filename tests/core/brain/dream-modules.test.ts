@@ -14,18 +14,15 @@ import {
   BAND_RANK,
   computeConfidence,
   rebandConfidence,
-} from "../../../src/core/brain/confidence.ts";
-import { buildReconcileOutcomes } from "../../../src/core/brain/reconcile-outcomes.ts";
-import { emptyPlan, filterWithinWindow } from "../../../src/core/brain/dream-plan.ts";
-import { scanApplyEvidence } from "../../../src/core/brain/dream-refresh.ts";
-import {
-  createWindowContext,
-  readWindowEvidence,
-} from "../../../src/core/brain/dream-replay/window.ts";
-import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/rules/confidence.ts";
+import { buildReconcileOutcomes } from "../../../src/core/dream/reconcile-outcomes.ts";
+import { emptyPlan, filterWithinWindow } from "../../../src/core/dream/dream-plan.ts";
+import { scanApplyEvidence } from "../../../src/core/dream/dream-refresh.ts";
+import { createWindowContext, readWindowEvidence } from "../../../src/core/dream/replay/window.ts";
+import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
+import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/config-exports.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 const NOW = new Date("2026-06-09T12:00:00Z");

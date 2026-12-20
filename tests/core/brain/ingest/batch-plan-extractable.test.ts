@@ -9,10 +9,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { updateManifest } from "../../../../src/core/brain/ingest/content-manifest.ts";
-import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
+import { updateManifest } from "../../../../src/core/sources/ingest/content-manifest.ts";
+import { planBatches } from "../../../../src/core/sources/ingest/batch-plan.ts";
 
 let vault: string;
 let configHome: string;

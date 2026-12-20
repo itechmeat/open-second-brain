@@ -18,8 +18,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { recordDecision } from "../../src/core/brain/decisions/record.ts";
-import { addObligation } from "../../src/core/brain/obligations.ts";
+import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
+import { addObligation } from "../../src/core/commitments/obligations.ts";
 import { decisionPath, obligationPath } from "../../src/core/brain/paths.ts";
 import { titleSlug } from "../../src/core/vault.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";

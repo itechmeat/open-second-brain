@@ -10,11 +10,11 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
-import { readHtmlStamp } from "../../../src/core/board/html-state.ts";
+import { readHtmlStamp } from "../../../src/core/pages/html-state.ts";
 import { obsidianLink } from "../../../src/core/board/obsidian.ts";
-import * as opener from "../../../src/core/board/opener.ts";
+import * as opener from "../../../src/core/pages/opener.ts";
 import * as projection from "../../../src/core/board/projection.ts";
-import * as renderHtml from "../../../src/core/board/render-html.ts";
+import * as renderHtml from "../../../src/core/pages/render-html.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { leavePartition } from "../../../src/core/store/partition-leave.ts";
 import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";

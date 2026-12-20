@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import {
   listDecisionModelCalls,
   resetDecisionSpendCache,

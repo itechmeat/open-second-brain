@@ -20,11 +20,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../../src/core/brain/hygiene/types.ts";
-import type { HygieneFinding } from "../../../src/core/brain/hygiene/types.ts";
-import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
-import { detectTags } from "../../../src/core/brain/hygiene/detectors/tags.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
+import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
+import { detectTags } from "../../../src/core/upkeep/hygiene/detectors/tags.ts";
 import { TAG_RE, extractTagValues, stripCode } from "../../../src/core/tags.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";

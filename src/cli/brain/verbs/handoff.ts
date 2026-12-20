@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 
 import { resolveAgentName } from "../../../core/config.ts";
-import { writeHandoffNote } from "../../../core/brain/handoff.ts";
+import { writeHandoffNote } from "../../../core/delivery/handoff.ts";
 import {
   detectAdapterFromHead,
   getAdapter,

@@ -26,23 +26,23 @@ import { defaultConfigPath } from "../../../core/config.ts";
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { join, resolve } from "node:path";
 
 import type { PlannedFile } from "../../../core/brain/claude-memory-plan.ts";
-import { loadNormalizedContinuityRecords } from "../../../core/brain/continuity/read-model.ts";
-import { promoteHostMemory } from "../../../core/brain/continuity/promote-host-memory.ts";
+import { loadNormalizedContinuityRecords } from "../../../core/audit/continuity/read-model.ts";
+import { promoteHostMemory } from "../../../core/audit/continuity/promote-host-memory.ts";
 import {
   PromoteConflictsError,
   PromoteManifestCorruptError,
   type PromoteConflictsPartialProgress,
   type PromoteHostMemoryResult,
-} from "../../../core/brain/continuity/promote-host-memory.ts";
+} from "../../../core/audit/continuity/promote-host-memory.ts";
 import {
   deriveUsageSignals,
   rankByUsageDecay,
-} from "../../../core/brain/continuity/usage-signal.ts";
-import { renderAtofEvents } from "../../../core/brain/continuity/export-atof.ts";
+} from "../../../core/audit/continuity/usage-signal.ts";
+import { renderAtofEvents } from "../../../core/audit/continuity/export-atof.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
@@ -51,7 +51,7 @@ import {
 import {
   countSessionlessRecords,
   renderAtifTrajectories,
-} from "../../../core/brain/continuity/export-atif.ts";
+} from "../../../core/audit/continuity/export-atif.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../core/version.ts";
 import { brainVerbContext, fail, parse, usageError } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
@@ -60,13 +60,13 @@ import {
   loadPromotionsManifest,
   savePromotionsManifest,
 } from "../../../core/brain/host-memory-promotions.ts";
-import { preferencesStoreOnly } from "../../../core/brain/preference-store.ts";
-import { preferencePresence, resolvedOwnerFor } from "../../../core/brain/preference.ts";
+import { preferencesStoreOnly } from "../../../core/rules/preference-store.ts";
+import { preferencePresence, resolvedOwnerFor } from "../../../core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../core/brain/preference-page-write.ts";
-import { takeSnapshot } from "../../../core/brain/snapshot-gate.ts";
+} from "../../../core/rules/preference-page-write.ts";
+import { takeSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
 
 const CLI_VERSION: string = OPEN_SECOND_BRAIN_VERSION;
 

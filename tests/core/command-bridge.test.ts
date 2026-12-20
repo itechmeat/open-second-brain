@@ -7,7 +7,7 @@
  * Contract pinned here: skipped on absent command, ran with parsed
  * output on success, error (never throw) on non-zero exit, malformed
  * JSON, signal kill, or timeout - the fail-open semantics
- * `src/core/bench/judge.ts` shipped with.
+ * `src/core/search/bench/judge.ts` shipped with.
  */
 
 import { describe, expect, test } from "bun:test";

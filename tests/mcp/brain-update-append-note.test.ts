@@ -20,18 +20,18 @@ import { mkdtempSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { NOTES_TOOLS, writeBatchErrorToMcp } from "../../src/mcp/brain/notes-tools.ts";
-import { WriteBatchError } from "../../src/core/brain/write-batch.ts";
-import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/brain/page-lint.ts";
+import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
+import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/upkeep/page-lint.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,

@@ -7,7 +7,7 @@ import {
   resolveSecretReference,
   storeSecretName,
   SecretReferenceError,
-} from "../../src/core/secret-ref.ts";
+} from "../../src/core/brain/secrets/secret-ref.ts";
 import { FAKE_GITHUB_SECRET } from "../helpers/fake-credentials.ts";
 
 const GITHUB_REF = "$secret:GITHUB_TOKEN";

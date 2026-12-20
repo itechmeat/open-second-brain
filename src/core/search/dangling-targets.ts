@@ -151,7 +151,7 @@ export async function listDanglingTargets(
 ): Promise<DanglingScanResult> {
   const limit = Math.max(0, Math.floor(opts.limit ?? DANGLING_SCAN_DEFAULT_LIMIT));
   const { existsSync } = await import("node:fs");
-  const { resolveSearchConfig } = await import("./index.ts");
+  const { resolveSearchConfig } = await import("./search-config.ts");
   const { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY, Store } =
     await import("./store.ts");
 

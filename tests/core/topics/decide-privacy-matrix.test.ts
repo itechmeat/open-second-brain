@@ -45,8 +45,8 @@ import {
   TOPIC_QUESTION_KIND,
   TOPIC_RENAME_KIND,
 } from "../../../src/core/topics/constants.ts";
-import { runDecisionExecutor } from "../../../src/core/brain/dream-queue/decision-executor.ts";
-import { answerWork, dreamQueueOn, takeWork } from "../../../src/core/brain/dream-queue/queue.ts";
+import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
+import { answerWork, dreamQueueOn, takeWork } from "../../../src/core/dream/queue/queue.ts";
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { bindTestDreamOwner } from "../../helpers/closed-answers.ts";
@@ -56,7 +56,7 @@ import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** The word every private input carries; no shared record may. */
 const MARKER = "Halcyon";

@@ -13,7 +13,7 @@ import {
   preExtractCodeStructure,
   type PreExtractResult,
   type PreExtractSuccess,
-} from "../../../../src/core/brain/ingest/pre-extract.ts";
+} from "../../../../src/core/sources/ingest/pre-extract.ts";
 import { REDACTION_PLACEHOLDER } from "../../../../src/core/redactor.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 

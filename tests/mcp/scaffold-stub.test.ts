@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import {
   DANGLING_SCAN,
@@ -30,7 +30,7 @@ import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.t
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;
@@ -140,7 +140,8 @@ describe("list cursor pagination", () => {
     note("One.md", "[[dangling-one]]\n");
     note("Two.md", "[[dangling-two]]\n");
     note("Three.md", "[[dangling-three]]\n");
-    const { indexVault, resolveSearchConfig } = await import("../../src/core/search/index.ts");
+    const { indexVault, resolveSearchConfig } =
+      await import("../../src/core/search/search-config.ts");
     await indexVault(
       resolveSearchConfig({
         protectToOwner: restrictToOwner,
@@ -196,7 +197,8 @@ describe("list cursor pagination", () => {
     // OffsetCursorError surfacing as INTERNAL_ERROR.
     note("One.md", "[[dangling-one]]\n");
     note("Two.md", "[[dangling-two]]\n");
-    const { indexVault, resolveSearchConfig } = await import("../../src/core/search/index.ts");
+    const { indexVault, resolveSearchConfig } =
+      await import("../../src/core/search/search-config.ts");
     await indexVault(
       resolveSearchConfig({
         protectToOwner: restrictToOwner,
@@ -221,7 +223,8 @@ describe("brain_scaffold_stub list default answer size (M10)", () => {
     for (let i = 1; i <= DANGLING_SCAN_DEFAULT_LIMIT + extra; i++) {
       note(`N${String(i).padStart(3, "0")}.md`, `[[dangling-${i}]]\n`);
     }
-    const { indexVault, resolveSearchConfig } = await import("../../src/core/search/index.ts");
+    const { indexVault, resolveSearchConfig } =
+      await import("../../src/core/search/search-config.ts");
     await indexVault(
       resolveSearchConfig({
         protectToOwner: restrictToOwner,

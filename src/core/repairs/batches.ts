@@ -31,10 +31,10 @@
  * shape. No configured model is assumed.
  */
 
-import { personRuleProblem, PERSON_FACETS, RULE_ABOUT } from "../brain/rule-subject.ts";
-import { ClassifyError, ownerWordsOf, type ClassifyItem } from "../brain/rule-classify.ts";
-import { projectKey } from "../brain/rule-subject-place.ts";
-import type { RuleSubjectRead } from "../brain/rule-subject-store.ts";
+import { personRuleProblem, PERSON_FACETS, RULE_ABOUT } from "../rules/rule-subject.ts";
+import { ClassifyError, ownerWordsOf, type ClassifyItem } from "../rules/rule-classify.ts";
+import { projectKey } from "../rules/rule-subject-place.ts";
+import type { RuleSubjectRead } from "../rules/rule-subject-store.ts";
 import { newUlid } from "../store/ulid.ts";
 import { BATCHES_FILE, readJsonObject, repairsPath, writeJsonObject } from "./local-state.ts";
 import { foldRepairUndos, isExempt } from "./records.ts";

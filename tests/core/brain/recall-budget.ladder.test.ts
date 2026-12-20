@@ -14,7 +14,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { applyCharBudget } from "../../../src/core/brain/recall-budget.ts";
+import { applyCharBudget } from "../../../src/core/search/recall-budget.ts";
 import { ideographs, sentenceTerminalsBeyondAscii } from "../../helpers/unicode-samples.ts";
 
 describe("applyCharBudget — staged degradation", () => {

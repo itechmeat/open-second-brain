@@ -14,7 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { withFileLock } from "../../../src/core/reliability/lock.ts";
 import { SETTING_ENTRY_KIND } from "../../../src/core/store/constants.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";

@@ -41,11 +41,11 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
-import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../src/core/brain/trust/untrusted-provenance.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../src/core/rules/trust/untrusted-provenance.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

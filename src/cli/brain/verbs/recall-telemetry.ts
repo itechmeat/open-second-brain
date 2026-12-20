@@ -8,10 +8,10 @@ import {
   RECALL_TELEMETRY_STATUSES,
   summarizeRecallTelemetry,
   type RecallTelemetryFilter,
-} from "../../../core/brain/recall-telemetry.ts";
-import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../../core/brain/dead-weight.ts";
-import { listGateTelemetry, summarizeGateTelemetry } from "../../../core/brain/gate-telemetry.ts";
-import { computeMemoryCostMeter } from "../../../core/brain/memory-cost-meter.ts";
+} from "../../../core/search/recall-telemetry.ts";
+import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../../core/upkeep/dead-weight.ts";
+import { listGateTelemetry, summarizeGateTelemetry } from "../../../core/audit/gate-telemetry.ts";
+import { computeMemoryCostMeter } from "../../../core/audit/memory-cost-meter.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {

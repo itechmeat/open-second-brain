@@ -10,17 +10,17 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { coerceSchemaMutations } from "../../../src/core/brain/schema-admin.ts";
+import { coerceSchemaMutations } from "../../../src/core/claims/schema-admin.ts";
 import {
   applyMutationsToPack,
   type SchemaMutation,
-} from "../../../src/core/brain/schema-mutate.ts";
+} from "../../../src/core/claims/schema-mutate.ts";
 import {
   dropDanglingReferences,
   FRONTMATTER_TIERS,
   parseSchemaPack,
   renderSchemaBlock,
-} from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-pack.ts";
 
 /** Schema tokens used by the cases below. */
 const DEPENDS_ON = "depends_on";

@@ -17,12 +17,12 @@ import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { runRerankEvalGate } from "../../../src/core/search/rerank-eval-gate.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import { SearchError, type ResolvedSearchConfig } from "../../../src/core/search/types.ts";
-import { defaultRecallRetriever } from "../../../src/core/brain/recall-inject.ts";
+import { defaultRecallRetriever } from "../../../src/core/delivery/recall-inject.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import {
   answerAll,
@@ -33,7 +33,7 @@ import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { parseStructuredRecallQueryDocument } from "../../../src/core/search/structured-query.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_RERANK_KEY";

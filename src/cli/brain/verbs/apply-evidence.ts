@@ -1,9 +1,9 @@
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import {
   appendApplyEvidence,
   BrainPreferenceNotFoundError,
-} from "../../../core/brain/apply-evidence.ts";
+} from "../../../core/rules/apply-evidence.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {

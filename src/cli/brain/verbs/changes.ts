@@ -22,7 +22,7 @@ import {
 import { CliError } from "../../argparse.ts";
 import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainChanges(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

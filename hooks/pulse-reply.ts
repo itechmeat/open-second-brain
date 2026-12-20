@@ -65,7 +65,7 @@
 
 import { PULSE_ASK_RULE } from "../src/core/pulse/ask-rule.ts";
 import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse/constants.ts";
-import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
 import { openPulseStore } from "../src/core/pulse/handler.ts";
 import type { StoreHandle } from "../src/core/store/store-open.ts";
 import { PULSE_STRINGS } from "../src/core/pulse/i18n.ts";

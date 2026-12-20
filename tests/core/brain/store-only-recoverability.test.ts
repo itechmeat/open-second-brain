@@ -7,13 +7,13 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * caller renders as "this is reversible"): it names the store records as
  * not covered. An unswitched machine's verdict is unchanged.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { RECOVERABILITY_BLOCKER } from "../../../src/core/brain/gates/recoverability.ts";
-import { deleteBySource } from "../../../src/core/brain/source-cleanup.ts";
+import { RECOVERABILITY_BLOCKER } from "../../../src/core/rules/gates/recoverability.ts";
+import { deleteBySource } from "../../../src/core/sources/source-cleanup.ts";
 import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

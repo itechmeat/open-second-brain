@@ -30,7 +30,7 @@
  * before anything is completed or written. Every card is private (L1).
  */
 
-import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import {
   requireBoardHost,
   requireViewTargetHost,

@@ -18,34 +18,34 @@ import {
   createInjectionMeter,
   assembleActiveContext,
 } from "../../../../hooks/lib/active-context.ts";
-import { activeDigestPathForRead, renderActive } from "../../../../src/core/brain/active.ts";
+import { activeDigestPathForRead, renderActive } from "../../../../src/core/rules/active.ts";
 import { collectExplorerData } from "../../../../src/core/brain/explorer.ts";
-import { scanApplyEvidence } from "../../../../src/core/brain/dream-refresh.ts";
+import { scanApplyEvidence } from "../../../../src/core/dream/dream-refresh.ts";
 import {
   createWindowContext,
   readWindowEvidence,
-} from "../../../../src/core/brain/dream-replay/window.ts";
-import { scanBrain } from "../../../../src/core/brain/dream-scan.ts";
-import { setExpiration } from "../../../../src/core/brain/expiration-set.ts";
-import { renderDigest } from "../../../../src/core/brain/digest.ts";
-import { computeAgentSummary } from "../../../../src/core/brain/digest-agent-summary.ts";
-import { collectEvidenceForSlug } from "../../../../src/core/brain/evidence-read.ts";
-import { collectPreferenceRows } from "../../../../src/core/brain/export.ts";
+} from "../../../../src/core/dream/replay/window.ts";
+import { scanBrain } from "../../../../src/core/dream/dream-scan.ts";
+import { setExpiration } from "../../../../src/core/rules/expiration-set.ts";
+import { renderDigest } from "../../../../src/core/delivery/digest.ts";
+import { computeAgentSummary } from "../../../../src/core/delivery/digest-agent-summary.ts";
+import { collectEvidenceForSlug } from "../../../../src/core/rules/evidence-read.ts";
+import { collectPreferenceRows } from "../../../../src/core/brain/portability/export.ts";
 import { buildIntentReview } from "../../../../src/core/brain/intent-review.ts";
-import { lessonsDigestPathForRead, regenerateLessons } from "../../../../src/core/brain/lessons.ts";
-import { findMergeCandidates } from "../../../../src/core/brain/merge-candidates.ts";
-import { buildMorningBrief } from "../../../../src/core/brain/morning-brief.ts";
-import { computeMostApplied } from "../../../../src/core/brain/most-applied.ts";
-import { packContext } from "../../../../src/core/brain/context-pack.ts";
-import { buildPreCompressPack } from "../../../../src/core/brain/pre-compress-pack.ts";
-import { loadPreference } from "../../../../src/core/brain/preference.ts";
+import { lessonsDigestPathForRead, regenerateLessons } from "../../../../src/core/rules/lessons.ts";
+import { findMergeCandidates } from "../../../../src/core/rules/merge-candidates.ts";
+import { buildMorningBrief } from "../../../../src/core/brain/temporal/morning-brief.ts";
+import { computeMostApplied } from "../../../../src/core/rules/most-applied.ts";
+import { packContext } from "../../../../src/core/delivery/context-pack.ts";
+import { buildPreCompressPack } from "../../../../src/core/delivery/pre-compress-pack.ts";
+import { loadPreference } from "../../../../src/core/rules/preference.ts";
 import {
   queryByLogSince,
   queryByPreference,
   queryByRuleTopic,
   readAllLogEntries,
-} from "../../../../src/core/brain/query.ts";
-import { makeVaultAgentSourceProvider } from "../../../../src/core/brain/agent-source/vault-provider.ts";
+} from "../../../../src/core/search/query.ts";
+import { makeVaultAgentSourceProvider } from "../../../../src/core/audit/agent-source/vault-provider.ts";
 import { parseFrontmatterText } from "../../../../src/core/vault.ts";
 import { readResource } from "../../../../src/mcp/resources.ts";
 import { MCPServer } from "../../../../src/mcp/server.ts";
@@ -61,9 +61,9 @@ import {
   onBoth,
   useEnv,
 } from "../fixtures/memory-twins.ts";
-import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { VAULT_PROVIDER_DEPS } from "../../../helpers/report-reads.ts";
 
 let twins: MemoryTwins;

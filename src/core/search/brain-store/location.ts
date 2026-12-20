@@ -25,7 +25,7 @@ import { DERIVED_STORE_FILE } from "../../brain/path-constants.ts";
 import { defaultConfigPath } from "../../config.ts";
 import { sha256Hex } from "../../integrity/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../../platform-dirs.ts";
+import { processDirsEnv, type PlatformDirsEnv } from "../../runtime/platform-dirs.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
 import { lostHeldPartitions } from "../../store/held-ledger.ts";
 import { readStoreId } from "../../store/store-open.ts";

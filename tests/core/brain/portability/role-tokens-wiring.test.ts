@@ -7,17 +7,17 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * unchanged; the FIXED Brain machinery layout is never routed through it.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { importVaultGraph } from "../../../../src/core/brain/portability/graph.ts";
-import { scanInline } from "../../../../src/core/brain/inline-scan.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { scanInline } from "../../../../src/core/brain/notes/inline-scan.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/brain/skill-proposals.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
 
 let vault: string;
 let configHome: string;

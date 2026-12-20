@@ -12,7 +12,7 @@ import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { dayFromToday, humanContext, ok, run } from "./fixtures/actions.ts";
 import { card, milestone, obligation, topic, writeSource } from "./fixtures/projection.ts";
-import { addPledge } from "../../../src/core/brain/pledges.ts";
+import { addPledge } from "../../../src/core/commitments/pledges.ts";
 import { SOURCE_REL } from "./fixtures/projection.ts";
 
 let env: StoreEnv | undefined;

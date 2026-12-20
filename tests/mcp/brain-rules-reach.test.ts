@@ -7,8 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { holdBackMisfiled } from "../../src/core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
+import { holdBackMisfiled } from "../../src/core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../src/core/rules/rule-subject-store.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import { toolBrainRules } from "../../src/mcp/brain/rules-tools.ts";

@@ -58,10 +58,10 @@ import {
   decisionModelModeFor,
   resolveDecisionModelConfig,
 } from "../src/core/decision-model/config.ts";
-import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../src/core/brain/token-impact.ts";
+import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../src/core/audit/token-impact.ts";
 import { decisionTokenImpactSource } from "../src/core/decision-model/contract.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
-import { emitGatedTelemetry } from "../src/core/brain/continuity/emit.ts";
+import { emitGatedTelemetry } from "../src/core/audit/continuity/emit.ts";
 
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { brainConfigExists, loadBrainConfig } from "../src/core/brain/policy/load.ts";
@@ -76,14 +76,14 @@ import {
   type RecallInjectDecision,
   type RecallInjectFilter,
   type RecallRetriever,
-} from "../src/core/brain/recall-inject.ts";
+} from "../src/core/delivery/recall-inject.ts";
 import {
   emitRecallTelemetry,
   RECALL_CHANNEL,
   RECALL_TELEMETRY_MODE,
   RECALL_TELEMETRY_STATUS,
   type RecallTelemetryStatus,
-} from "../src/core/brain/recall-telemetry.ts";
+} from "../src/core/search/recall-telemetry.ts";
 import {
   isRealSessionId,
   readActiveEmittedPaths,
@@ -98,7 +98,7 @@ import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 /**
  * Record one decision on both surfaces: the hook audit trail, and the
@@ -215,7 +215,7 @@ async function decisionFilterFor(
     );
     if (decisionModelModeFor(cfg, "recall_inject") === "off") return undefined;
     const { createRecallInjectDecisionFilter } =
-      await import("../src/core/brain/recall-inject-decision.ts");
+      await import("../src/core/delivery/recall-inject-decision.ts");
     return (
       createRecallInjectDecisionFilter({ config: cfg, vault, protectToOwner: restrictToOwner }) ??
       undefined

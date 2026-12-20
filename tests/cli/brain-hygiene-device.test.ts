@@ -10,9 +10,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
-import { appendClaimEvent } from "../../src/core/brain/truth/store.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
+import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 

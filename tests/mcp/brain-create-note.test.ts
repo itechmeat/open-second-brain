@@ -11,22 +11,22 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "n
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";
 import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/brain/page-lint.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/upkeep/page-lint.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/write-binding/index.ts";
+import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/brain/policy/write-binding/index.ts";
 import { listMcpRouteLatency } from "../../src/core/brain/mcp-route-metrics.ts";
 import { isRouteStageName } from "../../src/core/route-scope.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,

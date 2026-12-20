@@ -1,20 +1,20 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import {
   preferencePath,
   processedSignalPath,
   signalPath,
   vaultRelative,
 } from "../../src/core/brain/paths.ts";
-import { moveToRetired, writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { buildRetentionReview } from "../../src/core/brain/retention.ts";
+import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { buildRetentionReview } from "../../src/core/rules/retention.ts";
 import { BRAIN_RETIRED_REASON } from "../../src/core/brain/types.ts";
 
 let vault: string;

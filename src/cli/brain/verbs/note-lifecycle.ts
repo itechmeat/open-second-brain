@@ -52,9 +52,9 @@ import {
 } from "../../../core/brain/notes/lifecycle.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
-import { withDestructiveSnapshot } from "../../../core/brain/snapshot-gate.ts";
-import { traceNoteDerivations } from "../../../core/brain/source-cleanup.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
+import { traceNoteDerivations } from "../../../core/sources/source-cleanup.ts";
 
 const USAGE_ERROR_EXIT = 2;
 

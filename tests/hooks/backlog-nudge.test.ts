@@ -13,7 +13,7 @@
  * stays byte-identical. Every path exits 0.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,10 +21,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { importSession } from "../../src/core/brain/sessions/import.ts";
 import { recordSessionImports, sessionLedgerPath } from "../../src/core/brain/sessions/discover.ts";
-import { sessionMiningLedgerPath } from "../../src/core/brain/session-mining-ledger.ts";
+import { sessionMiningLedgerPath } from "../../src/core/rules/session-mining-ledger.ts";
 import { DERIVED_STORE_DIR } from "../../src/core/brain/path-constants.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { SESSION_RUNTIME_ID } from "../../src/core/runtime/host-facts.ts";

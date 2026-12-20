@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * "Cards stay out of topic planning", "The dream's board work is
  * private"). The parts one by one: `dream-step.test.ts`.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -17,14 +17,14 @@ import * as expire from "../../../src/core/board/expire.ts";
 import { BOARD_STEP_FAILED, BOARD_TRIGGERS_WITHHELD } from "../../../src/core/board/dream-step.ts";
 import * as triggers from "../../../src/core/board/triggers.ts";
 import { TRIGGERS_WITHHELD_UNREADABLE } from "../../../src/core/board/triggers.ts";
-import { DreamNotOwnerError } from "../../../src/core/brain/dream-owner/gate.ts";
-import * as owner from "../../../src/core/brain/dream-owner/owner.ts";
-import { claimDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
-import { readDreamWork } from "../../../src/core/brain/dream-queue/queue.ts";
-import * as dreamModule from "../../../src/core/brain/dream.ts";
+import { DreamNotOwnerError } from "../../../src/core/dream/owner/gate.ts";
+import * as owner from "../../../src/core/dream/owner/owner.ts";
+import { claimDreamOwner } from "../../../src/core/dream/owner/owner.ts";
+import { readDreamWork } from "../../../src/core/dream/queue/queue.ts";
+import * as dreamModule from "../../../src/core/dream/dream.ts";
 import { dream } from "../../helpers/dream.ts";
 import { runCli } from "../../helpers/run-cli.ts";
-import { readTriggers } from "../../../src/core/brain/triggers/store.ts";
+import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";

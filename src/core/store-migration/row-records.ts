@@ -18,10 +18,10 @@
 import { basename, dirname, relative, sep } from "node:path";
 
 import { BRAIN_PENDING_REL } from "../brain/path-constants.ts";
-import { continuityRowRecord } from "../brain/continuity/store.ts";
-import type { ContinuityRecord } from "../brain/continuity/types.ts";
+import { continuityRowRecord } from "../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { RECEIPT_OPAQUE_FIELDS } from "../brain/idempotency-ledger.ts";
-import { DERIVED_FIELDS, normalizeDerivedKeys, withPreferenceProse } from "../brain/preference.ts";
+import { DERIVED_FIELDS, normalizeDerivedKeys, withPreferenceProse } from "../rules/preference.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import {
   LOG_CHAIN_FIELDS,

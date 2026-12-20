@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * cap. The single auto-safe action is a lossless content-hash re-stamp.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,12 +17,12 @@ import { join } from "node:path";
 
 import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import { parsePreference, writePreference } from "../../../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../../../src/core/rules/preference.ts";
 import {
   applyRemediation,
   collectWidePermissions,
   planRemediation,
-} from "../../../../src/core/brain/health/remediation.ts";
+} from "../../../../src/core/brain/doctor/health/remediation.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 
 let vault: string;

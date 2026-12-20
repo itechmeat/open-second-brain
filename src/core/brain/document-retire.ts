@@ -61,24 +61,24 @@ import { join } from "node:path";
 import { parseFrontmatter } from "../vault.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { isoSecond } from "./time.ts";
-import { markManifestRetired } from "./ingest/content-manifest.ts";
-import { appendContinuitySourceInvalidation } from "./continuity/store.ts";
-import { removeFile } from "./source-cleanup.ts";
-import { basenameCollides, retargetWikilinks } from "./page-dedup.ts";
-import type { WikilinkRetargetReport } from "./page-dedup.ts";
+import { markManifestRetired } from "../sources/ingest/content-manifest.ts";
+import { appendContinuitySourceInvalidation } from "../audit/continuity/store.ts";
+import { removeFile } from "../sources/source-cleanup.ts";
+import { basenameCollides, retargetWikilinks } from "../upkeep/page-dedup.ts";
+import type { WikilinkRetargetReport } from "../upkeep/page-dedup.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "./types.ts";
-import { oneRecoveryPointGate } from "./snapshot-gate.ts";
-import { REVIEW_LANE } from "./write-gate.ts";
+import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";
+import { REVIEW_LANE } from "./policy/write-gate.ts";
 import {
   classifyRecoverability,
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
-} from "./gates/recoverability.ts";
+} from "../rules/gates/recoverability.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-import { refuseDocumentDeny, type WriteSubject } from "./write-disposition.ts";
-import type { ResolveWriteDispositionOptions } from "./write-disposition.ts";
-import { BRAIN_SOURCE_KIND } from "./ingest/ingest.ts";
-import type { SourceCleanupFailure } from "./source-cleanup.ts";
+import { refuseDocumentDeny, type WriteSubject } from "../rules/write-disposition.ts";
+import type { ResolveWriteDispositionOptions } from "../rules/write-disposition.ts";
+import { BRAIN_SOURCE_KIND } from "../sources/ingest/ingest.ts";
+import type { SourceCleanupFailure } from "../sources/source-cleanup.ts";
 
 /** The agent named on the audit record when the caller names none. */
 const DEFAULT_AGENT = "document_retire";

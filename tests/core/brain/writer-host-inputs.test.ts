@@ -10,28 +10,28 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { buildCaptureBoundary } from "../../../src/core/brain/capture-boundary.ts";
-import { ingestSource } from "../../../src/core/brain/ingest/ingest.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
+import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   REPAIR_CONFIRM_PHRASE,
   runRepairLane,
 } from "../../../src/core/brain/link-graph/repair-lane.ts";
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyNoteRevert } from "../../../src/core/brain/notes/revert.ts";
 import { exportBankBundle, importBankBundle } from "../../../src/core/brain/portability/bundle.ts";
 import { exportVaultGraph, importVaultGraph } from "../../../src/core/brain/portability/graph.ts";
 import { restorePreferences } from "../../../src/core/brain/portability/preference-restore.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { deleteBySource } from "../../../src/core/brain/source-cleanup.ts";
-import { verifyTensions } from "../../../src/core/brain/tension-verdicts.ts";
-import { detectTensionsInVault } from "../../../src/core/brain/tensions.ts";
-import { applyWriteBatch } from "../../../src/core/brain/write-batch.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { deleteBySource } from "../../../src/core/sources/source-cleanup.ts";
+import { verifyTensions } from "../../../src/core/claims/tension-verdicts.ts";
+import { detectTensionsInVault } from "../../../src/core/claims/tensions.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

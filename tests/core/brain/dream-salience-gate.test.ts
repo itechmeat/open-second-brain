@@ -28,18 +28,18 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      ignored.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { emitObservedUse } from "../../../src/core/brain/observed-use.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { emitObservedUse } from "../../../src/core/audit/observed-use.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_LOG_EVENT_KIND,

@@ -41,8 +41,8 @@
  * quiet, the same absent/failed split every doctor sweep draws.
  */
 
-import { continuityLogDir, listContinuityRecords } from "../continuity/store.ts";
-import type { ContinuityRecord, ContinuityRecordKind } from "../continuity/types.ts";
+import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
+import type { ContinuityRecord, ContinuityRecordKind } from "../../audit/continuity/types.ts";
 import { sessionIdOf } from "../session-recall.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";

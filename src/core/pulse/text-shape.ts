@@ -208,7 +208,7 @@ const EAR_EMAIL = ear(
   String.raw`(?<![${ASCII_WORD}.+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![${ASCII_WORD}-])`,
 );
 /**
- * Names round slashes or backslashes: a path (`src/core/pulse/watch.ts`,
+ * Names round slashes or backslashes: a path (`src/core/pages/pulse/watch.ts`,
  * `feat/pulse-notices`, `/etc/hosts`, `C:\Users\name`) or words round a
  * slash (`TCP/IP`, `05/12/2026`), which {@link isPath} tells apart. Two
  * shapes: one name or more behind a slash or a drive, after white space
@@ -259,7 +259,7 @@ const EAR_SHORT_FLAG = ear(String.raw`(?<!\S)-[a-z]+`);
  * The extensions that make a dotted name a file name, whatever the case
  * of either: `watch.ts`, `Watch.ts`, `README.md`, `config.yaml`. A dotted
  * name whose last label is one of them is a file name, and so is a name
- * of a run round a slash that ends in one (`src/core/pulse/watch.ts`),
+ * of a run round a slash that ends in one (`src/core/pages/pulse/watch.ts`),
  * unless the whole dotted name is a product ({@link PRODUCTS}).
  */
 const FILE_EXTENSIONS: ReadonlySet<string> = new Set([

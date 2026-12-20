@@ -1,7 +1,7 @@
 /**
  * The real per-user locations the real-home guard watches
  * (`tests/helpers/real-home-guard.ts`), resolved the way the product
- * resolves them (`src/core/platform-dirs.ts`, `src/core/install/adapters/`)
+ * resolves them (`src/core/runtime/platform-dirs.ts`, `src/core/install/adapters/`)
  * from an environment: each exported base and the home fallback beside it.
  */
 import { posix, win32 } from "node:path";
@@ -150,7 +150,7 @@ export function hostWriteDirs(
  * process started with and `osHome` (`os.homedir()`, which Bun fixes at
  * start). Most of the product resolves the home through `os.homedir()`,
  * which on Windows reads `USERPROFILE`, but a few readers take `HOME`
- * (`src/core/doctor-readiness.ts`, `src/core/brain/sessions/discover.ts`),
+ * (`src/core/install/doctor-readiness.ts`, `src/core/brain/sessions/discover.ts`),
  * and a Windows shell can export a `HOME` that is another folder. So every
  * distinct one is watched: on Windows the profile first, then `HOME`; on
  * POSIX `HOME`, then `os.homedir()` should it differ.
@@ -179,7 +179,7 @@ export function dedupeRoots(roots: ReadonlyArray<GuardRoot>): GuardRoot[] {
 
 /**
  * The real per-user locations for an environment, as the product resolves
- * them (`src/core/platform-dirs.ts`) plus the host agents' homes: each
+ * them (`src/core/runtime/platform-dirs.ts`) plus the host agents' homes: each
  * exported base and the home fallback beside it. `home` is the home the
  * environment names (`HOME`, `USERPROFILE`).
  */

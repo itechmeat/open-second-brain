@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { buildBacklinkIndex } from "../../../core/brain/backlinks.ts";
+import { buildBacklinkIndex } from "../../../core/brain/link-graph/backlinks.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
 import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";

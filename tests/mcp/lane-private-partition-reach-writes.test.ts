@@ -13,19 +13,19 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { openDecision } from "../../src/core/brain/decisions/open-store.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import {
   resolveMemoryTarget,
   writeMemoryPatches,
-} from "../../src/core/brain/lifecycle/memory-target.ts";
-import { addObligation } from "../../src/core/brain/obligations.ts";
-import { createPledgePage } from "../../src/core/brain/pledges.ts";
+} from "../../src/core/rules/lifecycle/memory-target.ts";
+import { addObligation } from "../../src/core/commitments/obligations.ts";
+import { createPledgePage } from "../../src/core/commitments/pledges.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import {

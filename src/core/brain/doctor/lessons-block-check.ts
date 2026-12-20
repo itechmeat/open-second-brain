@@ -40,7 +40,7 @@ import {
   readLessonApprovals,
   type LessonApprovalRow,
   type LessonsBlockPlan,
-} from "../lessons-promotion.ts";
+} from "../../rules/lessons-promotion.ts";
 import { RULES_BLOCK_ID, RulesBlockError, readRulesBlock } from "../../install/rules-block.ts";
 
 /** How a managed lessons block grades, in the census-registered vocabulary. */

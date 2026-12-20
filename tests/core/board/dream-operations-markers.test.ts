@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * nothing the passes wrote to stderr; it lives in this device's private
  * partition only.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

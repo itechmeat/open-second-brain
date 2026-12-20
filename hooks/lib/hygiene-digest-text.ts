@@ -27,7 +27,7 @@ import {
   type HygieneDetectorId,
   type HygieneFinding,
   type HygieneSeverity,
-} from "../../src/core/brain/hygiene/types.ts";
+} from "../../src/core/upkeep/hygiene/types.ts";
 
 /**
  * The line's opening words, naming the subsystem in full. The display

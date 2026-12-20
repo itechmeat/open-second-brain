@@ -90,7 +90,7 @@ describe("catalogue equivalence", () => {
       row("core/brain/temporal"),
       row("core/delivery", {
         units: ["core/delivery"],
-        groups: ["core/brain/morning-brief.ts"],
+        groups: ["core/brain/temporal/morning-brief.ts"],
       }),
     ]);
     const root = repo({ ...baseTree(), "docs/module-catalogue.json": base });

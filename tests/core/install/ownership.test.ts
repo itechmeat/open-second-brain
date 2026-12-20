@@ -63,7 +63,7 @@ import {
 } from "../../../src/core/vault-backing.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..", "..");
 const VAULT = "/tmp/some-vault";
@@ -269,7 +269,7 @@ describe("the exceptions are named as a catalogue, never as a scan", () => {
     expect(row!.created_by).toContain("o2b update");
     expect(row!.removed_by).toContain("o2b uninstall --apply-local");
     expect(row!.sources).toEqual([
-      "src/core/pulse/watch-unit.ts",
+      "src/core/pages/pulse/watch-unit.ts",
       "src/cli/install/pulse-watch-unit.ts",
     ]);
   });

@@ -31,9 +31,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
-import { writeTarArchive } from "../../../src/core/brain/tar-writer.ts";
+import { writeTarArchive } from "../../../src/core/snapshots/tar-writer.ts";
 import {
   extractSnapshotToTemp,
   BrainSnapshotError,
@@ -41,7 +41,7 @@ import {
   MAX_INFLATED_ARCHIVE_BYTES,
   resolveMaxInflatedBytes,
   SNAPSHOT_MAX_INFLATED_BYTES_ENV,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * rejected with a structured error.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,10 +14,10 @@ import { join } from "node:path";
 import {
   appendApplyEvidence,
   BrainRolePermissionError,
-} from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { BRAIN_ROLES } from "../../../src/core/brain/trust/role.ts";
+} from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { BRAIN_ROLES } from "../../../src/core/rules/trust/role.ts";
 
 let vault: string;
 

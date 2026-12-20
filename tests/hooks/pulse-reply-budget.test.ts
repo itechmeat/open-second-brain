@@ -14,7 +14,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { fenceUntrustedContent } from "../../src/core/brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../../src/core/brain/policy/untrusted-source.ts";
 import { PULSE_STRINGS } from "../../src/core/pulse/i18n.ts";
 import {
   renderReplyContext,

@@ -21,28 +21,25 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { agentOperations } from "../../../helpers/dream-assembly.ts";
-import { resolveDreamAgentConfig } from "../../../../src/core/brain/dream-queue/agent-config.ts";
-import { recordDreamAgentVerification } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
-import { runDecisionExecutor } from "../../../../src/core/brain/dream-queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/brain/dream-queue/dream-session.ts";
+import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
+import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
+import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
+import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
 import {
   askedOperationNames,
   dreamWorkAsk,
   registerDreamWorkOperation,
   textOperationNames,
   type DreamWorkAsk,
-} from "../../../../src/core/brain/dream-queue/operations.ts";
+} from "../../../../src/core/dream/queue/operations.ts";
 import {
   produceWork,
   queueStatusAt,
   type ProduceSpec,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import { createDreamRun } from "../../../../src/core/brain/dream-queue/run-record.ts";
-import {
-  executorFor,
-  waitingByOperation,
-} from "../../../../src/core/brain/dream-queue/status-view.ts";
-import { readDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
+import { executorFor, waitingByOperation } from "../../../../src/core/dream/queue/status-view.ts";
+import { readDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import type { DecisionModelUse } from "../../../../src/core/decision-model/contract.ts";
 import {
   TOPIC_MILESTONE_KIND,
@@ -67,7 +64,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -639,7 +636,7 @@ describe("a closed operation with neither ask nor text (13.1)", () => {
 describe("the executors read the ask, not the topic lists (13.1, closing review part 3 finding 12)", () => {
   test("no module of the dream queue, and not the MCP dream executor, imports a topic list name from decide-operations.ts", () => {
     const root = join(import.meta.dir, "..", "..", "..", "..");
-    const queueDir = join(root, "src", "core", "brain", "dream-queue");
+    const queueDir = join(root, "src", "core", "dream", "queue");
     const files = [
       ...readdirSync(queueDir)
         .filter((name) => name.endsWith(".ts"))
@@ -673,7 +670,7 @@ describe("the executors read the ask, not the topic lists (13.1, closing review 
 
   test("no executor holds a table of operation names: a registered operation's name is spelled in the four executors only as a case of the decision executor's request builder, whose cases are exactly the seven (review of WP13, ruling 7)", () => {
     const root = join(import.meta.dir, "..", "..", "..", "..");
-    const queueDir = join(root, "src", "core", "brain", "dream-queue");
+    const queueDir = join(root, "src", "core", "dream", "queue");
     const files = [
       join(queueDir, "decision-executor.ts"),
       join(queueDir, "agent-executor.ts"),

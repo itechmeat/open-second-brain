@@ -5,9 +5,9 @@
  * for programmatic consumers (cron digests, dashboards).
  */
 
-import { computeTokenFootprint } from "../../../core/brain/token-footprint.ts";
+import { computeTokenFootprint } from "../../../core/audit/token-footprint.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
-import { storePagesIn } from "../../../core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
 export async function cmdBrainTokenFootprint(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

@@ -17,7 +17,7 @@
  */
 
 import { discoverConfig, resolveVault } from "../../src/core/config.ts";
-import { noVaultRoot } from "../../src/core/platform-dirs.ts";
+import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
@@ -187,7 +187,7 @@ export function reindexStartInput(): ReindexStartInput {
       return defaultConfigPath();
     },
     resolveChildConfig: async (request) => {
-      const { resolveSearchConfig } = await import("../../src/core/search/index.ts");
+      const { resolveSearchConfig } = await import("../../src/core/search/search-config.ts");
       return resolveSearchConfig({
         vault: request.vault,
         configPath: request.configPath,

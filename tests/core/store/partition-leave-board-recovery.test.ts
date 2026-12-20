@@ -12,13 +12,13 @@
  *     is removed by the next board command, view pass or dream gate.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { openDreamOwnerStore } from "../../../src/core/brain/dream-owner/gate.ts";
+import { openDreamOwnerStore } from "../../../src/core/dream/owner/gate.ts";
 import { isHeldPartitionMarked } from "../../../src/core/store/held-ledger.ts";
 import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";
 import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
@@ -35,7 +35,7 @@ import {
   stampAt,
   writeAlways,
 } from "../board/fixtures/html-publish.ts";
-import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
+import { publishBoardHtml } from "../../../src/core/pages/html-state.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";

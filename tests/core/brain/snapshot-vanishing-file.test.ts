@@ -38,11 +38,11 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import lockfile from "proper-lockfile";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { buildManifest } from "../../../src/core/brain/manifest.ts";
-import { productTransientKind } from "../../../src/core/brain/snapshot-transient.ts";
+import { productTransientKind } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { createSnapshot } from "../../../src/core/brain/snapshot.ts";
+import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

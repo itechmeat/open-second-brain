@@ -3,19 +3,19 @@
  * each writes and reads its lane as store records, refuses nothing for
  * want of a vault, and leaves the vault directory untouched.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 
 import { dirname, join } from "node:path";
 
-import { persistTension } from "../../src/core/brain/tensions.ts";
-import { createTriggers } from "../../src/core/brain/triggers/store.ts";
-import { draftDeclaredSkillProposal } from "../../src/core/brain/skill-proposals.ts";
-import { reconcileProceduralMemory } from "../../src/core/brain/procedural-memory.ts";
+import { persistTension } from "../../src/core/claims/tensions.ts";
+import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
+import { draftDeclaredSkillProposal } from "../../src/core/surface/skill-proposals.ts";
+import { reconcileProceduralMemory } from "../../src/core/surface/procedural-memory.ts";
 import { procedurePath } from "../../src/core/brain/paths.ts";
 import { laneVaultRoot, writeLanePage } from "../../src/core/store/lane-pages.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { VAULT_REQUIRED_CODE } from "../../src/mcp/tool-contract.ts";

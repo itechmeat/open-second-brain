@@ -17,11 +17,11 @@
  */
 
 import { DEFAULT_RELATION_TYPES, normalizeRelation } from "../../graph/relation-vocab.ts";
-import { loadSchemaPack } from "../../brain/schema-pack.ts";
+import { loadSchemaPack } from "../../claims/schema-pack.ts";
 import { rrfKey } from "../../scope-key.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import { EXACT_WIKILINK_RE } from "../../brain/wikilink.ts";
-import { SUPERSEDED_BY_KEY } from "../../brain/lifecycle/tombstone-read.ts";
+import { SUPERSEDED_BY_KEY } from "../../rules/lifecycle/tombstone-read.ts";
 import { discoverConfig } from "../../config.ts";
 import { envOrConfig, parseBool } from "../../validate.ts";
 import {
@@ -41,12 +41,12 @@ import {
   SEARCH_TRUST_GATE_MODE,
   classifyRetrievalTrust,
   type SearchTrustGateMode,
-} from "../../brain/trust/retrieval-gate.ts";
+} from "../../rules/trust/retrieval-gate.ts";
 import { resolveSearchTrustGateMode } from "../trust-gate-mode.ts";
 import {
   RETRIEVAL_TRUST_REFUSAL_LANE,
   type RetrievalTrustRefusal,
-} from "../../brain/trust/retrieval-receipts.ts";
+} from "../../rules/trust/retrieval-receipts.ts";
 import type { BrainSearchResult } from "../search-result.ts";
 import type { Store } from "../store.ts";
 import type { ResolvedSearchConfig, SearchOptions } from "../types.ts";

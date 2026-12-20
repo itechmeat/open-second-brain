@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
-import { listTensions, persistTension } from "../../../src/core/brain/tensions.ts";
-import { verifyTensions } from "../../../src/core/brain/tension-verdicts.ts";
+import { listTensions, persistTension } from "../../../src/core/claims/tensions.ts";
+import { verifyTensions } from "../../../src/core/claims/tension-verdicts.ts";
 import {
   emitDecisionModelCall,
   listDecisionModelCalls,
@@ -34,7 +34,7 @@ import {
 } from "../../helpers/advisory-decision-harness.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 

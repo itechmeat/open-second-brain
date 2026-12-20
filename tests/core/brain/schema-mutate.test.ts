@@ -18,17 +18,17 @@ import {
   SCHEMA_MUTATION_AUDIT_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
   SCHEMA_PACK_DIGEST_FIELD,
-} from "../../../src/core/brain/schema-integrity.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
 import {
   applySchemaMutations,
   previewSchemaMutations,
   type SchemaMutation,
-} from "../../../src/core/brain/schema-mutate.ts";
-import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-mutate.ts";
+import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

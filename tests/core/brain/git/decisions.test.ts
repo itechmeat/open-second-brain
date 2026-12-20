@@ -19,9 +19,9 @@ import { join } from "node:path";
 import {
   detectDecisionSignals,
   mineCommitDecisions,
-} from "../../../../src/core/brain/git/decisions.ts";
-import { appendGitRecords } from "../../../../src/core/brain/git/store.ts";
-import type { GitCommitRecord } from "../../../../src/core/brain/git/store.ts";
+} from "../../../../src/core/project-history/git/decisions.ts";
+import { appendGitRecords } from "../../../../src/core/project-history/git/store.ts";
+import type { GitCommitRecord } from "../../../../src/core/project-history/git/store.ts";
 import {
   capitalised,
   graphemeOfCodePoints,

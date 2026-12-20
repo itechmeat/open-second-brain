@@ -26,7 +26,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendMetric, listMetrics, metricsDir } from "../../../src/core/brain/metrics.ts";
+import { appendMetric, listMetrics, metricsDir } from "../../../src/core/audit/metrics.ts";
 import {
   MIN_TREND_DAYS,
   STORAGE_CRITICAL_DAYS_DEFAULT,
@@ -37,9 +37,9 @@ import {
   TREND_WINDOW_DAYS,
   forecastStorageUsage,
   sampleStorageUsage,
-} from "../../../src/core/brain/storage/forecast.ts";
-import { evaluateCapacityGate } from "../../../src/core/brain/storage/gate.ts";
-import { measureStorageUsage } from "../../../src/core/brain/storage/usage.ts";
+} from "../../../src/core/upkeep/storage/forecast.ts";
+import { evaluateCapacityGate } from "../../../src/core/upkeep/storage/gate.ts";
+import { measureStorageUsage } from "../../../src/core/upkeep/storage/usage.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let vault: string;

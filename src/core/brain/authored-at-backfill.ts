@@ -39,7 +39,7 @@ import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
 import { SIGNAL_FOLDER, signalPageRel } from "../store/read/memory-ids.ts";
-import { routeSignalState, signalsStoreOnly } from "./signal-state.ts";
+import { routeSignalState, signalsStoreOnly } from "../rules/signal-state.ts";
 
 /** One signal that carries a preserved turn instant but no `authored_at`. */
 export interface AuthoredAtBackfillCandidate {

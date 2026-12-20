@@ -10,7 +10,7 @@ import {
   foldRuleSubjects,
   personRuleProblem,
   subjectInputProblem,
-} from "../../../src/core/brain/rule-subject.ts";
+} from "../../../src/core/rules/rule-subject.ts";
 import { headingSubject, withoutRuleMarks } from "../../../src/core/view/rule-pages.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { rec, seededRandom } from "../store/fixtures/fold-records.ts";

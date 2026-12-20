@@ -3,7 +3,7 @@
  * `decouple-store-and-diagnostics`, task 4.1): the full pass of a vault
  * with its `Brain/` tree, the pass of a switched machine whose vault still
  * holds the archived tree, and the store-side pass of a store-only vault.
- * Each is read from the list literals of `src/core/brain/doctor.ts` and
+ * Each is read from the list literals of `src/core/brain/doctor/run.ts` and
  * `src/core/brain/doctor/store-side-pass.ts`, and each check is resolved
  * to the object the pass runs, through the import that names it. The
  * installation and machine checks a pass destructures from its
@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
-export const DOCTOR_SOURCE = join(ROOT, "src", "core", "brain", "doctor.ts");
+export const DOCTOR_SOURCE = join(ROOT, "src", "core", "brain", "doctor", "run.ts");
 export const STORE_SIDE_SOURCE = join(ROOT, "src", "core", "brain", "doctor", "store-side-pass.ts");
 export const INSTALLATION_SOURCE = join(
   ROOT,

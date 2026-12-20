@@ -43,19 +43,19 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { fixtureHash, loadBenchFixture } from "../../../src/core/bench/fixture.ts";
-import { runMemoryBench } from "../../../src/core/bench/phases.ts";
-import { loadReplayBenchFixture } from "../../../src/core/bench/replay.ts";
-import type { BenchReport } from "../../../src/core/bench/types.ts";
+import { fixtureHash, loadBenchFixture } from "../../../src/core/search/bench/fixture.ts";
+import { runMemoryBench } from "../../../src/core/search/bench/phases.ts";
+import { loadReplayBenchFixture } from "../../../src/core/search/bench/replay.ts";
+import type { BenchReport } from "../../../src/core/search/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
 const FIXTURE_DIR = join("tests", "fixtures", "bench");
 const FIXTURE_PATH = join(FIXTURE_DIR, "failure-modes.json");
 const BASELINE_PATH = join(FIXTURE_DIR, "failure-modes.baseline.json");
-const FAILURE_MODES_SOURCE = join("src", "core", "bench", "failure-modes.ts");
+const FAILURE_MODES_SOURCE = join("src", "core", "search", "bench", "failure-modes.ts");
 
 let runsDir: string;
 

@@ -4,7 +4,7 @@ import {
   decideNavInject,
   navInjectAuditDetails,
   NAV_TIER_CADENCE_MINUTES_DEFAULT,
-} from "../../../src/core/brain/nav-inject.ts";
+} from "../../../src/core/delivery/nav-inject.ts";
 
 describe("decideNavInject", () => {
   test("suppresses on an active cadence stamp without consulting the navmap", () => {

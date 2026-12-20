@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
- * Tests for `src/core/brain/upgrade.ts`.
+ * Tests for `src/core/maintenance/upgrade.ts`.
  *
  * Two layers:
  *   1. `mergeBrainYaml` — pure string transform. Covers missing
@@ -15,12 +15,16 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { applyUpgrade, mergeBrainYaml, planUpgrade } from "../../../src/core/brain/upgrade.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import {
+  applyUpgrade,
+  mergeBrainYaml,
+  planUpgrade,
+} from "../../../src/core/maintenance/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { digestVerifies } from "../../../src/core/integrity/digest.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

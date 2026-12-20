@@ -8,20 +8,20 @@ import { defaultConfigPath } from "../../core/config.ts";
  * surface.
  */
 
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { resolveLinkOutputFormat, resolveTriggerCooldownDays } from "../../core/config.ts";
-import { buildMorningBrief } from "../../core/brain/morning-brief.ts";
+import { buildMorningBrief } from "../../core/brain/temporal/morning-brief.ts";
 import {
   deliverBriefTriggers,
   renderTriggerBriefSection,
-} from "../../core/brain/triggers/brief.ts";
+} from "../../core/commitments/triggers/brief.ts";
 import {
   readTriggerQueueFailures,
   renderTriggerQueueFailures,
   unreadableTriggerJson,
   type TriggerQueueFailures,
-} from "../../core/brain/triggers/store.ts";
-import { renderOpenDecisionsBriefSection } from "../../core/brain/decisions/brief.ts";
+} from "../../core/commitments/triggers/store.ts";
+import { renderOpenDecisionsBriefSection } from "../../core/commitments/decisions/brief.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import {
   collectSourcePointers,
@@ -33,26 +33,26 @@ import { selectEvents } from "../../core/brain/temporal/select-events.ts";
 import type { TimelineIndex } from "../../core/brain/temporal/types.ts";
 import { type ArtifactRef, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { PREF_ID_PREFIX } from "../../core/brain/wikilink.ts";
-import { buildTodayDashboard } from "../../core/brain/today-dashboard.ts";
+import { buildTodayDashboard } from "../../core/brain/temporal/today-dashboard.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
-import { loadTemporalConfigSafe } from "../../core/brain/policy.ts";
-import { resolveOwnerScopeDelivery } from "../../core/brain/preferences-collect.ts";
-import { renderDigest, type DigestFormat } from "../../core/brain/digest.ts";
-import { dream } from "../../core/brain/dream.ts";
+import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
+import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
+import { renderDigest, type DigestFormat } from "../../core/delivery/digest.ts";
+import { dream } from "../../core/dream/dream.ts";
 import {
   buildMonthlyReview,
   normalizeMonthlyReviewMonth,
-} from "../../core/brain/monthly-review.ts";
+} from "../../core/brain/temporal/monthly-review.ts";
 import {
   buildOperatorSummary,
   type SummaryDoctorPass,
-} from "../../core/brain/trust/operator-summary.ts";
-import type { VerificationDeltaEntry } from "../../core/brain/trust/compute-verification-delta.ts";
+} from "../../core/rules/trust/operator-summary.ts";
+import type { VerificationDeltaEntry } from "../../core/rules/trust/compute-verification-delta.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { doctorIssueRefs } from "../../core/brain/render/finding-refs.ts";
+import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
-import type { ActionItem } from "../../core/brain/maintenance/action-scorer.ts";
+import type { ActionItem } from "../../core/upkeep/maintenance/action-scorer.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { isoDate } from "../../core/brain/time.ts";
@@ -72,9 +72,9 @@ import {
   toolSafeguard,
 } from "./shared.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
-import { OPERATION } from "../../core/brain/safeguard.ts";
-import { storePagesIn } from "../../core/brain/memory-pages.ts";
-import { OPERATOR_SUMMARY_MAINTENANCE } from "../../core/brain/maintenance/collect.ts";
+import { OPERATION } from "../../core/brain/policy/safeguard.ts";
+import { storePagesIn } from "../../core/rules/memory-pages.ts";
+import { OPERATOR_SUMMARY_MAINTENANCE } from "../../core/upkeep/maintenance/collect.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),

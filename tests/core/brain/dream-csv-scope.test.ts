@@ -15,16 +15,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * the pass, for a stored preference and for stored signals alike.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
-import { parseSignal, writeSignal } from "../../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
+import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 
 let vault: string;
 

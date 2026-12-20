@@ -33,7 +33,7 @@ import {
   proceduralHintsPath,
   proceduralMemoryUsagePath,
 } from "../state/machine-state-paths.ts";
-import { readProceduralState } from "../brain/procedural-graph.ts";
+import { readProceduralState } from "../surface/procedural-graph.ts";
 
 /** The lane of the procedural memory files. */
 const PROCEDURAL_LANE = "procedural-memory";

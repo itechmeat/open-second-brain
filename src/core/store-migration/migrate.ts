@@ -76,7 +76,7 @@ import {
   writeDeviceSettings,
   type DeviceConfigWrite,
   type DeviceTokenPlacement,
-} from "./device-config.ts";
+} from "../runtime/device-config.ts";
 import { waitForCut, type CutWait } from "./later.ts";
 import { moveDeviceLocalState, placeVaultFiles } from "./local-state.ts";
 import {
@@ -128,7 +128,7 @@ import {
   releaseGateAfter,
   releaseStoppedRunGate,
 } from "./quiesce.ts";
-import { sameVaultPath } from "../brain/gates/legacy-archive.ts";
+import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
 import { MigrationScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";

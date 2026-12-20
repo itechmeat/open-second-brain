@@ -8,7 +8,7 @@
  * refusals (L2, L3): `runBoardAction` and `publishBoardHtml` refuse first.
  */
 
-import { listPledges } from "../brain/pledges.ts";
+import { listPledges } from "../commitments/pledges.ts";
 import { SETTING_BOARD_QUIET_DAYS } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";

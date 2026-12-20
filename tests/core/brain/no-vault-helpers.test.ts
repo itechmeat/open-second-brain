@@ -12,7 +12,7 @@ import {
   legacyVaultOf,
   vaultRelativeOf,
 } from "../../../src/core/brain/no-vault.ts";
-import { noVaultRoot } from "../../../src/core/platform-dirs.ts";
+import { noVaultRoot } from "../../../src/core/runtime/platform-dirs.ts";
 
 describe("legacyVaultOf", () => {
   test("refuses null, a blank vault and the stand-in root", () => {

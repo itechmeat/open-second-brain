@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
-import { sessionStamp } from "../../../src/core/agent-context/session-identity.ts";
+import { sessionStamp } from "../../../src/core/delivery/agent-context/session-identity.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import {
   handedOverProcesses,

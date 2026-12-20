@@ -39,8 +39,8 @@ import {
   SCHEMA_IMPORT_BASELINE_ACTION,
   SCHEMA_MUTATION_AUDIT_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
-} from "../../../src/core/brain/schema-integrity.ts";
-import { SCHEMA_PACK_FIELDS } from "../../../src/core/brain/schema-pack-store.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
+import { SCHEMA_PACK_FIELDS } from "../../../src/core/claims/schema-pack-store.ts";
 
 const doc = shippedFormatDoc();
 

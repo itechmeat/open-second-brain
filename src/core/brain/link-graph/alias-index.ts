@@ -29,7 +29,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePagesIn } from "../memory-pages.ts";
+import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { brainDirs } from "../paths.ts";
 import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";

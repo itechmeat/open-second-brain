@@ -6,7 +6,7 @@
  * through that module's `readResource`.
  */
 
-import { storeMemoryPageAt } from "../core/brain/memory-pages.ts";
+import { storeMemoryPageAt } from "../core/rules/memory-pages.ts";
 import { logDayReader } from "../core/brain/log-days.ts";
 import { vaultRelative } from "../core/path-safety.ts";
 import { formatFrontmatter } from "../core/vault.ts";
@@ -19,7 +19,7 @@ import {
   validateSlug,
   BRAIN_PREFERENCES_REL,
 } from "../core/brain/paths.ts";
-import { BrainNotFoundError, queryByPreference, queryByRuleTopic } from "../core/brain/query.ts";
+import { BrainNotFoundError, queryByPreference, queryByRuleTopic } from "../core/search/query.ts";
 import { type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../core/brain/log-events-at-reach.ts";
 import {

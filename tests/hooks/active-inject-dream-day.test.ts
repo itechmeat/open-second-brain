@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import {
   emptyDreamTriggerRecord,
   writeDreamTriggerRecord,
-} from "../../src/core/brain/dream-trigger/record.ts";
+} from "../../src/core/dream/trigger/record.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../src/core/pulse/language-rule.ts";

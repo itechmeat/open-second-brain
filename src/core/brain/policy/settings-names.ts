@@ -39,7 +39,7 @@ import {
 import {
   parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_SETTING,
-} from "../permissions/document.ts";
+} from "./permissions/document.ts";
 import { invalidVaultMapValue, VAULT_MAP_SETTING } from "./vault-map-document.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { brainConfigKey, brainKeyHome, brainSettingKey } from "./settings-keys.ts";

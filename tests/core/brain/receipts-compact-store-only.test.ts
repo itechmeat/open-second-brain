@@ -5,19 +5,19 @@
  * while a dry run still previews them and writes nothing. The unswitched
  * cases live in `receipts-compact.test.ts`.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { continuityLogDir } from "../../../src/core/brain/continuity/store.ts";
+import { continuityLogDir } from "../../../src/core/audit/continuity/store.ts";
 import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
-import { compactReceiptLedgers } from "../../../src/core/brain/receipts/compact.ts";
-import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/brain/receipts/types.ts";
+import { compactReceiptLedgers } from "../../../src/core/audit/receipts/compact.ts";
+import { RECEIPT_LEDGER_FAMILY } from "../../../src/core/audit/receipts/types.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 

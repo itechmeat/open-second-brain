@@ -9,7 +9,7 @@
  */
 import { startPulseWatchAtSessionStart } from "../../../hooks/lib/pulse-watch-start.ts";
 import { openPulseStore } from "../../../src/core/pulse/handler.ts";
-import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pulse/watch-state.ts";
+import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pages/pulse/watch-state.ts";
 
 // The payload's `agent_id`, when the test names one (a subagent's session start).
 const agentId = process.argv[2];

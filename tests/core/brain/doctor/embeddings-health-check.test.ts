@@ -32,14 +32,14 @@ import {
   type EmbeddingsHealthProbeSnapshot,
 } from "../../../../src/core/brain/doctor/embeddings-health-check.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
-import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import type { PendingVectorCensus } from "../../../../src/core/search/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

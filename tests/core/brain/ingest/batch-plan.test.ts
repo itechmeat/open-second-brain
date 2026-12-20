@@ -12,22 +12,22 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import {
   hashFile,
   readManifest,
   updateManifest,
-} from "../../../../src/core/brain/ingest/content-manifest.ts";
+} from "../../../../src/core/sources/ingest/content-manifest.ts";
 import {
   DEFAULT_INGESTIBLE_EXTENSIONS as PLANNER_DEFAULT_EXTENSIONS,
   planBatches,
   type BatchPlan,
-} from "../../../../src/core/brain/ingest/batch-plan.ts";
-import { DEFAULT_INGESTIBLE_EXTENSIONS } from "../../../../src/core/brain/ingest/source-formats.ts";
-import { recordCompleted } from "../../../../src/core/brain/ingest/checkpoint.ts";
-import { SKIPPED_PAGE_REASON } from "../../../../src/core/brain/ingest/extractable-gate.ts";
-import { serializeBatchPlan } from "../../../../src/core/brain/ingest/batch-plan-wire.ts";
+} from "../../../../src/core/sources/ingest/batch-plan.ts";
+import { DEFAULT_INGESTIBLE_EXTENSIONS } from "../../../../src/core/sources/ingest/source-formats.ts";
+import { recordCompleted } from "../../../../src/core/sources/ingest/checkpoint.ts";
+import { SKIPPED_PAGE_REASON } from "../../../../src/core/sources/ingest/extractable-gate.ts";
+import { serializeBatchPlan } from "../../../../src/core/sources/ingest/batch-plan-wire.ts";
 
 let vault: string;
 let configHome: string;

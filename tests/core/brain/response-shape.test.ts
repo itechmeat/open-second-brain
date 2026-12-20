@@ -13,9 +13,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as responseShapeModule from "../../../src/core/brain/response-shape.ts";
-import { parseDistillClaims } from "../../../src/core/brain/distill/distill-source.ts";
-import { parseDeriveFactInput } from "../../../src/core/brain/derived-fact.ts";
-import { parseResearchReportInput } from "../../../src/core/brain/research/research.ts";
+import { parseDistillClaims } from "../../../src/core/sources/distill/distill-source.ts";
+import { parseDeriveFactInput } from "../../../src/core/claims/derived-fact.ts";
+import { parseResearchReportInput } from "../../../src/core/sources/research/research.ts";
 import {
   DERIVED_FACT_SHAPE,
   DESIGN_NOTE_SHAPE,

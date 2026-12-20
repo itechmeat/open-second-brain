@@ -4,8 +4,8 @@
  * dispatch happens through that module's `readResource`.
  */
 
-import { buildBacklinkIndex } from "../core/brain/backlinks.ts";
-import type { BacklinkRef } from "../core/brain/backlinks.ts";
+import { buildBacklinkIndex } from "../core/brain/link-graph/backlinks.ts";
+import type { BacklinkRef } from "../core/brain/link-graph/backlinks.ts";
 import { normaliseWikilinkTarget } from "../core/brain/wikilink.ts";
 import { recordRefs } from "../core/brain/log-events-at-reach.ts";
 import { deliveryRelForBrainArtifact, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";

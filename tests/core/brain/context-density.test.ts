@@ -4,8 +4,8 @@ import {
   countWikilinks,
   densityScore,
   signalWeight,
-} from "../../../src/core/brain/context-density.ts";
-import { EPISTEMIC_STATUS } from "../../../src/core/brain/provenance/epistemic.ts";
+} from "../../../src/core/delivery/context-density.ts";
+import { EPISTEMIC_STATUS } from "../../../src/core/sources/provenance/epistemic.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 describe("countWikilinks", () => {

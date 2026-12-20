@@ -6,7 +6,7 @@ import { join } from "node:path";
 import {
   buildCodegraphReport,
   readCargoWorkspace,
-} from "../../../src/core/partner/codegraph-report.ts";
+} from "../../../src/core/project-history/partner/codegraph-report.ts";
 
 let tmp: string;
 

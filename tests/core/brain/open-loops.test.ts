@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `tests/core/brain.inline-scan.test.ts`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { scanOpenLoops } from "../../../src/core/brain/open-loops.ts";
+import { scanOpenLoops } from "../../../src/core/commitments/open-loops.ts";
 
 let vault: string;
 

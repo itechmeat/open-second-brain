@@ -20,20 +20,20 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { curatorSlices, type CuratorEntry } from "../../core/brain/lifecycle/curator.ts";
-import { correct, CorrectionError } from "../../core/brain/lifecycle/correction.ts";
+import { curatorSlices, type CuratorEntry } from "../../core/rules/lifecycle/curator.ts";
+import { correct, CorrectionError } from "../../core/rules/lifecycle/correction.ts";
 import { resolveDeviceId } from "../../core/config.ts";
 import { claimGraphStorePages } from "./knowledge-claim-tools.ts";
 import {
   temporalReplace,
   TemporalReplaceError,
-} from "../../core/brain/lifecycle/temporal-replace.ts";
+} from "../../core/rules/lifecycle/temporal-replace.ts";
 import {
   resolveChainTipInVault,
   supersede,
   tombstone,
   TombstoneError,
-} from "../../core/brain/lifecycle/tombstone.ts";
+} from "../../core/rules/lifecycle/tombstone.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -42,8 +42,8 @@ import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceNonNegativeInteger, wrapToolErrors } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { appendDecisionChangeReceipt } from "../../core/brain/decisions/receipts.ts";
-import { retargetWikilinks } from "../../core/brain/page-dedup.ts";
+import { appendDecisionChangeReceipt } from "../../core/commitments/decisions/receipts.ts";
+import { retargetWikilinks } from "../../core/upkeep/page-dedup.ts";
 
 // The host operations of the lifecycle writes (`TombstoneHost` and the
 // correction's retarget pass): the configuration's agent resolver, the

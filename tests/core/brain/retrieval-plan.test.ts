@@ -21,13 +21,16 @@ import {
   STOP_BASE_FRACTION,
   STOP_MAX_EXTRA_FRACTION,
   STOP_P95_SCALE_MS,
-} from "../../../src/core/brain/retrieval-plan.ts";
-import type { ContextPackItem, ContextPackReport } from "../../../src/core/brain/context-pack.ts";
+} from "../../../src/core/search/retrieval-plan.ts";
+import type {
+  ContextPackItem,
+  ContextPackReport,
+} from "../../../src/core/delivery/context-pack.ts";
 import { defaultRetrievalPlanPack } from "../../../src/mcp/brain/retrieval-plan-pack.ts";
-import type { TokenImpactSummary } from "../../../src/core/brain/token-impact.ts";
+import type { TokenImpactSummary } from "../../../src/core/audit/token-impact.ts";
 import type { McpRouteLatencySummary } from "../../../src/core/brain/mcp-route-metrics.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 function packItem(id: string, density: number, tokens: number): ContextPackItem {
   return {

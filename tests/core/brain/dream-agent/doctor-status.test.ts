@@ -8,18 +8,18 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamQueueCheck } from "../../../../src/core/brain/doctor/dream-queue-check.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
-import { recordDreamAgentLastRun } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
-import { answerWork, takeWork } from "../../../../src/core/brain/dream-queue/queue.ts";
+import { recordDreamAgentLastRun } from "../../../../src/core/dream/queue/agent-verified.ts";
+import { answerWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
 import {
   describeDreamAgent,
   dreamAgentStatus,
   queueStatus,
-} from "../../../../src/core/brain/dream-queue/status-view.ts";
+} from "../../../../src/core/dream/queue/status-view.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let x: AgentFixture;
 const KEY = "OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND";

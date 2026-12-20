@@ -9,8 +9,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { rewriteMarkers } from "../../src/core/brain/inline-rewrite.ts";
-import { discoverMarkers } from "../../src/core/brain/inline.ts";
+import { rewriteMarkers } from "../../src/core/brain/notes/inline-rewrite.ts";
+import { discoverMarkers } from "../../src/core/brain/notes/inline.ts";
 
 let tmp: string;
 

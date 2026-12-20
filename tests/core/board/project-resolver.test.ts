@@ -13,7 +13,7 @@
  * fake `git` is a shell script that `execFileSync("git")` does not run on
  * Windows. This file starts `git` and stays a file of its own (task 20.7).
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -23,13 +23,13 @@ import {
   projectDirOfLayout,
   resolveBoardProject,
 } from "../../../src/core/board/project-resolver.ts";
-import { readGitRepositoryLayout } from "../../../src/core/brain/git/reader.ts";
+import { readGitRepositoryLayout } from "../../../src/core/project-history/git/reader.ts";
 import { brainScopedRulePath } from "../../../src/core/brain/paths.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { projectKeyOf } from "../../../src/core/brain/project-identity.ts";
 import { recordOriginOf } from "../../../src/core/brain/record-origin.ts";
 import { resolveProjectScope } from "../../../src/core/brain/scope-identity.ts";
-import { readScopedRules } from "../../../src/core/brain/scoped-rules.ts";
+import { readScopedRules } from "../../../src/core/rules/scoped-rules.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";

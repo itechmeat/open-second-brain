@@ -13,7 +13,7 @@ import { describe, expect, test } from "bun:test";
 import {
   correctionEndState,
   type CorrectionEndStateInput,
-} from "../../../../src/core/brain/truth/correction-policy.ts";
+} from "../../../../src/core/claims/truth/correction-policy.ts";
 
 function input(over: Partial<CorrectionEndStateInput> = {}): CorrectionEndStateInput {
   return { flatlyWrong: false, ...over };

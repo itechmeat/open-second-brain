@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { PlatformDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import {
   inspectStore,

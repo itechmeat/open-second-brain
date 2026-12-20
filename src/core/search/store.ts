@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { RACY_WINDOW_MS } from "../fs/index.ts";
 import { registerWriterDb, unregisterWriterDb } from "./store-exit.ts";
 
-import { loadIntegrityConfigSafe } from "../brain/policy.ts";
+import { loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
 import {
   checkStamp,
   compareStamps,

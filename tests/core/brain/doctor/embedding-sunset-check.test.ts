@@ -15,7 +15,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -32,9 +32,9 @@ import {
   makeEmbeddingSunsetCheck,
 } from "../../../../src/core/brain/doctor/embedding-sunset-check.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
-import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { loadBrainConfig } from "../../../../src/core/brain/policy.ts";
+import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { loadBrainConfig } from "../../../../src/core/brain/policy/config-exports.ts";
 import type { EmbeddingSunsetSurvey } from "../../../../src/core/search/embeddings/sunset.ts";
 import { EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS } from "../../../../src/core/search/embeddings/sunset.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";

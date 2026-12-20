@@ -102,7 +102,7 @@
       ],
       "code": [
         "src/core/store-migration/",
-        "src/core/brain/upgrade.ts",
+        "src/core/maintenance/upgrade.ts",
         "src/core/store-migration/state-migrate.ts"
       ],
       "keywords": [
@@ -235,8 +235,8 @@
       },
       "docs": ["docs/cli-reference.md#storage-lifecycle-since-v1850"],
       "code": [
-        "src/core/brain/storage/",
-        "src/core/brain/receipts/compact.ts",
+        "src/core/upkeep/storage/",
+        "src/core/audit/receipts/compact.ts",
         "src/mcp/brain/storage-tools.ts"
       ],
       "keywords": [
@@ -277,9 +277,9 @@
         "docs/hermes-cron.md#use-a-printed-maintenance-recipe"
       ],
       "code": [
-        "src/core/brain/maintenance/lane.ts",
-        "src/core/brain/maintenance/lease.ts",
-        "src/core/brain/maintenance/custom-tasks.ts"
+        "src/core/upkeep/maintenance/lane.ts",
+        "src/core/upkeep/maintenance/lease.ts",
+        "src/core/upkeep/maintenance/custom-tasks.ts"
       ],
       "keywords": [
         "background jobs",
@@ -332,7 +332,11 @@
         "docs/cli-reference.md#semantic-health-baselining-since-v1380",
         "docs/brain-store.md#shards-read-only-in-part"
       ],
-      "code": ["src/core/brain/doctor.ts", "src/core/brain/health/", "src/core/brain/watchdog.ts"],
+      "code": [
+        "src/core/brain/doctor/run.ts",
+        "src/core/brain/health/",
+        "src/core/upkeep/watchdog.ts"
+      ],
       "keywords": [
         "health check",
         "integrity check",
@@ -386,8 +390,8 @@
         "docs/how-it-works.md#hygiene-sanitisation-and-lints"
       ],
       "code": [
-        "src/core/brain/hygiene/",
-        "src/core/brain/page-dedup.ts",
+        "src/core/upkeep/hygiene/",
+        "src/core/upkeep/page-dedup.ts",
         "hooks/hygiene-digest.ts"
       ],
       "keywords": [

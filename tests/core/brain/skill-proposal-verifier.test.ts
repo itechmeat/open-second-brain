@@ -12,7 +12,7 @@ import {
   VERIFIER_MIN_EVIDENCE,
   verifySkillProposalCandidate,
   type VerifierCandidate,
-} from "../../../src/core/brain/skill-proposal-verifier.ts";
+} from "../../../src/core/surface/skill-proposal-verifier.ts";
 
 function evidence(count: number, supporting: number): VerifierCandidate["evidence"] {
   return Array.from({ length: count }, (_v, i) => ({

@@ -21,18 +21,18 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import {
   presetForResolvedWindow,
   unrecognisedModelBudgetRefusal,
-} from "../../../core/brain/context-presets.ts";
+} from "../../../core/delivery/context-presets.ts";
 import {
   resolveModelContextWindowTokens,
   type ModelWindowSource,
 } from "../../../core/brain/model-window.ts";
 import { resolveModelContextWindowEnvTokens } from "../../../core/config.ts";
-import { packContext } from "../../../core/brain/context-pack.ts";
-import { loadBrainConfig } from "../../../core/brain/policy.ts";
-import { RECALL_CHANNEL } from "../../../core/brain/recall-telemetry.ts";
+import { packContext } from "../../../core/delivery/context-pack.ts";
+import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
+import { RECALL_CHANNEL } from "../../../core/search/recall-telemetry.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainContextPack(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

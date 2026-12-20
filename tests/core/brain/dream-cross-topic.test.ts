@@ -21,7 +21,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * pure function of its inputs, so most of the suite needs no vault.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,28 +38,28 @@ import {
   writeCrossTopicLedger,
   type CrossTopicLedger,
   type ResolvedCrossTopicConfig,
-} from "../../../src/core/brain/dream-plan-cross-topic.ts";
+} from "../../../src/core/dream/dream-plan-cross-topic.ts";
 import {
   emptyPlan,
   type PreferenceRecord,
   type RetiredRecord,
   type ScanResult,
-} from "../../../src/core/brain/dream-plan.ts";
-import type { RefreshResult } from "../../../src/core/brain/dream-refresh.ts";
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+} from "../../../src/core/dream/dream-plan.ts";
+import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { pageVisibility } from "../../../src/core/graph/visibility.ts";
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { tombstone } from "../../../src/core/brain/lifecycle/tombstone.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { tombstone } from "../../../src/core/rules/lifecycle/tombstone.ts";
 import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
 import { stageDream, validateDreamBundle } from "../../helpers/dream-stage.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { crossTopicLedgerPath } from "../../../src/core/state/machine-state-paths.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { isoSecond } from "../../../src/core/brain/time.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy.ts";
+import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/config-exports.ts";
 import {
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,

@@ -2,15 +2,15 @@
  * Agent-source diff core tests.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { diffAgentSources } from "../../src/core/brain/agent-source/diff.ts";
+import { diffAgentSources } from "../../src/core/audit/agent-source/diff.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { VAULT_PROVIDER_DEPS } from "../helpers/report-reads.ts";
 
 let tmp: string;

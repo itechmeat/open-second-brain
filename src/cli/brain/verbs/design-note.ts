@@ -23,7 +23,7 @@ import {
   commitDesignNote,
   DesignNoteError,
   planDesignNote,
-} from "../../../core/brain/design-note.ts";
+} from "../../../core/claims/design-note.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import {
   parsePayloadJson,
@@ -42,7 +42,7 @@ import {
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
-import { DESIGN_NOTE_READS } from "../../../core/brain/decisions/design-note-reads.ts";
+import { DESIGN_NOTE_READS } from "../../../core/commitments/decisions/design-note-reads.ts";
 
 const USAGE =
   "usage: o2b brain design-note <topic> [--payload <json> | --payload-file <path>] " +

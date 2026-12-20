@@ -9,15 +9,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * catch-up, gaps, sub-agent context) have a behaviour test each; the
  * matrix runs every hook `hooks/hooks.json` registers.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
-import { noVaultRoot } from "../../src/core/platform-dirs.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
+import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";

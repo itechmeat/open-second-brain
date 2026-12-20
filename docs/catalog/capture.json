@@ -43,9 +43,9 @@
         "hooks/README.md#what-the-hooks-do"
       ],
       "code": [
-        "src/core/brain/signal.ts",
+        "src/core/rules/signal.ts",
         "src/mcp/brain/feedback-tool.ts",
-        "src/core/brain/apply-evidence.ts"
+        "src/core/rules/apply-evidence.ts"
       ],
       "keywords": [
         "preference learning",
@@ -84,9 +84,9 @@
       },
       "docs": ["docs/brain-store.md#whom-a-rule-is-about", "skills/brain-memory/SKILL.md"],
       "code": [
-        "src/core/brain/rule-subject.ts",
-        "src/core/brain/rule-classify.ts",
-        "src/core/brain/rule-subject-write.ts"
+        "src/core/rules/rule-subject.ts",
+        "src/core/rules/rule-classify.ts",
+        "src/core/rules/rule-subject-write.ts"
       ],
       "keywords": [
         "user profile",
@@ -130,7 +130,7 @@
       "code": [
         "src/core/brain/session-lifecycle.ts",
         "hooks/session-capture.ts",
-        "src/core/brain/capture-boundary.ts"
+        "src/core/rules/capture-boundary.ts"
       ],
       "keywords": [
         "automatic memory capture",
@@ -172,8 +172,8 @@
         "docs/cli-reference.md#source-pipeline-integrity-and-operator-tooling-since-v1340"
       ],
       "code": [
-        "src/core/brain/inline-scan.ts",
-        "src/core/brain/marker-writeback.ts",
+        "src/core/brain/notes/inline-scan.ts",
+        "src/core/brain/notes/marker-writeback.ts",
         "src/core/brain/temporal/citations.ts"
       ],
       "keywords": [
@@ -212,7 +212,7 @@
         "docs/cli-reference.md#knowledge-intake-and-consolidation-since-v1360",
         "docs/cli-reference.md#trusted-recall-and-memory-write-surface-since-v1350"
       ],
-      "code": ["src/core/brain/capture", "src/cli/brain/verbs/capture.ts"],
+      "code": ["src/core/sources/capture", "src/cli/brain/verbs/capture.ts"],
       "keywords": [
         "quick capture",
         "inbox triage",
@@ -255,7 +255,7 @@
       "code": [
         "src/core/brain/session-summary.ts",
         "src/core/brain/session-checkpoint.ts",
-        "src/core/brain/handoff.ts"
+        "src/core/delivery/handoff.ts"
       ],
       "keywords": [
         "session summary",

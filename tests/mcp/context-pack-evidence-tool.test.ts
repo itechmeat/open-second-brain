@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
 import {
   CONTEXT_PACK_EVIDENCE_VERDICT,
   listContextPackEvidence,
-} from "../../src/core/brain/context-pack-evidence.ts";
-import { continuityLogPath } from "../../src/core/brain/continuity/store.ts";
+} from "../../src/core/delivery/context-pack-evidence.ts";
+import { continuityLogPath } from "../../src/core/audit/continuity/store.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 

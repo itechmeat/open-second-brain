@@ -14,9 +14,9 @@ import {
   loadBrainConfigDetailed,
   validateBrainConfig,
   validateBrainConfigDetailed,
-} from "../../src/core/brain/policy.ts";
+} from "../../src/core/brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
-import { resolveSchemaVocabulary } from "../../src/core/brain/schema-vocab.ts";
+import { resolveSchemaVocabulary } from "../../src/core/claims/schema-vocab.ts";
 
 let tmp: string;
 

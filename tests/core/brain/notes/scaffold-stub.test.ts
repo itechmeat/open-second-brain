@@ -30,10 +30,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { scaffoldStub, ScaffoldStubError } from "../../../../src/core/brain/notes/scaffold-stub.ts";
 import {
   DANGLING_SCAN,
@@ -47,7 +47,7 @@ import {
   runRepairLane,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;

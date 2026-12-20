@@ -11,7 +11,7 @@ import type { BoardActionAnswer } from "../../../src/core/board/actions.ts";
 import { columnLabel } from "../../../src/core/board/constants.ts";
 import { boardProjectKey } from "../../../src/core/board/project.ts";
 import { renderBoardText } from "../../../src/core/board/render-text.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { humanContext, ok } from "./fixtures/actions.ts";
 import { cardCreate, writeBoard, writeSource } from "./fixtures/projection.ts";

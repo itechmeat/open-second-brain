@@ -19,14 +19,14 @@ import { join } from "node:path";
 import {
   openPanelSession,
   submitToPanelSession,
-} from "../../../src/core/brain/write-session/panel.ts";
-import { DEFAULT_PERSONAS } from "../../../src/core/brain/write-session/personas.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
-import { listMetrics, METRICS_SCHEMA_VERSION } from "../../../src/core/brain/metrics.ts";
-import { PROMPT_PREFIX_SURFACE } from "../../../src/core/brain/prompt-prefix.ts";
+} from "../../../src/core/brain/notes/write-session/panel.ts";
+import { DEFAULT_PERSONAS } from "../../../src/core/brain/notes/write-session/personas.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import { listMetrics, METRICS_SCHEMA_VERSION } from "../../../src/core/audit/metrics.ts";
+import { PROMPT_PREFIX_SURFACE } from "../../../src/core/brain/notes/prompt-prefix.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();

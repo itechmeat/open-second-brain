@@ -20,7 +20,7 @@ import {
   formatSourceStampFrontmatter,
   scanFreshness,
 } from "../../../src/core/brain/freshness.ts";
-import { writeHandoffNote } from "../../../src/core/brain/handoff.ts";
+import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let vault: string;

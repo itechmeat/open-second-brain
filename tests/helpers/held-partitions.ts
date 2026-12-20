@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { PlatformDirsEnv } from "../../src/core/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { HELD_LEDGER_DIR } from "../../src/core/store/held-ledger.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
 

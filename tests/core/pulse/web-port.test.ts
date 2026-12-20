@@ -18,7 +18,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { parsePulseWebShell } from "../../../src/core/pulse/web-page.ts";
+import { parsePulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
 import {
   PULSE_WEB_PORT,
   PULSE_WEB_PORT_FILE,
@@ -29,14 +29,14 @@ import {
   readRememberedPort,
   startPulseWeb,
   type PulseWebStart,
-} from "../../../src/core/pulse/web-port.ts";
+} from "../../../src/core/pages/pulse/web-port.ts";
 import {
   PULSE_WEB_CHALLENGE_HEADER,
   PULSE_WEB_PROTOCOL,
   PulseWebRevision,
   pulseStoreFingerprint,
-} from "../../../src/core/pulse/web-server.ts";
-import { webAddress, type PulseWebSettings } from "../../../src/core/pulse/web-settings.ts";
+} from "../../../src/core/pages/pulse/web-server.ts";
+import { webAddress, type PulseWebSettings } from "../../../src/core/pages/pulse/web-settings.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { untilAsync } from "./fixtures/watch.ts";
 import { webBody } from "./fixtures/web-boards.ts";

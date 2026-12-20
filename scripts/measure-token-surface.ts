@@ -15,8 +15,8 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { resolveVault } from "../src/core/config.ts";
 import { brainActivePath } from "../src/core/brain/paths.ts";
-import { INJECT_BUDGET_CHARS_DEFAULT } from "../src/core/brain/policy.ts";
-import { budgetActiveBody } from "../src/core/brain/active-budget.ts";
+import { INJECT_BUDGET_CHARS_DEFAULT } from "../src/core/brain/policy/config-exports.ts";
+import { budgetActiveBody } from "../src/core/rules/active-budget.ts";
 import { parseFrontmatterText } from "../src/core/vault.ts";
 import { estimateTokens } from "../src/core/brain/text/tokenizer.ts";
 import { buildInstructions } from "../src/mcp/instructions.ts";

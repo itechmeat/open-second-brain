@@ -29,38 +29,38 @@
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
-import { dream } from "../../core/brain/dream.ts";
-import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { dream } from "../../core/dream/dream.ts";
+import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
-import { assertDreamOwner, DreamNotOwnerError } from "../../core/brain/dream-owner/gate.ts";
-import { adoptClaim, releaseClaim } from "../../core/brain/dream-trigger/claim.ts";
+import { assertDreamOwner, DreamNotOwnerError } from "../../core/dream/owner/gate.ts";
+import { adoptClaim, releaseClaim } from "../../core/dream/trigger/claim.ts";
 import {
   busyLockPassIncomplete,
   holdDreamRunClaim,
   recordDreamOutcomeResult,
   type DreamOutcomeRecording,
   type DreamWorkKept,
-} from "../../core/brain/dream-trigger/outcome.ts";
+} from "../../core/dream/trigger/outcome.ts";
 import { isLockContention, withBackgroundLockWait } from "../../core/store/local-lock.ts";
 import {
   configuredTriggerStoreRoot,
   dreamTriggerClaimPath,
   dreamTriggerRecordPath,
   type DreamTriggerRecord,
-} from "../../core/brain/dream-trigger/record.ts";
+} from "../../core/dream/trigger/record.ts";
 import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../core/brain/safeguard.ts";
+} from "../../core/brain/policy/safeguard.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { describeErrorChain } from "../brain/helpers.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 export const DREAM_RUN_USAGE =
   "usage: o2b dream run [--claim <token>] [--catch-up <minutes>] [--vault <path> | --no-vault] [--config <file>] [--json]";

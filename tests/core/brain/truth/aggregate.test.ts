@@ -7,9 +7,9 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { aggregateQuantities } from "../../../../src/core/brain/truth/aggregate.ts";
-import { computeTruthState } from "../../../../src/core/brain/truth/fold.ts";
-import type { ClaimEvent, ClaimQuantity } from "../../../../src/core/brain/truth/types.ts";
+import { aggregateQuantities } from "../../../../src/core/claims/truth/aggregate.ts";
+import { computeTruthState } from "../../../../src/core/claims/truth/fold.ts";
+import type { ClaimEvent, ClaimQuantity } from "../../../../src/core/claims/truth/types.ts";
 
 function quantityClaim(
   aspect: string,

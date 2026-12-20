@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { HARNESS_IDS } from "../../src/core/brain/scoped-rules.ts";
+import { HARNESS_IDS } from "../../src/core/rules/scoped-rules.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { homeEnv } from "../helpers/platform.ts";

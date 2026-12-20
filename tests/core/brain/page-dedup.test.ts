@@ -8,8 +8,8 @@ import {
   findDuplicateCandidates,
   mergePage,
   patchWikilinks,
-} from "../../../src/core/brain/page-dedup.ts";
-import { MergeChainError } from "../../../src/core/brain/page-meta/page-id.ts";
+} from "../../../src/core/upkeep/page-dedup.ts";
+import { MergeChainError } from "../../../src/core/brain/notes/page-meta/page-id.ts";
 import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
 
 let vault: string;

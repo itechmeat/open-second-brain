@@ -21,7 +21,7 @@
  *      MCP reading of the same census cannot drift.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
@@ -36,7 +36,7 @@ import {
   readManifest,
   updateManifest,
   writeManifestAtomic,
-} from "../../../src/core/brain/ingest/content-manifest.ts";
+} from "../../../src/core/sources/ingest/content-manifest.ts";
 import { importSession } from "../../../src/core/brain/sessions/import.ts";
 import {
   buildReadBackCensus,

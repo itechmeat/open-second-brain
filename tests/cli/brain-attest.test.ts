@@ -37,7 +37,7 @@ import { join } from "node:path";
 
 import { acquireLogLock, appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { attestationsDir } from "../../src/core/brain/attestation/record.ts";
+import { attestationsDir } from "../../src/core/audit/attestation/record.ts";
 import { writeVaultIdentity } from "../../src/core/brain/vault-identity.ts";
 import { runCli as runCliRaw, type RunCliOptions } from "../helpers/run-cli.ts";
 

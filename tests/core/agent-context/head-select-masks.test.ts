@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runHeadSelect } from "../../../src/core/agent-context/head-select.ts";
+import { runHeadSelect } from "../../../src/core/delivery/agent-context/head-select.ts";
 import { resolveDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
 import {
   decisionThresholdsPath,
@@ -28,7 +28,7 @@ import { formatHlc } from "../../../src/core/store-engine/index.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const dirs: string[] = [];
 afterEach(() => {

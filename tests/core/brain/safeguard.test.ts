@@ -18,7 +18,7 @@ import {
   resolveSafeguardTimeoutMs,
   SAFEGUARD_DEFAULT_TIMEOUT_SECONDS,
   SafeguardTimeoutError,
-} from "../../../src/core/brain/safeguard.ts";
+} from "../../../src/core/brain/policy/safeguard.ts";
 
 let tmp: string;
 const savedEnv: Record<string, string | undefined> = {};

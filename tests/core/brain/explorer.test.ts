@@ -19,7 +19,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { buildBacklinkIndex, backlinkCount } from "../../../src/core/brain/backlinks.ts";
+import { buildBacklinkIndex, backlinkCount } from "../../../src/core/brain/link-graph/backlinks.ts";
 import {
   buildLiveServer,
   collectExplorerData,
@@ -30,17 +30,17 @@ import {
   moveToRetired,
   writePreference,
   type WritePreferenceInput,
-} from "../../../src/core/brain/preference.ts";
-import { emitRecallTelemetry } from "../../../src/core/brain/recall-telemetry.ts";
+} from "../../../src/core/rules/preference.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
 } from "../../../src/core/brain/types.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */

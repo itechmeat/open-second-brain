@@ -23,11 +23,11 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 function writeBytes(): number {
   const m = /write_bytes:\s+(\d+)/.exec(readFileSync("/proc/self/io", "utf8"));

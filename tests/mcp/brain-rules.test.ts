@@ -14,11 +14,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { classifyRules, holdBackMisfiled } from "../../src/core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
-import { writeRuleSummary } from "../../src/core/brain/rule-subject-summary.ts";
+import { classifyRules, holdBackMisfiled } from "../../src/core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../src/core/rules/rule-subject-store.ts";
+import { writeRuleSummary } from "../../src/core/rules/rule-subject-summary.ts";
 import { ruleSubjectsCheck } from "../../src/core/brain/doctor/rule-subjects-check.ts";
-import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
+import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";

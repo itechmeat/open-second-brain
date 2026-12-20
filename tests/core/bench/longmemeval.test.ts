@@ -11,8 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { benchSuite } from "../../../src/cli/brain/verbs/bench.ts";
-import { embedBenchVaultIndex } from "../../../src/core/bench/embedding-cache.ts";
-import { parseBenchFixture, materializeBenchVault } from "../../../src/core/bench/fixture.ts";
+import { embedBenchVaultIndex } from "../../../src/core/search/bench/embedding-cache.ts";
+import {
+  parseBenchFixture,
+  materializeBenchVault,
+} from "../../../src/core/search/bench/fixture.ts";
 import {
   LONGMEMEVAL_JUDGE_QUESTION_TEMPLATE,
   LONGMEMEVAL_JUDGE_SYSTEM_PROMPT,
@@ -22,12 +25,15 @@ import {
   longMemEvalToBenchFixture,
   parseLongMemEvalDataset,
   scoreLongMemEvalRecall,
-} from "../../../src/core/bench/longmemeval.ts";
-import { sampleLongMemEvalEntries } from "../../../src/core/bench/longmemeval-sample.ts";
-import { benchSearchConfig, runMemoryBench } from "../../../src/core/bench/phases.ts";
-import { BENCH_REPORT_SCHEMA, type BenchPinnedKnobs } from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/longmemeval.ts";
+import { sampleLongMemEvalEntries } from "../../../src/core/search/bench/longmemeval-sample.ts";
+import { benchSearchConfig, runMemoryBench } from "../../../src/core/search/bench/phases.ts";
+import {
+  BENCH_REPORT_SCHEMA,
+  type BenchPinnedKnobs,
+} from "../../../src/core/search/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 

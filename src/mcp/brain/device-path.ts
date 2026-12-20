@@ -51,7 +51,7 @@ import {
   resolveConfiguredStoreRoot,
   storesStateDir,
 } from "../../core/store/store-paths.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { configuredViewTargetDir } from "../../core/view/target.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { contextReach, contextVault, type ServerContext } from "../tool-contract.ts";

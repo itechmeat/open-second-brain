@@ -47,13 +47,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
 import { snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   BRAIN_MANUAL_TEMPLATE_REVISION,
   templateRevisionOf,
-} from "../../../src/core/brain/templates.ts";
+} from "../../../src/core/brain/notes/templates.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   runSelfHealUpgrade,
@@ -139,7 +139,7 @@ function buildNewerRelease(dir: string): string {
   // A junction needs no privilege on Windows; other platforms ignore the type.
   symlinkSync(join(REPO_ROOT, "node_modules"), join(dir, "node_modules"), "junction");
 
-  const templatesTs = join(dir, "src", "core", "brain", "templates.ts");
+  const templatesTs = join(dir, "src", "core", "brain", "notes", "templates.ts");
   const source = readFileSync(templatesTs, "utf8");
   const bumped = source.replace(
     /BRAIN_MANUAL_TEMPLATE_REVISION = (\d+);/,
@@ -147,14 +147,14 @@ function buildNewerRelease(dir: string): string {
   );
   if (bumped === source) throw new Error("templates.ts no longer declares the revision");
   writeFileSync(templatesTs, bumped);
-  const template = join(dir, "src", "core", "brain", "templates", "_BRAIN.md.tpl");
+  const template = join(dir, "src", "core", "brain", "notes", "templates", "_BRAIN.md.tpl");
   writeFileSync(template, `${readFileSync(template, "utf8")}\n${NEWER_TEMPLATE_LINE}\n`);
 
   const runner = join(dir, "run.ts");
   writeFileSync(
     runner,
     [
-      'import { bootstrapBrain } from "./src/core/brain/init.ts";',
+      'import { bootstrapBrain } from "./src/core/install/init.ts";',
       'import { runSelfHealUpgrade } from "./src/core/maintenance/self-heal-upgrade.ts";',
       "const [verb, vault, configPath] = process.argv.slice(2);",
       'if (verb === "bootstrap") bootstrapBrain(vault!, { configPath: configPath! });',

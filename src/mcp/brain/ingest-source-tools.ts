@@ -9,44 +9,44 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { PLAN_ID_LABEL } from "../../core/brain/ingest/checkpoint.ts";
+import { PLAN_ID_LABEL } from "../../core/sources/ingest/checkpoint.ts";
 import { assertCheckpointId } from "../../core/brain/checkpoint-store.ts";
 import { STORAGE_CAPACITY_CRITICAL_CODE } from "../../core/brain/policy/signals/check-codes.ts";
-import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/brain/maintenance/lane.ts";
+import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/upkeep/maintenance/lane.ts";
 import {
   StorageCapacityError,
   type StorageErrorCode,
-} from "../../core/brain/storage/capacity-error.ts";
+} from "../../core/upkeep/storage/capacity-error.ts";
 import {
   CAPACITY_GATE_DECISION,
   evaluateCapacityGate,
   type CapacityGateDecision,
-} from "../../core/brain/storage/gate.ts";
+} from "../../core/upkeep/storage/gate.ts";
 import {
   loadGateStorageConfig,
   StorageGateConfigError,
-} from "../../core/brain/storage/gate-config.ts";
-import { ingestSource } from "../../core/brain/ingest/ingest.ts";
-import type { PartsOutcome, TableOutcome } from "../../core/brain/ingest/extract-source.ts";
-import type { CodeEdgeSeed, PreExtractResult } from "../../core/brain/ingest/pre-extract.ts";
-import { IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";
+} from "../../core/upkeep/storage/gate-config.ts";
+import { ingestSource } from "../../core/sources/ingest/ingest.ts";
+import type { PartsOutcome, TableOutcome } from "../../core/sources/ingest/extract-source.ts";
+import type { CodeEdgeSeed, PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
+import { IntakeValidationError } from "../../core/sources/intake/extract-intake.ts";
 import {
   discardSourceArchive,
   isArchiveHash,
   SOURCE_ARCHIVE_HASH_KEY,
   sourceArchiveCitingPages,
   sourceArchiveEntryRel,
-} from "../../core/brain/provenance/source-archive.ts";
+} from "../../core/sources/provenance/source-archive.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
 import {
   deleteBySource,
   searchBySourceFile,
   type SourceCleanupEntry,
   type SourceCleanupPlan,
-} from "../../core/brain/source-cleanup.ts";
+} from "../../core/sources/source-cleanup.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
@@ -62,18 +62,18 @@ import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
   PendingStageConflictError,
   WriteRefusedError,
-} from "../../core/brain/pending/pending-lanes.ts";
+} from "../../core/brain/notes/pending/pending-lanes.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
-import type { IngestSourceResult } from "../../core/brain/ingest/ingest.ts";
+import type { IngestSourceResult } from "../../core/sources/ingest/ingest.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import {
   defaultConfigSnapshotGate,
   oneRecoveryPointGate,
   withDestructiveSnapshot,
-} from "../../core/brain/snapshot-gate.ts";
+} from "../../core/snapshots/snapshot-gate.ts";
 import type { DestructiveSnapshotGate } from "../../core/brain/types.ts";
-import { storeUnreachable } from "../../core/brain/governance/store-unreachable.ts";
+import { storeUnreachable } from "../../core/upkeep/governance/store-unreachable.ts";
 
 export const TOOL = "brain_ingest_source";
 export const SEARCH_TOOL = "brain_search_by_source";

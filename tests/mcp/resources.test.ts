@@ -11,7 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     unknown URIs / missing files / malformed slug-or-date arguments.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,15 +19,15 @@ import { join } from "node:path";
 
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainActivePath, logPath, preferencePath } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { regenerateActive } from "../../src/core/brain/active.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { regenerateActive } from "../../src/core/rules/active.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
-import { pendingDreamDigest } from "../../src/core/brain/digest-brief.ts";
+import { pendingDreamDigest } from "../../src/core/delivery/digest-brief.ts";
 
 let tmp: string;
 let vault: string;

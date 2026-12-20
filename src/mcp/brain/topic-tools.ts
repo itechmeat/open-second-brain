@@ -14,7 +14,7 @@
 
 import "../../core/board/dream-operations.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { writerSessionKey } from "../../core/agent-context/session-identity.ts";
+import { writerSessionKey } from "../../core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import {
   runTopicAction,

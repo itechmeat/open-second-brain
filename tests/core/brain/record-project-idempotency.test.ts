@@ -7,14 +7,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * record written before records carried a project (none stored) dedupes a
  * retry from a directory that names none.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 
 import { IdempotencyPayloadMismatchError } from "../../../src/core/brain/idempotency-ledger.ts";
 import type { RecordOrigin } from "../../../src/core/brain/record-origin.ts";
 import { saveSessionCheckpoint } from "../../../src/core/brain/session-checkpoint.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { applyWriteBatch } from "../../../src/core/brain/write-batch.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 
 let fleet: Fleet | null = null;

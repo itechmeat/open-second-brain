@@ -36,12 +36,12 @@ import { join } from "node:path";
 
 import lockfile from "proper-lockfile";
 
-import { resolveSearchConfig } from "../search/index.ts";
+import { resolveSearchConfig } from "../search/search-config.ts";
 import { indexBuildDetails, readIndexBuild } from "../search/build-progress.ts";
 import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "./next-step.ts";
 import { BRAIN_ROOT_REL } from "./paths.ts";
-import { brainConfigUnreadableReport } from "./policy.ts";
+import { brainConfigUnreadableReport } from "./policy/config-exports.ts";
 import { vaultMarkerAbsentNotice } from "./vault-identity.ts";
 import {
   AUTO_MIGRATION_LOCK_JUDGE,

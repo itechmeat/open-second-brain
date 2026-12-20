@@ -30,7 +30,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { brainConfigPath } from "./paths.ts";
 import { parseBrainYaml } from "./yaml-parse.ts";
-import { BrainConfigError, formatPrimaryAgentYamlValue, validateBrainConfig } from "./policy.ts";
+import {
+  BrainConfigError,
+  formatPrimaryAgentYamlValue,
+  validateBrainConfig,
+} from "./policy/config-exports.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 /**

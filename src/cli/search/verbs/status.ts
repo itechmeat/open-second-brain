@@ -17,8 +17,8 @@ import {
   renderEventTimeStatus,
   serializeEventTimeStatus,
   serializeIndexStatus,
-} from "../../../core/search/index.ts";
-import type { EventTimeStatus, IndexStatusSnapshot } from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
+import type { EventTimeStatus, IndexStatusSnapshot } from "../../../core/search/search-config.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import {
   describeIndexEstimate,

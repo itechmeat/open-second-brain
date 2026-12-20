@@ -22,11 +22,11 @@ import {
   loadPermissionsDocument,
   type PermissionsDocument,
   resetPermissionWarnings,
-} from "../../../src/core/brain/permissions/document.ts";
+} from "../../../src/core/brain/policy/permissions/document.ts";
 import {
   resolvePermission,
   type PermissionSubject,
-} from "../../../src/core/brain/permissions/resolve.ts";
+} from "../../../src/core/brain/policy/permissions/resolve.ts";
 
 let vault: string;
 let docPath: string;

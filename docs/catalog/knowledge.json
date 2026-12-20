@@ -100,7 +100,7 @@
         "docs/mcp.md#tool-highlights"
       ],
       "code": [
-        "src/core/brain/entities",
+        "src/core/claims/entities",
         "src/core/brain/diarization.ts",
         "src/mcp/brain/entity-tools.ts"
       ],
@@ -142,9 +142,9 @@
         "docs/cli-reference.md#belief-lifecycle-and-decision-memory-since-v1330"
       ],
       "code": [
-        "src/core/brain/truth",
-        "src/core/brain/claim-graph.ts",
-        "src/core/brain/atomic-facts.ts"
+        "src/core/claims/truth",
+        "src/core/claims/claim-graph.ts",
+        "src/core/claims/atomic-facts.ts"
       ],
       "keywords": [
         "temporal knowledge graph",
@@ -187,9 +187,9 @@
         "docs/cli-reference.md#knowledge-intake-and-consolidation-since-v1360"
       ],
       "code": [
-        "src/core/brain/decisions",
-        "src/core/brain/write-session/panel.ts",
-        "src/core/brain/design-note.ts"
+        "src/core/commitments/decisions",
+        "src/core/brain/notes/write-session/panel.ts",
+        "src/core/claims/design-note.ts"
       ],
       "keywords": [
         "decision log",
@@ -228,9 +228,9 @@
         "docs/decision-models/dedup-tension.md"
       ],
       "code": [
-        "src/core/brain/tensions.ts",
+        "src/core/claims/tensions.ts",
         "src/core/brain/policy/stance.ts",
-        "src/core/brain/tension-verdicts.ts"
+        "src/core/claims/tension-verdicts.ts"
       ],
       "keywords": [
         "contradiction detection",
@@ -269,7 +269,7 @@
         "docs/cli-reference.md#entity-truth-and-self-improving-dream-since-v0430",
         "docs/how-it-works.md#active-preferences-injection"
       ],
-      "code": ["src/core/brain/dead-ends.ts", "src/core/brain/lessons.ts"],
+      "code": ["src/core/claims/dead-ends.ts", "src/core/rules/lessons.ts"],
       "keywords": [
         "negative knowledge",
         "failed approaches",
@@ -324,9 +324,9 @@
         "docs/brain-store.md#settings-schema-and-personas-across-machines"
       ],
       "code": [
-        "src/core/brain/schema-mutate.ts",
-        "src/core/brain/schema-pack.ts",
-        "src/core/brain/schema-admin.ts"
+        "src/core/claims/schema-mutate.ts",
+        "src/core/claims/schema-pack.ts",
+        "src/core/claims/schema-admin.ts"
       ],
       "keywords": [
         "ontology",
@@ -388,7 +388,7 @@
       ],
       "code": [
         "src/core/brain/link-graph",
-        "src/core/brain/backlinks.ts",
+        "src/core/brain/link-graph/backlinks.ts",
         "src/core/brain/explorer.ts"
       ],
       "keywords": [
@@ -439,7 +439,7 @@
       ],
       "code": [
         "src/core/brain/deep-synthesis.ts",
-        "src/core/brain/research/research.ts",
+        "src/core/sources/research/research.ts",
         "src/core/brain/idea-discovery.ts"
       ],
       "keywords": [

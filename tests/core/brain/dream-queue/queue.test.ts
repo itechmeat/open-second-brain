@@ -15,9 +15,9 @@ import {
   releaseIfRequested,
   takeDreamOwner,
   withDreamPassLock,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
-import * as ownerModule from "../../../../src/core/brain/dream-owner/owner.ts";
-import { DreamNotOwnerError } from "../../../../src/core/brain/dream-owner/gate.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
+import * as ownerModule from "../../../../src/core/dream/owner/owner.ts";
+import { DreamNotOwnerError } from "../../../../src/core/dream/owner/gate.ts";
 import {
   answerWork,
   applyAccepted,
@@ -35,14 +35,14 @@ import {
   takeWork,
   type DreamQueue,
   type ProduceSpec,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
 import {
   DREAM_QUEUE_LOCK,
   DREAM_QUEUE_STATE_DIR,
   DREAM_WORK_BACKOFF_MS,
   DREAM_WORK_LEASE_MS,
-} from "../../../../src/core/brain/dream-queue/constants.ts";
-import { dreamWorkOperation } from "../../../../src/core/brain/dream-queue/operations.ts";
+} from "../../../../src/core/dream/queue/constants.ts";
+import { dreamWorkOperation } from "../../../../src/core/dream/queue/operations.ts";
 import * as processLock from "../../../../src/core/store/process-lock.ts";
 import * as appender from "../../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
@@ -136,7 +136,7 @@ describe("produceWork", () => {
     const state = join(m.parent, "state", "dev-a");
     const code =
       `import { openStore } from ${src("core/store/store-open.ts")};\n` +
-      `import { readDreamWork } from ${src("core/brain/dream-queue/queue.ts")};\n` +
+      `import { readDreamWork } from ${src("core/dream/queue/queue.ts")};\n` +
       `const dirs = { platform: process.platform, home: ${JSON.stringify(state)}, ` +
       `env: { XDG_STATE_HOME: ${JSON.stringify(state)}, LOCALAPPDATA: ${JSON.stringify(state)} } };\n` +
       `const store = openStore({ root: ${JSON.stringify(m.root("dev-a"))}, device: "dev-a", dirs });\n` +

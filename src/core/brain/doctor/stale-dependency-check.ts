@@ -71,7 +71,7 @@ import { reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 import {
   StaleDependencyReadError,
   type StaleDependencyRow,
-} from "../hygiene/stale-dependency-join.ts";
+} from "../../upkeep/hygiene/stale-dependency-join.ts";
 
 // ----- Constants ------------------------------------------------------------
 

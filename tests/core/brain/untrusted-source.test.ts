@@ -32,7 +32,7 @@ import {
   UNTRUSTED_BINDING_CLAUSE,
   UNTRUSTED_RECORDS_CLAUSE,
   UNTRUSTED_SOURCE_TAG,
-} from "../../../src/core/brain/untrusted-source.ts";
+} from "../../../src/core/brain/policy/untrusted-source.ts";
 
 import { createHash } from "node:crypto";
 

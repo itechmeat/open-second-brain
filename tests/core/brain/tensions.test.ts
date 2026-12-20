@@ -20,7 +20,7 @@ import {
   TensionError,
   tensionDedupKey,
   tensionWarningsForContextItems,
-} from "../../../src/core/brain/tensions.ts";
+} from "../../../src/core/claims/tensions.ts";
 import {
   REMOTE_DENY_VISIBILITY_TOKEN as RESERVED,
   strictestVisibility,

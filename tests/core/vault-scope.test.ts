@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
- * Unit tests for `src/core/vault-scope/index.ts`.
+ * Unit tests for `src/core/brain/policy/vault-scope/index.ts`.
  *
  * Anchored in docs/plans/2026-05-19-vault-scope-design.md §5.
  */
@@ -19,7 +19,7 @@ import {
   resolveVaultScope,
   walkVaultScope,
   type VaultScope,
-} from "../../src/core/vault-scope/index.ts";
+} from "../../src/core/brain/policy/vault-scope/index.ts";
 // The cycle-safe leaf, imported directly: `pathCovers` is shared by modules
 // that must not reach the resolver above it.
 import {
@@ -29,7 +29,7 @@ import {
   pathCovers,
   type VaultPathRule,
   type VaultScopeRules,
-} from "../../src/core/vault-scope/defaults.ts";
+} from "../../src/core/brain/policy/vault-scope/defaults.ts";
 
 /** Build a `VaultScope` by hand, the way a resolver would. */
 function scopeOf(ignore: ReadonlyArray<string>, include: ReadonlyArray<string> | null): VaultScope {

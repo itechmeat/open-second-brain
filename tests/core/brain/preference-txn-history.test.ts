@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * nothing; callers that omit the option create no sidecar (back-compat).
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,8 +16,8 @@ import { join } from "node:path";
 
 import { brainDirs, preferenceHistoryPath } from "../../../src/core/brain/paths.ts";
 import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
-import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
-import { readEditHistory } from "../../../src/core/brain/lifecycle/edit-history.ts";
+import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
+import { readEditHistory } from "../../../src/core/rules/lifecycle/edit-history.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

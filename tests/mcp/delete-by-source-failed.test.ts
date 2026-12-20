@@ -8,14 +8,14 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { ingestSource } from "../../src/core/brain/ingest/ingest.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { ingestSource } from "../../src/core/sources/ingest/ingest.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";

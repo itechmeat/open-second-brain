@@ -10,12 +10,12 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * `private`) and for what an answer below local reach may name.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { createTriggersAtReach } from "../../src/core/brain/triggers/create-at-reach.ts";
-import { createTriggers } from "../../src/core/brain/triggers/store.ts";
-import type { InsightCandidate } from "../../src/core/brain/triggers/types.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { createTriggersAtReach } from "../../src/core/commitments/triggers/create-at-reach.ts";
+import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
+import type { InsightCandidate } from "../../src/core/commitments/triggers/types.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import {
   laneEntryInPrivate,

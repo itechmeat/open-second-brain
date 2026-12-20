@@ -10,8 +10,8 @@
  * an empty envelope.
  */
 
-import { listContinuityRecords } from "../continuity/store.ts";
-import { listRecurrenceCadences } from "../recurrence.ts";
+import { listContinuityRecords } from "../../audit/continuity/store.ts";
+import { listRecurrenceCadences } from "../../commitments/recurrence.ts";
 import { isoDate, isoSecond } from "../time.ts";
 
 export const FORESIGHT_SCHEMA_VERSION = 1;

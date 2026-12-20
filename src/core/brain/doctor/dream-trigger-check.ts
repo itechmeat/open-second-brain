@@ -18,8 +18,8 @@
  * the note, which count private work too, are not shown.
  */
 
-import { DREAM_AUTO_ENV } from "../dream-trigger/constants.ts";
-import { dreamDayStatus } from "../dream-trigger/status.ts";
+import { DREAM_AUTO_ENV } from "../../dream/trigger/constants.ts";
+import { dreamDayStatus } from "../../dream/trigger/status.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_AUTO_OFF_CODE = "dream-auto-off";

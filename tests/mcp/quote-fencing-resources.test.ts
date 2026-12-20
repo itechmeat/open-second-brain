@@ -12,7 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * own voice, and the log reader is the log lane, so none of them shape.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,22 +20,22 @@ import { join } from "node:path";
 
 import { CONTEXT_TOOLS } from "../../src/mcp/brain/context-tools.ts";
 import { readResource, type ResourceContext } from "../../src/mcp/resources.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
 } from "../../src/core/brain/types.ts";
-import { regenerateActive } from "../../src/core/brain/active.ts";
-import { regenerateLessons } from "../../src/core/brain/lessons.ts";
-import { recordDeadEnd } from "../../src/core/brain/dead-ends.ts";
+import { regenerateActive } from "../../src/core/rules/active.ts";
+import { regenerateLessons } from "../../src/core/rules/lessons.ts";
+import { recordDeadEnd } from "../../src/core/claims/dead-ends.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

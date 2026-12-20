@@ -19,7 +19,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { probeDecisionModel } from "../../src/core/doctor-readiness.ts";
+import { probeDecisionModel } from "../../src/core/install/doctor-readiness.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import {
@@ -30,7 +30,7 @@ import {
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

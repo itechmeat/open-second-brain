@@ -33,10 +33,10 @@ import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import { writerSessionKey } from "../text/index.ts";
-import { repositoryRoot, repositoryRootNameBefore } from "../brain/git/repo-root.ts";
+import { repositoryRoot, repositoryRootNameBefore } from "../project-history/git/repo-root.ts";
 import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
-import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import { PULSE_OUTSIDE_GROUP, type PulseProjectOrigin } from "./constants.ts";
 import type { PulseSnapshot } from "./types.ts";
 

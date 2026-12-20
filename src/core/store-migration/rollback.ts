@@ -64,7 +64,7 @@ import { join } from "node:path";
 
 import { BRAIN_ROOT_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES } from "../brain/path-constants.ts";
 import { snapshotPath } from "../state/machine-state-paths.ts";
-import { extractSnapshotToTemp } from "../brain/snapshot.ts";
+import { extractSnapshotToTemp } from "../snapshots/snapshot.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { withoutReferenceJudging } from "../store/reference-privacy.ts";
 import { appendRecord } from "../store/appender.ts";
@@ -83,7 +83,7 @@ import {
   snapshotCopyIn,
   type MigrationBackup,
 } from "./backup.ts";
-import { removeDeviceTokens } from "./device-config.ts";
+import { removeDeviceTokens } from "../runtime/device-config.ts";
 import { itemRecords, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import { contentKey, fileCopyVerdicts, itemKey, itemSum, recordsSignature } from "./convert.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
@@ -127,7 +127,7 @@ import {
 import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
 import { readRemovalInProgress } from "./removal.ts";
-import { readRemovalMarker, sameVaultPath } from "../brain/gates/legacy-archive.ts";
+import { readRemovalMarker, sameVaultPath } from "../rules/gates/legacy-archive.ts";
 import {
   GATED_IMPORT_WAIT_MS,
   importLateLegacyWrites,

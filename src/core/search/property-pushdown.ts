@@ -85,7 +85,7 @@
 
 import type { Database } from "bun:sqlite";
 
-import { normalizeSchemaToken } from "../brain/schema-vocab.ts";
+import { normalizeSchemaToken } from "../claims/schema-vocab.ts";
 import { DOCUMENT_ATTRIBUTES_TABLE, PROMOTED_ATTRIBUTE_KEYS } from "./schema.ts";
 import { SearchError } from "./search-error.ts";
 

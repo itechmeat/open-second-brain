@@ -2,7 +2,7 @@ import {
   evaluateAttentionFlow,
   listAttentionFlows,
   renderAttentionFlow,
-} from "../../../core/brain/attention-flows.ts";
+} from "../../../core/delivery/attention-flows.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainAttentionFlows(argv: string[]): Promise<number> {

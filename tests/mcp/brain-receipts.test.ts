@@ -15,15 +15,15 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { continuityLogDir, listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
-import { metricsDir } from "../../src/core/brain/metrics.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { continuityLogDir, listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
+import { metricsDir } from "../../src/core/audit/metrics.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
-import { RECEIPT_SHARD_UNREADABLE } from "../../src/core/brain/receipts/scan.ts";
+import { RECEIPT_SHARD_UNREADABLE } from "../../src/core/audit/receipts/scan.ts";
 import {
   RECEIPT_COMPACTION_OPERATION,
   RECEIPT_MODES,
-} from "../../src/core/brain/receipts/types.ts";
+} from "../../src/core/audit/receipts/types.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { RECEIPT_COMPACT_REACH_REASON, RECEIPT_TOOLS } from "../../src/mcp/brain/receipt-tools.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";

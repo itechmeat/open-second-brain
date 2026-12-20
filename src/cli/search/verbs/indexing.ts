@@ -20,19 +20,19 @@ import {
   createSafeguard,
   resolveSafeguardTimeoutMs,
   SafeguardAbortError,
-} from "../../../core/brain/safeguard.ts";
+} from "../../../core/brain/policy/safeguard.ts";
 import {
   chunkWindowDiagnosticCode,
   indexVault,
   reindexVault,
   SearchError,
   serializeChunkWindowCensus,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import type {
   ChunkWindowCensus,
   IndexStats,
   IndexVaultOptions,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import { describeKeptParkedIndex } from "../../../core/search/parked-index.ts";
 import { healIndex } from "../../../core/search/self-heal.ts";
 import {
@@ -40,7 +40,7 @@ import {
   SELF_HEAL_REINDEX_OUTCOME,
 } from "../../../core/maintenance/self-heal-reindex.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { OPERATION } from "../../../core/brain/safeguard.ts";
+import { OPERATION } from "../../../core/brain/policy/safeguard.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
 import { onInterrupt, reportInterrupted } from "../../interrupt.ts";
 import {

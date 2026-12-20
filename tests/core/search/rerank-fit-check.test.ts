@@ -19,7 +19,7 @@ import {
 } from "../../../src/core/search/rerank-fit-check.ts";
 import type { RerankProvider } from "../../../src/core/search/rerank/contract.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { recordQueryDemand } from "../../../src/core/brain/query-demand.ts";
+import { recordQueryDemand } from "../../../src/core/search/query-demand.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 

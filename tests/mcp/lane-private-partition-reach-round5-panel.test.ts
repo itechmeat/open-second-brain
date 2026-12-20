@@ -13,7 +13,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { openPanelSession } from "../../src/core/brain/write-session/panel.ts";
+import { openPanelSession } from "../../src/core/brain/notes/write-session/panel.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";

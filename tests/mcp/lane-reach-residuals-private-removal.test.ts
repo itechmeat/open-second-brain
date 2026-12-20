@@ -14,7 +14,7 @@ import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { removePersona, setPersona } from "../../src/core/brain/write-session/personas.ts";
+import { removePersona, setPersona } from "../../src/core/brain/notes/write-session/personas.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import {

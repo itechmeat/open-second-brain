@@ -8,12 +8,12 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and the view writer takes both handle shapes, refusing a per-call clock
  * on an engine handle.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore as legacyInitStore } from "../../../src/core/store/store-init.ts";
 import { openStore as legacyOpenStore } from "../../../src/core/store/store-open.ts";

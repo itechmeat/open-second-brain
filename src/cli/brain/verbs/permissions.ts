@@ -2,14 +2,14 @@ import {
   PermissionsDocumentError,
   type PermissionAction,
   type PermissionsDocument,
-} from "../../../core/brain/permissions/document.ts";
-import { loadPermissionsDocumentFor } from "../../../core/brain/permissions/document-source.ts";
+} from "../../../core/brain/policy/permissions/document.ts";
+import { loadPermissionsDocumentFor } from "../../../core/brain/policy/permissions/document-source.ts";
 import {
   queryDecisionLedger,
   type DecisionLedgerFilter,
   type DecisionLedgerRow,
-} from "../../../core/brain/permissions/ledger.ts";
-import { resolvePermission } from "../../../core/brain/permissions/resolve.ts";
+} from "../../../core/brain/policy/permissions/ledger.ts";
+import { resolvePermission } from "../../../core/brain/policy/permissions/resolve.ts";
 import {
   brainVerbContext,
   fail,

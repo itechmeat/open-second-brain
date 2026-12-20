@@ -3,7 +3,7 @@
  *
  * POSIX platforms resolve to `$HOME/.config/open-second-brain/config.yaml`;
  * native Windows resolves to `%LOCALAPPDATA%\open-second-brain\config.yaml`
- * (see `src/core/platform-dirs.ts`). Both explicit overrides win on every
+ * (see `src/core/runtime/platform-dirs.ts`). Both explicit overrides win on every
  * platform, so an operator can always say where the file lives.
  */
 
@@ -16,7 +16,7 @@ import {
   UnsupportedPlatformError,
   type ConfigPathEnv,
 } from "../../src/core/config.ts";
-import { configBaseDir, processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { configBaseDir, processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const HOME = "/home/tester";
 

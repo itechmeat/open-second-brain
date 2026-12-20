@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 
-import { PULSE_WEB_SHELL_PATH } from "../../../../src/core/pulse/web-page.ts";
+import { PULSE_WEB_SHELL_PATH } from "../../../../src/core/pages/pulse/web-page.ts";
 import { webBoard, webGroup, webItem } from "./web-boards.ts";
 import { elementsOf, fire, runShell, type Browser, type FakeElement } from "./web-dom.ts";
 

@@ -17,22 +17,22 @@ import {
   decomposeAtomicFacts,
   MAX_ASSERTION_CHARS,
   type AtomicEntityLike,
-} from "../../../src/core/brain/atomic-facts.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+} from "../../../src/core/claims/atomic-facts.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { assertValidEntityLabel } from "../../../src/core/brain/entities/canonical.ts";
-import { buildEntityIndex } from "../../../src/core/brain/entities/index-builder.ts";
+import { assertValidEntityLabel } from "../../../src/core/claims/entities/canonical.ts";
+import { buildEntityIndex } from "../../../src/core/claims/entities/index-builder.ts";
 import {
   __clearEntityLexiconCache,
   deriveEntityLexicon,
   resolveEntityLexicon,
   writeEntityLexicon,
-} from "../../../src/core/brain/entities/lexicon.ts";
-import { buildAnchorables } from "../../../src/core/brain/fact-extract.ts";
+} from "../../../src/core/claims/entities/lexicon.ts";
+import { buildAnchorables } from "../../../src/core/claims/fact-extract.ts";
 import { diarize } from "../../../src/core/brain/diarization.ts";
-import { appendStatedClaims } from "../../../src/core/brain/truth/stated-claims.ts";
+import { appendStatedClaims } from "../../../src/core/claims/truth/stated-claims.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import {
   caselessLetters,

@@ -17,14 +17,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
 import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
 import {
   createSafeguard,
   SafeguardAbortError,
   type Safeguard,
-} from "../../../../src/core/brain/safeguard.ts";
+} from "../../../../src/core/brain/policy/safeguard.ts";
 import { SESSION_ENTITY_MENTION_KIND } from "../../../../src/core/brain/link-graph/session-mining.ts";
 import {
   DEFAULT_PROMOTION_MIN_SESSIONS,

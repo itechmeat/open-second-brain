@@ -23,7 +23,7 @@ import {
   type TranscriptExportOptions,
   type TranscriptExportSummary,
 } from "../../../src/core/brain/export-transcripts.ts";
-import { dreamSessionTask } from "../../../src/core/brain/dream-queue/dream-session.ts";
+import { dreamSessionTask } from "../../../src/core/dream/queue/dream-session.ts";
 import { redactForEgress } from "../../../src/core/egress/guard.ts";
 import { EGRESS_OUTCOME } from "../../../src/core/egress/guard.ts";
 

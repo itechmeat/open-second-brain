@@ -48,32 +48,35 @@ import { EXCLUDED_DIRS, parseFrontmatterText } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { pageVisibility } from "../../graph/visibility.ts";
 import { hasPrivacyDenyMarker } from "../../graph/privacy-markers.ts";
-import { omittedPageReferenceMatcher, readContentClass } from "../provenance/content-class.ts";
+import {
+  omittedPageReferenceMatcher,
+  readContentClass,
+} from "../../sources/provenance/content-class.ts";
 import {
   PRIVATE_REGION_PLACEHOLDER,
   REDACTION_PLACEHOLDER,
   scanRawOutput,
   stripPrivateRegions,
 } from "../../redactor.ts";
-import { appendContinuitySourceInvalidation } from "../continuity/store.ts";
+import { appendContinuitySourceInvalidation } from "../../audit/continuity/store.ts";
 import {
   memoryFolderPages,
   memoryPageNamed,
   type MemoryPage,
   type StoreMemoryPage,
-} from "../memory-pages.ts";
-import { removeFile } from "../source-cleanup.ts";
+} from "../../rules/memory-pages.ts";
+import { removeFile } from "../../sources/source-cleanup.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
-import { topicKey } from "../entities/topic-key.ts";
+import { topicKey } from "../../claims/entities/topic-key.ts";
 import {
   collectExportRowsWithDenials,
   collectPreferenceRows,
   PREFERENCE_DENY_REASON,
   type ExportedPreferenceRow,
-} from "../export.ts";
-import type { RecoverabilityVerdict } from "../gates/recoverability.ts";
-import { classifyRecoverability } from "../gates/recoverability.ts";
+} from "./export.ts";
+import type { RecoverabilityVerdict } from "../../rules/gates/recoverability.ts";
+import { classifyRecoverability } from "../../rules/gates/recoverability.ts";
 import {
   BRAIN_PREFERENCES_REL,
   BRAIN_ROOT_REL,
@@ -81,7 +84,7 @@ import {
   preferencePath,
   retiredPath,
 } from "../paths.ts";
-import { guardBrainContextSnippet } from "../safety/context-guard.ts";
+import { guardBrainContextSnippet } from "../policy/safety/context-guard.ts";
 import type { DestructiveSnapshotGate } from "../notes/destructive-effects.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";

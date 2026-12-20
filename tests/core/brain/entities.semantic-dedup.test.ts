@@ -14,21 +14,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
-import { buildEntityIndex } from "../../../src/core/brain/entities/index-builder.ts";
-import { entityIdentityKey } from "../../../src/core/brain/entities/canonical.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
+import { buildEntityIndex } from "../../../src/core/claims/entities/index-builder.ts";
+import { entityIdentityKey } from "../../../src/core/claims/entities/canonical.ts";
 import {
   detectEntityAliasCandidates,
   entityLexicalAliasCandidates,
   entityEvolutionChain,
   deriveIdentityType,
   ENTITY_DEDUP_EMBEDDING_THRESHOLD,
-} from "../../../src/core/brain/entities/semantic-dedup.ts";
+} from "../../../src/core/claims/entities/semantic-dedup.ts";
 import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { resolveConfiguredEmbeddingProvider } from "../../../src/core/search/embeddings/configured-provider.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;

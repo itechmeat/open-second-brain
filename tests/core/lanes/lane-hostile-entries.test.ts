@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { lanePageExists, listLaneFiles, listLaneTree } from "../../../src/core/store/lane-pages.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";

@@ -19,14 +19,14 @@
  * stand-in.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   attentionFlowsDir,
@@ -35,15 +35,15 @@ import {
   brainStandingRulesPath,
 } from "../../../src/core/brain/paths.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
-import { parseSignal, writeSignal } from "../../../src/core/brain/signal.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
+import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import { importSession } from "../../../src/core/brain/sessions/import.ts";
 import { BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
 import {
   buildAttentionContextBlock,
   evaluateAttentionFlow,
   renderAttentionFlow,
-} from "../../../src/core/brain/attention-flows.ts";
+} from "../../../src/core/delivery/attention-flows.ts";
 import { changedPaths, treeEntries, digestVaultTree } from "../../helpers/vault-digest.ts";
 
 const CLAUDE = resolve("tests/fixtures/sessions/claude-minimal.jsonl");

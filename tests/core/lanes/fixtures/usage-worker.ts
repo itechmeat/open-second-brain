@@ -15,7 +15,7 @@ import { join } from "node:path";
 import {
   markProceduralMemoryUsed,
   reconcileProceduralMemory,
-} from "../../../../src/core/brain/procedural-memory.ts";
+} from "../../../../src/core/surface/procedural-memory.ts";
 
 const [vault, role, roundsText, id, readyDir, goFile] = process.argv.slice(2) as [
   string,

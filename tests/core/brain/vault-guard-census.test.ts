@@ -69,60 +69,60 @@ const GUARD_RE =
  * be wrong, never because asserting was inconvenient.
  */
 const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/rule-subject-summary.ts":
+  "src/core/rules/rule-subject-summary.ts":
     "writes no vault file. It keeps the counts of the rule subjects (rules not yet classified, " +
     "rules held back, strikes by agent) in the store's device-local state directory.",
   "src/core/brain/runtime-notices.ts":
     "writes no vault file. It records the day a session start showed the update's one line, " +
     "in the vault's device-local automatic-migration state folder.",
-  "src/core/brain/dream-queue/agent-check.ts":
+  "src/core/dream/queue/agent-check.ts":
     "writes no vault file. The dream agent check writes a throwaway store and its config " +
     "under the machine's device state directory and removes them by their exact paths.",
-  "src/core/brain/dream-queue/agent-executor.ts":
+  "src/core/dream/queue/agent-executor.ts":
     "writes no vault file. It writes the run's MCP config file and keeps the session's output " +
     "in the store's device-local state directory, never synced and never in a vault.",
-  "src/core/brain/dream-queue/agent-verified.ts":
+  "src/core/dream/queue/agent-verified.ts":
     "writes no vault file. The verified commands and the last run of the dream agent are " +
     "machine state under the device state directory, never synced and never in a vault.",
-  "src/core/brain/dream-queue/queue.ts":
+  "src/core/dream/queue/queue.ts":
     "writes no vault file. Its one direct write is the folder of the queue's lock under the " +
     "store's device-local state directory, never synced and never in a vault; the queue's " +
     "records go to the store through the store appender.",
-  "src/core/brain/dream-queue/run-record.ts":
+  "src/core/dream/queue/run-record.ts":
     "writes no vault file. A dream run's record and call log live in the store's device-local " +
     "state directory, mode 0600, never synced and never in a vault.",
-  "src/core/brain/dream-trigger/claim.ts":
+  "src/core/dream/trigger/claim.ts":
     "writes no vault file. The dream trigger's claim is a small token file beside the day " +
     "record under the machine's state root, never synced and never in a vault.",
-  "src/core/brain/dream-trigger/due.ts":
+  "src/core/dream/trigger/due.ts":
     "writes no vault file. It creates the folder of the dream worker's log in the store's " +
     "device-local state directory and opens an attempt there, never synced and never in a vault.",
-  "src/core/brain/dream-trigger/outcome.ts":
+  "src/core/dream/trigger/outcome.ts":
     "writes no vault file. It creates the folder of the dream trigger's claim under the " +
     "machine's state root, where a whole live run holds the claim, never synced and never " +
     "in a vault.",
-  "src/core/brain/dream-trigger/record.ts":
+  "src/core/dream/trigger/record.ts":
     "writes no vault file. The dream day record is machine state under the state root, one " +
     "small file per configured store root, never synced and never in a vault.",
-  "src/core/brain/dream-owner/owner.ts":
+  "src/core/dream/owner/owner.ts":
     "writes no vault file. Its one direct write is the dream owner's claim-seen note " +
     "in the store's device-local state directory, never synced and never in a vault; " +
     "the role's records go through the store appender.",
-  "src/core/brain/digest-brief.ts":
+  "src/core/delivery/digest-brief.ts":
     "writes only the device-local ledger of dream digest deliveries, never vault files; " +
     "the digest itself is read from the completed dream log and workrun.",
   "src/core/brain/doctor/discipline-check.ts":
     "writes only the device-local daily cache of discipline verdicts, never vault files; " +
     "the report is read from the configured vault and its job check is read-only.",
-  "src/core/brain/architect/manifests.ts":
+  "src/core/project-history/architect/manifests.ts":
     "never writes. It names `openSync` only to open a project manifest " +
     "read-only (O_RDONLY | O_NOFOLLOW | O_NONBLOCK) through one descriptor so " +
     "the read is bounded; the file lives in the scanned project, outside the vault.",
-  "src/core/brain/ingest/source-read.ts":
+  "src/core/sources/ingest/source-read.ts":
     "never writes. It names `openSync` only to open a source read-only " +
     "(O_RDONLY | O_NONBLOCK, the shared SOURCE_OPEN_FLAGS) through one " +
     "descriptor so the read is bounded, so there is no write to guard.",
-  "src/core/brain/ingest/tail-read.ts":
+  "src/core/sources/ingest/tail-read.ts":
     "never writes. Its one `openSync` reuses the read-only SOURCE_OPEN_FLAGS " +
     "for the from-offset delta read; the watermark it feeds is written by " +
     "the content manifest's guarded writer, not here.",
@@ -130,11 +130,11 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "machine-local derived cache OUTSIDE the vault (the user cache dir). It " +
     "writes nothing under Brain/, and a refusal would only cost the next " +
     "capture a full walk, so there is no vault identity to assert.",
-  "src/core/brain/intake/source-trust.ts":
+  "src/core/sources/intake/source-trust.ts":
     "never writes. It names `openSync` only to open a source read-only " +
     "(O_RDONLY | O_NOFOLLOW | O_NONBLOCK) through one descriptor so the read " +
     "is bounded, so there is no write to guard.",
-  "src/core/brain/init.ts":
+  "src/core/install/init.ts":
     "bootstrap. This is the path that CREATES the tree and stamps the marker; " +
     "gating it on the marker it is about to write would refuse `o2b brain init` " +
     "on the very root it exists to serve.",
@@ -146,14 +146,14 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "the vault-root `.gitignore`, not anything under `Brain/`, so there is no " +
     "knowledge-tree identity to assert, and the managed-block merge preserves " +
     "every operator byte outside the block.",
-  "src/core/brain/inject-failopen.ts":
+  "src/core/delivery/inject-failopen.ts":
     "fail-open injection cache. The hook contract is that a degraded injection " +
     "still returns something; a refusal here would turn a cache miss into a " +
     "broken SessionStart.",
-  "src/core/brain/anticipatory-queue.ts":
+  "src/core/delivery/anticipatory-queue.ts":
     "writes only outside the vault (the device-local anticipatory refresh " +
     "queue under the store state, keyed by a hash of the vault path)",
-  "src/core/brain/anticipatory-prune.ts":
+  "src/core/delivery/anticipatory-prune.ts":
     "retention of a derived cache. Its only caller, `refreshAnticipatoryCache`, " +
     "runs it right after its own guarded write, and a prune refused for want " +
     "of a write intent would only let the cache grow without bound.",
@@ -161,12 +161,12 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "append primitive over a caller-supplied path, the same shape as the lock " +
     "primitives above; its only caller, `appendLogEvent`, resolves the log " +
     "directory through `brainDirsForWrite` before it calls in.",
-  "src/core/brain/maintenance/lease.ts":
+  "src/core/upkeep/maintenance/lease.ts":
     "lock primitive. The lease file is how concurrent maintenance runs " +
     "serialize; the runs it protects are guarded at their own entry points, " +
     "and refusing to take a lock would strand the holder rather than protect " +
     "anything.",
-  "src/core/brain/inline-rewrite.ts":
+  "src/core/brain/notes/inline-rewrite.ts":
     "takes an absolute file path and no vault, so there is no identity to " +
     "assert against. Its only caller, `applyMarkerWritebacks`, is guarded.",
   "src/core/brain/portability/pointer.ts":
@@ -179,7 +179,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/portability/recall-sources.ts":
     "machine-local recall-source registry under the config directory, not " +
     "vault content. Keyed by `configPath`; no vault is in scope.",
-  "src/core/brain/pretool-host-backup.ts":
+  "src/core/install/pretool-host-backup.ts":
     "host-settings backup executor. It writes only beside the caller-named " +
     "host target (its `.o2b-backups` folder under the same host client " +
     "directory, each backup a stamped file inside it), outside any vault, " +
@@ -188,12 +188,12 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "the caller-supplied audit root. A host settings file has no vault " +
     "identity to assert; the executor is fail-closed on its own terms (a " +
     "failed backup denies the tool call).",
-  "src/core/brain/provenance/content-class.ts":
+  "src/core/sources/provenance/content-class.ts":
     "the stamp helper composes no path of its own: the absolute page path arrives from " +
     "the caller, its one production call site (the session import loop, " +
     "sessions/import.ts) asserts vault identity ahead of the write, and the helper only " +
     "splices the class line into the frontmatter block the shared parser already delimited.",
-  "src/core/brain/schema-mutate-store.ts":
+  "src/core/claims/schema-mutate-store.ts":
     "the store-only half of the schema lane writes nothing under the vault: its one " +
     "file is the device-local lock in the store's state directory, the pack becomes " +
     "shared settings records through `storeWrite`, which checks the store identity, " +
@@ -214,29 +214,29 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/sync-lockfile.ts":
     "lock primitive over a caller-supplied path; the writers that acquire it " +
     "are guarded at their own entry points.",
-  "src/core/brain/tar-extract.ts":
+  "src/core/snapshots/tar-extract.ts":
     "extracts a snapshot's tar stream only into the private temp directory " +
     "its caller made outside the vault; the restore that copies it into " +
     "`Brain/` is guarded.",
-  "src/core/brain/tar-writer.ts":
+  "src/core/snapshots/tar-writer.ts":
     "writes only the snapshot's tar stream into a private temp directory " +
     "outside the vault; `createSnapshot`, its one caller, is guarded.",
   // Modules outside the Brain tree, added when the census moved to src/core.
-  "src/core/agent-context/topic-tail.ts":
+  "src/core/delivery/agent-context/topic-tail.ts":
     "never writes. It opens the transcript file read-only to find line boundaries and the last stamp; no bytes on disk are changed.",
-  "src/core/bench/embedding-cache.ts":
+  "src/core/search/bench/embedding-cache.ts":
     "writes the shared benchmark vector cache in the caller-supplied bench runs directory, a disposable benchmark location outside every vault.",
-  "src/core/bench/fixture.ts":
+  "src/core/search/bench/fixture.ts":
     "builds a throwaway benchmark fixture vault under the bench runs directory for one measurement; it never opens the user's configured vault.",
-  "src/core/bench/guards.ts":
+  "src/core/search/bench/guards.ts":
     "checks that the bench runs directory can be created and written before a run; it writes no vault file and no content.",
-  "src/core/bench/phases.ts":
+  "src/core/search/bench/phases.ts":
     "writes benchmark receipts, per-question results and the run report under the bench run directory outside every vault.",
-  "src/core/bench/run-store.ts":
+  "src/core/search/bench/run-store.ts":
     "stores benchmark checkpoints and run records under the bench runs directory, a disposable measurement location outside every vault.",
-  "src/core/board/html-state.ts":
+  "src/core/pages/html-state.ts":
     "writes the board HTML page, its stamp and its lock mark in the store's device state directory, never in the vault or the store records.",
-  "src/core/board/opener.ts":
+  "src/core/pages/opener.ts":
     "never writes a file. Its only write call writes a message to standard output in the launcher script it generates.",
   "src/core/board/project-resolver.ts":
     "never writes. It opens a project manifest read-only with a size bound to resolve the project a board card names.",
@@ -254,7 +254,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the decision threshold table beside the machine configuration file, outside every vault and without building a vault path.",
   "src/core/derived-store-guard.ts":
     "never writes. It opens a derived store file read-only without following links to guard its read shape.",
-  "src/core/doctor-selftest.ts":
+  "src/core/install/doctor-selftest.ts":
     "writes a throwaway vault, config and store root under a fresh temporary directory and never opens the configured vault.",
   "src/core/doctor.ts":
     "runs a writability probe by creating and removing one transient file at the vault root and removes a config file it created; no Brain content is written.",
@@ -280,7 +280,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "records the automatic upgrade failure marker and worker lock in the derived store's machine state and asks the migration gate before writing; no Brain content is written.",
   "src/core/migration-gate.ts":
     "writes and releases the migration gate and progress files in the machine state root outside every vault; it is the gate itself and asks its own refusal rules.",
-  "src/core/process/run-program.ts":
+  "src/core/runtime/run-program.ts":
     "opens the optional child process log file in append mode at a caller-supplied log path outside every vault.",
   "src/core/pulse/outdated-facts.ts":
     "never writes. It opens the process command file read-only to read the first argument of a recorded server.",
@@ -294,11 +294,11 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the pulse trigger liveness, queue and log files in the store's device state directory, outside every vault.",
   "src/core/pulse/wake-signal.ts":
     "opens and writes the pulse wake FIFO byte in the store's device state directory; the pipe is machine-local signalling state outside every vault.",
-  "src/core/pulse/watch.ts":
+  "src/core/pages/pulse/watch.ts":
     "writes the pulse watch service state, claim and log files in the store's device state directory, outside every vault.",
-  "src/core/pulse/web-port.ts":
+  "src/core/pages/pulse/web-port.ts":
     "writes the bound pulse web port and secret files in the store's device state directory, outside every vault.",
-  "src/core/pulse/web-wake.ts":
+  "src/core/pages/pulse/web-wake.ts":
     "creates and removes the pulse wake FIFO pipe in the store's device state directory, outside every vault.",
   "src/core/reliability/audit.ts":
     "append primitive over a caller-supplied audit root; the vault audit callers assert vault identity at entry and the hook audit trail is device-local outside every vault.",
@@ -376,7 +376,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "keeps the automatic migration worker lock, state and notice in the device-local automatic migration folder outside every vault.",
   "src/core/store-migration/backup.ts":
     "copies the migration snapshot out of the vault and writes its manifest, unparseable archive and verify scratch in the device-local migration folder; it never writes into the vault.",
-  "src/core/store-migration/device-config.ts":
+  "src/core/runtime/device-config.ts":
     "updates device token copies and the vault token map only during the migration or its rollback under the held migration gate, and writes private config files.",
   "src/core/store-migration/device-evidence.ts":
     "never writes. It opens device evidence files read-only to read their tails and records.",
@@ -394,7 +394,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the store relocation state record in the device-local folder of all stores while moving a store with its copy verification.",
   "src/core/store-migration/quiesce.ts":
     "creates the migration gate lock folder in the device-local machine state root; no vault file is written.",
-  "src/core/store-migration/removal-marker.ts":
+  "src/core/store/removal-marker.ts":
     "writes the removal marker in the store's device state directory, outside every vault.",
   "src/core/store-migration/removal.ts":
     "moves the legacy vault roots into the device-local archive and writes its journal only while the removal holds the migration gate.",
@@ -434,7 +434,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the topic plan outcome record in the store's device state directory, outside every vault.",
   "src/core/topics/writer-state.ts":
     "writes the view writer release claim in the store's device state directory and appends a settings record through the guarded store writer.",
-  "src/core/trust.ts":
+  "src/core/brain/policy/trust.ts":
     "creates the backup root ignore marker beside a caller-supplied host backup directory, outside every vault.",
   "src/core/vault.ts":
     "frontmatter writers over a caller-supplied absolute path; it builds no vault path and its vault page callers assert the vault identity ahead of the write, including the tiers restore verb, the lane page writer, the note writer and the admin policy writer.",
@@ -466,73 +466,74 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
 const ASKS_THE_GATE = "asks the migration gate itself";
 
 const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/architect/manifests.ts": "never writes",
-  "src/core/brain/ingest/source-read.ts": "never writes",
-  "src/core/brain/ingest/tail-read.ts": "never writes",
-  "src/core/brain/intake/source-trust.ts": "never writes",
+  "src/core/project-history/architect/manifests.ts": "never writes",
+  "src/core/sources/ingest/source-read.ts": "never writes",
+  "src/core/sources/ingest/tail-read.ts": "never writes",
+  "src/core/sources/intake/source-trust.ts": "never writes",
   "src/core/brain/doctor/migration-check.ts": "never writes",
   "src/core/brain/runtime-notices.ts":
     "writes only outside the vault (the device-local automatic-migration state)",
-  "src/core/brain/rule-subject-summary.ts":
+  "src/core/rules/rule-subject-summary.ts":
     "writes only outside the vault (the store's device-local state)",
   "src/core/brain/dedup-index-cache.ts": "writes only outside the vault (the user cache dir)",
-  "src/core/brain/dream-owner/owner.ts":
+  "src/core/dream/owner/owner.ts":
     "writes only outside the vault (the store and its device-local state)",
-  "src/core/brain/digest-brief.ts": "writes only outside the vault (device-local delivery ledger)",
+  "src/core/delivery/digest-brief.ts":
+    "writes only outside the vault (device-local delivery ledger)",
   "src/core/brain/doctor/discipline-check.ts":
     "writes only outside the vault (device-local daily verdict cache)",
-  "src/core/brain/dream-queue/agent-check.ts": "writes only outside the vault (device state)",
-  "src/core/brain/dream-queue/agent-executor.ts": "writes only outside the vault (device state)",
-  "src/core/brain/dream-queue/agent-verified.ts": "writes only outside the vault (device state)",
-  "src/core/brain/dream-queue/queue.ts":
+  "src/core/dream/queue/agent-check.ts": "writes only outside the vault (device state)",
+  "src/core/dream/queue/agent-executor.ts": "writes only outside the vault (device state)",
+  "src/core/dream/queue/agent-verified.ts": "writes only outside the vault (device state)",
+  "src/core/dream/queue/queue.ts":
     "writes only outside the vault (the device-local queue lock and the store's records)",
-  "src/core/brain/dream-queue/run-record.ts": "writes only outside the vault (device state)",
-  "src/core/brain/dream-trigger/claim.ts": "writes only outside the vault (machine state)",
-  "src/core/brain/dream-trigger/due.ts": "writes only outside the vault (device state)",
-  "src/core/brain/dream-trigger/outcome.ts": "writes only outside the vault (machine state)",
-  "src/core/brain/dream-trigger/record.ts": "writes only outside the vault (machine state)",
-  "src/core/brain/init.ts": ASKS_THE_GATE,
+  "src/core/dream/queue/run-record.ts": "writes only outside the vault (device state)",
+  "src/core/dream/trigger/claim.ts": "writes only outside the vault (machine state)",
+  "src/core/dream/trigger/due.ts": "writes only outside the vault (device state)",
+  "src/core/dream/trigger/outcome.ts": "writes only outside the vault (machine state)",
+  "src/core/dream/trigger/record.ts": "writes only outside the vault (machine state)",
+  "src/core/install/init.ts": ASKS_THE_GATE,
   "src/core/brain/gitignore-guard.ts":
     "called by the bootstrap, after `bootstrapBrain` asked the gate for the vault",
-  "src/core/brain/inject-failopen.ts": ASKS_THE_GATE,
-  "src/core/brain/anticipatory-queue.ts":
+  "src/core/delivery/inject-failopen.ts": ASKS_THE_GATE,
+  "src/core/delivery/anticipatory-queue.ts":
     "writes only outside the vault (device-local queue, no vault path is built)",
-  "src/core/brain/anticipatory-prune.ts":
+  "src/core/delivery/anticipatory-prune.ts":
     "runs only right after its caller's guarded write, which asked the gate",
   "src/core/brain/log-append-io.ts":
     "its only caller resolved the log directory through `brainDirsForWrite`",
-  "src/core/brain/maintenance/lease.ts": ASKS_THE_GATE,
-  "src/core/brain/inline-rewrite.ts": "its only caller, `applyMarkerWritebacks`, is guarded",
+  "src/core/upkeep/maintenance/lease.ts": ASKS_THE_GATE,
+  "src/core/brain/notes/inline-rewrite.ts": "its only caller, `applyMarkerWritebacks`, is guarded",
   "src/core/brain/portability/pointer.ts": "writes outside the vault it names",
   "src/core/brain/portability/profiles.ts": "writes the machine config directory, no vault",
   "src/core/brain/portability/recall-sources.ts": "writes the machine config directory, no vault",
-  "src/core/brain/pretool-host-backup.ts":
+  "src/core/install/pretool-host-backup.ts":
     "writes beside the host settings file; its audit receipt goes through the shared appender",
-  "src/core/brain/provenance/content-class.ts":
+  "src/core/sources/provenance/content-class.ts":
     "its one call site asserted the vault identity ahead of the write",
-  "src/core/brain/schema-mutate-store.ts": "store-only: writes nothing under the vault",
+  "src/core/claims/schema-mutate-store.ts": "store-only: writes nothing under the vault",
   "src/core/brain/secrets/crypto.ts": "reached only through the guarded `secrets/store.ts`",
   "src/core/brain/secrets/envelope.ts": "reached only through the guarded `secrets/store.ts`",
   "src/core/brain/secrets/owner-copy.ts":
     "reached only through the guarded `secrets/store.ts` and the store migration's own copy step",
   "src/core/brain/sync-lockfile.ts":
     "lock primitive; the writers that take it are guarded, and the guard asks the gate",
-  "src/core/brain/tar-extract.ts":
+  "src/core/snapshots/tar-extract.ts":
     "writes outside the vault only (the restore's temp extraction folder); its caller `snapshot.ts` is guarded, and the guard asks the gate",
-  "src/core/brain/tar-writer.ts":
+  "src/core/snapshots/tar-writer.ts":
     "writes outside the vault only (the snapshot's temp tar stream); its caller `snapshot.ts` is guarded, and the guard asks the gate",
   // Migration gate answers for the modules added when the census moved to src/core.
-  "src/core/agent-context/topic-tail.ts":
+  "src/core/delivery/agent-context/topic-tail.ts":
     "never writes; its only filesystem call is a read-only open",
-  "src/core/bench/embedding-cache.ts":
+  "src/core/search/bench/embedding-cache.ts":
     "writes only the benchmark cache in the bench runs directory, outside the vault",
-  "src/core/bench/fixture.ts":
+  "src/core/search/bench/fixture.ts":
     "writes only the disposable fixture vault under the bench runs directory",
-  "src/core/bench/guards.ts": "writes only the bench runs directory, outside the vault",
-  "src/core/bench/phases.ts": "writes only benchmark artifacts in the bench runs directory",
-  "src/core/bench/run-store.ts": "writes only benchmark records in the bench runs directory",
-  "src/core/board/html-state.ts": "writes only store device state outside the vault",
-  "src/core/board/opener.ts": "writes nothing on disk",
+  "src/core/search/bench/guards.ts": "writes only the bench runs directory, outside the vault",
+  "src/core/search/bench/phases.ts": "writes only benchmark artifacts in the bench runs directory",
+  "src/core/search/bench/run-store.ts": "writes only benchmark records in the bench runs directory",
+  "src/core/pages/html-state.ts": "writes only store device state outside the vault",
+  "src/core/pages/opener.ts": "writes nothing on disk",
   "src/core/board/project-resolver.ts": "never writes; its filesystem open is read-only",
   "src/core/board/quiet-notice-day.ts": "writes only store device state outside the vault",
   "src/core/board/scan-ledger.ts": "writes only store device state outside the vault",
@@ -541,7 +542,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/decision-model/eval/mark.ts": "writes only decision-model state outside the vault",
   "src/core/decision-model/thresholds.ts": "writes only the config directory outside the vault",
   "src/core/derived-store-guard.ts": "never writes; its open is read-only",
-  "src/core/doctor-selftest.ts": "writes only a temporary directory outside the vault",
+  "src/core/install/doctor-selftest.ts": "writes only a temporary directory outside the vault",
   "src/core/doctor.ts": "writes only its transient writability probe and temporary config",
   "src/core/fs-atomic.ts":
     "helper writes caller-supplied targets; its vault content callers assert vault identity, which asks the gate, the preview artifact scratch asks the gate itself and bootstrap passes the bootstrap path",
@@ -558,7 +559,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
     "writes only the launcher stderr log path outside the vault",
   "src/core/maintenance/self-heal-upgrade-state.ts": ASKS_THE_GATE,
   "src/core/migration-gate.ts": ASKS_THE_GATE,
-  "src/core/process/run-program.ts":
+  "src/core/runtime/run-program.ts":
     "writes only the caller-supplied process log outside the vault",
   "src/core/pulse/outdated-facts.ts": "never writes; its open is read-only",
   "src/core/pulse/outdated-marks.ts": "writes only store device state outside the vault",
@@ -566,9 +567,9 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/pulse/trigger-run.ts": "writes only store device state outside the vault",
   "src/core/pulse/trigger.ts": "writes only store device state outside the vault",
   "src/core/pulse/wake-signal.ts": "writes only the wake pipe in store device state",
-  "src/core/pulse/watch.ts": "writes only store device state outside the vault",
-  "src/core/pulse/web-port.ts": "writes only store device state outside the vault",
-  "src/core/pulse/web-wake.ts": "writes only store device state outside the vault",
+  "src/core/pages/pulse/watch.ts": "writes only store device state outside the vault",
+  "src/core/pages/pulse/web-port.ts": "writes only store device state outside the vault",
+  "src/core/pages/pulse/web-wake.ts": "writes only store device state outside the vault",
   "src/core/reliability/audit.ts":
     "helper writes a caller-supplied audit root; vault callers guard the write",
   "src/core/reliability/lock.ts": "lock primitive; its callers guard the guarded work",
@@ -620,7 +621,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
     "writes only device-local automatic migration state outside the vault",
   "src/core/store-migration/backup.ts":
     "writes only the device-local migration folder outside the vault",
-  "src/core/store-migration/device-config.ts":
+  "src/core/runtime/device-config.ts":
     "runs under the migration gate it holds; its writes are the run's own",
   "src/core/store-migration/device-evidence.ts": "never writes; its opens are read-only",
   "src/core/store-migration/exporters.ts":
@@ -637,7 +638,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
     "writes only device-local relocation state outside the vault",
   "src/core/store-migration/quiesce.ts":
     "writes only the migration gate lock in machine state outside the vault",
-  "src/core/store-migration/removal-marker.ts": "writes only store device state outside the vault",
+  "src/core/store/removal-marker.ts": "writes only store device state outside the vault",
   "src/core/store-migration/removal.ts":
     "runs under the migration gate it holds; its writes are the run's own",
   "src/core/store-migration/rollback.ts":
@@ -666,7 +667,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/store/store-write.ts": "writes store records through the identity checked store writer",
   "src/core/topics/plan-outcome.ts": "writes only store device state outside the vault",
   "src/core/topics/writer-state.ts": "writes only store device state outside the vault",
-  "src/core/trust.ts": "writes only a host backup ignore marker outside the vault",
+  "src/core/brain/policy/trust.ts": "writes only a host backup ignore marker outside the vault",
   "src/core/vault.ts":
     "helper writes caller-supplied paths; its vault page callers assert vault identity, which asks the gate",
   "src/core/vault-adapter/bases.ts":

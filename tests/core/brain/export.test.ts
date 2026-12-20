@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
- * Tests for `src/core/brain/export.ts` (§28).
+ * Tests for `src/core/brain/portability/export.ts` (§28).
  *
  * Two surfaces under test:
  *   - `exportPreferencesJson` — schema, row count, field set,
@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     status H2 sections, bullet shape, empty-section omission.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,7 +24,7 @@ import {
   exportPreferencesLlmsTxtDetailed,
   PreferenceParseError,
   type PreferenceDenyKey,
-} from "../../../src/core/brain/export.ts";
+} from "../../../src/core/brain/portability/export.ts";
 import {
   PRIVACY_DENY_MARKER_VALUES,
   PRIVACY_MARKER_KEYS,
@@ -34,7 +34,7 @@ import {
   moveToRetired,
   writePreference,
   type WritePreferenceInput,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_PREFERENCE_STATUS,

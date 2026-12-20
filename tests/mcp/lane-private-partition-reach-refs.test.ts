@@ -11,14 +11,14 @@
  * local reach; a server at the local reach is the control.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { dismissTension, persistTension } from "../../src/core/brain/tensions.ts";
+import { dismissTension, persistTension } from "../../src/core/claims/tensions.ts";
 import {
   claimSourceIsPrivate,
   logRefsNamePrivatePage,

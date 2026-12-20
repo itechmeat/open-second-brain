@@ -11,7 +11,7 @@
  * because the work did not happen.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -27,7 +27,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { DREAM_PHASE } from "../../../src/core/brain/dream-phases.ts";
+import { DREAM_PHASE } from "../../../src/core/dream/dream-phases.ts";
 import {
   DREAM_STEP,
   DREAM_STEP_RUNNABLE,
@@ -35,8 +35,8 @@ import {
   runDreamStep,
 } from "../../helpers/dream-assembly.ts";
 import { brainDirs, dreamRunsDir } from "../../../src/core/brain/paths.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 let vault: string;

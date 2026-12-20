@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import {
   emitTokenImpact,
   isTokenCountMethod,
@@ -15,7 +15,7 @@ import {
   summarizeTokenImpact,
   TOKEN_COUNT_METHOD,
   TOKEN_COUNT_METHODS,
-} from "../../../src/core/brain/token-impact.ts";
+} from "../../../src/core/audit/token-impact.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
@@ -328,7 +328,7 @@ describe("the ledger no longer claims exactness over caller-supplied integers", 
 
   test("no executable line still labels a caller's integers exact", async () => {
     const source = await Bun.file(
-      fileURLToPath(new URL("../../../src/core/brain/token-impact.ts", import.meta.url)),
+      fileURLToPath(new URL("../../../src/core/audit/token-impact.ts", import.meta.url)),
     ).text();
     // Comments may (and do) explain the retired label; code may not use it
     // for anything but the documented legacy read.

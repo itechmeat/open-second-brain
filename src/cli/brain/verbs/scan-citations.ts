@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { scanCitations } from "../../../core/brain/temporal/citations.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 

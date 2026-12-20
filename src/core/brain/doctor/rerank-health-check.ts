@@ -34,7 +34,7 @@
 
 import { discoverConfig } from "../../config.ts";
 import { assertHttpEgressEndpoint } from "../../search/embeddings/http-util.ts";
-import { resolveSearchConfig } from "../../search/index.ts";
+import { resolveSearchConfig } from "../../search/search-config.ts";
 import {
   EMBEDDING_SUNSET,
   EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS,

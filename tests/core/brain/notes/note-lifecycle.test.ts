@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   BASENAME_REWRITE,
   INDEX_EVIDENCE,
@@ -45,7 +45,7 @@ import {
   noteLifecycle,
   NoteLifecycleError,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
-import { RECOVERABILITY_STATE } from "../../../../src/core/brain/gates/recoverability.ts";
+import { RECOVERABILITY_STATE } from "../../../../src/core/rules/gates/recoverability.ts";
 import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import {
@@ -54,7 +54,7 @@ import {
   settleFreshenPending,
 } from "../../../../src/core/search/freshen.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;
@@ -518,7 +518,7 @@ describe("the freshness of the evidence a rename acted on", () => {
 
 /** Stamp a vault's index without running a full index pass. */
 async function stampIndex(at: string): Promise<void> {
-  const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+  const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../../../src/core/search/store.ts");
   const store = await Store.open(
     resolveSearchConfig({
@@ -822,7 +822,7 @@ describe("the detached refresh an applied write claims", () => {
     expect(second).toHaveLength(0);
     // ...but the write is no longer dropped. A durable marker beside the
     // freshen state says a write is pending since that instant.
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const stateDir = dirname(
       resolveSearchConfig({
         configPath: defaultConfigPath(),
@@ -855,7 +855,7 @@ describe("the detached refresh an applied write claims", () => {
     note("Projects/Old.md", "x\n");
     // A held claim, so anything that tried to refresh would answer
     // `claimed` - only config-off stands between this write and it.
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const stateDir = dirname(
       resolveSearchConfig({
         configPath: defaultConfigPath(),

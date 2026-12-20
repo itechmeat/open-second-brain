@@ -13,7 +13,7 @@ import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { deadEndsDir, recordDeadEnd } from "../../src/core/brain/dead-ends.ts";
+import { deadEndsDir, recordDeadEnd } from "../../src/core/claims/dead-ends.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import {
   laneEntryInPrivate,

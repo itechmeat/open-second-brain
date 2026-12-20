@@ -18,7 +18,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { computeBrainStatus } from "../../../src/core/brain/status.ts";
+import { computeBrainStatus } from "../../../src/core/delivery/status.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { RULE_STATES_FOLLOW_RULES_RULE } from "../../../src/core/repairs/rules/rule-states-follow-rules.ts";

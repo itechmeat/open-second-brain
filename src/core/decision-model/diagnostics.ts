@@ -19,7 +19,7 @@ import {
 import { makeEntryDecisionProvider } from "./provider.ts";
 import { DECISION_MODEL_UNPRICED_ADAPTERS } from "./presets.ts";
 import type { DecisionProvider } from "./contract.ts";
-import { SecretReferenceError } from "../secret-ref.ts";
+import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
 import {
   SecretStoreKeyfileMissingError,
   SecretStoreLockedError,
@@ -32,7 +32,7 @@ import {
   todaySpendUsd,
   type DecisionEvalGrade,
 } from "./record.ts";
-import type { ContinuityRecord } from "../brain/continuity/types.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { DECISION_THRESHOLD_PROFILES } from "./questions.ts";
 import { decisionEvalSpecFor, decisionEvalSpecHash, type DecisionEvalSpec } from "./eval-spec.ts";
 import { validatedTuningMark } from "./eval/mark.ts";
@@ -49,7 +49,8 @@ export function vaultDecisionModelWarnings(vault: string | null, configPath: str
   if (vault === null) return [];
   // Lazy, as in the config resolver: the policy loader is large.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const policy = require("../brain/policy.ts") as typeof import("../brain/policy.ts");
+  const policy =
+    require("../brain/policy/config-exports.ts") as typeof import("../brain/policy/config-exports.ts");
   try {
     return policy
       .loadBrainConfigDetailed(vault, configPath)

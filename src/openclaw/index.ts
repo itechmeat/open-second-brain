@@ -14,13 +14,16 @@ import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import { discoverConfig, installNamedSecretResolver, resolveAgentName } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
-import { resolveNamedSecret, resolvedSecretLiterals } from "../core/secret-resolver.ts";
+import {
+  resolveNamedSecret,
+  resolvedSecretLiterals,
+} from "../core/brain/secrets/secret-resolver.ts";
 import { probeVaultDirectory } from "../core/vault-presence.ts";
 import { doctor } from "../core/doctor.ts";
 import { buildReminder } from "../core/identity-reminder.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../core/brain/entities/page-scope.ts";
+import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../core/claims/entities/page-scope.ts";
 import { deriveRuntimeAgentName, normalizeAgentArgument } from "../core/agent-identity.ts";
 import { vaultRelative as vaultRelativePath } from "../core/path-safety.ts";
 import { vaultPathField } from "../core/runtime/vault-path-field.ts";

@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * must keep working on its own.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,9 +19,9 @@ import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 
-import { emitIngestDedupReport } from "../../src/core/brain/dedup-telemetry.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { emitIngestDedupReport } from "../../src/core/audit/dedup-telemetry.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";

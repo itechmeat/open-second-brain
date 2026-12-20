@@ -2,32 +2,35 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "../../../core/search/index.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
-import { runDoctor } from "../../../core/brain/doctor.ts";
+import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
 import {
   auditArchiveStamps,
   type ArchiveStampAudit,
-} from "../../../core/brain/hygiene/detectors/capture-scope.ts";
+} from "../../../core/upkeep/hygiene/detectors/capture-scope.ts";
 import {
   sourceArchiveStats,
   type ArchiveStats,
-} from "../../../core/brain/provenance/source-archive.ts";
+} from "../../../core/sources/provenance/source-archive.ts";
 import { annotateEntityAliasIssues } from "../../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
-import { applyRepair, type RepairOutcome } from "../../../core/brain/diagnostics.ts";
+import { applyRepair, type RepairOutcome } from "../../../core/brain/doctor/repair.ts";
 import { type RepairConsent } from "../../../core/brain/policy/signals/consent.ts";
 import {
   applyRemediation,
   collectDriftedSlugs,
   collectWidePermissions,
   planRemediation,
-} from "../../../core/brain/health/remediation.ts";
-import { loadBrainConfigDetailed, resolveHealth } from "../../../core/brain/policy.ts";
+} from "../../../core/brain/doctor/health/remediation.ts";
+import {
+  loadBrainConfigDetailed,
+  resolveHealth,
+} from "../../../core/brain/policy/config-exports.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { NO_EXIT_KEY, noExitReasons } from "../../../core/brain/doctor-exits.ts";
+import { NO_EXIT_KEY, noExitReasons } from "../../../core/brain/doctor/exits.ts";
 import type { DoctorIssue } from "../../../core/brain/types.ts";
 import { advisoryIsLegal, emitNextSteps, type AdvisoryStream } from "../../advisory-rail.ts";
 import {
@@ -42,7 +45,7 @@ import {
   requireBrainVaultFor,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**

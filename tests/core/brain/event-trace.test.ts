@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import {
   attachTracesToEvent,
   extractEventCorrelation,
   resolveLogEventTraces,
-} from "../../../src/core/brain/event-trace.ts";
+} from "../../../src/core/audit/event-trace.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
 
 let vault: string;

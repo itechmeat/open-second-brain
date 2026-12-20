@@ -7,21 +7,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
-import { applySchemaAdminMutations } from "../../../src/core/brain/schema-admin.ts";
+import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";
 import {
   assessSchemaPackIntegrity,
   SCHEMA_DECIDED_RECORDS_FIELD,
-} from "../../../src/core/brain/schema-integrity.ts";
-import type { SchemaMutation } from "../../../src/core/brain/schema-mutate.ts";
-import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
+import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
+import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_ENTRY_KIND } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { twoMachines, use, type Machine } from "./store-only/two-machines.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

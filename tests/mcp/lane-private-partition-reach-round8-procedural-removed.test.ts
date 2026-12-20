@@ -20,7 +20,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { listProceduralMemory, proceduralEntryId } from "../../src/core/brain/procedural-memory.ts";
+import {
+  listProceduralMemory,
+  proceduralEntryId,
+} from "../../src/core/surface/procedural-memory.ts";
 import { reachView } from "../../src/core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { withPrivateShown } from "../../src/core/store/caller-reach.ts";

@@ -1,11 +1,11 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveSearchConfig } from "../../../core/search/index.ts";
-import { fileContextRecall } from "../../../core/brain/file-recall.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
+import { fileContextRecall } from "../../../core/search/file-recall.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 /**
  * `o2b brain file-context <file-path> [--limit N] [--min-bytes N] [--vault PATH] [--json]`

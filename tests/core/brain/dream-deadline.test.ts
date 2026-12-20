@@ -1,15 +1,15 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dream } from "../../helpers/dream.ts";
 import { preferencePath, retiredPath } from "../../../src/core/brain/paths.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 
 let vault: string;
 

@@ -17,7 +17,7 @@ import {
   EXTRACT_CONTRACT_VERSION,
   computeExtractionContractFingerprint,
   extractionContractFingerprint,
-} from "../../../../src/core/brain/ingest/contract.ts";
+} from "../../../../src/core/sources/ingest/contract.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

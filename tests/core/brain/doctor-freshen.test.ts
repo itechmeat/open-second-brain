@@ -9,17 +9,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { applyRepair } from "../../../src/core/brain/diagnostics.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { applyRepair } from "../../../src/core/brain/doctor/repair.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { writeFreshenState } from "../../../src/core/search/freshen.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

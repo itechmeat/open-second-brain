@@ -16,14 +16,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     lesson by name, and stamps `lastPromotedAt` on what it wrote.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { freezeVault, unfreezeVault } from "../../src/core/brain/freeze.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { freezeVault, unfreezeVault } from "../../src/core/brain/policy/freeze.ts";
 import { computeContentHash } from "../../src/core/integrity/index.ts";
 import { listLogDates, readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import {
@@ -31,9 +31,9 @@ import {
   lessonsApprovalsPath,
   readLessonApprovals,
   recordLessonApproval,
-} from "../../src/core/brain/lessons-promotion.ts";
+} from "../../src/core/rules/lessons-promotion.ts";
 import { RULES_BLOCK_MARKERS } from "../../src/core/install/rules-block.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { runCli } from "../helpers/run-cli.ts";

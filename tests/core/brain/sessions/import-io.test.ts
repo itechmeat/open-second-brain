@@ -9,7 +9,7 @@
  * `CHMOD_CANNOT_DENY` (root reads through any mode bits, and Windows maps
  * `chmod` onto the read-only attribute).
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { importSession } from "../../../../src/core/brain/sessions/import.ts";
 import { SessionImportError } from "../../../../src/core/brain/sessions/types.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 let tmp: string;

@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * so no persistent state mutates between invocations.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -19,13 +19,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream, DreamPreviewReadableError } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dreamRunsDir } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
-import type { RetireSibling } from "../../../src/core/brain/retire-siblings.ts";
+import type { RetireSibling } from "../../../src/core/rules/retire-siblings.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";

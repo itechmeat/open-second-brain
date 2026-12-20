@@ -223,7 +223,7 @@ if (process.env["OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION"] === undefined) {
 // test suite must never leave background passes behind, so the default is
 // off here; the tests of the feature turn it on while they run. The name
 // is spelled out for the reason given above (`DREAM_AUTO_ENV` in
-// `src/core/brain/dream-trigger/constants.ts`).
+// `src/core/dream/trigger/constants.ts`).
 if (process.env["OPEN_SECOND_BRAIN_DREAM_AUTO"] === undefined) {
   process.env["OPEN_SECOND_BRAIN_DREAM_AUTO"] = "false";
 }
@@ -234,7 +234,7 @@ if (process.env["OPEN_SECOND_BRAIN_DREAM_AUTO"] === undefined) {
 // must never leave a background service behind or reach the real service
 // manager, so the machine switch is off here; the tests of the feature
 // turn it on while they run. The name is spelled out for the reason given
-// above (`PULSE_WATCH_AUTO_ENV` in `src/core/pulse/watch-unit.ts`).
+// above (`PULSE_WATCH_AUTO_ENV` in `src/core/pages/pulse/watch-unit.ts`).
 if (process.env["OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO"] === undefined) {
   process.env["OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO"] = "false";
 }
@@ -297,7 +297,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
   process.env[DEFAULT_STORE_ROOT_ENV] = join(storeParent, "store");
 }
 
-// The device-local state base (`src/core/platform-dirs.ts`) holds the
+// The device-local state base (`src/core/runtime/platform-dirs.ts`) holds the
 // brain store's per-store state, the store-only switch marker and the
 // store-write counters. A test that writes the store without pointing
 // XDG_STATE_HOME at a temp dir would otherwise put them in the developer's
@@ -314,7 +314,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
   process.env["XDG_STATE_HOME"] = stateRoot;
 }
 
-// The per-user config base (`src/core/platform-dirs.ts`) holds the default
+// The per-user config base (`src/core/runtime/platform-dirs.ts`) holds the default
 // config file and the host agents' configs some install adapters fall back
 // to (`github-copilot/mcp.json`, `opencode/opencode.json`). The config FILE
 // is pinned above, but a test that clears it (or a child that resolves the
@@ -335,7 +335,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
   process.env["XDG_CONFIG_HOME"] = configRoot;
 }
 
-// The per-user data base (`src/core/platform-dirs.ts`) is where the brain
+// The per-user data base (`src/core/runtime/platform-dirs.ts`) is where the brain
 // store root and the OpenCode session spool default to. The store root is
 // pinned above, but a test that clears the variable (an empty export falls
 // back to the default root) or a spool writer would otherwise reach the
@@ -352,7 +352,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 
 // Windows keeps the per-user config/state/cache roots under
 // `%LOCALAPPDATA%` (and a few host-agent roots, e.g. Cursor's sessions,
-// under `%APPDATA%`) - see `src/core/platform-dirs.ts`. Suites isolate
+// under `%APPDATA%`) - see `src/core/runtime/platform-dirs.ts`. Suites isolate
 // themselves the POSIX way, by pointing HOME or XDG_* at a temp dir; on
 // Windows a HOME-only redirect leaves `%LOCALAPPDATA%` naming the
 // operator's REAL profile, and a test that mints a device id or an

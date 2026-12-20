@@ -22,11 +22,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { listObligations, obligationStemRel } from "../brain/obligations.ts";
+import { listObligations, obligationStemRel } from "../commitments/obligations.ts";
 import { laneTarget, quarantinedTargets } from "../store/repair-records.ts";
 import { laneStoreFold } from "../store/lane-fold-cache.ts";
 import { obligationsDir, pledgesDir } from "../brain/paths.ts";
-import { listPledges, pledgeRel } from "../brain/pledges.ts";
+import { listPledges, pledgeRel } from "../commitments/pledges.ts";
 import {
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_OBLIGATION_LEAD_DAYS,

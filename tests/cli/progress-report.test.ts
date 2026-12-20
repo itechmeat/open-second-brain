@@ -29,7 +29,7 @@ import {
   reportProgressRefusal,
 } from "../../src/cli/progress-rail.ts";
 import { PROGRESS_REASON } from "../../src/core/brain/progress.ts";
-import { OPERATION, SafeguardAbortError } from "../../src/core/brain/safeguard.ts";
+import { OPERATION, SafeguardAbortError } from "../../src/core/brain/policy/safeguard.ts";
 
 /** Run `body` with both output streams captured. */
 function captured(body: () => void): { stdout: string; stderr: string } {

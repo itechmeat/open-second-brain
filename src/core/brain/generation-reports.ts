@@ -26,9 +26,9 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
-import { emitGatedTelemetry } from "./continuity/emit.ts";
-import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
-import type { ContinuityRecord, ContinuitySourceRef } from "./continuity/types.ts";
+import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
 import { estimateTokens } from "./text/tokenizer.ts";
 
 export const GENERATION_HANDOFF_KINDS = ["write_session", "context_pack", "dream_stage"] as const;

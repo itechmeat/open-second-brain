@@ -1,5 +1,5 @@
 /**
- * Tests for src/core/brain/doctor.ts.
+ * Tests for src/core/brain/doctor/run.ts.
  *
  * Each invariant gets its own test: status-vs-folder mismatch, broken
  * wikilink, duplicate id, invalid ISO, malformed log header, unknown
@@ -26,14 +26,14 @@ import {
   signalPath,
 } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { runDoctor } from "../../src/core/brain/doctor.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
+import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

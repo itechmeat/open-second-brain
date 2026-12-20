@@ -21,7 +21,7 @@
  * device held) is a ULID or `null`; a record without it reads as `null`.
  */
 
-import { scopedRuleKey } from "../../../../../src/core/brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../../../../../src/core/rules/scoped-rule-key.ts";
 import { isUlid } from "../../../../../src/core/store/ulid.ts";
 import {
   PULSE_ANSWER_KIND,

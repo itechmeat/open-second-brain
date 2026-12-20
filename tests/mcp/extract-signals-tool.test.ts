@@ -25,9 +25,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { AUTO_EXTRACT_PER_SESSION_CAP } from "../../src/core/brain/extract-signals.ts";
-import { sessionMiningLedgerPath } from "../../src/core/brain/session-mining-ledger.ts";
-import { sessionMiningSurveysPath } from "../../src/core/brain/session-mining-surveys.ts";
+import { AUTO_EXTRACT_PER_SESSION_CAP } from "../../src/core/rules/extract-signals.ts";
+import { sessionMiningLedgerPath } from "../../src/core/rules/session-mining-ledger.ts";
+import { sessionMiningSurveysPath } from "../../src/core/rules/session-mining-surveys.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

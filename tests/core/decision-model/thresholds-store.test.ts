@@ -31,7 +31,7 @@ import {
 } from "../../../src/core/decision-model/thresholds-fit.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 
 function tempVault(): string {

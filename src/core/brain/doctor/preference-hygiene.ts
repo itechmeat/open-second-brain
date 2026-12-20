@@ -8,7 +8,7 @@
  */
 
 import { verifyContentHash } from "../../integrity/index.ts";
-import { topicKey } from "../dream-plan.ts";
+import { topicKey } from "../../dream/dream-plan.ts";
 import { findSimilarPairs, tokenise } from "../similarity.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../types.ts";
 import type { DoctorCheck } from "./check.ts";

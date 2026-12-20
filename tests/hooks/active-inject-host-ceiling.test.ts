@@ -25,7 +25,7 @@ import {
   utf16Length,
   utf8Bytes,
 } from "../../hooks/lib/host-context-ceiling.ts";
-import { splitRegroundParts } from "../../src/core/brain/reground-parts.ts";
+import { splitRegroundParts } from "../../src/core/delivery/reground-parts.ts";
 import { takeRegroundPart } from "../../hooks/lib/injection-ledger.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";

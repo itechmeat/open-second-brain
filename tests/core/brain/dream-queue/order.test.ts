@@ -4,10 +4,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import {
-  foldDreamWork,
-  type DreamWorkTraits,
-} from "../../../../src/core/brain/dream-queue/fold.ts";
+import { foldDreamWork, type DreamWorkTraits } from "../../../../src/core/dream/queue/fold.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import {
   answer,

@@ -6,17 +6,17 @@
  * `store-record-visibility.ts` withholds it at remote reach: the
  * counterparty brief, the preference export and the explorer denials.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   buildCounterpartyBrief,
   type CounterpartyBrief,
-} from "../../../../src/core/brain/counterparty-brief.ts";
-import { upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
-import { collectPreferenceRows } from "../../../../src/core/brain/export.ts";
+} from "../../../../src/core/commitments/counterparty-brief.ts";
+import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
+import { collectPreferenceRows } from "../../../../src/core/brain/portability/export.ts";
 import { collectExplorerDenials } from "../../../../src/core/brain/explorer.ts";
-import { writePreferencePageText } from "../../../../src/core/brain/preference-page-write.ts";
+import { writePreferencePageText } from "../../../../src/core/rules/preference-page-write.ts";
 import { withOperationPrivacy } from "../../../../src/core/store/operation-scope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";

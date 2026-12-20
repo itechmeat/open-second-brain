@@ -5,15 +5,18 @@
  * switched machine the signals are store records, so the index is built
  * from them, or the same rule is captured again on every run.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { computeDedupHash } from "../../../../src/core/brain/dedup-hash.ts";
-import { buildDedupIndex, loadDedupIndex } from "../../../../src/core/brain/dedup-telemetry.ts";
-import { createSafeguard, SafeguardTimeoutError } from "../../../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { buildDedupIndex, loadDedupIndex } from "../../../../src/core/audit/dedup-telemetry.ts";
+import {
+  createSafeguard,
+  SafeguardTimeoutError,
+} from "../../../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;

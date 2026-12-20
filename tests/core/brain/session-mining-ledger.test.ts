@@ -29,7 +29,7 @@ import {
   SESSION_MINING_LEDGER_SCHEMA_VERSION,
   sessionMiningLedgerPath,
   type SessionMiningEntry,
-} from "../../../src/core/brain/session-mining-ledger.ts";
+} from "../../../src/core/rules/session-mining-ledger.ts";
 import { DERIVED_STORE_DIR } from "../../../src/core/brain/path-constants.ts";
 import {
   importSessionRecall,

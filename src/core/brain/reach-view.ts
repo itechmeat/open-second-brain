@@ -28,7 +28,7 @@ import {
   isStoreRecordReadableAtReach,
   storeRecordLookup,
   storeRecordRefView,
-} from "./store-record-visibility.ts";
+} from "../rules/store-record-visibility.ts";
 import {
   UNFILTERED_ARTIFACT_REFS,
   artifactRefView,

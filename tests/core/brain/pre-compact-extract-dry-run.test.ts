@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
-import { extractPreCompactRecords } from "../../../src/core/brain/pre-compact-extract.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
+import { extractPreCompactRecords } from "../../../src/core/delivery/pre-compact-extract.ts";
 
 let vault: string;
 

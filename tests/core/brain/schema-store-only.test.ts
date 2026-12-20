@@ -10,16 +10,16 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
-import { applySchemaAdminMutations } from "../../../src/core/brain/schema-admin.ts";
-import { assessSchemaPackIntegrity } from "../../../src/core/brain/schema-integrity.ts";
-import { SCHEMA_AUDIT_STORE_NAME } from "../../../src/core/brain/schema-mutate-store.ts";
-import type { SchemaMutation } from "../../../src/core/brain/schema-mutate.ts";
-import { STORE_SCHEMA_PACK_SOURCE } from "../../../src/core/brain/schema-pack-store.ts";
-import { loadSchemaPack, readSchemaPackSource } from "../../../src/core/brain/schema-pack.ts";
+import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";
+import { assessSchemaPackIntegrity } from "../../../src/core/claims/schema-integrity.ts";
+import { SCHEMA_AUDIT_STORE_NAME } from "../../../src/core/claims/schema-mutate-store.ts";
+import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
+import { STORE_SCHEMA_PACK_SOURCE } from "../../../src/core/claims/schema-pack-store.ts";
+import { loadSchemaPack, readSchemaPackSource } from "../../../src/core/claims/schema-pack.ts";
 import {
   SETTING_ENTRY_KIND,
   SETTING_SET_KIND,
@@ -37,9 +37,9 @@ import {
   switchDevice,
 } from "./store-only/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

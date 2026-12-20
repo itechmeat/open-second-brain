@@ -29,7 +29,7 @@ import { moveDeviceLocalState } from "../../../src/core/store-migration/local-st
 import {
   copyOwnerOnly,
   ensureOwnerOnlyRoot,
-} from "../../../src/core/store-migration/owner-only-copy.ts";
+} from "../../../src/core/brain/secrets/owner-only-copy.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";

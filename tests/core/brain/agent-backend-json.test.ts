@@ -4,7 +4,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * discover-files + parse-entries so one JSON export maps to many preferences.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { mem0MemoryBackend } from "../../../src/core/brain/agent-backend/mem0.ts
 import { genericMemoryBackend } from "../../../src/core/brain/agent-backend/generic.ts";
 import { getMemoryBackend } from "../../../src/core/brain/agent-backend/registry.ts";
 import { importClaudeMemory } from "../../../src/core/brain/import-claude-memory.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 
 let tmp: string;
 

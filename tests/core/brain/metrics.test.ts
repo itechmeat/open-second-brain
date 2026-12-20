@@ -26,7 +26,7 @@ import {
   METRICS_SCHEMA_VERSION,
   MetricSurfaceError,
   metricsDir,
-} from "../../../src/core/brain/metrics.ts";
+} from "../../../src/core/audit/metrics.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

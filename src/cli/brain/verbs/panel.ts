@@ -1,4 +1,4 @@
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain panel <op>` (Agent Write Contract Suite, t_0cc6fdff):
@@ -15,15 +15,18 @@ import { readFileSync } from "node:fs";
 import {
   WriteSessionRequestError,
   sessionEnvelope,
-} from "../../../core/brain/write-session/engine.ts";
-import { openPanelSession, submitToPanelSession } from "../../../core/brain/write-session/panel.ts";
+} from "../../../core/brain/notes/write-session/engine.ts";
+import {
+  openPanelSession,
+  submitToPanelSession,
+} from "../../../core/brain/notes/write-session/panel.ts";
 import {
   listPersonas,
   removePersona,
   setPersona,
-} from "../../../core/brain/write-session/personas.ts";
-import { readWriteSession } from "../../../core/brain/write-session/store.ts";
-import type { WriteSessionEnvelope } from "../../../core/brain/write-session/types.ts";
+} from "../../../core/brain/notes/write-session/personas.ts";
+import { readWriteSession } from "../../../core/brain/notes/write-session/store.ts";
+import type { WriteSessionEnvelope } from "../../../core/brain/notes/write-session/types.ts";
 import {
   brainVerbContext,
   fail,

@@ -53,7 +53,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   assertRecoveryPointOnDisk,
   restoreSnapshotWithRecoveryPoint,
@@ -66,16 +66,16 @@ import {
   listSnapshots,
   pruneSnapshots,
   restoreSnapshot,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
-import { loadSnapshotRetentionSafe } from "../../../src/core/brain/policy.ts";
+import { loadSnapshotRetentionSafe } from "../../../src/core/brain/policy/config-exports.ts";
 import { BrainConfigError } from "../../../src/core/brain/policy/errors.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { snapshotPath, snapshotStorePath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   RECOVERABILITY_BLOCKER,
   RECOVERABILITY_STATE,
-} from "../../../src/core/brain/gates/recoverability.ts";
+} from "../../../src/core/rules/gates/recoverability.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 

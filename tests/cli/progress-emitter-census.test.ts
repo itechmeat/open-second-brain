@@ -87,17 +87,17 @@
  * enclosing-function scan that follows.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { PROGRESS_KIND } from "../../src/core/brain/progress.ts";
-import { LANE_TASKS } from "../../src/core/brain/maintenance/lane.ts";
-import { OPERATION, type Operation } from "../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { LANE_TASKS } from "../../src/core/upkeep/maintenance/lane.ts";
+import { OPERATION, type Operation } from "../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { progressRecords } from "../helpers/progress-records.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";
@@ -209,17 +209,17 @@ interface EmitterSite {
 }
 
 const EMITTERS: Readonly<Record<string, EmitterSite>> = Object.freeze({
-  "core/brain/architect/scan.ts#scanProject": {
+  "core/project-history/architect/scan.ts#scanProject": {
     entryPoint: "o2b brain architect --progress",
     operation: OPERATION.architect,
     stage: "walk",
   },
-  "core/brain/architect/generate.ts#generateArchDocs": {
+  "core/project-history/architect/generate.ts#generateArchDocs": {
     entryPoint: "o2b brain architect --progress",
     operation: OPERATION.architect,
     stage: "render",
   },
-  "core/brain/dream.ts#dreamPass": {
+  "core/dream/dream.ts#dreamPass": {
     entryPoint: "o2b brain dream --progress",
     operation: OPERATION.dream,
     stage: "scan",
@@ -230,12 +230,12 @@ const EMITTERS: Readonly<Record<string, EmitterSite>> = Object.freeze({
   // a sink, so `dream()`'s own counter stays the only voice and these
   // two stay inert; that is why the witness for each is its own entry
   // point rather than the full-pass one.
-  "core/brain/dream-scan.ts#scanBrain": {
+  "core/dream/dream-scan.ts#scanBrain": {
     entryPoint: "o2b brain dream --step scan --progress",
     operation: OPERATION.dream,
     stage: "scan",
   },
-  "core/brain/heal-run.ts#runHealEnrichment": {
+  "core/upkeep/heal-run.ts#runHealEnrichment": {
     entryPoint: "o2b brain dream --step heal-enrich --progress",
     operation: OPERATION.dream,
     stage: "heal-enrich",
@@ -306,7 +306,7 @@ const EMITTERS: Readonly<Record<string, EmitterSite>> = Object.freeze({
   // walk advances once per `sig-*.md` page in the inbox and processed
   // trees - before any parse - so any signal in the fixture produces the
   // advance, whichever arm the dream task earlier in the lane moved it to.
-  "core/brain/maintenance/relink-anchors-task.ts#runRelinkAnchors": {
+  "core/upkeep/maintenance/relink-anchors-task.ts#runRelinkAnchors": {
     entryPoint: "o2b brain maintenance run --progress",
     operation: OPERATION.relink,
     stage: "signals",

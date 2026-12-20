@@ -19,7 +19,7 @@ import { describe, expect, test } from "bun:test";
 import {
   STORAGE_ERROR_CODES,
   StorageCapacityError,
-} from "../../src/core/brain/storage/capacity-error.ts";
+} from "../../src/core/upkeep/storage/capacity-error.ts";
 import {
   TOOL_ERROR_CODES,
   codeForError,

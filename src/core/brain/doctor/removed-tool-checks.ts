@@ -45,9 +45,9 @@ const REMOVED_TOOL_SITE = "brain.doctor.removedToolReference";
  * each existing file is read once for removed-tool references, in this
  * order, for reporting only. `GEMINI.md` is absent here while the
  * instruction-file ceiling (`TRACKED_FILES`,
- * `src/core/brain/trust/instruction-file-ceiling.ts`) and the write-back
+ * `src/core/rules/trust/instruction-file-ceiling.ts`) and the write-back
  * contract audit (`AGENT_INSTRUCTION_FILES`,
- * `src/core/brain/writeback-contract.ts`) both include it - whether the
+ * `src/core/brain/notes/writeback-contract.ts`) both include it - whether the
  * omission is deliberate is an open question recorded here, never
  * answered by a silent unification. Which file an operative host actually
  * reads is a different question again, answered by

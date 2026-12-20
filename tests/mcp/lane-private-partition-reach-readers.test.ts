@@ -20,8 +20,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { proceduralEntryId } from "../../src/core/brain/procedural-memory.ts";
-import { setIntention } from "../../src/core/brain/intentions.ts";
+import { proceduralEntryId } from "../../src/core/surface/procedural-memory.ts";
+import { setIntention } from "../../src/core/commitments/intentions.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { MCPServer } from "../../src/mcp/server.ts";

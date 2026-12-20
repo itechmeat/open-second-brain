@@ -31,7 +31,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { cmdBrainStorage } from "../../../../src/cli/brain/verbs/storage.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { brainConfigPath } from "../../../../src/core/brain/paths.ts";
 import {
@@ -39,12 +39,12 @@ import {
   listMetrics,
   appendMetric,
   type MetricRecord,
-} from "../../../../src/core/brain/metrics.ts";
+} from "../../../../src/core/audit/metrics.ts";
 import {
   STORAGE_USAGE_METRIC_SURFACE,
   STORAGE_FORECAST_TIER,
-} from "../../../../src/core/brain/storage/forecast.ts";
-import { measureStorageUsage } from "../../../../src/core/brain/storage/usage.ts";
+} from "../../../../src/core/upkeep/storage/forecast.ts";
+import { measureStorageUsage } from "../../../../src/core/upkeep/storage/usage.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";

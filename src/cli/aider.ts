@@ -36,7 +36,7 @@ import {
   resolveAiderSidecarPath,
   type AiderSpawnResult,
 } from "../core/install/adapters/aider-wrapper.ts";
-import { extractPreCompactRecords } from "../core/brain/pre-compact-extract.ts";
+import { extractPreCompactRecords } from "../core/delivery/pre-compact-extract.ts";
 
 export async function handleAiderSubcommand(argv: string[]): Promise<number> {
   const verb = argv[0];

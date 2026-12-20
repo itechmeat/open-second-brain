@@ -13,15 +13,15 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 
 import { parseRecallBenchmarkDataset, runRecallBenchmark } from "../../../core/search/benchmark.ts";
-import { appendMetric } from "../../../core/brain/metrics.ts";
+import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/index.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain benchmark run --dataset <path> [--k N] [--expand]  [--vault <path>] [--json]";

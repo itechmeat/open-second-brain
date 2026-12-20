@@ -33,19 +33,19 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
-import { CorrectionError, correct } from "../../../../src/core/brain/lifecycle/correction.ts";
+import { CorrectionError, correct } from "../../../../src/core/rules/lifecycle/correction.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { appendClaimEvent, readClaimEvents } from "../../../../src/core/brain/truth/store.ts";
-import { computeTruthStateWithConflicts } from "../../../../src/core/brain/truth/conflicts.ts";
-import { readDecisionChangeReceipts } from "../../../../src/core/brain/decisions/receipts.ts";
+import { appendClaimEvent, readClaimEvents } from "../../../../src/core/claims/truth/store.ts";
+import { computeTruthStateWithConflicts } from "../../../../src/core/claims/truth/conflicts.ts";
+import { readDecisionChangeReceipts } from "../../../../src/core/commitments/decisions/receipts.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
-import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../../src/core/rules/memory-pages.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 // The store pages the claim graph is built from, as the command that

@@ -17,8 +17,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateArchDocs } from "../../../src/core/brain/architect/generate.ts";
-import type { GenerateArchDocsResult } from "../../../src/core/brain/architect/generate.ts";
+import { generateArchDocs } from "../../../src/core/project-history/architect/generate.ts";
+import type { GenerateArchDocsResult } from "../../../src/core/project-history/architect/generate.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 let tmp: string;

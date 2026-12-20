@@ -9,8 +9,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { CAPTURE_SCOPE } from "../../src/core/brain/provenance/capture-scope.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { CAPTURE_SCOPE } from "../../src/core/sources/provenance/capture-scope.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { RESEARCH_TOOLS } from "../../src/mcp/brain/research-tools.ts";

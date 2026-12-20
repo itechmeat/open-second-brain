@@ -10,7 +10,7 @@ import {
   readDreamOwner,
   releaseDreamOwner,
   withDreamPassLock,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import { isLockContention, STORE_LOCK_STALE_MS } from "../../../../src/core/store/local-lock.ts";
 import { startDreamPassHolder } from "../../../helpers/dream-pass-holder.ts";
 import { makeMachines, type Machines } from "../../view/fixtures/machines.ts";

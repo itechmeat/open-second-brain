@@ -1,7 +1,7 @@
 import {
   aggregateQueryDemand,
   serializeQueryDemandReport,
-} from "../../../core/brain/query-demand.ts";
+} from "../../../core/search/query-demand.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 /**

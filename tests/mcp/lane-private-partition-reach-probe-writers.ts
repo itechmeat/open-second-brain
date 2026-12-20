@@ -10,16 +10,16 @@
  * so a mark found in an answer names the lane and the entry it came from.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { join } from "node:path";
 
-import { openDecision } from "../../src/core/brain/decisions/open-store.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { setIntention } from "../../src/core/brain/intentions.ts";
-import { addObligation } from "../../src/core/brain/obligations.ts";
-import { createPledgePage } from "../../src/core/brain/pledges.ts";
-import { persistTension } from "../../src/core/brain/tensions.ts";
-import { createTriggers } from "../../src/core/brain/triggers/store.ts";
+import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { setIntention } from "../../src/core/commitments/intentions.ts";
+import { addObligation } from "../../src/core/commitments/obligations.ts";
+import { createPledgePage } from "../../src/core/commitments/pledges.ts";
+import { persistTension } from "../../src/core/claims/tensions.ts";
+import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
 import { attentionFlowsDir } from "../../src/core/brain/paths.ts";
 import { writeLanePage, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { brainRelOfEntry } from "../../src/core/store/lane-paths.ts";

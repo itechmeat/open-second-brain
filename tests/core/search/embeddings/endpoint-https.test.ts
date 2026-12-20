@@ -17,11 +17,11 @@ import { assertHttpEgressEndpoint } from "../../../../src/core/search/embeddings
 import { OpenAICompatProvider } from "../../../../src/core/search/embeddings/openai-compat.ts";
 import { resolveOpenAiCompatEndpoint } from "../../../../src/core/search/embeddings/provider-resolve.ts";
 import { addProviderProfile } from "../../../../src/core/search/embeddings/registry.ts";
-import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { CrossEncoderRerankProvider } from "../../../../src/core/search/rerank/cross-encoder.ts";
 import { SearchError } from "../../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 /**
  * The operator's per-endpoint plain-http opt-out.

@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { freezeVault, unfreezeVault } from "../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../src/core/brain/policy/freeze.ts";
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { listLogDates, readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";

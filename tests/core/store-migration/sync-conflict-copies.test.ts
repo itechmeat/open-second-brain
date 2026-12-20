@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { join } from "node:path";
 
@@ -43,7 +43,7 @@ import {
 } from "./fixtures/sync-leftovers.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

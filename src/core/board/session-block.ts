@@ -39,7 +39,7 @@
  * Nothing here writes anything.
  */
 
-import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";

@@ -1,7 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildDailyBrief } from "../../../core/brain/temporal/daily-brief.ts";
-import { loadTemporalConfigSafe } from "../../../core/brain/policy.ts";
+import { loadTemporalConfigSafe } from "../../../core/brain/policy/config-exports.ts";
 import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 

@@ -17,15 +17,15 @@ import {
   COLLISION_WINDOW_DAYS,
   collisionCandidates,
   detectAgentCollisions,
-} from "../../../../src/core/brain/truth/collision.ts";
-import { appendClaimEvent } from "../../../../src/core/brain/truth/store.ts";
-import { listTriggers } from "../../../../src/core/brain/triggers/store.ts";
-import { scanTriggers } from "../../../../src/core/brain/triggers/scan.ts";
-import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+} from "../../../../src/core/claims/truth/collision.ts";
+import { appendClaimEvent } from "../../../../src/core/claims/truth/store.ts";
+import { listTriggers } from "../../../../src/core/commitments/triggers/store.ts";
+import { scanTriggers } from "../../../../src/core/commitments/triggers/scan.ts";
+import type { ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 

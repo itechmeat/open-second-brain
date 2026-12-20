@@ -4,17 +4,17 @@
  * input before their shards meet, and once the shards meet the fold holds
  * both, with no capture lost.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import {
   createWriteSession,
   listWriteSessions,
-} from "../../../src/core/brain/write-session/store.ts";
-import type { WriteSessionRecord } from "../../../src/core/brain/write-session/types.ts";
+} from "../../../src/core/brain/notes/write-session/store.ts";
+import type { WriteSessionRecord } from "../../../src/core/brain/notes/write-session/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";

@@ -14,11 +14,11 @@ import { spawnSync } from "node:child_process";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { brainDirs, brainManualPath } from "../../../src/core/brain/paths.ts";
-import * as upgradeModule from "../../../src/core/brain/upgrade.ts";
-import { planUpgrade } from "../../../src/core/brain/upgrade.ts";
+import * as upgradeModule from "../../../src/core/maintenance/upgrade.ts";
+import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   holdMigrationGate,
@@ -50,7 +50,7 @@ import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { pinHome } from "../../helpers/temp-dir.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
 pinHome("o2b-self-heal-home-");

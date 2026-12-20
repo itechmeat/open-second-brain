@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * preference page is forgotten by its preference record, and the user's
  * original files are removed only behind the vault adapter's guard.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,9 +14,9 @@ import {
   loadPreference,
   moveToRetired,
   writePreference,
-} from "../../../src/core/brain/preference.ts";
-import { deleteBySource, removeFile } from "../../../src/core/brain/source-cleanup.ts";
-import { storeMemoryPageAt } from "../../../src/core/brain/memory-pages.ts";
+} from "../../../src/core/rules/preference.ts";
+import { deleteBySource, removeFile } from "../../../src/core/sources/source-cleanup.ts";
+import { storeMemoryPageAt } from "../../../src/core/rules/memory-pages.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";

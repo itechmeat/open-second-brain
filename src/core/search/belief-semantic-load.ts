@@ -41,7 +41,7 @@ import {
   scoreBeliefsByVector,
   type BeliefVectorScores,
   type StoredBeliefVector,
-} from "../brain/belief-semantic.ts";
+} from "../claims/belief-semantic.ts";
 
 /** The one query spend of the semantic mode, disclosed rather than hidden. */
 export interface BeliefSemanticQueryReport {

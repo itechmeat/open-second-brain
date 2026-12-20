@@ -7,7 +7,7 @@
  * (change `lane-private-partition-reach`, the review round).
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -16,8 +16,8 @@ import { readerRefView } from "../../src/core/brain/artifact-ref-view.ts";
 import { ownerScopeView } from "../../src/core/brain/owner-scope-view.ts";
 import { reachView } from "../../src/core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { persistTension } from "../../src/core/brain/tensions.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { persistTension } from "../../src/core/claims/tensions.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";

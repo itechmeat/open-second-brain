@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { importClaudeMemory, ConflictsError } from "../../../core/brain/import-claude-memory.ts";
 import {
   getMemoryBackend,

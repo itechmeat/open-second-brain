@@ -12,10 +12,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { packContext } from "../../../src/core/brain/context-pack.ts";
-import { archiveEntity, upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import { archiveEntity, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = new Date("2026-06-01T00:00:00Z");
 const AGENT = "test-agent";

@@ -6,7 +6,7 @@
  */
 
 import { columnLabel, type BoardColumn } from "../board/constants.ts";
-import type { PersonFacet } from "../brain/rule-subject.ts";
+import type { PersonFacet } from "../rules/rule-subject.ts";
 import type { TopicLogClass, TopicShownStatus } from "../topics/constants.ts";
 
 /** Log classes a topic page shows (every class but `routine`). */

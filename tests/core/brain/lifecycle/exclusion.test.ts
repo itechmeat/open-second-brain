@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
-import { regenerateActive } from "../../../../src/core/brain/active.ts";
+import { regenerateActive } from "../../../../src/core/rules/active.ts";
 import { brainActivePath } from "../../../../src/core/brain/paths.ts";
-import { tombstone } from "../../../../src/core/brain/lifecycle/tombstone.ts";
+import { tombstone } from "../../../../src/core/rules/lifecycle/tombstone.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;

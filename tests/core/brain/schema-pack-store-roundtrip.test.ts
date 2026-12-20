@@ -10,8 +10,8 @@ import {
   SCHEMA_PACK_FIELDS,
   storeSchemaFields,
   writeSchemaPackToStore,
-} from "../../../src/core/brain/schema-pack-store.ts";
-import { parseSchemaPack, renderSchemaBlock } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-pack-store.ts";
+import { parseSchemaPack, renderSchemaBlock } from "../../../src/core/claims/schema-pack.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;

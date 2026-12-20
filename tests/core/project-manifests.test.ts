@@ -7,7 +7,7 @@ import {
   DEPENDENCY_MANIFESTS,
   MANIFEST_ECOSYSTEM,
   manifestSpecFor,
-} from "../../src/core/project-manifests.ts";
+} from "../../src/core/project-history/project-manifests.ts";
 
 describe("project manifest vocabulary", () => {
   test("the dependency manifests are the eight specs, in precedence order", () => {
@@ -56,7 +56,7 @@ describe("project manifest vocabulary", () => {
   // a comment. The real guard is the Node bundle test and the openclaw-bundle gate.
   test("the module stays Node-safe: it is bundled, so it names no Bun API", () => {
     const source = readFileSync(
-      join(import.meta.dir, "../../src/core/project-manifests.ts"),
+      join(import.meta.dir, "../../src/core/project-history/project-manifests.ts"),
       "utf8",
     );
     expect(source).not.toContain("Bun.");

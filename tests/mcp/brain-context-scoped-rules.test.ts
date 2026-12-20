@@ -21,11 +21,11 @@ import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import type { MCPServerRuntimeOptions } from "../../src/mcp/server.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { STANDING_RULES_HEADER } from "../../src/core/brain/standing-rules.ts";
+import { STANDING_RULES_HEADER } from "../../src/core/rules/standing-rules.ts";
 import {
   SCOPED_RULES_HEADER,
   SCOPED_RULES_HOST_UNREADABLE_NOTICE,
-} from "../../src/core/brain/scoped-rules.ts";
+} from "../../src/core/rules/scoped-rules.ts";
 import { resolveInstallationSecret } from "../../src/core/config.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";

@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { BrainManifestDerivedStore } from "../../src/core/brain/manifest.ts";
-import type { RestoreDerivedStoreResult } from "../../src/core/brain/snapshot.ts";
+import type { RestoreDerivedStoreResult } from "../../src/core/snapshots/snapshot.ts";
 import {
   renderDerivedStoreCoverage,
   renderDerivedStoreRestore,

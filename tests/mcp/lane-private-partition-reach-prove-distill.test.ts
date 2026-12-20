@@ -15,7 +15,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sourceIdentityHash } from "../../src/core/brain/provenance/provenance.ts";
+import { sourceIdentityHash } from "../../src/core/sources/provenance/provenance.ts";
 import { distillationPagePath } from "../../src/core/brain/paths.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate, moveLanePage } from "../../src/core/store/lane-pages.ts";

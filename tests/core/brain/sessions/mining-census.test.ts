@@ -22,24 +22,24 @@
  * Nothing here writes either.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainConfigPath } from "../../../../src/core/brain/paths.ts";
 import {
   commitExtractedSignals,
   planExtractSignals,
-} from "../../../../src/core/brain/extract-signals.ts";
+} from "../../../../src/core/rules/extract-signals.ts";
 import {
   minedTurnsHash,
   sessionMiningLedgerPath,
-} from "../../../../src/core/brain/session-mining-ledger.ts";
-import { buildCaptureBoundary } from "../../../../src/core/brain/capture-boundary.ts";
+} from "../../../../src/core/rules/session-mining-ledger.ts";
+import { buildCaptureBoundary } from "../../../../src/core/rules/capture-boundary.ts";
 import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
 import {
   recordSessionImports,
@@ -50,8 +50,8 @@ import { importSession } from "../../../../src/core/brain/sessions/import.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
 import { DERIVED_STORE_DIR } from "../../../../src/core/brain/path-constants.ts";
-import * as continuityStore from "../../../../src/core/brain/continuity/store.ts";
-import type { AppendContinuityRecordInput } from "../../../../src/core/brain/continuity/types.ts";
+import * as continuityStore from "../../../../src/core/audit/continuity/store.ts";
+import type { AppendContinuityRecordInput } from "../../../../src/core/audit/continuity/types.ts";
 
 let tmp: string;
 let vault: string;

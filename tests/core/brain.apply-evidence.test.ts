@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,11 +8,11 @@ import { join } from "node:path";
 import {
   BrainPreferenceNotFoundError,
   appendApplyEvidence,
-} from "../../src/core/brain/apply-evidence.ts";
+} from "../../src/core/rules/apply-evidence.ts";
 import { parseLogDay } from "../../src/core/brain/log.ts";
 import { brainConfigPath, logPath } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 

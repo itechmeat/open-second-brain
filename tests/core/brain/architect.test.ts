@@ -17,8 +17,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ArchWriteError, generateArchDocs } from "../../../src/core/brain/architect/generate.ts";
-import { ARCHITECT_STAGE, scanProject } from "../../../src/core/brain/architect/scan.ts";
+import {
+  ArchWriteError,
+  generateArchDocs,
+} from "../../../src/core/project-history/architect/generate.ts";
+import { ARCHITECT_STAGE, scanProject } from "../../../src/core/project-history/architect/scan.ts";
 import { PROGRESS_KIND } from "../../../src/core/brain/progress.ts";
 import { RegionError } from "../../../src/core/brain/regions.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -213,7 +216,10 @@ function renderUnderCollation(locale: string, reversed: boolean): string {
       LC_ALL: locale,
       LANG: locale,
       O2B_TEST_REVERSE_COLLATION: reversed ? "1" : "0",
-      O2B_TEST_GENERATE: join(import.meta.dir, "../../../src/core/brain/architect/generate.ts"),
+      O2B_TEST_GENERATE: join(
+        import.meta.dir,
+        "../../../src/core/project-history/architect/generate.ts",
+      ),
       O2B_TEST_VAULT: childVault,
       O2B_TEST_PROJECT: project,
     },

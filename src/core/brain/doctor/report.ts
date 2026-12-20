@@ -8,7 +8,7 @@
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
-import type { SemanticHealthReport } from "../health/reconcile.ts";
+import type { SemanticHealthReport } from "./health/reconcile.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
@@ -75,7 +75,7 @@ export interface RunDoctorOptions {
    * defaults to all-zero counts and the trust verdict is computed
    * against doctor signals alone.
    */
-  readonly dreamSummary?: import("../trust/operator-summary.ts").OperatorDreamSummary;
+  readonly dreamSummary?: import("../../rules/trust/operator-summary.ts").OperatorDreamSummary;
   /**
    * Optional resolved guardrail config (v0.10.16). When omitted,
    * `BRAIN_GUARDRAIL_DEFAULTS` are used. Drives the

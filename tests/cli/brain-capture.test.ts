@@ -25,8 +25,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { listStagedCaptures } from "../../src/core/brain/capture/capture-note.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { listStagedCaptures } from "../../src/core/sources/capture/capture-note.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

@@ -23,24 +23,24 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { collectAttestationManifest } from "../../../../src/core/brain/attestation/digest.ts";
-import { buildAttestationRecord } from "../../../../src/core/brain/attestation/record.ts";
+import { collectAttestationManifest } from "../../../../src/core/audit/attestation/digest.ts";
+import { buildAttestationRecord } from "../../../../src/core/audit/attestation/record.ts";
 import {
   generateAttestationKeypair,
   signAttestationRecord,
-} from "../../../../src/core/brain/attestation/signing.ts";
-import { verifyAttestation } from "../../../../src/core/brain/attestation/verify.ts";
+} from "../../../../src/core/audit/attestation/signing.ts";
+import { verifyAttestation } from "../../../../src/core/audit/attestation/verify.ts";
 import { acquireLogLock, appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { brainDirs, logShardJsonlPath } from "../../../../src/core/brain/paths.ts";
 import { hookAuditDir } from "../../../../src/core/state/machine-state-paths.ts";
-import { appendPrefAudit } from "../../../../src/core/brain/pref-audit.ts";
-import { recordWorkIdentityMarker } from "../../../../src/core/brain/lineage/identity.ts";
+import { appendPrefAudit } from "../../../../src/core/rules/pref-audit.ts";
+import { recordWorkIdentityMarker } from "../../../../src/core/audit/lineage/identity.ts";
 import { PREF_AUDIT_OP } from "../../../../src/core/brain/types.ts";
 import { appendAuditRecord } from "../../../../src/core/reliability/audit.ts";
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
-import { noopSafeguard, SafeguardAbortError } from "../../../../src/core/brain/safeguard.ts";
-import { gitStoreDir } from "../../../../src/core/brain/git/store.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
+import { noopSafeguard, SafeguardAbortError } from "../../../../src/core/brain/policy/safeguard.ts";
+import { gitStoreDir } from "../../../../src/core/project-history/git/store.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 

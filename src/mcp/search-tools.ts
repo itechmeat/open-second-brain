@@ -23,16 +23,19 @@ import {
   serializeEvidencePack,
   serializeSearchCard,
   serializeIndexStatus,
-} from "../core/search/index.ts";
+} from "../core/search/search-config.ts";
 import { evaluateGradedSurfacing } from "../core/search/surfacing-gate.ts";
 import { SURFACING_TIERS } from "../core/search/surfacing-key.ts";
-import { normalizeSessionFocus, parseStructuredRecallQueryDocument } from "../core/search/index.ts";
-import type { BrainSearchResult, SearchOutcome } from "../core/search/index.ts";
+import {
+  normalizeSessionFocus,
+  parseStructuredRecallQueryDocument,
+} from "../core/search/search-config.ts";
+import type { BrainSearchResult, SearchOutcome } from "../core/search/search-config.ts";
 import { parseDegreePredicate, type DegreePredicate } from "../core/search/property-filter.ts";
 import { SEARCH_KINDS, isSearchKind } from "../core/search/property-pushdown.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/graph/visibility.ts";
 import { searchAcrossVaults } from "../core/search/cross-vault.ts";
-import { fileContextRecall } from "../core/brain/file-recall.ts";
+import { fileContextRecall } from "../core/search/file-recall.ts";
 import { withTimeout } from "../core/search/with-timeout.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
 import {
@@ -45,13 +48,13 @@ import {
   resolveRecallAdequacyThresholds,
   resolveRecallGateTelemetry,
 } from "../core/config.ts";
-import { assessRecallAdequacy } from "../core/brain/recall-adequacy.ts";
+import { assessRecallAdequacy } from "../core/search/recall-adequacy.ts";
 import {
   NEGATIVE_RECALL_STATE,
   NEGATIVE_RECALL_UNKNOWN_REASONS,
   type NegativeRecallState,
   type NegativeRecallVerdict,
-} from "../core/brain/negative-recall.ts";
+} from "../core/search/negative-recall.ts";
 import {
   RETRIEVAL_DEGRADATION_CODES,
   RETRIEVAL_TRAIL_KEY,
@@ -116,12 +119,12 @@ import {
   recallTelemetryEnvelope,
   type RecallQualitySignals,
   type RecallSignalsUnmeasured,
-} from "../core/brain/recall-telemetry.ts";
-import { emitGateTelemetry, emitNegativeRecallTelemetry } from "../core/brain/gate-telemetry.ts";
-import { emitGatedTelemetry } from "../core/brain/continuity/emit.ts";
-import { recordQueryDemand, recordRecallAdequacyDemand } from "../core/brain/query-demand.ts";
+} from "../core/search/recall-telemetry.ts";
+import { emitGateTelemetry, emitNegativeRecallTelemetry } from "../core/audit/gate-telemetry.ts";
+import { emitGatedTelemetry } from "../core/audit/continuity/emit.ts";
+import { recordQueryDemand, recordRecallAdequacyDemand } from "../core/search/query-demand.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 /**
  * The longest `query` a recall tool accepts, advertised and enforced from

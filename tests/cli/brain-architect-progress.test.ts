@@ -19,8 +19,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateArchDocs } from "../../src/core/brain/architect/generate.ts";
-import { createSafeguard, OPERATION, SafeguardAbortError } from "../../src/core/brain/safeguard.ts";
+import { generateArchDocs } from "../../src/core/project-history/architect/generate.ts";
+import {
+  createSafeguard,
+  OPERATION,
+  SafeguardAbortError,
+} from "../../src/core/brain/policy/safeguard.ts";
 import { progressRecords, STAGE_IDENTIFIER } from "../helpers/progress-records.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

@@ -29,16 +29,16 @@ import {
   MERGE_CHAIN_MAX_DEPTH,
   reportMergeChain,
   resolveCanonicalId,
-} from "../../../src/core/brain/page-meta/page-id.ts";
+} from "../../../src/core/brain/notes/page-meta/page-id.ts";
 import {
   MERGE_CHAIN_DANGLING_CODE,
   mergeChainDanglingCheck,
 } from "../../../src/core/brain/doctor/merge-chain-check.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
-import { DOCTOR_EXIT_EXCLUSIONS, doctorExitReason } from "../../../src/core/brain/doctor-exits.ts";
+import { DOCTOR_EXIT_EXCLUSIONS, doctorExitReason } from "../../../src/core/brain/doctor/exits.ts";
 import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
 import type { DoctorUncertainEntry } from "../../../src/core/brain/doctor/report.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { DEGRADATION_CODE } from "../../../src/core/integrity/degradation.ts";

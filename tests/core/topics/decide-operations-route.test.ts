@@ -6,8 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import { dreamWorkOperation } from "../../../src/core/brain/dream-queue/operations.ts";
-import { produceWork, takeWork } from "../../../src/core/brain/dream-queue/queue.ts";
+import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
+import { produceWork, takeWork } from "../../../src/core/dream/queue/queue.ts";
 import {
   CLOSED_OPERATIONS,
   closedProduceSpec,

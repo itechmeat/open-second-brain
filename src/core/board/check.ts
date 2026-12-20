@@ -24,8 +24,8 @@
  * private partition `needs-private` (L2, L3).
  */
 
-import { readLineageLedger } from "../brain/lineage/ledger.ts";
-import { resolveSessionLineage } from "../brain/lineage/resolve.ts";
+import { readLineageLedger } from "../audit/lineage/ledger.ts";
+import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";

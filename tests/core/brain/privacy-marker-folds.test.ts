@@ -14,31 +14,31 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * reserved token.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { emptyPlan, type ScanResult } from "../../../src/core/brain/dream-plan.ts";
+import { emptyPlan, type ScanResult } from "../../../src/core/dream/dream-plan.ts";
 import {
   planCrossTopicRules,
   type ResolvedCrossTopicConfig,
-} from "../../../src/core/brain/dream-plan-cross-topic.ts";
-import type { RefreshResult } from "../../../src/core/brain/dream-refresh.ts";
+} from "../../../src/core/dream/dream-plan-cross-topic.ts";
+import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
 import {
   buildCounterpartyBrief,
   type CounterpartyBrief,
   type CounterpartyBriefAbstention,
-} from "../../../src/core/brain/counterparty-brief.ts";
-import { addPledge } from "../../../src/core/brain/pledges.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+} from "../../../src/core/commitments/counterparty-brief.ts";
+import { addPledge } from "../../../src/core/commitments/pledges.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { brainConfigPath, preferencePath } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   pageVisibility,

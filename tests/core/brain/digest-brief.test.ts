@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { renderDigestBrief } from "../../../src/core/brain/digest-brief.ts";
+import { renderDigestBrief } from "../../../src/core/delivery/digest-brief.ts";
 import type { BrainLogEntry } from "../../../src/core/brain/log.ts";
 
 function entry(body: BrainLogEntry["body"]): BrainLogEntry {

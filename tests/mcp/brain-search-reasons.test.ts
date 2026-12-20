@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /** A round commit token shared by the partition probes; assembled from parts. */
 const COMMIT_TOKEN = fakeCredential("drt", "-3-abc");

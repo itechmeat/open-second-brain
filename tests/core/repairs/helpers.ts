@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { canonicalJson } from "../../../src/core/integrity/digest.ts";
-import { foldRuleSubjects } from "../../../src/core/brain/rule-subject.ts";
+import { foldRuleSubjects } from "../../../src/core/rules/rule-subject.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
 import { foldQuarantine } from "../../../src/core/repairs/records.ts";

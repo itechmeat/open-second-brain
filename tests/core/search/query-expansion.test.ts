@@ -8,7 +8,7 @@
  * Opt-in via `search(config, {expand: true})`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { expandQuery } from "../../../src/core/search/query-expansion.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";

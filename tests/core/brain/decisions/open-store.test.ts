@@ -26,12 +26,12 @@ import lockfile from "proper-lockfile";
 
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
-import { queryDecisionChangeHistory } from "../../../../src/core/brain/decisions/receipts.ts";
+import { queryDecisionChangeHistory } from "../../../../src/core/commitments/decisions/receipts.ts";
 import {
   listDecisions,
   recordDecision,
   showDecision,
-} from "../../../../src/core/brain/decisions/record.ts";
+} from "../../../../src/core/commitments/decisions/record.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { BRAIN_DECISIONS_REL } from "../../../../src/core/brain/path-constants.ts";
@@ -49,7 +49,7 @@ import {
   openQuestionHash,
   resolveOpenDecision,
   showOpenDecision,
-} from "../../../../src/core/brain/decisions/open-store.ts";
+} from "../../../../src/core/commitments/decisions/open-store.ts";
 
 // The log mirror is best-effort by contract; the mirror-failure test below
 // needs the real appendLogEvent to throw for ONE event kind while every

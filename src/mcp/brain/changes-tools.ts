@@ -25,7 +25,7 @@ import {
   type ToolDefinition,
 } from "../tool-contract.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 async function toolBrainChanges(
   ctx: ServerContext,

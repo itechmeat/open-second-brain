@@ -93,7 +93,7 @@ import {
   pulseWatchUnitUpkeep,
 } from "./pulse-watch-unit.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /**
  * Every code this verb can return, named once so the docblock above, the

@@ -29,7 +29,7 @@ import { runDecision } from "../../../src/core/decision-model/run.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const ALL_ENFORCE = DECISION_MODEL_USES.map((use) => `${use}:enforce`).join(",");
 const KEY_VAR = "O2B_TEST_PROFILES_ALL_USES_KEY";

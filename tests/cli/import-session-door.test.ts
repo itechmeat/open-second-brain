@@ -5,7 +5,7 @@
  * command: it holds while the handler imports the module's inner files
  * and after the handler moves to the door.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";

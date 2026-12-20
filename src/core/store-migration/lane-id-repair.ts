@@ -48,7 +48,7 @@ import { storeWrite } from "../store/store-write.ts";
 import { resolveDeviceId } from "../config.ts";
 import { deviceStateDirFor, partitionDir } from "../store/store-paths.ts";
 import { listShards } from "../store/shard-list.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync } from "node:fs";

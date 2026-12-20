@@ -50,7 +50,7 @@ export async function readIndexEvidence(
   platformDirsEnv: PlatformDirsEnv,
 ): Promise<IndexEvidence> {
   try {
-    const { resolveSearchConfig } = await import("./index.ts");
+    const { resolveSearchConfig } = await import("./search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("./store.ts");
     const config = resolveSearchConfig({
       vault,
@@ -153,7 +153,7 @@ export async function claimPostWriteRefresh(
   now?: Date,
 ): Promise<PostWriteRefreshClaim> {
   try {
-    const { resolveSearchConfig } = await import("./index.ts");
+    const { resolveSearchConfig } = await import("./search-config.ts");
     const config = resolveSearchConfig({
       vault,
       configPath,

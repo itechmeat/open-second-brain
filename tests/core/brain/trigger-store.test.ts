@@ -26,14 +26,14 @@ import {
   TRIGGER_LOCK_STALE_MS,
   TRIGGER_SNOOZE_DAYS,
   TRIGGER_TTL_DAYS,
-} from "../../../src/core/brain/triggers/store.ts";
+} from "../../../src/core/commitments/triggers/store.ts";
 import {
   TRIGGER_OPEN_STATUSES,
   TRIGGER_STATUS,
   TRIGGER_STATUSES,
   TRIGGER_TERMINAL_STATUSES,
   type InsightCandidate,
-} from "../../../src/core/brain/triggers/types.ts";
+} from "../../../src/core/commitments/triggers/types.ts";
 
 let vault: string;
 const NOW = new Date("2026-06-03T10:00:00Z");

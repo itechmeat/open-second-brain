@@ -15,7 +15,7 @@ import { chmodSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import * as boardWrite from "../../../src/core/board/write.ts";
-import { fulfillPledge } from "../../../src/core/brain/pledges.ts";
+import { fulfillPledge } from "../../../src/core/commitments/pledges.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

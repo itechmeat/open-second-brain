@@ -14,10 +14,10 @@ import { describe, expect, test } from "bun:test";
 import {
   computeGroundingScore,
   computeGroundings,
-} from "../../../../src/core/brain/truth/grounding.ts";
-import { computeTruthState } from "../../../../src/core/brain/truth/fold.ts";
-import { computeTruthStateWithConflicts } from "../../../../src/core/brain/truth/conflicts.ts";
-import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
+} from "../../../../src/core/claims/truth/grounding.ts";
+import { computeTruthState } from "../../../../src/core/claims/truth/fold.ts";
+import { computeTruthStateWithConflicts } from "../../../../src/core/claims/truth/conflicts.ts";
+import type { ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
 
 function claim(over: Partial<ClaimEvent> = {}): ClaimEvent {
   return {

@@ -1,0 +1,13 @@
+{"rule":"R4","file":"src/core/claims/attributes.ts","target":"src/core/brain/note-path.ts"}
+{"rule":"R4","file":"src/core/claims/dead-ends.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/derived-fact.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/design-note.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/entities/lexicon.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/entities/page-merge.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/entities/registry.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/fact-extract.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/label-suggest.ts","target":"src/core/brain/note-path.ts"}
+{"rule":"R4","file":"src/core/claims/labels.ts","target":"src/core/brain/note-path.ts"}
+{"rule":"R4","file":"src/core/claims/tensions.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/truth/events-window.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/claims/truth/store.ts","target":"src/core/brain/note-path.ts"}

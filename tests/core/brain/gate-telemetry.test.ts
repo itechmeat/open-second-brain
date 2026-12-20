@@ -12,7 +12,7 @@ import {
   hashPrompt,
   listGateTelemetry,
   summarizeGateTelemetry,
-} from "../../../src/core/brain/gate-telemetry.ts";
+} from "../../../src/core/audit/gate-telemetry.ts";
 
 let vault: string;
 

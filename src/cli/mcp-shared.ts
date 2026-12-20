@@ -30,7 +30,7 @@ import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts"
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { parseFlags } from "./argparse.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 export { privateFolder };
 
@@ -236,7 +236,7 @@ export async function runSharedProcess(
         } catch {
           // none
         }
-        const { PULSE_WATCH_CONFIG_EXIT } = await import("../core/pulse/watch-unit.ts");
+        const { PULSE_WATCH_CONFIG_EXIT } = await import("../core/pages/pulse/watch-unit.ts");
         return PULSE_WATCH_CONFIG_EXIT;
       }
       const signals = installMcpSignalDrain({

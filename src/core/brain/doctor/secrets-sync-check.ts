@@ -18,7 +18,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { attestationKeyPaths, attestationKeysDir } from "../attestation/signing.ts";
+import { attestationKeyPaths, attestationKeysDir } from "../../audit/attestation/signing.ts";
 import {
   attestationKeysSyncExposure,
   formatAttestationKeysSyncExposure,

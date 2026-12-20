@@ -18,9 +18,9 @@ import {
   classifyRetrievalTrust,
   collectTrustGateRefusals,
   trustGateAdjuster,
-} from "../../../../src/core/brain/trust/retrieval-gate.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../../../src/core/brain/untrusted-source.ts";
-import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../../src/core/brain/truth/contamination.ts";
+} from "../../../../src/core/rules/trust/retrieval-gate.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../../../src/core/brain/policy/untrusted-source.ts";
+import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../../src/core/claims/truth/contamination.ts";
 import type { FrontmatterMap } from "../../../../src/core/types.ts";
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 

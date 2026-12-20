@@ -11,14 +11,14 @@
  * a second one under the new id.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 

@@ -15,7 +15,7 @@ import { join, relative } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import { pathCovers } from "../vault-scope/defaults.ts";
+import { pathCovers } from "./policy/vault-scope/defaults.ts";
 import {
   BRAIN_RESTORE_STAGING_PREFIX,
   BRAIN_ROOT_REL,
@@ -23,7 +23,7 @@ import {
   validateRunId,
 } from "./paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
-import { productTransientKind } from "./snapshot-transient.ts";
+import { productTransientKind } from "../snapshots/snapshot-transient.ts";
 import { isoSecond } from "./time.ts";
 import { isBrainSnapshotReason, type BrainSnapshotReason } from "./types.ts";
 import type { WriteLane } from "./freeze-marker.ts";

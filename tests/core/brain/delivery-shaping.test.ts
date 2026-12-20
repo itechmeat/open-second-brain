@@ -26,7 +26,7 @@ import {
 import {
   UNTRUSTED_SOURCE_TAG,
   neutralizeUntrustedText,
-} from "../../../src/core/brain/untrusted-source.ts";
+} from "../../../src/core/brain/policy/untrusted-source.ts";
 
 const BODY = [
   "Use these preferences when planning work.",

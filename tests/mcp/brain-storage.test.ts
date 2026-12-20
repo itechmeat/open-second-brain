@@ -25,11 +25,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { cmdBrainStorage } from "../../src/cli/brain/verbs/storage.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { metricsDir, listMetrics, type MetricRecord } from "../../src/core/brain/metrics.ts";
-import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/brain/storage/forecast.ts";
+import { metricsDir, listMetrics, type MetricRecord } from "../../src/core/audit/metrics.ts";
+import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";

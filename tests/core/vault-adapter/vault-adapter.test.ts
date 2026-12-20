@@ -10,7 +10,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { auditMoc } from "../../../src/core/brain/link-graph/moc-audit.ts";
 import { findUnlinkedMentions } from "../../../src/core/brain/link-graph/unlinked-mentions.ts";
 import { buildAliasIndex } from "../../../src/core/brain/link-graph/alias-index.ts";
@@ -21,7 +21,7 @@ import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
 import { readStoreBindings } from "../../../src/core/store/store-identity.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
 import { readDeviceId } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import {

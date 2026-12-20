@@ -18,7 +18,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import {
@@ -37,7 +37,7 @@ import {
 } from "../../../src/core/store-migration/auto-state.ts";
 import { assembleActiveContext, createInjectionMeter } from "../../../hooks/lib/active-context.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** A fixed clock: nothing here advances it. */
 const NOW = new Date("2026-11-18T12:00:00.000Z");

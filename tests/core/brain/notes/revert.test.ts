@@ -10,7 +10,7 @@
  * this file proves by reverting the reverter.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -25,8 +25,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { freezeVault } from "../../../../src/core/brain/freeze.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { freezeVault } from "../../../../src/core/brain/policy/freeze.ts";
 import {
   VaultFrozenError,
   resetFreezeMarkerCache,
@@ -51,7 +51,7 @@ import {
   planNoteRevert,
 } from "../../../../src/core/brain/notes/revert.ts";
 import { writeImagePath } from "../../../../src/core/state/machine-state-paths.ts";
-import { listSnapshots } from "../../../../src/core/brain/snapshot.ts";
+import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";

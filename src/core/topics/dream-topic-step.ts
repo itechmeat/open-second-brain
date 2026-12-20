@@ -10,7 +10,7 @@ import type {
   DreamRunSummary,
   DreamQueuePass,
   TailStage,
-} from "../brain/dream-types.ts";
+} from "../dream/dream-types.ts";
 
 /**
  * Plan topics before the render (design D9): on the dream owner's device

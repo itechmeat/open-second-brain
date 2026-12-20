@@ -64,21 +64,21 @@
  * ({@link QUIET_QUESTIONS_MORE_COMMAND}).
  */
 
-import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readViewWriter } from "../topics/writer-state.ts";
-import { withDreamPassLock } from "../brain/dream-owner/owner.ts";
+import { withDreamPassLock } from "../dream/owner/owner.ts";
 import type {
   BoardDreamReads,
   DreamBoardOutcome,
   DreamOptions,
   DreamPassStep,
   DreamRunSummary,
-} from "../brain/dream-types.ts";
-export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../brain/dream-types.ts";
+} from "../dream/dream-types.ts";
+export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/dream-types.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
 import {
   CARD_PROPOSAL_KIND,

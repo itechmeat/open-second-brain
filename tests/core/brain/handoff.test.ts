@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildHandoffNote, writeHandoffNote } from "../../../src/core/brain/handoff.ts";
+import { buildHandoffNote, writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = new Date("2026-06-03T12:00:00Z");
 

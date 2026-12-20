@@ -5,16 +5,16 @@
  * shared capture whose later records went to `private`. Parsing one: a
  * migrated record's page body reads as the page.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { signalPageRaw, storeMemoryPage } from "../../../src/core/brain/memory-pages.ts";
+import { signalPageRaw, storeMemoryPage } from "../../../src/core/rules/memory-pages.ts";
 import { compress, CODEC_VERSION } from "../../../src/core/brain/portability/codec.ts";
-import { parseStoreSignal, writeSignal } from "../../../src/core/brain/signal.ts";
+import { parseStoreSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import { signalRecord } from "../../../src/core/store/dual-write-records.ts";
-import { removeStoreSignal, storeSignal } from "../../../src/core/brain/signal-state.ts";
+import { removeStoreSignal, storeSignal } from "../../../src/core/rules/signal-state.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

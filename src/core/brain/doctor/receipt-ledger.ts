@@ -22,9 +22,9 @@
  * exactly what a confirmed compaction would fold, threshold included.
  */
 
-import { continuityLogDir } from "../continuity/store.ts";
-import { scanReceiptLedgers, receiptLedgerDir } from "../receipts/scan.ts";
-import { RECEIPT_LEDGER_FAMILIES } from "../receipts/types.ts";
+import { continuityLogDir } from "../../audit/continuity/store.ts";
+import { scanReceiptLedgers, receiptLedgerDir } from "../../audit/receipts/scan.ts";
+import { RECEIPT_LEDGER_FAMILIES } from "../../audit/receipts/types.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";

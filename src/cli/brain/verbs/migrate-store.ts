@@ -25,7 +25,7 @@
 
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import { describeIndexEstimate } from "../../../core/search/index-estimate.ts";
-import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/permissions/document.ts";
+import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
 import {
   planMigrationDryRun,
   type MigrationDryRun,

@@ -17,25 +17,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
-import { renderActive } from "../../../src/core/brain/active.ts";
-import { anticipatoryCachePath } from "../../../src/core/brain/anticipatory-cache.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
-import { renderDigest } from "../../../src/core/brain/digest.ts";
-import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
+import { renderActive } from "../../../src/core/rules/active.ts";
+import { anticipatoryCachePath } from "../../../src/core/delivery/anticipatory-cache.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import {
   collectPreferencePages,
   collectPreferences,
   resolveOwnerScopeDelivery,
   type OwnerScopeDelivery,
-} from "../../../src/core/brain/preferences-collect.ts";
+} from "../../../src/core/rules/preferences-collect.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const OWNER_A = "agent-a";
 const OWNER_B = "agent-b";

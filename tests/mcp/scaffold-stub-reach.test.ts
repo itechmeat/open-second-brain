@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import type { MCPError } from "../../src/mcp/protocol.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import {
@@ -28,7 +28,7 @@ import {
   type ReachLogFixture as Fixture,
 } from "../helpers/reach-log-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const TOOL = "brain_scaffold_stub";
 const PUBLIC_NOTE = "Notes/public.md";

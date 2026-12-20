@@ -18,13 +18,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   distillSource,
   type DistillClaim,
   type DistillSourceResult,
-} from "../../../../src/core/brain/distill/distill-source.ts";
-import { QUOTE_CHECK_OUTCOME } from "../../../../src/core/brain/distill/quote-verdict.ts";
+} from "../../../../src/core/sources/distill/distill-source.ts";
+import { QUOTE_CHECK_OUTCOME } from "../../../../src/core/sources/distill/quote-verdict.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
 import {
   CAPTURE_EXCERPT_MAX_BYTES,
@@ -34,8 +34,8 @@ import {
   EXCERPT_HASH_KEY,
   excerptDigest,
   readExcerptSection,
-} from "../../../../src/core/brain/provenance/capture-scope.ts";
-import { hasUntrustedSourceMarker } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/sources/provenance/capture-scope.ts";
+import { hasUntrustedSourceMarker } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 

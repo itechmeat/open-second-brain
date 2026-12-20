@@ -9,28 +9,28 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * weekly top-source (t_a8d49eae), and foresight (t_08a79c81).
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
-import { decomposeAtomicFacts } from "../../src/core/brain/atomic-facts.ts";
-import { applyRecurrenceEvidence } from "../../src/core/brain/recurrence.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
+import { decomposeAtomicFacts } from "../../src/core/claims/atomic-facts.ts";
+import { applyRecurrenceEvidence } from "../../src/core/commitments/recurrence.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { dream } from "../helpers/dream.ts";
-import { recordDeadEnd } from "../../src/core/brain/dead-ends.ts";
-import { aggregateQuantities } from "../../src/core/brain/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../src/core/brain/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../src/core/brain/truth/conflicts.ts";
-import { claimsFromAssertion } from "../../src/core/brain/truth/ingest.ts";
-import { appendClaimEvent, readClaimEvents } from "../../src/core/brain/truth/store.ts";
+import { recordDeadEnd } from "../../src/core/claims/dead-ends.ts";
+import { aggregateQuantities } from "../../src/core/claims/truth/aggregate.ts";
+import { detectAgentCollisions } from "../../src/core/claims/truth/collision.ts";
+import { computeTruthStateWithConflicts } from "../../src/core/claims/truth/conflicts.ts";
+import { claimsFromAssertion } from "../../src/core/claims/truth/ingest.ts";
+import { appendClaimEvent, readClaimEvents } from "../../src/core/claims/truth/store.ts";
 import { buildForesight } from "../../src/core/brain/temporal/foresight.ts";
 import { buildTimelineIndex } from "../../src/core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis } from "../../src/core/brain/temporal/weekly-brief.ts";
-import { BRAIN_TEMPORAL_DEFAULTS } from "../../src/core/brain/policy.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { BRAIN_TEMPORAL_DEFAULTS } from "../../src/core/brain/policy/config-exports.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";

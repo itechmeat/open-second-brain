@@ -38,7 +38,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DegradationNotice } from "../../../src/core/integrity/degradation.ts";
-import { CRUTCH_ABSTENTION, resolveCrutchLineage } from "../../../src/core/brain/lineage/crutch.ts";
+import { CRUTCH_ABSTENTION, resolveCrutchLineage } from "../../../src/core/audit/lineage/crutch.ts";
 import {
   brainStateDirPath,
   CRUTCH_LINK_WINDOW_MS,
@@ -46,7 +46,7 @@ import {
   readLineageLedger,
   recordLineageObservation,
   sessionLineageLedgerPath,
-} from "../../../src/core/brain/lineage/ledger.ts";
+} from "../../../src/core/audit/lineage/ledger.ts";
 import {
   clearWorkIdentityMarker,
   readWorkIdentityMarker,
@@ -57,16 +57,16 @@ import {
   WORK_IDENTITY_MARKER_STATUS,
   WORK_IDENTITY_SOURCE,
   workIdentityMarkerPath,
-} from "../../../src/core/brain/lineage/identity.ts";
+} from "../../../src/core/audit/lineage/identity.ts";
 import {
   resolveSessionLineage,
   resolveSessionLineageDetailed,
-} from "../../../src/core/brain/lineage/resolve.ts";
-import { verifyLineageLedger } from "../../../src/core/brain/lineage/verify.ts";
+} from "../../../src/core/audit/lineage/resolve.ts";
+import { verifyLineageLedger } from "../../../src/core/audit/lineage/verify.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { discoverConfig } from "../../../src/core/config.ts";
 
 let tmp: string;

@@ -9,20 +9,20 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * absent outcomes keep every existing number byte-identical.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { OUTCOME_REGRESSION_PENALTY } from "../../../src/core/brain/dream-refresh.ts";
-import { collectEvidenceForSlug } from "../../../src/core/brain/evidence-read.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { OUTCOME_REGRESSION_PENALTY } from "../../../src/core/dream/dream-refresh.ts";
+import { collectEvidenceForSlug } from "../../../src/core/rules/evidence-read.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 

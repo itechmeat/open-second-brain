@@ -21,15 +21,15 @@ import {
   wrapKeyfile,
 } from "../../../src/core/brain/secrets/envelope.ts";
 import { loadOrCreateKey } from "../../../src/core/brain/secrets/crypto.ts";
-import { SecretReferenceError } from "../../../src/core/secret-ref.ts";
+import { SecretReferenceError } from "../../../src/core/brain/secrets/secret-ref.ts";
 import { makeDecisionProvider } from "../../../src/core/decision-model/provider.ts";
 import { buildDecisionModelCheck } from "../../../src/core/decision-model/diagnostics.ts";
 import type { DecisionRequest } from "../../../src/core/decision-model/contract.ts";
-import { loadBrainConfigDetailed } from "../../../src/core/brain/policy.ts";
+import { loadBrainConfigDetailed } from "../../../src/core/brain/policy/config-exports.ts";
 import { startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { FAKE_DECISION_KEY, fakeCredential } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });

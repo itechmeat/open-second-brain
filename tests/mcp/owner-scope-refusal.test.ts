@@ -24,7 +24,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *      exactly that before this unit.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +33,7 @@ import { join, relative } from "node:path";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { AGENT_SCOPE_ARG_NAME } from "../../src/mcp/coerce.ts";
 import {

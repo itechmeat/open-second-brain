@@ -14,27 +14,27 @@
  */
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
-import { parseSignal, FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
+import { parseSignal, FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
 import { applyPending, listPending } from "../../../src/core/brain/pending.ts";
-import { filterExpired } from "../../../src/core/brain/expiration.ts";
-import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/brain/fact-extract.ts";
+import { filterExpired } from "../../../src/core/rules/expiration.ts";
+import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/claims/fact-extract.ts";
 import {
   BRAIN_GUARDRAIL_DEFAULTS,
   BrainConfigError,
   resolveGuardrails,
   validateBrainConfigDetailed,
-} from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/brain/policy/config-exports.ts";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 

@@ -10,18 +10,18 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 // own the read implementation; those are allowed readers. Log writers and
 // dates constructed from arguments remain allowed.
 const MODULES = [
-  "src/core/brain/dream-plan.ts",
+  "src/core/dream/dream-plan.ts",
   "src/core/brain/intent-review.ts",
-  "src/core/brain/dream-plan-topics.ts",
-  "src/core/brain/signal-archive.ts",
-  "src/core/brain/reconcile-outcomes.ts",
-  "src/core/brain/dream-plan-retires.ts",
-  "src/core/brain/dream-apply.ts",
-  "src/core/brain/confidence.ts",
-  "src/core/brain/dream-refresh.ts",
-  "src/core/brain/salience-gate.ts",
-  "src/core/brain/dream-plan-cross-topic.ts",
-  "src/core/brain/dream-report.ts",
+  "src/core/dream/dream-plan-topics.ts",
+  "src/core/rules/signal-archive.ts",
+  "src/core/dream/reconcile-outcomes.ts",
+  "src/core/dream/dream-plan-retires.ts",
+  "src/core/dream/dream-apply.ts",
+  "src/core/rules/confidence.ts",
+  "src/core/dream/dream-refresh.ts",
+  "src/core/dream/salience-gate.ts",
+  "src/core/dream/dream-plan-cross-topic.ts",
+  "src/core/dream/dream-report.ts",
 ] as const;
 
 function offenders(): string[] {

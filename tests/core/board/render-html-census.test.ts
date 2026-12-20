@@ -8,11 +8,11 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { BOARD_HTML_SCRIPT, renderBoardHtml } from "../../../src/core/board/render-html.ts";
+import { BOARD_HTML_SCRIPT, renderBoardHtml } from "../../../src/core/pages/render-html.ts";
 import { attr, byTag, pageAnswer, parsePage } from "./fixtures/html.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
-const RENDERER = join(REPO, "src", "core", "board", "render-html.ts");
+const RENDERER = join(REPO, "src", "core", "pages", "render-html.ts");
 
 /** Addresses no attribute may hold. */
 const ADDRESS = /(?:https?|file|data|javascript|blob|ftp):|\/\//iu;
@@ -62,9 +62,9 @@ function codeOf(path: string): string {
  */
 function rendererModules(): string[] {
   const helpers = [
-    ...readFileSync(RENDERER, "utf8").matchAll(/^import [^;]*? from "\.\/([^"/]+)";/gmsu),
+    ...readFileSync(RENDERER, "utf8").matchAll(/^import [^;]*? from "\.\.\/board\/([^"/]+)";/gmsu),
   ];
-  return [RENDERER, ...helpers.map((match) => join(dirname(RENDERER), match[1]!))];
+  return [RENDERER, ...helpers.map((match) => join(dirname(RENDERER), "..", "board", match[1]!))];
 }
 
 const rendererCode = (): string => rendererModules().map(codeOf).join("\n");

@@ -8,14 +8,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * shared instant, the discipline of `pinned-concurrency.test.ts`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { readPreferences } from "../../../src/core/store/read/preferences.ts";
-import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
+import { preferencePageProse } from "../../../src/core/rules/preference-body.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -54,12 +54,12 @@ test(
       { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
     );
     const script = join(env.vault, "..", "evidence-writer.ts");
-    const module = join(import.meta.dir, "../../../src/core/brain/apply-evidence.ts");
+    const module = join(import.meta.dir, "../../../src/core/rules/apply-evidence.ts");
     writeFileSync(
       script,
       [
         `import { appendApplyEvidence } from ${JSON.stringify(module)};`,
-        `import { processDirsEnv } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/platform-dirs.ts"))};`,
+        `import { processDirsEnv } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/runtime/platform-dirs.ts"))};`,
         "const [vault, keys, startAt] = process.argv.slice(2);",
         "while (Date.now() < Number(startAt)) Bun.sleepSync(1);",
         "for (let k = 0; k < Number(keys); k++) {",

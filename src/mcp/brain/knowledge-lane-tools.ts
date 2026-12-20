@@ -1,4 +1,4 @@
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The lane and synthesis tools of the knowledge family (task 3.19):
@@ -12,9 +12,9 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { Store } from "../../core/search/store.ts";
-import { loadSchemaPack } from "../../core/brain/schema-pack.ts";
+import { loadSchemaPack } from "../../core/claims/schema-pack.ts";
 import {
   acceptBridge,
   bridgePairKey,
@@ -28,10 +28,10 @@ import {
   detectCommunities,
   materializeClusterNotes,
 } from "../../core/brain/link-graph/communities.ts";
-import { appendMetric } from "../../core/brain/metrics.ts";
-import { OPERATION } from "../../core/brain/safeguard.ts";
+import { appendMetric } from "../../core/audit/metrics.ts";
+import { OPERATION } from "../../core/brain/policy/safeguard.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
-import { createTriggersAtReach } from "../../core/brain/triggers/create-at-reach.ts";
+import { createTriggersAtReach } from "../../core/commitments/triggers/create-at-reach.ts";
 import {
   deepSynthesis,
   synthesisCandidates,
@@ -65,7 +65,7 @@ import { readableAtContextReach } from "./reach-readable.ts";
 import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /**
  * Who may see a lane page by its vault-relative path: the reach view of

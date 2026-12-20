@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { renderExcerptSection } from "../../src/core/brain/provenance/capture-scope.ts";
+import { renderExcerptSection } from "../../src/core/sources/provenance/capture-scope.ts";
 import { LINEAR_CEILING_MS } from "../helpers/linear-time.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../../src/core/integrity/degradation.ts";
 import {
@@ -34,7 +34,7 @@ import {
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { isRemotelyReadable } from "../../src/core/graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../../src/core/graph/privacy-markers.ts";
-import { classifyRetrievalTrust } from "../../src/core/brain/trust/retrieval-gate.ts";
+import { classifyRetrievalTrust } from "../../src/core/rules/trust/retrieval-gate.ts";
 import {
   capitalised,
   codePointsMatching,

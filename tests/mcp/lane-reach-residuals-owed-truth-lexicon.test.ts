@@ -24,7 +24,7 @@ import {
   ENTITY_LEXICON_ARTIFACT_REL,
   entityLexiconDatasetHash,
   loadEntityLexicon,
-} from "../../src/core/brain/entities/lexicon.ts";
+} from "../../src/core/claims/entities/lexicon.ts";
 import { withPrivateShown } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

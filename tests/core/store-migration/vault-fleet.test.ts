@@ -23,15 +23,15 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { STORE_RELOCATED_FILE, STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
 import { foldSignals } from "../../../src/core/store/fold-signals.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { storesStateDir, isPathInside } from "../../../src/core/store/store-paths.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";

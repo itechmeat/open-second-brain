@@ -8,7 +8,7 @@
  * reliability audit shard and the Brain log day.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -22,25 +22,25 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { __clearEntityIndexCache } from "../../../../src/core/brain/entities/index-builder.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { __clearEntityIndexCache } from "../../../../src/core/claims/entities/index-builder.ts";
 import {
   EntityMergeError,
   applyEntityMerge,
   entityMergePlanHash,
   planEntityMerge,
-} from "../../../../src/core/brain/entities/page-merge.ts";
+} from "../../../../src/core/claims/entities/page-merge.ts";
 import {
   archiveEntity,
   relateEntities,
   upsertEntity,
-} from "../../../../src/core/brain/entities/registry.ts";
+} from "../../../../src/core/claims/entities/registry.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
-import { listSnapshots } from "../../../../src/core/brain/snapshot.ts";
+import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { HYGIENE_AUDIT_DIR } from "../../../../src/core/brain/audit-dirs.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { getEntity } from "../../../../src/core/brain/entities/registry.ts";
+import { getEntity } from "../../../../src/core/claims/entities/registry.ts";
 import { normalizeRelationTarget } from "../../../../src/core/graph/frontmatter-relations.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { withDestructiveSnapshot } from "../../../helpers/snapshot-gate.ts";

@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * a normalized contribution stream for later query/diff layers.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,16 +16,16 @@ import { join } from "node:path";
 import {
   collectAgentSourceContributions,
   listAgentSources,
-} from "../../src/core/brain/agent-source/registry.ts";
+} from "../../src/core/audit/agent-source/registry.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { readAllLogEntries } from "../../src/core/brain/query.ts";
-import { memoryFolderPages } from "../../src/core/brain/memory-pages.ts";
-import { parseSignalPage } from "../../src/core/brain/signal.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../../src/core/brain/preference.ts";
-import { preferenceOwner } from "../../src/core/brain/owner-scoped-facts.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { readAllLogEntries } from "../../src/core/search/query.ts";
+import { memoryFolderPages } from "../../src/core/rules/memory-pages.ts";
+import { parseSignalPage } from "../../src/core/rules/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../src/core/rules/preference.ts";
+import { preferenceOwner } from "../../src/core/claims/owner-scoped-facts.ts";
 
 let tmp: string;
 

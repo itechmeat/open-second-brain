@@ -8,7 +8,7 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
 
 /**
  * The fence a remote read of an unstamped decision page carries

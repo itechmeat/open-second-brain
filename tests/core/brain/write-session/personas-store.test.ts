@@ -18,8 +18,8 @@ import {
   PersonaError,
   removePersona,
   setPersona,
-} from "../../../../src/core/brain/write-session/personas.ts";
-import { freezeVault, unfreezeVault } from "../../../../src/core/brain/freeze.ts";
+} from "../../../../src/core/brain/notes/write-session/personas.ts";
+import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import {
   holdMigrationGate,

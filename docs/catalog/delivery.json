@@ -33,7 +33,7 @@
         "docs/how-it-works.md#active-preferences-injection",
         "docs/cli-reference.md#retrieval-quality-and-context-delivery-since-v1370"
       ],
-      "code": ["hooks/active-inject.ts", "hooks/lib/active-context.ts", "src/core/brain/active.ts"],
+      "code": ["hooks/active-inject.ts", "hooks/lib/active-context.ts", "src/core/rules/active.ts"],
       "keywords": [
         "memory injection",
         "custom instructions",
@@ -69,9 +69,9 @@
       },
       "docs": ["docs/how-it-works.md#active-preferences-injection"],
       "code": [
-        "src/core/brain/pinned.ts",
+        "src/core/delivery/pinned.ts",
         "src/mcp/brain/context-pinned-tools.ts",
-        "src/core/agent-context/pinned-block.ts"
+        "src/core/delivery/agent-context/pinned-block.ts"
       ],
       "keywords": ["working memory", "scratchpad", "memory block", "task notes", "sticky context"]
     },
@@ -107,9 +107,9 @@
         "docs/brain-store.md#standing-rules-and-other-brain-pages-after-the-switch"
       ],
       "code": [
-        "src/core/brain/standing-rules.ts",
-        "src/core/brain/scoped-rules.ts",
-        "src/core/brain/standing-rules-write.ts"
+        "src/core/rules/standing-rules.ts",
+        "src/core/rules/scoped-rules.ts",
+        "src/core/rules/standing-rules-write.ts"
       ],
       "keywords": [
         "custom instructions",
@@ -151,9 +151,9 @@
         "docs/cli-reference.md#context-continuity-and-receipts-since-v0290"
       ],
       "code": [
-        "src/core/brain/context-pack.ts",
-        "src/core/brain/context-presets.ts",
-        "src/core/brain/retrieval-plan.ts"
+        "src/core/delivery/context-pack.ts",
+        "src/core/delivery/context-presets.ts",
+        "src/core/search/retrieval-plan.ts"
       ],
       "keywords": [
         "context packing",
@@ -196,9 +196,9 @@
         "docs/cli-reference.md#retrieval-quality-and-context-delivery-since-v1370"
       ],
       "code": [
-        "src/core/brain/recall-inject.ts",
-        "src/core/brain/nav-inject.ts",
-        "src/core/brain/anticipatory-cache.ts"
+        "src/core/delivery/recall-inject.ts",
+        "src/core/delivery/nav-inject.ts",
+        "src/core/delivery/anticipatory-cache.ts"
       ],
       "keywords": [
         "proactive recall",
@@ -240,7 +240,7 @@
       ],
       "code": [
         "hooks/neighbour-updates.ts",
-        "src/core/agent-context/neighbours.ts",
+        "src/core/delivery/agent-context/neighbours.ts",
         "hooks/log-catchup.ts"
       ],
       "keywords": [
@@ -280,9 +280,9 @@
         "docs/cli-reference.md#retrieval-quality-and-context-delivery-since-v1370"
       ],
       "code": [
-        "src/core/brain/pre-compress-pack.ts",
-        "src/core/brain/pre-compact-extract.ts",
-        "src/core/brain/post-compact-audit.ts"
+        "src/core/delivery/pre-compress-pack.ts",
+        "src/core/delivery/pre-compact-extract.ts",
+        "src/core/delivery/post-compact-audit.ts"
       ],
       "keywords": [
         "context compaction",
@@ -339,9 +339,9 @@
         "docs/cli-reference.md#context-continuity-and-receipts-since-v0290"
       ],
       "code": [
-        "src/core/brain/context-receipts.ts",
-        "src/core/brain/continuity/store.ts",
-        "src/core/brain/token-impact.ts"
+        "src/core/audit/context-receipts.ts",
+        "src/core/audit/continuity/store.ts",
+        "src/core/audit/token-impact.ts"
       ],
       "keywords": [
         "context provenance",

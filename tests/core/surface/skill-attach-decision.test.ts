@@ -11,12 +11,12 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   listContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import {
   deriveSkillUsage,
   joinSkillInvocationsToOffers,
   skillUsageRankingWeights,
-} from "../../../src/core/brain/skill-usage.ts";
+} from "../../../src/core/surface/skill-usage.ts";
 import {
   DecisionProviderError,
   DECISION_MODEL_USES,

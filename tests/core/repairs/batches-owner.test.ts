@@ -8,8 +8,8 @@
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { unclassifiedIds } from "../../../src/core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts";
+import { unclassifiedIds } from "../../../src/core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts";
 import { acceptBatch, closeBatch, nextBatch } from "../../../src/core/repairs/batches.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { rulesWithoutSubjectRule } from "../../../src/core/repairs/rules/rules-without-subject.ts";

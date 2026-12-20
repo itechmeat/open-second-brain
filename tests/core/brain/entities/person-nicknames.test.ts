@@ -18,7 +18,7 @@ import {
   PersonNicknameConfigError,
   PERSON_NICKNAMES_ARTIFACT_REL,
   resolvePersonNicknameMap,
-} from "../../../../src/core/brain/entities/person-nicknames.ts";
+} from "../../../../src/core/claims/entities/person-nicknames.ts";
 
 let vault: string;
 

@@ -10,8 +10,8 @@ import {
   RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-} from "../../core/brain/recall-telemetry.ts";
-import { TOKEN_COUNT_METHODS } from "../../core/brain/token-impact.ts";
+} from "../../core/search/recall-telemetry.ts";
+import { TOKEN_COUNT_METHODS } from "../../core/audit/token-impact.ts";
 import type { ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { CURSOR_SCHEMA } from "./pagination.ts";

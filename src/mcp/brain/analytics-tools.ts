@@ -11,7 +11,7 @@ import {
   INGEST_DEDUP_SURFACES,
   summarizeIngestDedup,
   type IngestDedupSurface,
-} from "../../core/brain/dedup-telemetry.ts";
+} from "../../core/audit/dedup-telemetry.ts";
 import { buildConceptCluster } from "../../core/brain/link-graph/concept-cluster.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
@@ -22,7 +22,7 @@ import {
   evaluateAttentionFlow,
   listAttentionFlows,
   renderAttentionFlow,
-} from "../../core/brain/attention-flows.ts";
+} from "../../core/delivery/attention-flows.ts";
 import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
@@ -280,7 +280,7 @@ async function toolBrainAttentionFlows(
  * Every number here counts an item DROPPED on a sha-256 collision. The
  * semantic dedup detectors are proposal-only nomination systems that never
  * drop anything, so this lens deliberately publishes no semantic figure -
- * see `src/core/brain/dedup-telemetry.ts`.
+ * see `src/core/audit/dedup-telemetry.ts`.
  */
 async function toolBrainDedup(
   ctx: ServerContext,

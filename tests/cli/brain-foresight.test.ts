@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { applyRecurrenceEvidence } from "../../src/core/brain/recurrence.ts";
+import { applyRecurrenceEvidence } from "../../src/core/commitments/recurrence.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";

@@ -38,7 +38,7 @@ import {
   PROGRESS_REASON,
   PROGRESS_SCHEMA,
 } from "../../src/core/brain/progress.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 
 interface JsonObject {

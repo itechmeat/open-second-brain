@@ -2,7 +2,7 @@
  * The pulse board's watch service as a module of the shared MCP process
  * (`docs/mcp.md` "Shared server", "The watch module").
  *
- * The same service `o2b brain pulse watch` runs (`src/core/pulse/watch.ts`,
+ * The same service `o2b brain pulse watch` runs (`src/core/pages/pulse/watch.ts`,
  * event-driven, writing nothing while idle), started inside the shared
  * process instead of a process of its own, in one of two ways:
  *
@@ -26,7 +26,7 @@
  * a module that never starts costs nothing.
  */
 
-import type { PulseWatchService, WatchClock } from "../../pulse/watch.ts";
+import type { PulseWatchService, WatchClock } from "../../pages/pulse/watch.ts";
 
 /** How the module was asked to run. */
 export type WatchModuleMode = "held" | "auto";
@@ -97,13 +97,13 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
     const store = opened.store;
     if (opts.mode === "auto") {
       const { pulseWatchAutoOff, pulseWatchUnitInstalled } =
-        await import("../../pulse/watch-unit.ts");
-      const { processDirsEnv } = await import("../../platform-dirs.ts");
+        await import("../../pages/pulse/watch-unit.ts");
+      const { processDirsEnv } = await import("../../runtime/platform-dirs.ts");
       if (pulseWatchAutoOff(opts.env)) return off("the machine switch keeps it from starting");
       if (pulseWatchUnitInstalled(processDirsEnv())) {
         return off("the installer's unit runs the service on this machine");
       }
-      const { readPulseWebSettings } = await import("../../pulse/web-settings.ts");
+      const { readPulseWebSettings } = await import("../../pages/pulse/web-settings.ts");
       const { pulseViewWriterRole } = await import("../../pulse/snapshot.ts");
       let web = true;
       try {
@@ -115,7 +115,7 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
         return off("this machine neither serves the web page nor writes the Markdown page");
       }
     }
-    const watch = await import("../../pulse/watch.ts");
+    const watch = await import("../../pages/pulse/watch.ts");
     const { PULSE_VIEW_OPERATIONS } = await import("../../maintenance/pulse-operations.ts");
     let started: Awaited<ReturnType<typeof watch.startPulseWatch>>;
     try {

@@ -49,7 +49,7 @@ import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
 import { storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside } from "../../core/path-safety.ts";
-import { resolveOwnerScopeDelivery } from "../../core/brain/preferences-collect.ts";
+import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
   isPathOwnerVisible,
   isPathReadableAtReach,

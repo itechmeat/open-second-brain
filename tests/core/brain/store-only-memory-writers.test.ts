@@ -12,37 +12,37 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * to the store with their own writers), so the tree comparison here
  * covers every file under `Brain/` outside those two folders.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { emptyPlan } from "../../../src/core/brain/dream-plan.ts";
-import { runHealEnrichment } from "../../../src/core/brain/heal-run.ts";
-import { applyDreamPlan } from "../../../src/core/brain/dream-apply.ts";
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { setPinned } from "../../../src/core/brain/pin.ts";
+import { emptyPlan } from "../../../src/core/dream/dream-plan.ts";
+import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
+import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { setPinned } from "../../../src/core/delivery/pin.ts";
 import {
   appendPinnedContext,
   clearPinnedContext,
   readPinnedContext,
   writePinnedContext,
-} from "../../../src/core/brain/pinned.ts";
-import { loadBrainConfig } from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/delivery/pinned.ts";
+import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
 import {
   loadPreference,
   moveToRetired,
   writePreference,
-} from "../../../src/core/brain/preference.ts";
-import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
+} from "../../../src/core/rules/preference.ts";
+import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { deviceMintTag } from "../../../src/core/brain/record-name.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { retireSignal, SignalNotFoundError } from "../../../src/core/brain/signal-retire.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { retireSignal, SignalNotFoundError } from "../../../src/core/rules/signal-retire.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { readPreferences, readRetired } from "../../../src/core/store/read/preferences.ts";
-import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
+import { preferencePageProse } from "../../../src/core/rules/preference-body.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

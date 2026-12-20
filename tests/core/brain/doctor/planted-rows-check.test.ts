@@ -25,17 +25,17 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import {
   PLANTED_STRUCTURE_ROWS_CODE,
   plantedRowsCheck,
 } from "../../../../src/core/brain/doctor/planted-rows-check.ts";
 import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
-import { writeCaptureNote } from "../../../../src/core/brain/capture/capture-note.ts";
-import { intakeExtraction } from "../../../../src/core/brain/intake/extract-intake.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
-import { distillSource } from "../../../../src/core/brain/distill/distill-source.ts";
+import { writeCaptureNote } from "../../../../src/core/sources/capture/capture-note.ts";
+import { intakeExtraction } from "../../../../src/core/sources/intake/extract-intake.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import { distillSource } from "../../../../src/core/sources/distill/distill-source.ts";
 import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../../../../src/core/brain/text/neutralize-markdown.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import type {
@@ -44,7 +44,7 @@ import type {
 } from "../../../../src/core/brain/doctor/check.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

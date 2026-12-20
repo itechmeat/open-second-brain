@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
-import { SOURCE_ARCHIVE_HASH_KEY } from "../../src/core/brain/provenance/source-archive.ts";
+import { SOURCE_ARCHIVE_HASH_KEY } from "../../src/core/sources/provenance/source-archive.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

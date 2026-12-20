@@ -21,8 +21,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { addObligation, type ObligationPage } from "../../src/core/brain/obligations.ts";
-import { addPledge, type PledgePage } from "../../src/core/brain/pledges.ts";
+import { addObligation, type ObligationPage } from "../../src/core/commitments/obligations.ts";
+import { addPledge, type PledgePage } from "../../src/core/commitments/pledges.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import {
   laneEntryInPrivate,

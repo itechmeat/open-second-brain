@@ -36,7 +36,7 @@ import {
   PAGE_LINT_SKIP_REASON,
   lintWrittenPages,
   type PageLintReport,
-} from "../../../core/brain/page-lint.ts";
+} from "../../../core/upkeep/page-lint.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
 import {
   VaultDirtyError,

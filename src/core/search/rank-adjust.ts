@@ -27,7 +27,7 @@
 
 import { clamp01 } from "../math.ts";
 import type { BrainSearchResult } from "./search-result.ts";
-import type { RankAdjustExclusion, RankAdjustVerdict } from "../brain/trust/rank-verdict.ts";
+import type { RankAdjustExclusion, RankAdjustVerdict } from "../rules/trust/rank-verdict.ts";
 
 export {
   excludeVerdict,
@@ -35,7 +35,7 @@ export {
   multiplyVerdict,
   type RankAdjustExclusion,
   type RankAdjustVerdict,
-} from "../brain/trust/rank-verdict.ts";
+} from "../rules/trust/rank-verdict.ts";
 
 /**
  * One registered adjuster. `name` namespaces the reasons it emits so a

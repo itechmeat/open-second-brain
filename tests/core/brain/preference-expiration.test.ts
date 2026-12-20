@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * expired-by-date preference is FILTERED, never moved to `Brain/retired/`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,9 +19,9 @@ import {
   parsePreference,
   writePreference,
   type WritePreferenceInput,
-} from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { queryByRuleTopic } from "../../../src/core/brain/query.ts";
+} from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { queryByRuleTopic } from "../../../src/core/search/query.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

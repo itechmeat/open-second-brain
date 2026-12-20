@@ -65,9 +65,9 @@ const STAMP_KEY_LITERAL = "source_archive_hash";
  */
 const STAMP_KEY_FILES: ReadonlyArray<string> = Object.freeze([
   posix.join("core", "brain", "document-retire.ts"),
-  posix.join("core", "brain", "hygiene", "detectors", "capture-scope.ts"),
-  posix.join("core", "brain", "ingest", "ingest.ts"),
-  posix.join("core", "brain", "provenance", "source-archive.ts"),
+  posix.join("core", "upkeep", "hygiene", "detectors", "capture-scope.ts"),
+  posix.join("core", "sources", "ingest", "ingest.ts"),
+  posix.join("core", "sources", "provenance", "source-archive.ts"),
   posix.join("mcp", "brain", "hygiene-tools.ts"),
   // The ingest cleanup moved out of `ingest-tools.ts` in the 700-line
   // split (task 3.19); the entry follows the code that names the key.
@@ -75,10 +75,10 @@ const STAMP_KEY_FILES: ReadonlyArray<string> = Object.freeze([
 ]);
 
 /** The one writer among them - the ingest lane's stamp site. */
-const STAMP_WRITER = posix.join("core", "brain", "ingest", "ingest.ts");
+const STAMP_WRITER = posix.join("core", "sources", "ingest", "ingest.ts");
 
 /** The constant's definition site - the only home of the literal spelling. */
-const STAMP_CONSTANT_HOME = posix.join("core", "brain", "provenance", "source-archive.ts");
+const STAMP_CONSTANT_HOME = posix.join("core", "sources", "provenance", "source-archive.ts");
 
 /**
  * The page-write primitives. Binding one beside the stamp key is what
@@ -170,9 +170,9 @@ describe("the sweep's relativization", () => {
   test("an absolute entry handed over by this platform's walker relativizes identically", () => {
     // The sweep is robust to a walker that yields absolute paths: the
     // same call relativizes one, to the spelling every consumer reads.
-    const abs = join(SRC_ROOT, "core", "brain", "provenance", "source-archive.ts");
+    const abs = join(SRC_ROOT, "core", "sources", "provenance", "source-archive.ts");
     expect(relativize(SRC_ROOT, abs)).toBe(
-      posix.join("core", "brain", "provenance", "source-archive.ts"),
+      posix.join("core", "sources", "provenance", "source-archive.ts"),
     );
   });
 });

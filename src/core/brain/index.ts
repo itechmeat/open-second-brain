@@ -83,26 +83,26 @@ export {
   DREAM_STEP_RUNNABLE,
   DreamStepNotRunnableError,
   runDreamStep,
-} from "./dream-step.ts";
+} from "../dream/dream-step.ts";
 export type {
   DreamStep,
   DreamStepResult,
   DreamScanStepResult,
   DreamHealEnrichStepResult,
-} from "./dream-step.ts";
+} from "../dream/dream-step.ts";
 export {
   DREAM_GATE,
   DREAM_GATE_NAMES,
   DreamGateOverrideError,
   parseDreamGateOverrides,
   validateDreamGateOverrides,
-} from "./dream-gates.ts";
-export type { DreamGateName } from "./dream-gates.ts";
-export type { DreamGateOverrides, DreamOptions } from "./dream.ts";
+} from "../dream/dream-gates.ts";
+export type { DreamGateName } from "../dream/dream-gates.ts";
+export type { DreamGateOverrides, DreamOptions } from "../dream/dream.ts";
 
 // ----- Active-preferences digest --------------------------------------------
-export { regenerateActive, regenerateActiveQuiet } from "./active.ts";
-export type { RegenerateActiveOptions, RegenerateActiveResult } from "./active.ts";
+export { regenerateActive, regenerateActiveQuiet } from "../rules/active.ts";
+export type { RegenerateActiveOptions, RegenerateActiveResult } from "../rules/active.ts";
 
 // ----- Lessons digest (signed, recency-scored, corroboration-tiered) --------
 export {
@@ -111,7 +111,7 @@ export {
   regenerateLessonsQuiet,
   LESSON_TIER,
   LESSON_STANCE,
-} from "./lessons.ts";
+} from "../rules/lessons.ts";
 export type {
   LessonEntry,
   LessonTier,
@@ -119,19 +119,19 @@ export type {
   ComputeLessonsOptions,
   RegenerateLessonsOptions,
   RegenerateLessonsResult,
-} from "./lessons.ts";
+} from "../rules/lessons.ts";
 
 // ----- Backlink index -------------------------------------------------------
-export { buildBacklinkIndex, backlinkCount } from "./backlinks.ts";
-export type { BacklinkIndex, BacklinkRef, BacklinkSourceKind } from "./backlinks.ts";
+export { buildBacklinkIndex, backlinkCount } from "./link-graph/backlinks.ts";
+export type { BacklinkIndex, BacklinkRef, BacklinkSourceKind } from "./link-graph/backlinks.ts";
 
 // ----- Operational status ---------------------------------------------------
-export { computeBrainStatus } from "./status.ts";
+export { computeBrainStatus } from "../delivery/status.ts";
 export type {
   BrainStatusSnapshot,
   BrainStatusCounts,
   ComputeBrainStatusOptions,
-} from "./status.ts";
+} from "../delivery/status.ts";
 
 export type {
   BrainDirs,
@@ -154,10 +154,14 @@ export {
   PACK_VALIDITY_SECONDS_DEFAULT,
   resolveIntegrity,
   loadIntegrityConfigSafe,
-} from "./policy.ts";
+} from "./policy/config-exports.ts";
 export { parseBrainYaml } from "./yaml-parse.ts";
 
-export type { BrainConfigLoadWarning, LoadBrainConfigResult, ValidateResult } from "./policy.ts";
+export type {
+  BrainConfigLoadWarning,
+  LoadBrainConfigResult,
+  ValidateResult,
+} from "./policy/config-exports.ts";
 
 // ----- Time helpers ---------------------------------------------------------
 export { isoSecond, isoDate } from "./time.ts";

@@ -47,7 +47,7 @@ import {
   ORIGIN_KINDS,
   WAITING_ON,
 } from "../../core/board/constants.ts";
-import { boardPages } from "../../core/board/html-state.ts";
+import { boardPages } from "../../core/pages/html-state.ts";
 import { resolveBoardProject } from "../../core/board/project-resolver.ts";
 import type { BoardCaptureProject, BoardCurrentProject } from "../../core/board/projection.ts";
 import { BOARD_SLICES } from "../../core/board/slices.ts";

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listMetrics } from "../../src/core/brain/metrics.ts";
+import { listMetrics } from "../../src/core/audit/metrics.ts";
 import {
   claimFreshen,
   FRESHEN_CLAIM_FILE,

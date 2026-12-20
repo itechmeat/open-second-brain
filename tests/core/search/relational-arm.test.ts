@@ -530,8 +530,8 @@ test("the arm's knobs resolve from the caller's config path, not the default fil
 // provenance convention: a refusal is counted, a provenance omission is
 // not reported.
 
-import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/brain/truth/contamination.ts";
-import { RETRIEVAL_TRUST_REFUSAL_LANE } from "../../../src/core/brain/trust/retrieval-receipts.ts";
+import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/claims/truth/contamination.ts";
+import { RETRIEVAL_TRUST_REFUSAL_LANE } from "../../../src/core/rules/trust/retrieval-receipts.ts";
 import type { RelationalArmOutcome } from "../../../src/core/search/pipeline/relational-arm.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 

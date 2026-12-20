@@ -32,12 +32,15 @@ import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
-import { mergeBrainYaml } from "../../../src/core/brain/upgrade.ts";
-import { BRAIN_STORAGE_DEFAULTS, resolveStorage } from "../../../src/core/brain/policy.ts";
+import { mergeBrainYaml } from "../../../src/core/maintenance/upgrade.ts";
+import {
+  BRAIN_STORAGE_DEFAULTS,
+  resolveStorage,
+} from "../../../src/core/brain/policy/config-exports.ts";
 import {
   loadStorageConfigSafe,
   validateBrainConfigDetailed,
-} from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/brain/policy/config-exports.ts";
 import { BrainConfigError } from "../../../src/core/brain/policy/errors.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 

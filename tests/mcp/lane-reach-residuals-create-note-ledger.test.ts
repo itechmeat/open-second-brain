@@ -16,8 +16,8 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { queryDecisionLedger } from "../../src/core/brain/permissions/ledger.ts";
-import { PERMISSIONS_DOCUMENT_SETTING } from "../../src/core/brain/permissions/document.ts";
+import { queryDecisionLedger } from "../../src/core/brain/policy/permissions/ledger.ts";
+import { PERMISSIONS_DOCUMENT_SETTING } from "../../src/core/brain/policy/permissions/document.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

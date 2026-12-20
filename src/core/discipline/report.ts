@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 
-import { loadBrainConfig } from "../brain/policy.ts";
+import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { brainConfigExists } from "../brain/policy/load.ts";
 import { countBrainEvents, type BrainEventCounts } from "./log-counts.ts";
 import { gitActivity } from "./activity-git.ts";

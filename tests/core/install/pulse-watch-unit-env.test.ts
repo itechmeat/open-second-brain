@@ -20,7 +20,7 @@ import {
   PULSE_WATCH_CONFIG_EXIT,
   PULSE_WATCH_SYSTEMD_UNIT,
   pulseWatchUnitPlace,
-} from "../../../src/core/pulse/watch-unit.ts";
+} from "../../../src/core/pages/pulse/watch-unit.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { machineDirs, noManager, RecordingRunner, unitInput } from "./fixtures/pulse-watch-unit.ts";
 

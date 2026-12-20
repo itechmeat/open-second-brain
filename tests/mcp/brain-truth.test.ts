@@ -4,19 +4,19 @@
  * exact-match quantities, report cross-agent collisions.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { readClaimEvents, appendClaimEvent } from "../../src/core/brain/truth/store.ts";
-import { computeTruthStateWithConflicts } from "../../src/core/brain/truth/conflicts.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { emitContextPackOutcome } from "../../src/core/brain/context-pack-outcome.ts";
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
-import { continuityLogPath } from "../../src/core/brain/continuity/store.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { readClaimEvents, appendClaimEvent } from "../../src/core/claims/truth/store.ts";
+import { computeTruthStateWithConflicts } from "../../src/core/claims/truth/conflicts.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { emitContextPackOutcome } from "../../src/core/delivery/context-pack-outcome.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
+import { continuityLogPath } from "../../src/core/audit/continuity/store.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";

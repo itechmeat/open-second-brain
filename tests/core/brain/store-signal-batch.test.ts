@@ -5,11 +5,11 @@
  * and a batch that fails leaves its signals live, so a rerun writes only
  * those, with no duplicate record.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { writeStoreSignalStates } from "../../../src/core/brain/signal-state.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { writeStoreSignalStates } from "../../../src/core/rules/signal-state.ts";
 import * as appender from "../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { holdStoreEntities } from "../../../src/core/store/read/store-entities.ts";

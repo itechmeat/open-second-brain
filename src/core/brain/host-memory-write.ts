@@ -25,8 +25,8 @@
  * (`appendContinuityRecords`), not because the host ever sends a batch.
  */
 
-import { appendContinuityRecord, appendContinuityRecords } from "./continuity/store.ts";
-import type { AppendContinuityRecordInput, ContinuityRecord } from "./continuity/types.ts";
+import { appendContinuityRecord, appendContinuityRecords } from "../audit/continuity/store.ts";
+import type { AppendContinuityRecordInput, ContinuityRecord } from "../audit/continuity/types.ts";
 import { HOST_MEMORY_WRITE_KIND } from "../paths/index.ts";
 
 export { HOST_MEMORY_WRITE_KIND } from "../paths/index.ts";

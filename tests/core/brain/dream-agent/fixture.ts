@@ -7,12 +7,12 @@
  */
 import { join } from "node:path";
 
-import type { DreamAgentCommand } from "../../../../src/core/brain/dream-queue/agent-config.ts";
-import { recordDreamAgentVerification } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
-import { ROLLUP_SUMMARY_OPERATION } from "../../../../src/core/brain/dream-queue/rollup-work.ts";
-import { produceWork, type ProduceSpec } from "../../../../src/core/brain/dream-queue/queue.ts";
-import { readDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import type { DreamOwner } from "../../../../src/core/brain/dream-owner/fold.ts";
+import type { DreamAgentCommand } from "../../../../src/core/dream/queue/agent-config.ts";
+import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
+import { ROLLUP_SUMMARY_OPERATION } from "../../../../src/core/dream/queue/rollup-work.ts";
+import { produceWork, type ProduceSpec } from "../../../../src/core/dream/queue/queue.ts";
+import { readDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import type { DreamOwner } from "../../../../src/core/dream/owner/fold.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
 

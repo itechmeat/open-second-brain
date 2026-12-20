@@ -6,7 +6,7 @@
  * in the store; on an unswitched machine it edits `_brain.yaml`.
  */
 
-import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
+import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
 import {
   BrainSettingError,
   getBrainSetting,

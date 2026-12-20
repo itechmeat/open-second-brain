@@ -6,14 +6,14 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/brain/dream-queue/constants.ts";
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/dream/queue/constants.ts";
 import {
   answerWork,
   cancelWork,
   produceWork,
   takeWork,
-} from "../../../src/core/brain/dream-queue/queue.ts";
-import { dreamWorkResourceBarrier } from "../../../src/core/brain/dream-queue/records.ts";
+} from "../../../src/core/dream/queue/queue.ts";
+import { dreamWorkResourceBarrier } from "../../../src/core/dream/queue/records.ts";
 import { TOPIC_USE_QUESTION_VERSION } from "../../../src/core/decision-model/questions-topics.ts";
 import {
   closedProduceSpec,

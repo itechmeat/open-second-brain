@@ -11,13 +11,13 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } f
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import * as check from "../../src/core/brain/dream-trigger/check.ts";
-import { forgetDreamOwnerCheck } from "../../src/core/brain/dream-trigger/forget.ts";
+import * as check from "../../src/core/dream/trigger/check.ts";
+import { forgetDreamOwnerCheck } from "../../src/core/dream/trigger/forget.ts";
 import {
   emptyDreamTriggerRecord,
   updateDreamTriggerRecord,
   writeDreamTriggerRecord,
-} from "../../src/core/brain/dream-trigger/record.ts";
+} from "../../src/core/dream/trigger/record.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

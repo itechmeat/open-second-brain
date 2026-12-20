@@ -12,7 +12,7 @@ import {
   ExpirationValueError,
   InvalidExpirationTargetError,
   setExpiration,
-} from "../../core/brain/expiration-set.ts";
+} from "../../core/rules/expiration-set.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { type ServerContext } from "../tool-contract.ts";

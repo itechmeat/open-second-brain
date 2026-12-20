@@ -12,7 +12,7 @@ import {
   readDreamOwner,
   releaseIfRequested,
   takeDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import {
   answerWork,
   applyAccepted,
@@ -22,7 +22,7 @@ import {
   queueStatusAt,
   takeWork,
   type ProduceSpec,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import {

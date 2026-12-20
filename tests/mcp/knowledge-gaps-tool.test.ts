@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { recordQueryDemand } from "../../src/core/brain/query-demand.ts";
+import { recordQueryDemand } from "../../src/core/search/query-demand.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

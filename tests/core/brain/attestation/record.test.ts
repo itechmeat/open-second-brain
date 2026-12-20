@@ -30,12 +30,12 @@ import {
   listAttestationRecordFiles,
   readAttestationRecordFile,
   writeAttestationRecord,
-} from "../../../../src/core/brain/attestation/record.ts";
-import { attestationsDir } from "../../../../src/core/brain/attestation/record.ts";
-import { collectAttestationManifest } from "../../../../src/core/brain/attestation/digest.ts";
+} from "../../../../src/core/audit/attestation/record.ts";
+import { attestationsDir } from "../../../../src/core/audit/attestation/record.ts";
+import { collectAttestationManifest } from "../../../../src/core/audit/attestation/digest.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { digestVerifies, sealWithDigest } from "../../../../src/core/integrity/digest.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { makeTestStore } from "../../../helpers/test-store.ts";
 

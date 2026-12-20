@@ -18,28 +18,28 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { getEntity, listEntities } from "../../../../src/core/brain/entities/registry.ts";
-import { BRAIN_ENTITY_STATUS } from "../../../../src/core/brain/entities/types.ts";
-import { intakeExtraction } from "../../../../src/core/brain/intake/extract-intake.ts";
-import { classifySourceOrigin } from "../../../../src/core/brain/intake/source-trust.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
+import { getEntity, listEntities } from "../../../../src/core/claims/entities/registry.ts";
+import { BRAIN_ENTITY_STATUS } from "../../../../src/core/claims/entities/types.ts";
+import { intakeExtraction } from "../../../../src/core/sources/intake/extract-intake.ts";
+import { classifySourceOrigin } from "../../../../src/core/sources/intake/source-trust.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import {
   classifyRetrievalTrust,
   RETRIEVAL_TRUST_EXCLUSION_REASON,
-} from "../../../../src/core/brain/trust/retrieval-gate.ts";
+} from "../../../../src/core/rules/trust/retrieval-gate.ts";
 import {
   INTAKE_TRUST,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-} from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

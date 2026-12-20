@@ -26,7 +26,7 @@ import { join } from "node:path";
 import { PULSE_RENUMBER_KIND, PULSE_V2_RECORD_KINDS } from "../../../src/core/pulse/constants.ts";
 import { pulseRead, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import { runWatchTick } from "../../../src/core/pulse/watch.ts";
+import { runWatchTick } from "../../../src/core/pages/pulse/watch.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";

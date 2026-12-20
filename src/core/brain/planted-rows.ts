@@ -84,14 +84,14 @@ import { listVaultPages, parseFrontmatter } from "../vault.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { BRAIN_PENDING_REL, isUnderBrainRoot } from "./path-constants.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
-import { hasUntrustedSourceMarker } from "./trust/untrusted-provenance.ts";
-import { BRAIN_CAPTURE_KIND } from "./capture/capture-note.ts";
-import { BRAIN_SOURCE_KIND } from "./ingest/ingest.ts";
-import { BRAIN_DISTILLATION_KIND } from "./distill/claim.ts";
-import { BRAIN_ENTITY_KIND, BRAIN_ENTITY_STATUS } from "./entities/types.ts";
-import { PROVENANCE_LEVELS } from "./provenance/provenance.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "./inline.ts";
-import { fencedLineMask } from "./source-links.ts";
+import { hasUntrustedSourceMarker } from "../rules/trust/untrusted-provenance.ts";
+import { BRAIN_CAPTURE_KIND } from "../sources/capture/capture-note.ts";
+import { BRAIN_SOURCE_KIND } from "../sources/ingest/ingest.ts";
+import { BRAIN_DISTILLATION_KIND } from "../sources/distill/claim.ts";
+import { BRAIN_ENTITY_KIND, BRAIN_ENTITY_STATUS } from "../claims/entities/types.ts";
+import { PROVENANCE_LEVELS } from "../sources/provenance/provenance.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "./notes/inline.ts";
+import { fencedLineMask } from "../sources/source-links.ts";
 import {
   MARKDOWN_STRUCTURE_KIND,
   detectMarkdownStructure,

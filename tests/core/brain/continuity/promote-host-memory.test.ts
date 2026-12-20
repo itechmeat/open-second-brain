@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * preference pages, dry-run first, sealed with an approval digest.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -20,23 +20,23 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
 import {
   PromoteApprovalDigestError,
   PromoteConflictsError,
   PromoteManifestCorruptError,
   promoteHostMemory,
-} from "../../../../src/core/brain/continuity/promote-host-memory.ts";
+} from "../../../../src/core/audit/continuity/promote-host-memory.ts";
 import { REDACTION_PLACEHOLDER, redactStructured } from "../../../../src/core/redactor.ts";
 import { loadPromotionsManifest } from "../../../../src/core/brain/host-memory-promotions.ts";
 import {
   HOST_MEMORY_WRITE_KIND,
   recordHostMemoryWrite,
 } from "../../../../src/core/brain/host-memory-write.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainConfigPath, preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
-import { loadBrainConfig } from "../../../../src/core/brain/policy.ts";
-import { resolvedOwnerFor } from "../../../../src/core/brain/preference.ts";
+import { loadBrainConfig } from "../../../../src/core/brain/policy/config-exports.ts";
+import { resolvedOwnerFor } from "../../../../src/core/rules/preference.ts";
 import { isoSecond } from "../../../../src/core/brain/time.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
@@ -47,12 +47,12 @@ import {
 } from "../../../helpers/fake-credentials.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
 import { savePromotionsManifest } from "../../../../src/core/brain/host-memory-promotions.ts";
-import { preferencesStoreOnly } from "../../../../src/core/brain/preference-store.ts";
-import { preferencePresence } from "../../../../src/core/brain/preference.ts";
+import { preferencesStoreOnly } from "../../../../src/core/rules/preference-store.ts";
+import { preferencePresence } from "../../../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../../src/core/brain/preference-page-write.ts";
+} from "../../../../src/core/rules/preference-page-write.ts";
 import { takeSnapshot } from "../../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
 

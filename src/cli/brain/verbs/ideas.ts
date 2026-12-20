@@ -6,7 +6,7 @@
 
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { discoverIdeas, ideaCandidates } from "../../../core/brain/idea-discovery.ts";
-import { createTriggers } from "../../../core/brain/triggers/store.ts";
+import { createTriggers } from "../../../core/commitments/triggers/store.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainIdeas(argv: string[]): Promise<number> {

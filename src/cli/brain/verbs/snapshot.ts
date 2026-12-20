@@ -5,9 +5,12 @@ import {
   type ExtractSnapshotResult,
   type SnapshotInfo,
   type SnapshotListing,
-} from "../../../core/brain/snapshot.ts";
-import { diffBrainTrees } from "../../../core/brain/snapshot-diff.ts";
-import { renderDiffJson, renderDiffMarkdown } from "../../../core/brain/snapshot-diff-render.ts";
+} from "../../../core/snapshots/snapshot.ts";
+import { diffBrainTrees } from "../../../core/snapshots/snapshot-diff.ts";
+import {
+  renderDiffJson,
+  renderDiffMarkdown,
+} from "../../../core/snapshots/snapshot-diff-render.ts";
 import { brainDirs } from "../../../core/brain/paths.ts";
 import { storeOnlyMode } from "../../../core/store/store-only.ts";
 import {

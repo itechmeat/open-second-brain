@@ -20,13 +20,13 @@ import { join } from "node:path";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
-import * as realOperatorSummary from "../../src/core/brain/trust/operator-summary.ts";
+import * as realOperatorSummary from "../../src/core/rules/trust/operator-summary.ts";
 
 const realBuildOperatorSummary = realOperatorSummary.buildOperatorSummary;
 let captureOn = false;
 let captured: ReturnType<typeof realBuildOperatorSummary> | null = null;
 
-mock.module("../../src/core/brain/trust/operator-summary.ts", () => ({
+mock.module("../../src/core/rules/trust/operator-summary.ts", () => ({
   ...realOperatorSummary,
   buildOperatorSummary: (
     vault: string,

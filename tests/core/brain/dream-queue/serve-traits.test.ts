@@ -22,15 +22,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { runAgentExecutor } from "../../../helpers/dream-assembly.ts";
-import {
-  DREAM_RUN_ENV,
-  DREAM_TOKEN_ENV,
-} from "../../../../src/core/brain/dream-queue/dream-session.ts";
-import type { DreamWorkItem } from "../../../../src/core/brain/dream-queue/fold.ts";
+import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../../../src/core/dream/queue/dream-session.ts";
+import type { DreamWorkItem } from "../../../../src/core/dream/queue/fold.ts";
 import {
   registerDreamWorkOperation,
   type DreamWorkOperation,
-} from "../../../../src/core/brain/dream-queue/operations.ts";
+} from "../../../../src/core/dream/queue/operations.ts";
 import {
   answerWork,
   dreamQueueForPass,
@@ -40,18 +37,15 @@ import {
   readDreamWork,
   takeWork,
   type ProduceSpec,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import {
-  createDreamRun,
-  readDreamRunCalls,
-} from "../../../../src/core/brain/dream-queue/run-record.ts";
-import { waitingByOperation } from "../../../../src/core/brain/dream-queue/status-view.ts";
-import { readDreamOwner, takeDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import { createDreamRun, readDreamRunCalls } from "../../../../src/core/dream/queue/run-record.ts";
+import { waitingByOperation } from "../../../../src/core/dream/queue/status-view.ts";
+import { readDreamOwner, takeDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 const SERVED = "fixture-served";
 const BOUND = "fixture-bound";

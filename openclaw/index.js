@@ -1401,7 +1401,7 @@ var init_paths = __esm(() => {
   init_destination_refusal();
 });
 
-// src/core/platform-dirs.ts
+// src/core/runtime/platform-dirs.ts
 import { homedir } from "node:os";
 function processDirsEnv() {
   return { platform: process.platform, home: homedir(), env: process.env };
@@ -1434,7 +1434,7 @@ function sortedDistinctLiterals(values) {
 }
 var MIN_REDACTED_LITERAL_LENGTH = 8;
 
-// src/core/secret-ref.ts
+// src/core/brain/secrets/secret-ref.ts
 function storeSecretName(name) {
   return name.trim().toLowerCase();
 }
@@ -16160,14 +16160,14 @@ var EGRESS_SITES = Object.freeze({
   "brain-telegram-capture": {
     id: "brain-telegram-capture",
     verb: "o2b brain telegram-run",
-    module: "src/core/brain/capture/telegram-capture.ts",
+    module: "src/core/sources/capture/telegram-capture.ts",
     redaction: R.unscannedNetworkPayload,
     reason: "POSTs reply text to the Telegram Bot API, and the `/catchup` reply is composed " + "from vault content. The transport is built only by the CLI runner verb, so an " + "install that never starts the runner never reaches this path at all - which is " + "why it is a declared narrow exposure rather than a guard call: the bytes are a " + "chat message the operator asked to be sent, and refusing to send one because it " + "quotes a credential-shaped string would break the surface without protecting a " + "destination the operator did not already choose."
   },
   "research-external-fetch": {
     id: "research-external-fetch",
     verb: "o2b brain research",
-    module: "src/core/brain/research/external-fetch.ts",
+    module: "src/core/sources/research/external-fetch.ts",
     redaction: R.unscannedNetworkPayload,
     reason: "the one transport every research provider's POST goes through, which is why it is " + "declared here rather than at the provider modules that name the endpoints and " + "never call the network themselves. What leaves is an agent-composed search query, " + "not a page body, and the path is key-gated: with no key configured every call is " + "a typed `disabled` error, so an install that never sets one has no egress here."
   },
@@ -16214,7 +16214,7 @@ function redactConfigMapping(data, policy = {}) {
   return redactStructured(data, composeRedactionOptions(policy)).value;
 }
 
-// src/core/secret-resolver.ts
+// src/core/brain/secrets/secret-resolver.ts
 init_secret_ref();
 init_secret_ref();
 import { existsSync as existsSync14 } from "node:fs";
@@ -17127,13 +17127,13 @@ import {
 } from "node:fs";
 import { dirname as dirname39, join as join54 } from "node:path";
 
-// src/core/partner/codegraph.ts
+// src/core/project-history/partner/codegraph.ts
 init_config();
 init_fs_utils();
 import { existsSync as existsSync17, readdirSync as readdirSync8, realpathSync as realpathSync12 } from "node:fs";
 import { dirname as dirname38, join as join53, resolve as resolve31 } from "node:path";
 
-// src/core/project-manifests.ts
+// src/core/project-history/project-manifests.ts
 var MANIFEST_ECOSYSTEM = Object.freeze({
   npm: "npm",
   pypi: "pypi",
@@ -17164,7 +17164,7 @@ var CODE_MANIFEST_FILES = Object.freeze([
 ]);
 var SPEC_BY_FILE = new Map(DEPENDENCY_MANIFESTS.map((manifest) => [manifest.file, manifest]));
 
-// src/core/partner/codegraph-health.ts
+// src/core/project-history/partner/codegraph-health.ts
 var GRAPH_HEALTH_CODES = Object.freeze({
   emptyGraph: "empty-graph",
   collapsedEdges: "collapsed-edges",
@@ -17221,7 +17221,7 @@ function summarizeGraphHealth(report) {
   return `${report.warnings.length} warning(s) [${codes}]`;
 }
 
-// src/core/partner/codegraph.ts
+// src/core/project-history/partner/codegraph.ts
 var DEFAULT_LIMIT = 50;
 var CODEGRAPH_CLI = Object.freeze({
   bin: "codegraph",
@@ -17980,7 +17980,7 @@ init_vault();
 // src/core/graph/transport-reach.ts
 init_paths();
 
-// src/core/brain/entities/types.ts
+// src/core/claims/entities/types.ts
 var BRAIN_ENTITY_STATUS = {
   active: "active",
   archived: "archived",
@@ -17989,7 +17989,7 @@ var BRAIN_ENTITY_STATUS = {
 var BRAIN_ENTITY_STATUS_VALUES = Object.freeze(Object.values(BRAIN_ENTITY_STATUS));
 var BRAIN_ENTITY_KIND = "brain-entity";
 
-// src/core/brain/entities/status-scope.ts
+// src/core/claims/entities/status-scope.ts
 var ENTITY_STATUS_SCOPE = {
   canonical: "canonical",
   readable: "readable"
@@ -18007,7 +18007,7 @@ function entityStatusInScope(status, scope) {
   return SCOPES_BY_STATUS.get(status)?.includes(scope) ?? false;
 }
 
-// src/core/brain/entities/page-scope.ts
+// src/core/claims/entities/page-scope.ts
 function vaultPageInStatusScope(metadata, scope) {
   if (metadata["kind"] !== BRAIN_ENTITY_KIND)
     return true;

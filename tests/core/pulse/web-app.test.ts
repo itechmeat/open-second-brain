@@ -20,10 +20,10 @@ import {
   PULSE_WEB_MANIFEST_ROUTE,
   loadPulseWebApp,
   type PulseWebApp,
-} from "../../../src/core/pulse/web-app.ts";
-import { PULSE_WEB_DIR, loadPulseWebShell } from "../../../src/core/pulse/web-page.ts";
-import { startPulseWeb } from "../../../src/core/pulse/web-port.ts";
-import { PulseWebRevision, servePulseWeb } from "../../../src/core/pulse/web-server.ts";
+} from "../../../src/core/pages/pulse/web-app.ts";
+import { PULSE_WEB_DIR, loadPulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
+import { startPulseWeb } from "../../../src/core/pages/pulse/web-port.ts";
+import { PulseWebRevision, servePulseWeb } from "../../../src/core/pages/pulse/web-server.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { oneProject } from "./fixtures/web-boards.ts";

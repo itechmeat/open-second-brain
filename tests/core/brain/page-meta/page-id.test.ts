@@ -9,7 +9,7 @@ import {
   readMergedInto,
   resolveCanonicalId,
   setMergedInto,
-} from "../../../../src/core/brain/page-meta/page-id.ts";
+} from "../../../../src/core/brain/notes/page-meta/page-id.ts";
 
 let vault: string;
 

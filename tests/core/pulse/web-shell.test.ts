@@ -11,15 +11,15 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { pulseNotifications } from "../../../src/core/pulse/web-notify.ts";
+import { pulseNotifications } from "../../../src/core/pages/pulse/web-notify.ts";
 import {
   PULSE_WEB_SHELL_PATH,
   cspHash,
   loadPulseWebShell,
   type PulseWebBoard,
   type PulseWebItem,
-} from "../../../src/core/pulse/web-page.ts";
-import { PulseWebRevision, servePulseWeb } from "../../../src/core/pulse/web-server.ts";
+} from "../../../src/core/pages/pulse/web-page.ts";
+import { PulseWebRevision, servePulseWeb } from "../../../src/core/pages/pulse/web-server.ts";
 import {
   HOSTILE,
   change,

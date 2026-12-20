@@ -16,7 +16,7 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *     note paths the sub-agent carrier recorded with its deliveries).
  *
  * Each span gets one verdict from
- * `src/core/brain/answer-quotes/check.ts` - `verified`, `not-in-note`,
+ * `src/core/sources/answer-quotes/check.ts` - `verified`, `not-in-note`,
  * `source-truncated`, `note-unavailable` or `not-text` - and the
  * unverified ones are listed in exactly ONE
  * `hookSpecificOutput.additionalContext` annotation (the
@@ -103,21 +103,21 @@ import {
   previewAnswerQuoteSpan,
   type AnswerQuoteEvidence,
   type AnswerQuoteVerdict,
-} from "../src/core/brain/answer-quotes/check.ts";
-import { findQuoteSpans } from "../src/core/brain/distill/quote-spans.ts";
-import { resolveAnswerQuoteCheckModes } from "../src/core/brain/quote-check-modes.ts";
-import { compiledDigestPath } from "../src/core/brain/compiled-digest-path.ts";
+} from "../src/core/sources/answer-quotes/check.ts";
+import { findQuoteSpans } from "../src/core/sources/distill/quote-spans.ts";
+import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
+import { compiledDigestPath } from "../src/core/rules/compiled-digest-path.ts";
 import { insideBrain, lanePagesInStore } from "../src/core/store/lane-entry-store.ts";
 import {
   neutralizeStoredText,
   neutralizeUntrustedText,
   untrustedFramingHeader,
-} from "../src/core/brain/untrusted-source.ts";
+} from "../src/core/brain/policy/untrusted-source.ts";
 import { appendLogEvent } from "../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../src/core/brain/types.ts";
 import { isoSecond } from "../src/core/brain/time.ts";
-import { appendContinuityRecord } from "../src/core/brain/continuity/store.ts";
-import { CONTINUITY_SESSION_ID_KEY } from "../src/core/brain/continuity/types.ts";
+import { appendContinuityRecord } from "../src/core/audit/continuity/store.ts";
+import { CONTINUITY_SESSION_ID_KEY } from "../src/core/audit/continuity/types.ts";
 import { ensureInsideVault } from "../src/core/path-safety.ts";
 import { asHookPayload, type HookPayloadBase, readHookInput } from "./lib/stdin.ts";
 import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";

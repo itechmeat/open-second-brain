@@ -12,9 +12,9 @@ import {
   PROTECT_SCHEMA_VERSION,
   readManifest,
   writeManifest,
-} from "../../../src/core/brain/protect.ts";
+} from "../../../src/core/brain/policy/protect.ts";
 import { resolveSecretReadOnly, setSecret } from "../../../src/core/brain/secrets/store.ts";
-import { measureStorageUsage } from "../../../src/core/brain/storage/usage.ts";
+import { measureStorageUsage } from "../../../src/core/upkeep/storage/usage.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

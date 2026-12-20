@@ -6,7 +6,7 @@
  * name carries no Latin character still keys; no language is enumerated.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,8 +32,8 @@ import {
   scopedRuleKey,
   type ScopedRuleAxis,
   type ScopedRuleIdentity,
-} from "../../../src/core/brain/scoped-rules.ts";
-import { STANDING_RULES_MAX_CHARS_MAX } from "../../../src/core/brain/standing-rules.ts";
+} from "../../../src/core/rules/scoped-rules.ts";
+import { STANDING_RULES_MAX_CHARS_MAX } from "../../../src/core/rules/standing-rules.ts";
 import { INSTALL_TARGET_IDS } from "../../../src/core/runtime/host-facts.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {

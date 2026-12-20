@@ -13,7 +13,7 @@ import {
 import {
   omittedPageReferenceMatcher,
   readContentClass,
-} from "../../../core/brain/provenance/content-class.ts";
+} from "../../../core/sources/provenance/content-class.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_CONTENT_CLASS_INCLUDE_NOTICE,

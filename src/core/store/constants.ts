@@ -330,7 +330,7 @@ export const SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit";
 /**
  * From how many strikes within 30 days an agent's rules about the person
  * are accepted only with the owner's own sentence in `raw`
- * (`src/core/brain/rule-subject.ts`).
+ * (`src/core/rules/rule-subject.ts`).
  */
 export const SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit";
 /**

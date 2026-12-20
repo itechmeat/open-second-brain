@@ -15,7 +15,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *    shared the old slug does not.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -32,14 +32,14 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, posix } from "node:path";
 
-import { commitDesignNote } from "../../../../src/core/brain/design-note.ts";
-import { distillSource } from "../../../../src/core/brain/distill/distill-source.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { commitDesignNote } from "../../../../src/core/claims/design-note.ts";
+import { distillSource } from "../../../../src/core/sources/distill/distill-source.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   openPanelSession,
   submitToPanelSession,
-} from "../../../../src/core/brain/write-session/panel.ts";
+} from "../../../../src/core/brain/notes/write-session/panel.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { slugify, titleKeySlug } from "../../../../src/core/vault.ts";

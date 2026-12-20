@@ -22,8 +22,8 @@ import {
   sweepWriteSessions,
   writeSessionDir,
   writeSessionPath,
-} from "../../../../src/core/brain/write-session/store.ts";
-import type { WriteSessionRecord } from "../../../../src/core/brain/write-session/types.ts";
+} from "../../../../src/core/brain/notes/write-session/store.ts";
+import type { WriteSessionRecord } from "../../../../src/core/brain/notes/write-session/types.ts";
 
 let tmp: string;
 let vault: string;

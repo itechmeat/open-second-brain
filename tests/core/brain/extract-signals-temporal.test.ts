@@ -19,7 +19,7 @@
  *     active, and nothing downstream would say why.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -30,16 +30,16 @@ import { dream } from "../../helpers/dream.ts";
 import {
   commitExtractedSignals,
   planExtractSignals,
-} from "../../../src/core/brain/extract-signals.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+} from "../../../src/core/rules/extract-signals.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { parsePreference } from "../../../src/core/brain/preference.ts";
+import { parsePreference } from "../../../src/core/rules/preference.ts";
 import {
   ResponseCheckError,
   SEMANTIC_VIOLATION_CODES,
 } from "../../../src/core/brain/response-checks.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
-import { parseSignal } from "../../../src/core/brain/signal.ts";
+import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 const TOPIC = "release-freeze";

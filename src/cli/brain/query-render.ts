@@ -7,7 +7,7 @@
  */
 
 import type { BrainLogEntry } from "../../core/brain/log.ts";
-import { queryByPreference, queryByRuleTopic } from "../../core/brain/query.ts";
+import { queryByPreference, queryByRuleTopic } from "../../core/search/query.ts";
 import { info, ok } from "../output.ts";
 
 export function renderQueryPreferenceText(out: ReturnType<typeof queryByPreference>): void {

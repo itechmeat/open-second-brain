@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * marker consumption, and idempotence.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,12 +15,12 @@ import { join } from "node:path";
 
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
-import { readAttributes } from "../../../src/core/brain/attributes.ts";
+import { readAttributes } from "../../../src/core/claims/attributes.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
 import {
   applyMarkerWritebacks,
   MarkerWritebackGuardrailError,
-} from "../../../src/core/brain/marker-writeback.ts";
+} from "../../../src/core/brain/notes/marker-writeback.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 

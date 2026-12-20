@@ -5,15 +5,15 @@ import { shellWord } from "../../../src/core/shell-quote.ts";
  * view writer the summary lists the topic it created with the command
  * that undoes it, and the render that follows writes the topic's page.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
 import { withTopicPass } from "../../../src/core/topics/dream-topic-step.ts";
-import { dreamQueueOn } from "../../../src/core/brain/dream-queue/queue.ts";
-import { withModelWork } from "../../../src/core/brain/dream-queue/pass.ts";
+import { dreamQueueOn } from "../../../src/core/dream/queue/queue.ts";
+import { withModelWork } from "../../../src/core/dream/queue/pass.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import * as appender from "../../../src/core/store/appender.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -24,7 +24,7 @@ import {
   PROGRESS_REASON,
   type ProgressEvent,
 } from "../../../src/core/brain/progress.ts";
-import { SafeguardTimeoutError } from "../../../src/core/brain/safeguard.ts";
+import { SafeguardTimeoutError } from "../../../src/core/brain/policy/safeguard.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import {
   AUTO_NOW,

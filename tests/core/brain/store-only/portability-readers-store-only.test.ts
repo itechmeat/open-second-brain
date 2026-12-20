@@ -7,12 +7,12 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * or `Brain/inbox/**` with `readdirSync`, so each answered empty (or
  * removed nothing) once the rules lived in the store.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { findDuplicateCandidates } from "../../../../src/core/brain/page-dedup.ts";
+import { findDuplicateCandidates } from "../../../../src/core/upkeep/page-dedup.ts";
 import { brainDirs, preferencePath } from "../../../../src/core/brain/paths.ts";
 import {
   installKnowledgePack,
@@ -30,9 +30,9 @@ import {
   moveToRetired,
   writePreference,
   type WritePreferenceInput,
-} from "../../../../src/core/brain/preference.ts";
+} from "../../../../src/core/rules/preference.ts";
 import { planSemanticsBackfill } from "../../../../src/core/brain/semantics-backfill.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { BRAIN_RETIRED_REASON } from "../../../../src/core/brain/types.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";

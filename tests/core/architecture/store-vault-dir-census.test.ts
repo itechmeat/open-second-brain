@@ -36,12 +36,12 @@ import { join, relative, sep } from "node:path";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
 import { listVaultBasenames, listVaultNotePaths, listVaultPages } from "../../../src/core/vault.ts";
-import { admitToIndex } from "../../../src/core/vault-scope/index-admission.ts";
+import { admitToIndex } from "../../../src/core/brain/policy/vault-scope/index-admission.ts";
 import {
   matchRules,
   resolveVaultScope,
   walkVaultScopePaths,
-} from "../../../src/core/vault-scope/index.ts";
+} from "../../../src/core/brain/policy/vault-scope/index.ts";
 import { listCompanions } from "../../../src/core/view/page-io.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
@@ -101,7 +101,7 @@ describe("nothing the product walks enters the store folder", () => {
 /** Skip lists that may leave the folder out, each with its reason. */
 const EXEMPT: ReadonlyMap<string, string> = new Map([
   [
-    "src/core/brain/payload-inventory.ts",
+    "src/core/upkeep/payload-inventory.ts",
     "a reference scan, not a note walk: a store record that names a payload keeps it alive",
   ],
   ["src/cli/install/init-interactive.ts", "looks for `.obsidian` to find vaults; not a skip list"],

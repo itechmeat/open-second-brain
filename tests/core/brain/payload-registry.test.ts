@@ -24,14 +24,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { payloadPath, payloadsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
-} from "../../../src/core/brain/payload-inventory.ts";
+} from "../../../src/core/upkeep/payload-inventory.ts";
 import {
   PAYLOAD_GC_GRACE_MS,
   PayloadNotFoundError,
@@ -45,11 +45,11 @@ import {
 import { exportBankBundle } from "../../../src/core/brain/portability/bundle.ts";
 import { buildOkfBundle } from "../../../src/core/brain/portability/okf.ts";
 import { importSession } from "../../../src/core/brain/sessions/import.ts";
-import { admitToIndex } from "../../../src/core/vault-scope/index-admission.ts";
+import { admitToIndex } from "../../../src/core/brain/policy/vault-scope/index-admission.ts";
 import { listSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

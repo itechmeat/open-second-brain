@@ -8,17 +8,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * result and that the source CRUD lifecycle works end to end through it.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { createBrain } from "../../../src/core/brain/sdk.ts";
-import { oneRecoveryPointGate } from "../../../src/core/brain/snapshot-gate.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { oneRecoveryPointGate } from "../../../src/core/snapshots/snapshot-gate.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { BANK_BUNDLE_SCHEMA_VERSION } from "../../../src/core/brain/portability/bundle.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 

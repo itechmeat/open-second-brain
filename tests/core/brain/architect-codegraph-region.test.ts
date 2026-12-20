@@ -28,11 +28,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateArchDocs } from "../../../src/core/brain/architect/generate.ts";
+import { generateArchDocs } from "../../../src/core/project-history/architect/generate.ts";
 import type {
   CodegraphReport,
   CodegraphReportOptions,
-} from "../../../src/core/partner/codegraph-report.ts";
+} from "../../../src/core/project-history/partner/codegraph-report.ts";
 
 let tmp: string;
 let project: string;

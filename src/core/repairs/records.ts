@@ -71,7 +71,7 @@ export {
   withoutVoidedRepairs,
 };
 export type { QuarantineState, RepairAuthority, RepairProvenance, RepairUndos };
-export { isExempt, repairKey } from "../brain/gates/repair-key.ts";
+export { isExempt, repairKey } from "../rules/gates/repair-key.ts";
 
 /** Settings stream: the minimum product version for writing a record kind. */
 export const STORE_REQUIREMENT_KIND = "store-requirement";

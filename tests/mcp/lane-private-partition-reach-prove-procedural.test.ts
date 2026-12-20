@@ -17,7 +17,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { listProceduralMemory, proceduralEntryId } from "../../src/core/brain/procedural-memory.ts";
+import {
+  listProceduralMemory,
+  proceduralEntryId,
+} from "../../src/core/surface/procedural-memory.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

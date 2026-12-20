@@ -1,5 +1,5 @@
 /**
- * Tests for `src/core/brain/lessons-promotion.ts` (t_1e952e43).
+ * Tests for `src/core/rules/lessons-promotion.ts` (t_1e952e43).
  *
  * Drives the operator-approved lesson promotion kernel:
  *   - the exact qualification conjunction (preference-derived, confirmed,
@@ -44,8 +44,8 @@ import {
   lessonIdsInBlockBody,
   type LessonApprovalRow,
   type LessonPromotionCandidate,
-} from "../../../src/core/brain/lessons-promotion.ts";
-import { LESSON_TIER, type LessonEntry } from "../../../src/core/brain/lessons.ts";
+} from "../../../src/core/rules/lessons-promotion.ts";
+import { LESSON_TIER, type LessonEntry } from "../../../src/core/rules/lessons.ts";
 import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { listLogDates, readLogDay } from "../../../src/core/brain/log-jsonl.ts";
@@ -58,7 +58,7 @@ import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS } from "../../../src/core/install/r
 import {
   missingWritebackGateClauses,
   WRITEBACK_CONTRACT_REQUIREMENTS,
-} from "../../../src/core/brain/writeback-contract.ts";
+} from "../../../src/core/brain/notes/writeback-contract.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
@@ -745,7 +745,7 @@ describe("lessons log event kinds", () => {
 describe("writer routing", () => {
   test("the kernel never imports node:fs write functions; rules writes ride the K1 writer", () => {
     const source = readFileSync(
-      join(import.meta.dir, "..", "..", "..", "src", "core", "brain", "lessons-promotion.ts"),
+      join(import.meta.dir, "..", "..", "..", "src", "core", "rules", "lessons-promotion.ts"),
       "utf8",
     );
     expect(source).toMatch(/from "node:fs"/);

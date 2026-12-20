@@ -15,9 +15,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
-import { resolveConflictFindings } from "../../../src/core/brain/hygiene/resolve-conflicts.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { resolveConflictFindings } from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;

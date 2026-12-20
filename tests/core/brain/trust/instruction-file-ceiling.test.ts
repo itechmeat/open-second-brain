@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { checkInstructionFileCeiling } from "../../../../src/core/brain/trust/instruction-file-ceiling.ts";
+import { checkInstructionFileCeiling } from "../../../../src/core/rules/trust/instruction-file-ceiling.ts";
 
 let vault: string;
 

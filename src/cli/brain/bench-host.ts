@@ -5,11 +5,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  * module.
  */
 
-import { evaluateAttentionFlow, listAttentionFlows } from "../../core/brain/attention-flows.ts";
-import { packContext } from "../../core/brain/context-pack.ts";
-import { extractPreCompactRecords } from "../../core/brain/pre-compact-extract.ts";
-import { decideRecallInject } from "../../core/brain/recall-inject.ts";
-import type { BenchHost } from "../../core/bench/phases.ts";
+import { evaluateAttentionFlow, listAttentionFlows } from "../../core/delivery/attention-flows.ts";
+import { packContext } from "../../core/delivery/context-pack.ts";
+import { extractPreCompactRecords } from "../../core/delivery/pre-compact-extract.ts";
+import { decideRecallInject } from "../../core/delivery/recall-inject.ts";
+import type { BenchHost } from "../../core/search/bench/phases.ts";
 
 /** The production host operations of a memory bench run. */
 export function benchHost(): BenchHost {

@@ -5,9 +5,9 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { foldDreamWork } from "../../../../src/core/brain/dream-queue/fold.ts";
-import { dreamWorkReceipt } from "../../../../src/core/brain/dream-queue/records.ts";
-import { DREAM_WORK_RECORD_KINDS } from "../../../../src/core/brain/dream-queue/constants.ts";
+import { foldDreamWork } from "../../../../src/core/dream/queue/fold.ts";
+import { dreamWorkReceipt } from "../../../../src/core/dream/queue/records.ts";
+import { DREAM_WORK_RECORD_KINDS } from "../../../../src/core/dream/queue/constants.ts";
 import { shippedFormatDoc } from "../../../../src/core/store/format-doc.ts";
 import {
   answer,

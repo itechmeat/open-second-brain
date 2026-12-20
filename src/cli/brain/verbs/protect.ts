@@ -12,7 +12,7 @@ import {
   unprotect,
   type ProtectCompute,
   type UnprotectResult,
-} from "../../../core/brain/protect.ts";
+} from "../../../core/brain/policy/protect.ts";
 import type { LaneConsentVerdict } from "../../../core/brain/policy/signals/consent.ts";
 import { hookAuditDir } from "../../../core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../../../core/reliability/audit.ts";
@@ -53,7 +53,7 @@ export function deriveConsentVerdict(changed: boolean, yesFlag: boolean): LaneCo
  * JSON envelope on the payload stream carrying the verdict, so a headless
  * consumer reads the answer from the channel it parses instead of
  * scraping stderr prose. The reserved `headless-refused` verdict
- * (CONSENT_VERDICTS in src/core/trust.ts) finally has an emitter; the
+ * (CONSENT_VERDICTS in src/core/brain/policy/trust.ts) finally has an emitter; the
  * plain-stderr refusal keeps its wording for humans.
  */
 export function consentRefusal(json: boolean, message: string, exitCode = 1): number {

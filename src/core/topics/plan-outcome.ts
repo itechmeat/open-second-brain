@@ -17,7 +17,7 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { readDeviceId } from "../config.ts";
 import { inspectStore } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { VIEW_STATE_DIR } from "./constants.ts";
 
 /** The file, under the store's device-local view state. */

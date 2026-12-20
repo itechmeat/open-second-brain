@@ -24,16 +24,16 @@ import {
   parseDistillClaims,
   type DistillClaim,
   type DistillSourceResult,
-} from "../../../core/brain/distill/distill-source.ts";
+} from "../../../core/sources/distill/distill-source.ts";
 import {
   QuoteCheckError,
   type QuoteCheckReport,
-} from "../../../core/brain/distill/quote-verdict.ts";
+} from "../../../core/sources/distill/quote-verdict.ts";
 import {
   CAPTURE_SCOPE,
   CaptureExcerptError,
   type CaptureScope,
-} from "../../../core/brain/provenance/capture-scope.ts";
+} from "../../../core/sources/provenance/capture-scope.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
 import {
   parsePayloadJson,
@@ -45,7 +45,7 @@ import {
   INTAKE_TRUST,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   type IntakeTrust,
-} from "../../../core/brain/trust/untrusted-provenance.ts";
+} from "../../../core/rules/trust/untrusted-provenance.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 const USAGE =

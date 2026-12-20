@@ -22,7 +22,7 @@ import {
   missingWritebackGateClauses,
   referencedImportPaths,
   resolveShadowedInstructionContracts,
-} from "../../../src/core/brain/writeback-contract.ts";
+} from "../../../src/core/brain/notes/writeback-contract.ts";
 
 let tmp: string;
 

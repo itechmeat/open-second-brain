@@ -15,19 +15,19 @@ import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:t
 import { appendFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import type { DreamRunSummary } from "../../helpers/dream.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { LEGACY_DEVICES_PENDING_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
 import { MCP_TOKEN_PLACEHOLDER_AGENT_CODE } from "../../../src/core/brain/doctor/mcp-token-agent-check.ts";
 import { plantAgentToken } from "../../helpers/mcp-tokens.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // A full migration and two doctor passes, seconds on a loaded machine.

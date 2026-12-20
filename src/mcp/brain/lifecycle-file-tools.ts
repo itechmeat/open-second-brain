@@ -63,9 +63,9 @@ import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
-import { traceNoteDerivations } from "../../core/brain/source-cleanup.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { withDestructiveSnapshot } from "../../core/snapshots/snapshot-gate.ts";
+import { traceNoteDerivations } from "../../core/sources/source-cleanup.ts";
 
 const TOOL = "brain_note_lifecycle";
 

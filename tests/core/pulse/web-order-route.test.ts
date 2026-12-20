@@ -10,14 +10,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { connect, type Socket } from "node:net";
 
-import { parsePulseWebShell } from "../../../src/core/pulse/web-page.ts";
+import { parsePulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
 import { PULSE_PROJECT_ORDER_MAX } from "../../../src/core/store/fold-settings.ts";
 import {
   PULSE_WEB_ORDER_MAX_BYTES,
   PulseWebRevision,
   servePulseWeb,
   type PulseWebServeOptions,
-} from "../../../src/core/pulse/web-server.ts";
+} from "../../../src/core/pages/pulse/web-server.ts";
 import { webBody, webGroup, webItem } from "./fixtures/web-boards.ts";
 import { Listeners } from "./fixtures/web-http.ts";
 import { pageToken } from "./fixtures/web-token.ts";

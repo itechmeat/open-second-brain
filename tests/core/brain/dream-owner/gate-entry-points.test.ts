@@ -24,9 +24,9 @@ import {
   claimDreamOwner,
   releaseDreamOwner,
   takeDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
-import * as ownerModule from "../../../../src/core/brain/dream-owner/owner.ts";
-import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
+import * as ownerModule from "../../../../src/core/dream/owner/owner.ts";
+import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { DREAM_STEP, buildLaneTasks, runDreamStep } from "../../../helpers/dream-assembly.ts";
 import {
   applyDreamBundle,
@@ -34,9 +34,9 @@ import {
   retriageDreamBundle,
   stageDream,
 } from "../../../helpers/dream-stage.ts";
-import { LANE_TASK, runMaintenance } from "../../../../src/core/brain/maintenance/lane.ts";
+import { LANE_TASK, runMaintenance } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { buildReviewCandidates } from "../../../../src/core/brain/review-candidates.ts";
-import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
@@ -47,7 +47,7 @@ import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;

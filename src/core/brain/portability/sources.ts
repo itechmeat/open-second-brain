@@ -10,8 +10,8 @@
  * read-only dashboard ships.)
  */
 
-import { memoryFolderPages } from "../memory-pages.ts";
-import { parseSignalPage } from "../signal.ts";
+import { memoryFolderPages } from "../../rules/memory-pages.ts";
+import { parseSignalPage } from "../../rules/signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 
 export interface SourceRow {

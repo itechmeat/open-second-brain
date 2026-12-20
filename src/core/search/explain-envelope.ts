@@ -21,7 +21,7 @@
  *     silence, and never the wrong explanation.
  *
  * The receipt bodies are already snake_cased by their builders
- * (src/core/brain/trust/retrieval-receipts.ts), so this is a key
+ * (src/core/rules/trust/retrieval-receipts.ts), so this is a key
  * projection and not a re-serialization.
  */
 

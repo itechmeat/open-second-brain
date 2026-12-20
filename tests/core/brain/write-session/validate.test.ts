@@ -13,8 +13,8 @@ import {
   inspectExistingTarget,
   validateArtifact,
   validateTargetPath,
-} from "../../../../src/core/brain/write-session/validate.ts";
-import { resolveSchemaVocabulary } from "../../../../src/core/brain/schema-vocab.ts";
+} from "../../../../src/core/brain/notes/write-session/validate.ts";
+import { resolveSchemaVocabulary } from "../../../../src/core/claims/schema-vocab.ts";
 
 let tmp: string;
 let vault: string;

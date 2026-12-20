@@ -23,10 +23,10 @@ import { join } from "node:path";
 import {
   listStagedCaptures,
   writeCaptureNote,
-} from "../../../src/core/brain/capture/capture-note.ts";
-import { listEntities } from "../../../src/core/brain/entities/registry.ts";
-import { BRAIN_ENTITY_STATUS } from "../../../src/core/brain/entities/types.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+} from "../../../src/core/sources/capture/capture-note.ts";
+import { listEntities } from "../../../src/core/claims/entities/registry.ts";
+import { BRAIN_ENTITY_STATUS } from "../../../src/core/claims/entities/types.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../../../src/core/brain/text/neutralize-markdown.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";

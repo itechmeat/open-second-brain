@@ -18,7 +18,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { storeMemoryPageAt } from "../../src/core/brain/memory-pages.ts";
+import { storeMemoryPageAt } from "../../src/core/rules/memory-pages.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";

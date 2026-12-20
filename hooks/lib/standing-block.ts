@@ -23,20 +23,20 @@
  * receipt, not the carrier.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
-import type { DigestCut } from "../../src/core/agent-context/digest-cut-note.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import type { DigestCut } from "../../src/core/delivery/agent-context/digest-cut-note.ts";
 import {
   brainStandingRulesPath,
   BRAIN_ROOT_REL,
   BRAIN_STANDING_RULES_FILE,
 } from "../../src/core/brain/paths.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
-import { RECEIPT_ITEM_STANDING_RULES } from "../../src/core/brain/context-receipts.ts";
+import { RECEIPT_ITEM_STANDING_RULES } from "../../src/core/audit/context-receipts.ts";
 import {
   readStandingRules,
   renderStandingRules,
   renderStandingRulesFailure,
-} from "../../src/core/brain/standing-rules.ts";
+} from "../../src/core/rules/standing-rules.ts";
 
 /**
  * Which ceiling a sub-body was charged against, and whether it was

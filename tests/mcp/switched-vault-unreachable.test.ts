@@ -16,14 +16,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, renameSync } from "node:fs";
 
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const RULE = "Always feed the otters before the herons.";
 

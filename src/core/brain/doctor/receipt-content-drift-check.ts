@@ -33,13 +33,13 @@
 
 import { isAbsolute, join, relative } from "node:path";
 
-import { continuityLogDir, listContinuityRecords } from "../continuity/store.ts";
-import type { ContinuityRecord } from "../continuity/types.ts";
+import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../../audit/continuity/types.ts";
 import {
   RECEIPT_VERIFY_VERDICT,
   verifyContextReceipt,
   type ReceiptItemVerification,
-} from "../context-receipts-verify.ts";
+} from "../../audit/context-receipts-verify.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";

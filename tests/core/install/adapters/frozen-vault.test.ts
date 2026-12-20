@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { Writable } from "node:stream";
 
-import { freezeVault, unfreezeVault } from "../../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import { registerAllAdapters } from "../../../../src/core/install/adapters/all.ts";
 import { manifestPath } from "../../../../src/core/install/manifest.ts";

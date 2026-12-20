@@ -37,12 +37,15 @@
 import { automatedRun } from "./automated-run.ts";
 import { isChildSession, openPulseStore } from "../../src/core/pulse/handler.ts";
 import { pulseViewWriterRole } from "../../src/core/pulse/snapshot.ts";
-import { runningPulseWatch } from "../../src/core/pulse/watch-state.ts";
-import { pulseWatchAutoOff, pulseWatchUnitInstalled } from "../../src/core/pulse/watch-unit.ts";
-import { readPulseWebSettings } from "../../src/core/pulse/web-settings.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { runningPulseWatch } from "../../src/core/pages/pulse/watch-state.ts";
+import {
+  pulseWatchAutoOff,
+  pulseWatchUnitInstalled,
+} from "../../src/core/pages/pulse/watch-unit.ts";
+import { readPulseWebSettings } from "../../src/core/pages/pulse/web-settings.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
-type WatchModule = typeof import("../../src/core/pulse/watch.ts");
+type WatchModule = typeof import("../../src/core/pages/pulse/watch.ts");
 
 /** What the session start did about the watch service. */
 export type PulseWatchSessionOutcome =
@@ -110,7 +113,7 @@ export function startPulseWatchAtSessionStart(
     if (!web && pulseViewWriterRole(store) !== true) return answer("not-needed");
     if (runningPulseWatch(store) !== null) return answer("running");
     // Loaded only now: the service's modules are needed once per start, not on every session.
-    const watch = require("../../src/core/pulse/watch.ts") as WatchModule;
+    const watch = require("../../src/core/pages/pulse/watch.ts") as WatchModule;
     try {
       const { HOST_PULSE_LAUNCH } =
         require("../../src/core/maintenance/detached-launcher.ts") as typeof import("../../src/core/maintenance/detached-launcher.ts");

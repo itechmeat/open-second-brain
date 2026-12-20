@@ -10,12 +10,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   emitRecallTelemetry,
   listRecallTelemetry,
   RECALL_CHANNEL,
-} from "../../../src/core/brain/recall-telemetry.ts";
+} from "../../../src/core/search/recall-telemetry.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";

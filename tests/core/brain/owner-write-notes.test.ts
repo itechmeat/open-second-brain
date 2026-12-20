@@ -27,16 +27,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * would refuse before tightening the gate.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createNote, CreateNoteError } from "../../../src/core/brain/notes/create-note.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/write-batch.ts";
+import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/notes/write-batch.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { queryDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
+import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

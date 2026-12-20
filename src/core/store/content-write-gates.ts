@@ -27,7 +27,7 @@ import {
   vaultFrozenNotice,
   VaultFrozenError,
 } from "./freeze-gate.ts";
-import { noVaultRoot } from "../platform-dirs.ts";
+import { noVaultRoot } from "../runtime/platform-dirs.ts";
 
 /** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
 export function assertStoreContentWrite(vault: string | null): void {

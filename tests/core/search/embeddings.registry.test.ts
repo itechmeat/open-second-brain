@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { setSecret, secretsDir } from "../../../src/core/brain/secrets/store.ts";
 import { loadOrCreateKey } from "../../../src/core/brain/secrets/crypto.ts";
@@ -13,7 +13,7 @@ import {
   SecretStoreKeyfileMissingError,
   SecretStoreLockedError,
 } from "../../../src/core/brain/secrets/envelope.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import {
   loadProviderRegistry,
   addProviderProfile,
@@ -24,10 +24,10 @@ import {
   RESERVED_PROVIDER_NAMES,
 } from "../../../src/core/search/embeddings/registry.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
-import { SecretReferenceError } from "../../../src/core/secret-ref.ts";
+import { SecretReferenceError } from "../../../src/core/brain/secrets/secret-ref.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const NIM_KEY = fakeCredential("secret-", "123");
 

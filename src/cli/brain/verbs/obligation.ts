@@ -4,7 +4,7 @@
  * cadence-driven next-due date.
  */
 
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import {
   addObligation,
   completeObligation,
@@ -13,7 +13,7 @@ import {
   showObligation,
   type ObligationListItem,
   type ObligationPage,
-} from "../../../core/brain/obligations.ts";
+} from "../../../core/commitments/obligations.ts";
 import {
   brainVerbContext,
   fail,

@@ -10,8 +10,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildChainLookup } from "../../../../src/core/brain/lifecycle/tombstone.ts";
-import { resolveChainTip } from "../../../../src/core/brain/lifecycle/tombstone-read.ts";
+import { buildChainLookup } from "../../../../src/core/rules/lifecycle/tombstone.ts";
+import { resolveChainTip } from "../../../../src/core/rules/lifecycle/tombstone-read.ts";
 import { writeLaneText } from "../../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";

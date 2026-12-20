@@ -17,7 +17,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   emitIngestDedupReport,
   INGEST_DEDUP_RECORD_KIND,
@@ -25,16 +25,16 @@ import {
   listIngestDedupReports,
   MAX_TRACKED_DEDUP_SOURCES,
   summarizeIngestDedup,
-} from "../../../src/core/brain/dedup-telemetry.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { scanInline } from "../../../src/core/brain/inline-scan.ts";
+} from "../../../src/core/audit/dedup-telemetry.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { scanInline } from "../../../src/core/brain/notes/inline-scan.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/brain/skill-proposals.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
 
 let vault: string;
 

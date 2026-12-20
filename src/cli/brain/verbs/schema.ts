@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveSearchConfig } from "../../../core/search/index.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import {
   applySchemaAdminMutations,
   buildSchemaGraph,
@@ -9,40 +9,40 @@ import {
   explainSchemaToken,
   parseSchemaMutationPayloads,
   reviewSchemaOrphans,
-} from "../../../core/brain/schema-admin.ts";
+} from "../../../core/claims/schema-admin.ts";
 import {
   assessSchemaPackIntegrity,
   SCHEMA_PACK_INTEGRITY,
   type SchemaPackIntegrity,
-} from "../../../core/brain/schema-integrity.ts";
+} from "../../../core/claims/schema-integrity.ts";
 import {
   previewSchemaMutations,
   SCHEMA_ADOPT_ONLY_UNSWITCHED,
-} from "../../../core/brain/schema-mutate.ts";
+} from "../../../core/claims/schema-mutate.ts";
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
 import {
   buildSchemaReport,
   type BrainSchemaReport,
   type SchemaReportFinding,
-} from "../../../core/brain/schema-report.ts";
-import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/brain/schema-vocab.ts";
+} from "../../../core/claims/schema-report.ts";
+import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/claims/schema-vocab.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
 import { fail, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { readBlockedRelationRows } from "../../../core/search/link-constraints.ts";
-import type { SchemaMutationHost } from "../../../core/brain/schema-mutate.ts";
-import { refuseDocumentDeny } from "../../../core/brain/write-disposition.ts";
+import type { SchemaMutationHost } from "../../../core/claims/schema-mutate.ts";
+import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import type { SchemaReportReads } from "../../../core/brain/schema-report.ts";
-import { signalPageRaw, storePagesIn } from "../../../core/brain/memory-pages.ts";
+import type { SchemaReportReads } from "../../../core/claims/schema-report.ts";
+import { signalPageRaw, storePagesIn } from "../../../core/rules/memory-pages.ts";
 import {
   parsePreference,
   parsePreferenceMeta,
   parseRetired,
   parseRetiredMeta,
-} from "../../../core/brain/preference.ts";
-import { parseSignal, parseStoreSignal } from "../../../core/brain/signal.ts";
+} from "../../../core/rules/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../core/rules/signal.ts";
 
 /**
  * The memory page reads and parsers the schema report counts types

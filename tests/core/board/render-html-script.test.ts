@@ -17,7 +17,7 @@ import {
   BOARD_HTML_REFRESH_SECONDS,
   BOARD_HTML_SCRIPT,
   renderBoardHtml,
-} from "../../../src/core/board/render-html.ts";
+} from "../../../src/core/pages/render-html.ts";
 import { attr, byTag, pageAnswer, parsePage, type ParsedPage } from "./fixtures/html.ts";
 import { HOSTILE_VALUES } from "./fixtures/hostile-html.ts";
 

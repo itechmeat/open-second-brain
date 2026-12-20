@@ -4,29 +4,29 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * three things apart"): the status section, the doctor codes, the
  * archivable count against the next window, the digest's interval.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
 
-import { renderDigest } from "../../../../src/core/brain/digest.ts";
+import { renderDigest } from "../../../../src/core/delivery/digest.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { inboxArchivableCheck } from "../../../../src/core/brain/doctor/inbox-archive-check.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
-import type { DreamQueueStatus } from "../../../../src/core/brain/dream-queue/queue.ts";
+import type { DreamQueueStatus } from "../../../../src/core/dream/queue/queue.ts";
 import {
   describeReplayStatus,
   replayStatus,
-} from "../../../../src/core/brain/dream-replay/status-view.ts";
-import { loadBrainConfig } from "../../../../src/core/brain/policy.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+} from "../../../../src/core/dream/replay/status-view.ts";
+import { loadBrainConfig } from "../../../../src/core/brain/policy/config-exports.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
-import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
 
 let fx: DreamReplayFixture | null = null;
 afterEach(() => {

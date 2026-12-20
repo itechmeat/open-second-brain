@@ -4,7 +4,7 @@ import {
   BRAIN_CONFIDENCE,
   isPageConfidence,
   readConfidence,
-} from "../../../../src/core/brain/page-meta/confidence.ts";
+} from "../../../../src/core/brain/notes/page-meta/confidence.ts";
 
 describe("PAGE_CONFIDENCE", () => {
   test("BRAIN_CONFIDENCE values are accepted", () => {

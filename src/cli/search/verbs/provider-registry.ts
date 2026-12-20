@@ -16,7 +16,7 @@ import {
   loadRerankRegistry,
   removeProviderProfile,
   removeRerankProviderProfile,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import {
   EMBEDDING_MODEL_PRESETS,
   RECOMMENDED_EMBEDDING_MODEL,

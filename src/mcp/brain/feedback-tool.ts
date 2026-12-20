@@ -8,15 +8,15 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { contextRecordOrigin } from "./shared.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
 import { resolve } from "node:path";
 import { isStoreOnly } from "../../core/store/store-only.ts";
-import { loadPermissionsDocumentFor } from "../../core/brain/permissions/document-source.ts";
+import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { resolveEffectiveScope, signalRecordExists, writeSignal } from "../../core/brain/signal.ts";
+import { resolveEffectiveScope, signalRecordExists, writeSignal } from "../../core/rules/signal.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../core/route-scope.ts";
@@ -26,16 +26,16 @@ import {
   captureRoutingHintField,
   type CaptureRoutingHint,
   type WriteConflictAdvisory,
-} from "../../core/brain/write-advisory.ts";
-import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy.ts";
+} from "../../core/brain/notes/write-advisory.ts";
+import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy/config-exports.ts";
 import {
   loadPreference,
   preferencePresence,
   resolvePreferenceSlug,
   writePreference,
-} from "../../core/brain/preference.ts";
+} from "../../core/rules/preference.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
-import { normalizeExpirationDate } from "../../core/brain/expiration.ts";
+import { normalizeExpirationDate } from "../../core/rules/expiration.ts";
 import { validateBrainFeedbackInput } from "../../core/brain/sessions/validate-feedback.ts";
 import { isoDate, isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
@@ -49,17 +49,17 @@ import {
   mirrorReportFields,
   mirrorSignal,
   resolveSharedNamespace,
-} from "../../core/brain/shared-namespace.ts";
+} from "../../core/rules/shared-namespace.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
   WRITE_REFUSAL_CODES,
   WriteRefusedError,
-} from "../../core/brain/pending/pending-lanes.ts";
+} from "../../core/brain/notes/pending/pending-lanes.ts";
 import { nextCommandField, requireNextStep } from "../../core/brain/next-step.ts";
-import { resolvePermission } from "../../core/brain/permissions/resolve.ts";
-import { substrateSubject } from "../../core/brain/write-disposition.ts";
+import { resolvePermission } from "../../core/brain/policy/permissions/resolve.ts";
+import { substrateSubject } from "../../core/rules/write-disposition.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { refuseAgentClaim } from "./agent-claim.ts";
@@ -73,9 +73,9 @@ import {
   RuleSubjectRefusedError,
   subjectOf,
   type SubjectWrite,
-} from "../../core/brain/rule-subject-write.ts";
-import type { RuleSubjectInput } from "../../core/brain/rule-subject.ts";
-import type { RuleSubjectRead } from "../../core/brain/rule-subject-store.ts";
+} from "../../core/rules/rule-subject-write.ts";
+import type { RuleSubjectInput } from "../../core/rules/rule-subject.ts";
+import type { RuleSubjectRead } from "../../core/rules/rule-subject-store.ts";
 
 /** The MCP refusal of a subject the rule pages refuse (`rule-subject-write.ts`). */
 function subjectRefusal(err: RuleSubjectRefusedError): MCPError {

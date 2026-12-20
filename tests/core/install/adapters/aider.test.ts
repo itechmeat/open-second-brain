@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
 
-import { freezeVault, unfreezeVault } from "../../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
 import { aiderAdapter } from "../../../../src/core/install/adapters/aider.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";

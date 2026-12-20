@@ -33,16 +33,16 @@ import {
   runReadinessProbes,
   spawnClientVersion,
   withReadinessTimeout,
-} from "../../src/core/doctor-readiness.ts";
+} from "../../src/core/install/doctor-readiness.ts";
 import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
 import { buildPayload } from "../../src/core/install/payload.ts";
 import { serializeMcpServerTable } from "../../src/core/install/grok-config.ts";
 import { registerAllAdapters } from "../../src/core/install/adapters/all.ts";
 import { manifestPath } from "../../src/core/install/manifest.ts";
-import { WRITEBACK_CONTRACT_RECOVERY } from "../../src/core/brain/writeback-contract.ts";
+import { WRITEBACK_CONTRACT_RECOVERY } from "../../src/core/brain/notes/writeback-contract.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // The probes read the embedding config through `resolveSearchConfig`, which
 // consults `process.env` before the config file. Clear the embedding env keys

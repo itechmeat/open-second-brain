@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   NEAR_DUPLICATE_WIDENING_TOP_K,
   READ_ALL_REFS,
@@ -20,14 +20,14 @@ import {
 import {
   collectWideningCandidates,
   WIDENING_QUERY_MAX_TERMS,
-} from "../../../src/core/brain/page-lint-widening.ts";
+} from "../../../src/core/upkeep/page-lint-widening.ts";
 import { tokenise } from "../../../src/core/brain/similarity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const BODY = "orchard lantern copper meadow violet harbor";
 
@@ -219,7 +219,7 @@ describe("collectWideningCandidates", () => {
 
   test("no embedding provider is imported", () => {
     const source = readFileSync(
-      join(import.meta.dir, "..", "..", "..", "src", "core", "brain", "page-lint-widening.ts"),
+      join(import.meta.dir, "..", "..", "..", "src", "core", "upkeep", "page-lint-widening.ts"),
       "utf8",
     );
     expect(source).not.toMatch(/from\s+"[^"]*search\/embeddings\//);

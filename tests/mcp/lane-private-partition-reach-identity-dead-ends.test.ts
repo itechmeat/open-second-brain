@@ -16,7 +16,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { DEAD_END_MAX_ACTIVE, deadEndsDir } from "../../src/core/brain/dead-ends.ts";
+import { DEAD_END_MAX_ACTIVE, deadEndsDir } from "../../src/core/claims/dead-ends.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
 import { appendStoreRecords } from "../../src/core/store/dual-write.ts";
 import { entryRecord } from "../../src/core/store/lane-entry-store.ts";

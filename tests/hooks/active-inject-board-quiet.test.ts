@@ -24,7 +24,7 @@ import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.
 import { runBoardDreamStep } from "../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../src/core/board/read.ts";
 import { quietNoticeDayPath } from "../../src/core/board/quiet-notice-day.ts";
-import { listContextReceipts } from "../../src/core/brain/context-receipts.ts";
+import { listContextReceipts } from "../../src/core/audit/context-receipts.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
 import { ok } from "../core/board/fixtures/actions.ts";
 import { card } from "../core/board/fixtures/projection.ts";

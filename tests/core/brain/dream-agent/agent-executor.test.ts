@@ -9,8 +9,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { agentOperations, runAgentExecutor } from "../../../helpers/dream-assembly.ts";
-import { readDreamAgentLastRun } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
-import { dreamRunsDir } from "../../../../src/core/brain/dream-queue/run-record.ts";
+import { readDreamAgentLastRun } from "../../../../src/core/dream/queue/agent-verified.ts";
+import { dreamRunsDir } from "../../../../src/core/dream/queue/run-record.ts";
 import { CLOSED_OPERATIONS } from "../../../../src/core/topics/decide-operations.ts";
 import { prepareClosedQuestions } from "../../../helpers/dream-assembly.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
@@ -22,7 +22,7 @@ import { plan } from "../../topics/fixtures/closed-run.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let x: AgentFixture;
 

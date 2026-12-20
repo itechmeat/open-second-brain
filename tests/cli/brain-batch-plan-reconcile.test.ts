@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { hashFile, manifestPath } from "../../src/core/brain/ingest/content-manifest.ts";
+import { hashFile, manifestPath } from "../../src/core/sources/ingest/content-manifest.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

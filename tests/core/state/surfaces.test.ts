@@ -67,44 +67,50 @@ import {
   captureWatermarkPath,
   writeImagesDir,
 } from "../../../src/core/state/machine-state-paths.ts";
-import { deadLetterDir } from "../../../src/core/brain/dead-letter.ts";
+import { deadLetterDir } from "../../../src/core/rules/dead-letter.ts";
 import {
   attestationsDir,
   buildAttestationRecord,
   writeAttestationRecord,
-} from "../../../src/core/brain/attestation/record.ts";
+} from "../../../src/core/audit/attestation/record.ts";
 import {
   attestationKeysDir,
   generateAttestationKeypair,
-} from "../../../src/core/brain/attestation/signing.ts";
-import { collectAttestationManifest } from "../../../src/core/brain/attestation/digest.ts";
-import { sourceArchivesDir } from "../../../src/core/brain/provenance/source-archive.ts";
-import { decisionLedgerDir } from "../../../src/core/brain/permissions/ledger.ts";
-import { checkpointPath } from "../../../src/core/brain/ingest/checkpoint.ts";
+} from "../../../src/core/audit/attestation/signing.ts";
+import { collectAttestationManifest } from "../../../src/core/audit/attestation/digest.ts";
+import { sourceArchivesDir } from "../../../src/core/sources/provenance/source-archive.ts";
+import { decisionLedgerDir } from "../../../src/core/brain/policy/permissions/ledger.ts";
+import { checkpointPath } from "../../../src/core/sources/ingest/checkpoint.ts";
 import { sessionCheckpointPath } from "../../../src/core/brain/sessions/checkpoint.ts";
-import { manifestPath as ingestManifestPath } from "../../../src/core/brain/ingest/content-manifest.ts";
+import { manifestPath as ingestManifestPath } from "../../../src/core/sources/ingest/content-manifest.ts";
 import { sessionLedgerPath } from "../../../src/core/brain/sessions/discover.ts";
-import { sessionMiningLedgerPath } from "../../../src/core/brain/session-mining-ledger.ts";
-import { sessionMiningSurveysPath } from "../../../src/core/brain/session-mining-surveys.ts";
+import { sessionMiningLedgerPath } from "../../../src/core/rules/session-mining-ledger.ts";
+import { sessionMiningSurveysPath } from "../../../src/core/rules/session-mining-surveys.ts";
 import { secretsDir } from "../../../src/core/brain/secrets/store.ts";
 import { manifestPath as installManifestPath } from "../../../src/core/install/manifest.ts";
 import { instructionBlockLockPath } from "../../../src/core/install/instruction-block.ts";
-import { lessonsApprovalsPath } from "../../../src/core/brain/lessons-promotion.ts";
+import { lessonsApprovalsPath } from "../../../src/core/rules/lessons-promotion.ts";
 import { skillBenchmarkTasksPath } from "../../../src/core/brain/paths.ts";
 import { bootstrapReceiptPath } from "../../../src/cli/bootstrap/receipt.ts";
-import { receiptsDir } from "../../../src/core/brain/decisions/receipts.ts";
-import { anticipatoryCachePath } from "../../../src/core/brain/anticipatory-cache.ts";
-import { continuityLogPath } from "../../../src/core/brain/continuity/store.ts";
+import { receiptsDir } from "../../../src/core/commitments/decisions/receipts.ts";
+import { anticipatoryCachePath } from "../../../src/core/delivery/anticipatory-cache.ts";
+import { continuityLogPath } from "../../../src/core/audit/continuity/store.ts";
 import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
 import { repairCandidatesStorePath } from "../../../src/core/brain/link-graph/hub-candidates.ts";
-import { sessionLineageLedgerPath } from "../../../src/core/brain/lineage/ledger.ts";
-import { appendJournal, MAINTENANCE_VERDICT } from "../../../src/core/brain/maintenance/journal.ts";
-import { acquireLease, MAINTENANCE_LEASE_NAME } from "../../../src/core/brain/maintenance/lease.ts";
-import { appendMetric } from "../../../src/core/brain/metrics.ts";
+import { sessionLineageLedgerPath } from "../../../src/core/audit/lineage/ledger.ts";
+import {
+  appendJournal,
+  MAINTENANCE_VERDICT,
+} from "../../../src/core/upkeep/maintenance/journal.ts";
+import {
+  acquireLease,
+  MAINTENANCE_LEASE_NAME,
+} from "../../../src/core/upkeep/maintenance/lease.ts";
+import { appendMetric } from "../../../src/core/audit/metrics.ts";
 import { saveManifest as saveClaudeMemoryManifest } from "../../../src/core/brain/claude-memory-manifest.ts";
-import { writeInjectCache } from "../../../src/core/brain/inject-failopen.ts";
-import { writeManifest as writeProtectManifest } from "../../../src/core/brain/protect.ts";
-import { runBrainWatchdog } from "../../../src/core/brain/watchdog.ts";
+import { writeInjectCache } from "../../../src/core/delivery/inject-failopen.ts";
+import { writeManifest as writeProtectManifest } from "../../../src/core/brain/policy/protect.ts";
+import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
 import { resolveAiderSidecarPath } from "../../../src/core/install/adapters/aider-wrapper.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
 import { feedbackDir, learnedWeightsPath } from "../../../src/core/search/feedback.ts";
@@ -138,7 +144,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

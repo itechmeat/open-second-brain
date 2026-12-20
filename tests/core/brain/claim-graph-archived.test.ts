@@ -7,17 +7,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * reads the archive the way it reads `inbox/processed/`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildClaimGraph } from "../../../src/core/brain/claim-graph.ts";
+import { buildClaimGraph } from "../../../src/core/claims/claim-graph.ts";
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).

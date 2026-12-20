@@ -42,15 +42,15 @@ import {
   PULSE_WAKE_FILE,
 } from "../../../src/core/pulse/constants.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { startPulseWatch, type PulseWatchService } from "../../../src/core/pulse/watch.ts";
+import { startPulseWatch, type PulseWatchService } from "../../../src/core/pages/pulse/watch.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,
   pulseWatchStaleAfterMs,
   readPulseWatchState,
   type PulseWatchState,
-} from "../../../src/core/pulse/watch-state.ts";
-import { listenWakeServer, pulseWakeHeld } from "../../../src/core/pulse/web-wake.ts";
+} from "../../../src/core/pages/pulse/watch-state.ts";
+import { listenWakeServer, pulseWakeHeld } from "../../../src/core/pages/pulse/web-wake.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";

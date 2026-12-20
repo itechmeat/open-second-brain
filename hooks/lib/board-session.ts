@@ -27,7 +27,7 @@ import { recordQuietNoticeDay } from "../../src/core/board/quiet-notice-day.ts";
 import {
   recordDreamDigestDelivered,
   type DreamDigestBrief,
-} from "../../src/core/brain/digest-brief.ts";
+} from "../../src/core/delivery/digest-brief.ts";
 
 /** The board's content in one payload, and the notices block without it. */
 export interface BoardPayloadParts {

@@ -17,15 +17,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateArchDocs } from "../../../src/core/brain/architect/generate.ts";
-import { ARCHITECT_STAGE, scanProject } from "../../../src/core/brain/architect/scan.ts";
+import { generateArchDocs } from "../../../src/core/project-history/architect/generate.ts";
+import { ARCHITECT_STAGE, scanProject } from "../../../src/core/project-history/architect/scan.ts";
 import {
   OPERATION,
   PROGRESS_KIND,
   PROGRESS_REASON,
   type ProgressEvent,
 } from "../../../src/core/brain/progress.ts";
-import { createSafeguard, SafeguardTimeoutError } from "../../../src/core/brain/safeguard.ts";
+import {
+  createSafeguard,
+  SafeguardTimeoutError,
+} from "../../../src/core/brain/policy/safeguard.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 
 let tmp: string;

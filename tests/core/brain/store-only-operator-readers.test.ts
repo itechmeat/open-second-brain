@@ -16,32 +16,32 @@ import {
   readAllRetiredRecords,
 } from "../../../src/core/brain/notes/record-reads.ts";
 import { readAllPreferenceRecords } from "../../../src/core/brain/doctor/records.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { STORE_CLOCK_AHEAD_CODE } from "../../../src/core/brain/doctor/store-check.ts";
 import { computeSemanticHealth } from "../../../src/core/brain/doctor/semantic-health-check.ts";
 import { resolveArtifactRef } from "../../../src/core/brain/artifact-ref-resolve.ts";
-import { buildBacklinkIndex } from "../../../src/core/brain/backlinks.ts";
-import { buildForgetPlan } from "../../../src/core/brain/governance/forget-plan.ts";
-import { collectDriftedSlugs } from "../../../src/core/brain/health/remediation.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { buildForgetPlan } from "../../../src/core/upkeep/governance/forget-plan.ts";
+import { collectDriftedSlugs } from "../../../src/core/brain/doctor/health/remediation.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { buildAliasIndex } from "../../../src/core/brain/link-graph/alias-index.ts";
 import { buildConceptCluster } from "../../../src/core/brain/link-graph/concept-cluster.ts";
 import { auditMoc } from "../../../src/core/brain/link-graph/moc-audit.ts";
 import { findUnlinkedMentions } from "../../../src/core/brain/link-graph/unlinked-mentions.ts";
-import { buildOperatorSnapshot } from "../../../src/core/brain/operator-snapshot.ts";
-import { loadBrainConfig, resolveTemporal } from "../../../src/core/brain/policy.ts";
-import { buildRetentionReview } from "../../../src/core/brain/retention.ts";
-import { buildSchemaReport } from "../../../src/core/brain/schema-report.ts";
-import { auditStaleDependencies } from "../../../src/core/brain/stale-dependency.ts";
-import { computeBrainStatus } from "../../../src/core/brain/status.ts";
+import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator-snapshot.ts";
+import { loadBrainConfig, resolveTemporal } from "../../../src/core/brain/policy/config-exports.ts";
+import { buildRetentionReview } from "../../../src/core/rules/retention.ts";
+import { buildSchemaReport } from "../../../src/core/claims/schema-report.ts";
+import { auditStaleDependencies } from "../../../src/core/upkeep/stale-dependency.ts";
+import { computeBrainStatus } from "../../../src/core/delivery/status.ts";
 import { buildTimelineIndex } from "../../../src/core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../../src/core/brain/temporal/stale-watch.ts";
-import { computeTokenFootprint } from "../../../src/core/brain/token-footprint.ts";
-import { computeVerificationDelta } from "../../../src/core/brain/trust/compute-verification-delta.ts";
-import { computeVaultVitals } from "../../../src/core/brain/vitals.ts";
-import { adviseUnroutableCapture } from "../../../src/core/brain/write-advisory.ts";
+import { computeTokenFootprint } from "../../../src/core/audit/token-footprint.ts";
+import { computeVerificationDelta } from "../../../src/core/rules/trust/compute-verification-delta.ts";
+import { computeVaultVitals } from "../../../src/core/upkeep/vitals.ts";
+import { adviseUnroutableCapture } from "../../../src/core/brain/notes/write-advisory.ts";
 import type { DreamRunSummary } from "../../helpers/dream.ts";
 import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
@@ -57,18 +57,18 @@ import {
 } from "./fixtures/memory-twins.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
-import { signalPageRaw } from "../../../src/core/brain/memory-pages.ts";
+import { signalPageRaw } from "../../../src/core/rules/memory-pages.ts";
 import {
   parsePreference,
   parsePreferenceMeta,
   parseRetired,
   parseRetiredMeta,
-} from "../../../src/core/brain/preference.ts";
-import { parseSignal, parseStoreSignal } from "../../../src/core/brain/signal.ts";
+} from "../../../src/core/rules/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).

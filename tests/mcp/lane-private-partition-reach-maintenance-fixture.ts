@@ -10,11 +10,11 @@ import { join } from "node:path";
 
 import { expect } from "bun:test";
 
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { skillProposalPendingPath, skillProposalRejectedPath } from "../../src/core/brain/paths.ts";
-import { listPendingSkillProposals } from "../../src/core/brain/skill-proposals.ts";
+import { listPendingSkillProposals } from "../../src/core/surface/skill-proposals.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import {
   laneEntryInPrivate,
   readLaneText,
@@ -25,7 +25,7 @@ import type { MCPServer } from "../../src/mcp/server.ts";
 import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION, call, localServer } from "./lane-private-partition-reach-writes-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 

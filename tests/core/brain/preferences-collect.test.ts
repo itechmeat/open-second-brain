@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,11 +11,11 @@ import {
   listPreferenceFiles,
   PREFERENCE_FILE_EXT,
   PREFERENCE_ID_PREFIX,
-} from "../../../src/core/brain/preferences-collect.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preferences-collect.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
-import type { OwnerScopeDelivery } from "../../../src/core/brain/preferences-collect.ts";
+import type { OwnerScopeDelivery } from "../../../src/core/rules/preferences-collect.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

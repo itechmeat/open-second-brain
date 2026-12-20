@@ -17,7 +17,7 @@ import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { findDuplicateCandidates, mergePage } from "../../../src/core/brain/page-dedup.ts";
+import { findDuplicateCandidates, mergePage } from "../../../src/core/upkeep/page-dedup.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
 
 let vault: string;

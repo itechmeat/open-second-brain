@@ -13,8 +13,8 @@ import {
   parseDigestCuts,
   renderDigestCutNote,
   type DigestCut,
-} from "../../../src/core/agent-context/digest-cut-note.ts";
-import { budgetActiveBodyContent } from "../../../src/core/brain/active-budget.ts";
+} from "../../../src/core/delivery/agent-context/digest-cut-note.ts";
+import { budgetActiveBodyContent } from "../../../src/core/rules/active-budget.ts";
 
 function body(confirmed: number, quarantined: number): string {
   const line = (p: string, i: number): string =>

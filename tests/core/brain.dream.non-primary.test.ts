@@ -15,13 +15,13 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * lock that contract.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { dream } from "../helpers/dream.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { setPrimaryAgent } from "../../src/core/brain/set-primary.ts";

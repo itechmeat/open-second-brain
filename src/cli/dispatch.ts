@@ -37,8 +37,8 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/brain/init-store.ts";
-import type { HarnessId } from "../core/brain/scoped-rules.ts";
+import type { EnsureBrainStoreResult } from "../core/upkeep/init-store.ts";
+import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
   ConfigReadError,
@@ -66,11 +66,11 @@ import {
   listNamedSecretAvailability,
   namedSecretAvailable,
   resolveNamedSecret,
-} from "../core/secret-resolver.ts";
+} from "../core/brain/secrets/secret-resolver.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { listSecretReferences } from "../core/secret-ref.ts";
-import type { ReadinessReport, ReadinessStatus } from "../core/doctor-readiness.ts";
-import type { SelftestReport } from "../core/doctor-selftest.ts";
+import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
+import type { ReadinessReport, ReadinessStatus } from "../core/install/doctor-readiness.ts";
+import type { SelftestReport } from "../core/install/doctor-selftest.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
@@ -227,7 +227,7 @@ async function ensureStoreAndReport(
   configPath: string,
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/brain/init-store.ts");
+  const { ensureBrainStore } = await import("../core/upkeep/init-store.ts");
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
@@ -608,7 +608,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   // the store): loaded here, so no other command pays for them.
   const [{ doctor }, { checkHermesResolverParity }, { checkSelfHealUpgrade }] = await Promise.all([
     import("../core/doctor.ts"),
-    import("../core/doctor-hermes-parity.ts"),
+    import("../core/install/doctor-hermes-parity.ts"),
     import("../core/maintenance/self-heal-upgrade-state.ts"),
   ]);
   let results;
@@ -653,7 +653,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   if (flags["readiness"]) {
     // The probes (and their status vocabulary) are opt-in: loaded only when
     // asked for.
-    const { runReadinessProbes, READINESS_STATUS } = await import("../core/doctor-readiness.ts");
+    const { runReadinessProbes, READINESS_STATUS } =
+      await import("../core/install/doctor-readiness.ts");
     readinessTag = {
       [READINESS_STATUS.pass]: "PASS",
       [READINESS_STATUS.fail]: "FAIL",
@@ -806,7 +807,7 @@ async function cmdDoctorSelftest(json: boolean): Promise<number> {
   // The harness opens a real store; only this verb needs it, so only this
   // verb loads it.
   const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } =
-    await import("../core/doctor-selftest.ts");
+    await import("../core/install/doctor-selftest.ts");
   let report: SelftestReport;
   try {
     report = await runDoctorSelftest({
@@ -1086,7 +1087,7 @@ function quoteRefusedValue(value: string): string {
 
 export type { McpLaunch } from "../core/serving/index.ts";
 import type { McpSharedOps } from "./mcp-shared.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import type { TokenSourceContext } from "../core/serving/index.ts";
 
 /**
@@ -1207,7 +1208,7 @@ export async function resolveMcpLaunch(
   // absent falls back to `--host-target`. Refused when unknown for the
   // same reason `--host-target` is: a typo would silently match no file.
   const harnessFlag = flags["harness"] as string | undefined;
-  const { HARNESS_IDS, isHarnessId } = await import("../core/brain/scoped-rules.ts");
+  const { HARNESS_IDS, isHarnessId } = await import("../core/rules/scoped-rules.ts");
   if (harnessFlag !== undefined && !isHarnessId(harnessFlag)) {
     err(
       `o2b mcp: invalid --harness value: ${quoteRefusedValue(harnessFlag)}; ` +

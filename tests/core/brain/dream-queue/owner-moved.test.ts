@@ -13,15 +13,15 @@ import {
   readDreamOwner,
   releaseIfRequested,
   takeDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
-import { DREAM_WORK_LEASE_MS } from "../../../../src/core/brain/dream-queue/constants.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
+import { DREAM_WORK_LEASE_MS } from "../../../../src/core/dream/queue/constants.ts";
 import {
   answerWork,
   dreamQueueOn,
   produceWork,
   readDreamWork,
   takeWork,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 import {
   FIXTURE_CLOSED,

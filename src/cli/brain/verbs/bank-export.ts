@@ -3,11 +3,14 @@ import {
   exportBankBundleDetailed,
   type BankBundleExportOptions,
 } from "../../../core/brain/portability/bundle.ts";
-import { preferenceDenialNotice, type PreferenceDenial } from "../../../core/brain/export.ts";
+import {
+  preferenceDenialNotice,
+  type PreferenceDenial,
+} from "../../../core/brain/portability/export.ts";
 import {
   isPromptDerivedPage,
   omittedPageReferenceMatcher,
-} from "../../../core/brain/provenance/content-class.ts";
+} from "../../../core/sources/provenance/content-class.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_CONTENT_CLASS_INCLUDE_NOTICE,

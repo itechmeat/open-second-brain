@@ -1,6 +1,6 @@
 /**
  * A minimal in-process stand-in for the browser, enough to run the pulse
- * page shell's script (`src/core/pulse/web/shell.html`) without a real
+ * page shell's script (`src/core/pages/pulse/web/shell.html`) without a real
  * browser: a sealed fake `document` whose elements accept only the DOM
  * calls the script is allowed to make, and fakes of `fetch`,
  * `EventSource`, `Notification`, the clipboard and storage that record

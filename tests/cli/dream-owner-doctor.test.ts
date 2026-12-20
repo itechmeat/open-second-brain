@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { claimDreamOwner, takeDreamOwner } from "../../src/core/brain/dream-owner/owner.ts";
+import { claimDreamOwner, takeDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";

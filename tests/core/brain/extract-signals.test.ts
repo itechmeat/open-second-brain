@@ -52,14 +52,14 @@ import {
   ExtractSignalsError,
   ExtractSignalsWriteError,
   planExtractSignals,
-} from "../../../src/core/brain/extract-signals.ts";
-import { listDeadLetters } from "../../../src/core/brain/dead-letter.ts";
-import { DURABILITY_DENYLIST_CONFIG_KEY } from "../../../src/core/brain/gates/durability.ts";
+} from "../../../src/core/rules/extract-signals.ts";
+import { listDeadLetters } from "../../../src/core/rules/dead-letter.ts";
+import { DURABILITY_DENYLIST_CONFIG_KEY } from "../../../src/core/rules/gates/durability.ts";
 import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
 import {
   EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
   planExtractSignalsPrefiltered,
-} from "../../../src/core/brain/extract-signals-prefilter.ts";
+} from "../../../src/core/rules/extract-signals-prefilter.ts";
 import {
   minedTurnsHash,
   readSessionMiningLedger,
@@ -67,23 +67,23 @@ import {
   SESSION_MINING_LEDGER_SCHEMA_VERSION,
   sessionMiningLedgerPath,
   type SessionMiningEntry,
-} from "../../../src/core/brain/session-mining-ledger.ts";
-import { sessionMiningSurveysPath } from "../../../src/core/brain/session-mining-surveys.ts";
+} from "../../../src/core/rules/session-mining-ledger.ts";
+import { sessionMiningSurveysPath } from "../../../src/core/rules/session-mining-surveys.ts";
 import {
   ResponseCheckError,
   SEMANTIC_VIOLATION_CODES,
 } from "../../../src/core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
-import { parseSignal } from "../../../src/core/brain/signal.ts";
+import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../../../src/core/brain/types.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 const NOW = new Date("2026-08-22T10:00:00Z");

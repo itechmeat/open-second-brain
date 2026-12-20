@@ -1,5 +1,5 @@
 /** The board page step of a dream or worker pass, as an entry hands it in with the publisher loaded. */
-import { boardPages } from "../../src/core/board/html-state.ts";
+import { boardPages } from "../../src/core/pages/html-state.ts";
 import { boardPageStep } from "../../src/core/maintenance/pulse-operations.ts";
 import type { BoardPageStep } from "../../src/core/pulse/view-operations.ts";
 

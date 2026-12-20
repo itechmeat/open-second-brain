@@ -14,7 +14,7 @@ import { describe, expect, test } from "bun:test";
 import {
   detectConceptGaps,
   latestEntryMsByTerm,
-} from "../../../../src/core/brain/health/concept-gap.ts";
+} from "../../../../src/core/brain/doctor/health/concept-gap.ts";
 
 describe("detectConceptGaps", () => {
   test("flags an entity recurring across enough distinct principles", () => {

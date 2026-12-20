@@ -41,9 +41,9 @@ import {
   listAttestationRecordFiles,
   readAttestationEntry,
   type AttestationEntry,
-} from "../attestation/record.ts";
-import { attestationKeyPaths } from "../attestation/signing.ts";
-import { verifyAttestation } from "../attestation/verify.ts";
+} from "../../audit/attestation/record.ts";
+import { attestationKeyPaths } from "../../audit/attestation/signing.ts";
+import { verifyAttestation } from "../../audit/attestation/verify.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";

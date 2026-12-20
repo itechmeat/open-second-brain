@@ -11,11 +11,11 @@ import {
   retryDelayMs,
   type QueueFacts,
   type ReplayFacts,
-} from "../../../../src/core/brain/dream-trigger/outcome.ts";
+} from "../../../../src/core/dream/trigger/outcome.ts";
 import {
   emptyDreamTriggerRecord,
   type DreamTriggerRecord,
-} from "../../../../src/core/brain/dream-trigger/record.ts";
+} from "../../../../src/core/dream/trigger/record.ts";
 
 const HOUR = 3_600_000;
 const START = new Date("2026-11-20T09:00:00.000Z");

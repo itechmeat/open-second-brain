@@ -1,5 +1,5 @@
 /**
- * Tests for src/core/brain/diagnostics.ts - the diagnostics-signal model
+ * Tests for src/core/brain/doctor/repair.ts - the diagnostics-signal model
  * and the guarded `doctor --repair` driver (O2, t_bd6cc4cb).
  *
  * The model registry, the two fixers (WAL-gap dangling-workrun close and
@@ -15,16 +15,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { applyRepair, planRepair } from "../../src/core/brain/diagnostics.ts";
+import { applyRepair, planRepair } from "../../src/core/brain/doctor/repair.ts";
 import { DIAGNOSTIC_SIGNALS, resolveSignal } from "../../src/core/brain/policy/signals/registry.ts";
 import { REPAIR_CODE } from "../../src/core/brain/policy/signals/codes.ts";
 import { brainConfigPath, brainDirs, dreamWorkrunPath } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { readLogDay, listLogDates } from "../../src/core/brain/log-jsonl.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

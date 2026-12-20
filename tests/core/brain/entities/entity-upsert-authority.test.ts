@@ -12,7 +12,7 @@
  * `archiveEntity`. Each rewrite must read back. The control is the same
  * flow on a machine that has not switched.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -20,7 +20,7 @@ import {
   getEntity,
   relateEntities,
   upsertEntity,
-} from "../../../../src/core/brain/entities/registry.ts";
+} from "../../../../src/core/claims/entities/registry.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../../../src/core/origin-channel.ts";
 import { parseLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { storeOnlyMode } from "../../../../src/core/store/store-only.ts";

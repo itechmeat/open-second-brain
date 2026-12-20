@@ -17,7 +17,7 @@ import {
   type RecallTelemetryFilter,
   type RecallTelemetryMode,
   type RecallTelemetryStatus,
-} from "../../core/brain/recall-telemetry.ts";
+} from "../../core/search/recall-telemetry.ts";
 import {
   isMcpRouteStatus,
   listMcpRouteLatency,
@@ -37,16 +37,16 @@ import {
   type TokenCountMethod,
   type TokenImpactFilter,
   type TokenImpactOutcome,
-} from "../../core/brain/token-impact.ts";
+} from "../../core/audit/token-impact.ts";
 import { resolveTokenImpactLedgerEnabled } from "../../core/config.ts";
-import { buildRetrievalPlan, serializeRetrievalPlan } from "../../core/brain/retrieval-plan.ts";
+import { buildRetrievalPlan, serializeRetrievalPlan } from "../../core/search/retrieval-plan.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { coerceAgentScope, unknownOperationError } from "../coerce.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { defaultRetrievalPlanPack } from "./retrieval-plan-pack.ts";
 
 export function coerceNonNegativeNumber(name: string, raw: unknown): number | undefined {

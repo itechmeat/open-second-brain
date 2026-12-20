@@ -45,7 +45,7 @@ import {
   FileAlreadyExistsError,
   renameWithRetry,
 } from "../fs-atomic.ts";
-import { noVaultRoot } from "../platform-dirs.ts";
+import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import type { FrontmatterMap } from "../types.ts";
 import {
   parseFrontmatter,

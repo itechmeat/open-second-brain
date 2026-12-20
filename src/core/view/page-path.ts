@@ -12,4 +12,4 @@ export {
   RESERVED_DEVICE_NAME_RE,
   retiringPageFile,
   topicPageNames,
-} from "../brain/gates/view-paths.ts";
+} from "../rules/gates/view-paths.ts";

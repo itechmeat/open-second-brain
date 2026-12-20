@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { brainConfigExists } from "../../brain/policy/load.ts";
-import { loadBrainConfig } from "../../brain/policy.ts";
+import { loadBrainConfig } from "../policy/config-exports.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { findLegacyDisciplineJobs } from "../../discipline/legacy-jobs.ts";
 import * as disciplineReport from "../../discipline/report.ts";

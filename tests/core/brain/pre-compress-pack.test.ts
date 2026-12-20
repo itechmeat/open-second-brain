@@ -1,20 +1,20 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { compiledDigestPath } from "../../../src/core/brain/compiled-digest-path.ts";
+import { compiledDigestPath } from "../../../src/core/rules/compiled-digest-path.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS, BRAIN_CONFIDENCE } from "../../../src/core/brain/types.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
-import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/brain/safety/context-guard.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
+import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/brain/policy/safety/context-guard.ts";
 
 let vault: string;
 

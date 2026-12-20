@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import {
   assessRecallAdequacy,
   DEFAULT_RECALL_ADEQUACY_THRESHOLDS,
-} from "../../../src/core/brain/recall-adequacy.ts";
+} from "../../../src/core/search/recall-adequacy.ts";
 
 /**
  * Three usable scores, so `minResults` is never what a case turns on -

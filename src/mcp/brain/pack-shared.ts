@@ -14,9 +14,9 @@ import {
   discloseSpentQuery,
   type BeliefSemanticRelevance,
 } from "../../core/search/belief-semantic-load.ts";
-import { packContext } from "../../core/brain/context-pack.ts";
-import { loadBrainConfig } from "../../core/brain/policy.ts";
-import { type ContextReceiptOptions } from "../../core/brain/context-receipts.ts";
+import { packContext } from "../../core/delivery/context-pack.ts";
+import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
+import { type ContextReceiptOptions } from "../../core/audit/context-receipts.ts";
 import {
   resolveModelContextWindowTokens,
   type ResolvedModelWindow,

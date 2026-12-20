@@ -1,16 +1,16 @@
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { readFileSync } from "node:fs";
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
-import { isHarnessId } from "../../../core/brain/scoped-rules.ts";
+import { isHarnessId } from "../../../core/rules/scoped-rules.ts";
 import {
   clearOperatorRules,
   OperatorRuleTargetError,
   readOperatorRules,
   writeOperatorRules,
   type OperatorRuleTarget,
-} from "../../../core/brain/standing-rules-write.ts";
+} from "../../../core/rules/standing-rules-write.ts";
 import { laneVaultRoot } from "../../../core/store/lane-pages.ts";
 import { readStdinText } from "../../stdin.ts";
 import {

@@ -1,11 +1,11 @@
 import {
   readProceduralGraph,
   rebuildProceduralGraph,
-} from "../../../core/brain/procedural-graph.ts";
+} from "../../../core/surface/procedural-graph.ts";
 import {
   readProceduralHints,
   rebuildProceduralHints,
-} from "../../../core/brain/procedural-hints.ts";
+} from "../../../core/surface/procedural-hints.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainProceduralGraph(argv: string[]): Promise<number> {

@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listGateTelemetry } from "../../src/core/brain/gate-telemetry.ts";
+import { listGateTelemetry } from "../../src/core/audit/gate-telemetry.ts";
 import { DECISION_ANSWERABLE_OFF_WARNING } from "../../src/core/decision-model/answerable.ts";
 import { assertOutputContract } from "../../src/mcp/output-contract.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

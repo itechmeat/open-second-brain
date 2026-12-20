@@ -7,24 +7,24 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public RECALL_TOOLS surface.
  */
 
-import { resolveSearchConfig } from "../../core/search/index.ts";
-import { appendMetric } from "../../core/brain/metrics.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
+import { appendMetric } from "../../core/audit/metrics.ts";
 import { parseRecallBenchmarkDataset, runRecallBenchmark } from "../../core/search/benchmark.ts";
 import { tuneRecall } from "../../core/search/tuning.ts";
 import { loadTunedParameters, resetTuning } from "../../core/search/tuning-store.ts";
 import {
   listGateTelemetry,
   summarizeGateTelemetryRecords,
-} from "../../core/brain/gate-telemetry.ts";
-import { computeMemoryCostMeter } from "../../core/brain/memory-cost-meter.ts";
-import { observedReuseRates } from "../../core/brain/observed-use.ts";
-import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../core/brain/dead-weight.ts";
+} from "../../core/audit/gate-telemetry.ts";
+import { computeMemoryCostMeter } from "../../core/audit/memory-cost-meter.ts";
+import { observedReuseRates } from "../../core/audit/observed-use.ts";
+import { computeDeadWeight, DEAD_WEIGHT_MAX_LIMIT } from "../../core/upkeep/dead-weight.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import {
   listRecallTelemetry,
   summarizeRecallTelemetryRecords,
-} from "../../core/brain/recall-telemetry.ts";
+} from "../../core/search/recall-telemetry.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { MCPError } from "../protocol.ts";
@@ -37,9 +37,9 @@ import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-tools.ts";
-import type { ContinuityRecord } from "../../core/brain/continuity/types.ts";
+import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /**
  * The telemetry records this caller may see. A LOCAL caller keeps every

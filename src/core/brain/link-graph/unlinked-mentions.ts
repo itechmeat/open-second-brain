@@ -21,7 +21,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePageInPreferenceFolders, storePagesIn } from "../memory-pages.ts";
+import {
+  memoryFromStore,
+  storePageInPreferenceFolders,
+  storePagesIn,
+} from "../../rules/memory-pages.ts";
 import { matchFrontmatterBlock, parseFrontmatter } from "../../vault.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { UNFILTERED_ARTIFACT_REFS, type ArtifactRefView } from "../artifact-ref-view.ts";

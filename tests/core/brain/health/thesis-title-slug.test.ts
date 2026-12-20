@@ -20,7 +20,7 @@ import {
   showThesis,
   ThesisError,
   updateThesis,
-} from "../../../../src/core/brain/health/thesis.ts";
+} from "../../../../src/core/brain/doctor/health/thesis.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 

@@ -22,8 +22,8 @@ import {
   readPulseSnapshot,
 } from "../../../src/core/pulse/snapshot.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
-import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pulse/web-page.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
+import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pages/pulse/web-page.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { runCli } from "../../helpers/run-cli.ts";

@@ -43,7 +43,7 @@
       ],
       "code": [
         "src/mcp/brain/brief-view-tools.ts",
-        "src/core/brain/morning-brief.ts",
+        "src/core/brain/temporal/morning-brief.ts",
         "src/core/discipline/report.ts"
       ],
       "keywords": [
@@ -83,7 +83,7 @@
       ],
       "code": [
         "src/mcp/brain/analytics-tools.ts",
-        "src/core/brain/attention-flows.ts",
+        "src/core/delivery/attention-flows.ts",
         "src/core/brain/temporal"
       ],
       "keywords": [
@@ -122,8 +122,8 @@
         "docs/mcp.md#workspace-insight-suite-tools-since-v0380"
       ],
       "code": [
-        "src/core/brain/triggers/store.ts",
-        "src/core/brain/triggers/scan.ts",
+        "src/core/commitments/triggers/store.ts",
+        "src/core/commitments/triggers/scan.ts",
         "src/core/brain/temporal/foresight.ts"
       ],
       "keywords": [
@@ -167,9 +167,9 @@
         "hooks/README.md#what-the-hooks-do"
       ],
       "code": [
-        "src/core/brain/obligations.ts",
-        "src/core/brain/pledges.ts",
-        "src/core/brain/counterparty-brief.ts"
+        "src/core/commitments/obligations.ts",
+        "src/core/commitments/pledges.ts",
+        "src/core/commitments/counterparty-brief.ts"
       ],
       "keywords": [
         "recurring tasks",
@@ -280,7 +280,7 @@
         "docs/how-it-works.md#capture-surfaces",
         "docs/cli-reference.md#retrieval-quality-and-context-delivery-since-v1370"
       ],
-      "code": ["src/core/brain/intentions.ts", "src/core/brain/exact-state.ts"],
+      "code": ["src/core/commitments/intentions.ts", "src/core/brain/exact-state.ts"],
       "keywords": [
         "working memory",
         "current focus",
@@ -318,8 +318,8 @@
         "hooks/README.md#what-the-hooks-do"
       ],
       "code": [
-        "src/core/brain/query-demand.ts",
-        "src/core/brain/gaps/gap-loop.ts",
+        "src/core/search/query-demand.ts",
+        "src/core/search/gaps/gap-loop.ts",
         "hooks/gap-promote.ts"
       ],
       "keywords": [
@@ -426,8 +426,8 @@
         "docs/brain-store.md#the-pulse-board"
       ],
       "code": [
-        "src/core/pulse/watch.ts",
-        "src/core/pulse/web-server.ts",
+        "src/core/pages/pulse/watch.ts",
+        "src/core/pages/pulse/web-server.ts",
         "src/cli/install/pulse-watch-unit.ts"
       ],
       "keywords": [

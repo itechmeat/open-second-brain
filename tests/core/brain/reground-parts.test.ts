@@ -6,7 +6,10 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { REGROUND_MAX_PARTS, splitRegroundParts } from "../../../src/core/brain/reground-parts.ts";
+import {
+  REGROUND_MAX_PARTS,
+  splitRegroundParts,
+} from "../../../src/core/delivery/reground-parts.ts";
 
 /** The same join active-inject uses: non-empty blocks, blank line between. */
 function join(blocks: ReadonlyArray<string>): string {

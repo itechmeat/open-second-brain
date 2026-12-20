@@ -54,7 +54,7 @@ import {
 } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { REPORT_READS } from "../../decision-model-report-reads.ts";
 
 const KINDS: ReadonlyArray<ResolvedRerankConfig["kind"]> = [

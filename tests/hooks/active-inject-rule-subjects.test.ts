@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ruleSessionLines } from "../../src/core/brain/rule-subject-summary.ts";
+import { ruleSessionLines } from "../../src/core/rules/rule-subject-summary.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { inspectStore } from "../../src/core/store/store-open.ts";
 import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";

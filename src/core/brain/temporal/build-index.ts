@@ -25,7 +25,7 @@ import { listLogDates, readLogDay } from "./../log-jsonl.ts";
 import { readLogEvents } from "../../store/read/log-events.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { brainDirs } from "./../paths.ts";
-import { memoryFolderPages } from "./../memory-pages.ts";
+import { memoryFolderPages } from "../../rules/memory-pages.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { parseWikilink } from "./../wikilink.ts";
 import {

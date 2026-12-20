@@ -24,7 +24,7 @@ import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts"
 import { applyCrossEncoderRerank } from "../../src/core/search/rerank/index.ts";
 import type { BrainSearchResult } from "../../src/core/search/types.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const LIVE = process.env["O2B_DECISION_MODEL_LIVE"] === "1";
 const vault = mkdtempSync(join(tmpdir(), "o2b-dm-live-"));

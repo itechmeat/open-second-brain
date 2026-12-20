@@ -7,17 +7,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * no byte is written under the vault. The unswitched
  * cases live in `merge.test.ts`.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { mergePreferences } from "../../../src/core/brain/merge.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { mergePreferences } from "../../../src/core/rules/merge.ts";
 import {
   loadPreference,
   preferencePresence,
   writePreference,
   type WritePreferenceInput,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

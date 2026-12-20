@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { BLOCK_SEPARATOR } from "../../hooks/lib/active-context.ts";
 import { renderStandingBlock } from "../../hooks/lib/standing-block.ts";
-import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/brain/standing-rules.ts";
+import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/rules/standing-rules.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";

@@ -5,16 +5,16 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * `o2b brain doctor --remediate [--dry-run]`.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
-import { appendEditHistory } from "../../src/core/brain/lifecycle/edit-history.ts";
+import { appendEditHistory } from "../../src/core/rules/lifecycle/edit-history.ts";
 import { computeContentHash } from "../../src/core/integrity/index.ts";
-import { parsePreference, writePreference } from "../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../src/core/rules/preference.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

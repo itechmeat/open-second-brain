@@ -7,15 +7,15 @@
  * expired-by-date signal is FILTERED on read, never deleted or moved.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseSignal, writeSignal, type WriteSignalInput } from "../../../src/core/brain/signal.ts";
-import { queryByRuleTopic } from "../../../src/core/brain/query.ts";
-import { filterExpired } from "../../../src/core/brain/expiration.ts";
+import { parseSignal, writeSignal, type WriteSignalInput } from "../../../src/core/rules/signal.ts";
+import { queryByRuleTopic } from "../../../src/core/search/query.ts";
+import { filterExpired } from "../../../src/core/rules/expiration.ts";
 
 let vault: string;
 

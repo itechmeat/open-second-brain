@@ -1,18 +1,18 @@
 /**
- * Tests for `src/core/brain/note.ts` (v0.10.10).
+ * Tests for `src/core/brain/notes/note.ts` (v0.10.10).
  *
  * Drives §7.1 of `docs/plans/2026-05-20-v0.10.10-design.md` — the
  * shared `appendBrainNote` core that both the MCP `brain_note` tool
  * and the new `o2b brain note` CLI verb delegate to.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { appendBrainNote, brainNotePrivacy } from "../../../src/core/brain/note.ts";
+import { appendBrainNote, brainNotePrivacy } from "../../../src/core/brain/notes/note.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

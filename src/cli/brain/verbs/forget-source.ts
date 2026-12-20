@@ -12,12 +12,12 @@
  * that could not remove an entry names it in both outputs and exits 1.
  */
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
-import { deleteBySource } from "../../../core/brain/source-cleanup.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { deleteBySource } from "../../../core/sources/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse } from "../helpers.ts";
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
-import { storeUnreachable } from "../../../core/brain/governance/store-unreachable.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
+import { storeUnreachable } from "../../../core/upkeep/governance/store-unreachable.ts";
 
 export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {

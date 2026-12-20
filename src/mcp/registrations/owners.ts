@@ -18,7 +18,7 @@ import { TOOL_REGISTRATIONS as DELIVERY } from "./core/delivery.ts";
 import { TOOL_REGISTRATIONS as DREAM } from "./core/dream.ts";
 import { TOOL_REGISTRATIONS as GRAPH } from "./core/graph.ts";
 import { TOOL_REGISTRATIONS as INSTALL } from "./core/install.ts";
-import { TOOL_REGISTRATIONS as MACHINE } from "./core/machine.ts";
+import { TOOL_REGISTRATIONS as MACHINE } from "./core/runtime.ts";
 import { TOOL_REGISTRATIONS as MCP } from "./mcp.ts";
 import { TOOL_REGISTRATIONS as PATHS } from "./core/paths.ts";
 import { TOOL_REGISTRATIONS as PROJECT_HISTORY } from "./core/project-history.ts";

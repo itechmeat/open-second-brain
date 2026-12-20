@@ -7,18 +7,18 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
 import { checkDreamAgent } from "../../../helpers/dream-assembly.ts";
-import * as agentExecutor from "../../../../src/core/brain/dream-queue/agent-executor.ts";
+import * as agentExecutor from "../../../../src/core/dream/queue/agent-executor.ts";
 import { runAgentExecutor } from "../../../helpers/dream-assembly.ts";
 import {
   dreamAgentStateDir,
   dreamAgentVerification,
-} from "../../../../src/core/brain/dream-queue/agent-verified.ts";
+} from "../../../../src/core/dream/queue/agent-verified.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { storesStateDir } from "../../../../src/core/store/store-paths.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let x: AgentFixture;
 

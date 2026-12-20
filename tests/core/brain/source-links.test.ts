@@ -13,7 +13,7 @@ import {
   sourcesSectionTargets,
   stringArrayField,
   wikilinkTarget,
-} from "../../../src/core/brain/source-links.ts";
+} from "../../../src/core/sources/source-links.ts";
 
 describe("stringArrayField", () => {
   test("returns the string members of a list field", () => {

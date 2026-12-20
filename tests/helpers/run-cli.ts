@@ -155,7 +155,7 @@ const WINDOWS_HOME_DEFAULTS: ReadonlyArray<readonly [string, ReadonlyArray<strin
  * - POSIX: an XDG base passed empty, and the config base when not passed
  *   at all (the preload pins it to a root of the run, which a caller that
  *   sandboxes HOME means to replace), go under HOME.
- * - Windows (`src/core/platform-dirs.ts`): every base is an exported XDG
+ * - Windows (`src/core/runtime/platform-dirs.ts`): every base is an exported XDG
  *   variable, else `%LOCALAPPDATA%`, which the preload pins, so an emptied
  *   XDG base already lands in the run's app-data root. What falls back to
  *   the home there is `%LOCALAPPDATA%` or `%APPDATA%` passed empty: each

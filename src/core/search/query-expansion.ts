@@ -23,8 +23,8 @@
  * queries and benchmark runs stay comparable.
  */
 
-import { listEntities } from "../brain/entities/registry.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../brain/entities/status-scope.ts";
+import { listEntities } from "../claims/entities/registry.ts";
+import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
 import { tokenizeForExpansion } from "./synonyms.ts";
 import type { StructuredRecallQueryDocument } from "./types.ts";
 

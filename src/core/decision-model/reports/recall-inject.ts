@@ -12,9 +12,9 @@
  * in hook timeouts; both numbers are here.
  */
 
-import type { ContinuityRecord } from "../../brain/continuity/types.ts";
-import { listRecallTelemetry } from "../../brain/continuity/telemetry-facts.ts";
-import { RECALL_CHANNEL } from "../../brain/gate-telemetry.ts";
+import type { ContinuityRecord } from "../../audit/continuity/types.ts";
+import { listRecallTelemetry } from "../../audit/continuity/telemetry-facts.ts";
+import { RECALL_CHANNEL } from "../../audit/gate-telemetry.ts";
 import { DECISION_MODEL_CALL_KIND, listDecisionModelCalls } from "../record.ts";
 
 /**

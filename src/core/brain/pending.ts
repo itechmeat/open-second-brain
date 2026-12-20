@@ -30,14 +30,14 @@
 
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { brainDirsForWrite } from "./paths.ts";
-import { writeSignal, type WriteSignalInput } from "./signal.ts";
+import { writeSignal, type WriteSignalInput } from "../rules/signal.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "./types.ts";
 import {
   WRITE_APPROVAL_ENABLED_CONFIG_KEY,
   WRITE_APPROVAL_ENABLED_ENV_KEY,
   REVIEW_LANE,
   resolveWriteApprovalLane,
-} from "./write-gate.ts";
+} from "./policy/write-gate.ts";
 import {
   InvalidPendingIdError,
   PendingApplyConflictError,
@@ -45,7 +45,7 @@ import {
   applyPendingLane,
   listPendingLane,
   rejectPendingLane,
-} from "./pending/pending-lanes.ts";
+} from "./notes/pending/pending-lanes.ts";
 
 /**
  * The queue's typed errors and id grammar moved to the lanes engine

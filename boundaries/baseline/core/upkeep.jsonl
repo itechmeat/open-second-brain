@@ -1,0 +1,5 @@
+{"rule":"C2","file":"src/core/upkeep/maintenance/custom-tasks.ts","count":2}
+{"rule":"C3","file":"src/core/upkeep/maintenance/custom-tasks.ts","external":"node:child_process"}
+{"rule":"R4","file":"src/core/upkeep/maintenance/lane-tasks.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/upkeep/maintenance/reindex-task.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/upkeep/stale-dependency.ts","target":"src/core/brain/time.ts"}

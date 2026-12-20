@@ -30,7 +30,7 @@ import type { Fleet } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

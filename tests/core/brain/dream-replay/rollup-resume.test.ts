@@ -5,22 +5,22 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * of the run that planned it, so a later run that finishes the window
  * queues the same targets an uninterrupted run queues.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { dream } from "../../../helpers/dream.ts";
-import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
-import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import { DREAM_WORK_EVIDENCE_MAX } from "../../../../src/core/brain/dream-queue/constants.ts";
-import * as queueModule from "../../../../src/core/brain/dream-queue/queue.ts";
-import { readDreamWork } from "../../../../src/core/brain/dream-queue/queue.ts";
+import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import { DREAM_WORK_EVIDENCE_MAX } from "../../../../src/core/dream/queue/constants.ts";
+import * as queueModule from "../../../../src/core/dream/queue/queue.ts";
+import { readDreamWork } from "../../../../src/core/dream/queue/queue.ts";
 import {
   DREAM_COVERAGE_KIND,
   DREAM_WINDOW_PLAN_KIND,
-} from "../../../../src/core/brain/dream-replay/records.ts";
+} from "../../../../src/core/dream/replay/records.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
-import type { Safeguard } from "../../../../src/core/brain/safeguard.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
+import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import {
   makeDreamReplayFixture,

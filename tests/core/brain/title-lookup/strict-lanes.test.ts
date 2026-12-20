@@ -16,13 +16,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { intakePledges } from "../../../../src/core/brain/pledge-intake.ts";
+import { intakePledges } from "../../../../src/core/commitments/pledge-intake.ts";
 import {
   addPledge,
   pledgeExists,
   readPledgeAt,
   showPledge,
-} from "../../../../src/core/brain/pledges.ts";
+} from "../../../../src/core/commitments/pledges.ts";
 import { slugify, titleSlug } from "../../../../src/core/vault.ts";
 import {
   dropVault,

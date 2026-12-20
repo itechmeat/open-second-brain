@@ -33,14 +33,14 @@ import {
   type VerdictPairInput,
 } from "../../decision-model/pair-verdict.ts";
 import { DEDUP_QUESTIONS } from "../../decision-model/questions.ts";
-import { buildEntityIndex } from "../entities/index-builder.ts";
+import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
 import {
   entityLexicalAliasCandidates,
   resolveEntitySemanticDedupConfig,
   type EntityAliasCandidate,
-} from "../entities/semantic-dedup.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../entities/status-scope.ts";
-import type { BrainEntity } from "../entities/types.ts";
+} from "../../claims/entities/semantic-dedup.ts";
+import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../../claims/entities/status-scope.ts";
+import type { BrainEntity } from "../../claims/entities/types.ts";
 import { ENTITY_ALIAS_CANDIDATE_CODE, entityAliasCandidateMessage } from "./entity-checks.ts";
 
 interface IssueLike {

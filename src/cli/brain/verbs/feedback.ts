@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { relative } from "node:path";
 
@@ -9,19 +9,19 @@ import {
   mirrorReportFields,
   mirrorSignal,
   resolveSharedNamespace,
-} from "../../../core/brain/shared-namespace.ts";
+} from "../../../core/rules/shared-namespace.ts";
 import { computeDedupHash } from "../../../core/brain/dedup-hash.ts";
-import { resolveEffectiveScope, writeSignal } from "../../../core/brain/signal.ts";
+import { resolveEffectiveScope, writeSignal } from "../../../core/rules/signal.ts";
 import {
   adviseIncomingFeedback,
   adviseUnroutableCapture,
   captureRoutingHintField,
-} from "../../../core/brain/write-advisory.ts";
+} from "../../../core/brain/notes/write-advisory.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy.ts";
+import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy/config-exports.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { writePreference } from "../../../core/brain/preference.ts";
-import { normalizeExpirationDate } from "../../../core/brain/expiration.ts";
+import { writePreference } from "../../../core/rules/preference.ts";
+import { normalizeExpirationDate } from "../../../core/rules/expiration.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -37,8 +37,8 @@ import {
   RuleSubjectRefusedError,
   subjectOf,
   type SubjectWrite,
-} from "../../../core/brain/rule-subject-write.ts";
-import type { RuleSubjectRead } from "../../../core/brain/rule-subject-store.ts";
+} from "../../../core/rules/rule-subject-write.ts";
+import type { RuleSubjectRead } from "../../../core/rules/rule-subject-store.ts";
 
 /** How a store-only machine names a record in this verb's output. */
 const STORE_RECORD_PREFIX = "store:";

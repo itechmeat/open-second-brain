@@ -22,11 +22,15 @@
  * machine with no store or without the `shared` partition.
  */
 
-import { loadBrainConfig } from "../policy.ts";
-import { daysBehind, DREAM_REPLAY_COMMAND, readConfiguredReplay } from "../dream-replay/behind.ts";
-import { DreamReplayUnreadableError } from "../dream-replay/pass.ts";
-import { policyDigest } from "../dream-replay/plan.ts";
-import { replayWaitsForSync } from "../dream-replay/transfer.ts";
+import { loadBrainConfig } from "../policy/config-exports.ts";
+import {
+  daysBehind,
+  DREAM_REPLAY_COMMAND,
+  readConfiguredReplay,
+} from "../../dream/replay/behind.ts";
+import { DreamReplayUnreadableError } from "../../dream/replay/pass.ts";
+import { policyDigest } from "../../dream/replay/plan.ts";
+import { replayWaitsForSync } from "../../dream/replay/transfer.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_REPLAY_BEHIND_CODE = "dream-replay-behind";

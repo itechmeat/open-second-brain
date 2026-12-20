@@ -1,0 +1,4 @@
+{"rule":"C2","file":"src/core/delivery/agent-context/config.ts","count":1}
+{"rule":"R4","file":"src/core/delivery/context-pack.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/delivery/handoff.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/delivery/pin.ts","target":"src/core/brain/time.ts"}

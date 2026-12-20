@@ -11,7 +11,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-import type { ContinuityRecord } from "../../../src/core/brain/continuity/types.ts";
+import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
 import {
   loadReplayFixture,
   parseReplayFixture,
@@ -19,7 +19,7 @@ import {
   REPLAY_EXPECTATION,
   sessionTurnsToReplayFixture,
   ReplayFixtureError,
-} from "../../../src/core/bench/replay-fixture.ts";
+} from "../../../src/core/search/bench/replay-fixture.ts";
 
 /** Same repo-relative convention as `locomo.test.ts`'s SAMPLE path. */
 const SAMPLE_PATH = join("tests", "fixtures", "bench", "surfacing-replay-sample.json");

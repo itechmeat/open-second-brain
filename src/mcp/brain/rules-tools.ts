@@ -19,8 +19,8 @@ import {
   listUnclassified,
   unclassifiedIds,
   type ClassifyItem,
-} from "../../core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../core/brain/rule-subject-store.ts";
+} from "../../core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../core/rules/rule-subject-store.ts";
 import {
   acceptBatch,
   closeBatch,
@@ -30,8 +30,8 @@ import {
 } from "../../core/repairs/batches.ts";
 import { deviceStateDirFor } from "../../core/store/store-paths.ts";
 import { ownerQuoteOfSession } from "./owner-quote.ts";
-import { writeRuleSummary } from "../../core/brain/rule-subject-summary.ts";
-import { PERSON_FACETS, RULE_ABOUT } from "../../core/brain/rule-subject.ts";
+import { writeRuleSummary } from "../../core/rules/rule-subject-summary.ts";
+import { PERSON_FACETS, RULE_ABOUT } from "../../core/rules/rule-subject.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { contextVault, type ServerContext, type ToolDefinition } from "../tool-contract.ts";

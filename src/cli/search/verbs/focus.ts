@@ -9,8 +9,8 @@ import {
   normalizeSessionFocus,
   readSessionFocus,
   writeSessionFocus,
-} from "../../../core/search/index.ts";
-import type { SearchSessionFocus } from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
+import type { SearchSessionFocus } from "../../../core/search/search-config.ts";
 import {
   CliError,
   flagBoolean,

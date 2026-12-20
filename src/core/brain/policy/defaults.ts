@@ -13,7 +13,7 @@ import type { BrainConfig } from "../types.ts";
 // break the module-init cycle: the resolver lives in `index.ts` and
 // itself imports `loadBrainConfig` from this file. See the
 // `defaults.ts` header for the rationale.
-import { DEFAULT_VAULT_IGNORE_PATHS } from "../../vault-scope/defaults.ts";
+import { DEFAULT_VAULT_IGNORE_PATHS } from "./vault-scope/defaults.ts";
 
 /** Schema versions this build understands. Bump on incompatible changes. */
 export const BRAIN_CONFIG_SUPPORTED_VERSIONS: ReadonlyArray<number> = [1];

@@ -19,8 +19,8 @@ import {
   readLineageLedger,
   recordLineageObservation,
   sessionLineageLedgerPath,
-} from "../../../src/core/brain/lineage/ledger.ts";
-import { resolveSessionLineage } from "../../../src/core/brain/lineage/resolve.ts";
+} from "../../../src/core/audit/lineage/ledger.ts";
+import { resolveSessionLineage } from "../../../src/core/audit/lineage/resolve.ts";
 
 let tmp: string;
 

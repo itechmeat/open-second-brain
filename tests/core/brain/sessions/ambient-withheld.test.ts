@@ -10,14 +10,14 @@
  * the operator sees the lane was closed rather than quiet.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { importSession } from "../../../../src/core/brain/sessions/import.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";

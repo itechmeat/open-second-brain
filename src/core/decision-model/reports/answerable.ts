@@ -22,9 +22,9 @@
  * Reads numbers, closed values and ids only; no record carries text.
  */
 
-import { listContextReceipts } from "../../brain/context-receipts.ts";
-import type { ContinuityRecord } from "../../brain/continuity/types.ts";
-import { listGateTelemetry } from "../../brain/gate-telemetry.ts";
+import { listContextReceipts } from "../../audit/context-receipts.ts";
+import type { ContinuityRecord } from "../../audit/continuity/types.ts";
+import { listGateTelemetry } from "../../audit/gate-telemetry.ts";
 import { answerableBand, type AnswerableBand } from "../answerable.ts";
 import { DECISION_MODEL_CALL_KIND, listDecisionModelCalls } from "../record.ts";
 

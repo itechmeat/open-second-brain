@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirsForWrite, brainPinnedPath } from "../../src/core/brain/paths.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_MS } from "../../src/core/brain/sync-lockfile.ts";
 import {
@@ -20,7 +20,7 @@ import {
   clearPinnedContext,
   readPinnedContext,
   writePinnedContext,
-} from "../../src/core/brain/pinned.ts";
+} from "../../src/core/delivery/pinned.ts";
 import { PRIVATE_REGION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 

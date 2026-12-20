@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { runBrainWatchdog } from "../../../src/core/brain/watchdog.ts";
+import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
 
 let vault: string;
 

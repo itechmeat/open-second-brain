@@ -13,4 +13,4 @@ export {
   type ChainResolution,
   type CouplingInput,
   type CouplingVerdict,
-} from "../brain/truth/correction-coupling.ts";
+} from "../claims/truth/correction-coupling.ts";

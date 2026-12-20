@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { jsonForOutcome } from "../../../src/cli/search/outcome-render.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
@@ -30,7 +30,7 @@ import {
 } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ANSWERABLE_SEARCH_KEY";

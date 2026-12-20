@@ -20,7 +20,7 @@ import {
   linesProblem,
   textProblem,
 } from "../../../src/core/pulse/text-shape.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { readPulseIndex, readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { renderPulseText } from "../../../src/core/view/pulse-render.ts";

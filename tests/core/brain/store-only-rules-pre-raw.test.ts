@@ -9,16 +9,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * back to exactly the record's fields and text, so an entry the operator
  * changed since is never replaced by the old file.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readScopedRules } from "../../../src/core/brain/scoped-rules.ts";
+import { readScopedRules } from "../../../src/core/rules/scoped-rules.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
-import { readRemovalMarker } from "../../../src/core/brain/gates/legacy-archive.ts";
+import { readRemovalMarker } from "../../../src/core/rules/gates/legacy-archive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
   makeMigrationBench,

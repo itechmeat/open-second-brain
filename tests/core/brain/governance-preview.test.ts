@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildForgetPlan } from "../../../src/core/brain/governance/forget-plan.ts";
+import { buildForgetPlan } from "../../../src/core/upkeep/governance/forget-plan.ts";
 import { PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 
 let vault: string;

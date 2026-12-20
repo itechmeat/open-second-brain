@@ -11,16 +11,16 @@
  * `INVALID_PARAMS` under the tool prefix, exactly once.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach, setSystemTime } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { addPledge, showPledge } from "../../src/core/brain/pledges.ts";
+import { addPledge, showPledge } from "../../src/core/commitments/pledges.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
-import { MAX_INTAKE_COUNTERPARTIES } from "../../src/core/brain/pledge-intake.ts";
-import { archiveEntity, upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { MAX_INTAKE_COUNTERPARTIES } from "../../src/core/commitments/pledge-intake.ts";
+import { archiveEntity, upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";

@@ -12,7 +12,7 @@ import {
   preferenceDenialNotice,
   type ExportFormat,
   type PreferenceDenial,
-} from "../../../core/brain/export.ts";
+} from "../../../core/brain/portability/export.ts";
 import {
   streamTranscriptConversations,
   type TranscriptConversation,
@@ -27,7 +27,7 @@ import {
   redactForEgress,
   type EgressRefused,
 } from "../../../core/egress/guard.ts";
-import { treeCarriesPromptDerived } from "../../../core/brain/provenance/content-class.ts";
+import { treeCarriesPromptDerived } from "../../../core/sources/provenance/content-class.ts";
 import {
   brainVerbContext,
   fail,

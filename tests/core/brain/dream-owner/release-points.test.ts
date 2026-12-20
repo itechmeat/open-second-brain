@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { maintainDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
+import { maintainDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import {
   claimDreamOwner,
   readDreamOwner,
@@ -17,13 +17,13 @@ import {
   releaseIfRequested,
   takeDreamOwner,
   withDreamPassLock,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import { ensureVaultCurrent } from "../../../helpers/ensure-current.ts";
 import { STORE_IDENTITY_FILE, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import { spawnPulseWatch } from "../../../src/core/pulse/watch.ts";
+import { spawnPulseWatch } from "../../../src/core/pages/pulse/watch.ts";
 import {
   PulseLaunchOperationsError,
   PulseViewOperationsError,

@@ -21,7 +21,7 @@ import {
   buildBacklogProposals,
   type BacklogCandidate,
   type BacklogProposal,
-} from "../../../../src/core/brain/distill/backlog-proposals.ts";
+} from "../../../../src/core/sources/distill/backlog-proposals.ts";
 
 function candidate(overrides: Partial<BacklogCandidate> = {}): BacklogCandidate {
   return {

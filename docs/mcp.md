@@ -295,7 +295,7 @@ stating rather than rounding to "both sides":
   the rewrite loop honours it again on the far side.
 
 Either way a call that has already entered one of them runs it to the end.
-`src/core/brain/heal-run.ts` names the same two and the same asymmetry.
+`src/core/upkeep/heal-run.ts` names the same two and the same asymmetry.
 
 ### Tool errors (since v1.66.0)
 

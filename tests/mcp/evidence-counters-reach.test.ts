@@ -8,16 +8,16 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 let env: StoreEnv;
 beforeEach(() => {

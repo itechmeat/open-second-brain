@@ -30,18 +30,18 @@ import {
   type UnitCommandResult,
   type UnitCommandRunner,
 } from "../../src/cli/install/pulse-watch-unit.ts";
-import type { PlatformDirsEnv } from "../../src/core/platform-dirs.ts";
-import { startPulseWatch, type PulseWatchService } from "../../src/core/pulse/watch.ts";
+import type { PlatformDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { startPulseWatch, type PulseWatchService } from "../../src/core/pages/pulse/watch.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,
   readPulseWatchState,
-} from "../../src/core/pulse/watch-state.ts";
+} from "../../src/core/pages/pulse/watch-state.ts";
 import {
   PULSE_WATCH_LAUNCHD_LABEL,
   PULSE_WATCH_SYSTEMD_UNIT,
   pulseWatchUnitPlace,
-} from "../../src/core/pulse/watch-unit.ts";
+} from "../../src/core/pages/pulse/watch-unit.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";

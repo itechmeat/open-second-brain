@@ -6,7 +6,7 @@
  * autodetect failure, and the dry-run mode.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -226,7 +226,7 @@ describe("importSession", () => {
   });
 
   test("recall import resolves persisted ledger lineage when no explicit lineage is given", async () => {
-    const { recordLineageObservation } = await import("../../src/core/brain/lineage/ledger.ts");
+    const { recordLineageObservation } = await import("../../src/core/audit/lineage/ledger.ts");
     recordLineageObservation(tmp, {
       sessionId: "ledger-child",
       at: "2026-06-10T09:00:00Z",
@@ -428,7 +428,7 @@ describe("per-skill invocation telemetry", () => {
   }
 
   test("counts get_skill / Skill invocations and derives per-skill usage", async () => {
-    const { deriveSkillUsage } = await import("../../src/core/brain/skill-usage.ts");
+    const { deriveSkillUsage } = await import("../../src/core/surface/skill-usage.ts");
     const fixture = join(tmp, "skills.jsonl");
     writeSkillSession(fixture);
 
@@ -448,7 +448,7 @@ describe("per-skill invocation telemetry", () => {
   });
 
   test("a dry run records no invocations and re-import is idempotent", async () => {
-    const { deriveSkillUsage } = await import("../../src/core/brain/skill-usage.ts");
+    const { deriveSkillUsage } = await import("../../src/core/surface/skill-usage.ts");
     const fixture = join(tmp, "skills.jsonl");
     writeSkillSession(fixture);
 

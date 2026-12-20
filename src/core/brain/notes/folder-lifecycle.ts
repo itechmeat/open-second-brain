@@ -95,16 +95,19 @@ import {
 } from "node:fs";
 import { dirname, join, posix, sep, win32 } from "node:path";
 
-import { checkWriteBinding } from "../../write-binding/index.ts";
+import { checkWriteBinding } from "../policy/write-binding/index.ts";
 import { ensureInsideVault, realVaultRelative, toPosix } from "../../path-safety.ts";
-import { pathCovers } from "../../vault-scope/defaults.ts";
+import { pathCovers } from "../policy/vault-scope/defaults.ts";
 import { assertExpectedCount } from "../count-guard.ts";
-import { classifyRecoverability, type RecoverabilityVerdict } from "../gates/recoverability.ts";
+import {
+  classifyRecoverability,
+  type RecoverabilityVerdict,
+} from "../../rules/gates/recoverability.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { retargetWikilinks } from "./wikilink-retarget.ts";
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
-import { viewFolderRefusalWith } from "../gates/view-guard.ts";
-import { BrainConfigError } from "../policy.ts";
+import { viewFolderRefusalWith } from "../../rules/gates/view-guard.ts";
+import { BrainConfigError } from "../policy/config-exports.ts";
 import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
@@ -112,7 +115,7 @@ import {
   resolveVaultScope,
   type InspectResult,
   type VaultScope,
-} from "../../vault-scope/index.ts";
+} from "../policy/vault-scope/index.ts";
 import {
   BASENAME_REWRITE,
   INDEX_REFRESH,

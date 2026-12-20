@@ -15,22 +15,22 @@ import { join } from "node:path";
 import {
   emitContextPackOutcome,
   listContextPackOutcomes,
-} from "../../../../src/core/brain/context-pack-outcome.ts";
-import { listContextPackEvidence } from "../../../../src/core/brain/context-pack-evidence.ts";
+} from "../../../../src/core/delivery/context-pack-outcome.ts";
+import { listContextPackEvidence } from "../../../../src/core/delivery/context-pack-evidence.ts";
 import {
   emitContextReceipt,
   listContextReceipts,
-} from "../../../../src/core/brain/context-receipts.ts";
+} from "../../../../src/core/audit/context-receipts.ts";
 import {
   appendContinuityRecord,
   continuityLogPath,
-} from "../../../../src/core/brain/continuity/store.ts";
-import type { ContinuityRecord } from "../../../../src/core/brain/continuity/types.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
+import type { ContinuityRecord } from "../../../../src/core/audit/continuity/types.ts";
 import {
   resolveClaimProvenanceFromIndex,
   resolveClaimProvenance,
   loadClaimProvenanceIndex,
-} from "../../../../src/core/brain/truth/claim-provenance.ts";
+} from "../../../../src/core/claims/truth/claim-provenance.ts";
 
 // The context-pack ledgers belong to a later module; the command that runs
 // the join supplies their reads, and so does this test.

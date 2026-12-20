@@ -11,8 +11,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
-import { applyRecurrenceEvidence } from "../../../../src/core/brain/recurrence.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
+import { applyRecurrenceEvidence } from "../../../../src/core/commitments/recurrence.ts";
 import {
   buildForesight,
   FORESIGHT_MAX_ITEMS,

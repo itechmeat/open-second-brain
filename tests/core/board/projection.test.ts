@@ -23,8 +23,8 @@ import {
 import { join } from "node:path";
 
 import * as boardRead from "../../../src/core/board/read.ts";
-import { completeObligation } from "../../../src/core/brain/obligations.ts";
-import { fulfillPledge } from "../../../src/core/brain/pledges.ts";
+import { completeObligation } from "../../../src/core/commitments/obligations.ts";
+import { fulfillPledge } from "../../../src/core/commitments/pledges.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

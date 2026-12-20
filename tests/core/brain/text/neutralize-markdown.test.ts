@@ -11,8 +11,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { discoverMarkers } from "../../../../src/core/brain/inline.ts";
-import { sourcesSectionTargets } from "../../../../src/core/brain/source-links.ts";
+import { discoverMarkers } from "../../../../src/core/brain/notes/inline.ts";
+import { sourcesSectionTargets } from "../../../../src/core/sources/source-links.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   MARKDOWN_NEUTRALIZE_MODE_CONFIG,
@@ -28,7 +28,7 @@ import { resolveMarkdownNeutralizeMode } from "../../../../src/core/runtime/mark
 import { chunkMarkdown } from "../../../../src/core/search/chunker.ts";
 import { extractWikilinkRichBodies } from "../../../../src/core/brain/link-graph/parse-wikilink.ts";
 import { extractWikilinks } from "../../../../src/core/vault.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/inline.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/notes/inline.ts";
 
 /** The structure kinds one sample carries, as a set for order-free asserts. */
 function kindsOf(...kinds: MarkdownStructureKind[]): MarkdownStructureKind[] {

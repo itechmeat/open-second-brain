@@ -19,22 +19,22 @@ import { defaultConfigPath } from "../../core/config.ts";
  * made earlier does not block it.
  */
 
-import { forgetDreamOwnerCheck } from "../../core/brain/dream-trigger/forget.ts";
-import { replayStatus, replayStatusJson } from "../../core/brain/dream-replay/status-view.ts";
+import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
+import { replayStatus, replayStatusJson } from "../../core/dream/replay/status-view.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { openDreamOwnerStore } from "../../core/brain/dream-owner/gate.ts";
-import { releaseDreamOwner, takeDreamOwner } from "../../core/brain/dream-owner/owner.ts";
+import { openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
+import { releaseDreamOwner, takeDreamOwner } from "../../core/dream/owner/owner.ts";
 import {
   configuredAgentName,
   describeDreamOwnerStatus,
   dreamOwnerStatus,
-} from "../../core/brain/dream-owner/status.ts";
+} from "../../core/dream/owner/status.ts";
 import {
   queueStatus,
   dreamAgentStatus,
   queueSummaryJson,
   waitingByOperation,
-} from "../../core/brain/dream-queue/status-view.ts";
+} from "../../core/dream/queue/status-view.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -44,7 +44,7 @@ import {
   type ServerContext,
   type ToolDefinition,
 } from "../tool-contract.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 const OPERATIONS = ["status", "take", "release"] as const;
 type DreamOwnerOperation = (typeof OPERATIONS)[number];

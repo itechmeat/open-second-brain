@@ -21,7 +21,7 @@ import {
   ATTESTATION_MANIFEST_SCHEMA_VERSION,
   attestationStoreDigest,
   collectAttestationManifest,
-} from "../../../../src/core/brain/attestation/digest.ts";
+} from "../../../../src/core/audit/attestation/digest.ts";
 import {
   acquireLogLock,
   collectLogShardHeads,
@@ -29,7 +29,7 @@ import {
 } from "../../../../src/core/brain/log.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
-import { noopSafeguard } from "../../../../src/core/brain/safeguard.ts";
+import { noopSafeguard } from "../../../../src/core/brain/policy/safeguard.ts";
 import { canonicalJson, sha256Hex } from "../../../../src/core/integrity/digest.ts";
 import {
   EMBEDDING_DIMENSION_STATE_KEY,

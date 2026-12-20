@@ -38,15 +38,15 @@ import {
   type ChunkHoldsProbe,
   type HeldChunkDocRow,
 } from "../../../../src/core/brain/doctor/chunk-holds-check.ts";
-import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import type { ChunkHoldExclusion } from "../../../../src/core/search/store/chunks.ts";
 import { RECOMMENDED_EMBEDDING_MODEL } from "../../../../src/core/search/embeddings/presets.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");

@@ -28,7 +28,7 @@
 import { resolveHookStrictEnabled } from "../src/core/config.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { decideOrient, type OrientDecision } from "../src/core/brain/pretool-orient.ts";
+import { decideOrient, type OrientDecision } from "../src/core/install/pretool-orient.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
 import { readHookStamp, writeHookStamp } from "./lib/session-state.ts";

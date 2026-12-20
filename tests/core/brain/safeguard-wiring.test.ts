@@ -7,18 +7,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * SafeguardTimeoutError; an absent guard changes nothing.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { discoverBridges } from "../../../src/core/brain/link-graph/bridge-discovery.ts";
 import { detectCommunities } from "../../../src/core/brain/link-graph/communities.ts";
-import { runMaintenance } from "../../../src/core/brain/maintenance/lane.ts";
-import { createSafeguard, SafeguardTimeoutError } from "../../../src/core/brain/safeguard.ts";
+import { runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
+import {
+  createSafeguard,
+  SafeguardTimeoutError,
+} from "../../../src/core/brain/policy/safeguard.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

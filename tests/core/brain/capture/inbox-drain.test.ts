@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * default and writes nothing; a rerun after apply is a no-op.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -30,20 +30,20 @@ import {
   CAPTURE_OBLIGATION_MARKER,
   CAPTURED_NOTES_DIR_REL,
   drainInbox,
-} from "../../../../src/core/brain/capture/inbox-drain.ts";
+} from "../../../../src/core/sources/capture/inbox-drain.ts";
 import {
   listStagedCaptures,
   listArchivedCaptures,
   writeCaptureNote,
   type CaptureProvenance,
-} from "../../../../src/core/brain/capture/capture-note.ts";
+} from "../../../../src/core/sources/capture/capture-note.ts";
 import { capturesProcessedDir } from "../../../../src/core/brain/paths.ts";
-import { listObligations } from "../../../../src/core/brain/obligations.ts";
+import { listObligations } from "../../../../src/core/commitments/obligations.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
-import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/brain/obligations.ts";
-import { evaluateIngestAdmission } from "../../../../src/core/brain/storage/gate.ts";
+import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
+import { evaluateIngestAdmission } from "../../../../src/core/upkeep/storage/gate.ts";
 
 const NOW = new Date("2026-07-19T12:00:00Z");
 /** Two ideographs: a word of a script written without word spaces, with no Latin slug. */

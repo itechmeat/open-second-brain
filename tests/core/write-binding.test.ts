@@ -29,7 +29,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *      the environment variable underneath the same call.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   mkdirSync,
@@ -53,12 +53,12 @@ import {
   resolveWriteBinding,
   writeBindingAdmits,
   writeBindingPrefixCovers,
-} from "../../src/core/write-binding/index.ts";
+} from "../../src/core/brain/policy/write-binding/index.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
 import { CreateNoteError, createNote } from "../../src/core/brain/notes/create-note.ts";
-import { WriteBatchError, applyWriteBatch } from "../../src/core/brain/write-batch.ts";
-import { BrainConfigError } from "../../src/core/brain/policy.ts";
-import { validateBrainConfig } from "../../src/core/brain/policy.ts";
+import { WriteBatchError, applyWriteBatch } from "../../src/core/brain/notes/write-batch.ts";
+import { BrainConfigError } from "../../src/core/brain/policy/config-exports.ts";
+import { validateBrainConfig } from "../../src/core/brain/policy/config-exports.ts";
 import { parseBrainYaml } from "../../src/core/brain/yaml-parse.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

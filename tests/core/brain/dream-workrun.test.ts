@@ -22,7 +22,7 @@ import {
   openWorkrun,
   scanDanglingWorkruns,
   WORKRUN_PHASE,
-} from "../../../src/core/brain/dream-workrun.ts";
+} from "../../../src/core/dream/dream-workrun.ts";
 import { dreamRunsDir, dreamWorkrunPath } from "../../../src/core/brain/paths.ts";
 
 let vault: string;

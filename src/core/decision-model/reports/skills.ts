@@ -20,7 +20,7 @@
  * when the decision hit rate does not drop and needless offers fall.
  */
 
-import type { ContinuityRecord } from "../../brain/continuity/types.ts";
+import type { ContinuityRecord } from "../../audit/continuity/types.ts";
 import { listDecisionModelCalls } from "../record.ts";
 
 /** The invocation join the skills report folds, supplied by the caller. */

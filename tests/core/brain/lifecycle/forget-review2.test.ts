@@ -3,7 +3,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * Review round 2 (CodeRabbit) on the forget verbs: each case reproduces one
  * finding, verb by verb, on the layout it concerns.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -17,22 +17,22 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { correct } from "../../../../src/core/brain/lifecycle/correction.ts";
-import { temporalReplace } from "../../../../src/core/brain/lifecycle/temporal-replace.ts";
+import { correct } from "../../../../src/core/rules/lifecycle/correction.ts";
+import { temporalReplace } from "../../../../src/core/rules/lifecycle/temporal-replace.ts";
 import {
   resolveChainTipInVault,
   tombstone,
   TombstoneError,
-} from "../../../../src/core/brain/lifecycle/tombstone.ts";
-import { setExpiration } from "../../../../src/core/brain/expiration-set.ts";
+} from "../../../../src/core/rules/lifecycle/tombstone.ts";
+import { setExpiration } from "../../../../src/core/rules/expiration-set.ts";
 import {
   loadPreference,
   preferenceStoreRecords,
   writePreference,
-} from "../../../../src/core/brain/preference.ts";
-import { retireSignal } from "../../../../src/core/brain/signal-retire.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
-import { appendClaimEvent, readClaimEvents } from "../../../../src/core/brain/truth/store.ts";
+} from "../../../../src/core/rules/preference.ts";
+import { retireSignal } from "../../../../src/core/rules/signal-retire.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
+import { appendClaimEvent, readClaimEvents } from "../../../../src/core/claims/truth/store.ts";
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
@@ -43,7 +43,7 @@ import { storeWrite } from "../../../../src/core/store/store-write.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
-import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../../src/core/rules/memory-pages.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 // The store pages the claim graph is built from, as the command that

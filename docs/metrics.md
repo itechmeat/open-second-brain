@@ -111,7 +111,7 @@ is stale.
 
 - Newest records sit at the end of each file; the bundled reader
   (`listMetrics(vault, {surface?, since?, limit?})` in
-  `src/core/brain/metrics.ts`) returns newest-first and merges
+  `src/core/audit/metrics.ts`) returns newest-first and merges
   surfaces when none is specified.
 - External consumers (dashboards, scripts in other languages) should
   read the files directly: split on newlines, `JSON.parse` each line,

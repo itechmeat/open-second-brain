@@ -36,13 +36,13 @@ import {
   STORAGE_UNMEASURED_REASON,
   measureStorageUsage,
   type StorageUsage,
-} from "../../../src/core/brain/storage/usage.ts";
+} from "../../../src/core/upkeep/storage/usage.ts";
 import {
   evaluateCapacityGate,
   evaluateIngestAdmission,
-} from "../../../src/core/brain/storage/gate.ts";
-import { sampleStorageUsage } from "../../../src/core/brain/storage/forecast.ts";
-import { runMaintenance } from "../../../src/core/brain/maintenance/lane.ts";
+} from "../../../src/core/upkeep/storage/gate.ts";
+import { sampleStorageUsage } from "../../../src/core/upkeep/storage/forecast.ts";
+import { runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { storageCapacityCheck } from "../../../src/core/brain/doctor/storage-capacity.ts";
 import { STORAGE_CAPACITY_CRITICAL_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
 import type { BrainConfig } from "../../../src/core/brain/types.ts";
@@ -53,7 +53,7 @@ import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

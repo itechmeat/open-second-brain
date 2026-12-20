@@ -11,10 +11,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateArchDocs } from "../../src/core/brain/architect/generate.ts";
-import { mineCommitDecisions } from "../../src/core/brain/git/decisions.ts";
-import { ingestGitHistory } from "../../src/core/brain/git/ingest.ts";
-import { gitStoreDir, listGitCommits } from "../../src/core/brain/git/store.ts";
+import { generateArchDocs } from "../../src/core/project-history/architect/generate.ts";
+import { mineCommitDecisions } from "../../src/core/project-history/git/decisions.ts";
+import { ingestGitHistory } from "../../src/core/project-history/git/ingest.ts";
+import { gitStoreDir, listGitCommits } from "../../src/core/project-history/git/store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

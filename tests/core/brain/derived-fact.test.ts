@@ -7,20 +7,20 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * validation, trust ordering) - never model-generated reasoning text.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { writePreference, parsePreference } from "../../../src/core/brain/preference.ts";
-import { deriveFact, DeriveFactError } from "../../../src/core/brain/derived-fact.ts";
-import { sortByProvenanceTrust } from "../../../src/core/brain/provenance/trust-order.ts";
+import { writePreference, parsePreference } from "../../../src/core/rules/preference.ts";
+import { deriveFact, DeriveFactError } from "../../../src/core/claims/derived-fact.ts";
+import { sortByProvenanceTrust } from "../../../src/core/sources/provenance/trust-order.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
-import { memoryPageExists } from "../../../src/core/brain/memory-pages.ts";
+import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
 const DERIVE_FACT_HOST = { memoryPageExists, writePreference };

@@ -13,7 +13,7 @@ import {
   LEARNED_WEIGHT_MIN,
   LEARNED_WEIGHT_MAX,
   type LearnedWeights,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import {
   CliError,
   flagBoolean,

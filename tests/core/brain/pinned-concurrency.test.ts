@@ -14,9 +14,9 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainPinnedPath } from "../../../src/core/brain/paths.ts";
-import { readPinnedContext } from "../../../src/core/brain/pinned.ts";
+import { readPinnedContext } from "../../../src/core/delivery/pinned.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -88,7 +88,7 @@ describe("pinned context concurrent writers", () => {
     "every append from concurrent processes lands",
     async () => {
       await runWriters([
-        `import { appendPinnedContext } from ${JSON.stringify(srcModule("core/brain/pinned.ts"))};`,
+        `import { appendPinnedContext } from ${JSON.stringify(srcModule("core/delivery/pinned.ts"))};`,
         "for (let i = 0; i < Number(count); i++) appendPinnedContext(vault, `note-${tag}-${i}`);",
       ]);
 
@@ -104,7 +104,7 @@ describe("pinned context concurrent writers", () => {
     "every batch append from concurrent processes lands",
     async () => {
       await runWriters([
-        `import { applyPinnedOperations } from ${JSON.stringify(srcModule("core/brain/pinned.ts"))};`,
+        `import { applyPinnedOperations } from ${JSON.stringify(srcModule("core/delivery/pinned.ts"))};`,
         "for (let i = 0; i < Number(count); i++) {",
         "  applyPinnedOperations(vault, [{ op: 'append', content: `note-${tag}-${i}` }]);",
         "}",

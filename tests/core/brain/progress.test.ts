@@ -18,7 +18,7 @@ import {
   OPERATION,
   OPERATIONS,
   SafeguardAbortError,
-} from "../../../src/core/brain/safeguard.ts";
+} from "../../../src/core/brain/policy/safeguard.ts";
 
 describe("progress vocabulary", () => {
   test("kinds are frozen, complete, and guarded", () => {

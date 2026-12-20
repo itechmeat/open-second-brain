@@ -17,7 +17,7 @@ import {
   readDreamTriggerRecord,
   updateDreamTriggerRecord,
   writeDreamTriggerRecord,
-} from "../../../../src/core/brain/dream-trigger/record.ts";
+} from "../../../../src/core/dream/trigger/record.ts";
 import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../../src/core/store/constants.ts";
 import { resolveConfiguredStoreRoot } from "../../../../src/core/store/store-paths.ts";
 

@@ -7,7 +7,7 @@
  * it carries the rule of the news set (lane C of change pulse-notices
  * adds them to the test of the two agreeing).
  */
-import type { PulseWebBoard, PulseWebItem } from "../../../../src/core/pulse/web-page.ts";
+import type { PulseWebBoard, PulseWebItem } from "../../../../src/core/pages/pulse/web-page.ts";
 import { change, oneProject, webBoard, webGroup, webItem } from "./web-boards.ts";
 
 export interface NotifyCase {

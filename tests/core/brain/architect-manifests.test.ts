@@ -14,8 +14,8 @@ import {
   MANIFEST_MAX_BYTES,
   MANIFEST_STATUS,
   readManifestAt,
-} from "../../../src/core/brain/architect/manifests.ts";
-import { MANIFEST_ECOSYSTEM } from "../../../src/core/project-manifests.ts";
+} from "../../../src/core/project-history/architect/manifests.ts";
+import { MANIFEST_ECOSYSTEM } from "../../../src/core/project-history/project-manifests.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

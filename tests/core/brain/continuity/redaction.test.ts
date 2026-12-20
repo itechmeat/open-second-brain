@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { safeContinuityPayload } from "../../../../src/core/brain/continuity/redaction.ts";
+import { safeContinuityPayload } from "../../../../src/core/audit/continuity/redaction.ts";
 
 const PRIVATE_BODY = "between the tags";
 /** 720 KB of open-close pairs: the size the quadratic test took 21.8 s on. */

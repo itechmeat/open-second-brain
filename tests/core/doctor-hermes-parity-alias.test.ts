@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { isWindowsStoreAliasStub } from "../../src/core/doctor-hermes-parity.ts";
+import { isWindowsStoreAliasStub } from "../../src/core/install/doctor-hermes-parity.ts";
 
 const STUB = "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe";
 

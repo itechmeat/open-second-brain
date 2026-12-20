@@ -18,9 +18,9 @@ import { join } from "node:path";
 
 import { brainDirs } from "./../paths.ts";
 import { vaultRelative } from "../../path-safety.ts";
-import { memoryFromStore, memoryRecordReads, signalPageRaw } from "../memory-pages.ts";
-import { parsePreference, parsePreferenceMeta } from "./../preference.ts";
-import { parseSignal, parseStoreSignal } from "./../signal.ts";
+import { memoryFromStore, memoryRecordReads, signalPageRaw } from "../../rules/memory-pages.ts";
+import { parsePreference, parsePreferenceMeta } from "../../rules/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../rules/signal.ts";
 import { fileAgeMs, msToWholeDays } from "./../time.ts";
 import type { ResolvedBrainTemporalConfig } from "./../types.ts";
 import type { TimelineIndex } from "./types.ts";

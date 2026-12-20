@@ -41,8 +41,8 @@ import {
   type CronRecipeSpec,
   type RecipeFormat,
 } from "./cron-recipe.ts";
-import { CODEGRAPH_CLI } from "../core/partner/codegraph.ts";
-import { GRAPH_HEALTH_CODES } from "../core/partner/codegraph-health.ts";
+import { CODEGRAPH_CLI } from "../core/project-history/partner/codegraph.ts";
+import { GRAPH_HEALTH_CODES } from "../core/project-history/partner/codegraph-health.ts";
 
 /** Inputs the codegraph recipe needs on top of the shared ones. */
 export interface CodegraphResyncOptions extends CronRecipeOptions {

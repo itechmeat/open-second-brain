@@ -12,7 +12,7 @@ import {
   appendDecisionLedger,
   queryDecisionLedger,
   type DecisionLedgerRow,
-} from "../../../src/core/brain/permissions/ledger.ts";
+} from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { COMPACTED_KIND, DEVICE_RETIRE_KIND } from "../../../src/core/store/constants.ts";
 import { LedgerUnreadableError } from "../../../src/core/store/read/ledger-rows.ts";
@@ -22,7 +22,7 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, readStoreId } from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor, partitionDir } from "../../../src/core/store/store-paths.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

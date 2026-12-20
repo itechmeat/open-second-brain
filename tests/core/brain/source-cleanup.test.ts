@@ -20,7 +20,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     continuity record is written).
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,13 +28,13 @@ import { dirname, join } from "node:path";
 
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
-import { ingestSource } from "../../../src/core/brain/ingest/ingest.ts";
-import { readManifest } from "../../../src/core/brain/ingest/content-manifest.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
-import { deleteBySource, searchBySourceFile } from "../../../src/core/brain/source-cleanup.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
+import { readManifest } from "../../../src/core/sources/ingest/content-manifest.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
+import { deleteBySource, searchBySourceFile } from "../../../src/core/sources/source-cleanup.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { extractSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";

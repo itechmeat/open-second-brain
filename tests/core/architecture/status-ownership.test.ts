@@ -18,7 +18,7 @@ import { modules } from "../../../docs/module-catalogue.json";
 import * as brain from "../../../src/core/brain/index.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
-const STATUS = "src/core/brain/status.ts";
+const STATUS = "src/core/delivery/status.ts";
 const DELIVERY = "core/delivery";
 const DOCTOR = "core/brain/doctor";
 const SOURCE = "src/";

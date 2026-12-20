@@ -1,15 +1,15 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeAgentSummary } from "../../../src/core/brain/digest-agent-summary.ts";
+import { computeAgentSummary } from "../../../src/core/delivery/digest-agent-summary.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_APPLY_RESULT } from "../../../src/core/brain/types.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 

@@ -15,16 +15,16 @@ import { join } from "node:path";
 
 import { MCPServer } from "../../src/mcp/server.ts";
 import { resolveToolSurface } from "../../src/mcp/profiles.ts";
-import { writeHandoffNote } from "../../src/core/brain/handoff.ts";
-import { setIntention, moveIntentionToHistory } from "../../src/core/brain/intentions.ts";
+import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
+import { setIntention, moveIntentionToHistory } from "../../src/core/commitments/intentions.ts";
 import {
   normalizeSessionFocus,
   readActiveSessionFocus,
   writeSessionFocus,
 } from "../../src/core/search/session-focus.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 const repoRoot = process.cwd();

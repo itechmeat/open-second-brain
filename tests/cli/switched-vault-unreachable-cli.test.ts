@@ -12,12 +12,12 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * Before the fix a vault at mode 000 failed every one of these verbs and
  * left the hook silent, while a vault that was gone answered.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";

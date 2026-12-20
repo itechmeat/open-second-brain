@@ -9,7 +9,7 @@ import {
   NEIGHBOUR_CHARS_MAX,
   renderNeighbourBlock,
   type NeighbourCandidate,
-} from "../../../src/core/agent-context/neighbours.ts";
+} from "../../../src/core/delivery/agent-context/neighbours.ts";
 
 function candidate(i: number): NeighbourCandidate {
   return {

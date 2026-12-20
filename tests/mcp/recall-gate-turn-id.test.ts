@@ -11,8 +11,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CONTINUITY_TURN_ID_KEY } from "../../src/core/brain/continuity/types.ts";
-import { listGateTelemetry } from "../../src/core/brain/gate-telemetry.ts";
+import { CONTINUITY_TURN_ID_KEY } from "../../src/core/audit/continuity/types.ts";
+import { listGateTelemetry } from "../../src/core/audit/gate-telemetry.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 

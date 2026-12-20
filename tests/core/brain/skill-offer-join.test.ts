@@ -12,7 +12,7 @@
  * real importer wrote from a real session fixture.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -20,13 +20,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
-import { loadNormalizedContinuityRecords } from "../../../src/core/brain/continuity/read-model.ts";
+import { loadNormalizedContinuityRecords } from "../../../src/core/audit/continuity/read-model.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { importSession } from "../../../src/core/brain/sessions/import.ts";
 import {
   deriveSkillUsage,
   joinSkillInvocationsToOffers,
-} from "../../../src/core/brain/skill-usage.ts";
+} from "../../../src/core/surface/skill-usage.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { buildSkillAttachment } from "../../../src/core/surface/skill-attach.ts";
 import { SKILL_OFFER_ID_KEY } from "../../../src/core/surface/skill-offer.ts";

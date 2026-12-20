@@ -13,19 +13,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { emitGatedTelemetry } from "../../brain/continuity/emit.ts";
+import { emitGatedTelemetry } from "../../audit/continuity/emit.ts";
 import { privateRegionTexts } from "../../redactor.ts";
 import {
   MAX_CHAIN_DEPTH,
   SUPERSEDED_BY_KEY,
   isTombstoned,
-} from "../../brain/lifecycle/tombstone-read.ts";
+} from "../../rules/lifecycle/tombstone-read.ts";
 import {
   buildMemoryTrustAssessment,
   buildRetrievalDecisionTrace,
-} from "../../brain/trust/retrieval-receipts.ts";
-import type { RetrievalTrustRefusal } from "../../brain/trust/retrieval-receipts.ts";
-import { collectTrustGateRefusals, trustGateAdjuster } from "../../brain/trust/retrieval-gate.ts";
+} from "../../rules/trust/retrieval-receipts.ts";
+import type { RetrievalTrustRefusal } from "../../rules/trust/retrieval-receipts.ts";
+import { collectTrustGateRefusals, trustGateAdjuster } from "../../rules/trust/retrieval-gate.ts";
 import { applyRelationPolarityPhase } from "../graph-phases.ts";
 import { clamp01 } from "../../math.ts";
 import { isVisible, pageVisibility } from "../../graph/visibility.ts";

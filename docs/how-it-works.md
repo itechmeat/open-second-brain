@@ -1277,8 +1277,8 @@ that are documented alongside the feature that produces them in
 `docs/cli-reference.md` - for example `symlink-escape`,
 `entity-label-malformed`, `brain-root-absent`, and the v1.46.0
 `recall-channel-silent` / `recall-channel-unmeasured` pair. The complete
-enumeration lives in the source (`src/core/brain/diagnostics.ts` for codes
-with a registered next command, `src/core/brain/doctor-exits.ts` for those
+enumeration lives in the source (`src/core/brain/doctor/repair.ts` for codes
+with a registered next command, `src/core/brain/doctor/exits.ts` for those
 without) and is CI-enforced by `tests/core/brain/doctor-exit-census.test.ts`,
 which fails on a code that appears in neither table.
 

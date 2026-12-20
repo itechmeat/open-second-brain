@@ -34,7 +34,7 @@ import {
 } from "../../src/cli/json-helpers.ts";
 import { parseFlags } from "../../src/cli/argparse.ts";
 import { writeJson } from "../../src/cli/output.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";

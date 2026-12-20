@@ -6,8 +6,8 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   appendContinuityRecords,
-} from "../../src/core/brain/continuity/store.ts";
-import * as skillUsage from "../../src/core/brain/skill-usage.ts";
+} from "../../src/core/audit/continuity/store.ts";
+import * as skillUsage from "../../src/core/surface/skill-usage.ts";
 import { resolveSkillsAttachUsageOrdering } from "../../src/core/config.ts";
 import { computeSkillOfferId } from "../../src/core/surface/skill-offer.ts";
 import { SKILL_TOOLS } from "../../src/mcp/skill-tools.ts";

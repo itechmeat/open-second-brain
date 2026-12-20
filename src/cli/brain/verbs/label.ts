@@ -21,18 +21,18 @@ import {
   LabelVocabularyError,
   readLabels,
   removeNoteLabel,
-} from "../../../core/brain/labels.ts";
+} from "../../../core/claims/labels.ts";
 import {
   LabelSuggestPrivateNoteError,
   suggestNoteLabels,
-} from "../../../core/brain/label-suggest.ts";
-import { loadSchemaPack } from "../../../core/brain/schema-pack.ts";
+} from "../../../core/claims/label-suggest.ts";
+import { loadSchemaPack } from "../../../core/claims/schema-pack.ts";
 import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain label <path> <dimension>=<value> | " +

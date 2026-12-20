@@ -23,7 +23,7 @@
  * Read-only.
  */
 
-import type { ContinuityRecord } from "../../brain/continuity/types.ts";
+import type { ContinuityRecord } from "../../audit/continuity/types.ts";
 import { listDecisionModelCalls } from "../record.ts";
 
 /** One entity row as the outcome join reads it. */

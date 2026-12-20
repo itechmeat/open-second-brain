@@ -4,15 +4,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { relateEntities, upsertEntity } from "../../../src/core/brain/entities/registry.ts";
-import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../../src/core/brain/entities/person-nicknames.ts";
+import { relateEntities, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
+import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../../src/core/claims/entities/person-nicknames.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

@@ -2,4 +2,6 @@
 {"rule":"C2","file":"src/core/brain/doctor/rerank-health-check.ts","count":1}
 {"rule":"C3","file":"src/core/brain/doctor/git-tracked-state-check.ts","external":"node:child_process"}
 {"rule":"R4","file":"src/core/brain/doctor/attestation-check.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/doctor/health/thesis.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/recovery-point-liveness.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/doctor/repair.ts","target":"src/core/brain/time.ts"}

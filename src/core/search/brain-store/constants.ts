@@ -36,7 +36,7 @@ export const STORE_INDEX_VAULT_KEY_LENGTH = 16;
 export {
   STORE_RECORD_PATH_PREFIX,
   isStoreRecordPath,
-} from "../../brain/provenance/store-record-path.ts";
+} from "../../sources/provenance/store-record-path.ts";
 
 /**
  * Streams whose records are made searchable through the chunk and FTS

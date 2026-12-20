@@ -12,15 +12,15 @@ import {
   type RestoreWithRecoveryPointResult,
   type WithDestructiveSnapshotOptions,
   type WithDestructiveSnapshotResult,
-} from "../../src/core/brain/snapshot-gate.ts";
+} from "../../src/core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
-import type { RestoreSnapshotOptions } from "../../src/core/brain/snapshot.ts";
+import type { RestoreSnapshotOptions } from "../../src/core/snapshots/snapshot.ts";
 import type { BrainSnapshotReason } from "../../src/core/brain/types.ts";
 
 export {
   assertRecoveryPointOnDisk,
   createUniqueSnapshot,
-} from "../../src/core/brain/snapshot-gate.ts";
+} from "../../src/core/snapshots/snapshot-gate.ts";
 
 type OptionalConfig = Omit<WithDestructiveSnapshotOptions, "configPath"> & {
   readonly configPath?: string;

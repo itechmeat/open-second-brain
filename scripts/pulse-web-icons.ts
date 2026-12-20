@@ -2,7 +2,7 @@
  * `bun run scripts/pulse-web-icons.ts` - regenerate the application icons
  * of the pulse page (`src/core/pulse/web/icons/`) from the Open Second
  * Brain logo the page already carries as its inline SVG tab icon in
- * `src/core/pulse/web/shell.html`, so the icons and the tab icon stay one
+ * `src/core/pages/pulse/web/shell.html`, so the icons and the tab icon stay one
  * drawing. Needs `resvg` and ImageMagick 7 (`magick`) on the PATH.
  *
  *   - `icon-192.png`, `icon-512.png`: the logo as drawn, its rounded tile
@@ -24,8 +24,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
-const SHELL = join(ROOT, "src", "core", "pulse", "web", "shell.html");
-const OUT = join(ROOT, "src", "core", "pulse", "web", "icons");
+const SHELL = join(ROOT, "src", "core", "pages", "pulse", "web", "shell.html");
+const OUT = join(ROOT, "src", "core", "pages", "pulse", "web", "icons");
 
 /** The radius of the maskable safe zone, as a part of the side, with a margin. */
 const SAFE_RADIUS = 0.39;

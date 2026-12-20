@@ -29,20 +29,20 @@
  * withheld, as everywhere.
  */
 
-import { DREAM_QUEUE_COMMAND, DREAM_WORK_BACKLOG_MS } from "../dream-queue/constants.ts";
+import { DREAM_QUEUE_COMMAND, DREAM_WORK_BACKLOG_MS } from "../../dream/queue/constants.ts";
 import {
   describeWaitingGroup,
   queueStatus,
   waitingByOperation,
-} from "../dream-queue/status-view.ts";
+} from "../../dream/queue/status-view.ts";
 // The topic and board operations register at module load; the queue view
 // reads from the registry who answers each item.
 import "../../topics/decide-operations.ts";
 import "../../board/dream-operations.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { discoverConfig } from "../../config.ts";
-import { resolveDreamAgentConfig } from "../dream-queue/agent-config.ts";
-import { dreamAgentVerification, readDreamAgentLastRun } from "../dream-queue/agent-verified.ts";
+import { resolveDreamAgentConfig } from "../../dream/queue/agent-config.ts";
+import { dreamAgentVerification, readDreamAgentLastRun } from "../../dream/queue/agent-verified.ts";
 
 export const DREAM_QUEUE_PARKED_CODE = "dream-queue-parked";
 export const DREAM_QUEUE_BACKLOG_CODE = "dream-queue-backlog";

@@ -23,7 +23,7 @@
  *    (default ten) rows and a last row of hidden counts.
  */
 
-import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { BOARD_COLUMNS, columnLabel, type BoardColumn } from "./constants.ts";
 
 export type BoardLayout = "lists" | "table";

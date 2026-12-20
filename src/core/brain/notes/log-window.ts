@@ -27,7 +27,7 @@
  *     exclude and dropping one `--since` should include.
  */
 
-import { neutralizeSingleLine } from "../untrusted-source.ts";
+import { neutralizeSingleLine } from "../policy/untrusted-source.ts";
 
 /** A bare `YYYY-MM-DD`, which both bounds accept as shorthand for a day. */ export const ISO_DATE_ONLY_RE =
   /^\d{4}-\d{2}-\d{2}$/;

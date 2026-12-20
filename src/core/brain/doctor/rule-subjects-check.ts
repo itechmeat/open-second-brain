@@ -9,8 +9,8 @@
 
 import { isDualWriteEnabled } from "../../store/dual-write.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { ruleSummaryOf } from "../rule-subject-summary.ts";
-import { readRuleSubjects } from "../rule-subject-store.ts";
+import { ruleSummaryOf } from "../../rules/rule-subject-summary.ts";
+import { readRuleSubjects } from "../../rules/rule-subject-store.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 

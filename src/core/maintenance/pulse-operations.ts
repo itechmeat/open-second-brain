@@ -7,7 +7,7 @@
 
 import { existsSync } from "node:fs";
 
-import { boardHtmlPath, BOARD_HTML_REFRESH_MIN_MS } from "../board/html-paths.ts";
+import { boardHtmlPath, BOARD_HTML_REFRESH_MIN_MS } from "../pages/html-paths.ts";
 import { readDeviceId, VIEW_TARGET_HOST } from "../config.ts";
 import type { BoardPages } from "../board/board-pages.ts";
 import type { PulseSnapshot } from "../pulse/types.ts";
@@ -17,7 +17,7 @@ import type {
   PulsePageOptions,
   PulseViewOperations,
 } from "../pulse/view-operations.ts";
-import { pulsePageHost } from "../pulse/watch-state.ts";
+import { pulsePageHost } from "../pages/pulse/watch-state.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import {
@@ -65,7 +65,7 @@ const BOARD_PAGE_LOADER: BoardPageStepLoader = {
       if (found === null || readDeviceId(configPath) === null) return null;
       const page = boardHtmlPath({ deviceStateDir: deviceStateDirFor(found.storeId) });
       if (!existsSync(page)) return null;
-      const { boardPages } = await import("../board/html-state.ts");
+      const { boardPages } = await import("../pages/html-state.ts");
       return boardPageStep(boardPages().refreshBoardHtml);
     } catch (error) {
       const failure = error instanceof Error ? error : new Error(String(error));

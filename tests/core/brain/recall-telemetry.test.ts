@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { packContext } from "../../../src/core/brain/context-pack.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import {
   emitRecallTelemetry,
@@ -20,10 +20,10 @@ import {
   RECALL_TELEMETRY_STATUSES,
   recallTelemetryEnvelope,
   summarizeRecallTelemetry,
-} from "../../../src/core/brain/recall-telemetry.ts";
-import { CLIP_PROTECTED_PAYLOAD_KEYS } from "../../../src/core/brain/continuity/types.ts";
+} from "../../../src/core/search/recall-telemetry.ts";
+import { CLIP_PROTECTED_PAYLOAD_KEYS } from "../../../src/core/audit/continuity/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

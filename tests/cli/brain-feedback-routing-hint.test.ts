@@ -14,9 +14,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { CAPTURE_ROUTING_HINT_CODE } from "../../src/core/brain/write-advisory.ts";
+import { CAPTURE_ROUTING_HINT_CODE } from "../../src/core/brain/notes/write-advisory.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

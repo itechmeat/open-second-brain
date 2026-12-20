@@ -6,7 +6,7 @@ import {
   planTrigramPrefilter,
 } from "../../../src/core/search/trigram-prefilter.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { search } from "../../../src/core/search/index.ts";
+import { search } from "../../../src/core/search/search-config.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";

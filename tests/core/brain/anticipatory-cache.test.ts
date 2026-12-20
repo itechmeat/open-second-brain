@@ -23,19 +23,19 @@ import {
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
-import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
+import { recordLineageObservation } from "../../../src/core/audit/lineage/ledger.ts";
 import {
   ANTICIPATORY_SCHEMA_VERSION,
   anticipatoryCachePath,
   readAnticipatoryContext,
   refreshAnticipatoryCache,
-} from "../../../src/core/brain/anticipatory-cache.ts";
+} from "../../../src/core/delivery/anticipatory-cache.ts";
 import { PACK_STAMP_FIELD } from "../../../src/core/brain/pack-stamp.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });

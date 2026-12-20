@@ -14,7 +14,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * generic one.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,10 +22,10 @@ import { join } from "node:path";
 
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
-import { DOCTOR_EXIT_EXCLUSIONS } from "../../src/core/brain/doctor-exits.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { DOCTOR_EXIT_EXCLUSIONS } from "../../src/core/brain/doctor/exits.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 
 const REPAIR_COMMAND = DIAGNOSTIC_SIGNALS.get("broken-wikilink")!.nextCommand;

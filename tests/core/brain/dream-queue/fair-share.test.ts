@@ -13,11 +13,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { fairTakeOrder } from "../../../../src/core/brain/dream-queue/fair-share.ts";
-import {
-  foldDreamWork,
-  type DreamWorkTraits,
-} from "../../../../src/core/brain/dream-queue/fold.ts";
+import { fairTakeOrder } from "../../../../src/core/dream/queue/fair-share.ts";
+import { foldDreamWork, type DreamWorkTraits } from "../../../../src/core/dream/queue/fold.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { claim, closed, idOf, item, rec, T0, work } from "./records-fixture.ts";
 

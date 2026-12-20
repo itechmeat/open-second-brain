@@ -46,7 +46,7 @@ import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
 } from "./switch-facts.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { inspectStore } from "./store-inspect.ts";

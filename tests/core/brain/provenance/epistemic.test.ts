@@ -5,7 +5,7 @@ import {
   deriveEpistemicStatus,
   EPISTEMIC_STATUS,
   readEvidenceRefs,
-} from "../../../../src/core/brain/provenance/epistemic.ts";
+} from "../../../../src/core/sources/provenance/epistemic.ts";
 
 describe("asEpistemicStatus", () => {
   test("narrows a valid token case/space-insensitively", () => {

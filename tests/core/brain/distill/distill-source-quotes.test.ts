@@ -19,20 +19,20 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   distillSource,
   type DistillClaim,
   type DistillSourceResult,
-} from "../../../../src/core/brain/distill/distill-source.ts";
+} from "../../../../src/core/sources/distill/distill-source.ts";
 import {
   QUOTE_CHECK_OUTCOME,
   QUOTE_UNVERIFIED_CODE,
   QUOTES_UNQUOTED_KEY,
   QUOTES_VERIFIED_KEY,
   QuoteCheckError,
-} from "../../../../src/core/brain/distill/quote-verdict.ts";
-import { hashFile } from "../../../../src/core/brain/ingest/content-manifest.ts";
+} from "../../../../src/core/sources/distill/quote-verdict.ts";
+import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";

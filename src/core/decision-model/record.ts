@@ -23,9 +23,9 @@
  * real spend.
  */
 
-import { emitGatedTelemetry } from "../brain/continuity/emit.ts";
-import { appendContinuityRecord, listContinuityRecords } from "../brain/continuity/store.ts";
-import type { ContinuityRecord } from "../brain/continuity/types.ts";
+import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import type {
   DecisionCallOrigin,
   DecisionModelMode,

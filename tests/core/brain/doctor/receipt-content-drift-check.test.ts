@@ -14,15 +14,15 @@
  */
 
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../../../src/core/brain/continuity/store.ts";
-import { emitContextReceipt } from "../../../../src/core/brain/context-receipts.ts";
+import { listContinuityRecords } from "../../../../src/core/audit/continuity/store.ts";
+import { emitContextReceipt } from "../../../../src/core/audit/context-receipts.ts";
 import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check.ts";
 import {
   RECEIPT_CONTENT_DRIFT_SINCE_DAYS,

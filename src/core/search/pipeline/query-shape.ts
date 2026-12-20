@@ -8,7 +8,7 @@
  * natural-language word list.
  */
 
-import { loadSchemaPack } from "../../brain/schema-pack.ts";
+import { loadSchemaPack } from "../../claims/schema-pack.ts";
 import { buildQueryPlan } from "../query-plan.ts";
 import { expandQuery } from "../query-expansion.ts";
 import { structuredKeywordQuery, structuredSemanticQuery } from "../structured-lanes.ts";

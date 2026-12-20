@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
+import { readRuleSubjects } from "../../src/core/rules/rule-subject-store.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,9 +17,9 @@ import {
   mirrorNote,
   mirrorSignal,
   resolveSharedNamespace,
-} from "../../../src/core/brain/shared-namespace.ts";
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
-import { parseSignal } from "../../../src/core/brain/signal.ts";
+} from "../../../src/core/rules/shared-namespace.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
+import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";

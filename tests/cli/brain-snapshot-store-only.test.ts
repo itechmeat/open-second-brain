@@ -8,13 +8,13 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * nothing of the memory; the listing still works, and no `Brain/` folder
  * is written into the vault.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { deleteBySource } from "../../src/core/brain/source-cleanup.ts";
+import { deleteBySource } from "../../src/core/sources/source-cleanup.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

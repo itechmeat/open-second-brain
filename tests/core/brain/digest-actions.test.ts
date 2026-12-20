@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { renderDigest } from "../../../src/core/brain/digest.ts";
+import { renderDigest } from "../../../src/core/delivery/digest.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
@@ -20,13 +20,13 @@ import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 // A forwarding mock over the dedup scan (the claim-provenance precedent):
 // inert unless this file's failing-scan test turns it on, so the mocks
 // never answer differently for any other test file sharing the process.
-import * as pageDedupModule from "../../../src/core/brain/page-dedup.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import * as pageDedupModule from "../../../src/core/upkeep/page-dedup.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 const realFindDuplicateCandidates = pageDedupModule.findDuplicateCandidates;
 let failDedup = false;
 
-mock.module("../../../src/core/brain/page-dedup.ts", () => ({
+mock.module("../../../src/core/upkeep/page-dedup.ts", () => ({
   ...pageDedupModule,
   findDuplicateCandidates: (vault: string) => {
     // The raised message carries a host path, as a real refusal's does.

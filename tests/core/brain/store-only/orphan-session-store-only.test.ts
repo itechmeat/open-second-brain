@@ -7,7 +7,7 @@
  * them from the signal fold and the repair detaches the reference with a
  * `signal-state` field change, never a file under `Brain/`.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -24,8 +24,8 @@ import {
   OrphanRepairStoreUnreadableError,
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
-import { storeSignal } from "../../../../src/core/brain/signal-state.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
+import { storeSignal } from "../../../../src/core/rules/signal-state.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";

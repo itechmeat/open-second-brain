@@ -21,9 +21,9 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   listContinuityRecords,
-} from "../../src/core/brain/continuity/store.ts";
+} from "../../src/core/audit/continuity/store.ts";
 import { skillBenchmarkTasksPath } from "../../src/core/brain/paths.ts";
-import { listPendingSkillProposals } from "../../src/core/brain/skill-proposals.ts";
+import { listPendingSkillProposals } from "../../src/core/surface/skill-proposals.ts";
 import { parseFrontmatter } from "../../src/core/vault.ts";
 import { sha256Hex } from "../../src/core/integrity/digest.ts";
 import {

@@ -17,13 +17,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import {
   computeSourceStamp,
   formatSourceStampFrontmatter,
 } from "../../../src/core/brain/freshness.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;

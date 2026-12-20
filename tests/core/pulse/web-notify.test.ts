@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { PULSE_NOTIFY_HEAD, pulseNotifications } from "../../../src/core/pulse/web-notify.ts";
+import { PULSE_NOTIFY_HEAD, pulseNotifications } from "../../../src/core/pages/pulse/web-notify.ts";
 import {
   MOVED_NOTIFY_CASES,
   NEWS_NOTIFY_CASES,

@@ -16,7 +16,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SafeguardTimeoutError } from "../../src/core/brain/safeguard.ts";
+import { SafeguardTimeoutError } from "../../src/core/brain/policy/safeguard.ts";
 import { PROGRESS_META_KEY } from "../../src/mcp/progress.ts";
 import { MCPError, MCPErrorDataArrayError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS, JSONRPC_VERSION } from "../../src/core/serving/index.ts";

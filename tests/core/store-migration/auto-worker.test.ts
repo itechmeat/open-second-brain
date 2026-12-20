@@ -30,8 +30,8 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
@@ -83,7 +83,7 @@ import {
   AUTO_MIGRATION_START,
   planAutoMigrationStart,
 } from "../../helpers/ensure-current.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { MIGRATION_AVAILABLE_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import {
@@ -105,7 +105,7 @@ import {
 } from "./fixtures/migration-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeHandoffNote } from "../../../src/core/brain/handoff.ts";
+import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";

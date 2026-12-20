@@ -174,7 +174,7 @@ export function reindexStartInput(): ReindexStartInput {
       return defaultConfigPath();
     },
     resolveChildConfig: async (request) => {
-      const { resolveSearchConfig } = await import("../core/search/index.ts");
+      const { resolveSearchConfig } = await import("../core/search/search-config.ts");
       return resolveSearchConfig({
         vault: request.vault,
         configPath: request.configPath,

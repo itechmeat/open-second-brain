@@ -6,7 +6,7 @@
  *   o2b brain note-history <path> [--gap-hours N] [--max-count N] [--json]
  */
 
-import { decomposeNoteHistory } from "../../../core/brain/note-history.ts";
+import { decomposeNoteHistory } from "../../../core/project-history/note-history.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 
 const USAGE = "usage: o2b brain note-history <path> [--gap-hours N] [--max-count N] [--json]";

@@ -13,7 +13,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * and leave the legacy tree byte for byte as it was; the last guard at the
  * write refuses a legacy-tree write on a switched machine whatever led to it.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -27,24 +27,24 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import * as memoryPages from "../../../../src/core/brain/memory-pages.ts";
-import { correct } from "../../../../src/core/brain/lifecycle/correction.ts";
+import * as memoryPages from "../../../../src/core/rules/memory-pages.ts";
+import { correct } from "../../../../src/core/rules/lifecycle/correction.ts";
 import {
   MemoryTargetError,
   writeMemoryPatches,
   type MemoryTarget,
-} from "../../../../src/core/brain/lifecycle/memory-target.ts";
-import { temporalReplace } from "../../../../src/core/brain/lifecycle/temporal-replace.ts";
-import { supersede, tombstone } from "../../../../src/core/brain/lifecycle/tombstone.ts";
-import { setExpiration } from "../../../../src/core/brain/expiration-set.ts";
-import { retireSignal } from "../../../../src/core/brain/signal-retire.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+} from "../../../../src/core/rules/lifecycle/memory-target.ts";
+import { temporalReplace } from "../../../../src/core/rules/lifecycle/temporal-replace.ts";
+import { supersede, tombstone } from "../../../../src/core/rules/lifecycle/tombstone.ts";
+import { setExpiration } from "../../../../src/core/rules/expiration-set.ts";
+import { retireSignal } from "../../../../src/core/rules/signal-retire.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../../src/core/store/constants.ts";
 import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { readSignals } from "../../../../src/core/store/read/signals.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainOutsideLog, switchDevice } from "../store-only/fixtures.ts";
-import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../../src/core/rules/memory-pages.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 

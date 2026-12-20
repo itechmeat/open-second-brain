@@ -62,7 +62,7 @@ import { cpSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "./index.ts";
+import { resolveSearchConfig } from "./search-config.ts";
 import { indexVault } from "./indexer.ts";
 import { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY, Store } from "./store.ts";
 import { SearchError, type ResolvedSearchConfig } from "./types.ts";

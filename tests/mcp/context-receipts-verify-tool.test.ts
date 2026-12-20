@@ -19,8 +19,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
-import { RECEIPT_VERIFY_VERDICT } from "../../src/core/brain/context-receipts-verify.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
+import { RECEIPT_VERIFY_VERDICT } from "../../src/core/audit/context-receipts-verify.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";

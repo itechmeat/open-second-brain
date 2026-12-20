@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { RECALL_INJECT_CONFIDENCE_FLOOR } from "../../../src/core/brain/recall-inject.ts";
-import { RECALL_CHANNEL, RECALL_CHANNELS } from "../../../src/core/brain/recall-telemetry.ts";
+import { RECALL_INJECT_CONFIDENCE_FLOOR } from "../../../src/core/delivery/recall-inject.ts";
+import { RECALL_CHANNEL, RECALL_CHANNELS } from "../../../src/core/search/recall-telemetry.ts";
 import {
   evaluateGradedSurfacing,
   evaluateSurfacingGate,

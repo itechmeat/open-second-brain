@@ -15,8 +15,8 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
-import { processDirsEnv } from "./platform-dirs.ts";
-import { isSecretReferenceValue, SecretReferenceError } from "./secret-ref.ts";
+import { processDirsEnv } from "./runtime/platform-dirs.ts";
+import { isSecretReferenceValue, SecretReferenceError } from "./brain/secrets/secret-ref.ts";
 import {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
@@ -1660,7 +1660,7 @@ function resolveAnswerQuoteCheckPhase(
  * resolves, which leaves every phase at its default - a vaultless install
  * has no operator settings to contradict. This is the legacy layout only:
  * a vault switched to the store keeps the block in its shared settings,
- * which `resolveAnswerQuoteCheckModes` (`src/core/brain/quote-check-modes.ts`)
+ * which `resolveAnswerQuoteCheckModes` (`src/core/runtime/quote-check-modes.ts`)
  * reads - the entry point the Stop hook uses.
  */
 function defaultAnswerQuoteCheckConfigPath(): string | null {

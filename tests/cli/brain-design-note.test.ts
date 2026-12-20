@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { recordDecision } from "../../src/core/brain/decisions/record.ts";
+import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { runCli } from "../helpers/run-cli.ts";

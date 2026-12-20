@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { appendDecisionChangeReceipt } from "../../../../src/core/brain/decisions/receipts.ts";
+import { appendDecisionChangeReceipt } from "../../../../src/core/commitments/decisions/receipts.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { ledgerRows, switchDevice } from "./fixtures.ts";
 

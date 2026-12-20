@@ -12,8 +12,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runHeadSelect } from "../../../src/core/agent-context/head-select.ts";
-import { runNeighbourRelevant } from "../../../src/core/agent-context/neighbour-relevant.ts";
+import { runHeadSelect } from "../../../src/core/delivery/agent-context/head-select.ts";
+import { runNeighbourRelevant } from "../../../src/core/delivery/agent-context/neighbour-relevant.ts";
 import { resolveDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
 import { foldTopics, type TopicState } from "../../../src/core/topics/fold.ts";
@@ -23,7 +23,7 @@ import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider, startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const dirs: string[] = [];
 afterEach(() => {

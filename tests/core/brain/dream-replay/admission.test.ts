@@ -5,20 +5,20 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * input stops coverage", "A replaced shard is rebased and the loss is
  * reported").
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
-import type { DreamAdmissionBody } from "../../../../src/core/brain/dream-replay/records.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
-import type { Safeguard } from "../../../../src/core/brain/safeguard.ts";
+import type { DreamAdmissionBody } from "../../../../src/core/dream/replay/records.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
+import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
 import { readStoreEntities } from "../../../../src/core/store/read/store-entities.ts";
 import { withStoreReadView } from "../../../../src/core/store/read/read-view.ts";
 import { readStoreLogEvents } from "../../../../src/core/store/read/log-events.ts";
-import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
+import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,

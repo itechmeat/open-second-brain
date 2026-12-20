@@ -5,7 +5,7 @@ import {
   BrainUpgradeStoreOnlyError,
   upgradeBlockedByStore,
   type UpgradePlan,
-} from "../../../core/brain/upgrade.ts";
+} from "../../../core/maintenance/upgrade.ts";
 import { basename } from "node:path";
 import {
   brainVerbContext,

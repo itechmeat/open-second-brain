@@ -18,18 +18,18 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendClaimEvent } from "../../../../src/core/brain/truth/store.ts";
+import { appendClaimEvent } from "../../../../src/core/claims/truth/store.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
-import { claimEventsReport } from "../../../../src/core/brain/truth/claim-events-report.ts";
+import { claimEventsReport } from "../../../../src/core/claims/truth/claim-events-report.ts";
 
 // The counters live beside forwarding mocks installed over the three
 // ledger-reader modules. Captured before the mock is installed, or the
 // forward would recurse; inert (byte-transparent forwards) unless this
 // file's test turns counting on, so the mocks never answer differently
 // for any other test file sharing the process.
-import * as receiptsModule from "../../../../src/core/brain/context-receipts.ts";
-import * as outcomesModule from "../../../../src/core/brain/context-pack-outcome.ts";
-import * as evidenceModule from "../../../../src/core/brain/context-pack-evidence.ts";
+import * as receiptsModule from "../../../../src/core/audit/context-receipts.ts";
+import * as outcomesModule from "../../../../src/core/delivery/context-pack-outcome.ts";
+import * as evidenceModule from "../../../../src/core/delivery/context-pack-evidence.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 
 const realListContextReceipts = receiptsModule.listContextReceipts;
@@ -41,7 +41,7 @@ let outcomeReads = 0;
 let evidenceReads = 0;
 let counting = false;
 
-mock.module("../../../../src/core/brain/context-receipts.ts", () => ({
+mock.module("../../../../src/core/audit/context-receipts.ts", () => ({
   ...receiptsModule,
   listContextReceipts: (
     ...args: Parameters<typeof realListContextReceipts>
@@ -58,7 +58,7 @@ const countedListContextPackOutcomes = (
   return realListContextPackOutcomes(...args);
 };
 
-mock.module("../../../../src/core/brain/context-pack-outcome.ts", () => ({
+mock.module("../../../../src/core/delivery/context-pack-outcome.ts", () => ({
   ...outcomesModule,
   listContextPackOutcomes: countedListContextPackOutcomes,
 }));
@@ -70,7 +70,7 @@ const countedListContextPackEvidence = (
   return realListContextPackEvidence(...args);
 };
 
-mock.module("../../../../src/core/brain/context-pack-evidence.ts", () => ({
+mock.module("../../../../src/core/delivery/context-pack-evidence.ts", () => ({
   ...evidenceModule,
   listContextPackEvidence: countedListContextPackEvidence,
 }));

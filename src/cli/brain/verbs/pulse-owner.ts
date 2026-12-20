@@ -20,7 +20,7 @@
  * error.
  */
 
-import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
+import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
 import { defaultConfigPath, resolveAgentName, resolveVault } from "../../../core/config.ts";
 import {
   PULSE_OUTSIDE_GROUP,

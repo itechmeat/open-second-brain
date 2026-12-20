@@ -1,10 +1,10 @@
 /** Test adapter for the staged dream pipeline: every call receives the production pass host. */
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
-import * as real from "../../src/core/brain/dream-stage.ts";
-import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
+import * as real from "../../src/core/dream/dream-stage.ts";
+import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
-import type { DreamStageOptions } from "../../src/core/brain/dream-stage.ts";
+import type { DreamStageOptions } from "../../src/core/dream/dream-stage.ts";
 
 export const { DREAM_STAGE_SCHEMA_VERSION, discardDreamBundle, listDreamBundles } = real;
 

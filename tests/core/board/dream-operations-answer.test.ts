@@ -25,7 +25,7 @@ import {
   BOARD_CANDIDATES_MAX,
 } from "../../../src/core/board/board-candidates-operation.ts";
 import { BOARD_CANDIDATES_PROMPT } from "../../../src/core/board/board-item-spec.ts";
-import { applyAccepted } from "../../../src/core/brain/dream-queue/queue.ts";
+import { applyAccepted } from "../../../src/core/dream/queue/queue.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
   applyWithReads,

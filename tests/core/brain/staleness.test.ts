@@ -29,7 +29,7 @@ import {
   MATERIALIZE_STALE_REASON,
   MATERIALIZE_UNKNOWN_REASON,
   stalenessReason,
-} from "../../../src/core/brain/staleness.ts";
+} from "../../../src/core/upkeep/staleness.ts";
 import { MS_PER_DAY } from "../../../src/core/brain/time.ts";
 
 function setup(): string {

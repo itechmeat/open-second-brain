@@ -1,5 +1,5 @@
 /**
- * Per-platform base directories (`src/core/platform-dirs.ts`).
+ * Per-platform base directories (`src/core/runtime/platform-dirs.ts`).
  *
  * Every resolver is exercised through an injected environment, so the
  * Windows layout is pinned from a POSIX runner and vice versa.
@@ -19,7 +19,7 @@ import {
   windowsLocalAppData,
   windowsRoamingAppData,
   type PlatformDirsEnv,
-} from "../../src/core/platform-dirs.ts";
+} from "../../src/core/runtime/platform-dirs.ts";
 
 const POSIX_HOME = "/home/tester";
 const WIN_HOME = "C:\\Users\\tester";

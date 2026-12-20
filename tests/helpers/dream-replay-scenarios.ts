@@ -6,7 +6,7 @@
  * visible. `compareReplay` runs it daily and as one replay.
  */
 
-import type { WritePreferenceInput } from "../../src/core/brain/preference.ts";
+import type { WritePreferenceInput } from "../../src/core/rules/preference.ts";
 import type { BrainRetiredReason } from "../../src/core/brain/types.ts";
 import { dumpRows, type DumpRow, type HistoryEvent } from "./dream-history.ts";
 

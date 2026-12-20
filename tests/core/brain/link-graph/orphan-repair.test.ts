@@ -10,7 +10,7 @@
  * phrase, hard per-run write cap, and an idempotent rescan.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,8 +24,8 @@ import {
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
 
 let vault: string;

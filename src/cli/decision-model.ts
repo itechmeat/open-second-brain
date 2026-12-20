@@ -69,9 +69,9 @@ import { runThresholdFit } from "../core/decision-model/thresholds-fit.ts";
 import { decisionEvalSpecFor } from "../core/decision-model/eval-spec.ts";
 import { runDecisionModelEval } from "../core/decision-model/eval/grade.ts";
 import { listDecisionModelEvalGrades } from "../core/decision-model/record.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { recallInjectFilterOutcome } from "../core/brain/recall-inject.ts";
+import { recallInjectFilterOutcome } from "../core/delivery/recall-inject.ts";
 import { REPORT_READS } from "./decision-model-report-reads.ts";
 
 const USAGE =

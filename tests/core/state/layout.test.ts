@@ -23,7 +23,7 @@ import {
   forgetMachineStateCache,
   machineStateLocation,
 } from "../../../src/core/state/machine-state.ts";
-import { noVaultRoot } from "../../../src/core/platform-dirs.ts";
+import { noVaultRoot } from "../../../src/core/runtime/platform-dirs.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";

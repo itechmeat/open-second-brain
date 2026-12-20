@@ -12,19 +12,19 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * add one silently either.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { computeContentHash } from "../../src/core/integrity/index.ts";
 import {
   lessonsApprovalsPath,
   recordLessonApproval,
-} from "../../src/core/brain/lessons-promotion.ts";
-import { parsePreference, writePreference } from "../../src/core/brain/preference.ts";
+} from "../../src/core/rules/lessons-promotion.ts";
+import { parsePreference, writePreference } from "../../src/core/rules/preference.ts";
 import { preferencePath } from "../../src/core/brain/paths.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { RULES_BLOCK_ID } from "../../src/core/install/rules-block.ts";

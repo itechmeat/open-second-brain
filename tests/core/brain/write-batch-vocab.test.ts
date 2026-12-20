@@ -7,15 +7,15 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * not reimplement them.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { idempotencyLogDir } from "../../../src/core/brain/idempotency-ledger.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/write-batch.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/notes/write-batch.ts";
 
 let vault: string;
 

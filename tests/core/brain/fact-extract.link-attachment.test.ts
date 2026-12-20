@@ -9,7 +9,7 @@
  * before the parameter existed.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
@@ -24,18 +24,18 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { __clearEntityIndexCache } from "../../../src/core/brain/entities/index-builder.ts";
-import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/brain/fact-extract.ts";
+import { __clearEntityIndexCache } from "../../../src/core/claims/entities/index-builder.ts";
+import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/claims/fact-extract.ts";
 import {
   entityLinkResolver,
   pageEntityLinks,
-} from "../../../src/core/brain/intake/page-entity-links.ts";
+} from "../../../src/core/sources/intake/page-entity-links.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
-import { FACT_ROUTE_HOST } from "../../../src/core/brain/signal.ts";
+import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
 
 let vault: string;
 let configHome: string;

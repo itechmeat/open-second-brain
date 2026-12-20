@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
+import { readRuleSubjects } from "../../src/core/rules/rule-subject-store.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../src/core/search/brain-store/constants.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";

@@ -27,7 +27,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      is not an update and is unaffected.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   existsSync,
@@ -47,7 +47,7 @@ import {
   WRITE_BATCH_RECEIPT_STATUS,
   WriteBatchError,
   type WriteOperation,
-} from "../../../src/core/brain/write-batch.ts";
+} from "../../../src/core/brain/notes/write-batch.ts";
 import { parseFrontmatterText, parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
 import { PRIVACY_MARKER_KEYS } from "../../../src/core/graph/privacy-markers.ts";
 import {
@@ -55,21 +55,21 @@ import {
   clearOriginChannel,
   setOriginChannel,
 } from "../../../src/core/origin-channel.ts";
-import { WriteRefusedError } from "../../../src/core/brain/pending/pending-lanes.ts";
-import { queryDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
+import { WriteRefusedError } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import * as ledger from "../../../src/core/brain/idempotency-ledger.ts";
 import {
   IdempotencyKeyError,
   IdempotencyPayloadMismatchError,
 } from "../../../src/core/brain/idempotency-ledger.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { listNoteWrites, type NoteWriteRecord } from "../../../src/core/brain/notes/write-log.ts";
 import {
   NOTE_WRITE_NO_PRIOR,
   pruneWriteImages,
 } from "../../../src/core/brain/notes/write-record.ts";
 import { writeImagePath } from "../../../src/core/state/machine-state-paths.ts";
-import { applyPendingLane } from "../../../src/core/brain/pending/pending-lanes.ts";
+import { applyPendingLane } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 

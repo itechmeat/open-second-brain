@@ -8,13 +8,13 @@
  *   - the `usage` producer (the installer, `src/core/install/
  *     instruction-block.ts`) writes the ambient write-back gate block,
  *   - the `lessons` producer (the operator verbs over
- *     `src/core/brain/lessons-promotion.ts`) promotes approved lessons
+ *     `src/core/rules/lessons-promotion.ts`) promotes approved lessons
  *     into a sibling block.
  *
  * The two producers coexist in ONE file because each block id carries its
  * OWN marker spelling: `usage` keeps the settled default managed-block
  * markers (the write-back contract's contract spellings,
- * `src/core/brain/writeback-contract.ts`), `lessons` uses a distinct
+ * `src/core/brain/notes/writeback-contract.ts`), `lessons` uses a distinct
  * HTML-comment pair. The editor below validates one pair per spelling, so
  * a second block never fights the first (t_1e952e43, section 3.3).
  *
@@ -76,13 +76,13 @@ import {
   removeManagedBlock,
   type BlockOpts,
 } from "./managed-block.ts";
-import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../brain/trust/rules-block-id.ts";
+import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../rules/trust/rules-block-id.ts";
 
 export {
   RULES_BLOCK_ID,
   RULES_BLOCK_MARKERS,
   type RulesBlockId,
-} from "../brain/trust/rules-block-id.ts";
+} from "../rules/trust/rules-block-id.ts";
 
 // ----- Errors ---------------------------------------------------------------
 

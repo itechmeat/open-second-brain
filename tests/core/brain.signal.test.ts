@@ -1,4 +1,4 @@
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import {
   resolveEffectiveScope,
   writeSignal,
   type WriteSignalInput,
-} from "../../src/core/brain/signal.ts";
+} from "../../src/core/rules/signal.ts";
 import { TagSyntaxError } from "../../src/core/brain/tag-syntax.ts";
 
 let tmp: string;

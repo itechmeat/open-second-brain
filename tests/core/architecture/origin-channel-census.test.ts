@@ -162,8 +162,8 @@ describe("no caller can name the origin channel", () => {
     // in-process caller assert what the process alone may derive.
     const WRITER_INPUT_TYPES: ReadonlyArray<readonly [string, string]> = Object.freeze([
       ["src/core/brain/log.ts", "AppendLogEventOptions"],
-      ["src/core/brain/signal.ts", "WriteSignalInput"],
-      ["src/core/brain/continuity/types.ts", "AppendContinuityRecordInput"],
+      ["src/core/rules/signal.ts", "WriteSignalInput"],
+      ["src/core/audit/continuity/types.ts", "AppendContinuityRecordInput"],
       ["src/core/brain/notes/create-note.ts", "CreateNoteInput"],
     ]);
     const offenders: string[] = [];

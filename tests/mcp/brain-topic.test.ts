@@ -15,7 +15,7 @@ import {
   SESSION_ENV,
   SESSION_FIELD,
   sessionKey,
-} from "../../src/core/agent-context/session-identity.ts";
+} from "../../src/core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";

@@ -21,8 +21,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { AUTO_EXTRACT_PER_SESSION_CAP } from "../../src/core/brain/extract-signals.ts";
-import { sessionMiningLedgerPath } from "../../src/core/brain/session-mining-ledger.ts";
+import { AUTO_EXTRACT_PER_SESSION_CAP } from "../../src/core/rules/extract-signals.ts";
+import { sessionMiningLedgerPath } from "../../src/core/rules/session-mining-ledger.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

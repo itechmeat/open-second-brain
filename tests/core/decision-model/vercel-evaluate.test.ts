@@ -14,7 +14,7 @@ import { VercelEvaluateDecisionProvider } from "../../../src/core/decision-model
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let server: FakeSystemOne;
 beforeAll(async () => {

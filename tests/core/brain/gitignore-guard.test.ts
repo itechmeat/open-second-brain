@@ -419,7 +419,7 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "names the vault's reserved brain-store folder `.open-second-brain-store/`, which shares the prefix; never the derived store",
   ],
   [
-    "core/brain/destructive-sites.ts",
+    "core/brain/policy/destructive-sites.ts",
     "declares the recovery story of destructive sites, including reasons that spell derived-store paths; it writes no file",
   ],
   [
@@ -428,7 +428,7 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ],
   ["cli/bootstrap/receipt.ts", "bootstraps the bootstrap lockfile under the store"],
   [
-    "core/brain/attestation/store-facts.ts",
+    "core/audit/attestation/store-facts.ts",
     "names the derived-store paths of the attestation index facts and the watchdog audit fallback under the store; it names them and writes nothing",
   ],
   [
@@ -448,64 +448,64 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ["cli/brain/verbs/bench.ts", "bench runs default dir, composed from BENCH_RUNS_REL"],
   ["cli/brain/verbs/dead-letters.ts", "dead-letter listing prose naming the store"],
   [
-    "core/brain/attestation/record.ts",
+    "core/audit/attestation/record.ts",
     "signed attestation shards under the store, spelled as the ATTESTATIONS_REL join",
   ],
   [
-    "core/brain/attestation/signing.ts",
+    "core/audit/attestation/signing.ts",
     "the operator attestation key directory under the store, spelled as a segment join",
   ],
   [
     "core/brain/checkpoint-store.ts",
     "the shared checkpoint substrate under the store (ingest and session-import lanes)",
   ],
-  ["core/brain/dead-letter.ts", "dead letters under the store"],
+  ["core/rules/dead-letter.ts", "dead letters under the store"],
   [
     "core/brain/doctor/migration-check.ts",
     "READS only: lists what a vault whose legacy tree left still holds of this machine's " +
       "legacy folder, to name it and the removal command; it writes nothing there",
   ],
   ["core/brain/gitignore-guard.ts", "composes the seeded guard entry from the constant"],
-  ["core/brain/init.ts", "bootstraps the seed; names the entry in its step 1c docblock"],
+  ["core/install/init.ts", "bootstraps the seed; names the entry in its step 1c docblock"],
   [
     "core/brain/doctor/git-tracked-state-check.ts",
     "composes the ls-files pathspec and the guard ignore line from the constant",
   ],
-  ["core/brain/ingest/checkpoint.ts", "ingest checkpoints under the store"],
+  ["core/sources/ingest/checkpoint.ts", "ingest checkpoints under the store"],
   [
-    "core/brain/ingest/content-manifest.ts",
+    "core/sources/ingest/content-manifest.ts",
     "ingest content manifest under the store, spelled as the private MACHINE_ARTIFACT_DIR beside its join",
   ],
   [
-    "core/brain/inject-failopen.ts",
+    "core/delivery/inject-failopen.ts",
     "inject cache under the store, spelled as the private INJECT_CACHE_DIR beside its join",
   ],
   [
-    "core/brain/lessons-promotion.ts",
+    "core/rules/lessons-promotion.ts",
     "lesson-approval ledger under the store (t_1e952e43), the decisions-in-force table",
   ],
-  ["core/brain/maintenance/journal.ts", "maintenance journals under the store"],
-  ["core/brain/maintenance/lease.ts", "maintenance lease sqlite under the store"],
+  ["core/upkeep/maintenance/journal.ts", "maintenance journals under the store"],
+  ["core/upkeep/maintenance/lease.ts", "maintenance lease sqlite under the store"],
   ["core/brain/path-constants.ts", "owns the directory name itself"],
   [
-    "core/brain/protect.ts",
+    "core/brain/policy/protect.ts",
     "protect manifest under the store, spelled as the private MANIFEST_DIR beside its join",
   ],
-  ["core/brain/recall-inject.ts", "recall injection reporting that names the store"],
+  ["core/delivery/recall-inject.ts", "recall injection reporting that names the store"],
   ["core/brain/secrets/store.ts", "secrets directory under the store, spelled as a join literal"],
   ["core/brain/secrets/token-store.ts", "token-store reporting that names the store"],
-  ["core/brain/session-mining-ledger.ts", "session mining ledger under the store"],
-  ["core/brain/session-mining-surveys.ts", "session mining surveys under the store"],
+  ["core/rules/session-mining-ledger.ts", "session mining ledger under the store"],
+  ["core/rules/session-mining-surveys.ts", "session mining surveys under the store"],
   ["core/brain/sessions/discover.ts", "session import ledger under the store"],
-  ["core/brain/snapshot.ts", "snapshot recovery reaching the brain.sqlite file"],
-  ["core/brain/storage/usage.ts", "storage census over the store"],
+  ["core/snapshots/snapshot.ts", "snapshot recovery reaching the brain.sqlite file"],
+  ["core/upkeep/storage/usage.ts", "storage census over the store"],
   ["core/brain/sync-lockfile.ts", "lock files under the store"],
   [
     "core/brain/temporal/weekly-brief.ts",
     "weekly brief EXCLUDES the store by directory name, it writes nothing there",
   ],
   ["core/derived-store-guard.ts", "the symlink guard over the store directory itself"],
-  ["core/doctor-selftest.ts", "doctor self-test writing probe state under the store"],
+  ["core/install/doctor-selftest.ts", "doctor self-test writing probe state under the store"],
   [
     "core/graph/mcp-config.ts",
     "MCP config SKIP_DIRS excludes the store by name, it writes nothing there",
@@ -528,7 +528,7 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "automatic upgrade worker lock record and path under the store",
   ],
   [
-    "core/vault-scope/defaults.ts",
+    "core/brain/policy/vault-scope/defaults.ts",
     "DEFAULT_VAULT_IGNORE_PATHS excludes the store by name, it writes nothing there",
   ],
 ]);

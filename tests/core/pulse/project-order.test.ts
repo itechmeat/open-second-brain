@@ -31,7 +31,7 @@ import { foldSettings, settingValue } from "../../../src/core/store/fold-setting
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";

@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { mergePreferences, BrainMergeError } from "../../../core/brain/merge.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { mergePreferences, BrainMergeError } from "../../../core/rules/merge.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   brainVerbContext,
   fail,

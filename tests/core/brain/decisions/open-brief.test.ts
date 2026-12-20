@@ -14,11 +14,11 @@ import { join } from "node:path";
 import {
   OPEN_DECISIONS_BRIEF_CAP,
   renderOpenDecisionsBriefSection,
-} from "../../../../src/core/brain/decisions/brief.ts";
+} from "../../../../src/core/commitments/decisions/brief.ts";
 import {
   openDecision,
   resolveOpenDecision,
-} from "../../../../src/core/brain/decisions/open-store.ts";
+} from "../../../../src/core/commitments/decisions/open-store.ts";
 
 let vault: string;
 

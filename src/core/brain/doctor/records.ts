@@ -19,8 +19,8 @@
 import { join } from "node:path";
 
 import type { SweptPath } from "../../integrity/index.ts";
-import { memoryFromStore } from "../memory-pages.ts";
-import { storePreferenceRecords } from "../memory-page-records.ts";
+import { memoryFromStore } from "../../rules/memory-pages.ts";
+import { storePreferenceRecords } from "../../rules/memory-page-records.ts";
 import {
   contextOf,
   listRecordDir,
@@ -29,7 +29,7 @@ import {
   type LogRecord,
 } from "../notes/record-reads.ts";
 import { brainDirs } from "../paths.ts";
-import { parsePreference } from "../preference.ts";
+import { parsePreference } from "../../rules/preference.ts";
 
 export interface PreferenceRecord {
   readonly path: string;

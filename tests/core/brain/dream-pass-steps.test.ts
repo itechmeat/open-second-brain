@@ -12,14 +12,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { dream } from "../../../src/core/brain/dream.ts";
-import { applyDreamBundle } from "../../../src/core/brain/dream-stage.ts";
-import { DreamHostMissingError, type DreamHost } from "../../../src/core/brain/dream-types.ts";
-import { dreamPassHost } from "../../../src/core/brain/maintenance/dream-pass-steps.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { dream } from "../../../src/core/dream/dream.ts";
+import { applyDreamBundle } from "../../../src/core/dream/dream-stage.ts";
+import { DreamHostMissingError, type DreamHost } from "../../../src/core/dream/dream-types.ts";
+import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import * as queuePass from "../../../src/core/brain/dream-queue/pass.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import * as queuePass from "../../../src/core/dream/queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
 

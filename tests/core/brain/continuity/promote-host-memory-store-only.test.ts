@@ -9,23 +9,23 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * preference exists, so a second run over unchanged content is
  * SKIP_UNCHANGED.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 
-import { promoteHostMemory } from "../../../../src/core/brain/continuity/promote-host-memory.ts";
+import { promoteHostMemory } from "../../../../src/core/audit/continuity/promote-host-memory.ts";
 import { recordHostMemoryWrite } from "../../../../src/core/brain/host-memory-write.ts";
 import { preferencePath } from "../../../../src/core/brain/paths.ts";
-import { existingPreferencePageText } from "../../../../src/core/brain/preference-page-write.ts";
+import { existingPreferencePageText } from "../../../../src/core/rules/preference-page-write.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainTreeDigest, switchDevice } from "../store-only/fixtures.ts";
 import {
   loadPromotionsManifest,
   savePromotionsManifest,
 } from "../../../../src/core/brain/host-memory-promotions.ts";
-import { preferencesStoreOnly } from "../../../../src/core/brain/preference-store.ts";
-import { preferencePresence, resolvedOwnerFor } from "../../../../src/core/brain/preference.ts";
-import { writePreferencePageText } from "../../../../src/core/brain/preference-page-write.ts";
+import { preferencesStoreOnly } from "../../../../src/core/rules/preference-store.ts";
+import { preferencePresence, resolvedOwnerFor } from "../../../../src/core/rules/preference.ts";
+import { writePreferencePageText } from "../../../../src/core/rules/preference-page-write.ts";
 import { takeSnapshot } from "../../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
 

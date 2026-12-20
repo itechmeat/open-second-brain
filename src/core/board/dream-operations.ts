@@ -18,7 +18,7 @@
  * again (design D8 "One terminal path").
  */
 
-import { registerDreamWorkOperation } from "../brain/dream-queue/operations.ts";
+import { registerDreamWorkOperation } from "../dream/queue/operations.ts";
 import { boardCandidatesOperation } from "./board-candidates-operation.ts";
 import { boardRouteOperation, boardSameOperation } from "./board-questions-operations.ts";
 

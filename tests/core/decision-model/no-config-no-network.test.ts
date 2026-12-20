@@ -12,16 +12,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { planExtractSignals } from "../../../src/core/brain/extract-signals.ts";
+import { planExtractSignals } from "../../../src/core/rules/extract-signals.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const realFetch = globalThis.fetch;
 let fetchCalls = 0;

@@ -24,9 +24,9 @@
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
-import { openDreamOwnerStore } from "../core/brain/dream-owner/gate.ts";
+import { openDreamOwnerStore } from "../core/dream/owner/gate.ts";
 import { withBackgroundLockWait } from "../core/store/local-lock.ts";
-import { readDreamOwner } from "../core/brain/dream-owner/owner.ts";
+import { readDreamOwner } from "../core/dream/owner/owner.ts";
 import {
   DREAM_EXECUTOR_SERVER_NAME,
   DREAM_EXECUTOR_TOOLS,
@@ -36,14 +36,14 @@ import {
   DREAM_WORK_FINISH,
   DREAM_WORK_TAKE,
   dreamSessionTask,
-} from "../core/brain/dream-queue/dream-session.ts";
-import type { DreamWorkItem } from "../core/brain/dream-queue/fold.ts";
+} from "../core/dream/queue/dream-session.ts";
+import type { DreamWorkItem } from "../core/dream/queue/fold.ts";
 import {
   dreamWorkAsk,
   dreamWorkReads,
   dreamWorkServe,
   type DreamWorkReads,
-} from "../core/brain/dream-queue/operations.ts";
+} from "../core/dream/queue/operations.ts";
 import {
   answerWork,
   answerWorkBatch,
@@ -55,7 +55,7 @@ import {
   type AnswerInput,
   type DreamQueue,
   type TakenItem,
-} from "../core/brain/dream-queue/queue.ts";
+} from "../core/dream/queue/queue.ts";
 import {
   appendDreamRunCallUnderLock,
   checkDreamRun,
@@ -63,12 +63,12 @@ import {
   withAuthorizedDreamRun,
   type DreamRunRecord,
   type DreamRunLease,
-} from "../core/brain/dream-queue/run-record.ts";
-import * as serving from "../core/brain/dream-queue/serve.ts";
+} from "../core/dream/queue/run-record.ts";
+import * as serving from "../core/dream/queue/serve.ts";
 import type { StoreHandle } from "../core/store/store-open.ts";
 // The operations a session may answer register at module load.
-import "../core/brain/dream-queue/rollup-work.ts";
-import "../core/brain/dream-queue/agent-check.ts";
+import "../core/dream/queue/rollup-work.ts";
+import "../core/dream/queue/agent-check.ts";
 import { BOARD_HOST } from "../core/install/board-host.ts";
 // The only load of the topic operations in this process.
 import "../core/topics/decide-operations.ts";

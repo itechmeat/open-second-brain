@@ -31,6 +31,7 @@ export const BASES_TEMPLATE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "..",
   "brain",
+  "notes",
   "templates",
   "bases",
 );

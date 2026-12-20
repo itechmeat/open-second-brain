@@ -17,8 +17,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import OpenSecondBrain from "../../plugins/opencode/open-second-brain.ts";
 import { detectHookRuntime } from "../../hooks/lib/detect.ts";
-import { decideOrient } from "../../src/core/brain/pretool-orient.ts";
-import { decideHostBackup } from "../../src/core/brain/pretool-host-backup.ts";
+import { decideOrient } from "../../src/core/install/pretool-orient.ts";
+import { decideHostBackup } from "../../src/core/install/pretool-host-backup.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

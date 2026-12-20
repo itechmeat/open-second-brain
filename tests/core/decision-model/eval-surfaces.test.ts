@@ -32,14 +32,14 @@ import {
   resetTuningMarkCache,
 } from "../../../src/core/decision-model/eval/mark.ts";
 import type { ResolvedDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
-import type { PlatformDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import type { PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { resetDecisionSpendCache } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { recallInjectFilterOutcome } from "../../../src/core/brain/recall-inject.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { recallInjectFilterOutcome } from "../../../src/core/delivery/recall-inject.ts";
 
 let tmp: string;
 let vault: string;

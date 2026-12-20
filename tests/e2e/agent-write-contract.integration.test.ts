@@ -5,22 +5,25 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * agent would drive it.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { openArtifactSession, submitToSession } from "../../src/core/brain/write-session/engine.ts";
+import {
+  openArtifactSession,
+  submitToSession,
+} from "../../src/core/brain/notes/write-session/engine.ts";
 import {
   openPanelSession,
   submitToPanelSession,
-} from "../../src/core/brain/write-session/panel.ts";
+} from "../../src/core/brain/notes/write-session/panel.ts";
 import { resolveMemoryBackend } from "../../src/core/brain/agent-backend/registry.ts";
-import { appendBrainNote } from "../../src/core/brain/note.ts";
-import { mirrorSignal } from "../../src/core/brain/shared-namespace.ts";
+import { appendBrainNote } from "../../src/core/brain/notes/note.ts";
+import { mirrorSignal } from "../../src/core/rules/shared-namespace.ts";
 import { parseLogDay } from "../../src/core/brain/log.ts";
-import { parseSignal } from "../../src/core/brain/signal.ts";
+import { parseSignal } from "../../src/core/rules/signal.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

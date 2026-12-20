@@ -2,7 +2,7 @@ import {
   listProceduralMemory,
   markProceduralMemoryUsed,
   reconcileProceduralMemory,
-} from "../../../core/brain/procedural-memory.ts";
+} from "../../../core/surface/procedural-memory.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 import { join } from "node:path";
 

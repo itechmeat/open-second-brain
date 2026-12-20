@@ -15,26 +15,26 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * retirement actually lands.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readManifest, updateManifest } from "../../../src/core/brain/ingest/content-manifest.ts";
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
-import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";
-import { buildHygienePlan } from "../../../src/core/brain/hygiene/plan.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+import { readManifest, updateManifest } from "../../../src/core/sources/ingest/content-manifest.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
+import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
+import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import {
   HYGIENE_PROPOSED_ACTIONS,
   type HygieneFinding,
-} from "../../../src/core/brain/hygiene/types.ts";
+} from "../../../src/core/upkeep/hygiene/types.ts";
 import { requireRepairCapability } from "../../../src/core/brain/applier-capability.ts";
 import {
   WRITE_REFUSAL_CODES,
   type WriteSubject,
-} from "../../../src/core/brain/write-disposition.ts";
+} from "../../../src/core/rules/write-disposition.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;

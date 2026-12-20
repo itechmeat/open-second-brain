@@ -9,28 +9,31 @@
  */
 
 import { dirname, join } from "node:path";
-import { loadPermissionsDocumentFor } from "../permissions/document-source.ts";
+import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
 
 import { ensureInsideVault, realpathInsideVault, vaultRelative } from "../../path-safety.ts";
 import { resolveAgentName } from "../../config.ts";
 import { readFreshenState } from "../../search/freshen.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
-import { continuityLogDir } from "../continuity/store.ts";
-import { scanDanglingWorkruns } from "../dream-workrun.ts";
-import { readTierDriftCount } from "../frontmatter-tiers.ts";
-import { gitStoreRootDir } from "../git/store.ts";
+import { continuityLogDir } from "../../audit/continuity/store.ts";
+import { scanDanglingWorkruns } from "../../dream/dream-workrun.ts";
+import { readTierDriftCount } from "../notes/frontmatter-tiers.ts";
+import { gitStoreRootDir } from "../../project-history/git/store.ts";
 import { idempotencyLogDir } from "../idempotency-ledger.ts";
 import { JSONL_LEDGER_EXT, listSyncConflictFiles } from "../ledger-shards.ts";
-import { brainStateDirPath } from "../lineage/ledger.ts";
-import { metricsDir } from "../metrics.ts";
+import { brainStateDirPath } from "../../audit/lineage/ledger.ts";
+import { metricsDir } from "../../audit/metrics.ts";
 import { BRAIN_SKILL_PROPOSALS_REL } from "../path-constants.ts";
-import { PERMISSIONS_DOCUMENT_REL, PermissionsDocumentError } from "../permissions/document.ts";
-import { resolvePermission } from "../permissions/resolve.ts";
+import {
+  PERMISSIONS_DOCUMENT_REL,
+  PermissionsDocumentError,
+} from "../policy/permissions/document.ts";
+import { resolvePermission } from "../policy/permissions/resolve.ts";
 import { brainDirs, prefAuditDir } from "../paths.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
-import { BRAIN_CONFIG_TARGET } from "../schema-mutate.ts";
-import { schemaMutationAuditDir } from "../schema-integrity.ts";
-import { watchdogFallbackAuditDir } from "../watchdog.ts";
+import { BRAIN_CONFIG_TARGET } from "../../claims/schema-mutate.ts";
+import { schemaMutationAuditDir } from "../../claims/schema-integrity.ts";
+import { watchdogFallbackAuditDir } from "../../upkeep/watchdog.ts";
 import type { DoctorCheck } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import {

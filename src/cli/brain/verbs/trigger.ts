@@ -7,24 +7,24 @@
 
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
-import { scanTriggers } from "../../../core/brain/triggers/scan.ts";
+import { scanTriggers } from "../../../core/commitments/triggers/scan.ts";
 import {
   readTriggers,
   transitionTrigger,
   unreadableTriggerJson,
   type TriggerAction,
   type UnreadableTrigger,
-} from "../../../core/brain/triggers/store.ts";
+} from "../../../core/commitments/triggers/store.ts";
 import {
   isTriggerStatus,
   TRIGGER_STATUS,
   TRIGGER_TERMINAL_STATUSES,
   type TriggerRecord,
-} from "../../../core/brain/triggers/types.ts";
+} from "../../../core/commitments/triggers/types.ts";
 import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor.ts";
+import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**

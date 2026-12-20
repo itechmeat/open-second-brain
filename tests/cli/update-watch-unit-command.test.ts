@@ -24,8 +24,14 @@ import {
   type PulseWatchUnitResult,
   type PulseWatchRestart,
 } from "../../src/cli/install/pulse-watch-unit.ts";
-import { pulseWatchUnitEnvironment, pulseWatchUnitPlace } from "../../src/core/pulse/watch-unit.ts";
-import { PULSE_WATCH_STATE_SCHEMA, pulseWatchFiles } from "../../src/core/pulse/watch-state.ts";
+import {
+  pulseWatchUnitEnvironment,
+  pulseWatchUnitPlace,
+} from "../../src/core/pages/pulse/watch-unit.ts";
+import {
+  PULSE_WATCH_STATE_SCHEMA,
+  pulseWatchFiles,
+} from "../../src/core/pages/pulse/watch-state.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { vaultStoreRoot } from "../../src/core/store/store-paths.ts";

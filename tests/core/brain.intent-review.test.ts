@@ -1,14 +1,14 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { moveToRetired, writePreference } from "../../src/core/brain/preference.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
 import { preferencePath } from "../../src/core/brain/paths.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { buildIntentReview } from "../../src/core/brain/intent-review.ts";
 import { BRAIN_RETIRED_REASON } from "../../src/core/brain/types.ts";
 

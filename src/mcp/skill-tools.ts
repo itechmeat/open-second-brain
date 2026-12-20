@@ -24,7 +24,7 @@ import {
   resolveDecisionModelConfig,
   type ResolvedDecisionModelConfig,
 } from "../core/decision-model/config.ts";
-import { deriveSkillUsage, skillUsageRankingWeights } from "../core/brain/skill-usage.ts";
+import { deriveSkillUsage, skillUsageRankingWeights } from "../core/surface/skill-usage.ts";
 import { buildSkillAttachment, type SkillAttachment } from "../core/surface/skill-attach.ts";
 import {
   buildSkillAttachmentWithDecision,
@@ -45,7 +45,7 @@ import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { contextVault, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "./tool-error-codes.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 /**
  * The wire code for each `SkillError` kind. Total over the core union, so

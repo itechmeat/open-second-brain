@@ -48,7 +48,7 @@ import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import type { HostContext } from "../runtime/host-facts.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal } from "./action-writes.ts";
-import { readDreamWork } from "../brain/dream-queue/queue.ts";
+import { readDreamWork } from "../dream/queue/queue.ts";
 import {
   readPointedLog,
   type BoardOfferLog,

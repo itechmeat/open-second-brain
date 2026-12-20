@@ -41,8 +41,8 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import { writeSkillAcceptJournal } from "../../../src/core/brain/skill-accept-journal.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { writeSkillAcceptJournal } from "../../../src/core/surface/skill-accept-journal.ts";
 import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
 import { ResponseCheckError } from "../../../src/core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
@@ -52,14 +52,14 @@ import {
   planSkillPageDrafts,
   SKILL_PAGE_SKIP_REASON,
   SkillPageDraftError,
-} from "../../../src/core/brain/skill-page-drafts.ts";
+} from "../../../src/core/surface/skill-page-drafts.ts";
 import {
   acceptSkillProposal,
   listPendingSkillProposals,
   MATURE_PAGE_PATTERN_KIND,
   recoverSkillProposalAccepts,
   rejectSkillProposal,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 
 let vault: string;
 let skillsRoot: string;

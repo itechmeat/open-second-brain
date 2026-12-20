@@ -30,7 +30,7 @@ import { MARKER } from "../../board/fixtures/capture-health.ts";
 import { enumerateSessionLogs } from "../../../../src/core/board/session-logs.ts";
 import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
 import { gitSandbox, type GitSandbox } from "../../brain/git/fixtures/layouts.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
 import { importSession } from "../../../../src/core/brain/sessions/import.ts";
 import { readSessionDetectHead } from "../../../../src/core/brain/sessions/head.ts";
@@ -47,7 +47,7 @@ import {
 import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 
 let tmp: string;

@@ -13,7 +13,7 @@ import {
   readDecisionChangeReceipts,
   receiptShardPath,
   receiptsDir,
-} from "../../../../src/core/brain/decisions/receipts.ts";
+} from "../../../../src/core/commitments/decisions/receipts.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
@@ -133,7 +133,7 @@ describe("queryDecisionChangeHistory", () => {
 describe("lifecycle hook", () => {
   test("tombstone/supersede emits one decision-change receipt", async () => {
     const { writeFrontmatter } = await import("../../../../src/core/vault.ts");
-    const { supersede } = await import("../../../../src/core/brain/lifecycle/tombstone.ts");
+    const { supersede } = await import("../../../../src/core/rules/lifecycle/tombstone.ts");
     mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
     writeFrontmatter(
       join(vault, "Brain", "preferences", "pref-old.md"),

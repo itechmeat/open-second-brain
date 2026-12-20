@@ -11,23 +11,23 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * command comes from `_brain.yaml` (`hygiene.resolver_cmd`) only.
  */
 
-import { applyHygienePlan } from "../../../core/brain/hygiene/apply.ts";
-import { annotateDedupFindings } from "../../../core/brain/hygiene/dedup-verdicts.ts";
+import { applyHygienePlan } from "../../../core/upkeep/hygiene/apply.ts";
+import { annotateDedupFindings } from "../../../core/upkeep/hygiene/dedup-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
-import { buildHygienePlan } from "../../../core/brain/hygiene/plan.ts";
+import { buildHygienePlan } from "../../../core/upkeep/hygiene/plan.ts";
 import { assertExpectedCount } from "../../../core/brain/count-guard.ts";
-import { resolveConflictFindings } from "../../../core/brain/hygiene/resolve-conflicts.ts";
-import { runHygieneScan } from "../../../core/brain/hygiene/scan.ts";
+import { resolveConflictFindings } from "../../../core/upkeep/hygiene/resolve-conflicts.ts";
+import { runHygieneScan } from "../../../core/upkeep/hygiene/scan.ts";
 import {
   HYGIENE_DETECTOR_IDS,
   isHygieneDetectorId,
   type HygieneDetectorId,
   type HygieneScanReport,
-} from "../../../core/brain/hygiene/types.ts";
-import { loadBrainConfig } from "../../../core/brain/policy.ts";
+} from "../../../core/upkeep/hygiene/types.ts";
+import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
 import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
 
 function parseDetectors(raw: string | undefined): HygieneDetectorId[] | undefined {

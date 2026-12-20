@@ -15,13 +15,17 @@ import {
   reconcileSemanticHealth,
   type PreferenceForHealth,
   type SemanticHealthReport,
-} from "../health/reconcile.ts";
+} from "./health/reconcile.ts";
 import { toPosix } from "../../path-safety.ts";
-import { INBOX_FOLDER_STATES, memoryFromStore } from "../memory-pages.ts";
-import { storeSignalRecords } from "../memory-page-records.ts";
+import { INBOX_FOLDER_STATES, memoryFromStore } from "../../rules/memory-pages.ts";
+import { storeSignalRecords } from "../../rules/memory-page-records.ts";
 import { brainDirs } from "../paths.ts";
-import { BRAIN_HEALTH_DEFAULTS, loadBrainConfigDetailed, resolveHealth } from "../policy.ts";
-import { parseSignal } from "../signal.ts";
+import {
+  BRAIN_HEALTH_DEFAULTS,
+  loadBrainConfigDetailed,
+  resolveHealth,
+} from "../policy/config-exports.ts";
+import { parseSignal } from "../../rules/signal.ts";
 import type { DoctorIssue, ResolvedBrainHealthConfig } from "../types.ts";
 import { readAllPreferenceRecords, type PreferenceRecord } from "./records.ts";
 

@@ -6,10 +6,10 @@ import { dirname, join } from "node:path";
 import {
   rebuildProceduralGraph,
   readProceduralGraph,
-} from "../../../src/core/brain/procedural-graph.ts";
+} from "../../../src/core/surface/procedural-graph.ts";
 import { skillProposalAcceptedPath } from "../../../src/core/brain/paths.ts";
 import { proceduralGraphPath } from "../../../src/core/state/machine-state-paths.ts";
-import { reconcileProceduralMemory } from "../../../src/core/brain/procedural-memory.ts";
+import { reconcileProceduralMemory } from "../../../src/core/surface/procedural-memory.ts";
 
 let vault: string;
 

@@ -29,8 +29,8 @@ import {
   parseSkillRewriteSpec,
   skillRewriteSpecHash,
   verifyRewriteTake,
-} from "../../../src/core/brain/skill-rewrite-spec.ts";
-import { parseSkillBenchmarkTasks } from "../../../src/core/brain/skill-rewrite-tasks.ts";
+} from "../../../src/core/surface/skill-rewrite-spec.ts";
+import { parseSkillBenchmarkTasks } from "../../../src/core/surface/skill-rewrite-tasks.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const FIXTURE_PATH = join(REPO_ROOT, "tests", "fixtures", "skill-bench", "example-skill");
@@ -244,7 +244,7 @@ describe("skillRewriteSpecHash", () => {
 describe("the kernel stays a true leaf", () => {
   test("it imports nothing beyond the digest and the task kernel", () => {
     const text = readFileSync(
-      join(REPO_ROOT, "src", "core", "brain", "skill-rewrite-spec.ts"),
+      join(REPO_ROOT, "src", "core", "surface", "skill-rewrite-spec.ts"),
       "utf8",
     );
     const imports = [...text.matchAll(/^import\s[^;]*?from\s*"([^"]+)"/gm)].map((m) => m[1]!);

@@ -18,7 +18,7 @@ import {
   planHealEnrichment,
   planHealEnrichmentPrepared,
   prepareHealPhrases,
-} from "../../../src/core/brain/heal-enrich.ts";
+} from "../../../src/core/upkeep/heal-enrich.ts";
 
 describe("deriveTitleFromContent", () => {
   test("returns the first H1 text", () => {

@@ -10,11 +10,11 @@
  *
  * argv: <vault> <name> <readyFile> <outFile>
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendFileSync, writeFileSync } from "node:fs";
 
 import { MigrationInProgressError } from "../../../../src/core/migration-gate.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 
 const [vault, name, readyFile, outFile] = process.argv.slice(2) as [string, string, string, string];
 const emit = (row: unknown): void => appendFileSync(outFile, `${JSON.stringify(row)}\n`);

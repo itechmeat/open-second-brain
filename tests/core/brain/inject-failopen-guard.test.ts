@@ -15,7 +15,7 @@ import {
   loadInjectContextFailOpen,
   readInjectCache,
   writeInjectCache,
-} from "../../../src/core/brain/inject-failopen.ts";
+} from "../../../src/core/delivery/inject-failopen.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 let vault: string;

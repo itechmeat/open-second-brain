@@ -9,7 +9,7 @@
  * store alone (`dual-write.ts`).
  */
 
-import { noVaultRoot } from "../platform-dirs.ts";
+import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 
 /**

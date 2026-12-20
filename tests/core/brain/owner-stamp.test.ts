@@ -25,7 +25,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     written entirely through shipped surfaces.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,20 +33,20 @@ import { join } from "node:path";
 
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { deriveFact } from "../../../src/core/brain/derived-fact.ts";
-import { mergePreferences } from "../../../src/core/brain/merge.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { deriveFact } from "../../../src/core/claims/derived-fact.ts";
+import { mergePreferences } from "../../../src/core/rules/merge.ts";
 import { brainConfigPath, brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
-import { brainConfigKnownKeys } from "../../../src/core/brain/policy.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
-import { queryDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
+import { brainConfigKnownKeys } from "../../../src/core/brain/policy/config-exports.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
+import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { PLACEHOLDER_AGENT_VALUES } from "../../../src/core/agent-identity.ts";
 import { ownerStampFor } from "../../../src/core/graph/agent-scope.ts";
-import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
+import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
 import {
   collectPreferences,
   type OwnerScopeDelivery,
-} from "../../../src/core/brain/preferences-collect.ts";
+} from "../../../src/core/rules/preferences-collect.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
@@ -54,7 +54,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { changedPaths, treeEntries, digestVaultTree } from "../../helpers/vault-digest.ts";
 import { runCli } from "../../helpers/run-cli.ts";
-import { memoryPageExists } from "../../../src/core/brain/memory-pages.ts";
+import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
 const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
@@ -710,26 +710,26 @@ const NO_PREFERENCE_BYTES: Readonly<Record<string, string>> = Object.freeze({
     "the rollback exporter writes a preference page back from the fold of its store records, " +
     "whose fields (`owner:` included) the writer that made each record already resolved; it " +
     "replays decided state and decides no ownership of its own.",
-  "src/core/brain/write-batch.ts":
+  "src/core/brain/notes/write-batch.ts":
     "builds a preference path only to ASSERT the target exists before an apply-evidence " +
     "operation; every byte it writes goes to a caller-named note path.",
-  "src/core/brain/pin.ts":
+  "src/core/delivery/pin.ts":
     "flips ONE existing frontmatter field on an EXISTING page (`{...meta, pinned}`) and never " +
     "creates one, so the `owner:` already on disk is preserved by construction - the same " +
     "outcome the carry-forward branch of the resolver produces, reached without re-deriving it.",
-  "src/core/brain/health/remediation.ts":
+  "src/core/brain/doctor/health/remediation.ts":
     "re-stamps ONE derived frontmatter field (`_content_hash`) on an EXISTING page by spreading " +
     "the parsed metadata, so ownership travels untouched and nothing new is created.",
   "src/core/brain/portability/knowledge-pack.ts":
     "builds preference paths only to detect install conflicts; its preferences land through " +
     "`restorePreferences`, and its one direct write adds the install fingerprint to a page it " +
     "just staged under `OKF Review/`, never to a preference.",
-  "src/core/brain/preference-page-write.ts":
+  "src/core/rules/preference-page-write.ts":
     "the shared write path of the page writers (task 2.10), not a writer of its own: it " +
     "writes the text or the field its caller hands it, and every caller either resolved " +
     "ownership already (the memory importers go through `resolvedOwnerFor`) or edits fields " +
     "of an EXISTING preference, whose `owner:` it never touches.",
-  "src/core/brain/lessons-promotion.ts":
+  "src/core/rules/lessons-promotion.ts":
     "builds a preference path only to READ the lesson's source preference; its two atomic " +
     "writes land the lessons-approvals ledger in the derived store, outside Brain/ and outside " +
     "any note surface, so there are no preference bytes to own (t_1e952e43).",
@@ -749,7 +749,7 @@ test("every module that writes preference bytes reaches the ownership resolver",
     // Forward slashes so the census keys match on Windows too.
     const posixAbs = abs.replaceAll("\\", "/");
     const rel = posixAbs.slice(posixAbs.indexOf("src/"));
-    if (rel === "src/core/brain/preference.ts") continue; // the resolver's own home
+    if (rel === "src/core/rules/preference.ts") continue; // the resolver's own home
     const code = lexSource(readFile(abs, "utf8")).code;
     const buildsPath = PREFERENCE_PATH_BUILDERS.some((p) => code.includes(p));
     const writesBytes = FS_BYTE_WRITES.some((p) => code.includes(p));

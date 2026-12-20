@@ -21,8 +21,8 @@ import {
   type RecallInjectDecision,
   type RecallInjectFilter,
   type RecallRetriever,
-} from "../../../src/core/brain/recall-inject.ts";
-import { createRecallInjectDecisionFilter } from "../../../src/core/brain/recall-inject-decision.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
+import { createRecallInjectDecisionFilter } from "../../../src/core/delivery/recall-inject-decision.ts";
 import type { ResolvedDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
 import { resolveDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
 import { DECISION_MODEL_USES } from "../../../src/core/decision-model/contract.ts";
@@ -35,7 +35,7 @@ import {
   buildRecallInjectUseReport,
   renderRecallInjectUseReport,
 } from "../../../src/core/decision-model/reports/recall-inject.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import {
   activeDecisionConfig,
@@ -43,7 +43,7 @@ import {
   type FakeDecisionProviderOptions,
 } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });

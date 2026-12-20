@@ -23,7 +23,7 @@ import { Database } from "bun:sqlite";
 import { chmodSync, mkdirSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";

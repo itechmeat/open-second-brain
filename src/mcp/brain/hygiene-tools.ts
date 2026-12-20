@@ -1,4 +1,4 @@
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
@@ -29,19 +29,19 @@ import { isAbsolute } from "node:path";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
-import { loadBrainConfig } from "../../core/brain/policy.ts";
+import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { applyHygienePlan } from "../../core/brain/hygiene/apply.ts";
-import { assertRecompileEntryAtReach } from "../../core/brain/hygiene/members-at-reach.ts";
-import { annotateDedupFindings } from "../../core/brain/hygiene/dedup-verdicts.ts";
+import { applyHygienePlan } from "../../core/upkeep/hygiene/apply.ts";
+import { assertRecompileEntryAtReach } from "../../core/upkeep/hygiene/members-at-reach.ts";
+import { annotateDedupFindings } from "../../core/upkeep/hygiene/dedup-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
-import { buildHygienePlan } from "../../core/brain/hygiene/plan.ts";
-import { resolveConflictFindings } from "../../core/brain/hygiene/resolve-conflicts.ts";
-import { runHygieneScan } from "../../core/brain/hygiene/scan.ts";
+import { buildHygienePlan } from "../../core/upkeep/hygiene/plan.ts";
+import { resolveConflictFindings } from "../../core/upkeep/hygiene/resolve-conflicts.ts";
+import { runHygieneScan } from "../../core/upkeep/hygiene/scan.ts";
 import {
   DEFAULT_SCAN_IDS,
   HYGIENE_DETECTOR_IDS,
@@ -49,15 +49,15 @@ import {
   type HygieneDetectorId,
   type HygieneFinding,
   type HygieneScanReport,
-} from "../../core/brain/hygiene/types.ts";
+} from "../../core/upkeep/hygiene/types.ts";
 import { executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import {
   ARCHIVE_VERIFICATION,
   isArchiveHash,
   readSourceArchiveEntry,
   sourceArchiveCitingPages,
-} from "../../core/brain/provenance/source-archive.ts";
+} from "../../core/sources/provenance/source-archive.ts";
 import {
   DANGLING_LINK_DEFINITION,
   measureFromIndex,
@@ -74,7 +74,7 @@ import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shar
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /**
  * The prose of one error row in a scan, refresh or apply payload, stated

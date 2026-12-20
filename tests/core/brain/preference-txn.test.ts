@@ -6,21 +6,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `BrainCollisionError`, then mutates via `writeFrontmatterAtomic`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
-import { parsePreference } from "../../../src/core/brain/preference.ts";
+import { parsePreference } from "../../../src/core/rules/preference.ts";
 import {
   BrainCollisionError,
   BRAIN_COLLISION_KIND,
   noRevisionRewind,
   writePreferenceTxn,
   type WritePreferenceExpectation,
-} from "../../../src/core/brain/preference-txn.ts";
+} from "../../../src/core/rules/preference-txn.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 

@@ -36,8 +36,8 @@ import {
   parseFrontmatter,
   writeFrontmatterAtomic,
 } from "../../vault.ts";
-import { listContinuityRecords } from "../continuity/store.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../entities/page-scope.ts";
+import { listContinuityRecords } from "../../audit/continuity/store.ts";
+import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../../claims/entities/page-scope.ts";
 import { canonicalCoOccurrenceKey, computeCoOccurrenceSuggestions } from "./co-occurrence.ts";
 import { listAliasClaims } from "./alias-index.ts";
 import { resolveUniqueMatch } from "../../graph/unique-match.ts";

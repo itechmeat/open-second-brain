@@ -16,7 +16,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * aborts before any write, including the snapshot.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -34,32 +34,32 @@ import {
   continuityLogDir,
   continuityLogPath,
   listContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
-import { metricsDir, appendMetric } from "../../../src/core/brain/metrics.ts";
+} from "../../../src/core/audit/continuity/store.ts";
+import { metricsDir, appendMetric } from "../../../src/core/audit/metrics.ts";
 import {
   compactReceiptLedgers,
   RECEIPT_AUDIT_APPEND_FAILED,
-} from "../../../src/core/brain/receipts/compact.ts";
+} from "../../../src/core/audit/receipts/compact.ts";
 import {
   RECEIPT_SHARD_FOREIGN_DEVICE,
   RECEIPT_SHARD_UNREADABLE,
-} from "../../../src/core/brain/receipts/scan.ts";
-import { compactView } from "../../../src/core/brain/receipts/views.ts";
+} from "../../../src/core/audit/receipts/scan.ts";
+import { compactView } from "../../../src/core/audit/receipts/views.ts";
 import {
   RECEIPT_COMPACTION_OPERATION,
   RECEIPT_FOLD_SCHEMA,
   RECEIPT_LEDGER_FAMILY,
-} from "../../../src/core/brain/receipts/types.ts";
+} from "../../../src/core/audit/receipts/types.ts";
 import { CountGuardError } from "../../../src/core/brain/count-guard.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { WriteRefusedError } from "../../../src/core/brain/write-disposition.ts";
+import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { withDeviceId, useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 

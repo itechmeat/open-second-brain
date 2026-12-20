@@ -13,27 +13,27 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * no-op.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
-import { scanInline } from "../../../src/core/brain/inline-scan.ts";
+import { scanInline } from "../../../src/core/brain/notes/inline-scan.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
-import { deriveFact } from "../../../src/core/brain/derived-fact.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
+import { deriveFact } from "../../../src/core/claims/derived-fact.ts";
 import {
   acceptSkillProposal,
   listPendingSkillProposals,
   rejectSkillProposal,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { slugify } from "../../../src/core/vault.ts";
 import { codePointsOf, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
-import { memoryPageExists } from "../../../src/core/brain/memory-pages.ts";
-import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/brain/skill-proposals.ts";
+import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
 const DERIVE_FACT_HOST = { memoryPageExists, writePreference };

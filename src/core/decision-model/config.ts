@@ -35,8 +35,8 @@ import {
   SecretStoreKeyfileMissingError,
   SecretStoreLockedError,
 } from "../brain/secrets/envelope.ts";
-import { SecretReferenceError } from "../secret-ref.ts";
-import { isSecretReferenceValue, resolveNamedSecret } from "../secret-resolver.ts";
+import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
+import { isSecretReferenceValue, resolveNamedSecret } from "../brain/secrets/secret-resolver.ts";
 import { envOrConfig } from "../validate.ts";
 import {
   DECISION_MODEL_USES,
@@ -375,7 +375,8 @@ function entryTunedGate(
 function defaultVaultOptOut(vault: string, configPath: string): boolean {
   // Lazy: only reached when the feature is enabled AND a key is set.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const policy = require("../brain/policy.ts") as typeof import("../brain/policy.ts");
+  const policy =
+    require("../brain/policy/config-exports.ts") as typeof import("../brain/policy/config-exports.ts");
   try {
     return policy.decisionModelDisabledByVault(policy.loadBrainConfig(vault, configPath));
   } catch {

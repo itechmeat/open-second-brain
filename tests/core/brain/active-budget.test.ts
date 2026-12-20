@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { budgetActiveBody } from "../../../src/core/brain/active-budget.ts";
+import { budgetActiveBody } from "../../../src/core/rules/active-budget.ts";
 
 function body(): string {
   return [

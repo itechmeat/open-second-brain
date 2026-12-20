@@ -35,7 +35,7 @@ import { listVaultPages } from "../../vault.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { brainRootSegments, BRAIN_MANUAL_FILE, isCompiledDigestRel } from "../path-constants.ts";
-import { pageOriginFromMeta, provenanceDerivable } from "../provenance/page-origin.ts";
+import { pageOriginFromMeta, provenanceDerivable } from "../../sources/provenance/page-origin.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

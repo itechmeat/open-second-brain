@@ -8,17 +8,17 @@
  * is (a switched machine, a store-only origin, dual writes on) or when
  * there is no store at all.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import {
   MIRROR_OUTCOME,
   mirrorNote,
   mirrorSignal,
-} from "../../../src/core/brain/shared-namespace.ts";
+} from "../../../src/core/rules/shared-namespace.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

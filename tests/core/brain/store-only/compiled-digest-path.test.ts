@@ -11,8 +11,8 @@ import { join } from "node:path";
 import {
   compiledDigestPath,
   digestsRenderedOnDemand,
-} from "../../../../src/core/brain/compiled-digest-path.ts";
-import { noVaultRoot } from "../../../../src/core/platform-dirs.ts";
+} from "../../../../src/core/rules/compiled-digest-path.ts";
+import { noVaultRoot } from "../../../../src/core/runtime/platform-dirs.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
 

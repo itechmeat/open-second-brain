@@ -63,14 +63,14 @@ import {
   isStoreRecordOwnerVisible,
   storeRecordLookup,
   storeRecordRefView,
-} from "./store-record-visibility.ts";
+} from "../rules/store-record-visibility.ts";
 import {
   UNFILTERED_ARTIFACT_REFS,
   artifactRefView,
   type ArtifactRef,
   type ArtifactRefView,
 } from "./artifact-ref-view.ts";
-import { resolveOwnerScopeDelivery } from "./preferences-collect.ts";
+import { resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
 
 /**
  * A reference a report row carries. The reference grammar - paths, bare

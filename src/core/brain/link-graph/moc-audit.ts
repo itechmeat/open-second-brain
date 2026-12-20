@@ -25,12 +25,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePageInPreferenceFolders } from "../memory-pages.ts";
+import { memoryFromStore, storePageInPreferenceFolders } from "../../rules/memory-pages.ts";
 import { matchFrontmatterBlock } from "../../vault.ts";
-import { buildBacklinkIndex } from "../backlinks.ts";
+import { buildBacklinkIndex } from "./backlinks.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { brainDirs, vaultRelative } from "../paths.ts";
-import { BRAIN_LINK_GRAPH_DEFAULTS, loadBrainConfig, resolveLinkGraph } from "../policy.ts";
+import {
+  BRAIN_LINK_GRAPH_DEFAULTS,
+  loadBrainConfig,
+  resolveLinkGraph,
+} from "../policy/config-exports.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./parse-wikilink.ts";
 import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";

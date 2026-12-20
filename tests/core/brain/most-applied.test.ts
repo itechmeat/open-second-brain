@@ -1,5 +1,5 @@
 /**
- * Tests for `src/core/brain/most-applied.ts` (v0.10.10).
+ * Tests for `src/core/rules/most-applied.ts` (v0.10.10).
  *
  * Drives §6.1 of `docs/plans/2026-05-20-v0.10.10-design.md` — the
  * sliding 30-day applied-evidence ranker that backs the
@@ -11,7 +11,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeMostApplied } from "../../../src/core/brain/most-applied.ts";
+import { computeMostApplied } from "../../../src/core/rules/most-applied.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
 import {

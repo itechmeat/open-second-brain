@@ -38,7 +38,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     writes.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -53,7 +53,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dream } from "../../helpers/dream.ts";
 import {
   createSnapshot,
@@ -62,15 +62,15 @@ import {
   restoreSnapshot,
   SNAPSHOT_PRUNE_REFUSAL,
   SNAPSHOT_RETENTION_FLOOR,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { restoreSnapshotWithRecoveryPoint } from "../../helpers/snapshot-gate.ts";
-import { deleteBySource } from "../../../src/core/brain/source-cleanup.ts";
-import { ingestSource } from "../../../src/core/brain/ingest/ingest.ts";
+import { deleteBySource } from "../../../src/core/sources/source-cleanup.ts";
+import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import {
   RECOVERABILITY_BLOCKER,
   RECOVERABILITY_STATE,
   RECOVERY_COVERAGE,
-} from "../../../src/core/brain/gates/recoverability.ts";
+} from "../../../src/core/rules/gates/recoverability.ts";
 import { brainDirs, dreamWorkrunPath } from "../../../src/core/brain/paths.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

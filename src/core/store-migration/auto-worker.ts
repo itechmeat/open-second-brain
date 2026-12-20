@@ -58,7 +58,7 @@
  */
 
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
-import { listMetrics } from "../brain/metrics.ts";
+import { listMetrics } from "../audit/metrics.ts";
 import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 import {
@@ -68,7 +68,7 @@ import {
 } from "./upgrade-state.ts";
 import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
 import { describeImportCounts } from "../migration-gate.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import {
   MIGRATE_STORE_COMMAND,
   MIGRATE_STORE_DRY_RUN_COMMAND,

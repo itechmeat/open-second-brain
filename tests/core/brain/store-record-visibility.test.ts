@@ -7,17 +7,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * visible. The answers equal those an unswitched machine gives for the
  * same preferences written as pages.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { ownerScopeView } from "../../../src/core/brain/owner-scope-view.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../src/core/brain/preference-page-write.ts";
+} from "../../../src/core/rules/preference-page-write.ts";
 import { reachView } from "../../../src/core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../../src/core/vault.ts";

@@ -15,13 +15,13 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   appendContinuitySourceInvalidation,
-} from "../../../src/core/brain/continuity/store.ts";
-import { loadNormalizedContinuityRecords } from "../../../src/core/brain/continuity/read-model.ts";
-import { ATOF_VERSION, renderAtofEvents } from "../../../src/core/brain/continuity/export-atof.ts";
+} from "../../../src/core/audit/continuity/store.ts";
+import { loadNormalizedContinuityRecords } from "../../../src/core/audit/continuity/read-model.ts";
+import { ATOF_VERSION, renderAtofEvents } from "../../../src/core/audit/continuity/export-atof.ts";
 import {
   ATIF_SCHEMA_VERSION,
   renderAtifTrajectories,
-} from "../../../src/core/brain/continuity/export-atif.ts";
+} from "../../../src/core/audit/continuity/export-atif.ts";
 
 let vault: string;
 

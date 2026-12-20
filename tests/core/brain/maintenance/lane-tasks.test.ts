@@ -15,13 +15,16 @@ import {
   LANE_TASK,
   LANE_TASKS,
   type LaneTask,
-} from "../../../../src/core/brain/maintenance/lane.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { createSafeguard, SafeguardAbortError } from "../../../../src/core/brain/safeguard.ts";
+} from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import {
+  createSafeguard,
+  SafeguardAbortError,
+} from "../../../../src/core/brain/policy/safeguard.ts";
 import { MAINTENANCE_CUSTOM_TASKS_ENV, defaultConfigPath } from "../../../../src/core/config.ts";
-import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = new Date("2026-06-05T03:30:00Z");
 

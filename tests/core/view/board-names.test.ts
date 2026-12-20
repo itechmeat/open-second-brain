@@ -23,7 +23,7 @@ import ts from "typescript";
 import { createNote, CreateNoteError } from "../../../src/core/brain/notes/create-note.ts";
 import { folderLifecycle } from "../../../src/core/brain/notes/folder-lifecycle.ts";
 import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/brain/notes/lifecycle.ts";
-import { applyWriteBatch } from "../../../src/core/brain/write-batch.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import {
   boardFamilyNames,
   isBoardFamilyPath,
@@ -41,7 +41,7 @@ import {
 } from "../../../src/core/view/constants.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 const KEY = "a".repeat(12);

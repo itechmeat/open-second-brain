@@ -16,12 +16,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runDoctor } from "../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { applyDreamBundle, stageDream, validateDreamBundle } from "../helpers/dream-stage.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { listMetrics } from "../../src/core/brain/metrics.ts";
-import { createSafeguard, SafeguardTimeoutError } from "../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { listMetrics } from "../../src/core/audit/metrics.ts";
+import { createSafeguard, SafeguardTimeoutError } from "../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
@@ -30,7 +30,7 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

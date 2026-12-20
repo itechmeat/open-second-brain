@@ -19,9 +19,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { PROGRESS_KIND, PROGRESS_REASON } from "../../src/core/brain/progress.ts";
-import { OPERATION, SafeguardAbortError } from "../../src/core/brain/safeguard.ts";
+import { OPERATION, SafeguardAbortError } from "../../src/core/brain/policy/safeguard.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { planVectorBackfill } from "../../src/core/search/vector-backfill.ts";
 import { SEMANTIC_CAPABILITY_TIER } from "../../src/core/search/capability-tier.ts";

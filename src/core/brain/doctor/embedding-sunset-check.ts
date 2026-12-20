@@ -57,8 +57,8 @@
  * the candidates.
  */
 
-import { resolveSearchConfig } from "../../search/index.ts";
-import { resolveEmbeddingSunsetDeclaration } from "../policy.ts";
+import { resolveSearchConfig } from "../../search/search-config.ts";
+import { resolveEmbeddingSunsetDeclaration } from "../policy/config-exports.ts";
 import {
   classifyEmbeddingSunset,
   EMBEDDING_SUNSET,

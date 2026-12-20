@@ -15,7 +15,7 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
-import { loadBrainConfig, resolveLinkGraph } from "./policy.ts";
+import { loadBrainConfig, resolveLinkGraph } from "./policy/config-exports.ts";
 
 /** Frozen result of {@link readVaultInstructionFile}. */
 export interface VaultInstructionEntry {

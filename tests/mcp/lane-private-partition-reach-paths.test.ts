@@ -15,15 +15,15 @@
  * remote caller sees.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { openDecision } from "../../src/core/brain/decisions/open-store.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { setIntention } from "../../src/core/brain/intentions.ts";
-import { createTriggers, readTriggers } from "../../src/core/brain/triggers/store.ts";
+import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { setIntention } from "../../src/core/commitments/intentions.ts";
+import { createTriggers, readTriggers } from "../../src/core/commitments/triggers/store.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import {
   laneEntryInPrivate,

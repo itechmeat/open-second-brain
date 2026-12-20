@@ -19,16 +19,16 @@
  * one looks like success.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { NEXT_COMMAND_KEY, resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";

@@ -31,14 +31,14 @@
  * gate does: the aggregate is advisory, the census is the fact.
  */
 
-import { resolveStorage } from "../policy.ts";
+import { resolveStorage } from "../policy/config-exports.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import {
   STORAGE_FORECAST_TIER,
   forecastStorageUsage,
   type StorageForecastTier,
-} from "../storage/forecast.ts";
-import { measureStorageUsage } from "../storage/usage.ts";
+} from "../../upkeep/storage/forecast.ts";
+import { measureStorageUsage } from "../../upkeep/storage/usage.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";

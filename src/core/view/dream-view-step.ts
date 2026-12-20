@@ -3,8 +3,8 @@
  * its step list by host or entry code.
  */
 
-import { holdBackMisfiled } from "../brain/rule-classify.ts";
-import { writeRuleSummary } from "../brain/rule-subject-summary.ts";
+import { holdBackMisfiled } from "../rules/rule-classify.ts";
+import { writeRuleSummary } from "../rules/rule-subject-summary.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
@@ -13,7 +13,7 @@ import type {
   DreamPassStep,
   DreamRunSummary,
   TailStage,
-} from "../brain/dream-types.ts";
+} from "../dream/dream-types.ts";
 
 /**
  * Render the human view at the end of a pass that wrote (design D7): the

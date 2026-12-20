@@ -7,7 +7,7 @@
  * Pure; no I/O.
  */
 
-import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../trust/rules-block-id.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../rules/trust/rules-block-id.ts";
 
 export { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER };
 

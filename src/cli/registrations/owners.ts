@@ -20,7 +20,7 @@ import { COMMAND_REGISTRATIONS as DELIVERY } from "./core/delivery.ts";
 import { COMMAND_REGISTRATIONS as DREAM } from "./core/dream.ts";
 import { COMMAND_REGISTRATIONS as GRAPH } from "./core/graph.ts";
 import { COMMAND_REGISTRATIONS as INSTALL } from "./core/install.ts";
-import { COMMAND_REGISTRATIONS as MACHINE } from "./core/machine.ts";
+import { COMMAND_REGISTRATIONS as MACHINE } from "./core/runtime.ts";
 import { COMMAND_REGISTRATIONS as MAINTENANCE } from "./core/maintenance.ts";
 import { COMMAND_REGISTRATIONS as PAGES } from "./core/pages.ts";
 import { COMMAND_REGISTRATIONS as PATHS } from "./core/paths.ts";

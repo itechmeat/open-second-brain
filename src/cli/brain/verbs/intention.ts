@@ -4,14 +4,14 @@
  * lifecycle.
  */
 
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import {
   listIntentions,
   moveIntentionToHistory,
   setIntention,
   showIntention,
-} from "../../../core/brain/intentions.ts";
+} from "../../../core/commitments/intentions.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";

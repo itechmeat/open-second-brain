@@ -35,7 +35,7 @@ import {
   isCustomLaneTask,
   resolveCustomTasks,
   type CustomTaskSpec,
-} from "../../../../src/core/brain/maintenance/custom-tasks.ts";
+} from "../../../../src/core/upkeep/maintenance/custom-tasks.ts";
 import {
   MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
   MAINTENANCE_CUSTOM_TASKS_ENV,
@@ -44,8 +44,8 @@ import {
 import {
   SafeguardAbortError,
   SafeguardTimeoutError,
-} from "../../../../src/core/brain/safeguard.ts";
-import { MAINTENANCE_LEASE_TTL_MS } from "../../../../src/core/brain/maintenance/lane.ts";
+} from "../../../../src/core/brain/policy/safeguard.ts";
+import { MAINTENANCE_LEASE_TTL_MS } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 

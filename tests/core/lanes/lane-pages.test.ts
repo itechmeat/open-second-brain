@@ -20,22 +20,22 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
-import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
-import { BrainSnapshotError, listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { BrainSnapshotError, listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
-import { clearOperatorRules } from "../../../src/core/brain/standing-rules-write.ts";
-import { removePersona } from "../../../src/core/brain/write-session/personas.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { clearOperatorRules } from "../../../src/core/rules/standing-rules-write.ts";
+import { removePersona } from "../../../src/core/brain/notes/write-session/personas.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/store-only.ts";
 import { storePreferenceIdIsPrivate } from "../../../src/core/store/store-privacy.ts";
-import { ROLLUP_SUMMARY_OPERATION } from "../../../src/core/brain/dream-queue/rollup-work.ts";
-import { dreamWorkOperation } from "../../../src/core/brain/dream-queue/operations.ts";
-import { evaluateStaleness, MATERIALIZE_FRESHNESS } from "../../../src/core/brain/staleness.ts";
+import { ROLLUP_SUMMARY_OPERATION } from "../../../src/core/dream/queue/rollup-work.ts";
+import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
+import { evaluateStaleness, MATERIALIZE_FRESHNESS } from "../../../src/core/upkeep/staleness.ts";
 import {
   laneEntryClockMs,
   laneEntryInPrivate,

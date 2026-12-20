@@ -11,8 +11,8 @@
  * which is the single barrel every verb imports it through.
  */
 
-import { SafeguardTimeoutError } from "../core/brain/safeguard.ts";
-import { SearchError } from "../core/search/index.ts";
+import { SafeguardTimeoutError } from "../core/brain/policy/safeguard.ts";
+import { SearchError } from "../core/search/search-config.ts";
 import { CliError } from "./argparse.ts";
 import { cmdSearchCheck } from "./search/verbs/check.ts";
 import { cmdSearchExpand } from "./search/verbs/expand.ts";

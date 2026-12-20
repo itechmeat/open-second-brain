@@ -6,11 +6,11 @@ import {
   lookupReceiptReplyPresence,
   summarizeContextReceipt,
   type ReceiptReplyPresenceJoin,
-} from "../../../core/brain/context-receipts.ts";
+} from "../../../core/audit/context-receipts.ts";
 import {
   verifyContextReceipt,
   type ReceiptVerification,
-} from "../../../core/brain/context-receipts-verify.ts";
+} from "../../../core/audit/context-receipts-verify.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainContextReceipts(argv: string[]): Promise<number> {

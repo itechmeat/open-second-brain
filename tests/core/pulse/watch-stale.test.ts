@@ -24,14 +24,14 @@ import {
   pulseWatchStatus,
   startPulseWatch,
   type PulseWatchService,
-} from "../../../src/core/pulse/watch.ts";
+} from "../../../src/core/pages/pulse/watch.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,
   readPulseWatchState,
   runningPulseWatch,
   servedPulseWebAddress,
-} from "../../../src/core/pulse/watch-state.ts";
+} from "../../../src/core/pages/pulse/watch-state.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

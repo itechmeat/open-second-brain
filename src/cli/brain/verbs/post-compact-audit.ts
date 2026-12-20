@@ -2,7 +2,7 @@ import { defaultConfigPath, resolvePostCompactSurvivalAudit } from "../../../cor
 import {
   auditPostCompaction,
   type ConversationMessage,
-} from "../../../core/brain/post-compact-audit.ts";
+} from "../../../core/delivery/post-compact-audit.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
 import { CliError, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { inspect } from "node:util";

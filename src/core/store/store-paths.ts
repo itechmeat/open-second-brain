@@ -39,7 +39,7 @@ import {
   processDirsEnv,
   stateBaseDir,
   type PlatformDirsEnv,
-} from "../platform-dirs.ts";
+} from "../runtime/platform-dirs.ts";
 import {
   DUAL_WRITE_STATUS_FILE,
   STORE_IDENTITY_FILE,

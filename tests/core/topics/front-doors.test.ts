@@ -15,7 +15,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
@@ -25,14 +25,14 @@ import {
   writeThresholdEntry,
 } from "../../../src/core/decision-model/thresholds.ts";
 import { buildLaneTasks } from "../../helpers/dream-assembly.ts";
-import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
 import {
   claimDreamOwner,
   claimSettled as claimOwnerSettled,
   readDreamOwner,
-} from "../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../src/core/dream/owner/owner.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import {
   DEVICE_SWITCHED_KIND,
@@ -49,7 +49,7 @@ import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The real clock, not a fixed date: the CLI dream verb and the MCP dream
 // tool take no clock and read the real one, and the decide pass asks only

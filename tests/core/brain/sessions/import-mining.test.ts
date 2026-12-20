@@ -11,18 +11,18 @@
  * counters on the import result.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   continuityLogDir,
   listContinuityRecords,
-} from "../../../../src/core/brain/continuity/store.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
 import {
   MAX_MINED_KEYS_PER_SESSION,
   SESSION_ENTITY_MENTION_KIND,

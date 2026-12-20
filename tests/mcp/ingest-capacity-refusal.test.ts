@@ -31,10 +31,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { STORAGE_ERROR_CODES } from "../../src/core/brain/storage/capacity-error.ts";
-import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/brain/storage/forecast.ts";
+import { STORAGE_ERROR_CODES } from "../../src/core/upkeep/storage/capacity-error.ts";
+import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { isToolErrorCode } from "../../src/mcp/tool-error-codes.ts";
@@ -44,7 +44,7 @@ import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
-import { listMetrics } from "../../src/core/brain/metrics.ts";
+import { listMetrics } from "../../src/core/audit/metrics.ts";
 import { brainPageTexts } from "../helpers/brain-pages.ts";
 import { readRpcErrorCode } from "../helpers/tool-error-envelope.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

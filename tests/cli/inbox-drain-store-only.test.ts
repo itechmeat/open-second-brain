@@ -12,9 +12,9 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
+import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
 import { loadStagedHubRecords } from "../../src/core/brain/link-graph/hub-candidates.ts";
-import { existingObligationSlug } from "../../src/core/brain/obligations.ts";
+import { existingObligationSlug } from "../../src/core/commitments/obligations.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";

@@ -14,8 +14,8 @@ import { join } from "node:path";
 import {
   applyHealthSilenceBeforeToYaml,
   writeHealthBaseline,
-} from "../../../src/core/brain/health-baseline.ts";
-import { loadBrainConfig, resolveHealth } from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/upkeep/health-baseline.ts";
+import { loadBrainConfig, resolveHealth } from "../../../src/core/brain/policy/config-exports.ts";
 import { withFileLock } from "../../../src/core/reliability/lock.ts";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
 

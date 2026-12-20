@@ -24,10 +24,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { validateEntityLabel } from "../../../src/core/brain/entities/canonical.ts";
+import { validateEntityLabel } from "../../../src/core/claims/entities/canonical.ts";
 import {
   ENTITY_LEXICON_ARTIFACT_REL,
   ENTITY_LEXICON_CORPUS_SCOPE,
@@ -40,7 +40,7 @@ import {
   loadEntityLexicon,
   resolveEntityLexicon,
   writeEntityLexicon,
-} from "../../../src/core/brain/entities/lexicon.ts";
+} from "../../../src/core/claims/entities/lexicon.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;

@@ -12,14 +12,14 @@
  *
  * ## Why the metrics surface, and not the maintenance journal
  *
- * `src/core/brain/metrics.ts` already declares exactly this contract: one
+ * `src/core/audit/metrics.ts` already declares exactly this contract: one
  * append-only JSONL file per surface, records that are RUN-LEVEL - "one per
  * index run" in its own words - written as single O_APPEND lines so
  * concurrent writers interleave instead of racing a rewrite. A self-heal is
  * an index run, the herd is a set of concurrent writers, and no lock is
  * taken to record a row, so a hook process is never slowed or blocked by
  * one. The maintenance journal
- * (`src/core/brain/maintenance/journal.ts`) was the alternative and does not
+ * (`src/core/upkeep/maintenance/journal.ts`) was the alternative and does not
  * fit: its rows carry a lease `holder` and a lane `task`, and its verdict
  * vocabulary is closed over the quiet-window lane's gates. Neither is a
  * thing this run has.
@@ -76,7 +76,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 
-import { appendMetric, listMetrics } from "../brain/metrics.ts";
+import { appendMetric, listMetrics } from "../audit/metrics.ts";
 
 /** Metrics surface these rows are appended to. */
 export const SELF_HEAL_REINDEX_SURFACE = "self_heal_reindex";

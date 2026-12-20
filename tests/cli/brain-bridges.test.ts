@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { listMetrics } from "../../src/core/brain/metrics.ts";
+import { listMetrics } from "../../src/core/audit/metrics.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

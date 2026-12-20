@@ -12,7 +12,7 @@
  * here exactly as they run in the vault pass.
  */
 
-import { computeTrustVerdict } from "../trust/compute-trust-verdict.ts";
+import { computeTrustVerdict } from "../../rules/trust/compute-trust-verdict.ts";
 import type { TrustVerdict } from "../types.ts";
 import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";

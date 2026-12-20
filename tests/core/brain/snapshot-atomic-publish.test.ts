@@ -30,7 +30,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
 import { snapshotPath, snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
@@ -40,7 +40,7 @@ import {
   resolveSnapshotToolTimeoutMs,
   SNAPSHOT_TOOL_TIMEOUT_ENV,
   SNAPSHOT_TOOL_TIMEOUT_MS,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -149,7 +149,7 @@ describe.skipIf(process.platform === "win32")("publishing a zstd snapshot", () =
     writeFileSync(
       runner,
       [
-        `import { createSnapshot } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/brain/snapshot.ts"))};`,
+        `import { createSnapshot } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/snapshots/snapshot.ts"))};`,
         `import { defaultConfigPath } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/config.ts"))};`,
         `createSnapshot(${JSON.stringify(vault)}, ${JSON.stringify(RUN_ID)}, { reason: "upgrade" }, defaultConfigPath());`,
         "",

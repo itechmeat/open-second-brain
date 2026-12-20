@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * `o2b brain receipts` verb uses, so the two surfaces cannot disagree on
  * the mode names or the `family:name` shard spelling; the responses are
  * the same views the verb's `--json` renders
- * (`src/core/brain/receipts/views.ts`), so neither can drift on field
+ * (`src/core/audit/receipts/views.ts`), so neither can drift on field
  * spellings either:
  *
  *   - `scan` (default): read-only inventory of both receipt ledgers -
@@ -22,11 +22,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  *     vocabulary on every surface.
  */
 
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { compactReceiptLedgers } from "../../core/brain/receipts/compact.ts";
-import { receiptShardNameError, scanReceiptLedgers } from "../../core/brain/receipts/scan.ts";
-import { compactView, scanView } from "../../core/brain/receipts/views.ts";
+import { compactReceiptLedgers } from "../../core/audit/receipts/compact.ts";
+import { receiptShardNameError, scanReceiptLedgers } from "../../core/audit/receipts/scan.ts";
+import { compactView, scanView } from "../../core/audit/receipts/views.ts";
 import {
   isReceiptMode,
   parseReceiptShardRef,
@@ -35,9 +35,9 @@ import {
   RECEIPT_MODE,
   RECEIPT_MODES,
   type ReceiptShardRef,
-} from "../../core/brain/receipts/types.ts";
+} from "../../core/audit/receipts/types.ts";
 import { CountGuardError } from "../../core/brain/count-guard.ts";
-import { WriteRefusedError } from "../../core/brain/write-disposition.ts";
+import { WriteRefusedError } from "../../core/rules/write-disposition.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceBool } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -46,8 +46,8 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { COUNT_GUARD_WIRE_CODE } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { readCountGuardArgs } from "./shared.ts";
-import { refuseDocumentDeny } from "../../core/brain/write-disposition.ts";
-import { withDestructiveSnapshot } from "../../core/brain/snapshot-gate.ts";
+import { refuseDocumentDeny } from "../../core/rules/write-disposition.ts";
+import { withDestructiveSnapshot } from "../../core/snapshots/snapshot-gate.ts";
 
 /** Read and bound the age-threshold argument. */
 function readOlderThanDays(args: Record<string, unknown>): number {

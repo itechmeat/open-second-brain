@@ -16,8 +16,8 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { publishBoardHtml, readHtmlStamp } from "../../../src/core/board/html-state.ts";
-import * as renderHtml from "../../../src/core/board/render-html.ts";
+import { publishBoardHtml, readHtmlStamp } from "../../../src/core/pages/html-state.ts";
+import * as renderHtml from "../../../src/core/pages/render-html.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {

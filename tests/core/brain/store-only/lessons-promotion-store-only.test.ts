@@ -6,20 +6,20 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * parsed the preference file (every approval read as stale), and the
  * doctor's budget watermark looked for `Brain/active.md` (never ran).
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { compiledDigestPath } from "../../../../src/core/brain/compiled-digest-path.ts";
+import { compiledDigestPath } from "../../../../src/core/rules/compiled-digest-path.ts";
 import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { activeBudgetPressureCheck } from "../../../../src/core/brain/doctor/active-budget-check.ts";
 import {
   gatherLessonsPromotionInputs,
   lessonApprovalCounts,
   recordLessonApproval,
-} from "../../../../src/core/brain/lessons-promotion.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
+} from "../../../../src/core/rules/lessons-promotion.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
 import { RULES_BLOCK_ID } from "../../../../src/core/install/rules-block.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 

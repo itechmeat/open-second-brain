@@ -6,12 +6,12 @@
  * by impact descending.
  */
 
-import { findDuplicateCandidates } from "../../../core/brain/page-dedup.ts";
-import { lintConsolidate } from "../../../core/brain/lint-consolidate.ts";
-import { computeTokenFootprint } from "../../../core/brain/token-footprint.ts";
-import { scoreActions, type ActionInputs } from "../../../core/brain/maintenance/action-scorer.ts";
+import { findDuplicateCandidates } from "../../../core/upkeep/page-dedup.ts";
+import { lintConsolidate } from "../../../core/upkeep/lint-consolidate.ts";
+import { computeTokenFootprint } from "../../../core/audit/token-footprint.ts";
+import { scoreActions, type ActionInputs } from "../../../core/upkeep/maintenance/action-scorer.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
-import { storePagesIn } from "../../../core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
 export async function cmdBrainActions(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

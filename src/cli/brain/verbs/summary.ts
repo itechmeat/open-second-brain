@@ -9,18 +9,18 @@
 
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
-import { dream } from "../../../core/brain/dream.ts";
+import { dream } from "../../../core/dream/dream.ts";
 import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
-} from "../../../core/brain/trust/operator-summary.ts";
+} from "../../../core/rules/trust/operator-summary.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor.ts";
+import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
-import { storePagesIn } from "../../../core/brain/memory-pages.ts";
-import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../core/brain/maintenance/collect.ts";
+import { storePagesIn } from "../../../core/rules/memory-pages.ts";
+import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../core/upkeep/maintenance/collect.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

@@ -12,15 +12,15 @@ import { defaultConfigPath } from "../../core/config.ts";
  * produced and the brain is unchanged.
  */
 
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import {
   deriveFact,
   DeriveFactError,
   parseDeriveFactInput,
-} from "../../core/brain/derived-fact.ts";
-import { memoryPageExists } from "../../core/brain/memory-pages.ts";
-import { writePreference } from "../../core/brain/preference.ts";
-import { loadGuardrailsConfigSafe } from "../../core/brain/policy.ts";
+} from "../../core/claims/derived-fact.ts";
+import { memoryPageExists } from "../../core/rules/memory-pages.ts";
+import { writePreference } from "../../core/rules/preference.ts";
+import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

@@ -17,7 +17,7 @@ import {
   spanOccursIn,
   splitEllipsisFragments,
   unquoteSpans,
-} from "../../../../src/core/brain/distill/quote-spans.ts";
+} from "../../../../src/core/sources/distill/quote-spans.ts";
 
 import { LINEAR_CEILING_MS } from "../../../helpers/linear-time.ts";
 import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";

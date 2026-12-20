@@ -12,11 +12,11 @@ import {
   queryByLogSince,
   queryByPreference,
   queryByRuleTopic,
-} from "../../core/brain/query.ts";
+} from "../../core/search/query.ts";
 import { parseIsoUtc } from "../../core/text/index.ts";
-import { queryAgentSources } from "../../core/brain/agent-source/query.ts";
+import { queryAgentSources } from "../../core/audit/agent-source/query.ts";
 import { NOTE_WRITE_OPS } from "../../core/brain/notes/write-record.ts";
-import { AGENT_SOURCE_CONTRIBUTION_KINDS } from "../../core/brain/agent-source/types.ts";
+import { AGENT_SOURCE_CONTRIBUTION_KINDS } from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
@@ -33,15 +33,15 @@ import {
   coerceInt,
   coerceStringOptional,
 } from "../coerce.ts";
-import { emitGatedTelemetry } from "../../core/brain/continuity/emit.ts";
+import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import {
   emitRecallTelemetry,
   RECALL_CHANNEL,
   recallTelemetryEnvelope,
-} from "../../core/brain/recall-telemetry.ts";
-import { loadGuardrailsConfigSafe } from "../../core/brain/policy.ts";
+} from "../../core/search/recall-telemetry.ts";
+import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
-import { isPreferenceVisible } from "../../core/brain/owner-scoped-facts.ts";
+import { isPreferenceVisible } from "../../core/claims/owner-scoped-facts.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
@@ -66,11 +66,11 @@ import {
   toolBrainWrites,
 } from "./query-writes-tools.ts";
 import { toolBrainUnlinkedMentions } from "./query-unlinked-tools.ts";
-import { readAllLogEntries } from "../../core/brain/query.ts";
-import { memoryFolderPages } from "../../core/brain/memory-pages.ts";
-import { parseSignalPage } from "../../core/brain/signal.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../../core/brain/preference.ts";
-import { preferenceOwner } from "../../core/brain/owner-scoped-facts.ts";
+import { readAllLogEntries } from "../../core/search/query.ts";
+import { memoryFolderPages } from "../../core/rules/memory-pages.ts";
+import { parseSignalPage } from "../../core/rules/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../core/rules/preference.ts";
+import { preferenceOwner } from "../../core/claims/owner-scoped-facts.ts";
 
 // ----- delivery shaping (delivery-trust, lane A) ----------------------------
 //

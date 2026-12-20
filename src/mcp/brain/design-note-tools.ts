@@ -11,7 +11,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  * O2B runs no model on either path.
  */
 
-import { commitDesignNote, DesignNoteError, planDesignNote } from "../../core/brain/design-note.ts";
+import {
+  commitDesignNote,
+  DesignNoteError,
+  planDesignNote,
+} from "../../core/claims/design-note.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { ResponseCheckError } from "../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
@@ -22,7 +26,7 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { DESIGN_NOTE_READS } from "../../core/brain/decisions/design-note-reads.ts";
+import { DESIGN_NOTE_READS } from "../../core/commitments/decisions/design-note-reads.ts";
 
 const TOOL = "brain_design_note";
 

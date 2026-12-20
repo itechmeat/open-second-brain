@@ -12,14 +12,14 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *    its own record is under its old slug.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   moveToRetired,
   resolvePreferenceSlug,
   writePreference,
-} from "../../../../src/core/brain/preference.ts";
+} from "../../../../src/core/rules/preference.ts";
 import { preferencePathOf, retiredPathOf } from "../../../../src/core/brain/paths.ts";
 import { resolveTitleSlug, slugify } from "../../../../src/core/vault.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

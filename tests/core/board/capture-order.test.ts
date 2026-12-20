@@ -24,7 +24,7 @@ import * as resolver from "../../../src/core/board/project-resolver.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import * as boardWrite from "../../../src/core/board/write.ts";
-import * as gitReader from "../../../src/core/brain/git/reader.ts";
+import * as gitReader from "../../../src/core/project-history/git/reader.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { STORE_IDENTITY_FILE } from "../../../src/core/store/constants.ts";

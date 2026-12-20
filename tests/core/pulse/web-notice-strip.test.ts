@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import {
   PULSE_WEB_SHELL_PATH,
   type PulseWebOutdatedServer,
-} from "../../../src/core/pulse/web-page.ts";
+} from "../../../src/core/pages/pulse/web-page.ts";
 import { sampleBoard } from "./fixtures/web-boards.ts";
 import { elementsOf, fire, runShell, type Browser, type FakeElement } from "./fixtures/web-dom.ts";
 

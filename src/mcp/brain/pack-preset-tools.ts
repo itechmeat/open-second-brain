@@ -12,9 +12,9 @@ import {
   readAnticipatoryContext,
   refreshAnticipatoryCache,
   type ReadAnticipatoryContextResult,
-} from "../../core/brain/anticipatory-cache.ts";
-import { loadBrainConfig } from "../../core/brain/policy.ts";
-import { buildPreCompressPack } from "../../core/brain/pre-compress-pack.ts";
+} from "../../core/delivery/anticipatory-cache.ts";
+import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
+import { buildPreCompressPack } from "../../core/delivery/pre-compress-pack.ts";
 import {
   diffContextPreset,
   getContextPreset,
@@ -22,12 +22,12 @@ import {
   presetForResolvedWindow,
   suggestContextPreset,
   type ContextPresetCurrentConfig,
-} from "../../core/brain/context-presets.ts";
+} from "../../core/delivery/context-presets.ts";
 import {
   MODEL_CONTEXT_WINDOW_ENV_KEY,
   type ResolvedModelWindow,
 } from "../../core/brain/model-window.ts";
-import { extractPreCompactRecords } from "../../core/brain/pre-compact-extract.ts";
+import { extractPreCompactRecords } from "../../core/delivery/pre-compact-extract.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -51,7 +51,7 @@ import {
   vaultRelative,
 } from "./pack-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 export async function toolBrainContextPresets(
   _ctx: ServerContext,

@@ -7,18 +7,18 @@
  * without waiting (the start never waits on the worker, by construction);
  * a fresh install starts nothing; a switched machine skips the step.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import {

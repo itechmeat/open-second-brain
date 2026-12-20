@@ -14,7 +14,7 @@ import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-stor
 import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
 import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
 import { searchAcrossVaults } from "../../../src/core/search/cross-vault.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveIndexPath } from "../../../src/core/search/paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -27,7 +27,7 @@ import {
   type StoreIndexFixture,
 } from "./fixtures/brain-store-index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const ENV_KEYS = [STORE_ROOT_ENV, STORE_CATCH_UP_INTERVAL_ENV, "XDG_STATE_HOME", "LOCALAPPDATA"];

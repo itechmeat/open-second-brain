@@ -12,8 +12,8 @@ import { join } from "node:path";
 
 import type { DreamOptions, DreamRunSummary } from "../helpers/dream.ts";
 import { withViewPass } from "../../src/core/view/dream-view-step.ts";
-import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
-import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
+import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
+import { readRuleSubjects } from "../../src/core/rules/rule-subject-store.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

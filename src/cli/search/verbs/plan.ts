@@ -4,7 +4,7 @@
  * without reading them.
  */
 
-import { planRead } from "../../../core/search/index.ts";
+import { planRead } from "../../../core/search/search-config.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import {
   CliError,

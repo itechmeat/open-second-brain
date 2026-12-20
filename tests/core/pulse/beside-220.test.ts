@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 
-import { sessionKey } from "../../../src/core/agent-context/session-identity.ts";
+import { sessionKey } from "../../../src/core/delivery/agent-context/session-identity.ts";
 import {
   PULSE_MOVE_KIND,
   PULSE_OUTSIDE_ID,

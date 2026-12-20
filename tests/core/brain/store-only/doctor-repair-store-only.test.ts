@@ -17,20 +17,20 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { applyRepair } from "../../../../src/core/brain/diagnostics.ts";
+import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../../src/core/brain/policy/signals/codes.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,
   setOriginChannel,
 } from "../../../../src/core/origin-channel.ts";
-import { storeMemoryPageAt } from "../../../../src/core/brain/memory-pages.ts";
+import { storeMemoryPageAt } from "../../../../src/core/rules/memory-pages.ts";
 import { preferencePath } from "../../../../src/core/brain/paths.ts";
 import {
   loadPreference,
   moveToRetired,
   writePreference,
-} from "../../../../src/core/brain/preference.ts";
+} from "../../../../src/core/rules/preference.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";
 import { readStoreEntities } from "../../../../src/core/store/read/store-entities.ts";
@@ -42,7 +42,7 @@ import {
   type MigrationBench,
 } from "../../store-migration/fixtures/migration-env.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let bench: MigrationBench | null = null;

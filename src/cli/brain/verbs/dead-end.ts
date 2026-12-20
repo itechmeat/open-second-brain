@@ -8,8 +8,12 @@
  * errors.
  */
 
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
-import { DEAD_END_MAX_ACTIVE, listDeadEnds, recordDeadEnd } from "../../../core/brain/dead-ends.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
+import {
+  DEAD_END_MAX_ACTIVE,
+  listDeadEnds,
+  recordDeadEnd,
+} from "../../../core/claims/dead-ends.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 const USAGE =

@@ -23,14 +23,14 @@
  */
 
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
-import { scanTriggers } from "../../src/core/brain/triggers/scan.ts";
-import { transitionTrigger } from "../../src/core/brain/triggers/store.ts";
+import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
+import { scanTriggers } from "../../src/core/commitments/triggers/scan.ts";
+import { transitionTrigger } from "../../src/core/commitments/triggers/store.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { runDoctor } from "../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 export const OWNER_A = "agent-a";

@@ -21,7 +21,7 @@
  * Windows `USERPROFILE` first, `realHomes`):
  *
  *  - new entries in Open Second Brain's own directories under the config,
- *    data, state and cache bases (`src/core/platform-dirs.ts`), on Windows
+ *    data, state and cache bases (`src/core/runtime/platform-dirs.ts`), on Windows
  *    the ones under `%LOCALAPPDATA%` and `%APPDATA%`, and an exported
  *    `OPEN_SECOND_BRAIN_STORE_ROOT`, down to `OWN_DEPTH` levels;
  *  - new entries at the top level of the host agents' homes (`~/.claude`,

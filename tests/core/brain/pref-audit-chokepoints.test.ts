@@ -7,19 +7,19 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * sink are unaffected (back-compat).
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
-import { moveToRetired } from "../../../src/core/brain/preference.ts";
-import { mergePreferences } from "../../../src/core/brain/merge.ts";
-import { readPrefAudit } from "../../../src/core/brain/pref-audit.ts";
+import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
+import { moveToRetired } from "../../../src/core/rules/preference.ts";
+import { mergePreferences } from "../../../src/core/rules/merge.ts";
+import { readPrefAudit } from "../../../src/core/rules/pref-audit.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { BRAIN_PREFERENCE_STATUS, BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
-import type { WritePreferenceInput } from "../../../src/core/brain/preference.ts";
+import type { WritePreferenceInput } from "../../../src/core/rules/preference.ts";
 
 let vault: string;
 

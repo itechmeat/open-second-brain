@@ -50,7 +50,7 @@ import {
   removeEmptyLegacyRoots,
   type RemovalResult,
 } from "./removal.ts";
-import { sameVaultPath } from "../brain/gates/legacy-archive.ts";
+import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
 import { requireDetachedLauncher, type DetachedCommandLauncher } from "./detached-launcher.ts";
 
 /** The worker's entry flag on `o2b brain migrate-store`. Not an operator flag. */

@@ -22,20 +22,20 @@
  */
 
 import { statSync } from "node:fs";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   resolveAgentName,
   resolveSessionCaptureRoles,
   defaultConfigPath,
 } from "../../../core/config.ts";
-import { buildCaptureBoundary } from "../../../core/brain/capture-boundary.ts";
+import { buildCaptureBoundary } from "../../../core/rules/capture-boundary.ts";
 import { type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
-import { loadDedupIndex } from "../../../core/brain/dedup-telemetry.ts";
+import { loadDedupIndex } from "../../../core/audit/dedup-telemetry.ts";
 import {
   buildBacklogProposals,
   type BacklogCandidate,
-} from "../../../core/brain/distill/backlog-proposals.ts";
-import { discoverMarkers, isFeedbackMarker } from "../../../core/brain/inline.ts";
+} from "../../../core/sources/distill/backlog-proposals.ts";
+import { discoverMarkers, isFeedbackMarker } from "../../../core/brain/notes/inline.ts";
 import {
   buildMiningCensus,
   discoverSessions,
@@ -59,10 +59,10 @@ import type {
   SessionMiningCensus,
   SessionResumeDiscard,
 } from "../../../core/brain/sessions/index.ts";
-import { buildMiningStep } from "../../../core/brain/extract-signals.ts";
-import { recordMiningSurvey } from "../../../core/brain/session-mining-surveys.ts";
+import { buildMiningStep } from "../../../core/rules/extract-signals.ts";
+import { recordMiningSurvey } from "../../../core/rules/session-mining-surveys.ts";
 import type { NeedsLlmStep } from "../../../core/brain/llm-step.ts";
-import { minedTurnsHash } from "../../../core/brain/session-mining-ledger.ts";
+import { minedTurnsHash } from "../../../core/rules/session-mining-ledger.ts";
 import {
   buildSessionTurnIndex,
   type SessionTurnIndex,
@@ -72,7 +72,7 @@ import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../../core/brain/safeguard.ts";
+} from "../../../core/brain/policy/safeguard.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";

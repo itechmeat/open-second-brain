@@ -26,7 +26,7 @@
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { DreamWorkItem } from "../brain/dream-queue/fold.ts";
+import type { DreamWorkItem } from "../dream/queue/fold.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { deviceStateDirFor } from "../store/store-paths.ts";
 import type { SourceTurn } from "./provenance.ts";

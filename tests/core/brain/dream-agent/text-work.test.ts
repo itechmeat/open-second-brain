@@ -16,9 +16,9 @@ import {
   rejectWork,
   takeWork,
   type DreamQueue,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import { ROLLUP_SUMMARY_OPERATION } from "../../../../src/core/brain/dream-queue/rollup-work.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import { ROLLUP_SUMMARY_OPERATION } from "../../../../src/core/dream/queue/rollup-work.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { shardLockTarget } from "../../../../src/core/store/store-paths.ts";

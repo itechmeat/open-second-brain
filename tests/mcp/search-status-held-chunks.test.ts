@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { indexStatus } from "../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { chunkHoldExclusion } from "../../src/core/search/embedding-spend.ts";
 import {
@@ -24,7 +24,7 @@ import { buildSearchStatusBlock } from "../../src/mcp/search-tools.ts";
 import { createTempVault } from "../helpers/search-fixtures.ts";
 import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const WINDOW = declaredInputWindowTokens(RECOMMENDED_EMBEDDING_MODEL)!;
 

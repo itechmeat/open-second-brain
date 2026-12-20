@@ -93,7 +93,7 @@ const STORAGE_ROW: unique symbol = Symbol("the storage row");
 type Row = string | typeof STORAGE_ROW;
 
 /** The host module the storage exceptions lead to. */
-const MACHINE = "core/machine";
+const MACHINE = "core/runtime";
 
 /** The closed list of end conditions (design Decision 3). */
 const END_CONDITIONS = [
@@ -198,7 +198,7 @@ const ORDER: ReadonlyArray<Row> = [
   "core/brain/temporal",
   "core/delivery",
   "core/brain/doctor",
-  "core/machine",
+  "core/runtime",
   "core/brain/sessions",
   "core/maintenance",
   "core/project-history",
@@ -219,7 +219,7 @@ const FINISHED: ReadonlyArray<Row> = [
   "core/egress",
   STORAGE_ROW,
   "core/brain/policy",
-  "core/machine",
+  "core/runtime",
   "cli",
   "core/brain/secrets",
   "core/audit",
@@ -264,7 +264,7 @@ function storage(
 }
 
 const CONFIG = "src/core/config.ts";
-const PLATFORM_DIRS = "src/core/platform-dirs.ts";
+const PLATFORM_DIRS = "src/core/runtime/platform-dirs.ts";
 const PROCESS_ALIVE = "src/core/runtime/process-alive.ts";
 const PROCESS_IDENTITY = "src/core/runtime/process-identity.ts";
 

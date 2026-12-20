@@ -8,7 +8,7 @@ import {
   dreamWorkInputHash,
   dreamWorkItemId,
   dreamWorkReceipt,
-} from "../../../../src/core/brain/dream-queue/records.ts";
+} from "../../../../src/core/dream/queue/records.ts";
 import type { StorePartition } from "../../../../src/core/store/constants.ts";
 
 export const T0 = Date.UTC(2026, 10, 20, 12, 0, 0);

@@ -2,16 +2,16 @@ import { defaultConfigPath } from "../config.ts";
 import { createHash } from "node:crypto";
 
 import { privateRegionTexts } from "../redactor.ts";
-import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import {
   CONTINUITY_AGENT_ID_KEY,
   sessionIdOf,
   type ContinuityRecord,
   type ContinuitySourceRef,
-} from "./continuity/types.ts";
-import type { SessionLineage } from "./lineage/types.ts";
+} from "../audit/continuity/types.ts";
+import type { SessionLineage } from "../audit/lineage/types.ts";
 import { PayloadRegistry, withPayloadStoreLock } from "./payload-registry.ts";
-import { applyCharBudget } from "./recall-budget.ts";
+import { applyCharBudget } from "../search/recall-budget.ts";
 import {
   TOPIC_BUDGET_FLOOR,
   detectThreadFacets,
@@ -24,7 +24,7 @@ import {
   BRAIN_SESSION_PAYLOAD_DEFAULTS,
   loadBrainConfigDetailed,
   resolveSessionPayloadPolicy,
-} from "./policy.ts";
+} from "./policy/config-exports.ts";
 import type { SessionTurn } from "./sessions/types.ts";
 import type { ResolvedSessionPayloadPolicy } from "./types.ts";
 import {
@@ -33,10 +33,10 @@ import {
   lineageLinks,
   transitiveRootOf,
   type ExpandedRawTurn,
-} from "./continuity/session-turns.ts";
+} from "../audit/continuity/session-turns.ts";
 
-export { buildSessionTurnIndex, listSessionRawTurns } from "./continuity/session-turns.ts";
-export type { ExpandedRawTurn, SessionTurnIndex } from "./continuity/session-turns.ts";
+export { buildSessionTurnIndex, listSessionRawTurns } from "../audit/continuity/session-turns.ts";
+export type { ExpandedRawTurn, SessionTurnIndex } from "../audit/continuity/session-turns.ts";
 
 import {
   collectRawRecords,
@@ -45,20 +45,20 @@ import {
   sessionRecallRecords,
   sourceRecordIds,
   DEFAULT_LIMIT,
-} from "./hygiene/session-recall-search.ts";
+} from "../upkeep/hygiene/session-recall-search.ts";
 
 export {
   DEFAULT_LIMIT,
   decorateSessionRecallHits,
   searchSessionRecall,
-} from "./hygiene/session-recall-search.ts";
+} from "../upkeep/hygiene/session-recall-search.ts";
 export type {
   SessionRecallHit,
   SessionRecallSearchInput,
   SessionRecallSearchResult,
-} from "./hygiene/session-recall-search.ts";
+} from "../upkeep/hygiene/session-recall-search.ts";
 
-export { sessionIdOf } from "./continuity/types.ts";
+export { sessionIdOf } from "../audit/continuity/types.ts";
 
 export interface ImportSessionRecallInput {
   readonly sessionId: string;

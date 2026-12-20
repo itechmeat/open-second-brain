@@ -4,7 +4,7 @@ import {
   listContextPresets,
   suggestContextPreset,
   type ContextPresetCurrentConfig,
-} from "../../../core/brain/context-presets.ts";
+} from "../../../core/delivery/context-presets.ts";
 import { CliError, parse } from "../helpers.ts";
 
 export async function cmdBrainContextPresets(argv: string[]): Promise<number> {

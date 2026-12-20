@@ -7,14 +7,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * records are gone from every store read afterwards, and nothing is
  * written into the vault's `Brain/`.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildForgetPlan } from "../../../src/core/brain/governance/forget-plan.ts";
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
-import { deleteBySource } from "../../../src/core/brain/source-cleanup.ts";
+import { buildForgetPlan } from "../../../src/core/upkeep/governance/forget-plan.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
+import { deleteBySource } from "../../../src/core/sources/source-cleanup.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";
 import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";

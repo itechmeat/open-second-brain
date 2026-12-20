@@ -20,14 +20,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * file sets outlives a test.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirs, retiredPath } from "../../src/core/brain/paths.ts";
-import { parseRetired, writePreference } from "../../src/core/brain/preference.ts";
+import { parseRetired, writePreference } from "../../src/core/rules/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { runCli } from "../helpers/run-cli.ts";

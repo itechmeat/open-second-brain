@@ -9,9 +9,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { correct } from "../../../../src/core/brain/lifecycle/correction.ts";
-import { temporalReplace } from "../../../../src/core/brain/lifecycle/temporal-replace.ts";
-import { supersede, tombstone } from "../../../../src/core/brain/lifecycle/tombstone.ts";
+import { correct } from "../../../../src/core/rules/lifecycle/correction.ts";
+import { temporalReplace } from "../../../../src/core/rules/lifecycle/temporal-replace.ts";
+import { supersede, tombstone } from "../../../../src/core/rules/lifecycle/tombstone.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
 

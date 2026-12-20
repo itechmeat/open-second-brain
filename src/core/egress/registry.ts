@@ -363,7 +363,7 @@ export const EGRESS_SITES = Object.freeze({
   "brain-telegram-capture": {
     id: "brain-telegram-capture",
     verb: "o2b brain telegram-run",
-    module: "src/core/brain/capture/telegram-capture.ts",
+    module: "src/core/sources/capture/telegram-capture.ts",
     redaction: R.unscannedNetworkPayload,
     reason:
       "POSTs reply text to the Telegram Bot API, and the `/catchup` reply is composed " +
@@ -377,7 +377,7 @@ export const EGRESS_SITES = Object.freeze({
   "research-external-fetch": {
     id: "research-external-fetch",
     verb: "o2b brain research",
-    module: "src/core/brain/research/external-fetch.ts",
+    module: "src/core/sources/research/external-fetch.ts",
     redaction: R.unscannedNetworkPayload,
     reason:
       "the one transport every research provider's POST goes through, which is why it is " +

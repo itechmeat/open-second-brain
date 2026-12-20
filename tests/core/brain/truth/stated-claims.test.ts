@@ -22,13 +22,13 @@ import { join } from "node:path";
 import {
   anchorEntityForms,
   type AtomicEntityLike,
-} from "../../../../src/core/brain/atomic-facts.ts";
+} from "../../../../src/core/claims/atomic-facts.ts";
 import {
   appendStatedClaims,
   StatedClaimsRefusal,
   type StatedClaim,
-} from "../../../../src/core/brain/truth/stated-claims.ts";
-import { readClaimEvents } from "../../../../src/core/brain/truth/store.ts";
+} from "../../../../src/core/claims/truth/stated-claims.ts";
+import { readClaimEvents } from "../../../../src/core/claims/truth/store.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 

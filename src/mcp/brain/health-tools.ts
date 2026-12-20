@@ -8,23 +8,23 @@
 
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import {
   closedCollectError,
   collectMaintenanceActions,
   type MaintenanceCollectError,
-} from "../../core/brain/maintenance/collect.ts";
-import { runDoctor } from "../../core/brain/doctor.ts";
+} from "../../core/upkeep/maintenance/collect.ts";
+import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
-import { doctorIssueRefs } from "../../core/brain/render/finding-refs.ts";
-import { applyRepair } from "../../core/brain/diagnostics.ts";
+import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
+import { applyRepair } from "../../core/brain/doctor/repair.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor-exits.ts";
-import { buildOperatorSnapshot } from "../../core/brain/operator-snapshot.ts";
-import { foldSemanticHealthVerdict } from "../../core/brain/health/reconcile.ts";
+import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor/exits.ts";
+import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
+import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import type { DoctorIssue } from "../../core/brain/types.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
@@ -36,12 +36,12 @@ import { findingRefs } from "./hygiene-tools.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { computeTrustVerdict } from "../../core/brain/trust/compute-trust-verdict.ts";
+import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
-import { storePagesIn } from "../../core/brain/memory-pages.ts";
+import { storePagesIn } from "../../core/rules/memory-pages.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.

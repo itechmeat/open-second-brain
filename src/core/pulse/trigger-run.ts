@@ -40,7 +40,7 @@ import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { resolvePulseCommandTimeoutMs, resolvePulseCommandWindowMs } from "../config.ts";
-import { treeKillInvocation } from "../process/run-program.ts";
+import { treeKillInvocation } from "../runtime/run-program.ts";
 import { shellArgv } from "../reliability/command-bridge.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";

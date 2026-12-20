@@ -23,7 +23,7 @@ import {
   type CgroupSource,
   type HostPressureIo,
   type HostPressureProbe,
-} from "../../../../src/core/brain/maintenance/host-pressure.ts";
+} from "../../../../src/core/upkeep/maintenance/host-pressure.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 /** A POSIX host at half its capacity: 2 runnable tasks across 4 CPUs. */
