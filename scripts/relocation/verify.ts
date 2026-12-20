@@ -588,7 +588,8 @@ function compareTrees(
     }
   }
   for (const resource of plan.resources) {
-    count("resource", resource.to);
+    const manual = isManual(resource.to);
+    count(manual ? "manual" : "resource", resource.to);
     handled.add(resource.from);
     handled.add(resource.to);
     leftAtOldPath("resource", resource);
@@ -601,6 +602,10 @@ function compareTrees(
         resource.to,
         `${resource.from} -> ${resource.to} is no regular file on one side`,
       );
+    } else if (manual) {
+      const baseText = textOf(baseBytes);
+      const headText = textOf(headBytes);
+      manualDiffs.push(lineDiff(resource.to, baseText ?? "", headText ?? ""));
     } else if (!sameBytes(baseBytes, headBytes)) {
       finding("resource", resource.to, `${resource.to} differs in bytes from ${resource.from}`);
     }

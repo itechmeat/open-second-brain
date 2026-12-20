@@ -1196,6 +1196,18 @@ describe("a relative specifier of a sibling that spells the tail of a moved path
       "a function createRequire returns",
       `import { createRequire } from "node:module";\nexport const y = createRequire(import.meta.url)("./core/old/a.ts");\n`,
     ],
+    [
+      "createRequire over fileURLToPath",
+      `import { createRequire } from "node:module";\nimport { fileURLToPath } from "node:url";\nexport const y = createRequire(fileURLToPath(import.meta.url))("./core/old/a.ts");\n`,
+    ],
+    [
+      "createRequire over pathToFileURL",
+      `import { createRequire } from "node:module";\nimport { pathToFileURL } from "node:url";\nexport const y = createRequire(pathToFileURL(__filename))("./core/old/a.ts");\n`,
+    ],
+    [
+      "createRequire over a URL of the file location",
+      `import { createRequire } from "node:module";\nexport const y = createRequire(new URL(import.meta.url))("./core/old/a.ts");\n`,
+    ],
   ];
 
   test.each(SIBLING_LOADS)(
@@ -1483,6 +1495,7 @@ describe("a reference file that names a directory the move empties", () => {
     const resource = "src/core/old/data.txt";
     const movedResource = "src/core/new/data.txt";
     const text = `See ${VACATED}.\n`;
+    const edited = `See src/core/new.\n`;
     const value: DirectPlan = {
       ...plan(false),
       resources: [{ from: resource, to: movedResource }],
@@ -1494,9 +1507,12 @@ describe("a reference file that names a directory the move empties", () => {
     expect(directResult.report.refusals).toEqual([]);
     expect(directResult.exitCode).toBe(0);
     expect(readTree(root, movedResource)).toBe(text);
+    writeTreeFile(root, movedResource, edited);
     const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
     expect(verified.report.refusals).toEqual([]);
     expect(verified.exitCode).toBe(0);
+    expect(verified.report.classes?.find((entry) => entry.name === "manual")?.count).toBe(1);
+    expect(verified.report.manualDiffs?.join("\n") ?? "").toContain(movedResource);
   });
 
   test("verify reports an escaped JSON directory reference", () => {

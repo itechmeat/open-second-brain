@@ -356,18 +356,47 @@ const FILE_LOCATION_MEMBERS: ReadonlySet<string> = new Set(["url", "filename", "
 /** The global that holds the path of the importing file. */
 const FILE_PATH_GLOBAL = "__filename";
 
+/** The URL constructor and the path functions that round-trip the importing file's location. */
+const URL_CONSTRUCTOR = "URL";
+const FILE_LOCATION_WRAPPERS: ReadonlySet<string> = new Set(["fileURLToPath", "pathToFileURL"]);
+
+/** Whether a meta property is `import.meta`. */
+function isImportMeta(node: ts.Expression): boolean {
+  return (
+    ts.isMetaProperty(node) &&
+    node.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    node.name.text === "meta"
+  );
+}
+
 /** Whether an expression, parentheses looked through, is the importing file's location. */
 function isImportingFileLocation(node: ts.Expression): boolean {
   const expression = skipParentheses(node);
   if (ts.isIdentifier(expression)) return expression.text === FILE_PATH_GLOBAL;
   const member = memberAccess(expression);
-  return (
-    member !== null &&
-    FILE_LOCATION_MEMBERS.has(member.name) &&
-    ts.isMetaProperty(member.object) &&
-    member.object.keywordToken === ts.SyntaxKind.ImportKeyword &&
-    member.object.name.text === "meta"
-  );
+  if (member !== null && isImportMeta(member.object)) {
+    return FILE_LOCATION_MEMBERS.has(member.name);
+  }
+  if (ts.isNewExpression(expression)) {
+    const args = expression.arguments;
+    if (args?.length !== 1) return false;
+    const callee = skipParentheses(expression.expression);
+    return (
+      ts.isIdentifier(callee) &&
+      callee.text === URL_CONSTRUCTOR &&
+      isImportingFileLocation(args[0]!)
+    );
+  }
+  if (ts.isCallExpression(expression) && expression.arguments.length === 1) {
+    const callee = skipParentheses(expression.expression);
+    const name = ts.isIdentifier(callee) ? callee.text : memberAccess(callee)?.name;
+    return (
+      name !== undefined &&
+      FILE_LOCATION_WRAPPERS.has(name) &&
+      isImportingFileLocation(expression.arguments[0]!)
+    );
+  }
+  return false;
 }
 
 /**
