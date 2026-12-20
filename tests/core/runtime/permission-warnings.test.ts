@@ -5,7 +5,7 @@
  * defect.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -19,17 +19,25 @@ import {
 } from "../../../src/core/brain/policy/permissions/legacy-conflict.ts";
 import {
   createPermissionWarningWriter,
+  permissionWarningScope,
   permissionWarningSinkFor,
   permissionWarningWriterFor,
 } from "../../../src/core/runtime/permission-warnings.ts";
+import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { switchDevice } from "../brain/store-only/fixtures.ts";
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 const mkTemp = tempDirs();
 const DEFECTIVE = "version: 1\ndefault_action: allow\nfuture_key: 1\n";
 const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";
 
+const SWITCH_MARKER_FILE = "store-only.json";
+
 const savedConfig = process.env[CONFIG_ENV];
+const envs: StoreEnv[] = [];
 afterEach(() => {
+  for (const e of envs.splice(0).toReversed()) e.cleanup();
   if (savedConfig === undefined) delete process.env[CONFIG_ENV];
   else process.env[CONFIG_ENV] = savedConfig;
 });
@@ -134,5 +142,23 @@ describe("permission warning writers", () => {
       parsePermissionsDocumentText(DEFECTIVE, label, permissionWarningSinkFor(vault, configPath));
     });
     expect(warnings.join("").match(/future_key/g)?.length).toBe(1);
+  });
+  test("naming the store scope of a switched machine persists no switch marker", () => {
+    const e = makeStoreEnv("o2b-perm-warn-switched-");
+    envs.push(e);
+    switchDevice(e.storeRoot);
+    const marker = join(storesStateDir(), SWITCH_MARKER_FILE);
+    const markerBefore = existsSync(marker) ? readFileSync(marker, "utf8") : null;
+    const label = join(e.storeRoot, "shared setting permissions.document");
+    const warnings = captureWarnings(() => {
+      parsePermissionsDocumentText(
+        DEFECTIVE,
+        label,
+        permissionWarningSinkFor(e.vault, e.configPath),
+      );
+    });
+    expect(warnings.join("").match(/future_key/g)?.length).toBe(1);
+    expect(permissionWarningScope(e.vault, e.configPath)).not.toBe(e.vault);
+    expect(existsSync(marker) ? readFileSync(marker, "utf8") : null).toBe(markerBefore);
   });
 });
