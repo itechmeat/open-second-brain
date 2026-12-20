@@ -112,6 +112,16 @@ const EMPTY_OBS: Obs = {
 };
 
 /**
+ * The protected form of an invocation result: a detected leak takes precedence
+ * even when the request was clean, so a returned canary is never called clean.
+ */
+function protectedKindOf(leaked: boolean, rawSecret: boolean): "leaked" | "redacted" | "clean" {
+  if (leaked) return "leaked";
+  if (rawSecret) return "redacted";
+  return "clean";
+}
+
+/**
  * The environment of a worker: the session's own home, state, store and
  * configuration, so no user directory is read or written.
  */
@@ -512,7 +522,7 @@ export class ConformanceSession {
       entryPresent: before[vault]!.entry,
       rawKind: raw,
       rawSecret,
-      protectedKind: leaked ? "leaked" : rawSecret ? "redacted" : "clean",
+      protectedKind: protectedKindOf(leaked, rawSecret),
       at: this.clock,
     });
   }
