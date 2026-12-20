@@ -1698,8 +1698,21 @@ describe("the diff of a manual file", () => {
     writeTreeFile(root, moved, "\u0000head");
     const result = verify(root, manual);
     expect(result.report.refusals).toEqual([]);
-    expect(result.report.manualDiffs).toEqual([
-      `${moved} differs in binary bytes from ${resource}`,
-    ]);
+    expect(result.report.manualDiffs).toEqual([`${moved} differs in binary bytes`]);
+  });
+
+  test("an unchanged binary manual resource reports no binary difference", () => {
+    const resource = "src/core/old/data.bin";
+    const moved = "src/core/new/data.bin";
+    const manual: DirectPlan = {
+      ...MOVES,
+      resources: [{ from: resource, to: moved }],
+      manual: [{ file: resource, reason: "the bytes are edited by hand" }],
+    };
+    const root = repo({ ...baseTree(), [resource]: "\u0000same" });
+    direct(root, manual);
+    const result = verify(root, manual);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.report.manualDiffs).toEqual([lineDiff(moved, "", "")]);
   });
 });

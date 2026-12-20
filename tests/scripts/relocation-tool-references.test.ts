@@ -1333,6 +1333,7 @@ describe("a reference file that names a directory the move empties", () => {
     ["a JSON string", AREA, `${JSON.stringify({ code: [VACATED] })}\n`],
     ["a JSON string with a trailing slash", AREA, `${JSON.stringify({ code: [`${VACATED}/`] })}\n`],
     ["a JSON string with escaped separators", AREA, `{"code":["${ESCAPED_VACATED}"]}\n`],
+    ["a JSON comment", AREA, `// see ${VACATED}\n{"code":[]}\n`],
     ["a Markdown sentence", GUIDE, `The code lives in ${VACATED} for now.\n`],
     ["a Markdown path after ./", GUIDE, `Read ./${VACATED}/ first.\n`],
   ];
@@ -1566,6 +1567,25 @@ describe("a reference file that names a directory the move empties", () => {
 
   test("verify reports an escaped JSON directory reference", () => {
     const text = `{"code":["${ESCAPED_VACATED}"]}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(
+      ["verify", "--plan", planFile(plan(false)), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify reports a vacated directory named only in a JSON comment", () => {
+    const text = `// see ${VACATED}\n{"code":[]}\n`;
     const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
     const withManual = planFile(manualPlan(AREA));
     expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);

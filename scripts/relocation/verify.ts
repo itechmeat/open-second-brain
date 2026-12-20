@@ -174,6 +174,26 @@ function readBytes(root: string, path: string): Uint8Array | null {
   }
 }
 
+/**
+ * The diff of a manual file: its text lines, or a binary-difference
+ * note when its bytes changed and either side is not text.
+ */
+function manualDiff(
+  path: string,
+  baseBytes: Uint8Array | null,
+  headBytes: Uint8Array | null,
+): string {
+  const baseText = baseBytes === null ? null : textOf(baseBytes);
+  const headText = headBytes === null ? null : textOf(headBytes);
+  const binary =
+    (baseBytes !== null && baseText === null) || (headBytes !== null && headText === null);
+  if (binary) {
+    const unchanged = baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes);
+    return unchanged ? lineDiff(path, "", "") : `${path} differs in binary bytes`;
+  }
+  return lineDiff(path, baseText ?? "", headText ?? "");
+}
+
 /** The validated shims of a tree, each shim path with the source file it forwards to. */
 function validatedShims(root: string): ShimTargets {
   const collector = new SourceFactsCollector();
@@ -588,7 +608,7 @@ function compareTrees(
     const baseText = textOf(baseBytes);
     const headText = textOf(headBytes);
     if (manual) {
-      manualDiffs.push(lineDiff(move.to, baseText ?? "", headText ?? ""));
+      manualDiffs.push(manualDiff(move.to, baseBytes, headBytes));
       continue;
     }
     if (baseText === null || headText === null) {
@@ -616,13 +636,7 @@ function compareTrees(
         `${resource.from} -> ${resource.to} is no regular file on one side`,
       );
     } else if (manual) {
-      const baseText = textOf(baseBytes);
-      const headText = textOf(headBytes);
-      manualDiffs.push(
-        baseText === null || headText === null
-          ? `${resource.to} differs in binary bytes from ${resource.from}`
-          : lineDiff(resource.to, baseText, headText),
-      );
+      manualDiffs.push(manualDiff(resource.to, baseBytes, headBytes));
     } else if (!sameBytes(baseBytes, headBytes)) {
       finding("resource", resource.to, `${resource.to} differs in bytes from ${resource.from}`);
     }
@@ -712,7 +726,7 @@ function compareTrees(
       const baseText = baseBytes === null ? null : textOf(baseBytes);
       const headText = headBytes === null ? null : textOf(headBytes);
       // A catalogue listed as manual has its diff printed beside its class.
-      if (isManual(path)) manualDiffs.push(lineDiff(path, baseText ?? "", headText ?? ""));
+      if (isManual(path)) manualDiffs.push(manualDiff(path, baseBytes, headBytes));
       if (
         baseText === null ||
         headText === null ||
@@ -746,9 +760,7 @@ function compareTrees(
     }
     if (isManual(path)) {
       count("manual", path);
-      const baseText = baseBytes === null ? "" : (textOf(baseBytes) ?? "");
-      const headText = headBytes === null ? "" : (textOf(headBytes) ?? "");
-      manualDiffs.push(lineDiff(path, baseText, headText));
+      manualDiffs.push(manualDiff(path, baseBytes, headBytes));
       continue;
     }
     if (baseBytes !== null && headBytes !== null) {

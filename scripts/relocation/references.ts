@@ -177,21 +177,36 @@ export function wholePathPattern(path: string): RegExp {
   );
 }
 
-/** The decoded values of the double-quoted JSON strings of a text. */
-function decodedJsonStrings(text: string): string[] {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
-  const values: string[] = [];
+/**
+ * The texts of a JSON document that may name a path: the decoded values
+ * of its strings and the text of its comments, so an escaped separator
+ * is read and a comment is not hidden.
+ */
+function jsonReferenceTexts(text: string): string[] {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    text,
+  );
+  const texts: string[] = [];
   for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
-    if (kind === ts.SyntaxKind.StringLiteral) values.push(scanner.getTokenValue());
+    if (kind === ts.SyntaxKind.StringLiteral) texts.push(scanner.getTokenValue());
+    else if (
+      kind === ts.SyntaxKind.SingleLineCommentTrivia ||
+      kind === ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      texts.push(scanner.getTokenText());
+    }
   }
-  return values;
+  return texts;
 }
 
 /**
  * The directories of `directories` that `text` names as a whole path, by
  * the rule of the whole-path pattern, with or without one trailing `/`;
- * a path below one of them does not name it. A `.json` file also tests
- * the decoded values of its strings, so an escaped separator is read.
+ * a path below one of them does not name it. A `.json` file tests the
+ * decoded values of its strings and the text of its comments.
  */
 export function namedDirectories(
   text: string,
@@ -208,7 +223,7 @@ export function namedDirectories(
     "g",
   );
   const named = new Set<string>();
-  const sources = path.endsWith(".json") ? decodedJsonStrings(text) : [text];
+  const sources = path.endsWith(".json") ? jsonReferenceTexts(text) : [text];
   for (const source of sources) {
     for (const match of source.matchAll(pattern)) named.add(match[1]!);
   }
