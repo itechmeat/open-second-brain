@@ -43,6 +43,11 @@ The catalogue SHALL list every planned module once, with its name (the path of i
 - **WHEN** the modules below the composition layer are counted
 - **THEN** the count is between 20 and 39
 
+#### Scenario: The briefs and the session context
+
+- **WHEN** the catalogue is read for the files that brief a person and the files that give a session its context
+- **THEN** they are two rows, and the hypothesis that tested them is recorded as settled
+
 ### Requirement: Dependencies of declared and undeclared rows
 
 For a row whose module is not declared, the dependency list SHALL be the planned set estimated from the code. For a row whose module is declared, the layer, the tier and the dependency list SHALL equal its declaration, and what the module still imports as listed exceptions SHALL be reported apart from the list.
