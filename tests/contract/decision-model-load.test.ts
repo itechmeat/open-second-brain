@@ -188,10 +188,9 @@ describe("the load shape of core/decision-model", () => {
   test("no entry point or top-level hook gains module internals; only the door is allowed", () => {
     for (const point of POINTS) {
       const loaded = loads.get(point);
-      const current =
-        loaded === undefined
-          ? []
-          : loaded.files.filter((file) => file.startsWith(PREFIX)).toSorted();
+      // An unmeasured point would compare as empty and pass unseen.
+      expect([point, loaded !== undefined]).toEqual([point, true]);
+      const current = (loaded?.files ?? []).filter((file) => file.startsWith(PREFIX)).toSorted();
       const base = BASE_SETS[point] ?? [];
       const extras = current.filter((file) => !base.includes(file));
       expect(extras.filter((file) => file !== DOOR)).toEqual([]);

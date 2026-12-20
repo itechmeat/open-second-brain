@@ -375,13 +375,18 @@ describe("promise 6: vaults do not affect each other", () => {
       const a = tempVault("o2b-promise6-a-");
       const b = tempVault("o2b-promise6-b-");
       const provider = new FakeDecisionProvider();
+      // The gate of promise 3: one request spends past it, so A's spend
+      // would stop B if the two vaults shared one ledger.
+      const gate = { dailyCostGateUsd: 0.000001, inputPriceUsdPerMtok: 1_000_000 };
       const cfgA = activeDecisionConfig({
         vault: a.vault,
         uses: { ...activeDecisionConfig().uses, rerank: "shadow" },
+        ...gate,
       });
       const cfgB = activeDecisionConfig({
         vault: b.vault,
         uses: { ...activeDecisionConfig().uses, rerank: "shadow" },
+        ...gate,
       });
       const opts = (config: ResolvedDecisionModelConfig) => ({
         protectToOwner: restrictToOwner,
@@ -397,8 +402,8 @@ describe("promise 6: vaults do not affect each other", () => {
         context: null,
       });
       const questions = () => ({ q: { type: "noul" as const, instructions: "?" } });
-      await runDecision("rerank", build, questions, opts(cfgA));
-      await runDecision("rerank", build, questions, opts(cfgB));
+      expect((await runDecision("rerank", build, questions, opts(cfgA))).status).toBe("ok");
+      expect((await runDecision("rerank", build, questions, opts(cfgB))).status).toBe("ok");
       expect(listDecisionModelCalls(a.vault)).toHaveLength(1);
       expect(listDecisionModelCalls(b.vault)).toHaveLength(1);
     } finally {

@@ -156,7 +156,9 @@ describe("the decision model across vaults", () => {
     expect(await askerC.ask(request("topic_route"))).toEqual({ status: "off", requests: 0 });
     expect(listDecisionModelCalls(c.vault)).toHaveLength(0);
 
-    // D is active with its own budget; B's held request does not block it.
+    // D is active with its own budget, the gate A is over: A's recorded
+    // spend and B's in-flight reservation each exceed it, so D answers only
+    // while both stay keyed by their own vault.
     const slowB = new FakeDecisionProvider({ latencyMs: 80 });
     const askerSlowB = openDecisionAsker(
       contextFor(
@@ -175,7 +177,7 @@ describe("the decision model across vaults", () => {
       contextFor(
         d,
         flat("topic_route:shadow", {
-          decision_model_daily_cost_gate_usd: "1000",
+          decision_model_daily_cost_gate_usd: "0.5",
           decision_model_input_price_usd_per_mtok: "1000000",
         }),
         providerD,

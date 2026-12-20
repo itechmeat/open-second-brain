@@ -270,7 +270,8 @@ describe("host inputs", () => {
               () => ({}),
               {
                 protectToOwner: restrictToOwner,
-                config: activeDecisionConfig(),
+                config: activeDecisionConfig({ vault }),
+                provider: fake,
                 resolveSecret: resolveNamedSecret,
               } as unknown as RunDecisionOptions<never>,
             ),
@@ -302,7 +303,8 @@ describe("host inputs", () => {
               },
               {
                 protectToOwner: restrictToOwner,
-                config: activeDecisionConfig(),
+                config: activeDecisionConfig({ vault }),
+                provider: fake,
                 resolveSecret: resolveNamedSecret,
               } as unknown as PairVerdictRunOptions,
             ),
@@ -313,7 +315,8 @@ describe("host inputs", () => {
             runDecisionModelEval("rerank", {
               protectToOwner: restrictToOwner,
               recallInjectFilterOutcome: () => ({ abstain: false, keep: [] }),
-              config: activeDecisionConfig(),
+              config: activeDecisionConfig({ vault }),
+              provider: fake,
               resolveSecret: resolveNamedSecret,
             } as unknown as DecisionEvalRunOptions),
         ],
@@ -322,6 +325,7 @@ describe("host inputs", () => {
           () =>
             openDecisionAsker({
               ...fullContext(configPath, vault),
+              provider: fake,
               env: undefined,
             } as unknown as DecisionModelContext),
         ],
@@ -395,20 +399,16 @@ describe("host inputs", () => {
       values: { injection_flag_min: 0.5 },
       source: "set",
     });
-    writeThresholdEntry(decisionThresholdsPath(configPath), "extract_prefilter", "rerank", {
-      values: { drop_below: 0.5 },
-      source: "set",
-    }).valueOf();
-    // Write the extract use entry under its real use name.
     writeThresholdEntry(decisionThresholdsPath(configPath), model, "extract_prefilter", {
       values: { drop_below: 0.5 },
       source: "set",
     });
     resetThresholdsStoreCache();
-    const env = { ...ENV, OPEN_SECOND_BRAIN_CONFIG: configPath } as NodeJS.ProcessEnv;
+    // The advisory and rules paths take the store path from their inputs
+    // alone: the environment they receive names no configuration file, and
+    // the process names its own until the search call below.
+    const env = ENV;
     const savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];
-    process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
-    process.env[KEY_VAR] = FAKE_DECISION_KEY;
     try {
       const advisory = advisoryDecisionConfig(
         vault,
@@ -417,15 +417,6 @@ describe("host inputs", () => {
       );
       expect(advisory).not.toBeNull();
       expect(decisionModelModeFor(advisory, "rerank")).toBe("enforce");
-
-      const search = resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault,
-        configPath,
-      });
-      expect(search.rerank.decisionModel).toBeDefined();
-      expect(decisionModelModeFor(search.rerank.decisionModel, "rerank")).toBe("enforce");
 
       const rules = resolveExtractPrefilterConfig(
         vault,
@@ -438,6 +429,18 @@ describe("host inputs", () => {
       );
       expect(rules).not.toBeNull();
       expect(decisionModelModeFor(rules, "extract_prefilter")).toBe("enforce");
+
+      // Search still reads the process environment (design, deferral 9).
+      process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
+      process.env[KEY_VAR] = FAKE_DECISION_KEY;
+      const search = resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      });
+      expect(search.rerank.decisionModel).toBeDefined();
+      expect(decisionModelModeFor(search.rerank.decisionModel, "rerank")).toBe("enforce");
     } finally {
       if (savedConfig === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
       else process.env["OPEN_SECOND_BRAIN_CONFIG"] = savedConfig;
@@ -475,10 +478,30 @@ describe("host inputs", () => {
             decision_model_uses: "rerank:shadow",
           },
           env: ENV,
+          vault,
         },
         configPath,
       );
       expect(cfg.status).toBe("active");
+      // The run against the live server, with env left out: it throws by
+      // name before the server sees a request or the vault a record.
+      let raised: unknown;
+      try {
+        await runDecision(
+          "rerank",
+          () => ({ kind: "ok", state: { text: "state" }, candidateCount: 1, context: null }),
+          () => ({ q: { type: "noul", instructions: "?" } }),
+          {
+            protectToOwner: restrictToOwner,
+            config: cfg,
+            resolveSecret: resolveNamedSecret,
+          } as unknown as RunDecisionOptions<null>,
+        );
+      } catch (err) {
+        raised = err;
+      }
+      expect(raised).toBeInstanceOf(TypeError);
+      expect((raised as Error).message).toStartWith("runDecision requires env");
       expect(server.requests).toHaveLength(0);
       expect(listDecisionModelCalls(vault)).toHaveLength(0);
     } finally {
