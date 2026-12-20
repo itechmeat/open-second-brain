@@ -210,6 +210,31 @@ describe("the thresholds store the use reads", () => {
     }
   });
 
+  test("a key reference whose custody read fails leaves the use off instead of throwing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-ask-custody-failure-"));
+    try {
+      const config = join(dir, "machine-config.yaml");
+      writeFileSync(
+        config,
+        `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`,
+      );
+      const failingRead = (): string => {
+        throw new Error("custody read failed");
+      };
+      const cfg = askVerdictConfig(
+        config,
+        join(dir, "vault"),
+        restrictToOwner,
+        processDirsEnv(),
+        { [KEY_VAR]: "$secret:decision-key" },
+        failingRead,
+      );
+      expect(cfg).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // A FIFO at the store's place would hold a synchronous read, and the
   // hook's budget timer with it: the read runs in a child, killed if it waits.
   test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(

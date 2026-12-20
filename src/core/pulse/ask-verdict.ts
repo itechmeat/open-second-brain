@@ -248,7 +248,7 @@ function modelVerdict(
 }
 
 /**
- * The decision config of the operator's config file, never throwing: an
+ * The decision config of the operator's config file, never throwing for a well-formed call: an
  * unreadable file is no config (the use stays off).
  */
 export function askVerdictConfig(
@@ -271,27 +271,28 @@ export function askVerdictConfig(
   if (typeof protectToOwner !== "function") {
     throw new TypeError("askVerdictConfig requires protectToOwner from the caller");
   }
-  let discovered: ReturnType<typeof discoverConfig>;
+  // The inputs are checked above; a configuration that cannot be read or
+  // resolved (a custody read that fails, for one) leaves the use off, so
+  // the question-mark rule of the caller still runs.
   try {
-    discovered = discoverConfig(configPath);
+    const discovered = discoverConfig(configPath);
+    return resolveDecisionModelConfig(
+      {
+        config: discovered.data,
+        vault,
+        protectToOwner,
+        markSource,
+        resolveSecret,
+        env: env as NodeJS.ProcessEnv,
+        // A `$secret:NAME` key value resolves through the vault's custody
+        // store; a plain key is unchanged.
+        secretsVault: vault,
+        // The thresholds store beside the configuration file discovered.
+        thresholdsPath: decisionThresholdsPath(discovered.path),
+      },
+      configPath,
+    );
   } catch {
     return null;
   }
-  return resolveDecisionModelConfig(
-    {
-      config: discovered.data,
-      vault,
-      protectToOwner,
-      markSource,
-      resolveSecret,
-      env: env as NodeJS.ProcessEnv,
-      // A `$secret:NAME` key value resolves through the vault's custody
-      // store; a plain key is unchanged.
-      secretsVault: vault,
-      // An explicit config reads the thresholds store beside it, as the
-      // CLI does; with none the resolution finds the default one.
-      thresholdsPath: decisionThresholdsPath(discovered.path),
-    },
-    configPath,
-  );
 }
