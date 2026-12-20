@@ -261,7 +261,7 @@ A portable policy operation SHALL receive its vault, store and identity inputs e
 #### Scenario: An unmigrated caller reads around a change
 
 - **WHEN** code outside the door calls a direct settings, binding or marker reader before and after a real change
-- **THEN** the second call reports the change and no module-level value retains either answer
+- **THEN** the second call reports the change and no module-level value of policy retains either answer
 
 ### Requirement: Runs read no more than on the base
 

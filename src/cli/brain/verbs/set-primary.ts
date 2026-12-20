@@ -40,11 +40,6 @@ function setPrimaryWithOwner<T>(
   });
 }
 
-/**
- * On a store-only machine (or with no vault) `primary_agent` is a shared
- * settings record with human authority, written by the shared settings
- * writer; nothing under `Brain/` changes.
- */
 interface SettingsWriteApi {
   setBrainSetting(
     write: {
@@ -65,6 +60,11 @@ interface SettingsWriteApi {
   ): { readonly previous: unknown; readonly value: unknown; readonly changed: boolean };
 }
 
+/**
+ * On a store-only machine (or with no vault) `primary_agent` is a shared
+ * settings record with human authority, written by the shared settings
+ * writer; nothing under `Brain/` changes.
+ */
 function setPrimaryInStore(
   config: string,
   agent: string,

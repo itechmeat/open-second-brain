@@ -4,7 +4,7 @@ The policy module of Open Second Brain: who may write what, which settings are i
 
 ## State
 
-The module owns no state at module scope. A handle created by `openPolicy` from an explicit context owns one run memo for the settings fold and the write binding, emptied on close; the memo is reused only by a caller that passes it. A direct entry point kept for an unmigrated caller reads what it needs on every call and keeps no answer between calls. A lent store stays with its owner and is never closed by the handle. The vault owns its permissions document, its settings file and its decision ledger; policy only decides and reports on them, and publication belongs to storage.
+The module owns no vault-dependent state at module scope; the one module-scope value left is a bounded cache of the letters a marker set covers, which depends on no vault. A handle created by `openPolicy` from an explicit context owns one run memo for the settings fold and the write binding, emptied on close; the memo is reused only by a caller that passes it. A direct entry point kept for an unmigrated caller reads what it needs on every call and keeps no answer between calls. A lent store stays with its owner and is never closed by the handle. The vault owns its permissions document, its settings file and its decision ledger; policy only decides and reports on them, and publication belongs to storage.
 
 ## Promises
 

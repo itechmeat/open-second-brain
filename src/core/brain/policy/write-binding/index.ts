@@ -152,22 +152,6 @@ const PREFIX_LIST_SEPARATOR = ", ";
 const OUTSIDE_VAULT_LABEL = "a location outside the vault";
 
 /**
- * A caller-owned run memo holds one slot for {@link resolveWriteBinding}.
- *
- * A write batch resolves its target through the shared envelope once per
- * operation, so without this the whole `_brain.yaml` was read, parsed and
- * revalidated N times for one atomic batch against one unchanging file.
- * One slot is the right size: the loop that pays the cost hits the same
- * vault every iteration. Without a memo every call reads what it needs.
- *
- * The key is the config file's stamp — see {@link brainConfigIdentity}.
- * A file that changed by any of device, inode, size, mtime or ctime
- * misses, and a stamp too recent to vouch for the bytes never hits (an
- * edit in place inside one tick of the volume's clock keeps all five;
- * `fs-stamp.ts`), so a remembered answer can never outlive the declaration
- * it came from: the binding is a write boundary.
- */
-/**
  * Identity of the config bytes at `path`, or `null` when the file is
  * ABSENT. Absence and inability-to-examine are different answers: an
  * ENOENT is a vault that predates `_brain.yaml`, while a permission
@@ -200,6 +184,21 @@ function brainConfigIdentity(path: string): string | null {
  * boundary they declared. Callers on a caller-named write path translate
  * that raise into their own typed refusal rather than letting it surface
  * as an untyped fault.
+ *
+ * A caller-owned run memo holds one slot for this answer.
+ *
+ * A write batch resolves its target through the shared envelope once per
+ * operation, so without this the whole `_brain.yaml` was read, parsed and
+ * revalidated N times for one atomic batch against one unchanging file.
+ * One slot is the right size: the loop that pays the cost hits the same
+ * vault every iteration. Without a memo every call reads what it needs.
+ *
+ * The key is the config file's stamp — see {@link brainConfigIdentity}.
+ * A file that changed by any of device, inode, size, mtime or ctime
+ * misses, and a stamp too recent to vouch for the bytes never hits (an
+ * edit in place inside one tick of the volume's clock keeps all five;
+ * `fs-stamp.ts`), so a remembered answer can never outlive the declaration
+ * it came from: the binding is a write boundary.
  */
 export function resolveWriteBinding(
   vault: string,
