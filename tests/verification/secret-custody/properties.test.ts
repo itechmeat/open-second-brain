@@ -16,7 +16,7 @@ import {
   SITUATION_THRESHOLD,
   SITUATIONS,
 } from "./properties.ts";
-import type { Obs } from "./conformance.ts";
+import { observedArgv, type Obs } from "./conformance.ts";
 
 const OBS: Obs = {
   id: 0,
@@ -46,6 +46,17 @@ const OBS: Obs = {
 describe("the secret custody generated properties", () => {
   test("the seed and the threshold are fixed", () => {
     expect([PROPERTY_SEED, SITUATION_THRESHOLD]).toEqual([20261220, 10]);
+  });
+
+  test("an invocation observes the vector the host operation received, so a changed vector breaks authority", () => {
+    const requested = ["tool", "echo"];
+    expect(observedArgv("tool echo", requested, [])).toBe("echo");
+    expect(observedArgv("tool echo", requested, [["tool", "echo"]])).toBe("echo");
+    expect(observedArgv("tool echo", ["tool", "cat"], [])).toBe("cat");
+    const changed = observedArgv("tool echo", requested, [["tool", "cat"]]);
+    expect(changed).toBe("cat");
+    expect(observedArgv("tool echo", requested, [["tool", "echo", "extra"]])).toBe("cat");
+    expect(holds("invocationAuthority", { ...OBS, argv: changed })).toBe(false);
   });
 
   test("each invariant's facts tell a breaking observation apart", () => {

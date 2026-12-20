@@ -6,7 +6,12 @@
  * `observe` projects what the workers read back onto the model's mapped
  * variables. The adapter translates and projects only: the model's inputs
  * (caller, vault, argument vector, raw kind, token kind, clock) come from the
- * step, and every other field is read from the code.
+ * step, the vector of an invocation is the one the code handed the host
+ * operation, and every other field is read from the code, except three token
+ * fields the adapter derives from its own record: the current generation from
+ * the minted material whose prefix the code stores, the previous generation as
+ * the one before it, and the grace deadline from the model clock of the
+ * rotation. A previous material older than one rotation is never presented.
  */
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -238,6 +243,22 @@ export function matchesByElement(pattern: string, vector: ReadonlyArray<string>)
   return lengthOk && fixed.every((token, i) => token === vector[i]);
 }
 
+/**
+ * The model's abstract vector of one request: `echo` when the request matches
+ * the stored pattern by element and every vector the invocation received is
+ * that request, `cat` otherwise. A request that never ran is judged alone, so
+ * a run of any vector other than the matched one is observed as `cat`.
+ */
+export function observedArgv(
+  pattern: string,
+  requested: ReadonlyArray<string>,
+  invoked: ReadonlyArray<ReadonlyArray<string>>,
+): "echo" | "cat" {
+  const same = (seen: ReadonlyArray<string>): boolean =>
+    seen.length === requested.length && seen.every((element, i) => element === requested[i]);
+  return matchesByElement(pattern, requested) && invoked.every(same) ? "echo" : "cat";
+}
+
 /** One running history of the custody model against the door. */
 export class ConformanceSession {
   readonly root: string;
@@ -458,9 +479,6 @@ export class ConformanceSession {
   private async invoke(who: string, vault: string, key: string, raw: string): Promise<void> {
     const vector = VECTORS[key];
     if (vector === undefined) throw new Error(`unknown request key ${key}`);
-    // The model's abstract vector: `echo` when the request matches the
-    // stored pattern by element, `cat` otherwise.
-    const argv = matchesByElement(this.allow, vector) ? "echo" : "cat";
     const message = await this.run(who, { cmd: "invoke", vault, argv: vector, raw });
     this.requestKeys.push(key);
     const before = message["before"] as Facts;
@@ -469,6 +487,11 @@ export class ConformanceSession {
       readonly result: { stdout: string; stderr: string } | null;
     };
     const executed = outcome.calls.length > 0;
+    const argv = observedArgv(
+      this.allow,
+      vector,
+      outcome.calls.map((call) => call.argv),
+    );
     const rawSecret = executed && raw !== "clean";
     const value = VALUES[vault]!;
     const forms = [value, Buffer.from(value).toString("base64")];
