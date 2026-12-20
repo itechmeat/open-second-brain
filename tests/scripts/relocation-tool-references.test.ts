@@ -1153,9 +1153,9 @@ describe("direct refuses a moved path that a literal holds with more than the pa
 });
 
 describe("a relative specifier of a sibling that spells the tail of a moved path", () => {
-  const OWNERS = "src/cli/registrations/owners.ts";
-  const SIBLING = "src/cli/registrations/core/old/a.ts";
-  const SIBLING_NEW = "src/cli/registrations/core/new/a.ts";
+  const OWNERS = "src/cli/fixture-registrations/owners.ts";
+  const SIBLING = "src/cli/fixture-registrations/core/old/a.ts";
+  const SIBLING_NEW = "src/cli/fixture-registrations/core/new/a.ts";
   const LONE = "src/cli/lone/probe.ts";
   const SIBLING_IMPORT = `import { x } from "./core/old/a.ts";\nexport const y = x;\n`;
   const MOVED_IMPORT = `import { x as z } from "../../core/old/a.ts";\nexport const w = z;\n`;
@@ -1307,8 +1307,9 @@ describe("a reference file that names a directory the move empties", () => {
     expect(result.report.removedDirectories).toEqual([]);
   });
 
-  /** Text that only looks like the directory: a longer name, or a file below it that stays. */
+  /** Text that only looks like the directory: a longer name, another suffix, or a path below it. */
   const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
+    ["a path below it", `${JSON.stringify({ code: [`${VACATED}/notes.md`] })}\n`],
     ["a longer directory name", `${JSON.stringify({ code: [`${VACATED}er`] })}\n`],
     ["a hyphen and a name after it", `${JSON.stringify({ code: [`${VACATED}-x`] })}\n`],
     ["another extension after it", `${JSON.stringify({ code: [`${VACATED}.bak`] })}\n`],
@@ -1375,6 +1376,20 @@ describe("a reference file that names a directory the move empties", () => {
     );
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
+  });
+
+  test("verify passes a code file that names the vacated directory, as direct does with a prefix line", () => {
+    const walker = "tests/walk.test.ts";
+    const text = `export const dir = "${VACATED}";\n`;
+    const root = repo({ [A]: BODY, [walker]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const file = planFile(plan(false));
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.report.refusals).toEqual([]);
+    expect(directResult.exitCode).toBe(0);
+    expect(directResult.report.prefixes).toContain(`${walker} ${VACATED}`);
+    const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(verified.report.refusals).toEqual([]);
+    expect(verified.exitCode).toBe(0);
   });
 
   test("verify passes a reference file whose directory keeps a file", () => {

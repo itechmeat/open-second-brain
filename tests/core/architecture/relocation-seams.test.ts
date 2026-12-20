@@ -154,8 +154,8 @@ function seamCases(layout: SeamLayout) {
   };
 }
 
-/** The cases on the source tree. */
-const { isBoardSeam, isPulseSeam, isViewSeam, isDeviceConfigSeam } = seamCases({
+/** The layout of the source tree. */
+const SOURCE_LAYOUT: SeamLayout = {
   board: "src/core/board/",
   pulse: "src/core/pulse/",
   view: "src/core/view/",
@@ -163,7 +163,10 @@ const { isBoardSeam, isPulseSeam, isViewSeam, isDeviceConfigSeam } = seamCases({
   boardPages: BOARD_PAGE_FILES,
   pulsePages: PULSE_PAGE_FILES,
   deviceConfig: DEVICE_CONFIG,
-});
+};
+
+/** The cases on the source tree. */
+const { isBoardSeam, isPulseSeam, isViewSeam, isDeviceConfigSeam } = seamCases(SOURCE_LAYOUT);
 
 /** Every literal specifier of a loader call in `source`, as the boundary check reads them. */
 function requireSpecifiers(source: ts.SourceFile): string[] {
@@ -230,6 +233,12 @@ const REAL_PLANNED = planned(ROOT, REAL.graph);
 describe("the relocation seams on the source tree", () => {
   test("the twenty-two paths exist on the tree, so a renamed file fails the seam cases", () => {
     const missing = MOVING.filter((path) => !existsSync(join(ROOT, path)));
+    expect(missing).toEqual([]);
+  });
+
+  test("the four directories of the layout exist on the tree, so a stale directory fails the seam cases", () => {
+    const { board, pulse, view, migration } = SOURCE_LAYOUT;
+    const missing = [board, pulse, view, migration].filter((dir) => !existsSync(join(ROOT, dir)));
     expect(missing).toEqual([]);
   });
 
