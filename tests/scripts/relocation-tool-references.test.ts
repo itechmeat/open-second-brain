@@ -1336,6 +1336,8 @@ describe("a reference file that names a directory the move empties", () => {
     ["a JSON comment", AREA, `// see ${VACATED}\n{"code":[]}\n`],
     ["a JSON comment with no space", AREA, `//${VACATED}\n{"code":[]}\n`],
     ["a JSON block comment with no space", AREA, `/*${VACATED}*/{"code":[]}\n`],
+    ["a JSON5 unquoted value", AREA, `{code: ${VACATED}}\n`],
+    ["a JSON file after a stray backtick", AREA, "` stray\n" + `{"code":["${VACATED}"]}\n`],
     ["a Markdown sentence", GUIDE, `The code lives in ${VACATED} for now.\n`],
     ["a Markdown path after ./", GUIDE, `Read ./${VACATED}/ first.\n`],
   ];

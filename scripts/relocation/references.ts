@@ -183,10 +183,15 @@ const COMMENT_OPEN_LENGTH = 2;
 /** The closing delimiter of a block comment. */
 const BLOCK_COMMENT_CLOSE = "*/";
 
+/** What replaces a masked string literal in the raw text of a JSON file. */
+const MASK = " ";
+
 /**
  * The texts of a JSON document that may name a path: the decoded values
- * of its strings and the text of its comments without their delimiters,
- * so an escaped separator is read and a comment is not hidden.
+ * of its strings, the text of its comments without their delimiters,
+ * and its raw text with every string literal masked out. An escaped
+ * separator is read from the decoded string, a comment is not hidden
+ * by its delimiters, and unquoted text is still checked.
  */
 function jsonReferenceTexts(text: string): string[] {
   const scanner = ts.createScanner(
@@ -196,9 +201,11 @@ function jsonReferenceTexts(text: string): string[] {
     text,
   );
   const texts: string[] = [];
+  const strings: Array<{ readonly start: number; readonly end: number }> = [];
   for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
     if (kind === ts.SyntaxKind.StringLiteral) {
       texts.push(scanner.getTokenValue());
+      strings.push({ start: scanner.getTokenStart(), end: scanner.getTokenEnd() });
       continue;
     }
     if (
@@ -214,6 +221,14 @@ function jsonReferenceTexts(text: string): string[] {
       texts.push(comment.slice(COMMENT_OPEN_LENGTH, -BLOCK_COMMENT_CLOSE.length));
     } else texts.push(comment.slice(COMMENT_OPEN_LENGTH));
   }
+  const raw: string[] = [];
+  let cursor = 0;
+  for (const span of strings) {
+    raw.push(text.slice(cursor, span.start), MASK);
+    cursor = span.end;
+  }
+  raw.push(text.slice(cursor));
+  texts.push(raw.join(""));
   return texts;
 }
 
@@ -221,7 +236,8 @@ function jsonReferenceTexts(text: string): string[] {
  * The directories of `directories` that `text` names as a whole path, by
  * the rule of the whole-path pattern, with or without one trailing `/`;
  * a path below one of them does not name it. A `.json` file tests the
- * decoded values of its strings and the text of its comments.
+ * decoded values of its strings, the text of its comments and its raw
+ * text outside strings.
  */
 export function namedDirectories(
   text: string,
