@@ -146,6 +146,11 @@ function side(
 /** Verify `records` (a slug's record, or the unresolved tensions). */
 /** The options of {@link verifyTensions}: the decision model's, and the note walk. */
 export interface VerifyTensionsOptions extends AdvisoryDecisionOptions {
+  /**
+   * The platform directories: required here, not null, because the subject
+   * walk reads them as well as the mark reader.
+   */
+  readonly markSource: PlatformDirsEnv;
   /** The walk subject ids are resolved over (required; see `TensionNoteWalk`). */
   readonly noteWalk: TensionNoteWalk;
 }
@@ -159,7 +164,7 @@ export async function verifyTensions(
   if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
     throw new TypeError("verifyTensions: the note walk is required");
   }
-  const platformDirsEnv = requirePlatformDirsEnv(opts.markSource ?? undefined, "verifyTensions");
+  const platformDirsEnv = requirePlatformDirsEnv(opts.markSource, "verifyTensions");
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };

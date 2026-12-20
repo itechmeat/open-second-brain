@@ -33,7 +33,7 @@ import {
   type VerdictPairInput,
 } from "../../decision-model/pair-verdict.ts";
 import { DEDUP_QUESTIONS } from "../../decision-model/questions.ts";
-import { requirePlatformDirsEnv } from "../../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
 import {
   entityLexicalAliasCandidates,
@@ -56,6 +56,15 @@ function entitySide(entity: BrainEntity | undefined, name: string): VerdictPairI
 }
 
 /**
+ * The options of {@link annotateEntityAliasIssues}: the decision model's,
+ * with the platform directories required, not null, because the dedup
+ * configuration is read from them as well as the mark reader.
+ */
+export interface EntityAliasVerdictOptions extends AdvisoryDecisionOptions {
+  readonly markSource: PlatformDirsEnv;
+}
+
+/**
  * Annotate the `entity-alias-candidate` entries of a doctor warning
  * list. Returns null when there is nothing to do (use off, no candidate);
  * otherwise every warning, in the order to show, with its verdict.
@@ -63,7 +72,7 @@ function entitySide(entity: BrainEntity | undefined, name: string): VerdictPairI
 export async function annotateEntityAliasIssues<T extends IssueLike>(
   vault: string,
   warnings: ReadonlyArray<T>,
-  opts: AdvisoryDecisionOptions,
+  opts: EntityAliasVerdictOptions,
   configPath: string,
 ): Promise<ReadonlyArray<AnnotatedItem<T>> | null> {
   if (!warnings.some((w) => w.code === ENTITY_ALIAS_CANDIDATE_CODE)) return null;
@@ -74,7 +83,7 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
   let entities: Map<string, BrainEntity>;
   try {
     const dedupCfg = resolveEntitySemanticDedupConfig(
-      requirePlatformDirsEnv(opts.markSource ?? undefined, "annotateEntityAliasIssues"),
+      requirePlatformDirsEnv(opts.markSource, "annotateEntityAliasIssues"),
     );
     byMessage = new Map(
       entityLexicalAliasCandidates(vault, { threshold: dedupCfg.lexicalThreshold }).map((c) => [
