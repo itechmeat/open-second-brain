@@ -215,7 +215,9 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const agent = (flags["agent"] as string | undefined)?.trim() || resolveAgentName(config);
   const now = new Date();
-  // The demand point: the door is loaded here, after every usage check.
+  // The demand point: the door is loaded here, after the usage checks every
+  // operation shares (operation, flags, name); the checks of a single
+  // operation run inside its branch, with the door loaded.
   const door: CustodyDoor = await import("../../../core/brain/secrets/index.ts");
 
   try {

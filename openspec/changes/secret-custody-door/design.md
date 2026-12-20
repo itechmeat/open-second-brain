@@ -123,7 +123,7 @@ Keep raw store reads and writes, both secret resolvers in `store.ts`, cipher pri
 
 ### Importers
 
-The three owned handlers move to the door as whole files: the `brain secret` verb, the dispatch file through `secrets list` and `secrets status`, and the administration tool file that holds `brain_secrets`. They are `eligible` and move voluntarily under D6. Every other source importer keeps its recorded edge with exactly one disposition, decided from its `incoming` line:
+The three owned handlers move to the door: the `brain secret` verb and the administration tool file that holds `brain_secrets` as whole files, and the dispatch file through `secrets list` and `secrets status`, which takes the store read through the door and keeps its recorded edges into the two reference files (the resolver installation and the reference listing, section "Routes"). They are `eligible` and move voluntarily under D6. Every other source importer keeps its recorded edge with exactly one disposition, decided from its `incoming` line:
 
 | Importer                                                                                                                                                                                   | Disposition                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -155,7 +155,7 @@ Registries keyed by path follow the calls they name, and none drops an entry:
 
 ### Contract and tests
 
-`docs/modules/core/brain/secrets.md` has at most 80 lines: the title naming the module, `## State` with the encrypted store, keyfiles, held keys, token maps and indexes it owns, `## Promises` with the six numbered promises below, and `## Exceptions` with the four lines of "Clear" in the form `- <rule id> <subject>: until <condition>`. It omits dependencies and the carried C2 entry. Each promise links to a separate door test.
+`docs/modules/core/brain/secrets.md` has at most 80 lines: the title naming the module, `## State` with the encrypted store, keyfiles, held keys, token maps and indexes it owns, `## Promises` with the six numbered promises below, and `## Exceptions` with the four lines of "Clear" in the form `- <rule id> <subject>: until <condition>`. It omits dependencies and the carried C2 entry. The page links the door test file, which holds one numbered group per promise.
 
 1. Owner-protected writes preserve identity checks, locking, legacy adoption and metadata-only listing. Read-only lookup preserves reference precedence and never stamps use or audits an execution.
 2. First unlock wraps and verifies. Lock, wrong offers, missing keys and unwrap preserve their distinct effects and refusals. A held key serves the read-only resolve, so literal redaction keeps working after unlock.

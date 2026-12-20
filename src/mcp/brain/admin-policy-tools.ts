@@ -308,8 +308,9 @@ export async function toolBrainSecrets(
   if (op !== "list" && op !== "run") {
     throw unknownOperationError("brain_secrets: operation must be list|run");
   }
-  // The demand point: the door is loaded here, after the operation and
-  // argument checks, so a refused request loads no custody.
+  // The demand point: the door is loaded here, after the operation check,
+  // so an unknown operation loads no custody; the argument checks of `run`
+  // follow it.
   const door: typeof Custody = await import("../../core/brain/secrets/index.ts");
   if (op === "list") {
     return { secrets: door.listSecrets(ctx.vault, restrictToOwner) };
