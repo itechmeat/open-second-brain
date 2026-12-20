@@ -1334,6 +1334,8 @@ describe("a reference file that names a directory the move empties", () => {
     ["a JSON string with a trailing slash", AREA, `${JSON.stringify({ code: [`${VACATED}/`] })}\n`],
     ["a JSON string with escaped separators", AREA, `{"code":["${ESCAPED_VACATED}"]}\n`],
     ["a JSON comment", AREA, `// see ${VACATED}\n{"code":[]}\n`],
+    ["a JSON comment with no space", AREA, `//${VACATED}\n{"code":[]}\n`],
+    ["a JSON block comment with no space", AREA, `/*${VACATED}*/{"code":[]}\n`],
     ["a Markdown sentence", GUIDE, `The code lives in ${VACATED} for now.\n`],
     ["a Markdown path after ./", GUIDE, `Read ./${VACATED}/ first.\n`],
   ];
@@ -1585,7 +1587,7 @@ describe("a reference file that names a directory the move empties", () => {
   });
 
   test("verify reports a vacated directory named only in a JSON comment", () => {
-    const text = `// see ${VACATED}\n{"code":[]}\n`;
+    const text = `//${VACATED}\n{"code":[]}\n`;
     const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
     const withManual = planFile(manualPlan(AREA));
     expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);

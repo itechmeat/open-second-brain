@@ -177,10 +177,16 @@ export function wholePathPattern(path: string): RegExp {
   );
 }
 
+/** The length of the `//` or `/*` that opens a comment token. */
+const COMMENT_OPEN_LENGTH = 2;
+
+/** The closing delimiter of a block comment. */
+const BLOCK_COMMENT_CLOSE = "*/";
+
 /**
  * The texts of a JSON document that may name a path: the decoded values
- * of its strings and the text of its comments, so an escaped separator
- * is read and a comment is not hidden.
+ * of its strings and the text of its comments without their delimiters,
+ * so an escaped separator is read and a comment is not hidden.
  */
 function jsonReferenceTexts(text: string): string[] {
   const scanner = ts.createScanner(
@@ -191,13 +197,22 @@ function jsonReferenceTexts(text: string): string[] {
   );
   const texts: string[] = [];
   for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
-    if (kind === ts.SyntaxKind.StringLiteral) texts.push(scanner.getTokenValue());
-    else if (
-      kind === ts.SyntaxKind.SingleLineCommentTrivia ||
-      kind === ts.SyntaxKind.MultiLineCommentTrivia
-    ) {
-      texts.push(scanner.getTokenText());
+    if (kind === ts.SyntaxKind.StringLiteral) {
+      texts.push(scanner.getTokenValue());
+      continue;
     }
+    if (
+      kind !== ts.SyntaxKind.SingleLineCommentTrivia &&
+      kind !== ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      continue;
+    }
+    const comment = scanner.getTokenText();
+    if (kind === ts.SyntaxKind.SingleLineCommentTrivia)
+      texts.push(comment.slice(COMMENT_OPEN_LENGTH));
+    else if (comment.endsWith(BLOCK_COMMENT_CLOSE)) {
+      texts.push(comment.slice(COMMENT_OPEN_LENGTH, -BLOCK_COMMENT_CLOSE.length));
+    } else texts.push(comment.slice(COMMENT_OPEN_LENGTH));
   }
   return texts;
 }
